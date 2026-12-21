@@ -1,6 +1,7 @@
 import { state } from './core/state.js';
 import { el, store } from './core/utils.js';
-import { icon, hideMsg } from './core/ui.js';
+import { icon, hideMsg, showLoading, hideLoading } from './core/ui.js';
+import { LedgerAPI } from './core/api.js';
 import { initNav, showSection } from './core/nav.js';
 import { startAuth } from './core/auth.js';
 
@@ -32,6 +33,9 @@ function init() {
   el('pinChip').innerHTML = icon('lock');
   el('pinErrorIco').innerHTML = icon('alert');
   el('pinSubmitIco').innerHTML = icon('unlock');
+
+  // Every request shows the loader until it is answered.
+  LedgerAPI.onBusy(showLoading, hideLoading);
 
   initNav();
 

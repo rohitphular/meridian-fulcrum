@@ -29,7 +29,21 @@ function _scriptUrl() {
   return typeof url === 'string' && url.startsWith('https://') ? url : null;
 }
 
-async function _request(url, options) {
+// Told when a request starts and ends, so the app can show it is working.
+// Set by main.js; this file stays free of anything on screen.
+let _busyHooks = null;
+
+async function _busy(work) {
+  if (_busyHooks !== null) _busyHooks.start();
+  try { return await work(); }
+  finally { if (_busyHooks !== null) _busyHooks.end(); }
+}
+
+function _request(url, options) {
+  return _busy(() => _requestNow(url, options));
+}
+
+async function _requestNow(url, options) {
   if (globalThis.navigator?.onLine === false) return _fail('offline');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.method === 'POST' ? POST_TIMEOUT_MS : GET_TIMEOUT_MS);
@@ -105,8 +119,9 @@ async function _clientMeta() {
 export const LedgerAPI = {
   setSession:  session => { _session = session; },
   onAuthError: fn => { _authErrorHandler = typeof fn === 'function' ? fn : null; },
+  onBusy:      (start, end) => { _busyHooks = { start, end }; },
 
-  clientMeta:  _clientMeta,
+  clientMeta:  () => _busy(_clientMeta),
 
   // Sign-in. The PIN and code go in the request body, never in the address.
   verify:  fields => _send({ action: 'verify', ...fields }),

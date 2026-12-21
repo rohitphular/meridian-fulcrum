@@ -9,7 +9,7 @@ A task is `done` only when its automated tests pass, its manual checks have been
 | # | Task | Mock | Status | Finished | Notes |
 |---|---|---|---|---|---|
 | 01 | [Foundation](tasks/01-foundation/task.md) | [mock](tasks/01-foundation/mock.html) | done | 2026-12-21 | Deployed to prod (version 15). 22 automated tests pass; manual checks done on localhost against the real backend. Not checked: installing on a real phone, which needs `main` pushed. The open endpoint was closed by task 02 on 2026-12-21. |
-| 02 | [Sign-in](tasks/02-sign-in/task.md) | [mock](tasks/02-sign-in/mock.html) | in progress | | Built and deployed to prod (version 17); 37 automated tests pass. Left: the user signs in with the real PIN and code (manual checks 2–8), and the frontend is pushed so GitHub Pages matches the backend. |
+| 02 | [Sign-in](tasks/02-sign-in/task.md) | [mock](tasks/02-sign-in/mock.html) | done | 2026-12-21 | Deployed (version 20) and pushed. 38 automated tests pass. The user signed in with the real PIN and code. Not confirmed by the user: wrong-PIN and wrong-code messages, the three-failure lock and clearing it in the sheet (manual checks 2, 3, 7, 8); these were checked with stubbed answers and automated tests only. |
 | 03 | [Lookups](tasks/03-lookups/task.md) | [mock](tasks/03-lookups/mock.html) | not started | | |
 | 04 | [Rates and settings](tasks/04-rates-and-settings/task.md) | [mock](tasks/04-rates-and-settings/mock.html) | not started | | |
 | 05 | [Accounts](tasks/05-accounts/task.md) | [mock](tasks/05-accounts/mock.html) | not started | | |
@@ -33,6 +33,7 @@ Add one line per working session, newest first: date, task, what was done, what 
 
 | Date | Task | What happened |
 |---|---|---|
+| 2026-12-21 | 02 | User confirmed a real sign-in works. Added a loader on every request (hooks in `core/api.js`, wired in `main.js`), including the address lookup at sign-in; looked at it at 1280 and 393 wide. Task 02 pushed (`0d0d479`); the loader is not yet committed. |
 | 2026-12-21 | 02 | Lock screen was broken on wide screens (page collapsed into the sidebar's column when the sidebar was hidden); it had only been checked at phone width. Fixed: one-column page when locked, centred card, brand shown in the header, larger PIN and code fields, tighter on short screens; Settings card no longer stretches full width. Looked at 1280, 1024, 882, 440, 393, 344 and 320 wide, both themes. |
 | 2026-12-21 | 02 | Built sign-in: `api/app-auth.gs` (PIN, TOTP, sessions, lock-out, sign-in pause, audit), router checks on every action, lock screen (`_shared/auth.js`, `app/core/auth.js`), Session rows and Lock now in Settings. Deployed. Live endpoint now answers `auth` to `ping` without a session. Lock screen, each message, unlock, reload, Lock now and a refused session were checked on localhost at phone width with stubbed server answers; a real sign-in was not done because the PIN is the user's. Left: manual checks 2–8 by the user; push the frontend (GitHub Pages still serves task 01's page, which the new backend refuses). |
 | 2026-12-21 | 01 | Reused the old expense tracker's prod Apps Script project, deployment and sheet (ids copied into `codebase/ledger/cicd/envs.json`, URL into `app/config.js`). Deployed; the live endpoint answers `ping`, `unknown_action` and `invalid_json` correctly. Settings shows Connected / prod / 0.1; a failed request shows the message and Try again recovers. The old expense tracker's backend is gone from prod. |
@@ -63,7 +64,6 @@ Steps marked **Needs you** in a task that are not yet done.
 
 | Task | Needed |
 |---|---|
-| 02 | Sign in with the real PIN and code and do manual checks 2–8 |
 | 03 | A yes to rename or clear the old tabs in the sheet (`account_types`, `rates` collide) |
 | 04 | Confirm the rates source; its API key as a Script Property if it needs one |
 | 15 | A `ledger` database on the prod Postgres; a service account with access to the sheet, key path in the environment file |

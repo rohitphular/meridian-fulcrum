@@ -94,6 +94,16 @@ test('api never throws: not configured, offline, bad answers and timeouts all re
     globalThis.fetch = async () => ({ ok: true, json: async () => ({ ok: false, error: 'unknown_action' }) });
     assert.ok((await LedgerAPI.ping()).message.length > 10, 'a server failure without a message still gets one');
 
+    // The loader hooks fire once per request, and always end, even on failure.
+    setOnline(true);
+    const busy = [];
+    LedgerAPI.onBusy(() => busy.push('start'), () => busy.push('end'));
+    globalThis.fetch = async () => { busy.push('fetch'); throw new TypeError('down'); };
+    await LedgerAPI.ping();
+    await LedgerAPI.verify({ pin: 'x', totp: '000000' });
+    assert.deepEqual(busy, ['start', 'fetch', 'end', 'start', 'fetch', 'end']);
+    LedgerAPI.onBusy(() => {}, () => {});
+
     setOnline(false);
     calls = 0;
     globalThis.fetch = async () => { calls++; throw new Error('no'); };
