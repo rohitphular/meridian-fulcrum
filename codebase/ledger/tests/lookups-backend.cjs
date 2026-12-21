@@ -172,7 +172,7 @@ test('get_options returns active rows in sort order, every subtype and category 
   const { hasIcon } = await import(path.resolve(__dirname, '../_shared/icons.js'));
   const runtime = seeded();
   const data = runtime.get({ action: 'get_options' }).data;
-  assert.deepEqual(Object.keys(data).sort(), ['account_form', 'account_scopes', 'account_types', 'accounts', 'beneficiaries', 'categories', 'currencies', 'kinds', 'relationships']);
+  assert.deepEqual(Object.keys(data).sort(), ['account_form', 'account_scopes', 'account_types', 'accounts', 'add_form', 'beneficiaries', 'categories', 'currencies', 'kinds', 'relationships']);
   assert.equal(data.account_types.length, 12);
   assert.equal(data.categories.length, 66);
   assert.deepEqual(data.account_types.map(row => row.subtype_key).slice(0, 4), ['current', 'savings', 'cash', 'stocks-shares']);
@@ -233,7 +233,7 @@ test('view_categories carries every row in order with the words the screen shows
   assert.deepEqual(row('groceries'), {
     subcategory_key: 'groceries', subcategory_value: 'Groceries', category_key: 'food', category_value: 'Food',
     kind_key: 'spending', kind_value: 'Spending', icon: 'food', accounts_text: 'From: Anything you can pay with',
-    necessity: 'essential', description: row('groceries').description, is_active: true, actions: ['add', 'transactions', 'budget', 'recurring'] });
+    necessity: 'essential', description: row('groceries').description, is_active: true, actions: ['add', 'transactions', 'budget', 'recurring'], actions_later: [] });
   assert.ok(row('groceries').description.length > 10);
   assert.equal(row('monthly-pay').accounts_text, 'Into: Bank & cash');
   assert.equal(row('debt-repayment').accounts_text, 'Bank & cash → Any debt');

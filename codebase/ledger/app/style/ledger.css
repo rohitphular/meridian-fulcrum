@@ -259,3 +259,24 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .acc-end{margin-left:auto}
 .acc-ask{flex:1 1 200px}
 .row-acts .msg{flex-basis:100%;margin-bottom:0;text-align:left}
+/* add form and its category picker; transactions */
+.add-form{scroll-margin-top:calc(70px + var(--sat))}
+.add-kind{margin-bottom:14px}
+.add-none{margin:0}
+.add-none button.link{min-height:44px;padding:0 8px;font-size:14px}
+.pick{width:100%;justify-content:flex-start;gap:12px;text-align:left;padding:8px 12px;min-height:58px}
+.pick .body,.picklist .body{flex:1;min-width:0;display:flex;flex-direction:column}
+.pick .t,.picklist .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick .m,.picklist .m{color:var(--muted);font-size:13px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick>.ic{color:var(--muted)}
+.picker{border:1px solid var(--hair-strong);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--canvas)}
+.picklist{max-height:290px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.picklist button{justify-content:flex-start;gap:12px;text-align:left;border:0;background:none;padding:6px 8px;min-height:54px;width:100%;flex:none}
+.picklist button:hover{background:var(--row-hover)}
+.picklist button[aria-pressed="true"]{background:var(--teal-soft)}
+.tx-first{justify-content:center;margin-bottom:8px}
+/* header: the month keeps its width; the rates note gives way first, and on a phone steps aside for it */
+.top #ratesNote{flex:0 1000 auto}
+@media(max-width:479px){.top:has(.monthbox select:not([hidden])) #ratesNote{display:none}}
+select:disabled,input:disabled{opacity:.55;cursor:default}
+@media(max-width:359px){.top{gap:6px;padding-left:12px;padding-right:12px}.monthbox button{width:36px}}

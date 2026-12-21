@@ -165,13 +165,13 @@ function recordAccess(meta, success) {
 
     // One write for columns 4..12 (user_agent .. locked_at); first_seen is carried over.
     sheet.getRange(rowNum, 4, 1, 9).setValues([[
-      meta.ua, values[i][4], now, totalAttempts, successCount, failureCount, lastFailedAt, isLocked, lockedAt,
+      cellValue_(meta.ua), values[i][4], now, totalAttempts, successCount, failureCount, lastFailedAt, isLocked, lockedAt,
     ]]);
     return;
   }
 
   sheet.appendRow([
-    ip, meta.city, meta.country, meta.ua,
+    cellValue_(ip), cellValue_(meta.city), cellValue_(meta.country), cellValue_(meta.ua),
     now, now, 1,
     success ? 1 : 0,
     success ? 0 : 1,

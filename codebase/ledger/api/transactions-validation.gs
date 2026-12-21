@@ -1,0 +1,86 @@
+// =============================================================================
+// LEDGER — Transactions: input validation, the same for all four kinds.
+// Nothing here writes. Rules 1 to 7 of the specification, in that order; the
+// subcategory's two scope columns decide everything about the accounts.
+// =============================================================================
+
+// `context`: { categories (live rows by subcategory_key), scopes (subtype keys
+// by scope_key), accounts (live rows), homeTimezone, now (a Date) }.
+// Returns { ok: false, error } or { ok: true, transaction, from, to } where
+// from / to are the account rows touched, or null.
+function validateTransaction_(body, context) {
+  const fail = function(code) { return { ok: false, error: code }; };
+
+  // 1. The subcategory exists and is active.
+  const subcategoryKey = textOf_(body.subcategory_key);
+  const category = Object.prototype.hasOwnProperty.call(context.categories, subcategoryKey) ? context.categories[subcategoryKey] : null;
+  if (category === null || !isActive_(category)) return fail('subcategory_invalid');
+
+  // 2 and 3. Each side: required and eligible when the subcategory names a
+  // scope for it; empty (account and amount) when it does not.
+  const sides = { from: null, to: null };
+  for (const side of ['from', 'to']) {
+    const scopeKey = textOf_(category[side + '_scope_key']);
+    const accountId = textOf_(body[side + '_account_id']);
+    const amountText = textOf_(body[side + '_amount']);
+    if (scopeKey === '') {
+      if (accountId !== '' || amountText !== '') return fail(side + '_account_not_allowed');
+      continue;
+    }
+    if (accountId === '') return fail(side + '_account_required');
+    const account = context.accounts.find(function(row) { return String(row.id) === accountId; });
+    const members = Object.prototype.hasOwnProperty.call(context.scopes, scopeKey) ? context.scopes[scopeKey] : [];
+    if (account === undefined || !isActive_(account) || members.indexOf(textOf_(account.subtype_key)) === -1) return fail(side + '_account_ineligible');
+    sides[side] = { account: account, amountText: amountText, amount: null };
+  }
+
+  // 4. An amount for each account, greater than zero.
+  for (const side of ['from', 'to']) {
+    if (sides[side] === null) continue;
+    const amount = sides[side].amountText === '' ? null : parseNumber_(sides[side].amountText);
+    if (amount === null || roundMoney_(amount) <= 0) return fail('amount_invalid');
+    sides[side].amount = roundMoney_(amount);
+  }
+
+  if (sides.from !== null && sides.to !== null) {
+    // 5. Two different accounts.
+    if (String(sides.from.account.id) === String(sides.to.account.id)) return fail('same_account');
+    // 6. One currency, one amount. Two currencies: both as they really were.
+    const sameCurrency = textOf_(sides.from.account.currency_code) === textOf_(sides.to.account.currency_code);
+    if (sameCurrency && sides.from.amount !== sides.to.amount) return fail('amounts_differ');
+  }
+
+  // When: a readable local date-time, at most a day ahead of now in its zone.
+  const timezone = textOf_(body.timezone) === '' ? context.homeTimezone : textOf_(body.timezone);
+  if (!isTimezone_(timezone)) return fail('occurred_at_invalid');
+  const occurredAt = textOf_(body.occurred_at) === '' ? '' : cleanTrackingFrom_(body.occurred_at);
+  if (occurredAt === '') return fail('occurred_at_invalid');
+  if (occurredAt > wallTimeIn_(new Date(context.now.getTime() + FUTURE_ALLOWANCE_MS), timezone)) return fail('occurred_at_invalid');
+
+  // 7. Not before either account started being tracked. (The frozen-history
+  // half of this rule arrives with the sync cut-off in task 16.)
+  for (const side of ['from', 'to']) {
+    if (sides[side] === null) continue;
+    const trackingFrom = wallTimeText_(sides[side].account.tracking_from);
+    if (trackingFrom !== '' && occurredAt < trackingFrom) return fail('before_tracking');
+  }
+
+  return {
+    ok: true,
+    from: sides.from === null ? null : sides.from.account,
+    to: sides.to === null ? null : sides.to.account,
+    transaction: {
+      occurred_at: occurredAt,
+      timezone: timezone,
+      subcategory_key: subcategoryKey,
+      from_account_id: sides.from === null ? '' : String(sides.from.account.id),
+      from_amount: sides.from === null ? '' : sides.from.amount,
+      to_account_id: sides.to === null ? '' : String(sides.to.account.id),
+      to_amount: sides.to === null ? '' : sides.to.amount,
+      description: textOf_(body.description),
+      area: textOf_(body.area),
+      city: textOf_(body.city),
+      country: textOf_(body.country),
+    },
+  };
+}

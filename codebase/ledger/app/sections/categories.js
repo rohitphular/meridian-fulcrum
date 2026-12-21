@@ -4,9 +4,16 @@ import { el, esc } from '../core/utils.js';
 import { searchCategories } from '../core/category-search.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
-// Row actions that work. Later tasks add theirs here: 06 and 07 `add`,
-// 08 `transactions`, 14 `budget`, 12 `recurring`.
-const ACTION_HANDLERS = {};
+// Row actions that work. Later tasks add theirs here: 08 `transactions`,
+// 14 `budget`, 12 `recurring`. A row's `actions_later` names the ones the
+// server says are not ready for that row (`add` on kinds the form cannot record).
+const ACTION_HANDLERS = {
+  // Opens the add form on this subcategory; what is already typed there stays.
+  add: key => {
+    state.add = { ...state.add, sub: key, kind: null, pick: false, q: '', error: '', flash: null };
+    document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } }));
+  },
+};
 
 let _mount = null;
 
@@ -77,7 +84,7 @@ function _row(row) {
 
 function _actions(row) {
   const known = state.categories.data.actions.filter(action => row.actions.includes(action.key));
-  const works = action => typeof ACTION_HANDLERS[action.key] === 'function';
+  const works = action => typeof ACTION_HANDLERS[action.key] === 'function' && !(row.actions_later ?? []).includes(action.key);
   return known.map(action =>
     `<button type="button" data-act="${esc(action.key)}" data-sub="${esc(row.subcategory_key)}"${works(action) ? '' : ' disabled'}>${icon(action.icon)}${esc(action.label)}</button>`).join('')
     + (known.every(works) ? '' : '<span class="hint acts-note">Greyed actions arrive with later tasks.</span>');

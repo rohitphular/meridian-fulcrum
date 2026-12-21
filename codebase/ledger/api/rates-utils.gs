@@ -15,6 +15,22 @@ function dayText_(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : '';
 }
 
+// A local date-time as yyyy-MM-ddTHH:mm:ss, the way `*_at` columns that carry
+// their own timezone are stored. Sheets may hand such a cell back as a Date.
+const WALL_TIME_PATTERN = "yyyy-MM-dd'T'HH:mm:ss";
+function wallTimeText_(value) {
+  if (Object.prototype.toString.call(value) === '[object Date]') {
+    if (isNaN(value.getTime())) return '';
+    return Utilities.formatDate(value, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), WALL_TIME_PATTERN);
+  }
+  return cleanTrackingFrom_(value);
+}
+
+// The wall time in `zone` at an instant.
+function wallTimeIn_(date, zone) {
+  return Utilities.formatDate(date, zone, WALL_TIME_PATTERN);
+}
+
 // Today in the home timezone.
 function todayText_() {
   return Utilities.formatDate(new Date(), settingValue_('home_timezone'), 'yyyy-MM-dd');

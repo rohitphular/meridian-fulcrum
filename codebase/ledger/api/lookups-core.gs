@@ -125,15 +125,17 @@ function buildOptions_() {
     if (!kinds.some(function(kind) { return kind.kind_key === row.kind_key; })) kinds.push({ kind_key: row.kind_key, kind_value: row.kind_value });
   });
   const accounts = accountOptions_();
+  const scopes = resolveScopes_(data.account_scopes, data.account_types).map(function(scope) {
+    scope.account_ids = eligibleAccountIds_(scope, accounts);
+    return scope;
+  });
   return {
     account_types: bySortOrder_(active(data.account_types)).map(function(row) {
       return pick_(row, ['type_key', 'type_value', 'subtype_key', 'subtype_value', 'icon']);
     }),
-    account_scopes: resolveScopes_(data.account_scopes, data.account_types).map(function(scope) {
-      scope.account_ids = eligibleAccountIds_(scope, accounts);
-      return scope;
-    }),
+    account_scopes: scopes,
     accounts: accounts,
+    add_form: addFormOptions_(categories, scopes, accounts),
     account_form: accountFormOptions_(bySortOrder_(active(data.account_types)), active(data.currencies), accounts),
     kinds: kinds,
     categories: categories.map(function(row) {
@@ -192,6 +194,8 @@ function buildCategoriesView_() {
       description:       row.description,
       is_active:         isActive_(row),
       actions:           actions.filter(function(action) { return action.kinds.indexOf(String(row.kind_key)) !== -1; }).map(function(action) { return action.key; }),
+      // `add` waits on kinds the add form cannot record yet, and is never offered on a retired row.
+      actions_later:     ADD_FORM_KINDS.indexOf(String(row.kind_key)) === -1 || !isActive_(row) ? ['add'] : [],
     };
   });
 

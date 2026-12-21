@@ -77,7 +77,8 @@ function validateTerms_(terms, context) {
 
 // `existing` is the stored row on update, null on create.
 // `context`: { accounts (live rows), subtypes (by key), currencies (active
-// rows), today, inUse (the account has transactions) }.
+// rows), today, inUse (the account has transactions), firstTransactionAt
+// (wall time of its earliest transaction, or '') }.
 function validateAccount_(body, existing, context) {
   const fail = function(code) { return { ok: false, error: code }; };
   const same = function(column, value) { return existing !== null && textOf_(existing[column]) === value; };
@@ -120,6 +121,9 @@ function validateAccount_(body, existing, context) {
   });
   if (taken) return fail('account_name_taken');
   if (existing !== null && context.inUse && (!same('subtype_key', subtypeKey) || !same('currency_code', currency))) return fail('account_in_use');
+  // History starts at tracking_from: it may move back freely, but never past
+  // a transaction that is already recorded.
+  if (existing !== null && textOf_(context.firstTransactionAt) !== '' && trackingFrom > context.firstTransactionAt) return fail('account_tracking_in_use');
   const terms = validateTerms_(body.terms, { accounts: context.accounts, accountId: id });
   if (terms.ok !== true) return terms;
 

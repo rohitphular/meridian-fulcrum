@@ -73,8 +73,18 @@ function getColIndex(schema, name) {
   return f.sheet_column_position - 1;
 }
 
+// Sheets reads text that starts with = + - or @ as a formula. A leading
+// apostrophe tells it "this is text": the cell then holds the text exactly as
+// typed and reads back without the apostrophe. Text that itself starts with an
+// apostrophe gets one more for the same reason. Numbers, booleans and dates
+// pass through. Every write by header name goes through here (rowValues_);
+// a write built by hand must call this for anything a person typed.
+function cellValue_(value) {
+  return typeof value === 'string' && /^[=+\-@']/.test(value) ? "'" + value : value;
+}
+
 function rowValues_(headers, obj) {
-  return headers.map(function(h) { return (obj[h] !== null && obj[h] !== undefined) ? obj[h] : ''; });
+  return headers.map(function(h) { return (obj[h] !== null && obj[h] !== undefined) ? cellValue_(obj[h]) : ''; });
 }
 
 // Appends an object as a row, by header name. Returns the object with `_row`.

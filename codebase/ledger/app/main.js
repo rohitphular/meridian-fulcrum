@@ -5,6 +5,7 @@ import { LedgerAPI } from './core/api.js';
 import { initNav, showSection } from './core/nav.js';
 import { startAuth } from './core/auth.js';
 import { loadSettings, paintHeader } from './core/header.js';
+import { initMonths } from './core/months.js';
 
 const THEME_COLORS = { light: '#EEF1F5', dark: '#0D1117' };
 
@@ -39,6 +40,16 @@ function init() {
   LedgerAPI.onBusy(showLoading, hideLoading);
 
   initNav();
+  initMonths();
+
+  // A section asks for another one (Categories → the add form; a field with
+  // no account → Accounts) without importing the navigation.
+  document.addEventListener('lg:open', e => { showSection(e.detail.section); window.scrollTo(0, 0); });
+  // The header's month changed: the month screens are drawn again for it.
+  document.addEventListener('lg:month', () => {
+    state.transactions = { status: 'idle', data: null, message: '', open: null };
+    showSection(state.section);
+  });
 
   // Dispatched after sign-in and after every successful change: the screen is
   // drawn again from fresh server data.
@@ -48,6 +59,9 @@ function init() {
     state.settings = { status: 'idle', data: null, message: '', editing: null };
     state.options = { status: 'idle', data: null, message: '' };
     state.accounts = { status: 'idle', data: null, message: '', open: null, form: null, valuing: null };
+    state.months = { status: 'idle', data: null };
+    state.transactions = { status: 'idle', data: null, message: '', open: null };
+    // state.add is kept: the form stays on its subcategory for the next entry.
     paintHeader();
     loadSettings();
     showSection(state.section ?? store.get('section'));

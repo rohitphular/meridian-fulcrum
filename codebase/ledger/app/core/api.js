@@ -147,6 +147,11 @@ export const LedgerAPI = {
   updateAccount:   fields => _post({ action: 'update_account', ...fields }),
   closeAccount:    (id, updatedAt) => _post({ action: 'close_account', id, updated_at: updatedAt }),
   createValuation: fields => _post({ action: 'create_valuation', ...fields }),
+
+  // Income and spending (task 06). `month` is yyyy-MM; '' means this month.
+  viewTransactions:  month => _get(month === '' ? { action: 'view_transactions' } : { action: 'view_transactions', month }),
+  viewMonths:        () => _get({ action: 'view_months' }),
+  createTransaction: fields => _post({ action: 'create_transaction', ...fields }),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.

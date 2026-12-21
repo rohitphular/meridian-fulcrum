@@ -24,7 +24,7 @@ test('Accounts is a section, before Categories, with an icon that exists', async
   const { hasIcon } = await load('_shared/icons.js');
   const sections = read('app/sections/sections.js');
   const keys = [...sections.matchAll(/key: '([a-z]+)'/g)].map(match => match[1]);
-  assert.deepEqual(keys, ['accounts', 'categories', 'settings']);
+  assert.deepEqual(keys, ['transactions', 'add', 'accounts', 'categories', 'settings']);
   const iconName = /key: 'accounts', label: 'Accounts', icon: '([a-z]+)'/.exec(sections)[1];
   assert.equal(hasIcon(iconName), true);
 });

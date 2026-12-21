@@ -48,10 +48,27 @@ function accountTypeKey_(account) {
 
 // ── Balance, value, net worth ─────────────────────────────────────────────────
 
-// The transactions that move balances. There is no transactions tab until
-// task 06, which replaces this body with the read; no tab is created here.
+// Every row of the transactions tab, deleted ones included (callers pass them
+// through liveRows_). Read once per data version; a handler that writes a
+// transaction calls forgetTransactions_ before it reads balances again.
 function readTransactions_() {
-  return [];
+  return accountMemo_('transactions', function() { return sheetToObjects(transactionsSheet_()); });
+}
+
+function forgetTransactions_() {
+  delete ACCOUNT_MEMO_.transactions;
+}
+
+// When the account's earliest transaction happened (wall time), or ''.
+function firstTransactionAt_(account) {
+  const id = String(account.id);
+  let first = '';
+  liveRows_(readTransactions_()).forEach(function(row) {
+    if (String(row.to_account_id) !== id && String(row.from_account_id) !== id) return;
+    const at = wallTimeText_(row.occurred_at);
+    if (at !== '' && (first === '' || at < first)) first = at;
+  });
+  return first;
 }
 
 // opening_balance + everything received − everything sent, over transactions
@@ -121,7 +138,7 @@ function netWorthContribution_(account, date, displayCurrency) {
 // ── Mutations ─────────────────────────────────────────────────────────────────
 
 function accountContext_(accounts) {
-  return { accounts: accounts, subtypes: subtypeIndex_(), currencies: activeCurrencies_(), today: todayText_(), inUse: false };
+  return { accounts: accounts, subtypes: subtypeIndex_(), currencies: activeCurrencies_(), today: todayText_(), inUse: false, firstTransactionAt: '' };
 }
 
 function findAccount_(accounts, id) {
@@ -156,6 +173,7 @@ function updateAccount_(body) {
   if (stale !== null) return stale;
   const context = accountContext_(accounts);
   context.inUse = hasTransactions_(row);
+  context.firstTransactionAt = firstTransactionAt_(row);
   const checked = validateAccount_(body, row, context);
   if (checked.ok !== true) return checked;
 

@@ -2,6 +2,7 @@ import { state } from './state.js';
 import { el, esc, store, dockLayout } from './utils.js';
 import { icon } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
+import { showMonth } from './months.js';
 
 const _byKey = key => SECTIONS.find(s => s.key === key);
 
@@ -11,6 +12,7 @@ export function showSection(key) {
   state.moreOpen = false;
   store.set('section', section.key);
   drawNav();
+  showMonth(section.month === true);
   section.render(el('view'));
 }
 

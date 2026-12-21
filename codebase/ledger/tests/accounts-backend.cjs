@@ -306,7 +306,7 @@ test('balanceOf_ is opening + received − sent over transactions that are not d
   const bank = add(runtime, { opening_balance: '100' });
   const card = add(runtime, { name: 'Card', subtype_key: 'credit-card', opening_balance: '-663', terms: { credit_limit: '700' } });
   assert.deepEqual(JSON.parse(JSON.stringify(runtime.ctx.readTransactions_())), []);
-  assert.equal(tab(runtime, 'transactions'), undefined);   // task 06 makes the tab
+  assert.equal(tab(runtime, 'transactions').rows.length, 1);   // task 06: the tab is real, and empty
   runtime.ctx.readTransactions_ = () => [
     { from_account_id: card, from_amount: 20, to_account_id: '', to_amount: '', deleted_at: '' },      // spend on the card
     { from_account_id: bank, from_amount: 100, to_account_id: card, to_amount: 100, deleted_at: '' },  // pay the card

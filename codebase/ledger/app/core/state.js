@@ -22,4 +22,20 @@ export const state = {
   // `form` is null or { id (null for a new account), draft, error, closing }.
   // `valuing` is null or { id, valued_on, value, error }.
   accounts: { status: 'idle', data: null, message: '', open: null, form: null, valuing: null },
+
+  // The month the month screens show: yyyy-MM, or null for the server's
+  // current month until view_months has answered. `months` is that answer.
+  month: null,
+  months: { status: 'idle', data: null },
+
+  // Transactions for `month`. `open` is the id of the row showing its whole line.
+  transactions: { status: 'idle', data: null, message: '', open: null },
+
+  // The add form. It survives a reload, so several entries can follow each
+  // other. `sub` and `kind` are the chosen subcategory and kind (null: the
+  // server's default); `subOf` remembers the subcategory last chosen per kind.
+  // `pick` is the category picker being open, `q` its search text.
+  // `draft` holds what was typed; `when` '' means now.
+  // `flash` is null or { text, warn } from the last save.
+  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', from: '', to: '', when: '', description: '' }, error: '', flash: null, saving: false },
 };

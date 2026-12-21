@@ -43,21 +43,32 @@ function memoryCache() {
   };
 }
 
+// What Sheets does with a written string: one that starts with = + - or @ is
+// read as a formula (counted in `formulas`, so a test can see it happen); a
+// leading apostrophe means "text" and is not part of the stored value.
+const FORMULA_START = /^[=+\-@]/;
+
 class Sheet {
-  constructor(name, rows = []) { this.name = name; this.rows = rows.map(row => row.slice()); this.reads = 0; this.writes = 0; }
+  constructor(name, rows = []) { this.name = name; this.rows = rows.map(row => row.slice()); this.reads = 0; this.writes = 0; this.formulas = 0; }
+  entered(value) {
+    if (typeof value !== 'string') return value;
+    if (value.startsWith("'")) return value.slice(1);
+    if (FORMULA_START.test(value)) this.formulas++;
+    return value;
+  }
   getName() { return this.name; }
   setName(name) { this.name = name; }
   getLastRow() { return this.rows.length; }
   getLastColumn() { return Math.max(0, ...this.rows.map(row => row.length)); }
   getDataRange() { return { getValues: () => { this.reads++; return this.rows.map(row => row.slice()); } }; }
   setFrozenRows() {}
-  appendRow(row) { this.writes++; this.rows.push(row.slice()); }
+  appendRow(row) { this.writes++; this.rows.push(row.map(value => this.entered(value))); }
   getRange(start, column, count = 1, width = 1) {
     const write = values => {
       this.writes++;
       values.forEach((row, offset) => {
         while (this.rows.length < start + offset) this.rows.push([]);
-        row.forEach((value, index) => { this.rows[start - 1 + offset][column - 1 + index] = value; });
+        row.forEach((value, index) => { this.rows[start - 1 + offset][column - 1 + index] = this.entered(value); });
       });
     };
     return {
@@ -91,8 +102,16 @@ function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock =
     SpreadsheetApp: { getActiveSpreadsheet: () => ss },
     LockService: { getScriptLock: () => ({ tryLock: () => { lock.attempts++; return lock.free; }, releaseLock() { lock.releases++; } }) },
     Utilities: {
-      getUuid: () => crypto.randomUUID(), // Only the pattern the app uses for days is honoured; anything else is ISO.
-      formatDate: (date, zone, pattern) => (pattern === 'yyyy-MM-dd' ? new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date) : date.toISOString()),
+      getUuid: () => crypto.randomUUID(),
+      // Only the two patterns the app uses are honoured (a day, and a local date-time); anything else is ISO.
+      formatDate: (date, zone, pattern) => {
+        if (pattern === 'yyyy-MM-dd') return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+        if (pattern === "yyyy-MM-dd'T'HH:mm:ss") {
+          const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(date).map(part => [part.type, part.value]));
+          return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`;
+        }
+        return date.toISOString();
+      },
       MacAlgorithm: { HMAC_SHA_1: 'sha1' },
       // GAS returns signed bytes (-128..127).
       computeHmacSignature: (algorithm, message, key) => Array.from(crypto.createHmac(algorithm, Buffer.from(key)).update(Buffer.from(message)).digest(), byte => (byte > 127 ? byte - 256 : byte)),

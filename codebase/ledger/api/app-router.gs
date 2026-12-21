@@ -17,6 +17,8 @@ function getActions_() {
     check_lookups: checkLookups_,
     view_settings: viewSettings_,
     view_accounts: viewAccounts_,
+    view_transactions: viewTransactions_,
+    view_months: viewMonths_,
   };
 }
 
@@ -30,6 +32,7 @@ function postActions_() {
     update_account: updateAccount_,
     close_account: closeAccount_,
     create_valuation: createValuation_,
+    create_transaction: createTransaction_,
   };
 }
 
@@ -146,6 +149,19 @@ function errorMessage_(code) {
     account_opened_invalid:     'The opening date is not a valid date.',
     account_opening_sign:       'A debt\'s opening balance is zero or negative. Any other account\'s is zero or more.',
     account_in_use:             'The type and currency cannot change once the account has transactions.',
+    account_tracking_in_use:    'Tracking cannot start after the account\'s first transaction. Choose that day or an earlier one.',
+    subcategory_invalid:        'Choose a category from the list.',
+    from_account_required:      'Choose the account the money left.',
+    from_account_not_allowed:   'This category does not take money from an account.',
+    from_account_ineligible:    'That account cannot be used to pay for this category.',
+    to_account_required:        'Choose the account the money went into.',
+    to_account_not_allowed:     'This category does not put money into an account.',
+    to_account_ineligible:      'That account cannot receive money for this category.',
+    amount_invalid:             'Enter an amount greater than zero.',
+    same_account:               'The two accounts must be different.',
+    amounts_differ:             'Both accounts hold the same currency, so the two amounts must be equal.',
+    before_tracking:            'That is before the account\'s Tracking from date. Use a later date, or move Tracking from back on Accounts.',
+    occurred_at_invalid:        'Enter when it happened. It cannot be more than a day ahead.',
     account_not_found:          'That account is no longer there. Reload and try again.',
     account_closed:             'That account is closed.',
     account_not_settled:        'The account still has a balance. Bring it to zero before closing.',
