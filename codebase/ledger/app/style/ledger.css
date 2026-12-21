@@ -290,3 +290,14 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:479px){.top:has(.monthbox select:not([hidden])) #ratesNote{display:none}}
 select:disabled,input:disabled{opacity:.55;cursor:default}
 @media(max-width:359px){.top{gap:6px;padding-left:12px;padding-right:12px}.monthbox button{width:36px}}
+/* payees: three summary cards, the search with its filter, and a row's edit and merge forms */
+.pay-cards{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+.pay-cards .card{margin:0}
+.pay-cards td{padding:7px 4px}
+.pay-cards td:first-child{overflow-wrap:anywhere}
+.pay-none{margin:0}
+.pay-filter{margin-bottom:14px}
+.pay-filter button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--canvas)}
+.pay-edit{display:flex;flex-direction:column;gap:12px;padding:2px 2px 14px}
+.pay-edit .msg{margin:0}
+#payList .card>.row:first-child{border-top:0}

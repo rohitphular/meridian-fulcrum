@@ -8,6 +8,7 @@
 import { renderAccounts } from './accounts.js';
 import { renderAdd } from './add.js';
 import { renderCategories } from './categories.js';
+import { renderPayees } from './payees.js';
 import { renderSettings } from './settings.js';
 import { renderTransactions } from './transactions.js';
 
@@ -15,6 +16,7 @@ export const SECTIONS = [
   { key: 'transactions', label: 'Transactions', icon: 'list', render: renderTransactions, month: true },
   { key: 'add', label: 'Add transaction', dockLabel: 'Add', icon: 'plus', render: renderAdd },
   { key: 'accounts', label: 'Accounts', icon: 'wallet', render: renderAccounts },
+  { key: 'payees', label: 'Payees', icon: 'store', render: renderPayees },
   { key: 'categories', label: 'Categories', icon: 'tag', render: renderCategories },
   { key: 'settings', label: 'Settings', icon: 'sliders', render: renderSettings },
 ];

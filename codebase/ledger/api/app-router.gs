@@ -20,6 +20,8 @@ function getActions_() {
     view_transactions: viewTransactions_,
     view_months: viewMonths_,
     get_transaction: getTransaction_,
+    match_payee: matchPayee_,
+    view_payees: viewPayees_,
   };
 }
 
@@ -36,6 +38,9 @@ function postActions_() {
     create_transaction: createTransaction_,
     update_transaction: updateTransaction_,
     delete_transaction: deleteTransaction_,
+    update_payee: updatePayee_,
+    merge_payee: mergePayee_,
+    retire_payee: retirePayee_,
   };
 }
 
@@ -166,6 +171,15 @@ function errorMessage_(code) {
     before_tracking:            'That is before the account\'s Tracking from date. Use a later date, or move Tracking from back on Accounts.',
     occurred_at_invalid:        'Enter when it happened. It cannot be more than a day ahead.',
     transaction_not_found:      'That transaction is no longer there. It may have been deleted somewhere else.',
+    payee_not_allowed:          'A transfer or an adjustment has no payee: both sides are your own accounts.',
+    payee_invalid:              'That payee is no longer in use. Choose another, or type its name.',
+    payee_name_required:        'A payee needs a name with at least one letter or digit.',
+    payee_name_taken:           'That name matches another payee. Merge instead.',
+    payee_merge_invalid:        'Choose a different payee that is still in use to merge into.',
+    payee_link_invalid:         'A payee can be linked only to a debt account that is open, and to a beneficiary that is in use.',
+    payee_type_invalid:         'Choose a type from the list.',
+    payee_channel_invalid:      'Choose a channel from the list.',
+    payee_not_found:            'That payee is no longer there. It may have been merged or removed somewhere else.',
     account_not_found:          'That account is no longer there. Reload and try again.',
     account_closed:             'That account is closed.',
     account_not_settled:        'The account still has a balance. Bring it to zero before closing.',

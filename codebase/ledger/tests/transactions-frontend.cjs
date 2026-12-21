@@ -36,12 +36,12 @@ test('Transactions and Add are sections, first in the order, with icons that exi
   const { dockLayout } = await load('_shared/utils.js');
   const sections = read('app/sections/sections.js');
   const entries = [...sections.matchAll(/\{ key: '([a-z]+)', label: '([A-Za-z ]+)',(?: dockLabel: '([A-Za-z]+)',)? icon: '([a-z]+)', render: \w+(, month: true)? \}/g)];
-  assert.deepEqual(entries.map(m => m[1]), ['transactions', 'add', 'accounts', 'categories', 'settings']);
+  assert.deepEqual(entries.map(m => m[1]), ['transactions', 'add', 'accounts', 'payees', 'categories', 'settings']);
   for (const m of entries) assert.equal(hasIcon(m[4]), true, m[4]);
   assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['transactions']);
   assert.equal(entries[1][3], 'Add');
-  // Five sections: all in the phone dock, Add raised in the middle.
-  assert.deepEqual(dockLayout(entries.map(m => m[1])), { main: ['transactions', 'accounts', 'add', 'categories', 'settings'], rest: [], raised: true });
+  // Six sections (Payees joined in task 09): four in the phone dock with Add raised in the middle, the rest under More.
+  assert.deepEqual(dockLayout(entries.map(m => m[1])), { main: ['transactions', 'accounts', 'add', 'payees'], rest: ['categories', 'settings'], raised: true });
 });
 
 test('settle keeps a chosen subcategory and its kind, else falls to the first of the kind', async () => {
@@ -85,7 +85,7 @@ test('typed values survive a change of category: sal → Monthly pay switches th
   assert.deepEqual([add.kind, add.sub], ['income', 'monthly-pay']);
   assert.equal(add.draft, typed);   // nothing typed was touched
   const body = transactionBody(add.draft, of(f, add.sub), add.draft.when);
-  assert.deepEqual(body, { subcategory_key: 'monthly-pay', occurred_at: '2026-12-20T09:15', description: 'December', to_account_id: ids.bank, to_amount: '6400' });
+  assert.deepEqual(body, { subcategory_key: 'monthly-pay', occurred_at: '2026-12-20T09:15', description: 'December', to_account_id: ids.bank, to_amount: '6400', payee_name: '' });
   assert.equal(amountLabel(f, of(f, add.sub), add.draft), 'Amount (GBP)');
 });
 
@@ -136,7 +136,7 @@ test('the server accepts exactly what the form sends, for spending and for incom
   const f = form();
   const now = nowIn(f.timezone, new Date('2026-12-21T12:00:00Z'));
   const spend = transactionBody(draft({ amount: '20.00', from: ids.card, description: 'Tesco' }), of(f, 'groceries'), now);
-  assert.deepEqual(Object.keys(spend).sort(), ['description', 'from_account_id', 'from_amount', 'occurred_at', 'subcategory_key']);
+  assert.deepEqual(Object.keys(spend).sort(), ['description', 'from_account_id', 'from_amount', 'occurred_at', 'payee_name', 'subcategory_key']);
   const first = runtime.post({ action: 'create_transaction', ...spend });
   assert.equal(first.ok, true, JSON.stringify(first));
   assert.equal(first.data.message, 'Saved. Barclaycard is now −£683.00.');

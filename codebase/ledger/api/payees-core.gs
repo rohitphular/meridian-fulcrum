@@ -1,0 +1,428 @@
+// =============================================================================
+// LEDGER — Payees: the tab; a payee added or brought back with a transaction;
+// rename, merge and retire; the hint under the payee field (match_payee); what
+// get_options needs; and the Payees screen's payload.
+// =============================================================================
+
+function payeesSheet_() {
+  return getOrCreateSheet(PAYEES_SHEET, PAYEE_COLUMNS, { keyColumns: PAYEE_KEY_COLUMNS });
+}
+
+// Every payee that has not been deleted or merged away, retired ones included.
+function readPayees_() {
+  return liveRows_(sheetToObjects(payeesSheet_()));
+}
+
+// Name by payee id, for rows that show who a transaction was with.
+function payeeNames_() {
+  const names = {};
+  sheetToObjects(payeesSheet_()).forEach(function(row) { names[String(row.id)] = textOf_(row.name); });
+  return names;
+}
+
+function labelOf_(list, value) {
+  const entry = list.find(function(item) { return item.value === value; });
+  return entry === undefined ? value : entry.label;
+}
+
+// By payee id: how many transactions name it (`count`), how many per
+// subcategory (`bySub`), and the most recent of them (`last`, by when it
+// happened, then by when it was entered).
+function payeeUsage_() {
+  const usage = {};
+  liveRows_(readTransactions_()).forEach(function(row) {
+    const id = textOf_(row.payee_id);
+    if (id === '') return;
+    if (!Object.prototype.hasOwnProperty.call(usage, id)) usage[id] = { count: 0, bySub: {}, last: null, lastAt: '', lastMade: '' };
+    const entry = usage[id];
+    const key = textOf_(row.subcategory_key);
+    entry.count++;
+    entry.bySub[key] = (entry.bySub[key] || 0) + 1;
+    const at = wallTimeText_(row.occurred_at), made = isoText_(row.created_at);
+    if (entry.last === null || at > entry.lastAt || (at === entry.lastAt && made > entry.lastMade)) {
+      entry.last = row; entry.lastAt = at; entry.lastMade = made;
+    }
+  });
+  return usage;
+}
+
+// How many live rows of a tab name this payee.
+function payeeReferences_(sheet, id) {
+  return liveRows_(sheetToObjects(sheet)).filter(function(row) { return textOf_(row.payee_id) === id; }).length;
+}
+
+// ── With a transaction ────────────────────────────────────────────────────────
+
+// Called once a transaction has passed every check (`checked` is what
+// validateTransaction_ returned) and before it is written: adds the payee that
+// was typed for the first time, or brings a retired one back, and puts the id
+// on the transaction. Returns null, or { id, name, created, revived }.
+function savePayeeFor_(checked) {
+  const payee = checked.payee;
+  const transaction = checked.transaction;
+  if (payee.create !== null) {
+    // Only a name, and where the transaction was when that was given.
+    const row = stampCreate_({
+      name: payee.create.name, payee_type_key: '', channel: '',
+      area: transaction.area, city: transaction.city, country: transaction.country,
+      linked_account_id: '', beneficiary_key: '', is_active: true, merged_into_id: '', notes: '',
+    });
+    appendObject_(payeesSheet_(), row);
+    transaction.payee_id = row.id;
+    console.log('savePayeeFor_: created=' + row.id);
+    return { id: row.id, name: payee.create.name, created: true, revived: false };
+  }
+  if (payee.row === null) return null;
+  if (payee.revive) {
+    payee.row.is_active = true;
+    writeObject_(payeesSheet_(), stampUpdate_(payee.row));
+    console.log('savePayeeFor_: revived=' + payee.row.id);
+  }
+  return { id: String(payee.row.id), name: textOf_(payee.row.name), created: false, revived: payee.revive };
+}
+
+// What the save's message says about the payee, after its first word.
+function payeeSentence_(saved) {
+  if (saved === null) return '';
+  if (saved.created) return ' New payee \u201c' + saved.name + '\u201d added.';
+  if (saved.revived) return ' ' + saved.name + ' is back in the payee list.';
+  return '';
+}
+
+// ── match_payee ───────────────────────────────────────────────────────────────
+
+// The hint under the payee field: whether the typed name is a payee already
+// (after normalising), and what it was last used for. `last` is what a fresh
+// form may start from. Not cached: it is asked for as the user types.
+function matchPayee_(params) {
+  const name = textOf_(params.name);
+  const key = normalise_(name);
+  const answer = function(match, isNew, last, hint) {
+    return { ok: true, data: { name: name, match: match, is_new: isNew, last: last, hint: hint } };
+  };
+  if (key === '') return answer(null, false, null, PAYEE_HINT);
+  const row = readPayees_().find(function(payee) { return normalise_(payee.name) === key; });
+  if (row === undefined) return answer(null, true, null, 'New payee. Saving will add \u201c' + name + '\u201d.');
+
+  const active = isActive_(row);
+  const usage = payeeUsage_()[String(row.id)];
+  let last = null;
+  let hint = 'Existing payee: ' + textOf_(row.name);
+  if (usage !== undefined) {
+    const used = usage.last;
+    const categories = categoryIndex_();
+    const subKey = textOf_(used.subcategory_key);
+    const subName = Object.prototype.hasOwnProperty.call(categories, subKey) ? textOf_(categories[subKey].subcategory_value) : subKey;
+    // Where the payee is, when it has a place; else where it was last used.
+    const place = textOf_(row.area) !== '' || textOf_(row.city) !== '' || textOf_(row.country) !== '' ? row : used;
+    last = {
+      subcategory_key: subKey, subcategory_value: subName,
+      from_account_id: textOf_(used.from_account_id), to_account_id: textOf_(used.to_account_id),
+      area: textOf_(place.area), city: textOf_(place.city), country: textOf_(place.country),
+    };
+    hint += ' \u00b7 last used for ' + subName;
+  }
+  if (!active) hint += ' \u00b7 retired; saving brings it back';
+  return answer({ id: String(row.id), name: textOf_(row.name), is_active: active }, false, last, hint);
+}
+
+// ── get_options ───────────────────────────────────────────────────────────────
+
+// Active payees by name (`list`), and for each subcategory the ones used with
+// it, most used first (`bySub`): the form lists those first.
+function payeeOptions_() {
+  const byName = function(a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); };
+  const list = readPayees_().filter(isActive_).map(function(row) { return { id: String(row.id), name: textOf_(row.name) }; }).sort(byName);
+  const usage = payeeUsage_();
+  const bySub = {};
+  list.forEach(function(payee) {
+    if (!Object.prototype.hasOwnProperty.call(usage, payee.id)) return;
+    Object.keys(usage[payee.id].bySub).forEach(function(key) {
+      if (!Object.prototype.hasOwnProperty.call(bySub, key)) bySub[key] = [];
+      bySub[key].push({ id: payee.id, name: payee.name, count: usage[payee.id].bySub[key] });
+    });
+  });
+  Object.keys(bySub).forEach(function(key) {
+    bySub[key] = bySub[key].sort(function(a, b) { return b.count - a.count || byName(a, b); }).map(function(entry) { return entry.id; });
+  });
+  return { list: list, bySub: bySub };
+}
+
+// ── update_payee, merge_payee, retire_payee ───────────────────────────────────
+
+function findPayee_(rows, id) {
+  const wanted = textOf_(id);
+  return wanted === '' ? undefined : rows.find(function(row) { return String(row.id) === wanted; });
+}
+
+// Name and attributes. Every transaction shows a new name at once, because
+// they hold the id. A name that matches another payee is refused: merge.
+function updatePayee_(body) {
+  const sheet = payeesSheet_();
+  const rows = liveRows_(sheetToObjects(sheet));
+  const row = findPayee_(rows, body.id);
+  if (row === undefined) return { ok: false, error: 'payee_not_found' };
+  const stale = checkFresh_(row, body.expected_updated_at);
+  if (stale !== null) return stale;
+  const checked = validatePayee_(body, row, { payees: rows, accounts: readAccounts_(), beneficiaries: readLookup_('beneficiaries') });
+  if (checked.ok !== true) return checked;
+
+  const was = textOf_(row.name);
+  writeObject_(sheet, stampUpdate_(Object.assign(row, checked.changes)));
+  console.log('updatePayee_: id=' + row.id);
+  const name = textOf_(row.name);
+  return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, name: name,
+    message: 'Saved ' + name + (was === name ? '' : ' (was ' + was + ')') + '. Every transaction shows it.' } };
+}
+
+// Points every live row of a tab that names `fromId` at `intoId`, in two
+// writes however many rows there are. Returns how many rows moved.
+function repointPayee_(sheet, fromId, intoId) {
+  const values = sheet.getDataRange().getValues();
+  if (values.length <= 1) return 0;
+  const headers = values[0];
+  const payeeCol = headers.indexOf('payee_id'), updatedCol = headers.indexOf('updated_at'), deletedCol = headers.indexOf('deleted_at');
+  if (payeeCol === -1) return 0;
+  const payeeCells = [], updatedCells = [];
+  let moved = 0;
+  values.slice(1).forEach(function(row) {
+    const live = deletedCol === -1 || isoText_(row[deletedCol]) === '';
+    if (live && textOf_(row[payeeCol]) === fromId) {
+      moved++;
+      row[payeeCol] = intoId;
+      if (updatedCol !== -1) row[updatedCol] = stampUpdate_({ updated_at: row[updatedCol] }).updated_at;
+    }
+    payeeCells.push([row[payeeCol]]);
+    if (updatedCol !== -1) updatedCells.push([row[updatedCol]]);
+  });
+  if (moved === 0) return 0;
+  sheet.getRange(2, payeeCol + 1, payeeCells.length, 1).setValues(payeeCells);
+  if (updatedCol !== -1) sheet.getRange(2, updatedCol + 1, updatedCells.length, 1).setValues(updatedCells);
+  return moved;
+}
+
+function countText_(n, one, many) {
+  return n + ' ' + (n === 1 ? one : many);
+}
+
+// A into B: every transaction and recurring transaction that names A names B,
+// then A is marked deleted with `merged_into_id` = B. B keeps its own
+// attributes. All under the router's one script lock. Cannot be undone.
+function mergePayee_(body) {
+  const fromId = textOf_(body.from_id), intoId = textOf_(body.into_id);
+  const sheet = payeesSheet_();
+  const rows = liveRows_(sheetToObjects(sheet));
+  const from = findPayee_(rows, fromId);
+  if (from === undefined) return { ok: false, error: 'payee_not_found' };
+  const into = findPayee_(rows, intoId);
+  if (fromId === intoId || into === undefined || !isActive_(into)) return { ok: false, error: 'payee_merge_invalid' };
+  const stale = checkFresh_(from, body.expected_updated_at);
+  if (stale !== null) return stale;
+
+  const moved = repointPayee_(transactionsSheet_(), fromId, intoId);
+  forgetTransactions_();
+  // The recurring tab arrives with task 12; until then there is nothing to move.
+  const recurring = existingSheet_(RECURRING_SHEET);
+  const movedRecurring = recurring === null ? 0 : repointPayee_(recurring, fromId, intoId);
+  softDelete_(from);
+  from.merged_into_id = intoId;
+  writeObject_(sheet, from);
+  console.log('mergePayee_: from=' + fromId + ' into=' + intoId + ' moved=' + moved + ' recurring=' + movedRecurring);
+  return { ok: true, data: { from_id: fromId, into_id: intoId, moved: moved, moved_recurring: movedRecurring,
+    message: 'Merged ' + textOf_(from.name) + ' into ' + textOf_(into.name) + ': ' + countText_(moved, 'transaction', 'transactions') + ' moved'
+      + (movedRecurring === 0 ? '' : ', and ' + countText_(movedRecurring, 'recurring transaction', 'recurring transactions')) + '.' } };
+}
+
+// How many transactions and recurring transactions name this payee.
+function payeeUses_(id) {
+  const recurring = existingSheet_(RECURRING_SHEET);
+  return payeeReferences_(transactionsSheet_(), id) + (recurring === null ? 0 : payeeReferences_(recurring, id));
+}
+
+// A payee with history leaves the picker and keeps its history. One that was
+// never used is removed (marked deleted; no row is ever physically deleted).
+function retirePayee_(body) {
+  const sheet = payeesSheet_();
+  const row = findPayee_(liveRows_(sheetToObjects(sheet)), body.id);
+  if (row === undefined) return { ok: false, error: 'payee_not_found' };
+  const stale = checkFresh_(row, body.expected_updated_at);
+  if (stale !== null) return stale;
+
+  const removed = payeeUses_(String(row.id)) === 0;
+  if (removed) softDelete_(row);
+  else { row.is_active = false; stampUpdate_(row); }
+  writeObject_(sheet, row);
+  console.log('retirePayee_: id=' + row.id + ' removed=' + removed);
+  const name = textOf_(row.name);
+  return { ok: true, data: { id: String(row.id), removed: removed,
+    message: removed ? name + ' removed.' : name + ' retired. Its history stays.' } };
+}
+
+// ── view_payees ───────────────────────────────────────────────────────────────
+
+// One summary card: spending added up by a label, largest first. Nothing is
+// dropped: a payee with the attribute empty counts under "Not set", and rows
+// past `limit` are added up in one last row.
+function payeeCard_(key, title, groups, total, money, display, limit) {
+  let rows = Object.keys(groups).filter(function(label) { return groups[label] > 0; })
+    .map(function(label) { return { label: label, amount: groups[label], unset: label === PAYEE_NOT_SET }; })
+    .sort(function(a, b) { return b.amount - a.amount || a.label.localeCompare(b.label); });
+  if (limit !== undefined && rows.length > limit) {
+    // "Not set" is always named, never folded into the rest.
+    const kept = rows.filter(function(row, i) { return i < limit || row.unset; });
+    const rest = rows.filter(function(row) { return kept.indexOf(row) === -1; });
+    const other = rest.reduce(function(sum, row) { return sum + row.amount; }, 0);
+    rows = kept.concat(rest.length === 0 ? [] : [{ label: PAYEE_OTHER_PLACES, amount: other, unset: false }]);
+  }
+  return {
+    key: key, title: title, empty_text: 'No spending with a payee yet.',
+    rows: rows.map(function(row) {
+      return { label: row.label, unset: row.unset, amount: amountText_(row.amount), amount_text: money(row.amount, display, 0),
+        share_text: total > 0 ? Math.round(row.amount / total * 100) + '%' : '' };
+    }),
+  };
+}
+
+// The Payees screen: three summaries of spending (by type, by place, online
+// and in person) over every payee, and the list, most spent first. `q` narrows
+// the list by name (normalised, so punctuation and capitals do not matter);
+// `unset_only` keeps payees with no type. Totals cover every transaction in
+// the sheet, each converted at the rate on its own date.
+// Not cached: the totals depend on the rates and the display currency.
+function viewPayees_(params) {
+  const display = settingValue_('display_currency');
+  const money = moneyFormatter_();
+  const categories = categoryIndex_();
+  const accountOf = {};
+  readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
+  const types = payeeTypes_(), channels = payeeChannels_();
+  const payees = readPayees_();
+
+  const noRate = {};
+  const inDisplay = function(amount, account, day) {
+    if (account === undefined) return null;
+    const currency = textOf_(account.currency_code);
+    try { return convert_(amount, currency, display, day); }
+    catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return null; }
+  };
+
+  const stats = {};
+  liveRows_(readTransactions_()).forEach(function(row) {
+    const id = textOf_(row.payee_id);
+    if (id === '') return;
+    if (!Object.prototype.hasOwnProperty.call(stats, id)) stats[id] = { used: 0, spent: 0, received: 0, lastDay: '' };
+    const entry = stats[id];
+    const key = textOf_(row.subcategory_key);
+    const kind = Object.prototype.hasOwnProperty.call(categories, key) ? textOf_(categories[key].kind_key) : '';
+    const day = wallTimeText_(row.occurred_at).slice(0, 10);
+    entry.used++;
+    if (day > entry.lastDay) entry.lastDay = day;
+    if (kind === SPENDING_KIND) {
+      const amount = inDisplay(Number(row.from_amount) || 0, accountOf[String(row.from_account_id)], day);
+      if (amount !== null) entry.spent += amount;
+    }
+    if (kind === INCOME_KIND) {
+      const amount = inDisplay(Number(row.to_amount) || 0, accountOf[String(row.to_account_id)], day);
+      if (amount !== null) entry.received += amount;
+    }
+  });
+  const statOf = function(row) {
+    const id = String(row.id);
+    return Object.prototype.hasOwnProperty.call(stats, id) ? stats[id] : { used: 0, spent: 0, received: 0, lastDay: '' };
+  };
+
+  // The summaries are of every payee, whatever the list is narrowed to.
+  const byType = {}, byPlace = {}, byChannel = {};
+  let total = 0;
+  const addTo = function(groups, label, amount) { groups[label] = (groups[label] || 0) + amount; };
+  payees.forEach(function(row) {
+    const spent = statOf(row).spent;
+    total += spent;
+    addTo(byType, textOf_(row.payee_type_key) === '' ? PAYEE_NOT_SET : labelOf_(types, textOf_(row.payee_type_key)), spent);
+    addTo(byPlace, textOf_(row.area) === '' ? PAYEE_NOT_SET : textOf_(row.area), spent);
+    addTo(byChannel, textOf_(row.channel) === '' ? PAYEE_NOT_SET : labelOf_(channels, textOf_(row.channel)), spent);
+  });
+
+  const search = textOf_(params.q);
+  const needle = normalise_(search);
+  const unsetOnly = textOf_(params.unset_only) === 'true';
+  const filtered = needle !== '' || unsetOnly;
+  const unsetCount = payees.filter(function(row) { return textOf_(row.payee_type_key) === ''; }).length;
+  const targets = payees.filter(isActive_).map(function(row) { return { id: String(row.id), name: textOf_(row.name) }; })
+    .sort(function(a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
+
+  const rows = payees.filter(function(row) {
+    if (unsetOnly && textOf_(row.payee_type_key) !== '') return false;
+    return needle === '' || normalise_(row.name).indexOf(needle) !== -1;
+  }).map(function(row) { return { row: row, stat: statOf(row) }; }).sort(function(a, b) {
+    return b.stat.spent - a.stat.spent || b.stat.received - a.stat.received
+      || textOf_(a.row.name).toLowerCase().localeCompare(textOf_(b.row.name).toLowerCase());
+  }).map(function(entry) {
+    const row = entry.row, stat = entry.stat;
+    const name = textOf_(row.name);
+    const active = isActive_(row);
+    const typeKey = textOf_(row.payee_type_key), channel = textOf_(row.channel), area = textOf_(row.area);
+    const spent = roundMoney_(stat.spent), received = roundMoney_(stat.received);
+    const account = textOf_(row.linked_account_id) === '' ? undefined : accountOf[textOf_(row.linked_account_id)];
+    const uses = countText_(stat.used, 'transaction', 'transactions');
+    const actions = [{ key: 'edit', label: 'Edit', icon: 'pencil' }];
+    if (targets.some(function(target) { return target.id !== String(row.id); })) actions.push({ key: 'merge', label: 'Merge into\u2026', icon: 'merge' });
+    if (stat.used === 0) actions.push({ key: 'retire', label: 'Remove', icon: 'trash' });
+    else if (active) actions.push({ key: 'retire', label: 'Retire', icon: 'stop' });
+    return {
+      id:          String(row.id),
+      updated_at:  isoText_(row.updated_at),
+      name:        name,
+      icon:        typeKey === '' ? PAYEE_ICON : types.find(function(type) { return type.value === typeKey; }).icon,
+      is_active:   active,
+      flags:       active ? [] : [{ label: 'Retired', tone: '' }],
+      // Type, channel, place, times used, last used: the muted line.
+      line:        [typeKey === '' ? 'No type' : labelOf_(types, typeKey), channel === '' ? '' : labelOf_(channels, channel), area,
+        stat.used === 0 ? 'not used' : 'used ' + (stat.used === 1 ? 'once' : stat.used + ' times'),
+        stat.lastDay === '' ? '' : 'last ' + shortDay_(stat.lastDay),
+        account === undefined ? '' : 'debt: ' + textOf_(account.name),
+        textOf_(row.beneficiary_key) === '' ? '' : 'beneficiary: ' + textOf_(row.beneficiary_key),
+      ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      used:        stat.used,
+      spent:       amountText_(spent),
+      received:    amountText_(received),
+      // Spent is the figure; what was received sits under it, or stands alone.
+      amount_text: spent > 0 ? money(spent, display) : received > 0 ? '+' + money(received, display) : '',
+      small_text:  spent > 0 && received > 0 ? '+' + money(received, display) + ' received' : spent > 0 ? '' : received > 0 ? 'received' : '',
+      tone:        spent > 0 || received === 0 ? '' : 'pos',
+      form:        { name: name, payee_type_key: typeKey, channel: channel, area: area },
+      actions:     actions,
+      merge:       { label: 'Merge ' + uses, note: uses + ' will move to the payee you choose, and ' + name + ' is removed. This cannot be undone.' },
+      retire:      stat.used === 0
+        ? { ask: 'Remove ' + name + '? It was never used.', yes: 'Yes, remove' }
+        : { ask: 'Retire ' + name + '? It stops being suggested when you add a transaction; its history stays.', yes: 'Yes, retire' },
+    };
+  });
+
+  const missing = Object.keys(noRate);
+  return {
+    ok: true,
+    data: {
+      display_currency: display,
+      count:       payees.length,
+      summary:     payees.length === 0 ? '' : countText_(payees.length, 'payee', 'payees') + '. Totals cover everything recorded.',
+      note:        missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some dates, so those amounts are left out of the totals.',
+      cards: [
+        payeeCard_('type', 'Spending by payee type', byType, total, money, display),
+        payeeCard_('place', 'Spending by place', byPlace, total, money, display, PAYEE_PLACES_SHOWN),
+        payeeCard_('channel', 'Online and in person', byChannel, total, money, display),
+      ],
+      filtered:     filtered,
+      filter:       { q: search, unset_only: unsetOnly },
+      search_label: 'Search payees',
+      unset:        { label: 'No type set (' + unsetCount + ')', count: unsetCount },
+      empty_text:   filtered ? 'No payee matches.' : 'No payees yet. Type a name in the Payee field when you add a transaction.',
+      // The edit form's lists, each starting with "Not set".
+      types:        [{ value: '', label: PAYEE_NOT_SET }].concat(types.map(function(type) { return { value: type.value, label: type.label }; })),
+      channels:     [{ value: '', label: PAYEE_NOT_SET }].concat(channels),
+      area_placeholder: 'No single place',
+      merge_targets: targets,
+      rows:         rows,
+    },
+  };
+}

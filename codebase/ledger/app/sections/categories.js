@@ -10,7 +10,7 @@ import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from
 const ACTION_HANDLERS = {
   // Opens the add form on this subcategory; what is already typed there stays.
   add: key => {
-    state.add = { ...state.add, sub: key, kind: null, pick: false, q: '', error: '', flash: null };
+    state.add = { ...state.add, sub: key, kind: null, pick: false, q: '', error: '', flash: null, touched: { ...state.add.touched, sub: true } };
     document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } }));
   },
   // Opens the Transactions list on exactly this subcategory, for the month

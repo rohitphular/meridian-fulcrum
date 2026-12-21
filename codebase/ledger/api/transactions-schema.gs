@@ -3,7 +3,7 @@
 // One row per event. The kind is read from the subcategory, never stored.
 // =============================================================================
 
-// payee_id (task 09) and recurring_id (task 12) are created now and left empty.
+// payee_id names a row of the payees tab. recurring_id (task 12) is created now and left empty.
 const TRANSACTION_COLUMNS = ['occurred_at', 'timezone', 'subcategory_key', 'from_account_id', 'from_amount',
   'to_account_id', 'to_amount', 'payee_id', 'description', 'area', 'city', 'country', 'recurring_id'];
 // A tab named `transactions` without these belongs to the old app (see getOrCreateSheet).

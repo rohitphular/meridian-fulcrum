@@ -1,0 +1,100 @@
+// =============================================================================
+// LEDGER — Payees: the name rule, the payee part of a transaction (rule 8) and
+// the check of an edited payee. Nothing here writes.
+// =============================================================================
+
+// Lowercase, then everything that is not a letter or a digit removed. Two
+// names are the same payee when these are equal: `Sainsbury's`, `sainsburys`
+// and ` SAINSBURYS ` are one.
+function normalise_(name) {
+  return textOf_(name).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+// Rule 8 of a transaction: who was paid, or who paid. Only income and
+// spending take a payee. `payee_id` names one in use; `payee_name` is matched
+// by its normalised form, and a name that matches nothing is a payee to
+// create with the transaction.
+// `context`: { payees (live rows), currentPayeeId (the row's own, '' when new) }.
+// Returns { ok: false, error } or { ok: true, payeeId, row, create, revive }:
+//   payeeId — what the transaction stores ('' with `create` set, until saved)
+//   row     — the payee row matched, or null
+//   create  — null or { name } of the payee to add
+//   revive  — true when a retired payee was typed by name: it comes back
+function resolvePayee_(body, kindKey, context) {
+  const fail = function(code) { return { ok: false, error: code }; };
+  const done = function(payeeId, row, create, revive) { return { ok: true, payeeId: payeeId, row: row, create: create, revive: revive }; };
+  const sent = function(key) { return Object.prototype.hasOwnProperty.call(body, key); };
+  const id = textOf_(body.payee_id), name = textOf_(body.payee_name);
+
+  if (!Object.prototype.hasOwnProperty.call(payeeFields_(), kindKey)) {
+    return id !== '' || name !== '' ? fail('payee_not_allowed') : done('', null, null, false);
+  }
+
+  const payees = Array.isArray(context.payees) ? context.payees : [];
+  const current = textOf_(context.currentPayeeId);
+  if (id !== '') {
+    const row = payees.find(function(payee) { return String(payee.id) === id; });
+    // A retired payee stays on the transaction that already has it.
+    if (row === undefined || (!isActive_(row) && id !== current)) return fail('payee_invalid');
+    return done(id, row, null, false);
+  }
+  if (name !== '') {
+    const key = normalise_(name);
+    if (key === '') return fail('payee_name_required');
+    const row = payees.find(function(payee) { return normalise_(payee.name) === key; });
+    if (row === undefined) return done('', null, { name: name }, false);
+    return done(String(row.id), row, null, !isActive_(row) && String(row.id) !== current);
+  }
+  // Nothing named. A field sent empty means no payee; no field at all keeps
+  // the one the transaction has.
+  return done(sent('payee_id') || sent('payee_name') ? '' : current, null, null, false);
+}
+
+// An edit of a payee: only the fields sent change.
+// `context`: { payees (live rows), accounts (live rows), beneficiaries (live rows) }.
+// Returns { ok: false, error, ... } or { ok: true, changes }.
+function validatePayee_(body, row, context) {
+  const fail = function(code) { return { ok: false, error: code }; };
+  const sent = function(key) { return Object.prototype.hasOwnProperty.call(body, key); };
+  const oneOf = function(list, value) { return value === '' || list.some(function(entry) { return entry.value === value; }); };
+  const changes = {};
+
+  if (sent('name')) {
+    const name = textOf_(body.name);
+    const key = normalise_(name);
+    if (key === '') return fail('payee_name_required');
+    const clash = context.payees.find(function(other) { return String(other.id) !== String(row.id) && normalise_(other.name) === key; });
+    if (clash !== undefined) {
+      return {
+        ok: false, error: 'payee_name_taken',
+        message: '\u201c' + name + '\u201d matches the existing payee ' + textOf_(clash.name) + '. Merge instead.',
+        data: { payee: { id: String(clash.id), name: textOf_(clash.name) } },
+      };
+    }
+    changes.name = name;
+  }
+  if (sent('payee_type_key')) {
+    if (!oneOf(payeeTypes_(), textOf_(body.payee_type_key))) return fail('payee_type_invalid');
+    changes.payee_type_key = textOf_(body.payee_type_key);
+  }
+  if (sent('channel')) {
+    if (!oneOf(payeeChannels_(), textOf_(body.channel))) return fail('payee_channel_invalid');
+    changes.channel = textOf_(body.channel);
+  }
+  ['area', 'city', 'country', 'notes'].forEach(function(key) { if (sent(key)) changes[key] = textOf_(body[key]); });
+
+  // The debt this payee's interest and fees belong to.
+  if (sent('linked_account_id')) {
+    const id = textOf_(body.linked_account_id);
+    const account = id === '' ? undefined : context.accounts.find(function(entry) { return String(entry.id) === id; });
+    if (id !== '' && (account === undefined || !isActive_(account) || accountTypeKey_(account) !== LIABILITY_TYPE)) return fail('payee_link_invalid');
+    changes.linked_account_id = id;
+  }
+  if (sent('beneficiary_key')) {
+    const key = textOf_(body.beneficiary_key);
+    const known = context.beneficiaries.some(function(entry) { return textOf_(entry.beneficiary_key) === key && isActive_(entry); });
+    if (key !== '' && !known) return fail('payee_link_invalid');
+    changes.beneficiary_key = key;
+  }
+  return { ok: true, changes: changes };
+}

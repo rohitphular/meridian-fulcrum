@@ -172,7 +172,7 @@ test('get_options returns active rows in sort order, every subtype and category 
   const { hasIcon } = await import(path.resolve(__dirname, '../_shared/icons.js'));
   const runtime = seeded();
   const data = runtime.get({ action: 'get_options' }).data;
-  assert.deepEqual(Object.keys(data).sort(), ['account_form', 'account_scopes', 'account_types', 'accounts', 'add_form', 'beneficiaries', 'categories', 'currencies', 'kinds', 'relationships']);
+  assert.deepEqual(Object.keys(data).sort(), ['account_form', 'account_scopes', 'account_types', 'accounts', 'add_form', 'beneficiaries', 'categories', 'currencies', 'kinds', 'payees', 'relationships']);
   assert.equal(data.account_types.length, 12);
   assert.equal(data.categories.length, 66);
   assert.deepEqual(data.account_types.map(row => row.subtype_key).slice(0, 4), ['current', 'savings', 'cash', 'stocks-shares']);
@@ -185,8 +185,8 @@ test('get_options returns active rows in sort order, every subtype and category 
     { currency_code: 'INR', currency_value: 'Indian Rupee', symbol: '₹', decimals: 2 }, { currency_code: 'XAU', currency_value: 'Gold (gram)', symbol: 'g', decimals: 4 }]);
   assert.deepEqual(data.beneficiaries[0], { beneficiary_key: 'rohit', beneficiary_value: 'Rohit', relationship_key: 'self', is_dependent: false, is_household: true, birth_year: '' });
   assert.deepEqual(data.beneficiaries[1], { beneficiary_key: 'reena', beneficiary_value: 'Reena', relationship_key: '', is_dependent: '', is_household: '', birth_year: '' });
-  // Nothing internal leaves the server. (Accounts carry their id by design; account_form is not a list.)
-  for (const [name, list] of Object.entries(data)) if (Array.isArray(list) && name !== 'accounts') for (const row of list) if (typeof row === 'object') for (const key of ['id', '_row', 'created_at', 'updated_at', 'deleted_at', 'sort_order']) assert.equal(key in row, false, key);
+  // Nothing internal leaves the server. (Accounts and payees carry their id by design; account_form is not a list.)
+  for (const [name, list] of Object.entries(data)) if (Array.isArray(list) && name !== 'accounts' && name !== 'payees') for (const row of list) if (typeof row === 'object') for (const key of ['id', '_row', 'created_at', 'updated_at', 'deleted_at', 'sort_order']) assert.equal(key in row, false, key);
 });
 
 test('get_options resolves each scope to its subtypes', () => {

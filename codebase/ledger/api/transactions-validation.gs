@@ -1,13 +1,15 @@
 // =============================================================================
 // LEDGER — Transactions: input validation, the same for all four kinds.
-// Nothing here writes. Rules 1 to 7 of the specification, in that order; the
+// Nothing here writes. Rules 1 to 8 of the specification, in that order; the
 // subcategory's two scope columns decide everything about the accounts.
 // =============================================================================
 
 // `context`: { categories (live rows by subcategory_key), scopes (subtype keys
-// by scope_key), accounts (live rows), homeTimezone, now (a Date) }.
-// Returns { ok: false, error } or { ok: true, transaction, from, to } where
-// from / to are the account rows touched, or null.
+// by scope_key), accounts (live rows), homeTimezone, now (a Date), payees (live
+// rows), currentPayeeId (the payee an edited row has; '' for a new one) }.
+// Returns { ok: false, error } or { ok: true, transaction, from, to, payee }
+// where from / to are the account rows touched, or null, and payee is what
+// resolvePayee_ decided (the payee to use, add or bring back).
 function validateTransaction_(body, context) {
   const fail = function(code) { return { ok: false, error: code }; };
 
@@ -65,8 +67,13 @@ function validateTransaction_(body, context) {
     if (trackingFrom !== '' && occurredAt < trackingFrom) return fail('before_tracking');
   }
 
+  // 8. A payee on income and spending only; never on a transfer or adjustment.
+  const payee = resolvePayee_(body, textOf_(category.kind_key), context);
+  if (payee.ok !== true) return payee;
+
   return {
     ok: true,
+    payee: payee,
     from: sides.from === null ? null : sides.from.account,
     to: sides.to === null ? null : sides.to.account,
     transaction: {
@@ -77,6 +84,7 @@ function validateTransaction_(body, context) {
       from_amount: sides.from === null ? '' : sides.from.amount,
       to_account_id: sides.to === null ? '' : String(sides.to.account.id),
       to_amount: sides.to === null ? '' : sides.to.amount,
+      payee_id: payee.payeeId,
       description: textOf_(body.description),
       area: textOf_(body.area),
       city: textOf_(body.city),

@@ -7,7 +7,12 @@ import { nowIn } from '../core/clock.js';
 import { impliedRate } from '../core/implied-rate.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
+const PAYEE_PAUSE_MS = 350;   // typing stops this long before the server is asked about the name
+
 let _mount = null;
+let _payeeTimer = null;
+let _payeeTicket = 0;
+let _payeeAsked = null;   // the name the hint on screen is about
 let _now = '';   // the When value drawn for "now": a field still holding it was not touched
 
 // One form for everything that can be recorded. It is drawn from get_options
@@ -110,7 +115,38 @@ export function transactionBody(draft, category, when, form) {
   const two = category.from !== null && category.to !== null && twoCurrencies(form, category, draft) !== null;
   if (category.from !== null) { body.from_account_id = chosen.from; body.from_amount = draft.amount; }
   if (category.to !== null) { body.to_account_id = chosen.to; body.to_amount = two ? draft.amount2 : draft.amount; }
+  // The name as typed, on the kinds that take a payee: the server decides
+  // whether it is one it knows or a new one. Empty means no payee.
+  if (category.payee) body.payee_name = draft.payee ?? '';
   return body;
+}
+
+// The names the payee field suggests: the ones the server says were used with
+// this subcategory first, in its order, then every other payee in its order.
+export function payeeList(form, category) {
+  if (!category.payee) return [];
+  const all = form.payees ?? [];
+  const first = category.payee.ids.map(id => all.find(payee => payee.id === id)).filter(payee => payee !== undefined);
+  return [...first, ...all.filter(payee => !category.payee.ids.includes(payee.id))];
+}
+
+// A payee used before brings the subcategory and the accounts it was last
+// used with (`last`, from match_payee), but only into fields that were not
+// chosen by hand for this entry, and never into a transaction being edited.
+// Returns { sub, kind, from, to } to put in the form, or null for no change.
+export function payeePrefill(add, form, last) {
+  if (add.editing !== null || last === null || last === undefined) return null;
+  const standing = _category(form, add.sub);
+  const used = add.touched.sub ? undefined : _category(form, last.subcategory_key);
+  const category = used !== undefined && used.payee ? used : standing;
+  const draft = { ...add.draft };
+  for (const side of ['from', 'to']) {
+    const id = last[`${side}_account_id`];
+    if (!add.touched[side] && category[side] !== null && category[side].account_ids.includes(id)) draft[side] = id;
+  }
+  const before = chosenSides(standing, add.draft), after = chosenSides(category, draft);
+  if (category === standing && before.from === after.from && before.to === after.to) return null;
+  return { sub: category.subcategory_key, kind: category.kind_key, from: draft.from, to: draft.to };
 }
 
 // What the form holds for a transaction being edited, from get_transaction:
@@ -123,6 +159,7 @@ export function editDraft(transaction) {
       amount: transaction.amount, amount2: transaction.amount2,
       from: transaction.from_account_id, to: transaction.to_account_id,
       when: transaction.occurred_at, description: transaction.description,
+      payee: transaction.payee_name ?? '',
     },
   };
 }
@@ -138,6 +175,7 @@ export function endEdit(add) {
   add.pick = false;
   add.q = '';
   add.error = '';
+  add.payeeHint = '';
 }
 
 // ── Markup ────────────────────────────────────────────────────────────────────
@@ -183,6 +221,17 @@ function _side(name, side, ids, chosen, emptyText, form) {
     + `<span class="hint">${esc(side.hint)}</span></div>`;
 }
 
+// The payee: a text field that suggests the payees there are. The line under
+// it is the server's, about the name as typed (match_payee).
+function _payee(form, category, d) {
+  // With a name in the field the line is the server's about that name, or nothing until it has answered.
+  const hint = d.payee === '' ? form.payee_hint : state.add.payeeHint;
+  return `<div class="field wide"><label for="addPayee">${esc(category.payee.label)}</label>`
+    + `<input id="addPayee" data-field="payee" list="addPayees" autocomplete="off" autocapitalize="words" placeholder="${esc(category.payee.placeholder)}" value="${esc(d.payee)}">`
+    + `<datalist id="addPayees">${payeeList(form, category).map(payee => `<option value="${esc(payee.name)}"></option>`).join('')}</datalist>`
+    + `<span class="hint" id="addPayeeHint" aria-live="polite">${esc(hint)}</span></div>`;
+}
+
 function _form(form) {
   const a = state.add;
   const d = a.draft;
@@ -215,6 +264,7 @@ function _form(form) {
     + _side('from', category.from, category.from === null ? [] : category.from.account_ids, chosen.from, category.from === null ? '' : category.from.empty_text, form)
     + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : form.other_empty_text), form)
     + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local" value="${esc(d.when === '' ? _now : d.when)}"></div>`
+    + (category.payee ? _payee(form, category, d) : '')
     + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description" placeholder="Optional" value="${esc(d.description)}"></div>`
     + `<div class="field wide"><div class="ctl">${save}</div></div>`
     + '</div></form>'
@@ -255,6 +305,55 @@ function _choose(key, kind) {
   _repaint();
 }
 
+// ── Payee ─────────────────────────────────────────────────────────────────────
+
+// The name changed: the hint goes back to the server's standing line when the
+// field is empty, and is asked for again once typing pauses.
+function _payeeTyped() {
+  clearTimeout(_payeeTimer);
+  _payeeTicket++;
+  const name = el('addPayee').value.trim();
+  state.add.draft.payee = name;
+  if (name !== '') { _payeeTimer = setTimeout(_matchPayee, PAYEE_PAUSE_MS); return; }
+  _payeeAsked = null;
+  state.add.payeeHint = '';
+  el('addPayeeHint').textContent = state.options.data.add_form.payee_hint;
+}
+
+// Asks the server whether the typed name is a payee it has. The answer is the
+// hint, and for a payee used before, what a fresh form starts from. A failed
+// lookup changes nothing: the save does the matching again.
+async function _matchPayee() {
+  clearTimeout(_payeeTimer);
+  const ticket = ++_payeeTicket;
+  const name = state.add.draft.payee;
+  const response = await LedgerAPI.matchPayee(name);
+  // Typed on, or left the form, while this was on its way.
+  if (ticket !== _payeeTicket || state.section !== 'add' || el('addPayee') === null || el('addPayee').value.trim() !== name) return;
+  if (response.ok !== true || response.data === null || typeof response.data !== 'object' || typeof response.data.hint !== 'string') return;
+  _payeeAsked = name;
+  state.add.payeeHint = response.data.hint;
+  el('addPayeeHint').textContent = response.data.hint;
+  _capture();
+  const a = state.add;
+  const fill = payeePrefill(a, state.options.data.add_form, response.data.last);
+  if (fill === null) return;
+  a.sub = fill.sub;
+  a.kind = fill.kind;
+  a.subOf[fill.kind] = fill.sub;
+  a.draft.from = fill.from;
+  a.draft.to = fill.to;
+  a.pick = false;
+  a.q = '';
+  // The form is drawn again; the keyboard stays where it was.
+  const active = document.activeElement !== null ? document.activeElement.id : '';
+  _repaint();
+  const field = active === '' ? null : el(active);
+  if (field === null) return;
+  field.focus({ preventScroll: true });
+  if (field.id === 'addPayee') field.setSelectionRange(field.value.length, field.value.length);
+}
+
 // ── Editing ───────────────────────────────────────────────────────────────────
 
 // Loads the transaction being edited, and the form's lists, then fills the form.
@@ -268,6 +367,7 @@ async function _loadEdit() {
   const readable = data !== null && typeof data === 'object' && typeof data.subcategory_key === 'string' && typeof data.updated_at === 'string';
   if (readable) {
     Object.assign(state.add, editDraft(data));
+    state.add.payeeHint = '';
     e.status = 'ok';
     e.updated_at = data.updated_at;
     e.note = data.note ?? '';
@@ -297,6 +397,10 @@ async function _save() {
     a.draft.amount2 = '';
     a.draft.description = '';
     a.draft.when = '';
+    a.draft.payee = '';
+    a.payeeHint = '';
+    // The next entry is a fresh one: a payee used before may fill it in again.
+    a.touched = { sub: false, from: false, to: false };
     a.error = '';
     a.flash = { text: response.data.message, warn: response.data.warning_text };
     window.scrollTo(0, 0);
@@ -364,6 +468,7 @@ function _attachEvents() {
     const a = state.add;
     if (b.dataset.kind !== undefined) {
       // Back to the subcategory last used for that kind, if there was one.
+      a.touched.sub = true;
       _choose(a.subOf[b.dataset.kind] ?? null, b.dataset.kind);
       const pressed = [...el('addRoot').querySelectorAll('button[data-kind]')].find(k => k.dataset.kind === a.kind);
       if (pressed !== undefined) pressed.focus({ preventScroll: true });
@@ -380,6 +485,7 @@ function _attachEvents() {
     if (b.dataset.pick !== undefined) {
       const row = _category(state.options.data.add_form, b.dataset.pick);
       if (row === undefined) return;
+      a.touched.sub = true;
       _choose(row.subcategory_key, row.kind_key);
       el('addPick').focus({ preventScroll: true });
     }
@@ -387,6 +493,7 @@ function _attachEvents() {
 
   root.addEventListener('input', e => {
     if (e.target.id === 'addPickQ') { state.add.q = e.target.value; _paintPicks(); return; }
+    if (e.target.id === 'addPayee') _payeeTyped();
     // The implied rate follows the two amounts as they are typed.
     if (el('addRate') !== null && e.target.closest('.field') !== null && ['amount', 'amount2'].includes(e.target.dataset.field)) {
       _capture();
@@ -407,7 +514,10 @@ function _attachEvents() {
   // of the other side's list: the amount fields and both lists are drawn again.
   root.addEventListener('change', e => {
     const name = e.target.dataset.field;
+    // A name picked from the suggestions, or the field left: no need to wait.
+    if (name === 'payee') { if (e.target.value.trim() !== '' && e.target.value.trim() !== _payeeAsked) { state.add.draft.payee = e.target.value.trim(); _matchPayee(); } return; }
     if (name !== 'from' && name !== 'to') return;
+    state.add.touched[name] = true;
     _capture();
     _repaint();
     const field = el('add_' + name);

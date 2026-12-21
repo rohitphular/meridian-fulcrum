@@ -130,7 +130,7 @@ test('editDraft fills the form from get_transaction, and what it sends back is s
   const got = runtime.get({ action: 'get_transaction', id: made.id }).data;
   const filled = editDraft(got);
   assert.deepEqual(filled, { sub: 'move-money', kind: 'transfer',
-    draft: { amount: '500.00', amount2: '57500.00', from: ids.bank, to: ids.rupees, when: WHEN, description: 'To India' } });
+    draft: { amount: '500.00', amount2: '57500.00', from: ids.bank, to: ids.rupees, when: WHEN, description: 'To India', payee: '' } });
   const f = form();
   assert.deepEqual(settle(filled, f), { kind: 'transfer', sub: 'move-money' });
   const category = of(f, 'move-money');
@@ -149,9 +149,9 @@ test('editDraft fills the form from get_transaction, and what it sends back is s
   // A spend: one amount, one account; changing its subcategory keeps what was typed.
   const spend = runtime.post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: WHEN, from_account_id: ids.card, from_amount: '9.80', description: 'Tesco' }).data;
   const one = editDraft(runtime.get({ action: 'get_transaction', id: spend.id }).data);
-  assert.deepEqual(one.draft, { amount: '9.80', amount2: '', from: ids.card, to: '', when: WHEN, description: 'Tesco' });
+  assert.deepEqual(one.draft, { amount: '9.80', amount2: '', from: ids.card, to: '', when: WHEN, description: 'Tesco', payee: '' });
   const body = transactionBody(one.draft, of(f, 'eating-out'), one.draft.when, f);
-  assert.deepEqual(body, { subcategory_key: 'eating-out', occurred_at: WHEN, description: 'Tesco', from_account_id: ids.card, from_amount: '9.80' });
+  assert.deepEqual(body, { subcategory_key: 'eating-out', occurred_at: WHEN, description: 'Tesco', from_account_id: ids.card, from_amount: '9.80', payee_name: '' });
 });
 
 test('endEdit puts the form back on the new entry it held, and does nothing when no edit is on', async () => {

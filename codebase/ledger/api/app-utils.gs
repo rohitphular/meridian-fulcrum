@@ -49,6 +49,12 @@ function getOrCreateSheet(name, columns, options) {
   return sheet;
 }
 
+// A tab that a later task creates, or null while it does not exist. Never
+// creates one: for code that must work before and after that task.
+function existingSheet_(name) {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+}
+
 function sheetHeaders_(sheet) {
   const lastCol = sheet.getLastColumn();
   return lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];

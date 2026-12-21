@@ -80,11 +80,16 @@ async function _guard(send) {
   return response;
 }
 
-function _get(params) {
+// `quiet` is for a lookup made while the user types: it does not raise the
+// loader, which would cover the field being typed in.
+function _get(params, quiet = false) {
   const url = _scriptUrl();
   if (url === null) return Promise.resolve(_fail('not_configured'));
-  return _guard(() => _request(`${url}?${new URLSearchParams(_signed(params)).toString()}`, { method: 'GET' }));
+  const send = quiet ? _requestNow : _request;
+  return _guard(() => send(`${url}?${new URLSearchParams(_signed(params)).toString()}`, { method: 'GET' }));
 }
+
+const _filled = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== '' && value !== undefined && value !== null));
 
 // Content-Type text/plain avoids a CORS preflight, which Apps Script cannot
 // answer. A POST that times out may still have been saved: reload before retrying.
@@ -150,7 +155,7 @@ export const LedgerAPI = {
 
   // Income and spending (task 06). `month` is yyyy-MM; '' means this month.
   // `filter` (task 08) is { kind, q, subcategory_key }; an empty value is not sent.
-  viewTransactions:  (month, filter = {}) => _get(Object.fromEntries(Object.entries({ action: 'view_transactions', month, ...filter }).filter(([, value]) => value !== '' && value !== undefined && value !== null))),
+  viewTransactions:  (month, filter = {}) => _get(_filled({ action: 'view_transactions', month, ...filter })),
   viewMonths:        () => _get({ action: 'view_months' }),
   createTransaction: fields => _post({ action: 'create_transaction', ...fields }),
 
@@ -158,6 +163,14 @@ export const LedgerAPI = {
   getTransaction:    id => _get({ action: 'get_transaction', id }),
   updateTransaction: fields => _post({ action: 'update_transaction', ...fields }),
   deleteTransaction: (id, expectedUpdatedAt) => _post({ action: 'delete_transaction', id, expected_updated_at: expectedUpdatedAt }),
+
+  // Payees (task 09). `filter` is { q, unset_only }; an empty value is not sent.
+  // matchPayee is asked as the user types, so it never raises the loader.
+  matchPayee:  name => _get({ action: 'match_payee', name }, true),
+  viewPayees:  (filter = {}) => _get(_filled({ action: 'view_payees', ...filter })),
+  updatePayee: fields => _post({ action: 'update_payee', ...fields }),
+  mergePayee:  (fromId, intoId, expectedUpdatedAt) => _post({ action: 'merge_payee', from_id: fromId, into_id: intoId, expected_updated_at: expectedUpdatedAt }),
+  retirePayee: (id, expectedUpdatedAt) => _post({ action: 'retire_payee', id, expected_updated_at: expectedUpdatedAt }),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.

@@ -16,7 +16,7 @@ A task is `done` only when its automated tests pass, its manual checks have been
 | 06 | [Income and spending](tasks/06-income-and-spending/task.md) | [mock](tasks/06-income-and-spending/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 167 automated tests pass. Transactions and the Add form looked at on a local stand-in backend at 1280 and 375 wide (the build also checked 320 to 1024 and dark). Not done on the real backend: the brief's manual checks, and that the sheet keeps text starting with = or + as text. |
 | 07 | [Transfers and adjustments](tasks/07-transfers-and-adjustments/task.md) | [mock](tasks/07-transfers-and-adjustments/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 193 automated tests pass. The transfer form looked at on the local stand-in backend at 375 wide (the build also checked 320 to 1280 and dark at 375). Not done on the real backend: manual checks 1–7. |
 | 08 | [Transactions list](tasks/08-transactions-list/task.md) | [mock](tasks/08-transactions-list/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 220 automated tests pass. The list, an open row and its actions looked at on the local stand-in backend at 375 wide (the build also checked 320 to 1280, dark, edit, delete, a stale edit and the Categories link). Not done on the real backend: manual checks 1–8. |
-| 09 | [Payees](tasks/09-payees/task.md) | [mock](tasks/09-payees/mock.html) | not started | | |
+| 09 | [Payees](tasks/09-payees/task.md) | [mock](tasks/09-payees/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 260 automated tests pass. Payees looked at on the local stand-in backend at 375 wide (the build also checked 320 to 1280, dark, edit, merge, retire and the payee field on the Add form). Not done on the real backend: manual checks 1–8, and the payee suggestions on a real phone keyboard. |
 | 10 | [Beneficiaries](tasks/10-beneficiaries/task.md) | [mock](tasks/10-beneficiaries/mock.html) | not started | | |
 | 11 | [Home](tasks/11-home/task.md) | [mock](tasks/11-home/mock.html) | not started | | |
 | 12 | [Recurring transactions](tasks/12-recurring/task.md) | [mock](tasks/12-recurring/mock.html) | not started | | |
@@ -33,6 +33,7 @@ Add one line per working session, newest first: date, task, what was done, what 
 
 | Date | Task | What happened |
 |---|---|---|
+| 2026-12-21 | 09 | Built payees: `api/payees-schema.gs`, `-validation.gs`, `-core.gs` (`view_payees`, `match_payee`, `update_payee`, `merge_payee`, `retire_payee`); a payee field on the Add form for income and spending with suggestions and prefill; payee in the transactions search; the Payees screen with spending by type, place and channel. |
 | 2026-12-21 | 08 | Built the transactions list: kind filter, search and subcategory filter on the server in `view_transactions`; `get_transaction`, `update_transaction`, `delete_transaction` (soft delete); Edit and Delete under a row; the Add form in edit mode; the Categories **Transactions** action opens the list on that subcategory. |
 | 2026-12-21 | 07 | Built transfers and adjustments: all four kinds in the Add form, a second amount when the two accounts differ in currency, the implied rate (`app/core/implied-rate.js`), From removed from the To list, and the rule line under the form. The server already validated and listed all four kinds; no new error codes. |
 | 2026-12-21 | 06 | Built income and spending: `api/transactions-schema.gs`, `-validation.gs`, `-core.gs` (`create_transaction`, `view_transactions`, `view_months`). Add form (`app/sections/add.js`) with the searchable category picker, Transactions list (`app/sections/transactions.js`), the header month picker (`app/core/months.js`). `readTransactions_` now reads the tab, so balances move. Type and Currency are fixed on an account with transactions. |
@@ -54,6 +55,10 @@ Anything that differs from a task brief, and why. Newest first.
 
 | Date | Task | Decision |
 |---|---|---|
+| 2026-12-21 | 09 | Payees is a two-line list with row actions, not the mock's table. Location, `linked_account_id` and `beneficiary_key` are accepted by the server but not on a form yet. |
+| 2026-12-21 | 09 | A payee name keeps letters and digits of any alphabet when compared; one with neither is refused. `payee_id` wins over a typed name. Typing a retired payee's name on a new entry uses it and brings it back; that is the only way back. |
+| 2026-12-21 | 09 | `retire_payee` removes a payee that was never used and retires one that was. Update, merge and retire need the row's `updated_at`. Merge repoints transactions (and recurring items once that tab exists) in two column writes. |
+| 2026-12-21 | 09 | Summaries cover spending that has a payee; places show the top six. `match_payee` does not raise the loader. Prefill never runs on an edit, and stops once a kind, category or account is chosen by hand. New codes: `payee_not_found`, `payee_type_invalid`, `payee_channel_invalid`. |
 | 2026-12-21 | 08 | Filtering is on the server. An unknown kind or subcategory is ignored. Count, summary and totals cover every match; only the newest 250 rows are sent, with a line saying so. |
 | 2026-12-21 | 08 | An edit runs the same validation as a new entry, so an entry on a retired category or closed account cannot be saved until another is chosen. An edit keeps `payee_id`, `recurring_id` and the row's timezone when none is sent. |
 | 2026-12-21 | 08 | A stale edit shows the server's sentence above the form and reloads the entry; a stale or missing delete is a warning toast and the list reloads. After a saved edit the list stays on its month and filter. Leaving the form drops an edit, so Add is always a new entry. |
@@ -106,5 +111,6 @@ Steps marked **Needs you** in a task that are not yet done.
 | 06 | Add a few real income and spending entries and do the brief's manual checks. Type a description such as `=1+1` once and confirm the sheet cell shows it as text |
 | 07 | Enter a transfer between your GBP and INR accounts, a card or loan repayment and an adjustment, and do manual checks 1–7 |
 | 08 | Edit and delete a few entries and do manual checks 1–8, including the same entry open in two tabs |
+| 09 | Do manual checks 1–8. Say whether Payees as a list is fine (the mock had a 9-column table), and whether typing a retired payee's name should bring it back |
 | 15 | A `ledger` database on the prod Postgres; a service account with access to the sheet, key path in the environment file |
 | 18 | Agreement to clear the test data; the go-ahead to commit and push |

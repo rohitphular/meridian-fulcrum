@@ -129,13 +129,16 @@ function buildOptions_() {
     scope.account_ids = eligibleAccountIds_(scope, accounts);
     return scope;
   });
+  const payees = payeeOptions_();
   return {
     account_types: bySortOrder_(active(data.account_types)).map(function(row) {
       return pick_(row, ['type_key', 'type_value', 'subtype_key', 'subtype_value', 'icon']);
     }),
     account_scopes: scopes,
     accounts: accounts,
-    add_form: addFormOptions_(categories, scopes, accounts),
+    add_form: addFormOptions_(categories, scopes, accounts, payees),
+    // Active payees by name. The add form's own copy says which lead per subcategory.
+    payees: payees.list,
     account_form: accountFormOptions_(bySortOrder_(active(data.account_types)), active(data.currencies), accounts),
     kinds: kinds,
     categories: categories.map(function(row) {

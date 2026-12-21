@@ -66,6 +66,8 @@ function init() {
     state.months = { status: 'idle', data: null };
     // The list comes back on the same month and filter.
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
+    // The list comes back on the same search and filter.
+    state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' };
     // state.add is kept: the form stays on its subcategory for the next entry.
     paintHeader();
     loadSettings();

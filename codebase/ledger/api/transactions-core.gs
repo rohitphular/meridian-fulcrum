@@ -42,14 +42,18 @@ function createTransaction_(body) {
   const checked = validateTransaction_(body, {
     categories: categoryIndex_(), scopes: scopeMembers_(), accounts: accounts,
     homeTimezone: settingValue_('home_timezone'), now: new Date(),
+    payees: readPayees_(), currentPayeeId: '',
   });
   if (checked.ok !== true) return checked;
 
+  // Every check has passed: a payee typed for the first time is added now,
+  // with the transaction, never without it.
+  const payee = savePayeeFor_(checked);
   const row = stampCreate_(Object.assign({ payee_id: '', recurring_id: '' }, checked.transaction));
   appendObject_(transactionsSheet_(), row);
   forgetTransactions_();
   console.log('createTransaction_: id=' + row.id);
-  return transactionResult_(row, [['from', checked.from], ['to', checked.to]], 'Saved.');
+  return transactionResult_(row, [['from', checked.from], ['to', checked.to]], 'Saved.' + payeeSentence_(payee), payee);
 }
 
 // What a saved change answers with: the new balance of each account touched,
@@ -57,7 +61,8 @@ function createTransaction_(body) {
 // and is now above zero; an account that money left and is now past its credit
 // limit. `touched` is [side, account row or null] pairs; only the sides 'from'
 // and 'to' can warn. An account named twice is reported once.
-function transactionResult_(row, touched, lead) {
+// `payee` is what savePayeeFor_ returned: null, or the payee now on the row.
+function transactionResult_(row, touched, lead, payee) {
   const money = moneyFormatter_();
   const limits = creditLimits_();
   const texts = transactionWarnings_();
@@ -89,8 +94,9 @@ function transactionResult_(row, touched, lead) {
         occurred_at: occurredAt, timezone: row.timezone, subcategory_key: row.subcategory_key,
         from_account_id: row.from_account_id, from_amount: textOf_(row.from_amount) === '' ? '' : amountText_(row.from_amount),
         to_account_id: row.to_account_id, to_amount: textOf_(row.to_amount) === '' ? '' : amountText_(row.to_amount),
-        description: row.description,
+        payee_id: textOf_(row.payee_id), description: row.description,
       },
+      payee: payee === undefined ? null : payee,
       month: occurredAt.slice(0, 7),
       balances: balances,
       warnings: warnings,
@@ -133,15 +139,17 @@ function updateTransaction_(body) {
   const checked = validateTransaction_(input, {
     categories: categoryIndex_(), scopes: scopeMembers_(), accounts: accounts,
     homeTimezone: settingValue_('home_timezone'), now: new Date(),
+    payees: readPayees_(), currentPayeeId: textOf_(row.payee_id),
   });
   if (checked.ok !== true) return checked;
 
+  const payee = savePayeeFor_(checked);
   const before = [row.from_account_id, row.to_account_id].map(function(id) { return findAccount_(accounts, id); });
   writeObject_(transactionsSheet_(), stampUpdate_(Object.assign(row, checked.transaction)));
   forgetTransactions_();
   console.log('updateTransaction_: id=' + row.id);
   // The accounts it touches now, then any it no longer touches: all have moved.
-  return transactionResult_(row, [['from', checked.from], ['to', checked.to], ['before', before[0]], ['before', before[1]]], 'Changes saved.');
+  return transactionResult_(row, [['from', checked.from], ['to', checked.to], ['before', before[0]], ['before', before[1]]], 'Changes saved.' + payeeSentence_(payee), payee);
 }
 
 // A soft delete: deleted_at is set and the row stays in the sheet. From then
@@ -179,11 +187,15 @@ function getTransaction_(params) {
   if (category === null || !isActive_(category)) notes.push('Its category is no longer in use. Choose another before saving.');
   if ((hasFrom && (from === undefined || !isActive_(from))) || (hasTo && (to === undefined || !isActive_(to)))) notes.push('One of its accounts is closed. Choose another before saving.');
   const occurredAt = wallTimeText_(row.occurred_at);
+  const payeeId = textOf_(row.payee_id);
+  const payeeNames = payeeId === '' ? {} : payeeNames_();
   return {
     ok: true,
     data: {
       id:              String(row.id),
       updated_at:      isoText_(row.updated_at),
+      payee_id:        payeeId,
+      payee_name:      Object.prototype.hasOwnProperty.call(payeeNames, payeeId) ? payeeNames[payeeId] : '',
       subcategory_key: key,
       kind_key:        category === null ? '' : textOf_(category.kind_key),
       from_account_id: textOf_(row.from_account_id),
@@ -207,7 +219,11 @@ function getTransaction_(params) {
 // order, `scopes` the resolved scopes with their eligible account ids,
 // `accounts` the active accounts. Each subcategory carries the accounts its
 // two sides may use, so the form never decides eligibility.
-function addFormOptions_(categories, scopes, accounts) {
+// `payees` is payeeOptions_(): the active payees, and per subcategory the ones
+// used with it, most used first.
+function addFormOptions_(categories, scopes, accounts, payees) {
+  const payeeFields = payeeFields_();
+  const payeeLists = payees === undefined ? { list: [], bySub: {} } : payees;
   const scopeOf = {};
   scopes.forEach(function(scope) { scopeOf[scope.scope_key] = scope; });
   const subtypes = subtypeIndex_();
@@ -264,6 +280,12 @@ function addFormOptions_(categories, scopes, accounts) {
         from:              side(labels.from, textOf_(row.from_scope_key)),
         to:                side(labels.to, textOf_(row.to_scope_key)),
         rule_text:         Object.prototype.hasOwnProperty.call(rules, textOf_(row.kind_key)) ? rules[textOf_(row.kind_key)] : '',
+        // Null on the kinds that take no payee. `ids` lead the suggestions.
+        payee:             !Object.prototype.hasOwnProperty.call(payeeFields, textOf_(row.kind_key)) ? null : {
+          label:       payeeFields[textOf_(row.kind_key)].label,
+          placeholder: payeeFields[textOf_(row.kind_key)].placeholder,
+          ids:         Object.prototype.hasOwnProperty.call(payeeLists.bySub, textOf_(row.subcategory_key)) ? payeeLists.bySub[textOf_(row.subcategory_key)] : [],
+        },
       };
     }),
     accounts: accounts.map(function(account) {
@@ -277,6 +299,8 @@ function addFormOptions_(categories, scopes, accounts) {
         received_label: 'Amount received (' + account.currency_code + ')',
       };
     }),
+    payees: payeeLists.list,
+    payee_hint: PAYEE_HINT,
     amount_label: 'Amount',
     // Shown under the second amount: a hint about what was typed, never stored.
     rate_text: 'Implied rate: 1 {from} = {rate} {to}',
@@ -326,7 +350,7 @@ function viewMonths_() {
 // is decided by occurred_at as it was written, in its own timezone: 23:30 on
 // the 31st belongs to that month wherever the server is.
 // `kind` and `subcategory_key` are exact filters, `q` is text looked for in
-// the description and the subcategory name, any case. A filter the server does
+// the payee, the description and the subcategory name, any case. A filter the server does
 // not know is ignored. The count and the totals are of the rows that match;
 // at most TRANSACTION_LIST_CAP of them are sent, newest first.
 // Not cached: totals depend on the rates and the display currency.
@@ -337,6 +361,11 @@ function viewTransactions_(params) {
   const categories = categoryIndex_();
   const accountOf = {};
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
+  const payeeNames = payeeNames_();
+  const payeeOf = function(row) {
+    const id = textOf_(row.payee_id);
+    return id !== '' && Object.prototype.hasOwnProperty.call(payeeNames, id) ? payeeNames[id] : '';
+  };
   const categoryOf = function(row) {
     const key = textOf_(row.subcategory_key);
     return Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
@@ -364,7 +393,7 @@ function viewTransactions_(params) {
     if (subFilter !== '' && textOf_(entry.row.subcategory_key) !== subFilter) return false;
     if (needle === '') return true;
     const name = category === null ? textOf_(entry.row.subcategory_key) : textOf_(category.subcategory_value);
-    return textOf_(entry.row.description).toLowerCase().indexOf(needle) !== -1 || name.toLowerCase().indexOf(needle) !== -1;
+    return [payeeOf(entry.row), textOf_(entry.row.description), name].some(function(text) { return text.toLowerCase().indexOf(needle) !== -1; });
   }).sort(function(a, b) {
     if (a.at !== b.at) return a.at < b.at ? 1 : -1;
     const x = isoText_(a.row.created_at), y = isoText_(b.row.created_at);
@@ -416,14 +445,18 @@ function viewTransactions_(params) {
     const sign = hasFrom && hasTo ? '' : hasFrom ? '\u2212' : '+';
     const subcategory = category === null ? key : textOf_(category.subcategory_value);
     const description = textOf_(row.description);
+    const payeeName = payeeOf(row);
     const accountsText = [from, to].filter(function(a) { return a !== null; }).map(function(a) { return textOf_(a.name); }).join(' \u2192 ');
     group.rows.push({
       id:          String(row.id),
       updated_at:  isoText_(row.updated_at),
       kind_key:    kind,
       icon:        category === null ? 'dot' : textOf_(category.icon),
-      title:       description === '' ? subcategory : description,
-      line:        (description === '' ? [accountsText] : [subcategory, accountsText]).filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      // Who it was with leads; without a payee, the description; else the subcategory.
+      payee_name:  payeeName,
+      title:       payeeName !== '' ? payeeName : description === '' ? subcategory : description,
+      line:        [payeeName === '' && description === '' ? '' : subcategory, accountsText, payeeName === '' ? '' : description]
+        .filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       amount_text: sign + (hasFrom ? money(fromAmount, fromCurrency) : money(toAmount, toCurrency)),
       small_text:  hasFrom && hasTo && fromCurrency !== toCurrency ? '\u2192 ' + money(toAmount, toCurrency) : '',
       tone:        kind === INCOME_KIND ? 'pos' : '',
@@ -454,7 +487,7 @@ function viewTransactions_(params) {
         subcategory_value: subFilter === '' ? '' : textOf_(categories[subFilter].subcategory_value),
       },
       kinds:            kinds,
-      search_label:     'Search description, subcategory',
+      search_label:     'Search payee, description, subcategory',
       truncated:        truncated,
       truncated_text:   truncated ? 'Showing the newest ' + TRANSACTION_LIST_CAP + ' of ' + count + '. Narrow the list to see the rest.' : '',
       totals: {
