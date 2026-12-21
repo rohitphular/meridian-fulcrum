@@ -48,8 +48,8 @@ const NECESSITY_VALUES    = ['essential', 'discretionary'];
 const RELATIONSHIP_VALUES = ['self', 'partner', 'child', 'parent', 'relative', 'friend', 'other'];
 
 // What can be done from a Categories row. The screen draws these as they are;
-// `kinds` says which rows carry the action. `add` is shown on every row but
-// only usable for the kinds the add form can record (ADD_FORM_KINDS).
+// `kinds` says which rows carry the action. `add` is shown on every row and
+// usable for the kinds the add form records (ADD_FORM_KINDS): all four.
 function categoryActions_() {
   return [
     { key: 'add',          label: 'Transaction',   icon: 'plus',   kinds: ['income', 'spending', 'transfer', 'adjustment'] },

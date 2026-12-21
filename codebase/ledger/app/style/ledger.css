@@ -263,6 +263,9 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .add-form{scroll-margin-top:calc(70px + var(--sat))}
 .add-kind{margin-bottom:14px}
 .add-none{margin:0}
+.add-rule{margin:12px 2px 0}
+/* four kinds do not fit side by side on the narrowest phones: two rows of two */
+@media(max-width:379px){.seg.kinds{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}.seg.kinds button{flex-direction:row;gap:8px;min-height:48px;font-size:14px}.seg.kinds button:nth-child(2n){border-right:0}.seg.kinds button:nth-child(n+3){border-top:1px solid var(--hair-strong)}}
 .add-none button.link{min-height:44px;padding:0 8px;font-size:14px}
 .pick{width:100%;justify-content:flex-start;gap:12px;text-align:left;padding:8px 12px;min-height:58px}
 .pick .body,.picklist .body{flex:1;min-width:0;display:flex;flex-direction:column}

@@ -12,10 +12,10 @@ const TRANSACTION_KEY_COLUMNS = ['subcategory_key', 'from_account_id', 'to_accou
 const INCOME_KIND   = 'income';
 const SPENDING_KIND = 'spending';
 const TRANSFER_KIND = 'transfer';
+const ADJUSTMENT_KIND = 'adjustment';
 
-// The kinds the add form offers, in form order. The server validates all four
-// kinds whatever the form offers; task 07 adds the other two here.
-const ADD_FORM_KINDS = [SPENDING_KIND, INCOME_KIND];
+// The kinds the add form offers, in form order.
+const ADD_FORM_KINDS = [SPENDING_KIND, INCOME_KIND, TRANSFER_KIND, ADJUSTMENT_KIND];
 const ADD_FORM_DEFAULT_KIND = SPENDING_KIND;
 
 // How many recently used subcategories lead each kind's list in the form.
@@ -29,11 +29,21 @@ function kindIcons_() {
   return { income: 'in', spending: 'out', transfer: 'swap', adjustment: 'adjust' };
 }
 
-// The label over each account field, by kind.
+// The label over each account field, by kind. An adjustment has one account,
+// named by what happens to it.
 function sideLabels_(kindKey) {
-  return kindKey === INCOME_KIND || kindKey === SPENDING_KIND
-    ? { from: 'Paid from', to: 'Paid into' }
-    : { from: 'From', to: 'To' };
+  if (kindKey === INCOME_KIND || kindKey === SPENDING_KIND) return { from: 'Paid from', to: 'Paid into' };
+  if (kindKey === ADJUSTMENT_KIND) return { from: 'Account to decrease', to: 'Account to increase' };
+  return { from: 'From', to: 'To' };
+}
+
+// The line under the add form for the kinds that count as neither income nor
+// spending. Income and spending need no such line.
+function kindRules_() {
+  return {
+    transfer:   'A transfer counts as neither income nor spending.',
+    adjustment: 'An adjustment counts as neither income nor spending. It only corrects a balance.',
+  };
 }
 
 // Saved, but worth a second look.

@@ -102,6 +102,7 @@ function addFormOptions_(categories, scopes, accounts) {
   const subtypes = subtypeIndex_();
   const subtypeName = function(key) { return Object.prototype.hasOwnProperty.call(subtypes, key) ? textOf_(subtypes[key].subtype_value) : key; };
   const icons = kindIcons_();
+  const rules = kindRules_();
 
   // When each subcategory was last recorded.
   const lastUsed = {};
@@ -151,6 +152,7 @@ function addFormOptions_(categories, scopes, accounts) {
         icon:              textOf_(row.icon),
         from:              side(labels.from, textOf_(row.from_scope_key)),
         to:                side(labels.to, textOf_(row.to_scope_key)),
+        rule_text:         Object.prototype.hasOwnProperty.call(rules, textOf_(row.kind_key)) ? rules[textOf_(row.kind_key)] : '',
       };
     }),
     accounts: accounts.map(function(account) {
@@ -158,9 +160,17 @@ function addFormOptions_(categories, scopes, accounts) {
         id: account.id,
         label: account.name + ' \u00b7 ' + subtypeName(account.subtype_key) + ' \u00b7 ' + account.currency_code,
         amount_label: 'Amount (' + account.currency_code + ')',
+        // A transfer between two currencies asks for both amounts.
+        currency_code:  account.currency_code,
+        sent_label:     'Amount sent (' + account.currency_code + ')',
+        received_label: 'Amount received (' + account.currency_code + ')',
       };
     }),
     amount_label: 'Amount',
+    // Shown under the second amount: a hint about what was typed, never stored.
+    rate_text: 'Implied rate: 1 {from} = {rate} {to}',
+    rate_hint: 'Enter both amounts as they really were. No rate is stored.',
+    other_empty_text: 'You have no second account of this kind yet.',
     timezone: settingValue_('home_timezone'),
     empty_text: 'The category lists have not been set up yet. Set them up on Categories first.',
     accounts_link: 'Add an account',

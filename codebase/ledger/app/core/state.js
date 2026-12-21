@@ -35,7 +35,8 @@ export const state = {
   // other. `sub` and `kind` are the chosen subcategory and kind (null: the
   // server's default); `subOf` remembers the subcategory last chosen per kind.
   // `pick` is the category picker being open, `q` its search text.
-  // `draft` holds what was typed; `when` '' means now.
+  // `draft` holds what was typed; `when` '' means now; `amount2` is the amount
+  // received when the two accounts hold different currencies.
   // `flash` is null or { text, warn } from the last save.
-  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', from: '', to: '', when: '', description: '' }, error: '', flash: null, saving: false },
+  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '' }, error: '', flash: null, saving: false },
 };

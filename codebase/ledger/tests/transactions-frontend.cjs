@@ -53,7 +53,8 @@ test('settle keeps a chosen subcategory and its kind, else falls to the first of
   assert.deepEqual(settle({ sub: null, kind: 'income' }, form), { kind: 'income', sub: firstIncome });
   assert.deepEqual(settle({ sub: 'monthly-pay', kind: 'spending' }, form), { kind: 'income', sub: 'monthly-pay' });   // the kind follows the subcategory
   assert.deepEqual(settle({ sub: 'retired-thing', kind: 'income' }, form), { kind: 'income', sub: firstIncome });
-  assert.deepEqual(settle({ sub: 'move-money', kind: 'transfer' }, form), { kind: 'spending', sub: firstSpending });   // not offered by the form yet
+  assert.deepEqual(settle({ sub: 'move-money', kind: 'transfer' }, form), { kind: 'transfer', sub: 'move-money' });   // offered since task 07
+  assert.deepEqual(settle({ sub: null, kind: 'no-such-kind' }, form), { kind: 'spending', sub: firstSpending });
 });
 
 test('the picker lists the chosen kind, and with text searches every kind through the shared search', async () => {
@@ -220,7 +221,7 @@ test('a reload clears the month list and the transactions, and keeps the add for
   assert.ok(main.includes("addEventListener('lg:month'") && main.includes("addEventListener('lg:open'"));
 });
 
-test('Categories opens the add form from a row, only where the server says the form can record it', () => {
+test('Categories opens the add form from a row, on every row but a retired one', () => {
   const source = read('app/sections/categories.js');
   assert.ok(/add: key => \{[\s\S]*?sub: key[\s\S]*?'lg:open'/.test(source));
   assert.ok(source.includes('row.actions_later'));
@@ -229,7 +230,7 @@ test('Categories opens the add form from a row, only where the server says the f
   const rows = runtime.get({ action: 'view_categories' }).data.rows;
   for (const row of rows) {
     assert.equal(row.actions.includes('add'), true);
-    assert.deepEqual(row.actions_later, row.kind_key === 'income' || row.kind_key === 'spending' ? [] : ['add'], row.subcategory_key);
+    assert.deepEqual(row.actions_later, [], row.subcategory_key);   // task 07: every kind can be recorded
   }
   // A retired row cannot be recorded, so its action waits too.
   const sheet = runtime.sheets.find(s => s.name === 'categories');

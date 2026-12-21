@@ -166,7 +166,7 @@ test('rules 5 and 6: a transfer needs two different accounts and, in one currenc
   assert.deepEqual([balance(runtime, ids.current), balance(runtime, rupees)], [65, 1150]);
 });
 
-test('transfers and adjustments are validated now, though the form does not offer them yet', () => {
+test('transfers and adjustments are validated like every other kind', () => {
   const { runtime, ids } = setup();
   // Debt repayment: bank to a debt.
   saved(runtime.post(tx({ subcategory_key: 'debt-repayment', from_account_id: ids.current, from_amount: '50', to_account_id: ids['personal-loan'], to_amount: '50' })));
@@ -269,11 +269,11 @@ test('get_options gives the add form its kinds, and each subcategory the account
   const { runtime, ids } = setup();
   const options = runtime.get({ action: 'get_options' }).data;
   const form = options.add_form;
-  assert.deepEqual(form.kinds, [{ kind_key: 'spending', kind_value: 'Spending', icon: 'out' }, { kind_key: 'income', kind_value: 'Income', icon: 'in' }]);
+  assert.deepEqual(form.kinds, [{ kind_key: 'spending', kind_value: 'Spending', icon: 'out' }, { kind_key: 'income', kind_value: 'Income', icon: 'in' },
+    { kind_key: 'transfer', kind_value: 'Transfer', icon: 'swap' }, { kind_key: 'adjustment', kind_value: 'Adjustment', icon: 'adjust' }]);   // task 07: all four
   assert.equal(form.default_kind, 'spending');
   assert.equal(form.timezone, 'Europe/London');
-  assert.equal(form.categories.every(row => row.kind_key === 'income' || row.kind_key === 'spending'), true);
-  assert.equal(form.categories.length, options.categories.filter(row => row.kind_key === 'income' || row.kind_key === 'spending').length);
+  assert.equal(form.categories.length, options.categories.length);
   const of = key => form.categories.find(row => row.subcategory_key === key);
   assert.equal(of('groceries').to, null);
   assert.deepEqual([of('groceries').from.label, of('groceries').from.hint], ['Paid from', 'Anything you can pay with: Current, Savings, Cash, Credit Card, Buy Now Pay Later.']);
@@ -285,7 +285,8 @@ test('get_options gives the add form its kinds, and each subcategory the account
   // Every id a side offers is an account in the form's list, with the words to show.
   const known = new Set(form.accounts.map(account => account.id));
   for (const row of form.categories) for (const side of [row.from, row.to]) if (side !== null) for (const id of side.account_ids) assert.ok(known.has(id));
-  assert.deepEqual(form.accounts.find(account => account.id === ids.current), { id: ids.current, label: 'My Current · Current · GBP', amount_label: 'Amount (GBP)' });
+  assert.deepEqual(form.accounts.find(account => account.id === ids.current), { id: ids.current, label: 'My Current · Current · GBP', amount_label: 'Amount (GBP)',
+    currency_code: 'GBP', sent_label: 'Amount sent (GBP)', received_label: 'Amount received (GBP)' });
   assert.equal(form.amount_label, 'Amount');
   // What the form offers is exactly what the server accepts.
   for (const id of of('groceries').from.account_ids) saved(runtime.post(spend(ids, { from_account_id: id })));
@@ -496,6 +497,3 @@ test('the sign-in log stores what the browser reports as text, never as a formul
   assert.deepEqual([...log.rows[1].slice(0, 4)], ['=1+1', '=IMPORTXML("http://x","//a")', '+UK', '@agent']);
 });
 
-test('the version says task 06', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.6');
-});

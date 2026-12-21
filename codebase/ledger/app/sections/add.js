@@ -4,6 +4,7 @@ import { el, esc } from '../core/utils.js';
 import { loadOptions } from '../core/options.js';
 import { searchCategories } from '../core/category-search.js';
 import { nowIn } from '../core/clock.js';
+import { impliedRate } from '../core/implied-rate.js';
 import { pageHead, card, chip, message, emptyState, button, icon } from '../core/ui.js';
 
 let _mount = null;
@@ -48,10 +49,43 @@ export function chosenAccount(side, id) {
   return side.account_ids.includes(id) ? id : (side.account_ids[0] ?? '');
 }
 
+// The accounts the form stands on. With two sides the first is chosen freely
+// and is then taken out of the second side's list (`toIds`), so the two can
+// never be the same account.
+export function chosenSides(category, draft) {
+  const from = chosenAccount(category.from, draft.from);
+  if (category.to === null) return { from, to: '', toIds: [] };
+  const toIds = category.to.account_ids.filter(id => category.from === null || id !== from);
+  return { from, to: chosenAccount({ account_ids: toIds }, draft.to), toIds };
+}
+
+// Two accounts chosen that hold different currencies: { sent, received }, the
+// two accounts as the server lists them. Otherwise null. Each side then has
+// its own amount.
+export function twoCurrencies(form, category, draft) {
+  if (category.from === null || category.to === null) return null;
+  const chosen = chosenSides(category, draft);
+  const sent = form.accounts.find(account => account.id === chosen.from);
+  const received = form.accounts.find(account => account.id === chosen.to);
+  if (sent === undefined || received === undefined || sent.currency_code === received.currency_code) return null;
+  return { sent, received };
+}
+
 // The label over the amount: the chosen account's, which names its currency.
 export function amountLabel(form, category, draft) {
-  const id = category.from !== null ? chosenAccount(category.from, draft.from) : chosenAccount(category.to, draft.to);
+  const pair = twoCurrencies(form, category, draft);
+  if (pair !== null) return pair.sent.sent_label;
+  const chosen = chosenSides(category, draft);
+  const id = category.from !== null ? chosen.from : chosen.to;
   return form.accounts.find(account => account.id === id)?.amount_label ?? form.amount_label;
+}
+
+// Under the second amount: the rate the two typed amounts imply, in the
+// server's sentence, or its hint until both are filled. Display only.
+export function rateLine(form, pair, draft) {
+  const rate = impliedRate(draft.amount, draft.amount2);
+  if (rate === '') return form.rate_hint;
+  return form.rate_text.replace('{from}', pair.sent.currency_code).replace('{rate}', rate).replace('{to}', pair.received.currency_code);
 }
 
 // A side that the subcategory needs but no account can fill.
@@ -59,12 +93,20 @@ export function blocked(category) {
   return [category.from, category.to].some(side => side !== null && side.account_ids.length === 0);
 }
 
-// What a save sends. Only the sides the subcategory has are sent, each with
-// the one amount typed. The server checks all of it again.
-export function transactionBody(draft, category, when) {
+// Two sides, and the only account the second may use is the one the first took.
+export function needsSecond(category, draft) {
+  return !blocked(category) && category.to !== null && chosenSides(category, draft).to === '';
+}
+
+// What a save sends. Only the sides the subcategory has are sent. One typed
+// amount goes to both; between two currencies each side sends its own. The
+// server checks all of it again.
+export function transactionBody(draft, category, when, form) {
   const body = { subcategory_key: category.subcategory_key, occurred_at: when, description: draft.description };
-  if (category.from !== null) { body.from_account_id = chosenAccount(category.from, draft.from); body.from_amount = draft.amount; }
-  if (category.to !== null) { body.to_account_id = chosenAccount(category.to, draft.to); body.to_amount = draft.amount; }
+  const chosen = chosenSides(category, draft);
+  const two = category.from !== null && category.to !== null && twoCurrencies(form, category, draft) !== null;
+  if (category.from !== null) { body.from_account_id = chosen.from; body.from_amount = draft.amount; }
+  if (category.to !== null) { body.to_account_id = chosen.to; body.to_amount = two ? draft.amount2 : draft.amount; }
   return body;
 }
 
@@ -92,14 +134,15 @@ function _page() {
   return pageHead('Add transaction') + `<div class="addwrap">${_form(form)}</div>`;
 }
 
-function _side(name, side, draft, form) {
+// One account field. `ids` are the accounts it may list and `chosen` the one
+// it stands on; `emptyText` says why there is none to list.
+function _side(name, side, ids, chosen, emptyText, form) {
   if (side === null) return '';
   const id = 'add_' + name;
-  if (side.account_ids.length === 0) {
-    return `<div class="field"><span class="eyebrow">${esc(side.label)}</span><p class="add-none">${esc(side.empty_text)} <button type="button" class="link" data-go="accounts">${esc(form.accounts_link)}</button></p><span class="hint">${esc(side.hint)}</span></div>`;
+  if (ids.length === 0) {
+    return `<div class="field"><span class="eyebrow">${esc(side.label)}</span><p class="add-none">${esc(emptyText)} <button type="button" class="link" data-go="accounts">${esc(form.accounts_link)}</button></p><span class="hint">${esc(side.hint)}</span></div>`;
   }
-  const chosen = chosenAccount(side, draft[name]);
-  const options = form.accounts.filter(account => side.account_ids.includes(account.id));
+  const options = form.accounts.filter(account => ids.includes(account.id));
   return `<div class="field"><label for="${esc(id)}">${esc(side.label)}</label>`
     + `<select id="${esc(id)}" data-field="${esc(name)}">${options.map(account => `<option value="${esc(account.id)}"${account.id === chosen ? ' selected' : ''}>${esc(account.label)}</option>`).join('')}</select>`
     + `<span class="hint">${esc(side.hint)}</span></div>`;
@@ -109,6 +152,9 @@ function _form(form) {
   const a = state.add;
   const d = a.draft;
   const category = _category(form, a.sub);
+  const chosen = chosenSides(category, d);
+  const pair = twoCurrencies(form, category, d);
+  const rule = category.rule_text ?? '';
   _now = nowIn(form.timezone);
   const kinds = form.kinds.map(kind =>
     `<button type="button" data-kind="${esc(kind.kind_key)}" aria-pressed="${kind.kind_key === a.kind}">${icon(kind.icon)}${esc(kind.kind_value)}</button>`).join('');
@@ -122,15 +168,17 @@ function _form(form) {
     + `<div class="field add-kind"><span class="eyebrow" id="addKindL">Kind</span><div class="seg kinds" role="group" aria-labelledby="addKindL">${kinds}</div></div>`
     + '<div class="form">'
     + `<div class="field wide amount"><label for="addAmount" id="addAmountL">${esc(amountLabel(form, category, d))}</label><input id="addAmount" data-field="amount" inputmode="decimal" placeholder="0.00" value="${esc(d.amount)}"></div>`
+    + (pair === null ? '' : `<div class="field wide"><label for="addAmount2">${esc(pair.received.received_label)}</label><input id="addAmount2" data-field="amount2" inputmode="decimal" placeholder="0.00" value="${esc(d.amount2)}"><span class="hint" id="addRate" aria-live="polite">${esc(rateLine(form, pair, d))}</span></div>`)
     + `<div class="field wide"><span class="eyebrow" id="addPickL">Category</span>`
     + `<button type="button" class="pick" id="addPick" aria-expanded="${a.pick}" aria-labelledby="addPickL addPickT">${chip(category.icon, category.kind_key)}<span class="body"><span class="t" id="addPickT">${esc(category.subcategory_value)}</span><span class="m">${esc(category.category_value)}</span></span>${icon(a.pick ? 'x' : 'search')}</button>`
     + picker + '</div>'
-    + _side('from', category.from, d, form)
-    + _side('to', category.to, d, form)
+    + _side('from', category.from, category.from === null ? [] : category.from.account_ids, chosen.from, category.from === null ? '' : category.from.empty_text, form)
+    + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : form.other_empty_text), form)
     + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local" value="${esc(d.when === '' ? _now : d.when)}"></div>`
     + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description" placeholder="Optional" value="${esc(d.description)}"></div>`
-    + `<div class="field wide"><div class="ctl"><button type="submit" class="primary" id="addSave"${blocked(category) ? ' disabled' : ''}>${icon('check')}Save transaction</button></div></div>`
-    + '</div></form>';
+    + `<div class="field wide"><div class="ctl"><button type="submit" class="primary" id="addSave"${blocked(category) || needsSecond(category, d) ? ' disabled' : ''}>${icon('check')}Save transaction</button></div></div>`
+    + '</div></form>'
+    + (rule === '' ? '' : `<p class="hint add-rule">${esc(rule)}</p>`);
 }
 
 // Draws the picker's list only, leaving its search box alone so typing is
@@ -175,12 +223,13 @@ async function _save() {
   const form = state.options.data.add_form;
   const category = _category(form, a.sub);
   a.saving = true;
-  const response = await LedgerAPI.createTransaction(transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when));
+  const response = await LedgerAPI.createTransaction(transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form));
   a.saving = false;
   if (response.ok === true) {
     // The same subcategory and account stay for the next entry. When goes
     // back to now, so a date typed for one entry never lands on the next.
     a.draft.amount = '';
+    a.draft.amount2 = '';
     a.draft.description = '';
     a.draft.when = '';
     a.error = '';
@@ -232,6 +281,14 @@ function _attachEvents() {
 
   root.addEventListener('input', e => {
     if (e.target.id === 'addPickQ') { state.add.q = e.target.value; _paintPicks(); return; }
+    // The implied rate follows the two amounts as they are typed.
+    if (el('addRate') !== null && e.target.closest('.field') !== null && ['amount', 'amount2'].includes(e.target.dataset.field)) {
+      _capture();
+      const form = state.options.data.add_form;
+      const category = _category(form, state.add.sub);
+      const pair = twoCurrencies(form, category, state.add.draft);
+      if (pair !== null) el('addRate').textContent = rateLine(form, pair, state.add.draft);
+    }
     // Typing the next entry: the last save's message has done its job.
     if (state.add.flash !== null && e.target.closest('#addForm') !== null) {
       state.add.flash = null;
@@ -240,12 +297,15 @@ function _attachEvents() {
     }
   });
 
-  // A different account may hold a different currency: the amount's label follows.
+  // A different account may hold a different currency, and takes itself out
+  // of the other side's list: the amount fields and both lists are drawn again.
   root.addEventListener('change', e => {
-    if (e.target.dataset.field !== 'from' && e.target.dataset.field !== 'to') return;
+    const name = e.target.dataset.field;
+    if (name !== 'from' && name !== 'to') return;
     _capture();
-    const form = state.options.data.add_form;
-    el('addAmountL').textContent = amountLabel(form, _category(form, state.add.sub), state.add.draft);
+    _repaint();
+    const field = el('add_' + name);
+    if (field !== null) field.focus({ preventScroll: true });
   });
 
   root.addEventListener('keydown', e => {

@@ -194,7 +194,7 @@ function buildCategoriesView_() {
       description:       row.description,
       is_active:         isActive_(row),
       actions:           actions.filter(function(action) { return action.kinds.indexOf(String(row.kind_key)) !== -1; }).map(function(action) { return action.key; }),
-      // `add` waits on kinds the add form cannot record yet, and is never offered on a retired row.
+      // `add` is never offered on a retired row (nor on a kind the add form does not record).
       actions_later:     ADD_FORM_KINDS.indexOf(String(row.kind_key)) === -1 || !isActive_(row) ? ['add'] : [],
     };
   });
