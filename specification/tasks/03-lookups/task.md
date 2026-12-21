@@ -532,12 +532,12 @@ How a transaction is split between beneficiaries is in [task 06](../06-income-an
 
 **Manual**
 
-1. Run `seed_lookups`. Open the five tabs: headers match the column lists; row counts as above.
+1. Open Categories and tap **Set up the lists** (this runs `seed_lookups`). Open the five tabs: headers match the column lists; row counts as above.
 2. Categories matches the mock row for row (category group, subcategory, accounts line, necessity), and every row is the same height on a phone and a laptop.
 2a. Search *food*, then *zzzz*, then clear it; choose **Spending**. The list, the count line and the empty state match the mock, with no request sent while typing.
 2b. Tapping a row shows its actions, disabled; opening another row closes the first. A spending row has four, an income or transfer row three, an adjustment row two.
 3. In the sheet set one subcategory's `is_active` to `false`. Reload: it is gone from `get_options` but still listed on Categories, marked retired.
-4. Phone width: the table scrolls inside its card; the page does not.
+4. Phone width: nothing scrolls sideways; the account groups table stays inside its block.
 
 ## Done when
 

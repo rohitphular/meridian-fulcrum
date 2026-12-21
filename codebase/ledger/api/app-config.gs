@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.2';
+const APP_VERSION     = '0.3';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -18,6 +18,15 @@ const VIEW_CACHE_MAX_BYTES   = 95000;
 
 // Sheet names. Later tasks add one constant per tab.
 const AUDIT_SHEET = 'audit_access';
+const ACCOUNT_TYPES_SHEET  = 'account_types';
+const ACCOUNT_SCOPES_SHEET = 'account_scopes';
+const CATEGORIES_SHEET     = 'categories';
+const CURRENCIES_SHEET     = 'currencies';
+const BENEFICIARIES_SHEET  = 'beneficiaries';
+
+// A tab left by the old expense tracker under a name Ledger needs is renamed
+// with this prefix, never changed or deleted (see getOrCreateSheet).
+const OLD_SHEET_PREFIX = 'old_';
 
 // ── Sign-in ───────────────────────────────────────────────────────────────────
 

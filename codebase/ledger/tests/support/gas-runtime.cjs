@@ -46,6 +46,7 @@ function memoryCache() {
 class Sheet {
   constructor(name, rows = []) { this.name = name; this.rows = rows.map(row => row.slice()); this.reads = 0; this.writes = 0; }
   getName() { return this.name; }
+  setName(name) { this.name = name; }
   getLastRow() { return this.rows.length; }
   getLastColumn() { return Math.max(0, ...this.rows.map(row => row.length)); }
   getDataRange() { return { getValues: () => { this.reads++; return this.rows.map(row => row.slice()); } }; }

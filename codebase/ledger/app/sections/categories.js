@@ -1,0 +1,150 @@
+import { state } from '../core/state.js';
+import { LedgerAPI } from '../core/api.js';
+import { el, esc } from '../core/utils.js';
+import { searchCategories } from '../core/category-search.js';
+import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+
+// Row actions that work. Later tasks add theirs here: 06 and 07 `add`,
+// 08 `transactions`, 14 `budget`, 12 `recurring`.
+const ACTION_HANDLERS = {};
+
+let _mount = null;
+
+export function renderCategories(mount) {
+  _mount = mount;
+  const c = state.categories;
+  mount.innerHTML = `<div id="catRoot">${_page()}</div>`;
+  if (c.status === 'ok' && c.data.total > 0) _paintList();
+  _attachEvents();
+  if (c.status === 'idle') _load();
+}
+
+function _page() {
+  const c = state.categories;
+  if (c.status === 'failed') {
+    return pageHead('Categories') + card('', message('err', c.message) + button('Try again', { id: 'catRetry', iconName: 'sync', variant: 'primary' }));
+  }
+  if (c.status !== 'ok') return pageHead('Categories') + card('', '<p class="mut" role="status">Loading categories…</p>');
+  if (c.data.total === 0) {
+    return pageHead('Categories') + card('', emptyState('tag', 'The category lists have not been set up in the sheet yet.')
+      + `<div class="ctl" style="justify-content:center">${button('Set up the lists', { id: 'catSeed', iconName: 'plus', variant: 'primary' })}</div>`);
+  }
+  const kinds = [{ kind_key: '', kind_value: 'All' }, ...c.data.kinds];
+  return pageHead('Categories', ' ')
+    + `<div class="search full">${icon('search')}<input id="catQ" type="search" autocomplete="off" aria-label="Search categories" placeholder="Search categories" value="${esc(c.q)}"></div>`
+    + `<div class="chips scrollx cat-kinds" id="catKinds">${kinds.map(k => `<button type="button" data-kind="${esc(k.kind_key)}" aria-pressed="false">${esc(k.kind_value)}</button>`).join('')}</div>`
+    + '<div class="card" id="catList"></div>'
+    + `<details class="card fold"><summary>Account groups</summary><p class="sub">A category names a group; the form then offers only the accounts in it.</p>`
+    + `<div class="scroll"><table><thead><tr><th>Group</th><th>Kinds of account</th></tr></thead><tbody>${c.data.scopes.map(s => `<tr><td>${esc(s.scope_value)}</td><td class="mut">${esc(s.subtypes_text)}</td></tr>`).join('')}</tbody></table></div></details>`;
+}
+
+// Draws the parts that change while searching, leaving the search box alone so
+// typing is never interrupted.
+function _paintList() {
+  const c = state.categories;
+  const narrowed = c.q.trim() !== '' || c.kind !== '';
+  const rows = searchCategories(c.data.rows.filter(row => c.kind === '' || row.kind_key === c.kind), c.q);
+
+  el('catRoot').querySelector('.ph .sub').textContent =
+    `${narrowed ? `${rows.length} of ${c.data.total} subcategories` : c.data.summary}. Tap one for its actions.`;
+  el('catKinds').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === c.kind)));
+
+  if (rows.length === 0) {
+    el('catList').innerHTML = emptyState('search', c.q.trim() === '' ? 'No category of this kind.' : `No category matches “${c.q.trim()}”.`);
+    return;
+  }
+  // Rows arrive in order; a new heading starts where the category changes.
+  const groups = [];
+  rows.forEach(row => {
+    const last = groups[groups.length - 1];
+    if (last !== undefined && last[0].category_key === row.category_key) last.push(row);
+    else groups.push([row]);
+  });
+  el('catList').innerHTML = groups.map(group =>
+    `<div class="day"><span>${esc(group[0].category_value)} <span class="badge ${esc(group[0].kind_key)}">${esc(group[0].kind_value)}</span></span><span>${group.length}</span></div>`
+    + group.map(_row).join('')).join('');
+}
+
+function _row(row) {
+  const open = state.categories.open === row.subcategory_key;
+  const line = [row.accounts_text, row.necessity].filter(part => part !== '').join(' · ');
+  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.subcategory_key)}" role="button" tabindex="0" aria-expanded="${open}">`
+    + chip(row.icon, row.kind_key)
+    + `<div class="body"><div class="t">${esc(row.subcategory_value)}${row.is_active === true ? '' : ' <span class="badge">retired</span>'}</div><div class="m">${esc(line)}</div></div>`
+    + `<span class="more" aria-hidden="true">${icon('more')}</span></div>`
+    + (open ? `<div class="row-acts">${_actions(row)}</div>` : '');
+}
+
+function _actions(row) {
+  const known = state.categories.data.actions.filter(action => row.actions.includes(action.key));
+  const works = action => typeof ACTION_HANDLERS[action.key] === 'function';
+  return known.map(action =>
+    `<button type="button" data-act="${esc(action.key)}" data-sub="${esc(row.subcategory_key)}"${works(action) ? '' : ' disabled'}>${icon(action.icon)}${esc(action.label)}</button>`).join('')
+    + (known.every(works) ? '' : '<span class="hint acts-note">Greyed actions arrive with later tasks.</span>');
+}
+
+function _toggle(key) {
+  state.categories.open = state.categories.open === key ? null : key;
+  _paintList();
+  // The list was redrawn: put the keyboard back on the row that was used.
+  const row = [...el('catList').querySelectorAll('.row.tap')].find(r => r.dataset.open === key);
+  if (row !== undefined) row.focus({ preventScroll: true });
+}
+
+function _attachEvents() {
+  const root = el('catRoot');
+  const retry = el('catRetry');
+  if (retry !== null) retry.addEventListener('click', _load);
+  const seed = el('catSeed');
+  if (seed !== null) seed.addEventListener('click', _seed);
+  if (el('catQ') === null) return;
+
+  el('catQ').addEventListener('input', e => {
+    state.categories.q = e.target.value;
+    state.categories.open = null;
+    _paintList();
+  });
+  root.addEventListener('click', e => {
+    const kind = e.target.closest('button[data-kind]');
+    if (kind !== null) { state.categories.kind = kind.dataset.kind; state.categories.open = null; _paintList(); return; }
+    const act = e.target.closest('button[data-act]');
+    if (act !== null) { if (!act.disabled && typeof ACTION_HANDLERS[act.dataset.act] === 'function') ACTION_HANDLERS[act.dataset.act](act.dataset.sub); return; }
+    const row = e.target.closest('.row.tap');
+    if (row !== null) _toggle(row.dataset.open);
+  });
+  root.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
+    e.preventDefault();
+    _toggle(e.target.dataset.open);
+  });
+}
+
+async function _load() {
+  state.categories.status = 'loading';
+  _repaint();
+  const response = await LedgerAPI.viewCategories();
+  const data = response.ok === true ? response.data : null;
+  const readable = data !== null && typeof data === 'object' && Array.isArray(data.rows) && Array.isArray(data.kinds)
+    && Array.isArray(data.actions) && Array.isArray(data.scopes) && typeof data.total === 'number';
+  state.categories = readable
+    ? { ...state.categories, status: 'ok', data, message: '' }
+    : { ...state.categories, status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message };
+  _repaint();
+}
+
+async function _seed() {
+  const response = await LedgerAPI.seedLookups();
+  if (response.ok === true) {
+    showMsg('The lists are set up.');
+    document.dispatchEvent(new CustomEvent('lg:reload'));
+    return;
+  }
+  state.categories = { ...state.categories, status: 'failed', data: null, message: response.message };
+  _repaint();
+}
+
+// The answer may arrive after the user has moved to another section.
+function _repaint() {
+  if (state.section === 'categories' && _mount !== null) renderCategories(_mount);
+}

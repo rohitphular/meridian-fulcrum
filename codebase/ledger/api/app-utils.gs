@@ -13,11 +13,25 @@ function json(obj) {
 // appends any expected column the tab does not have yet. Existing columns and
 // data are never moved or rewritten; all reads and writes go by header name.
 // `options.sync === false` is for logs (audit_access): no sync columns.
+// `options.keyColumns` names the columns a Ledger tab must have. A tab of this
+// name that has a header row without them belongs to the old app: it is renamed
+// with OLD_SHEET_PREFIX, untouched, and a new tab is created in its place.
 function getOrCreateSheet(name, columns, options) {
   const withSync = !(options !== undefined && options !== null && options.sync === false);
+  const keyColumns = options !== undefined && options !== null && Array.isArray(options.keyColumns) ? options.keyColumns : [];
   const expected = withSync ? columns.concat(SYNC_COLUMNS.filter(function(col) { return columns.indexOf(col) === -1; })) : columns.slice();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(name);
+  if (sheet && keyColumns.length > 0) {
+    const found = sheetHeaders_(sheet).filter(function(h) { return String(h).trim() !== ''; });
+    if (found.length > 0 && keyColumns.some(function(col) { return found.indexOf(col) === -1; })) {
+      let parked = OLD_SHEET_PREFIX + name;
+      for (let n = 2; ss.getSheetByName(parked) !== null; n++) parked = OLD_SHEET_PREFIX + name + '_' + n;
+      sheet.setName(parked);
+      console.log('getOrCreateSheet: renamed=' + name + ' to=' + parked);
+      sheet = null;
+    }
+  }
   if (!sheet) {
     sheet = ss.insertSheet(name);
     sheet.appendRow(expected);

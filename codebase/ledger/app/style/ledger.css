@@ -166,6 +166,20 @@ button.link .ic{width:15px;height:15px}
 .builder summary{cursor:pointer;padding:12px 2px}
 .builder .rule{color:var(--ink)}
 
+.search.full{max-width:none;flex:none}
+.chips.scrollx{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px}
+.chips.scrollx button{flex:none}
+.cat-kinds{margin:10px 0 14px}
+.more{color:var(--muted);display:grid;place-items:center;width:28px;flex:none}
+.row[aria-expanded="true"] .t,.row[aria-expanded="true"] .m{white-space:normal}
+.acts-note{flex-basis:100%;text-align:right}
+.fold{padding-top:6px;padding-bottom:6px}
+.fold summary{cursor:pointer;font-weight:600;padding:10px 0;line-height:24px}
+.fold[open]{padding-bottom:14px}
+.fold[open] summary{margin-bottom:8px}
+.fold .sub{margin-bottom:8px}
+.day .badge{margin-left:6px;vertical-align:1px}
+button:disabled{opacity:.45;cursor:default}
 /* tables, badges, bars */
 table{width:100%;border-collapse:collapse}
 th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--hair-strong);white-space:nowrap}

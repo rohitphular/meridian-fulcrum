@@ -44,3 +44,9 @@ live in Script Properties (task 02 onwards) and are never written to a file here
 ## Icons
 
 `python3 codebase/ledger/cicd/make-icons.py` redraws the PNG icons in `app/icons/`.
+
+## Lookup seed
+
+`python3 codebase/ledger/cicd/make-seed.py` rewrites `api/lookups-seed.gs` from the CSVs in
+`specification/tasks/03-lookups/seed/`. Run it after changing a CSV, then deploy. Seeding only
+adds rows that are missing; to change a row that is already in the sheet, edit the sheet.

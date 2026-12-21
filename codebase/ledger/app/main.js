@@ -43,6 +43,7 @@ function init() {
   // drawn again from fresh server data.
   document.addEventListener('lg:reload', () => {
     state.connection = { status: 'idle', data: null, message: '' };
+    state.categories = { ...state.categories, status: 'idle', data: null, message: '', open: null };
     showSection(state.section ?? store.get('section'));
   });
 

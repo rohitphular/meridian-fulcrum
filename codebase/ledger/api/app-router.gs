@@ -12,11 +12,16 @@
 function getActions_() {
   return {
     ping: ping_,
+    get_options: getOptions_,
+    view_categories: viewCategories_,
+    check_lookups: checkLookups_,
   };
 }
 
 function postActions_() {
-  return {};
+  return {
+    seed_lookups: seedLookups_,
+  };
 }
 
 function doGet(e) {
@@ -110,6 +115,13 @@ function errorMessage_(code) {
     locked:          'Locked after ' + MAX_FAILURES + ' wrong attempts. It stays locked until you unlock it in the sheet.',
     too_many_attempts: 'Too many wrong attempts. Wait 15 minutes and try again.',
     not_setup:       'Sign-in has not been set up on the server yet.',
+    scope_unknown_subtype:      'The account_scopes tab names an account subtype that is not in account_types.',
+    category_unknown_scope:     'The categories tab names an account group that is not in account_scopes.',
+    duplicate_subcategory_key:  'Two rows in the categories tab have the same subcategory_key, or one has none.',
+    category_scope_mismatch:    'A row in the categories tab has account groups that do not fit its kind.',
+    category_necessity_invalid: 'In the categories tab, necessity must be essential or discretionary on spending rows and empty on all others.',
+    beneficiary_self_invalid:   'The beneficiaries tab must have exactly one active row with relationship_key self.',
+    lookup_icon_invalid:        'A row in account_types or categories has no icon, or a category has two different icons.',
   };
   if (Object.prototype.hasOwnProperty.call(known, code)) return known[code];
   const text = (code === undefined || code === null || String(code) === '' ? 'request_failed' : String(code)).replace(/_/g, ' ');

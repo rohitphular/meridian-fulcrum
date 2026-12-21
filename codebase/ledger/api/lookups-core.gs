@@ -1,0 +1,205 @@
+// =============================================================================
+// LEDGER — Lookups: seeding, reading and the two payloads built from them
+// (get_options for forms, view_categories for the Categories screen).
+// =============================================================================
+
+function lookupSheet_(name) {
+  const table = lookupTables_()[name];
+  return getOrCreateSheet(table.sheet, table.columns, { keyColumns: table.key });
+}
+
+// Live rows of one lookup, in sheet order.
+function readLookup_(name) {
+  return liveRows_(sheetToObjects(lookupSheet_(name)));
+}
+
+function readLookups_() {
+  const data = {};
+  Object.keys(lookupTables_()).forEach(function(name) { data[name] = readLookup_(name); });
+  return data;
+}
+
+function lookupKey_(table, row) {
+  return table.key.map(function(column) { return String(row[column] === null || row[column] === undefined ? '' : row[column]).trim(); }).join('|');
+}
+
+// A checkbox cell comes back as a boolean; a typed cell as text.
+function isActive_(row) {
+  return row.is_active === true || String(row.is_active).trim().toLowerCase() === 'true';
+}
+
+function bySortOrder_(rows) {
+  return rows.slice().sort(function(a, b) { return Number(a.sort_order) - Number(b.sort_order); });
+}
+
+// ── seed_lookups ──────────────────────────────────────────────────────────────
+
+// Adds each seed row whose key is not in its tab. A row that is there is never
+// changed or removed, deleted ones included, so edits made in the sheet survive.
+function seedLookups_() {
+  const seed = lookupSeed_();
+  const tables = lookupTables_();
+  const added = {};
+  let total = 0;
+
+  Object.keys(tables).forEach(function(name) {
+    const table = tables[name];
+    const sheet = lookupSheet_(name);
+    const have = {};
+    sheetToObjects(sheet).forEach(function(row) { have[lookupKey_(table, row)] = true; });
+    const headers = sheetHeaders_(sheet);
+    const fresh = [];
+    seed[name].rows.forEach(function(values) {
+      const row = {};
+      seed[name].columns.forEach(function(column, i) { row[column] = values[i]; });
+      const key = lookupKey_(table, row);
+      if (have[key] === true) return;
+      have[key] = true;
+      fresh.push(rowValues_(headers, stampCreate_(row)));
+    });
+    if (fresh.length > 0) sheet.getRange(sheet.getLastRow() + 1, 1, fresh.length, headers.length).setValues(fresh);
+    added[name] = fresh.length;
+    total += fresh.length;
+  });
+  console.log('seedLookups_: added=' + total);
+
+  const problems = lookupProblems_(readLookups_());
+  if (problems.length > 0) {
+    // Rows may have gone in before the check failed; drop cached views.
+    if (total > 0) bumpDataVersion_();
+    console.warn('seedLookups_: problems=' + problems.join(','));
+    return { ok: false, error: problems[0], data: { added: added, problems: problems } };
+  }
+  return { ok: true, data: { added: added } };
+}
+
+// ── check_lookups ─────────────────────────────────────────────────────────────
+
+function checkLookups_() {
+  const data = readLookups_();
+  const problems = lookupProblems_(data);
+  const rows = {};
+  Object.keys(data).forEach(function(name) { rows[name] = data[name].length; });
+  if (problems.length > 0) return { ok: false, error: problems[0], data: { rows: rows, problems: problems } };
+  return { ok: true, data: { rows: rows } };
+}
+
+// ── get_options ───────────────────────────────────────────────────────────────
+
+function getOptions_() {
+  return { ok: true, data: cachedView_('get_options', buildOptions_) };
+}
+
+// Each scope with its display name and its subtypes, in account-type order.
+function resolveScopes_(scopeRows, typeRows) {
+  const order = {};
+  bySortOrder_(typeRows).forEach(function(row, i) { order[String(row.subtype_key)] = i; });
+  const scopes = [];
+  const byKey = {};
+  scopeRows.forEach(function(row) {
+    const key = String(row.scope_key);
+    if (!Object.prototype.hasOwnProperty.call(byKey, key)) {
+      byKey[key] = { scope_key: key, scope_value: String(row.scope_value), subtype_keys: [] };
+      scopes.push(byKey[key]);
+    }
+    byKey[key].subtype_keys.push(String(row.subtype_key));
+  });
+  scopes.forEach(function(scope) {
+    scope.subtype_keys.sort(function(a, b) { return (order[a] === undefined ? 9999 : order[a]) - (order[b] === undefined ? 9999 : order[b]); });
+  });
+  return scopes;
+}
+
+function pick_(row, columns) {
+  const out = {};
+  columns.forEach(function(column) { out[column] = row[column]; });
+  return out;
+}
+
+function buildOptions_() {
+  const data = readLookups_();
+  const active = function(rows) { return rows.filter(isActive_); };
+  const categories = bySortOrder_(active(data.categories));
+  const kinds = [];
+  categories.forEach(function(row) {
+    if (!kinds.some(function(kind) { return kind.kind_key === row.kind_key; })) kinds.push({ kind_key: row.kind_key, kind_value: row.kind_value });
+  });
+  return {
+    account_types: bySortOrder_(active(data.account_types)).map(function(row) {
+      return pick_(row, ['type_key', 'type_value', 'subtype_key', 'subtype_value', 'icon']);
+    }),
+    account_scopes: resolveScopes_(data.account_scopes, data.account_types),
+    kinds: kinds,
+    categories: categories.map(function(row) {
+      return pick_(row, ['kind_key', 'kind_value', 'category_key', 'category_value', 'subcategory_key', 'subcategory_value',
+        'from_scope_key', 'to_scope_key', 'necessity', 'description', 'icon']);
+    }),
+    currencies: active(data.currencies).map(function(row) {
+      return pick_(row, ['currency_code', 'currency_value', 'symbol', 'decimals']);
+    }),
+    beneficiaries: bySortOrder_(active(data.beneficiaries)).map(function(row) {
+      return pick_(row, ['beneficiary_key', 'beneficiary_value', 'relationship_key', 'is_dependent', 'is_household', 'birth_year']);
+    }),
+    relationships: RELATIONSHIP_VALUES.slice(),
+  };
+}
+
+// ── view_categories ───────────────────────────────────────────────────────────
+
+function viewCategories_() {
+  return { ok: true, data: cachedView_('view_categories', buildCategoriesView_) };
+}
+
+// Every subcategory, retired ones included, with the words the screen shows.
+function buildCategoriesView_() {
+  const categories = bySortOrder_(readLookup_('categories'));
+  const types = readLookup_('account_types');
+  const scopes = resolveScopes_(readLookup_('account_scopes'), types);
+
+  const scopeName = {};
+  scopes.forEach(function(scope) { scopeName[scope.scope_key] = scope.scope_value; });
+  const subtypeName = {};
+  types.forEach(function(row) { subtypeName[String(row.subtype_key)] = String(row.subtype_value); });
+  const nameOf = function(key) { return Object.prototype.hasOwnProperty.call(scopeName, key) ? scopeName[key] : key; };
+
+  const actions = categoryActions_();
+  const kinds = [];
+  const categoryKeys = {};
+  const rows = categories.map(function(row) {
+    const from = String(row.from_scope_key).trim(), to = String(row.to_scope_key).trim();
+    const accounts = from !== '' && to !== '' ? nameOf(from) + ' → ' + nameOf(to)
+      : from !== '' ? 'From: ' + nameOf(from)
+      : to !== '' ? 'Into: ' + nameOf(to) : '';
+    if (!kinds.some(function(kind) { return kind.kind_key === row.kind_key; })) kinds.push({ kind_key: row.kind_key, kind_value: row.kind_value });
+    categoryKeys[String(row.category_key)] = true;
+    return {
+      subcategory_key:   row.subcategory_key,
+      subcategory_value: row.subcategory_value,
+      category_key:      row.category_key,
+      category_value:    row.category_value,
+      kind_key:          row.kind_key,
+      kind_value:        row.kind_value,
+      icon:              row.icon,
+      accounts_text:     accounts,
+      necessity:         row.necessity,
+      description:       row.description,
+      is_active:         isActive_(row),
+      actions:           actions.filter(function(action) { return action.kinds.indexOf(String(row.kind_key)) !== -1; }).map(function(action) { return action.key; }),
+    };
+  });
+
+  const categoryCount = Object.keys(categoryKeys).length;
+  return {
+    total:   rows.length,
+    summary: rows.length + (rows.length === 1 ? ' subcategory in ' : ' subcategories in ') + categoryCount + (categoryCount === 1 ? ' category' : ' categories'),
+    kinds:   kinds,
+    actions: actions.map(function(action) { return { key: action.key, label: action.label, icon: action.icon }; }),
+    rows:    rows,
+    scopes:  scopes.map(function(scope) {
+      return {
+        scope_value:   scope.scope_value,
+        subtypes_text: scope.subtype_keys.map(function(key) { return Object.prototype.hasOwnProperty.call(subtypeName, key) ? subtypeName[key] : key; }).join(', '),
+      };
+    }),
+  };
+}

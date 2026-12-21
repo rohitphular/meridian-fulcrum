@@ -129,6 +129,11 @@ export const LedgerAPI = {
   signOut: session => _send({ action: 'sign_out', token: session.token, ...(session.meta ?? {}) }),
 
   ping: () => _get({ action: 'ping' }),
+
+  // Lookups (task 03).
+  getOptions:     () => _get({ action: 'get_options' }),
+  viewCategories: () => _get({ action: 'view_categories' }),
+  seedLookups:    () => _post({ action: 'seed_lookups' }),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.
