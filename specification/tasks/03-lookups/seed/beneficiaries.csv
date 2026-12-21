@@ -1,0 +1,5 @@
+beneficiary_key,beneficiary_value,relationship_key,is_dependent,is_household,birth_year,sort_order,is_active
+rohit,Rohit,self,false,true,,10,true
+reena,Reena,,,,,20,true
+aryan,Aryan,,,,,30,true
+natasha,Natasha,,,,,40,true

@@ -1,0 +1,17 @@
+{
+  "scriptId": "${SCRIPT_ID_PLACEHOLDER}",
+  "rootDir": "",
+  "projectId": "default",
+  "scriptExtensions": [
+    ".js",
+    ".gs"
+  ],
+  "htmlExtensions": [
+    ".html"
+  ],
+  "jsonExtensions": [
+    ".json"
+  ],
+  "filePushOrder": [],
+  "skipSubdirectories": false
+}

@@ -70,6 +70,42 @@ api-logs: ## Open GAS executions page in browser (asks for the env; ENV=name ski
 	@ENV="$$(bash infrastructure/select-env.sh "$(ENV)")" || exit 1; \
 	bash codebase/expense-tracker/cicd/logs.sh "$$ENV"
 
+##@ Ledger (one environment: prod)
+
+.PHONY: ledger-start
+ledger-start: ## Start local HTTP server → http://localhost:8001/codebase/ledger/app/
+	@if [ -f .ledger-server.pid ] && kill -0 $$(cat .ledger-server.pid) 2>/dev/null; then \
+		echo "Server already running (PID $$(cat .ledger-server.pid)) → http://localhost:8001/codebase/ledger/app/"; \
+	elif lsof -ti :8001 > /dev/null 2>&1; then \
+		echo "Port 8001 is in use by PID $$(lsof -ti :8001 | head -1). Stop it, then re-run make ledger-start."; \
+		exit 1; \
+	else \
+		python3 -m http.server 8001 --bind 127.0.0.1 --directory . > /dev/null 2>&1 & echo $$! > .ledger-server.pid; \
+		echo "Server started (PID $$(cat .ledger-server.pid)) → http://localhost:8001/codebase/ledger/app/"; \
+	fi
+
+.PHONY: ledger-stop
+ledger-stop: ## Stop the Ledger local HTTP server
+	@if [ -f .ledger-server.pid ] && kill -0 $$(cat .ledger-server.pid) 2>/dev/null; then \
+		kill $$(cat .ledger-server.pid); \
+		echo "Server stopped."; \
+	else \
+		echo "Server is not running."; \
+	fi; \
+	: > .ledger-server.pid
+
+.PHONY: ledger-test
+ledger-test: ## Run the Ledger automated tests
+	@node --test codebase/ledger/tests/*.cjs
+
+.PHONY: ledger-deploy
+ledger-deploy: ## Deploy the Ledger GAS backend to prod (asks for a description; DESC="..." skips it)
+	@bash codebase/ledger/cicd/deploy.sh prod $(if $(DESC),"$(DESC)")
+
+.PHONY: ledger-logs
+ledger-logs: ## Open the Ledger GAS executions page in the browser
+	@bash codebase/ledger/cicd/logs.sh prod
+
 ##@ Data Synchronization
 
 .PHONY: data-sync

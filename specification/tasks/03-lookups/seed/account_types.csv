@@ -1,0 +1,13 @@
+type_key,type_value,subtype_key,subtype_value,sort_order,is_active,icon
+cash-bank,Cash & Bank,current,Current,10,true,bank
+cash-bank,Cash & Bank,savings,Savings,20,true,coin
+cash-bank,Cash & Bank,cash,Cash,30,true,cash
+investment,Investments,stocks-shares,Stocks & Shares,40,true,chart
+investment,Investments,property,Property,50,true,building
+investment,Investments,pension,Pension / SIPP,60,true,umbrella
+investment,Investments,fixed-deposit,Fixed Deposit,70,true,safe
+investment,Investments,precious-metals,Precious Metals,80,true,gem
+liability,Liabilities,credit-card,Credit Card,90,true,card
+liability,Liabilities,personal-loan,Personal Loan,100,true,doc
+liability,Liabilities,mortgage,Mortgage,110,true,home
+liability,Liabilities,bnpl,Buy Now Pay Later,120,true,bag

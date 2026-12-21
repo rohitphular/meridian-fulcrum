@@ -1,0 +1,4 @@
+currency_code,currency_value,symbol,decimals,is_active
+GBP,British Pound,£,2,true
+INR,Indian Rupee,₹,2,true
+XAU,Gold (gram),g,4,true

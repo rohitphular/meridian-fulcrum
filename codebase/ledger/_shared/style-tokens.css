@@ -1,0 +1,96 @@
+/* =============================================================================
+   FULCRUM FORGE — Design tokens
+   Shared across all forge modules. Link this file from every module's index.html.
+   Do not duplicate these variables inside a module's own <style> block.
+============================================================================= */
+:root {
+  color-scheme: light;
+
+  --ink:         #16202C;
+  --canvas:      #EEF1F5;
+  --panel:       #FFFFFF;
+  --ember:       #DC5B3B;
+  --ember-soft:  #F4C9BC;
+  --teal:        #0F9D8C;
+  --teal-soft:   #BFE7E1;
+  --muted:       #6B7787;
+  --hair:        #DCE2EA;
+  --hair-strong: #C3CCD7;
+  --row-hover:   rgba(22, 32, 44, .04);
+
+  --grotesk: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono:    'IBM Plex Mono', ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
+
+  /* Type scale */
+  --text-2xs:  10px;    /* field labels, eyebrows, table headers, badges */
+  --text-xs:   11px;    /* field hints, sub-labels, metadata captions */
+  --text-sm:   12px;    /* secondary metadata, dates, pagination */
+  --text-base: 13.5px;  /* body text, buttons, table cells, tabs */
+  --text-md:   14px;    /* form inputs, card content */
+  --text-lg:   15px;    /* emphasis, card sub-headings */
+  --text-xl:   18px;    /* section headings (h2) */
+  --text-2xl:  20px;    /* page headings (h1) */
+  --text-3xl:  22px;    /* summary card values */
+  --text-input-mobile: 16px; /* readable controls without mobile focus zoom */
+  --touch-target: 44px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ink:         #E2E8F0;
+  --canvas:      #0D1117;
+  --panel:       #161B22;
+  --ember:       #F07055;
+  --ember-soft:  #3D1E14;
+  --teal:        #26C0B0;
+  --teal-soft:   #0C3534;
+  --muted:       #8B96A8;
+  --hair:        #21262D;
+  --hair-strong: #30363D;
+  --row-hover:   rgba(255, 255, 255, .05);
+}
+
+/* Loading overlay — injected dynamically by _shared/ui.js */
+#loadingOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+#loadingOverlay.hidden { display: none; }
+
+.forge-spinner {
+  width: 44px;
+  height: 44px;
+  border: 3px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: forge-spin 0.7s linear infinite;
+}
+
+@keyframes forge-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Ledger additions: two more accents, elevation, and phone safe areas. */
+:root {
+  --amber:      #B7791F;
+  --amber-soft: #F6E3BF;
+  --slate:      #5B6B82;
+  --shadow:     0 1px 2px rgba(22, 32, 44, .05), 0 8px 24px -16px rgba(22, 32, 44, .25);
+  --dock: 62px;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+[data-theme="dark"] {
+  --amber:      #E0A84A;
+  --amber-soft: #3A2C10;
+  --slate:      #9AA8BD;
+  --shadow:     0 1px 2px rgba(0, 0, 0, .4);
+}

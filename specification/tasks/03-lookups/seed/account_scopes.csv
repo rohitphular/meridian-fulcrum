@@ -1,0 +1,45 @@
+scope_key,scope_value,subtype_key
+bank,Bank & cash,current
+bank,Bank & cash,savings
+bank,Bank & cash,cash
+payment,Anything you can pay with,current
+payment,Anything you can pay with,savings
+payment,Anything you can pay with,cash
+payment,Anything you can pay with,credit-card
+payment,Anything you can pay with,bnpl
+liability,Any debt,credit-card
+liability,Any debt,personal-loan
+liability,Any debt,mortgage
+liability,Any debt,bnpl
+bank-or-liability,Bank & cash or any debt,current
+bank-or-liability,Bank & cash or any debt,savings
+bank-or-liability,Bank & cash or any debt,cash
+bank-or-liability,Bank & cash or any debt,credit-card
+bank-or-liability,Bank & cash or any debt,personal-loan
+bank-or-liability,Bank & cash or any debt,mortgage
+bank-or-liability,Bank & cash or any debt,bnpl
+investment,Any investment,stocks-shares
+investment,Any investment,property
+investment,Any investment,pension
+investment,Any investment,fixed-deposit
+investment,Any investment,precious-metals
+bank-or-investment,Bank & cash or any investment,current
+bank-or-investment,Bank & cash or any investment,savings
+bank-or-investment,Bank & cash or any investment,cash
+bank-or-investment,Bank & cash or any investment,stocks-shares
+bank-or-investment,Bank & cash or any investment,property
+bank-or-investment,Bank & cash or any investment,pension
+bank-or-investment,Bank & cash or any investment,fixed-deposit
+bank-or-investment,Bank & cash or any investment,precious-metals
+any,Any account,current
+any,Any account,savings
+any,Any account,cash
+any,Any account,stocks-shares
+any,Any account,property
+any,Any account,pension
+any,Any account,fixed-deposit
+any,Any account,precious-metals
+any,Any account,credit-card
+any,Any account,personal-loan
+any,Any account,mortgage
+any,Any account,bnpl

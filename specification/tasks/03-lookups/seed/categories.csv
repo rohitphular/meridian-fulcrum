@@ -1,0 +1,67 @@
+kind_key,kind_value,category_key,category_value,subcategory_key,subcategory_value,from_scope_key,to_scope_key,necessity,description,sort_order,is_active,icon
+income,Income,salary,Salary,monthly-pay,Monthly pay,,bank,,Regular take-home pay from your employer.,100,true,briefcase
+income,Income,salary,Salary,bonus,Bonus,,bank,,"One-off pay on top of salary: bonus, on-call or overtime paid separately.",110,true,briefcase
+income,Income,rental-income,Rental income,rent-received,Rent received,,bank,,Rent paid to you by tenants of a property you own.,120,true,key
+income,Income,investment-income,Investment income,dividends,Dividends,,bank-or-investment,,"Dividends paid by shares or funds, into the bank or the broker account.",130,true,chart
+income,Income,investment-income,Investment income,interest-earned,Interest earned,,bank-or-investment,,Interest paid to you on savings or a fixed deposit.,140,true,chart
+income,Income,refunds,Refunds,purchase-refund,Purchase refund,,payment,,"Money back for something you paid for, returned to the account or card that paid.",150,true,undo
+income,Income,refunds,Refunds,deposit-returned,Deposit returned,,bank,,"A deposit you paid earlier coming back, such as a rent deposit.",160,true,undo
+income,Income,refunds,Refunds,cashback,Cashback,,payment,,Cashback or rewards credited by a card or shop.,170,true,undo
+income,Income,refunds,Refunds,tax-refund,Tax refund,,bank,,Overpaid tax returned by HMRC or the Income Tax Department.,180,true,undo
+income,Income,other-income,Other income,gift-received,Gift received,,bank,,Money given to you that you do not have to pay back.,190,true,coin
+income,Income,other-income,Other income,sale-of-item,Sale of item,,bank,,Money from selling something you owned.,200,true,coin
+income,Income,other-income,Other income,other-income,Other income,,bank,,Income that fits nowhere else. Keep it rare.,210,true,coin
+spending,Spending,housing,Housing,rent,Rent,payment,,essential,Rent for the home you live in.,300,true,home
+spending,Spending,housing,Housing,council-tax,Council tax,payment,,essential,Council tax or property tax on a home.,310,true,home
+spending,Spending,housing,Housing,electricity,Electricity,payment,,essential,Electricity bills.,320,true,home
+spending,Spending,housing,Housing,gas,Gas,payment,,essential,Gas bills.,330,true,home
+spending,Spending,housing,Housing,water,Water,payment,,essential,Water bills.,340,true,home
+spending,Spending,housing,Housing,service-charge,Service charge,payment,,essential,Society maintenance or service charge on a property.,350,true,home
+spending,Spending,housing,Housing,home-insurance,Home insurance,payment,,essential,Buildings or contents insurance.,360,true,home
+spending,Spending,housing,Housing,repairs,Repairs,payment,,essential,"Repairs, locksmiths, cleaning and upkeep of a home.",370,true,home
+spending,Spending,bills,Bills,internet,Internet,payment,,essential,Home broadband.,400,true,bolt
+spending,Spending,bills,Bills,mobile-phone,Mobile phone,payment,,essential,Mobile plans and top-ups.,410,true,bolt
+spending,Spending,bills,Bills,tv-licence,TV licence,payment,,essential,TV licence fee.,420,true,bolt
+spending,Spending,food,Food,groceries,Groceries,payment,,essential,Food and household basics bought to use at home.,500,true,food
+spending,Spending,food,Food,eating-out,Eating out,payment,,discretionary,Meals eaten at a restaurant or cafe.,510,true,food
+spending,Spending,food,Food,takeaway-delivery,Takeaway & delivery,payment,,discretionary,"Ready food taken away or delivered, including office lunches.",520,true,food
+spending,Spending,food,Food,coffee-snacks,Coffee & snacks,payment,,discretionary,Coffee and small snacks bought on the go.,530,true,food
+spending,Spending,transport,Transport,public-transport,Public transport,payment,,essential,"Tube, bus and train fares.",600,true,car
+spending,Spending,transport,Transport,taxis,Taxis,payment,,discretionary,Taxis and ride-hailing.,610,true,car
+spending,Spending,transport,Transport,fuel,Fuel,payment,,essential,Petrol or diesel.,620,true,car
+spending,Spending,transport,Transport,parking,Parking,payment,,essential,Parking and tolls.,630,true,car
+spending,Spending,alcohol-tobacco,Alcohol & tobacco,alcohol,Alcohol,payment,,discretionary,"Alcohol bought in shops, pubs or bars.",700,true,glass
+spending,Spending,alcohol-tobacco,Alcohol & tobacco,tobacco,Tobacco,payment,,discretionary,Cigarettes and other tobacco.,710,true,glass
+spending,Spending,shopping,Shopping,clothing,Clothing,payment,,discretionary,Clothes and shoes for yourself.,800,true,bag
+spending,Spending,shopping,Shopping,personal-care,Personal care,payment,,essential,"Toiletries, haircuts and grooming.",810,true,bag
+spending,Spending,shopping,Shopping,household-goods,Household goods,payment,,essential,Things for the home that are not food.,820,true,bag
+spending,Spending,shopping,Shopping,electronics,Electronics,payment,,discretionary,Devices and accessories.,830,true,bag
+spending,Spending,entertainment,Entertainment,streaming,Streaming,payment,,discretionary,Video and music subscriptions such as Netflix.,900,true,play
+spending,Spending,entertainment,Entertainment,apps-software,Apps & software,payment,,discretionary,"Apps, cloud storage and software.",910,true,play
+spending,Spending,entertainment,Entertainment,events-movies,Events & movies,payment,,discretionary,"Cinema, shows and tickets.",920,true,play
+spending,Spending,entertainment,Entertainment,sports,Sports,payment,,discretionary,Playing or watching sport.,930,true,play
+spending,Spending,entertainment,Entertainment,books,Books,payment,,discretionary,"Books, magazines and other media.",940,true,play
+spending,Spending,health,Health,pharmacy,Pharmacy,payment,,essential,Medicines and pharmacy items.,1000,true,heart
+spending,Spending,health,Health,doctor-dental,Doctor & dental,payment,,essential,"Doctor, dentist and optician costs.",1010,true,heart
+spending,Spending,health,Health,gym,Gym,payment,,discretionary,Gym membership and fitness.,1020,true,heart
+spending,Spending,health,Health,health-insurance,Health insurance,payment,,essential,Health insurance premiums.,1030,true,heart
+spending,Spending,family,Family,children,Children,payment,,essential,"Clothes, shoes and other needs of your children.",1100,true,users
+spending,Spending,family,Family,school,School,payment,,essential,"School fees, uniform and school costs.",1110,true,users
+spending,Spending,family,Family,family-support,Family support,payment,,essential,"Money given to family to support them, including paying a bill or debt that is not yours.",1120,true,users
+spending,Spending,gifts-giving,Gifts & giving,gifts,Gifts,payment,,discretionary,Presents bought for other people.,1200,true,gift
+spending,Spending,gifts-giving,Gifts & giving,charity,Charity,payment,,discretionary,Donations.,1210,true,gift
+spending,Spending,travel,Travel,flights,Flights,payment,,discretionary,Flights and long-distance travel tickets.,1300,true,plane
+spending,Spending,travel,Travel,accommodation,Accommodation,payment,,discretionary,Hotels and other stays.,1310,true,plane
+spending,Spending,travel,Travel,activities,Activities,payment,,discretionary,Attractions and activities on a trip or day out.,1320,true,plane
+spending,Spending,cost-of-debt,Cost of debt,interest-charged,Interest charged,bank-or-liability,,essential,"Interest on a debt, either paid from the bank or added to the debt itself.",1400,true,percent
+spending,Spending,cost-of-debt,Cost of debt,debt-fees,Fees & charges,bank-or-liability,,essential,"Fees charged by a lender or card: late fees, foreign-use fees, arrangement fees.",1410,true,percent
+spending,Spending,other,Other,other-spending,Other spending,payment,,discretionary,Spending that fits nowhere else. Keep it rare.,1500,true,dot
+transfer,Transfer,own-accounts,Between my accounts,move-money,Move money,bank,bank,,"Move money between your own bank and cash accounts: transfers, currency exchange, cash withdrawals and deposits.",2000,true,swap
+transfer,Transfer,debt,Debt,debt-repayment,Debt repayment,bank,liability,,"Pay towards a card, loan, mortgage or Buy Now Pay Later instalment.",2100,true,card
+transfer,Transfer,debt,Debt,borrowing,Borrowing,liability,bank,,"Money borrowed arriving in your bank: a new loan, a top-up, a cash advance or a loan from family.",2110,true,card
+transfer,Transfer,debt,Debt,refinance,Refinance,liability,liability,,One debt paying off another: a refinance or a balance transfer.,2120,true,card
+transfer,Transfer,investing,Investing,invest,Invest,bank,investment,,Put money into an investment account.,2200,true,chart
+transfer,Transfer,investing,Investing,investment-withdrawal,Withdraw investment,investment,bank,,Take money out of an investment account.,2210,true,chart
+transfer,Transfer,investing,Investing,investment-move,Move investment,investment,investment,,Move value from one investment account to another.,2220,true,chart
+adjustment,Adjustment,adjustments,Adjustments,balance-increase,Balance increase,,any,,Correct an account upwards to match its real balance.,3000,true,adjust
+adjustment,Adjustment,adjustments,Adjustments,balance-decrease,Balance decrease,any,,,Correct an account downwards to match its real balance.,3010,true,adjust
