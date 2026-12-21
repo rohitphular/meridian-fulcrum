@@ -28,8 +28,11 @@ export const state = {
   month: null,
   months: { status: 'idle', data: null },
 
-  // Transactions for `month`. `open` is the id of the row showing its whole line.
-  transactions: { status: 'idle', data: null, message: '', open: null },
+  // Transactions for `month`. `open` is the id of the row showing its whole
+  // line and its actions, `deleting` the id of the row asking "Delete?".
+  // `kind`, `q` and `sub` (a subcategory_key) narrow the list; they are sent
+  // to the server, which does the narrowing, and survive a reload.
+  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '' },
 
   // The add form. It survives a reload, so several entries can follow each
   // other. `sub` and `kind` are the chosen subcategory and kind (null: the
@@ -38,5 +41,8 @@ export const state = {
   // `draft` holds what was typed; `when` '' means now; `amount2` is the amount
   // received when the two accounts hold different currencies.
   // `flash` is null or { text, warn } from the last save.
-  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '' }, error: '', flash: null, saving: false },
+  // `editing` is null, or the transaction being corrected in this form:
+  // { id, status: idle | loading | ok | failed, updated_at, note, message,
+  //   keep: the sub, kind and draft of the new entry the form held before }.
+  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '' }, error: '', flash: null, saving: false, editing: null },
 };

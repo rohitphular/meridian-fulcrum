@@ -294,7 +294,3 @@ test('Categories offers + Transaction on every active row, whatever its kind', (
   assert.equal(rows.length, 66);
   for (const row of rows) assert.deepEqual([row.actions.includes('add'), row.actions_later], [true, []], row.subcategory_key);
 });
-
-test('the version says task 07', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.7');
-});

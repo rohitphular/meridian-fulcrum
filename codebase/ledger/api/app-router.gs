@@ -19,6 +19,7 @@ function getActions_() {
     view_accounts: viewAccounts_,
     view_transactions: viewTransactions_,
     view_months: viewMonths_,
+    get_transaction: getTransaction_,
   };
 }
 
@@ -33,6 +34,8 @@ function postActions_() {
     close_account: closeAccount_,
     create_valuation: createValuation_,
     create_transaction: createTransaction_,
+    update_transaction: updateTransaction_,
+    delete_transaction: deleteTransaction_,
   };
 }
 
@@ -162,6 +165,7 @@ function errorMessage_(code) {
     amounts_differ:             'Both accounts hold the same currency, so the two amounts must be equal.',
     before_tracking:            'That is before the account\'s Tracking from date. Use a later date, or move Tracking from back on Accounts.',
     occurred_at_invalid:        'Enter when it happened. It cannot be more than a day ahead.',
+    transaction_not_found:      'That transaction is no longer there. It may have been deleted somewhere else.',
     account_not_found:          'That account is no longer there. Reload and try again.',
     account_closed:             'That account is closed.',
     account_not_settled:        'The account still has a balance. Bring it to zero before closing.',

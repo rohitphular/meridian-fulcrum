@@ -1,6 +1,7 @@
 // =============================================================================
-// LEDGER — Transactions: the tab, create_transaction, the month list and the
-// Transactions screen's payload, and what the add form needs from get_options.
+// LEDGER — Transactions: the tab; create, update, soft delete and one row in
+// editable form; the month list and the Transactions screen's payload
+// (filtered and searched here); what the add form needs from get_options.
 // =============================================================================
 
 function transactionsSheet_() {
@@ -47,20 +48,29 @@ function createTransaction_(body) {
   const row = stampCreate_(Object.assign({ payee_id: '', recurring_id: '' }, checked.transaction));
   appendObject_(transactionsSheet_(), row);
   forgetTransactions_();
+  console.log('createTransaction_: id=' + row.id);
+  return transactionResult_(row, [['from', checked.from], ['to', checked.to]], 'Saved.');
+}
 
-  // The new balance of each account touched, and what is worth a second look:
-  // a debt that money went into and is now above zero; an account that money
-  // left and is now past its credit limit.
+// What a saved change answers with: the new balance of each account touched,
+// in a sentence, and what is worth a second look: a debt that money went into
+// and is now above zero; an account that money left and is now past its credit
+// limit. `touched` is [side, account row or null] pairs; only the sides 'from'
+// and 'to' can warn. An account named twice is reported once.
+function transactionResult_(row, touched, lead) {
   const money = moneyFormatter_();
   const limits = creditLimits_();
   const texts = transactionWarnings_();
   const balances = [];
   const warnings = [];
   const sentences = [];
-  [['from', checked.from], ['to', checked.to]].forEach(function(pair) {
+  const seen = {};
+  touched.forEach(function(pair) {
     const side = pair[0], account = pair[1];
-    if (account === null) return;
+    if (account === null || account === undefined) return;
     const id = String(account.id);
+    if (Object.prototype.hasOwnProperty.call(seen, id)) return;
+    seen[id] = true;
     const balance = balanceOf_(account);
     const text = money(balance, textOf_(account.currency_code));
     balances.push({ account_id: id, name: textOf_(account.name), balance: amountText_(balance), balance_text: text });
@@ -69,23 +79,124 @@ function createTransaction_(body) {
     if (side === 'from' && Object.prototype.hasOwnProperty.call(limits, id) && -balance > limits[id]) warnings.push('over_credit_limit');
   });
 
-  console.log('createTransaction_: id=' + row.id + ' warnings=' + warnings.length);
+  const occurredAt = wallTimeText_(row.occurred_at);
   return {
     ok: true,
     data: {
       id: row.id,
       transaction: {
-        id: row.id, created_at: row.created_at, updated_at: row.updated_at,
-        occurred_at: row.occurred_at, timezone: row.timezone, subcategory_key: row.subcategory_key,
-        from_account_id: row.from_account_id, from_amount: row.from_amount === '' ? '' : amountText_(row.from_amount),
-        to_account_id: row.to_account_id, to_amount: row.to_amount === '' ? '' : amountText_(row.to_amount),
+        id: row.id, created_at: isoText_(row.created_at), updated_at: isoText_(row.updated_at), deleted_at: isoText_(row.deleted_at),
+        occurred_at: occurredAt, timezone: row.timezone, subcategory_key: row.subcategory_key,
+        from_account_id: row.from_account_id, from_amount: textOf_(row.from_amount) === '' ? '' : amountText_(row.from_amount),
+        to_account_id: row.to_account_id, to_amount: textOf_(row.to_amount) === '' ? '' : amountText_(row.to_amount),
         description: row.description,
       },
-      month: row.occurred_at.slice(0, 7),
+      month: occurredAt.slice(0, 7),
       balances: balances,
       warnings: warnings,
-      message: 'Saved. ' + sentences.join(' '),
+      message: [lead].concat(sentences).join(' '),
       warning_text: warnings.map(function(code) { return texts[code]; }).join(' '),
+    },
+  };
+}
+
+// ── update_transaction, delete_transaction, get_transaction ───────────────────
+
+// The live row with this id, read fresh from the tab, or undefined.
+function findTransaction_(id) {
+  const wanted = textOf_(id);
+  if (wanted === '') return undefined;
+  forgetTransactions_();
+  return liveRows_(readTransactions_()).find(function(row) { return String(row.id) === wanted; });
+}
+
+const STALE_TRANSACTION_TEXT = 'This transaction was changed somewhere else. The latest version is shown now; check it and try again.';
+
+function staleTransaction_(row, expectedUpdatedAt) {
+  const stale = checkFresh_(row, expectedUpdatedAt);
+  if (stale !== null) stale.message = STALE_TRANSACTION_TEXT;
+  return stale;
+}
+
+// The whole row is replaced in place: same id, same created_at, a new
+// updated_at. The same validation as a new transaction; a refused update
+// leaves the row as it was.
+function updateTransaction_(body) {
+  const row = findTransaction_(body.id);
+  if (row === undefined) return { ok: false, error: 'transaction_not_found' };
+  const stale = staleTransaction_(row, body.expected_updated_at);
+  if (stale !== null) return stale;
+
+  const accounts = readAccounts_();
+  // A transaction keeps the timezone it was written in unless a new one is sent.
+  const input = textOf_(body.timezone) === '' ? Object.assign({}, body, { timezone: textOf_(row.timezone) }) : body;
+  const checked = validateTransaction_(input, {
+    categories: categoryIndex_(), scopes: scopeMembers_(), accounts: accounts,
+    homeTimezone: settingValue_('home_timezone'), now: new Date(),
+  });
+  if (checked.ok !== true) return checked;
+
+  const before = [row.from_account_id, row.to_account_id].map(function(id) { return findAccount_(accounts, id); });
+  writeObject_(transactionsSheet_(), stampUpdate_(Object.assign(row, checked.transaction)));
+  forgetTransactions_();
+  console.log('updateTransaction_: id=' + row.id);
+  // The accounts it touches now, then any it no longer touches: all have moved.
+  return transactionResult_(row, [['from', checked.from], ['to', checked.to], ['before', before[0]], ['before', before[1]]], 'Changes saved.');
+}
+
+// A soft delete: deleted_at is set and the row stays in the sheet. From then
+// on liveRows_ keeps it out of every balance, total and list.
+function deleteTransaction_(body) {
+  const row = findTransaction_(body.id);
+  if (row === undefined) return { ok: false, error: 'transaction_not_found' };
+  const stale = staleTransaction_(row, body.expected_updated_at);
+  if (stale !== null) return stale;
+
+  const accounts = readAccounts_();
+  writeObject_(transactionsSheet_(), softDelete_(row));
+  forgetTransactions_();
+  console.log('deleteTransaction_: id=' + row.id);
+  return transactionResult_(row, [['before', findAccount_(accounts, row.from_account_id)], ['before', findAccount_(accounts, row.to_account_id)]], 'Deleted.');
+}
+
+// One transaction as the form takes it: `amount` is the one the form asks for
+// first, `amount2` the amount received when the two accounts hold different
+// currencies (else ''). `note` says what must be chosen again before it can
+// be saved: a category or an account that is no longer in use.
+function getTransaction_(params) {
+  const row = findTransaction_(params.id);
+  if (row === undefined) return { ok: false, error: 'transaction_not_found' };
+  const accounts = readAccounts_();
+  const categories = categoryIndex_();
+  const key = textOf_(row.subcategory_key);
+  const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
+  const hasFrom = textOf_(row.from_account_id) !== '', hasTo = textOf_(row.to_account_id) !== '';
+  const from = hasFrom ? findAccount_(accounts, row.from_account_id) : undefined;
+  const to = hasTo ? findAccount_(accounts, row.to_account_id) : undefined;
+  const fromAmount = hasFrom ? amountText_(row.from_amount) : '', toAmount = hasTo ? amountText_(row.to_amount) : '';
+  const twoCurrencies = from !== undefined && to !== undefined && textOf_(from.currency_code) !== textOf_(to.currency_code);
+  const notes = [];
+  if (category === null || !isActive_(category)) notes.push('Its category is no longer in use. Choose another before saving.');
+  if ((hasFrom && (from === undefined || !isActive_(from))) || (hasTo && (to === undefined || !isActive_(to)))) notes.push('One of its accounts is closed. Choose another before saving.');
+  const occurredAt = wallTimeText_(row.occurred_at);
+  return {
+    ok: true,
+    data: {
+      id:              String(row.id),
+      updated_at:      isoText_(row.updated_at),
+      subcategory_key: key,
+      kind_key:        category === null ? '' : textOf_(category.kind_key),
+      from_account_id: textOf_(row.from_account_id),
+      from_amount:     fromAmount,
+      to_account_id:   textOf_(row.to_account_id),
+      to_amount:       toAmount,
+      amount:          hasFrom ? fromAmount : toAmount,
+      amount2:         twoCurrencies ? toAmount : '',
+      occurred_at:     occurredAt.slice(0, 16),
+      timezone:        textOf_(row.timezone),
+      description:     textOf_(row.description),
+      month:           occurredAt.slice(0, 7),
+      note:            notes.join(' '),
     },
   };
 }
@@ -214,6 +325,10 @@ function viewMonths_() {
 // One month, newest first, grouped by day, every row ready to render. A month
 // is decided by occurred_at as it was written, in its own timezone: 23:30 on
 // the 31st belongs to that month wherever the server is.
+// `kind` and `subcategory_key` are exact filters, `q` is text looked for in
+// the description and the subcategory name, any case. A filter the server does
+// not know is ignored. The count and the totals are of the rows that match;
+// at most TRANSACTION_LIST_CAP of them are sent, newest first.
 // Not cached: totals depend on the rates and the display currency.
 function viewTransactions_(params) {
   const display = settingValue_('display_currency');
@@ -222,11 +337,34 @@ function viewTransactions_(params) {
   const categories = categoryIndex_();
   const accountOf = {};
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
+  const categoryOf = function(row) {
+    const key = textOf_(row.subcategory_key);
+    return Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
+  };
+
+  // The kinds the filter offers, in form order, named as the lookups name them.
+  const kindNames = {};
+  Object.keys(categories).forEach(function(key) { kindNames[textOf_(categories[key].kind_key)] = textOf_(categories[key].kind_value); });
+  const kinds = [{ kind_key: '', kind_value: 'All kinds' }].concat(ADD_FORM_KINDS.filter(function(key) {
+    return Object.prototype.hasOwnProperty.call(kindNames, key);
+  }).map(function(key) { return { kind_key: key, kind_value: kindNames[key] }; }));
+
+  const kindFilter = Object.prototype.hasOwnProperty.call(kindNames, textOf_(params.kind)) ? textOf_(params.kind) : '';
+  const subFilter = Object.prototype.hasOwnProperty.call(categories, textOf_(params.subcategory_key)) ? textOf_(params.subcategory_key) : '';
+  const search = textOf_(params.q);
+  const needle = search.toLowerCase();
+  const filtered = kindFilter !== '' || subFilter !== '' || needle !== '';
 
   const rows = liveRows_(readTransactions_()).map(function(row) {
-    return { row: row, at: wallTimeText_(row.occurred_at) };
+    return { row: row, at: wallTimeText_(row.occurred_at), category: categoryOf(row) };
   }).filter(function(entry) {
-    return entry.at.slice(0, 7) === month;
+    if (entry.at.slice(0, 7) !== month) return false;
+    const category = entry.category;
+    if (kindFilter !== '' && (category === null || textOf_(category.kind_key) !== kindFilter)) return false;
+    if (subFilter !== '' && textOf_(entry.row.subcategory_key) !== subFilter) return false;
+    if (needle === '') return true;
+    const name = category === null ? textOf_(entry.row.subcategory_key) : textOf_(category.subcategory_value);
+    return textOf_(entry.row.description).toLowerCase().indexOf(needle) !== -1 || name.toLowerCase().indexOf(needle) !== -1;
   }).sort(function(a, b) {
     if (a.at !== b.at) return a.at < b.at ? 1 : -1;
     const x = isoText_(a.row.created_at), y = isoText_(b.row.created_at);
@@ -242,11 +380,11 @@ function viewTransactions_(params) {
 
   let income = 0, spending = 0;
   const days = [];
-  rows.forEach(function(entry) {
+  rows.forEach(function(entry, index) {
     const row = entry.row;
     const day = entry.at.slice(0, 10);
     const key = textOf_(row.subcategory_key);
-    const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
+    const category = entry.category;
     const kind = category === null ? '' : textOf_(category.kind_key);
     const from = Object.prototype.hasOwnProperty.call(accountOf, String(row.from_account_id)) ? accountOf[String(row.from_account_id)] : null;
     const to = Object.prototype.hasOwnProperty.call(accountOf, String(row.to_account_id)) ? accountOf[String(row.to_account_id)] : null;
@@ -255,20 +393,24 @@ function viewTransactions_(params) {
     const fromAmount = Number(row.from_amount) || 0, toAmount = Number(row.to_amount) || 0;
     const hasFrom = textOf_(row.from_account_id) !== '', hasTo = textOf_(row.to_account_id) !== '';
 
-    let group = days.length > 0 ? days[days.length - 1] : null;
-    if (group === null || group.day !== day) {
-      group = { day: day, label: dayLabel_(day).split(' ').slice(0, 3).join(' '), spent: 0, rows: [] };
-      days.push(group);
-    }
-
+    // Totals are of every row that matches, shown or not.
+    let spent = 0;
     if (kind === INCOME_KIND && to !== null) {
       const amount = inDisplay(toAmount, toCurrency, day);
       if (amount !== null) income += amount;
     }
     if (kind === SPENDING_KIND && from !== null) {
       const amount = inDisplay(fromAmount, fromCurrency, day);
-      if (amount !== null) { spending += amount; group.spent += amount; }
+      if (amount !== null) { spending += amount; spent = amount; }
     }
+    if (index >= TRANSACTION_LIST_CAP) return;
+
+    let group = days.length > 0 ? days[days.length - 1] : null;
+    if (group === null || group.day !== day) {
+      group = { day: day, label: dayLabel_(day).split(' ').slice(0, 3).join(' '), spent: 0, rows: [] };
+      days.push(group);
+    }
+    group.spent += spent;
 
     // One account: money in is +, money out is −. Two accounts: no sign.
     const sign = hasFrom && hasTo ? '' : hasFrom ? '\u2212' : '+';
@@ -290,16 +432,31 @@ function viewTransactions_(params) {
 
   const missing = Object.keys(noRate);
   const count = rows.length;
+  const truncated = count > TRANSACTION_LIST_CAP;
+  const monthLabel = monthOption_(month).label;
   return {
     ok: true,
     data: {
       month:            month,
-      month_label:      monthOption_(month).label,
+      month_label:      monthLabel,
       display_currency: display,
       count:            count,
       summary:          count === 0 ? '' : count + (count === 1 ? ' transaction' : ' transactions') + ' \u00b7 in ' + money(income, display, 0) + ' \u00b7 out ' + money(spending, display, 0),
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out of the totals.',
-      empty_text:       'Nothing recorded in ' + monthOption_(month).label + '.',
+      empty_text:       filtered ? 'Nothing in ' + monthLabel + ' matches.' : 'Nothing recorded in ' + monthLabel + '.',
+      // What the list was narrowed by, as the server understood it, and the
+      // words the controls show.
+      filtered:         filtered,
+      filter: {
+        kind:              kindFilter,
+        q:                 search,
+        subcategory_key:   subFilter,
+        subcategory_value: subFilter === '' ? '' : textOf_(categories[subFilter].subcategory_value),
+      },
+      kinds:            kinds,
+      search_label:     'Search description, subcategory',
+      truncated:        truncated,
+      truncated_text:   truncated ? 'Showing the newest ' + TRANSACTION_LIST_CAP + ' of ' + count + '. Narrow the list to see the rest.' : '',
       totals: {
         income:   { amount: amountText_(income), text: money(income, display, 0) },
         spending: { amount: amountText_(spending), text: money(spending, display, 0) },

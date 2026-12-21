@@ -21,6 +21,9 @@ const ADD_FORM_DEFAULT_KIND = SPENDING_KIND;
 // How many recently used subcategories lead each kind's list in the form.
 const RECENT_SUBCATEGORIES = 5;
 
+// The Transactions list sends at most this many rows of a month, newest first.
+const TRANSACTION_LIST_CAP = 250;
+
 // A transaction may be dated up to this far ahead of now, no further.
 const FUTURE_ALLOWANCE_MS = 86400000;
 

@@ -4,14 +4,20 @@ import { el, esc } from '../core/utils.js';
 import { searchCategories } from '../core/category-search.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
-// Row actions that work. Later tasks add theirs here: 08 `transactions`,
-// 14 `budget`, 12 `recurring`. A row's `actions_later` names the ones the
+// Row actions that work. Later tasks add theirs here: 14 `budget`,
+// 12 `recurring`. A row's `actions_later` names the ones the
 // server says are not ready for that row (`add` on kinds the form cannot record).
 const ACTION_HANDLERS = {
   // Opens the add form on this subcategory; what is already typed there stays.
   add: key => {
     state.add = { ...state.add, sub: key, kind: null, pick: false, q: '', error: '', flash: null };
     document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } }));
+  },
+  // Opens the Transactions list on exactly this subcategory, for the month
+  // on screen. The server does the narrowing.
+  transactions: key => {
+    state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: key };
+    document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'transactions' } }));
   },
 };
 

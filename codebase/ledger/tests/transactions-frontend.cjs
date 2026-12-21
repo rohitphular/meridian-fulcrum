@@ -205,7 +205,7 @@ test('the Transactions section escapes server text, keeps no list and does no su
     assert.ok(uses.length > 0, field);
     for (const match of uses) assert.ok(match[1].includes('esc(') || /===/.test(match[1]), `${field}: ${match[0]}`);
   }
-  assert.ok(/pageHead\('Transactions', d\.summary\)/.test(source));
+  assert.ok(source.includes("querySelector('.ph .sub').textContent = d.summary"));   // task 08: the line is redrawn with the list, as text
   assert.ok(source.includes('emptyState(\'list\', d.empty_text)'));
   for (const word of ['income', 'spending', 'transfer', 'adjustment', 'GBP', '£', 'spent ', 'Nothing recorded']) assert.equal(source.includes(word), false, word);
   assert.equal(/toFixed|toLocaleString|parseFloat|Number\(|Intl\.|\.sort\(|\.reduce\(/.test(source), false);
@@ -216,7 +216,7 @@ test('a reload clears the month list and the transactions, and keeps the add for
   const main = read('app/main.js');
   const reload = main.split("addEventListener('lg:reload'")[1].split('});')[0];
   assert.ok(/state\.months = \{ status: 'idle'/.test(reload));
-  assert.ok(/state\.transactions = \{ status: 'idle'/.test(reload));
+  assert.ok(/state\.transactions = \{ \.\.\.state\.transactions, status: 'idle', data: null/.test(reload));   // task 08: the filter is kept
   assert.equal(/state\.add\s*=/.test(reload), false);
   assert.ok(main.includes("addEventListener('lg:month'") && main.includes("addEventListener('lg:open'"));
 });

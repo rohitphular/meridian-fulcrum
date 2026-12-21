@@ -15,7 +15,7 @@ A task is `done` only when its automated tests pass, its manual checks have been
 | 05 | [Accounts](tasks/05-accounts/task.md) | [mock](tasks/05-accounts/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 120 automated tests pass. Accounts looked at on a stubbed server at 1280 and 375 wide (the build also measured 320 to 1280). Net worth checked by hand across GBP, INR and a 50% property. Not done on the real backend: manual checks 1–8. |
 | 06 | [Income and spending](tasks/06-income-and-spending/task.md) | [mock](tasks/06-income-and-spending/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 167 automated tests pass. Transactions and the Add form looked at on a local stand-in backend at 1280 and 375 wide (the build also checked 320 to 1024 and dark). Not done on the real backend: the brief's manual checks, and that the sheet keeps text starting with = or + as text. |
 | 07 | [Transfers and adjustments](tasks/07-transfers-and-adjustments/task.md) | [mock](tasks/07-transfers-and-adjustments/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 193 automated tests pass. The transfer form looked at on the local stand-in backend at 375 wide (the build also checked 320 to 1280 and dark at 375). Not done on the real backend: manual checks 1–7. |
-| 08 | [Transactions list](tasks/08-transactions-list/task.md) | [mock](tasks/08-transactions-list/mock.html) | not started | | |
+| 08 | [Transactions list](tasks/08-transactions-list/task.md) | [mock](tasks/08-transactions-list/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 220 automated tests pass. The list, an open row and its actions looked at on the local stand-in backend at 375 wide (the build also checked 320 to 1280, dark, edit, delete, a stale edit and the Categories link). Not done on the real backend: manual checks 1–8. |
 | 09 | [Payees](tasks/09-payees/task.md) | [mock](tasks/09-payees/mock.html) | not started | | |
 | 10 | [Beneficiaries](tasks/10-beneficiaries/task.md) | [mock](tasks/10-beneficiaries/mock.html) | not started | | |
 | 11 | [Home](tasks/11-home/task.md) | [mock](tasks/11-home/mock.html) | not started | | |
@@ -33,6 +33,7 @@ Add one line per working session, newest first: date, task, what was done, what 
 
 | Date | Task | What happened |
 |---|---|---|
+| 2026-12-21 | 08 | Built the transactions list: kind filter, search and subcategory filter on the server in `view_transactions`; `get_transaction`, `update_transaction`, `delete_transaction` (soft delete); Edit and Delete under a row; the Add form in edit mode; the Categories **Transactions** action opens the list on that subcategory. |
 | 2026-12-21 | 07 | Built transfers and adjustments: all four kinds in the Add form, a second amount when the two accounts differ in currency, the implied rate (`app/core/implied-rate.js`), From removed from the To list, and the rule line under the form. The server already validated and listed all four kinds; no new error codes. |
 | 2026-12-21 | 06 | Built income and spending: `api/transactions-schema.gs`, `-validation.gs`, `-core.gs` (`create_transaction`, `view_transactions`, `view_months`). Add form (`app/sections/add.js`) with the searchable category picker, Transactions list (`app/sections/transactions.js`), the header month picker (`app/core/months.js`). `readTransactions_` now reads the tab, so balances move. Type and Currency are fixed on an account with transactions. |
 | 2026-12-21 | 05 | Built accounts: `api/accounts-schema.gs`, `-validation.gs`, `-core.gs` (`balanceOf_`, `valueOf_`, `netWorthContribution_`, `create_account`, `update_account`, `close_account`, `create_valuation`, `view_accounts`), `api/app-money.gs` (money text, Indian grouping for INR). `get_options` gains accounts, the account form and eligible ids per scope; Categories shows account counts per group. Accounts screen in `app/sections/accounts.js`. |
@@ -53,6 +54,10 @@ Anything that differs from a task brief, and why. Newest first.
 
 | Date | Task | Decision |
 |---|---|---|
+| 2026-12-21 | 08 | Filtering is on the server. An unknown kind or subcategory is ignored. Count, summary and totals cover every match; only the newest 250 rows are sent, with a line saying so. |
+| 2026-12-21 | 08 | An edit runs the same validation as a new entry, so an entry on a retired category or closed account cannot be saved until another is chosen. An edit keeps `payee_id`, `recurring_id` and the row's timezone when none is sent. |
+| 2026-12-21 | 08 | A stale edit shows the server's sentence above the form and reloads the entry; a stale or missing delete is a warning toast and the list reloads. After a saved edit the list stays on its month and filter. Leaving the form drops an edit, so Add is always a new entry. |
+| 2026-12-21 | 08 | No time of day under the amount (the README rule wins over the brief). Delete asks first, in the row. |
 | 2026-12-21 | 07 | Kind order in the form is Spending, Income, Transfer, Adjustment; under 380 px wide the control is two rows of two. From is chosen freely and removed from the To list; with no second eligible account the To field says so and Save is off. |
 | 2026-12-21 | 07 | The implied rate shows 4 decimals at 1 or above and 4 significant figures below; the sentence comes from the server and only the division is in the browser. A second amount is never sent when both accounts share a currency. An adjustment's account is labelled by direction (to increase / to decrease). |
 | 2026-12-21 | 07 | `amount_invalid` reads the same when only one of two amounts is missing; it does not say which. |
@@ -100,5 +105,6 @@ Steps marked **Needs you** in a task that are not yet done.
 | 05 | Add your real accounts on the Accounts screen and do manual checks 1–8. Tap **Fetch today's rates** on Settings first, or INR accounts are left out of net worth |
 | 06 | Add a few real income and spending entries and do the brief's manual checks. Type a description such as `=1+1` once and confirm the sheet cell shows it as text |
 | 07 | Enter a transfer between your GBP and INR accounts, a card or loan repayment and an adjustment, and do manual checks 1–7 |
+| 08 | Edit and delete a few entries and do manual checks 1–8, including the same entry open in two tabs |
 | 15 | A `ledger` database on the prod Postgres; a service account with access to the sheet, key path in the environment file |
 | 18 | Agreement to clear the test data; the go-ahead to commit and push |

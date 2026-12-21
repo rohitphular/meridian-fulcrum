@@ -278,6 +278,13 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .picklist button:hover{background:var(--row-hover)}
 .picklist button[aria-pressed="true"]{background:var(--teal-soft)}
 .tx-first{justify-content:center;margin-bottom:8px}
+.tx-filter{margin-bottom:14px}
+.tx-filter>select{flex:0 1 170px}
+@media(max-width:479px){.tx-filter>select{flex:1 1 100%}}
+.tx-sub{margin-bottom:12px}
+.tx-sub button .ic{width:16px;height:16px;color:var(--muted)}
+.tx-ask{flex:1 1 200px;color:var(--muted)}
+.tx-more{margin:0 2px 14px}
 /* header: the month keeps its width; the rates note gives way first, and on a phone steps aside for it */
 .top #ratesNote{flex:0 1000 auto}
 @media(max-width:479px){.top:has(.monthbox select:not([hidden])) #ratesNote{display:none}}

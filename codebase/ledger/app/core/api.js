@@ -149,9 +149,15 @@ export const LedgerAPI = {
   createValuation: fields => _post({ action: 'create_valuation', ...fields }),
 
   // Income and spending (task 06). `month` is yyyy-MM; '' means this month.
-  viewTransactions:  month => _get(month === '' ? { action: 'view_transactions' } : { action: 'view_transactions', month }),
+  // `filter` (task 08) is { kind, q, subcategory_key }; an empty value is not sent.
+  viewTransactions:  (month, filter = {}) => _get(Object.fromEntries(Object.entries({ action: 'view_transactions', month, ...filter }).filter(([, value]) => value !== '' && value !== undefined && value !== null))),
   viewMonths:        () => _get({ action: 'view_months' }),
   createTransaction: fields => _post({ action: 'create_transaction', ...fields }),
+
+  // Transactions list (task 08). An update or delete sends the updated_at it last saw.
+  getTransaction:    id => _get({ action: 'get_transaction', id }),
+  updateTransaction: fields => _post({ action: 'update_transaction', ...fields }),
+  deleteTransaction: (id, expectedUpdatedAt) => _post({ action: 'delete_transaction', id, expected_updated_at: expectedUpdatedAt }),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.

@@ -5,7 +5,7 @@ import { loadOptions } from '../core/options.js';
 import { searchCategories } from '../core/category-search.js';
 import { nowIn } from '../core/clock.js';
 import { impliedRate } from '../core/implied-rate.js';
-import { pageHead, card, chip, message, emptyState, button, icon } from '../core/ui.js';
+import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
 let _mount = null;
 let _now = '';   // the When value drawn for "now": a field still holding it was not touched
@@ -13,11 +13,14 @@ let _now = '';   // the When value drawn for "now": a field still holding it was
 // One form for everything that can be recorded. It is drawn from get_options
 // (`add_form`): the kinds, the subcategories, and for each subcategory the
 // accounts its two sides may use. Nothing about eligibility is decided here.
+// With `state.add.editing` set it is the same form on a transaction that
+// exists: loaded from get_transaction, saved with update_transaction.
 export function renderAdd(mount) {
   _mount = mount;
   mount.innerHTML = `<div id="addRoot">${_page()}</div>`;
   if (el('addPicks') !== null) _paintPicks();
   _attachEvents();
+  if (state.add.editing !== null && state.add.editing.status === 'idle') { _loadEdit(); return; }
   if (state.options.status === 'idle' || state.options.status === 'loading') loadOptions().then(_repaint);
 }
 
@@ -110,6 +113,33 @@ export function transactionBody(draft, category, when, form) {
   return body;
 }
 
+// What the form holds for a transaction being edited, from get_transaction:
+// the server has already said which amount is which.
+export function editDraft(transaction) {
+  return {
+    sub: transaction.subcategory_key,
+    kind: transaction.kind_key,
+    draft: {
+      amount: transaction.amount, amount2: transaction.amount2,
+      from: transaction.from_account_id, to: transaction.to_account_id,
+      when: transaction.occurred_at, description: transaction.description,
+    },
+  };
+}
+
+// The edit is over, saved or not: the form goes back to the new entry it held.
+export function endEdit(add) {
+  if (add.editing === null) return;
+  const keep = add.editing.keep;
+  add.editing = null;
+  add.sub = keep.sub;
+  add.kind = keep.kind;
+  add.draft = { ...keep.draft };
+  add.pick = false;
+  add.q = '';
+  add.error = '';
+}
+
 // ── Markup ────────────────────────────────────────────────────────────────────
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
@@ -121,17 +151,22 @@ function _readable(form) {
 
 function _page() {
   const o = state.options;
-  const failed = text => pageHead('Add transaction') + card('', message('err', text) + button('Try again', { id: 'addRetry', iconName: 'sync', variant: 'primary' }));
+  const e = state.add.editing;
+  const title = e === null ? 'Add transaction' : 'Edit transaction';
+  const back = e === null ? '' : button('Back to Transactions', { id: 'addCancel', iconName: 'left' });
+  const failed = text => pageHead(title) + card('', message('err', text) + `<div class="ctl">${button('Try again', { id: 'addRetry', iconName: 'sync', variant: 'primary' })}${back}</div>`);
+  if (e !== null && e.status === 'failed') return failed(e.message);
+  if (e !== null && e.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading the transaction…</p>');
   if (o.status === 'failed') return failed(o.message);
-  if (o.status !== 'ok') return pageHead('Add transaction') + card('', '<p class="mut" role="status">Loading the form…</p>');
+  if (o.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading the form…</p>');
   const form = o.data.add_form ?? null;
   if (!_readable(form)) return failed(UNREADABLE);
   if (form.categories.length === 0) {
-    return pageHead('Add transaction') + card('', emptyState('tag', form.empty_text)
+    return pageHead(title) + card('', emptyState('tag', form.empty_text)
       + `<div class="ctl tx-first">${button('Open Categories', { iconName: 'tag', variant: 'primary', data: { go: 'categories' } })}</div>`);
   }
   Object.assign(state.add, settle(state.add, form));
-  return pageHead('Add transaction') + `<div class="addwrap">${_form(form)}</div>`;
+  return pageHead(title) + `<div class="addwrap">${_form(form)}</div>`;
 }
 
 // One account field. `ids` are the accounts it may list and `chosen` the one
@@ -162,9 +197,14 @@ function _form(form) {
     ? `<div class="picker"><div class="search full">${icon('search')}<input id="addPickQ" type="search" autocomplete="off" aria-label="Search categories" placeholder="Search categories" value="${esc(a.q)}"></div><div class="picklist" id="addPicks"></div></div>`
     : `<span class="hint">${esc(category.description)}</span>`;
 
-  return (a.flash === null ? '' : `<div id="addFlash">${message('ok', a.flash.text)}${a.flash.warn === '' ? '' : message('warn', a.flash.warn)}</div>`)
+  const e = a.editing;
+  const save = `<button type="submit" class="primary" id="addSave"${blocked(category) || needsSecond(category, d) ? ' disabled' : ''}>${icon('check')}${e === null ? 'Save transaction' : 'Save changes'}</button>`
+    + (e === null ? '' : button('Cancel', { id: 'addCancel', iconName: 'x' }));
+
+  return (a.flash === null || e !== null ? '' : `<div id="addFlash">${message('ok', a.flash.text)}${a.flash.warn === '' ? '' : message('warn', a.flash.warn)}</div>`)
     + '<form class="card add-form" id="addForm" novalidate autocomplete="off">'
     + (a.error === '' ? '' : message('err', a.error))
+    + (e === null || e.note === '' ? '' : message('warn', e.note))
     + `<div class="field add-kind"><span class="eyebrow" id="addKindL">Kind</span><div class="seg kinds" role="group" aria-labelledby="addKindL">${kinds}</div></div>`
     + '<div class="form">'
     + `<div class="field wide amount"><label for="addAmount" id="addAmountL">${esc(amountLabel(form, category, d))}</label><input id="addAmount" data-field="amount" inputmode="decimal" placeholder="0.00" value="${esc(d.amount)}"></div>`
@@ -176,7 +216,7 @@ function _form(form) {
     + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : form.other_empty_text), form)
     + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local" value="${esc(d.when === '' ? _now : d.when)}"></div>`
     + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description" placeholder="Optional" value="${esc(d.description)}"></div>`
-    + `<div class="field wide"><div class="ctl"><button type="submit" class="primary" id="addSave"${blocked(category) || needsSecond(category, d) ? ' disabled' : ''}>${icon('check')}Save transaction</button></div></div>`
+    + `<div class="field wide"><div class="ctl">${save}</div></div>`
     + '</div></form>'
     + (rule === '' ? '' : `<p class="hint add-rule">${esc(rule)}</p>`);
 }
@@ -215,6 +255,29 @@ function _choose(key, kind) {
   _repaint();
 }
 
+// ── Editing ───────────────────────────────────────────────────────────────────
+
+// Loads the transaction being edited, and the form's lists, then fills the form.
+async function _loadEdit() {
+  const e = state.add.editing;
+  e.status = 'loading';
+  _repaint();
+  const [, response] = await Promise.all([loadOptions(), LedgerAPI.getTransaction(e.id)]);
+  if (state.add.editing !== e) return;   // cancelled, or another edit was started
+  const data = response.ok === true ? response.data : null;
+  const readable = data !== null && typeof data === 'object' && typeof data.subcategory_key === 'string' && typeof data.updated_at === 'string';
+  if (readable) {
+    Object.assign(state.add, editDraft(data));
+    e.status = 'ok';
+    e.updated_at = data.updated_at;
+    e.note = data.note ?? '';
+  } else {
+    e.status = 'failed';
+    e.message = response.ok === true ? UNREADABLE : response.message;
+  }
+  _repaint();
+}
+
 // ── Saving ────────────────────────────────────────────────────────────────────
 
 async function _save() {
@@ -222,8 +285,10 @@ async function _save() {
   if (a.saving) return;
   const form = state.options.data.add_form;
   const category = _category(form, a.sub);
+  const body = transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form);
+  if (a.editing !== null) { _saveEdit(body); return; }
   a.saving = true;
-  const response = await LedgerAPI.createTransaction(transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form));
+  const response = await LedgerAPI.createTransaction(body);
   a.saving = false;
   if (response.ok === true) {
     // The same subcategory and account stay for the next entry. When goes
@@ -244,6 +309,40 @@ async function _save() {
   if (el('addForm') !== null) el('addForm').scrollIntoView({ block: 'start' });
 }
 
+// ── Saving an edit ────────────────────────────────────────────────────────────
+
+// Back to the list. `reload` after a change, so the list and every balance
+// are drawn from fresh data; the list stays on its month and filter.
+function _leaveEdit(reload) {
+  endEdit(state.add);
+  window.scrollTo(0, 0);
+  if (!reload) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'transactions' } })); return; }
+  state.section = 'transactions';
+  document.dispatchEvent(new CustomEvent('lg:reload'));
+}
+
+async function _saveEdit(body) {
+  const a = state.add;
+  const e = a.editing;
+  a.saving = true;
+  const response = await LedgerAPI.updateTransaction({ id: e.id, expected_updated_at: e.updated_at, ...body });
+  a.saving = false;
+  if (state.add.editing !== e) return;
+  if (response.ok === true) {
+    const warn = response.data.warning_text ?? '';
+    showMsg(warn === '' ? response.data.message : `${response.data.message} ${warn}`, warn === '' ? 'success' : 'warn');
+    _leaveEdit(true);
+    return;
+  }
+  // Deleted somewhere else: there is nothing left to edit.
+  if (response.error === 'transaction_not_found') { showMsg(response.message, 'warn'); _leaveEdit(true); return; }
+  a.error = response.message;
+  // Changed somewhere else: the form is filled again with what is there now.
+  if (response.error === 'stale_write') e.status = 'idle';
+  _repaint();
+  if (el('addForm') !== null) el('addForm').scrollIntoView({ block: 'start' });
+}
+
 // ── Events ────────────────────────────────────────────────────────────────────
 
 function _attachEvents() {
@@ -252,7 +351,14 @@ function _attachEvents() {
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b === null) return;
-    if (b.id === 'addRetry') { state.options.status = 'idle'; _repaint(); return; }
+    if (b.id === 'addCancel') { _leaveEdit(false); return; }
+    if (b.id === 'addRetry') {
+      const e = state.add.editing;
+      if (e !== null && e.status === 'failed') e.status = 'idle';
+      else state.options.status = 'idle';
+      _repaint();
+      return;
+    }
     if (b.dataset.go !== undefined) { _capture(); document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (state.options.status !== 'ok') return;
     const a = state.add;

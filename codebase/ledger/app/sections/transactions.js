@@ -1,18 +1,32 @@
 import { state } from '../core/state.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, card, chip, message, emptyState, button } from '../core/ui.js';
+import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+
+const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
+// Answers that mean the row on screen is out of date: the list is loaded again.
+const GONE = ['stale_write', 'transaction_not_found'];
 
 let _mount = null;
 let _ticket = 0;
+let _typing = null;
+let _sending = false;
 
-// Read-only in this task: a month of rows, newest first, as the server sends
-// them. Tapping a row shows its whole line; editing arrives with task 08.
+// A month of rows, newest first, as the server sends them. The kind filter,
+// the search and the subcategory chip are sent to the server, which narrows
+// the list and the totals; nothing is filtered here. Tapping a row shows its
+// whole line with Edit and Delete.
 export function renderTransactions(mount) {
   _mount = mount;
   mount.innerHTML = `<div id="txRoot">${_page()}</div>`;
+  if (state.transactions.status === 'ok') _paint();
   _attachEvents();
   if (state.transactions.status === 'idle') _load();
+}
+
+// What the list is narrowed by, as view_transactions takes it.
+export function listFilter(t) {
+  return { kind: t.kind, q: t.q.trim(), subcategory_key: t.sub };
 }
 
 function _page() {
@@ -22,13 +36,26 @@ function _page() {
   }
   if (t.status !== 'ok') return pageHead('Transactions') + card('', '<p class="mut" role="status">Loading transactions…</p>');
   const d = t.data;
-  return pageHead('Transactions', d.summary)
+  return pageHead('Transactions', ' ')
+    + `<div class="ctl tx-filter"><select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>`
+    + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div></div>`
+    + '<div id="txList"></div>';
+}
+
+// Draws everything under the controls, leaving the search box alone so typing
+// is never interrupted.
+function _paint() {
+  const d = state.transactions.data;
+  el('txRoot').querySelector('.ph .sub').textContent = d.summary;
+  el('txList').innerHTML =
+    (d.filter.subcategory_key === '' ? '' : `<div class="chips tx-sub"><button type="button" id="txSubClear" aria-pressed="true" title="Remove this filter">${esc(d.filter.subcategory_value)}${icon('x')}</button></div>`)
     + (d.note === '' ? '' : message('warn', d.note))
     + '<div class="card">'
-    + (d.count === 0
-      ? emptyState('list', d.empty_text) + `<div class="ctl tx-first">${button('Add transaction', { id: 'txAdd', iconName: 'plus', variant: 'primary' })}</div>`
-      : d.days.map(_day).join(''))
-    + '</div>';
+    + (d.count > 0 ? d.days.map(_day).join('')
+      : d.filtered ? emptyState('search', d.empty_text)
+      : emptyState('list', d.empty_text) + `<div class="ctl tx-first">${button('Add transaction', { id: 'txAdd', iconName: 'plus', variant: 'primary' })}</div>`)
+    + '</div>'
+    + (d.truncated ? `<p class="hint tx-more">${esc(d.truncated_text)}</p>` : '');
 }
 
 function _day(day) {
@@ -40,15 +67,63 @@ function _row(row) {
   return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
     + chip(row.icon, row.kind_key)
     + `<div class="body"><div class="t">${esc(row.title)}</div><div class="m">${esc(row.line)}</div></div>`
-    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div></div>`;
+    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div></div>`
+    + (open ? `<div class="row-acts">${_actions(row)}</div>` : '');
+}
+
+// Delete asks in the same line before anything is sent.
+function _actions(row) {
+  const data = { id: row.id };
+  if (state.transactions.deleting === row.id) {
+    return '<span class="tx-ask">Delete this transaction?</span>'
+      + button('Yes, delete', { iconName: 'trash', variant: 'danger', data: { ...data, act: 'yes' } })
+      + button('Keep', { iconName: 'x', data: { ...data, act: 'keep' } });
+  }
+  return button('Edit', { iconName: 'pencil', data: { ...data, act: 'edit' } }) + button('Delete', { iconName: 'trash', data: { ...data, act: 'delete' } });
+}
+
+const _find = id => state.transactions.data.days.flatMap(day => day.rows).find(row => row.id === id);
+
+// After the list is drawn again: the keyboard goes back to where it was.
+function _focus(selector, id) {
+  const target = [...el('txList').querySelectorAll(selector)].find(node => (node.dataset.open ?? node.dataset.id) === id);
+  if (target !== undefined) target.focus({ preventScroll: true });
 }
 
 function _toggle(id) {
-  state.transactions.open = state.transactions.open === id ? null : id;
-  _repaint();
-  // The list was redrawn: put the keyboard back on the row that was used.
-  const row = [...el('txRoot').querySelectorAll('.row.tap')].find(r => r.dataset.open === id);
-  if (row !== undefined) row.focus({ preventScroll: true });
+  const t = state.transactions;
+  t.open = t.open === id ? null : id;
+  t.deleting = null;
+  _paint();
+  _focus('.row.tap', id);
+}
+
+// Opens the add form on this transaction. The form loads it and keeps the new
+// entry it was holding for afterwards.
+function _edit(id) {
+  const a = state.add;
+  a.editing = { id, status: 'idle', updated_at: '', note: '', message: '', keep: { sub: a.sub, kind: a.kind, draft: { ...a.draft } } };
+  a.error = '';
+  a.flash = null;
+  a.pick = false;
+  a.q = '';
+  document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } }));
+}
+
+async function _delete(id) {
+  const row = _find(id);
+  if (row === undefined || _sending) return;
+  _sending = true;
+  const response = await LedgerAPI.deleteTransaction(row.id, row.updated_at);
+  _sending = false;
+  if (response.ok === true) {
+    showMsg(response.data.message);
+    document.dispatchEvent(new CustomEvent('lg:reload'));
+    return;
+  }
+  showMsg(response.message, 'warn');
+  // Changed or deleted somewhere else: show what is there now.
+  if (GONE.includes(response.error)) document.dispatchEvent(new CustomEvent('lg:reload'));
 }
 
 function _attachEvents() {
@@ -57,6 +132,15 @@ function _attachEvents() {
     const b = e.target.closest('button');
     if (b !== null && b.id === 'txRetry') { _load(); return; }
     if (b !== null && b.id === 'txAdd') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } })); return; }
+    if (b !== null && b.id === 'txSubClear') { state.transactions.sub = ''; _refresh(); return; }
+    if (b !== null && b.dataset.act !== undefined) {
+      const t = state.transactions, id = b.dataset.id;
+      if (b.dataset.act === 'edit') _edit(id);
+      if (b.dataset.act === 'delete') { t.deleting = id; _paint(); _focus('button[data-act="keep"]', id); }
+      if (b.dataset.act === 'keep') { t.deleting = null; _paint(); _focus('button[data-act="delete"]', id); }
+      if (b.dataset.act === 'yes') _delete(id);
+      return;
+    }
     const row = e.target.closest('.row.tap');
     if (row !== null) _toggle(row.dataset.open);
   });
@@ -66,22 +150,55 @@ function _attachEvents() {
     e.preventDefault();
     _toggle(e.target.dataset.open);
   });
+  root.addEventListener('change', e => {
+    if (e.target.id !== 'txKind') return;
+    state.transactions.kind = e.target.value;
+    _refresh();
+  });
+  root.addEventListener('input', e => {
+    if (e.target.id !== 'txQ') return;
+    state.transactions.q = e.target.value;
+    clearTimeout(_typing);
+    _typing = setTimeout(_refresh, SEARCH_PAUSE_MS);
+  });
+}
+
+function _readable(data) {
+  return data !== null && typeof data === 'object' && Array.isArray(data.days) && typeof data.count === 'number'
+    && typeof data.summary === 'string' && data.days.every(day => Array.isArray(day.rows))
+    && Array.isArray(data.kinds) && data.filter !== null && typeof data.filter === 'object';
+}
+
+// Asks the server for the month with the filter as it stands. Returns false
+// when a newer request has taken over.
+async function _ask() {
+  const ticket = ++_ticket;
+  clearTimeout(_typing);
+  const t = state.transactions;
+  const response = await LedgerAPI.viewTransactions(state.month ?? '', listFilter(t));
+  // The month or the filter was changed while this was on its way: the newer request draws the screen.
+  if (ticket !== _ticket) return false;
+  const data = response.ok === true ? response.data : null;
+  const now = state.transactions;
+  state.transactions = _readable(data)
+    ? { ...now, status: 'ok', data, message: '', open: null, deleting: null }
+    : { ...now, status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message, open: null, deleting: null };
+  return true;
 }
 
 async function _load() {
-  const ticket = ++_ticket;
-  state.transactions = { status: 'loading', data: null, message: '', open: null };
+  state.transactions = { ...state.transactions, status: 'loading', data: null, message: '', open: null, deleting: null };
   _repaint();
-  const response = await LedgerAPI.viewTransactions(state.month ?? '');
-  // The month was changed while this was on its way: the newer request draws the screen.
-  if (ticket !== _ticket) return;
-  const data = response.ok === true ? response.data : null;
-  const readable = data !== null && typeof data === 'object' && Array.isArray(data.days) && typeof data.count === 'number'
-    && typeof data.summary === 'string' && data.days.every(day => Array.isArray(day.rows));
-  state.transactions = readable
-    ? { status: 'ok', data, message: '', open: null }
-    : { status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message, open: null };
-  _repaint();
+  if (await _ask()) _repaint();
+}
+
+// The filter changed: the list is asked for again while the controls stay as
+// they are, so the search box keeps the keyboard.
+async function _refresh() {
+  if (!await _ask()) return;
+  if (state.section !== 'transactions' || _mount === null) return;
+  if (state.transactions.status === 'ok' && el('txList') !== null) _paint();
+  else renderTransactions(_mount);
 }
 
 // The answer may arrive after the user has moved to another section.

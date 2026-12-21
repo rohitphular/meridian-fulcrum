@@ -8,6 +8,8 @@ const _byKey = key => SECTIONS.find(s => s.key === key);
 
 export function showSection(key) {
   const section = _byKey(key) ?? SECTIONS[0];
+  // A section that is being left may have something to put away.
+  if (state.section !== null && state.section !== section.key) document.dispatchEvent(new CustomEvent('lg:leave', { detail: { section: state.section } }));
   state.section = section.key;
   state.moreOpen = false;
   store.set('section', section.key);
