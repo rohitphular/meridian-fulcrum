@@ -46,6 +46,8 @@ function init() {
     state.connection = { status: 'idle', data: null, message: '' };
     state.categories = { ...state.categories, status: 'idle', data: null, message: '', open: null };
     state.settings = { status: 'idle', data: null, message: '', editing: null };
+    state.options = { status: 'idle', data: null, message: '' };
+    state.accounts = { status: 'idle', data: null, message: '', open: null, form: null, valuing: null };
     paintHeader();
     loadSettings();
     showSection(state.section ?? store.get('section'));

@@ -14,4 +14,12 @@ export const state = {
   // Categories. `q` and `kind` narrow the loaded rows; `open` is the
   // subcategory_key of the row showing its actions.
   categories: { status: 'idle', data: null, message: '', q: '', kind: '', open: null },
+
+  // get_options: the lists every form draws from.
+  options: { status: 'idle', data: null, message: '' },
+
+  // Accounts. `open` is the id of the row showing its actions.
+  // `form` is null or { id (null for a new account), draft, error, closing }.
+  // `valuing` is null or { id, valued_on, value, error }.
+  accounts: { status: 'idle', data: null, message: '', open: null, form: null, valuing: null },
 };

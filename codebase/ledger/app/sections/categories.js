@@ -35,7 +35,7 @@ function _page() {
     + `<div class="chips scrollx cat-kinds" id="catKinds">${kinds.map(k => `<button type="button" data-kind="${esc(k.kind_key)}" aria-pressed="false">${esc(k.kind_value)}</button>`).join('')}</div>`
     + '<div class="card" id="catList"></div>'
     + `<details class="card fold"><summary>Account groups</summary><p class="sub">A category names a group; the form then offers only the accounts in it.</p>`
-    + `<div class="scroll"><table><thead><tr><th>Group</th><th>Kinds of account</th></tr></thead><tbody>${c.data.scopes.map(s => `<tr><td>${esc(s.scope_value)}</td><td class="mut">${esc(s.subtypes_text)}</td></tr>`).join('')}</tbody></table></div></details>`;
+    + `<div class="scroll"><table><thead><tr><th>Group</th><th>Kinds of account</th><th>Your accounts</th></tr></thead><tbody>${c.data.scopes.map(s => `<tr><td>${esc(s.scope_value)}</td><td class="mut">${esc(s.subtypes_text)}</td><td class="mut">${esc(s.accounts_text)}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
 // Draws the parts that change while searching, leaving the search box alone so

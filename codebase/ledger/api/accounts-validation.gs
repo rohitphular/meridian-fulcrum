@@ -1,0 +1,152 @@
+// =============================================================================
+// LEDGER — Accounts: input validation. Nothing here writes; each function
+// returns { ok: false, error } or { ok: true, ...clean values to store }.
+// Order: required, enum, numeric, dates, cross-field, cross-entity.
+// =============================================================================
+
+// A real calendar day as yyyy-MM-dd, or '' when it is not one.
+function cleanDay_(value) {
+  const text = textOf_(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
+  const date = new Date(text + 'T00:00:00Z');
+  return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text ? text : '';
+}
+
+// `tracking_from` is a local date-time. The form sends a day, which means the
+// start of that day. Returns yyyy-MM-ddTHH:mm:ss, or '' when unreadable.
+function cleanTrackingFrom_(value) {
+  const match = /^(\d{4}-\d{2}-\d{2})(?:[T ]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?)?$/.exec(textOf_(value));
+  if (match === null || cleanDay_(match[1]) === '') return '';
+  return match[1] + 'T' + (match[2] || '00') + ':' + (match[3] || '00') + ':' + (match[4] || '00');
+}
+
+// The terms sent, cleaned. Only keys present in `terms` are returned, so an
+// update leaves the others as they are; '' clears a term.
+// `context.accounts` are the live account rows; `context.accountId` is the
+// account being saved ('' on create).
+function validateTerms_(terms, context) {
+  const bad = { ok: false, error: 'terms_invalid' };
+  if (terms === undefined || terms === null) return { ok: true, terms: {} };
+  if (typeof terms !== 'object' || Array.isArray(terms)) return bad;
+  const clean = {};
+  const given = function(key) { return Object.prototype.hasOwnProperty.call(terms, key); };
+  const has = function(key) { return given(key) && textOf_(terms[key]) !== ''; };
+  TERMS_COLUMNS.forEach(function(key) { if (key !== 'account_id' && given(key)) clean[key] = ''; });
+
+  // enum
+  if (has('rate_type')) {
+    if (RATE_TYPE_VALUES.indexOf(textOf_(terms.rate_type)) === -1) return bad;
+    clean.rate_type = textOf_(terms.rate_type);
+  }
+  // numeric
+  if (has('interest_rate')) {
+    const rate = parseNumber_(terms.interest_rate);
+    if (rate === null || rate < 0) return bad;
+    clean.interest_rate = rate;
+  }
+  for (const key of ['credit_limit', 'original_principal']) {
+    if (!has(key)) continue;
+    const amount = parseNumber_(terms[key]);
+    if (amount === null || amount < 0) return bad;
+    clean[key] = roundMoney_(amount);
+  }
+  if (has('statement_day')) {
+    const day = parseNumber_(terms.statement_day);
+    if (day === null || !Number.isInteger(day) || day < 1 || day > 31) return bad;
+    clean.statement_day = day;
+  }
+  if (has('term_months')) {
+    const months = parseNumber_(terms.term_months);
+    if (months === null || !Number.isInteger(months) || months < 1) return bad;
+    clean.term_months = months;
+  }
+  // dates
+  if (has('end_on')) {
+    clean.end_on = cleanDay_(terms.end_on);
+    if (clean.end_on === '') return bad;
+  }
+  // cross-entity
+  if (has('linked_account_id')) {
+    const linkedId = textOf_(terms.linked_account_id);
+    const linked = context.accounts.find(function(row) { return String(row.id) === linkedId; });
+    if (linked === undefined || linkedId === context.accountId || textOf_(linked.subtype_key) !== PROPERTY_SUBTYPE) return bad;
+    clean.linked_account_id = linkedId;
+  }
+  return { ok: true, terms: clean };
+}
+
+// `existing` is the stored row on update, null on create.
+// `context`: { accounts (live rows), subtypes (by key), currencies (active
+// rows), today, inUse (the account has transactions) }.
+function validateAccount_(body, existing, context) {
+  const fail = function(code) { return { ok: false, error: code }; };
+  const same = function(column, value) { return existing !== null && textOf_(existing[column]) === value; };
+
+  // required
+  const name = textOf_(body.name);
+  if (name === '') return fail('account_name_required');
+  if (textOf_(body.tracking_from) === '') return fail('account_tracking_invalid');
+  if (textOf_(body.opening_balance) === '') return fail('account_opening_invalid');
+
+  // enum. A retired subtype or currency may stay on the account that has it.
+  const subtypeKey = textOf_(body.subtype_key);
+  const subtype = Object.prototype.hasOwnProperty.call(context.subtypes, subtypeKey) ? context.subtypes[subtypeKey] : null;
+  if (subtype === null || (!isActive_(subtype) && !same('subtype_key', subtypeKey))) return fail('account_subtype_invalid');
+  const currency = textOf_(body.currency_code);
+  const currencyKnown = context.currencies.some(function(row) { return textOf_(row.currency_code) === currency; });
+  if (currency === GOLD_CODE || (!currencyKnown && !same('currency_code', currency))) return fail('account_currency_invalid');
+
+  // numeric
+  const ownership = textOf_(body.ownership_percent) === '' ? 100 : parseNumber_(body.ownership_percent);
+  if (ownership === null || ownership < 0 || ownership > 100) return fail('account_ownership_invalid');
+  const opening = parseNumber_(body.opening_balance);
+  if (opening === null) return fail('account_opening_invalid');
+
+  // dates
+  const trackingFrom = cleanTrackingFrom_(body.tracking_from);
+  if (trackingFrom === '' || trackingFrom.slice(0, 10) > context.today) return fail('account_tracking_invalid');
+  const openedGiven = body.opened_on !== undefined && body.opened_on !== null;
+  const openedOn = openedGiven ? cleanDay_(body.opened_on) : '';
+  if (openedGiven && textOf_(body.opened_on) !== '' && openedOn === '') return fail('account_opened_invalid');
+
+  // cross-field
+  const liability = textOf_(subtype.type_key) === LIABILITY_TYPE;
+  if (liability ? opening > 0 : opening < 0) return fail('account_opening_sign');
+
+  // cross-entity
+  const id = existing === null ? '' : String(existing.id);
+  const taken = context.accounts.some(function(row) {
+    return isActive_(row) && String(row.id) !== id && textOf_(row.name).toLowerCase() === name.toLowerCase();
+  });
+  if (taken) return fail('account_name_taken');
+  if (existing !== null && context.inUse && (!same('subtype_key', subtypeKey) || !same('currency_code', currency))) return fail('account_in_use');
+  const terms = validateTerms_(body.terms, { accounts: context.accounts, accountId: id });
+  if (terms.ok !== true) return terms;
+
+  const account = {
+    name: name,
+    institution: textOf_(body.institution),
+    subtype_key: subtypeKey,
+    currency_code: currency,
+    ownership_percent: ownership,
+    tracking_from: trackingFrom,
+    opening_balance: roundMoney_(opening),
+  };
+  // Not on the form yet: kept as stored unless sent.
+  if (openedGiven) account.opened_on = openedOn;
+  if (body.notes !== undefined && body.notes !== null) account.notes = textOf_(body.notes);
+  return { ok: true, account: account, terms: terms.terms };
+}
+
+// `account` is the live row for body.account_id, or undefined.
+function validateValuation_(body, account, context) {
+  const bad = { ok: false, error: 'valuation_invalid' };
+  if (account === undefined || !isActive_(account)) return bad;
+  const subtype = context.subtypes[textOf_(account.subtype_key)];
+  if (subtype === undefined || textOf_(subtype.type_key) !== INVESTMENT_TYPE) return bad;
+  const value = textOf_(body.value) === '' ? null : parseNumber_(body.value);
+  if (value === null || value < 0) return bad;
+  const valuedOn = cleanDay_(body.valued_on);
+  if (valuedOn === '' || valuedOn > context.today) return bad;
+  return { ok: true, valuation: { account_id: String(account.id), valued_on: valuedOn, value: roundMoney_(value), note: textOf_(body.note) } };
+}

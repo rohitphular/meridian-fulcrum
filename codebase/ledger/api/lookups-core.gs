@@ -124,11 +124,17 @@ function buildOptions_() {
   categories.forEach(function(row) {
     if (!kinds.some(function(kind) { return kind.kind_key === row.kind_key; })) kinds.push({ kind_key: row.kind_key, kind_value: row.kind_value });
   });
+  const accounts = accountOptions_();
   return {
     account_types: bySortOrder_(active(data.account_types)).map(function(row) {
       return pick_(row, ['type_key', 'type_value', 'subtype_key', 'subtype_value', 'icon']);
     }),
-    account_scopes: resolveScopes_(data.account_scopes, data.account_types),
+    account_scopes: resolveScopes_(data.account_scopes, data.account_types).map(function(scope) {
+      scope.account_ids = eligibleAccountIds_(scope, accounts);
+      return scope;
+    }),
+    accounts: accounts,
+    account_form: accountFormOptions_(bySortOrder_(active(data.account_types)), active(data.currencies), accounts),
     kinds: kinds,
     categories: categories.map(function(row) {
       return pick_(row, ['kind_key', 'kind_value', 'category_key', 'category_value', 'subcategory_key', 'subcategory_value',
@@ -162,6 +168,7 @@ function buildCategoriesView_() {
   types.forEach(function(row) { subtypeName[String(row.subtype_key)] = String(row.subtype_value); });
   const nameOf = function(key) { return Object.prototype.hasOwnProperty.call(scopeName, key) ? scopeName[key] : key; };
 
+  const accounts = accountOptions_();
   const actions = categoryActions_();
   const kinds = [];
   const categoryKeys = {};
@@ -196,9 +203,12 @@ function buildCategoriesView_() {
     actions: actions.map(function(action) { return { key: action.key, label: action.label, icon: action.icon }; }),
     rows:    rows,
     scopes:  scopes.map(function(scope) {
+      const eligible = eligibleAccountIds_(scope, accounts).length;
       return {
-        scope_value:   scope.scope_value,
-        subtypes_text: scope.subtype_keys.map(function(key) { return Object.prototype.hasOwnProperty.call(subtypeName, key) ? subtypeName[key] : key; }).join(', '),
+        scope_value:    scope.scope_value,
+        subtypes_text:  scope.subtype_keys.map(function(key) { return Object.prototype.hasOwnProperty.call(subtypeName, key) ? subtypeName[key] : key; }).join(', '),
+        accounts_count: eligible,
+        accounts_text:  eligible === 0 ? 'None yet' : eligible + (eligible === 1 ? ' account' : ' accounts'),
       };
     }),
   };

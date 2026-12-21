@@ -172,7 +172,7 @@ test('get_options returns active rows in sort order, every subtype and category 
   const { hasIcon } = await import(path.resolve(__dirname, '../_shared/icons.js'));
   const runtime = seeded();
   const data = runtime.get({ action: 'get_options' }).data;
-  assert.deepEqual(Object.keys(data).sort(), ['account_scopes', 'account_types', 'beneficiaries', 'categories', 'currencies', 'kinds', 'relationships']);
+  assert.deepEqual(Object.keys(data).sort(), ['account_form', 'account_scopes', 'account_types', 'accounts', 'beneficiaries', 'categories', 'currencies', 'kinds', 'relationships']);
   assert.equal(data.account_types.length, 12);
   assert.equal(data.categories.length, 66);
   assert.deepEqual(data.account_types.map(row => row.subtype_key).slice(0, 4), ['current', 'savings', 'cash', 'stocks-shares']);
@@ -185,14 +185,14 @@ test('get_options returns active rows in sort order, every subtype and category 
     { currency_code: 'INR', currency_value: 'Indian Rupee', symbol: '₹', decimals: 2 }, { currency_code: 'XAU', currency_value: 'Gold (gram)', symbol: 'g', decimals: 4 }]);
   assert.deepEqual(data.beneficiaries[0], { beneficiary_key: 'rohit', beneficiary_value: 'Rohit', relationship_key: 'self', is_dependent: false, is_household: true, birth_year: '' });
   assert.deepEqual(data.beneficiaries[1], { beneficiary_key: 'reena', beneficiary_value: 'Reena', relationship_key: '', is_dependent: '', is_household: '', birth_year: '' });
-  // Nothing internal leaves the server.
-  for (const list of Object.values(data)) for (const row of list) if (typeof row === 'object') for (const key of ['id', '_row', 'created_at', 'updated_at', 'deleted_at', 'sort_order']) assert.equal(key in row, false, key);
+  // Nothing internal leaves the server. (Accounts carry their id by design; account_form is not a list.)
+  for (const [name, list] of Object.entries(data)) if (Array.isArray(list) && name !== 'accounts') for (const row of list) if (typeof row === 'object') for (const key of ['id', '_row', 'created_at', 'updated_at', 'deleted_at', 'sort_order']) assert.equal(key in row, false, key);
 });
 
 test('get_options resolves each scope to its subtypes', () => {
   const scopes = Object.fromEntries(seeded().get({ action: 'get_options' }).data.account_scopes.map(scope => [scope.scope_key, scope]));
   assert.deepEqual(Object.keys(scopes), ['bank', 'payment', 'liability', 'bank-or-liability', 'investment', 'bank-or-investment', 'any']);
-  assert.deepEqual(scopes.payment, { scope_key: 'payment', scope_value: 'Anything you can pay with', subtype_keys: ['current', 'savings', 'cash', 'credit-card', 'bnpl'] });
+  assert.deepEqual(scopes.payment, { scope_key: 'payment', scope_value: 'Anything you can pay with', subtype_keys: ['current', 'savings', 'cash', 'credit-card', 'bnpl'], account_ids: [] });
   assert.deepEqual(scopes.bank.subtype_keys, ['current', 'savings', 'cash']);
   assert.deepEqual(scopes.liability.subtype_keys, ['credit-card', 'personal-loan', 'mortgage', 'bnpl']);
   assert.equal(scopes.any.subtype_keys.length, 12);
@@ -246,7 +246,7 @@ test('view_categories carries every row in order with the words the screen shows
   const starts = data.rows.filter((r, i) => i === 0 || data.rows[i - 1].category_key !== r.category_key).map(r => r.category_key);
   assert.equal(new Set(starts).size, starts.length);
   assert.equal(starts.length, 22);
-  assert.deepEqual(data.scopes[1], { scope_value: 'Anything you can pay with', subtypes_text: 'Current, Savings, Cash, Credit Card, Buy Now Pay Later' });
+  assert.deepEqual(data.scopes[1], { scope_value: 'Anything you can pay with', subtypes_text: 'Current, Savings, Cash, Credit Card, Buy Now Pay Later', accounts_count: 0, accounts_text: 'None yet' });
   assert.equal(data.scopes.length, 7);
   assert.equal(JSON.stringify(data.scopes).includes('scope_key'), false);
 });

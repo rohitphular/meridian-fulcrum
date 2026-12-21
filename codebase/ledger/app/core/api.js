@@ -140,6 +140,13 @@ export const LedgerAPI = {
   updateSetting:   (key, value) => _post({ action: 'update_setting', key, value }),
   fetchRatesToday: () => _post({ action: 'fetch_rates_today' }),
   installTriggers: () => _post({ action: 'install_triggers' }),
+
+  // Accounts (task 05).
+  viewAccounts:    () => _get({ action: 'view_accounts' }),
+  createAccount:   fields => _post({ action: 'create_account', ...fields }),
+  updateAccount:   fields => _post({ action: 'update_account', ...fields }),
+  closeAccount:    (id, updatedAt) => _post({ action: 'close_account', id, updated_at: updatedAt }),
+  createValuation: fields => _post({ action: 'create_valuation', ...fields }),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.

@@ -16,6 +16,7 @@ function getActions_() {
     view_categories: viewCategories_,
     check_lookups: checkLookups_,
     view_settings: viewSettings_,
+    view_accounts: viewAccounts_,
   };
 }
 
@@ -25,6 +26,10 @@ function postActions_() {
     fetch_rates_today: fetchRatesToday_,
     update_setting: updateSetting_,
     install_triggers: installTriggers_,
+    create_account: createAccount_,
+    update_account: updateAccount_,
+    close_account: closeAccount_,
+    create_valuation: createValuation_,
   };
 }
 
@@ -131,6 +136,21 @@ function errorMessage_(code) {
     setting_unknown:            'The server does not know that setting.',
     setting_invalid:            'That value is not valid for this setting.',
     triggers_not_authorized:    'The daily fetch needs one more permission in the Apps Script project before it can be turned on.',
+    account_name_required:      'An account needs a name.',
+    account_name_taken:         'Another active account already has this name.',
+    account_subtype_invalid:    'Choose a type from the list.',
+    account_currency_invalid:   'Choose a currency from the list.',
+    account_ownership_invalid:  'Your share is a number between 0 and 100.',
+    account_tracking_invalid:   'Enter the day the opening balance was true. It cannot be in the future.',
+    account_opening_invalid:    'Opening balance must be a number.',
+    account_opened_invalid:     'The opening date is not a valid date.',
+    account_opening_sign:       'A debt\'s opening balance is zero or negative. Any other account\'s is zero or more.',
+    account_in_use:             'The type and currency cannot change once the account has transactions.',
+    account_not_found:          'That account is no longer there. Reload and try again.',
+    account_closed:             'That account is closed.',
+    account_not_settled:        'The account still has a balance. Bring it to zero before closing.',
+    terms_invalid:              'One of the terms is not valid. Check the numbers, the statement day (1 to 31), the rate type and the end date.',
+    valuation_invalid:          'Enter what it is worth, zero or more, on a day that is not in the future. Only investments are valued.',
   };
   if (Object.prototype.hasOwnProperty.call(known, code)) return known[code];
   const text = (code === undefined || code === null || String(code) === '' ? 'request_failed' : String(code)).replace(/_/g, ' ');

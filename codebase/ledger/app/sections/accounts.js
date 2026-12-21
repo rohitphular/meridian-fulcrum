@@ -1,0 +1,305 @@
+import { state } from '../core/state.js';
+import { LedgerAPI } from '../core/api.js';
+import { el, esc } from '../core/utils.js';
+import { loadOptions } from '../core/options.js';
+import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+
+let _mount = null;
+
+export function renderAccounts(mount) {
+  _mount = mount;
+  mount.innerHTML = `<div id="accRoot">${_page()}</div>`;
+  _attachEvents();
+  if (state.accounts.status === 'idle') _load();
+}
+
+// ── Pure pieces (tested without a page) ───────────────────────────────────────
+
+// The subtype's entry in the form options, or null for one the lists no longer carry.
+export function findSubtype(types, subtypeKey) {
+  for (const type of types) {
+    const subtype = type.subtypes.find(s => s.subtype_key === subtypeKey);
+    if (subtype !== undefined) return { ...subtype, opening_hint: type.opening_hint };
+  }
+  return null;
+}
+
+// What a save sends: the account fields, and only the terms on screen for its
+// type. A term typed under another type stays in the draft and is not sent.
+export function accountBody(draft, termKeys) {
+  const terms = {};
+  termKeys.forEach(key => { terms[key] = draft.terms[key] ?? ''; });
+  return {
+    name: draft.name,
+    institution: draft.institution,
+    subtype_key: draft.subtype_key,
+    currency_code: draft.currency_code,
+    tracking_from: draft.tracking_from,
+    opening_balance: draft.opening_balance,
+    ownership_percent: draft.ownership_percent,
+    terms,
+  };
+}
+
+// ── Markup ────────────────────────────────────────────────────────────────────
+
+const _formOptions = () => state.options.data.account_form;
+const _account = id => state.accounts.data.groups.flatMap(group => group.accounts).find(row => row.id === id);
+
+function _page() {
+  const a = state.accounts;
+  if (a.status === 'failed') {
+    return pageHead('Accounts') + card('', message('err', a.message) + button('Try again', { id: 'accRetry', iconName: 'sync', variant: 'primary' }));
+  }
+  if (a.status !== 'ok') return pageHead('Accounts') + card('', '<p class="mut" role="status">Loading accounts…</p>');
+  const d = a.data;
+  return pageHead('Accounts', d.count === 0 ? '' : 'Tap an account to edit it.')
+    + (d.note === '' ? '' : message('warn', d.note))
+    + `<div class="card hero"><div><span class="eyebrow">${esc(d.net_worth.label)}</span><b class="big">${esc(d.net_worth.text)}</b></div>`
+    + `<div class="minis">${d.groups.map(g => `<div class="mini"><div><span class="eyebrow">${esc(g.type_value)}</span><b>${esc(g.total_text)}</b></div></div>`).join('')}</div></div>`
+    + (a.form === null ? `<div class="ctl acc-add">${button('Add account', { id: 'accAdd', iconName: 'plus', variant: 'primary' })}</div>` : _form())
+    + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text)) : '') : d.groups.map(_group).join(''));
+}
+
+function _group(group) {
+  return `<div class="card"><div class="head"><h3>${esc(group.type_value)}</h3><b>${esc(group.total_text)}</b></div>`
+    + (group.accounts.length === 0 ? `<p class="mut acc-none">${esc(group.empty_text)}</p>` : group.accounts.map(_row).join('')) + '</div>';
+}
+
+function _row(row) {
+  const a = state.accounts;
+  const valuing = a.valuing !== null && a.valuing.id === row.id;
+  const open = a.open === row.id || valuing;
+  const flags = row.flags.map(flag => `<span class="badge ${esc(flag.tone)}">${esc(flag.label)}</span>`).join('');
+  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
+    + chip(row.icon)
+    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
+    + `<div class="amt${row.alert === true ? ' neg' : ''}">${esc(row.value_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div></div>`
+    + (open ? `<div class="row-acts">${valuing ? _valuation() : _actions(row)}</div>` : '');
+}
+
+function _actions(row) {
+  return state.accounts.data.actions.filter(action => row.actions.includes(action.key)).map(action =>
+    `<button type="button" data-act="${esc(action.key)}" data-id="${esc(row.id)}">${icon(action.icon)}${esc(action.label)}</button>`).join('');
+}
+
+function _valuation() {
+  const v = state.accounts.valuing;
+  const labels = state.accounts.data.valuation_form;
+  return (v.error === '' ? '' : message('err', v.error))
+    + `<input id="valOn" type="date" value="${esc(v.valued_on)}" max="${esc(state.accounts.data.today)}" aria-label="${esc(labels.date_label)}">`
+    + `<input id="valValue" inputmode="decimal" autocomplete="off" value="${esc(v.value)}" placeholder="${esc(labels.value_label)}" aria-label="${esc(labels.value_label)}">`
+    + button('Save', { id: 'valSave', iconName: 'check', variant: 'primary' }) + button('Cancel', { id: 'valCancel' });
+}
+
+// A list of { value, label } as options. A stored value the list no longer
+// carries (a retired type or currency) is kept as an option of its own.
+function _options(options, value, label) {
+  const all = value === '' || options.some(o => o.value === value) ? options : [{ value, label }, ...options];
+  return all.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
+}
+
+function _termField(field, draft) {
+  const id = 't_' + field.key;
+  const value = draft.terms[field.key] ?? '';
+  const control = Array.isArray(field.options)
+    ? `<select id="${esc(id)}" data-term="${esc(field.key)}">${_options(field.options, value, value)}</select>`
+    : `<input id="${esc(id)}" data-term="${esc(field.key)}" autocomplete="off" ${field.input === 'date' ? 'type="date"' : `inputmode="${field.input === 'integer' ? 'numeric' : 'decimal'}"`} value="${esc(value)}">`;
+  return `<div class="field"><label for="${esc(id)}">${esc(field.label)}</label>${control}</div>`;
+}
+
+function _form() {
+  const f = state.accounts.form;
+  const o = _formOptions();
+  const d = f.draft;
+  const row = f.id === null ? null : _account(f.id);
+  const locked = row === null ? [] : row.locked_fields;
+  const lock = name => (locked.includes(name) ? ' disabled' : '');
+  const reason = name => (locked.includes(name) ? `<span class="hint">${esc(row.locked_reason)}</span>` : '');
+  const subtype = findSubtype(o.types, d.subtype_key);
+  const known = subtype !== null;
+  const termFields = known ? o.term_fields.filter(field => subtype.term_fields.includes(field.key)) : [];
+  const types = (known || d.subtype_key === '' ? '' : `<option value="${esc(d.subtype_key)}" selected>${esc(d.subtype_value ?? d.subtype_key)}</option>`)
+    + o.types.map(type => `<optgroup label="${esc(type.type_value)}">${type.subtypes.map(s => `<option value="${esc(s.subtype_key)}"${s.subtype_key === d.subtype_key ? ' selected' : ''}>${esc(s.subtype_value)}</option>`).join('')}</optgroup>`).join('');
+  const ends = f.closing === true
+    ? `<span class="acc-ask">Close this account? Its history stays.</span>${button('Yes, close', { id: 'accCloseYes', iconName: 'check', variant: 'danger' })}${button('Keep', { id: 'accCloseNo', iconName: 'x' })}`
+    : `<button type="submit" class="primary" id="accSave">${icon(f.id === null ? 'plus' : 'check')}${f.id === null ? 'Add account' : 'Save changes'}</button>${button('Cancel', { id: 'accCancel', iconName: 'x' })}`
+      + (f.id === null ? '' : `<span class="acc-end">${button('Close account', { id: 'accClose' })}</span>`);
+
+  return `<form class="card acc-form" id="accForm" novalidate autocomplete="off"><h3>${f.id === null ? 'Add account' : `Edit ${esc(row.name)}`}</h3>`
+    + (f.error === '' ? '' : message('err', f.error))
+    + '<div class="form">'
+    + `<div class="field"><label for="aName">Name</label><input id="aName" data-field="name" value="${esc(d.name)}"></div>`
+    + `<div class="field"><label for="aInst">Institution</label><input id="aInst" data-field="institution" value="${esc(d.institution)}" placeholder="Who holds it, or who you owe"></div>`
+    + `<div class="field"><label for="aSub">Type</label><select id="aSub" data-field="subtype_key"${lock('subtype_key')}>${types}</select>${reason('subtype_key')}</div>`
+    + `<div class="field"><label for="aCcy">Currency</label><select id="aCcy" data-field="currency_code"${lock('currency_code')}>${_options(o.currencies, d.currency_code, d.currency_code)}</select>${reason('currency_code')}</div>`
+    + `<div class="field"><label for="aFrom">Tracking from</label><input id="aFrom" data-field="tracking_from" type="date" max="${esc(state.accounts.data.today)}" value="${esc(d.tracking_from)}"><span class="hint">${esc(o.tracking_hint)}</span></div>`
+    + `<div class="field"><label for="aOpen">Opening balance</label><input id="aOpen" data-field="opening_balance" value="${esc(d.opening_balance)}"><span class="hint">${esc(known ? subtype.opening_hint : '')}</span></div>`
+    + `<div class="field"><label for="aOwn">Your share (%)</label><input id="aOwn" data-field="ownership_percent" inputmode="decimal" value="${esc(d.ownership_percent)}"><span class="hint">${esc(o.ownership_hint)}</span></div>`
+    + (termFields.length === 0 ? '' : `<div class="field wide acc-terms"><h3>Terms</h3><span class="hint">${esc(o.terms_hint)}</span></div>${termFields.map(field => _termField(field, d)).join('')}`)
+    + `<div class="field wide"><div class="ctl">${ends}</div></div>`
+    + '</div></form>';
+}
+
+// ── Typed values ──────────────────────────────────────────────────────────────
+
+// Copies what is in the fields into the drafts, so a redraw (a change of type,
+// a refused save, a tapped row) never loses what was typed.
+function _capture() {
+  const a = state.accounts;
+  const root = el('accRoot');
+  if (root === null) return;
+  if (a.form !== null && el('accForm') !== null) {
+    root.querySelectorAll('[data-field]').forEach(input => { a.form.draft[input.dataset.field] = input.value.trim(); });
+    root.querySelectorAll('[data-term]').forEach(input => { a.form.draft.terms[input.dataset.term] = input.value.trim(); });
+  }
+  if (a.valuing !== null && el('valValue') !== null) {
+    a.valuing.valued_on = el('valOn').value;
+    a.valuing.value = el('valValue').value.trim();
+  }
+}
+
+function _openForm(id) {
+  const a = state.accounts;
+  const row = id === null ? null : _account(id);
+  const draft = row === null
+    ? { name: '', institution: '', tracking_from: a.data.today, ..._formOptions().defaults, terms: {} }
+    : { ...row.form, terms: { ...row.form.terms } };
+  a.form = { id, draft, error: '', closing: false };
+  a.valuing = null;
+  _repaint();
+  el('accForm').scrollIntoView({ block: 'start' });
+  el('aName').focus({ preventScroll: true });
+}
+
+function _toggle(id) {
+  const a = state.accounts;
+  a.open = a.open === id ? null : id;
+  a.valuing = null;
+  _repaint();
+  // The list was redrawn: put the keyboard back on the row that was used.
+  const row = [...el('accRoot').querySelectorAll('.row.tap')].find(r => r.dataset.open === id);
+  if (row !== undefined) row.focus({ preventScroll: true });
+}
+
+// ── Saving ────────────────────────────────────────────────────────────────────
+
+function _saved(text) {
+  showMsg(text);
+  document.dispatchEvent(new CustomEvent('lg:reload'));
+}
+
+function _refused(target, response) {
+  target.error = response.message;
+  _repaint();
+}
+
+async function _save() {
+  const f = state.accounts.form;
+  const subtype = findSubtype(_formOptions().types, f.draft.subtype_key);
+  const body = accountBody(f.draft, subtype === null ? [] : subtype.term_fields);
+  const response = f.id === null
+    ? await LedgerAPI.createAccount(body)
+    : await LedgerAPI.updateAccount({ id: f.id, updated_at: _account(f.id).updated_at, ...body });
+  if (response.ok === true) { _saved(f.id === null ? 'Account added.' : 'Changes saved.'); return; }
+  _refused(f, response);
+  if (el('accForm') !== null) el('accForm').scrollIntoView({ block: 'start' });
+}
+
+async function _close() {
+  const f = state.accounts.form;
+  const response = await LedgerAPI.closeAccount(f.id, _account(f.id).updated_at);
+  if (response.ok === true) { _saved('Account closed. Its history stays.'); return; }
+  f.closing = false;
+  _refused(f, response);
+  if (el('accForm') !== null) el('accForm').scrollIntoView({ block: 'start' });
+}
+
+async function _saveValuation() {
+  const v = state.accounts.valuing;
+  const response = await LedgerAPI.createValuation({ account_id: v.id, valued_on: v.valued_on, value: v.value });
+  if (response.ok === true) { _saved('Valuation saved.'); return; }
+  _refused(v, response);
+}
+
+// ── Events ────────────────────────────────────────────────────────────────────
+
+function _attachEvents() {
+  const root = el('accRoot');
+
+  root.addEventListener('click', e => {
+    const a = state.accounts;
+    const b = e.target.closest('button');
+    if (b !== null && b.id === 'accRetry') { _load(); return; }
+    if (a.status !== 'ok') return;
+    _capture();
+    if (b !== null) {
+      if (b.id === 'accAdd') { _openForm(null); return; }
+      if (b.id === 'accCancel') { a.form = null; _repaint(); return; }
+      if (b.id === 'accClose' || b.id === 'accCloseNo') { a.form.closing = b.id === 'accClose'; a.form.error = ''; _repaint(); return; }
+      if (b.id === 'accCloseYes') { _close(); return; }
+      if (b.id === 'valSave') { _saveValuation(); return; }
+      if (b.id === 'valCancel') { a.valuing = null; _repaint(); return; }
+      if (b.dataset.act !== undefined) {
+        // Each action a row can carry opens its own form; a new one from the server opens nothing until it has one here.
+        if (b.dataset.act === 'edit') { _openForm(b.dataset.id); return; }
+        if (b.dataset.act === 'valuation') { a.valuing = { id: b.dataset.id, valued_on: a.data.today, value: '', error: '' }; _repaint(); el('valValue').focus(); return; }
+      }
+      return;
+    }
+    if (e.target.closest('.row-acts') !== null) return;
+    const row = e.target.closest('.row.tap');
+    if (row !== null) _toggle(row.dataset.open);
+  });
+
+  root.addEventListener('submit', e => {
+    e.preventDefault();
+    const a = state.accounts;
+    if (a.status !== 'ok' || a.form === null || a.form.closing === true) return;
+    _capture();
+    _save();
+  });
+
+  // A change of type redraws the Terms group and the opening-balance hint.
+  root.addEventListener('change', e => {
+    if (e.target.id !== 'aSub') return;
+    _capture();
+    _repaint();
+    el('aSub').focus({ preventScroll: true });
+  });
+
+  root.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.target.id === 'valValue' || e.target.id === 'valOn')) { e.preventDefault(); _capture(); _saveValuation(); return; }
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
+    e.preventDefault();
+    _capture();
+    _toggle(e.target.dataset.open);
+  });
+}
+
+// ── Loading ───────────────────────────────────────────────────────────────────
+
+const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
+
+async function _load() {
+  state.accounts.status = 'loading';
+  _repaint();
+  // A failed load of the lists is tried again with the screen.
+  if (state.options.status === 'failed') state.options.status = 'idle';
+  const [response, options] = await Promise.all([LedgerAPI.viewAccounts(), loadOptions()]);
+  const data = response.ok === true ? response.data : null;
+  const readable = data !== null && typeof data === 'object' && Array.isArray(data.groups) && Array.isArray(data.actions)
+    && data.net_worth !== null && typeof data.net_worth === 'object' && typeof data.count === 'number'
+    && data.groups.every(group => Array.isArray(group.accounts));
+  const problem = response.ok !== true ? response.message : !readable ? UNREADABLE : options.status !== 'ok' ? options.message : '';
+  state.accounts = problem === ''
+    ? { ...state.accounts, status: 'ok', data, message: '' }
+    : { ...state.accounts, status: 'failed', data: null, message: problem, form: null, valuing: null };
+  _repaint();
+}
+
+// The answer may arrive after the user has moved to another section.
+function _repaint() {
+  if (state.section === 'accounts' && _mount !== null) renderAccounts(_mount);
+}
