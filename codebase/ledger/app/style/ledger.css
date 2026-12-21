@@ -231,6 +231,8 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .toast button{border:0;background:none;min-height:32px;width:32px;padding:0;flex:none;margin:-4px -4px -4px 0}
 @media(max-width:719px){.toast{bottom:calc(var(--dock) + var(--sab) + 16px)}}
 .kvt td:first-child{color:var(--muted);width:40%}
+.kvt button.link{min-height:44px;padding:0 8px}
+.top #ratesNote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* lock screen: one centred card, nothing else. Without the sidebar the page is one column. */
 .app.locked .top .brand{display:flex}
 .app.locked .top .brand h1{display:block}

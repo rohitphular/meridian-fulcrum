@@ -134,6 +134,12 @@ export const LedgerAPI = {
   getOptions:     () => _get({ action: 'get_options' }),
   viewCategories: () => _get({ action: 'view_categories' }),
   seedLookups:    () => _post({ action: 'seed_lookups' }),
+
+  // Rates and settings (task 04).
+  viewSettings:    () => _get({ action: 'view_settings' }),
+  updateSetting:   (key, value) => _post({ action: 'update_setting', key, value }),
+  fetchRatesToday: () => _post({ action: 'fetch_rates_today' }),
+  installTriggers: () => _post({ action: 'install_triggers' }),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.

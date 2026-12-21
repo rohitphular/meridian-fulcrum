@@ -91,7 +91,8 @@ function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock =
     SpreadsheetApp: { getActiveSpreadsheet: () => ss },
     LockService: { getScriptLock: () => ({ tryLock: () => { lock.attempts++; return lock.free; }, releaseLock() { lock.releases++; } }) },
     Utilities: {
-      getUuid: () => crypto.randomUUID(), formatDate: date => date.toISOString(),
+      getUuid: () => crypto.randomUUID(), // Only the pattern the app uses for days is honoured; anything else is ISO.
+      formatDate: (date, zone, pattern) => (pattern === 'yyyy-MM-dd' ? new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date) : date.toISOString()),
       MacAlgorithm: { HMAC_SHA_1: 'sha1' },
       // GAS returns signed bytes (-128..127).
       computeHmacSignature: (algorithm, message, key) => Array.from(crypto.createHmac(algorithm, Buffer.from(key)).update(Buffer.from(message)).digest(), byte => (byte > 127 ? byte - 256 : byte)),

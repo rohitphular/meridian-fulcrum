@@ -15,12 +15,16 @@ function getActions_() {
     get_options: getOptions_,
     view_categories: viewCategories_,
     check_lookups: checkLookups_,
+    view_settings: viewSettings_,
   };
 }
 
 function postActions_() {
   return {
     seed_lookups: seedLookups_,
+    fetch_rates_today: fetchRatesToday_,
+    update_setting: updateSetting_,
+    install_triggers: installTriggers_,
   };
 }
 
@@ -122,6 +126,11 @@ function errorMessage_(code) {
     category_necessity_invalid: 'In the categories tab, necessity must be essential or discretionary on spending rows and empty on all others.',
     beneficiary_self_invalid:   'The beneficiaries tab must have exactly one active row with relationship_key self.',
     lookup_icon_invalid:        'A row in account_types or categories has no icon, or a category has two different icons.',
+    rates_fetch_failed:         'Today\'s rates could not be fetched. Nothing was saved; try again later.',
+    no_rate:                    'There is no exchange rate for that currency on or before that date.',
+    setting_unknown:            'The server does not know that setting.',
+    setting_invalid:            'That value is not valid for this setting.',
+    triggers_not_authorized:    'The daily fetch needs one more permission in the Apps Script project before it can be turned on.',
   };
   if (Object.prototype.hasOwnProperty.call(known, code)) return known[code];
   const text = (code === undefined || code === null || String(code) === '' ? 'request_failed' : String(code)).replace(/_/g, ' ');

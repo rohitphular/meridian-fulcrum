@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.3';
+const APP_VERSION     = '0.4';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -23,6 +23,11 @@ const ACCOUNT_SCOPES_SHEET = 'account_scopes';
 const CATEGORIES_SHEET     = 'categories';
 const CURRENCIES_SHEET     = 'currencies';
 const BENEFICIARIES_SHEET  = 'beneficiaries';
+const EXCHANGE_RATES_SHEET = 'exchange_rates';
+const SETTINGS_SHEET       = 'settings';
+
+// Script Property set once the daily rates trigger is installed.
+const RATES_TRIGGER_PROPERTY = 'RATES_TRIGGER_INSTALLED';
 
 // A tab left by the old expense tracker under a name Ledger needs is renamed
 // with this prefix, never changed or deleted (see getOrCreateSheet).

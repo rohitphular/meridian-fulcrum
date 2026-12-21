@@ -4,6 +4,7 @@ import { icon, hideMsg, showLoading, hideLoading } from './core/ui.js';
 import { LedgerAPI } from './core/api.js';
 import { initNav, showSection } from './core/nav.js';
 import { startAuth } from './core/auth.js';
+import { loadSettings, paintHeader } from './core/header.js';
 
 const THEME_COLORS = { light: '#EEF1F5', dark: '#0D1117' };
 
@@ -44,11 +45,14 @@ function init() {
   document.addEventListener('lg:reload', () => {
     state.connection = { status: 'idle', data: null, message: '' };
     state.categories = { ...state.categories, status: 'idle', data: null, message: '', open: null };
+    state.settings = { status: 'idle', data: null, message: '', editing: null };
+    paintHeader();
+    loadSettings();
     showSection(state.section ?? store.get('section'));
   });
 
   // Nothing is drawn or requested until there is a session.
-  if (startAuth()) showSection(store.get('section'));
+  if (startAuth()) { loadSettings(); showSection(store.get('section')); }
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
