@@ -12,8 +12,10 @@ function json(obj) {
 // The one way to reach a tab. Creates it with its header row when missing, and
 // appends any expected column the tab does not have yet. Existing columns and
 // data are never moved or rewritten; all reads and writes go by header name.
-function getOrCreateSheet(name, columns) {
-  const expected = columns.concat(SYNC_COLUMNS.filter(function(col) { return columns.indexOf(col) === -1; }));
+// `options.sync === false` is for logs (audit_access): no sync columns.
+function getOrCreateSheet(name, columns, options) {
+  const withSync = !(options !== undefined && options !== null && options.sync === false);
+  const expected = withSync ? columns.concat(SYNC_COLUMNS.filter(function(col) { return columns.indexOf(col) === -1; })) : columns.slice();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(name);
   if (!sheet) {

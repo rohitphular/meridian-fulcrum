@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.1';
+const APP_VERSION     = '0.2';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -17,3 +17,35 @@ const VIEW_CACHE_TTL_SECONDS = 21600;
 const VIEW_CACHE_MAX_BYTES   = 95000;
 
 // Sheet names. Later tasks add one constant per tab.
+const AUDIT_SHEET = 'audit_access';
+
+// ── Sign-in ───────────────────────────────────────────────────────────────────
+
+// Script Properties. The same names are used by the Python jobs' environment file.
+const PIN_PROPERTY          = 'MERIDIAN_FULCRUM_PIN';
+const TOTP_SECRET_PROPERTY  = 'MERIDIAN_FULCRUM_SECRET';
+const TOTP_ENABLED_PROPERTY = 'TOTP_ENABLED';
+// The names these two had before they were renamed. The prod project still
+// holds them under the old names, so both are read: new name first.
+const PIN_PROPERTY_OLD         = 'PIN_SECRET';
+const TOTP_SECRET_PROPERTY_OLD = 'TOTP_SECRET';
+
+// One row per address. A log, not a table: no sync columns, never synced.
+const AUDIT_COLUMNS = [
+  'ip', 'city', 'country', 'user_agent',
+  'first_seen', 'last_seen',
+  'total_attempts', 'success_count', 'failure_count', 'last_failed_at',
+  'is_locked', 'locked_at'
+];
+
+// Consecutive wrong sign-ins from one address before it is locked.
+const MAX_FAILURES = 3;
+
+// A session lasts 6 hours (also the longest CacheService will hold an entry).
+const SESSION_TTL_SECONDS = 21600;
+
+// Wrong sign-ins from anywhere, within the window, before sign-in pauses for
+// everyone. The address above is reported by the browser and can be faked;
+// this limit cannot.
+const VERIFY_MAX_FAILURES    = 5;
+const VERIFY_WINDOW_SECONDS  = 900;

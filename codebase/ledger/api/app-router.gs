@@ -2,8 +2,9 @@
 // LEDGER — Router: doGet / doPost entry points
 // Deploy as: Execute as Me · Anyone can access
 //
-// Task 01 has no sign-in. Task 02 adds checkLocked / checkPin ahead of every
-// action below; until then this endpoint answers anyone.
+// Every action except `verify` runs, in this order and never another:
+//   checkLocked (address locked?) → checkSession_ (signed in?) → handler.
+// `verify` is the sign-in itself (app-auth.gs).
 // =============================================================================
 
 // Action tables are built inside functions: GAS does not guarantee file load
@@ -21,6 +22,8 @@ function postActions_() {
 function doGet(e) {
   try {
     const params = e !== null && e !== undefined && e.parameter ? e.parameter : {};
+    const refused = refuseUnlessSignedIn_(extractMeta(params), params.token);
+    if (refused !== null) return fail_(refused);
     const handler = lookupAction_(getActions_(), params.action);
     if (handler === null) return fail_('unknown_action');
     return json(withMessage_(handler(params)));
@@ -36,25 +39,44 @@ function doPost(e) {
     catch (_) { return fail_('invalid_json'); }
     if (body === null || typeof body !== 'object' || Array.isArray(body)) return fail_('invalid_request');
 
+    const meta = extractMeta(body);
+    if (body.action === 'verify') return underLock_(function() { return verify_(body, meta); }, false);
+
+    const refused = refuseUnlessSignedIn_(meta, body.token);
+    if (refused !== null) return fail_(refused);
+    if (body.action === 'sign_out') { endSession_(body.token); return json({ ok: true }); }
+
     const handler = lookupAction_(postActions_(), body.action);
     if (handler === null) return fail_('unknown_action');
-
-    // One mutation at a time: two phones cannot interleave writes to a tab.
-    const lock = LockService.getScriptLock();
-    if (!lock.tryLock(10000)) return fail_('busy_retry');
-    try {
-      const result = handler(body);
-      if (result !== null && typeof result === 'object' && result.ok === true) bumpDataVersion_();
-      return json(withMessage_(result));
-    } catch (error) {
-      // A handler may have written rows before throwing; invalidate to be safe.
-      try { bumpDataVersion_(); } catch (_) { console.error('doPost: error=data_version_bump_failed'); }
-      return requestFailure_('doPost');
-    } finally {
-      lock.releaseLock();
-    }
+    return underLock_(function() { return handler(body); }, true);
   } catch (error) {
     return requestFailure_('doPost');
+  }
+}
+
+// The error code to answer with, or null when the request may go ahead.
+// The order is fixed: a locked address is refused before its session is looked at.
+function refuseUnlessSignedIn_(meta, token) {
+  if (checkLocked(meta.ip)) return 'locked';
+  if (!checkSession_(token)) return 'auth';
+  return null;
+}
+
+// One write at a time: two phones cannot interleave writes to a tab.
+// `changesData` bumps the data version after a success, which drops cached views.
+function underLock_(fn, changesData) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return fail_('busy_retry');
+  try {
+    const result = fn();
+    if (changesData && result !== null && typeof result === 'object' && result.ok === true) bumpDataVersion_();
+    return json(withMessage_(result));
+  } catch (error) {
+    // A handler may have written rows before throwing; invalidate to be safe.
+    if (changesData) { try { bumpDataVersion_(); } catch (_) { console.error('doPost: error=data_version_bump_failed'); } }
+    return requestFailure_('doPost');
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -83,6 +105,11 @@ function errorMessage_(code) {
     busy_retry:      'Another change is being saved. Try again in a moment.',
     stale_write:     'This was changed somewhere else. Reload and try again.',
     request_failed:  'Something went wrong on the server. Try again.',
+    auth:            'You are no longer signed in. Unlock again.',
+    totp_invalid:    'That code is not valid. Codes change every 30 seconds.',
+    locked:          'Locked after ' + MAX_FAILURES + ' wrong attempts. It stays locked until you unlock it in the sheet.',
+    too_many_attempts: 'Too many wrong attempts. Wait 15 minutes and try again.',
+    not_setup:       'Sign-in has not been set up on the server yet.',
   };
   if (Object.prototype.hasOwnProperty.call(known, code)) return known[code];
   const text = (code === undefined || code === null || String(code) === '' ? 'request_failed' : String(code)).replace(/_/g, ' ');
@@ -104,6 +131,7 @@ function ping_() {
       environment:  APP_ENVIRONMENT,
       version:      APP_VERSION,
       data_version: dataVersion_(),
+      totp_enabled: totpEnabled_(),
       server_time:  nowIso_(),
     },
   };

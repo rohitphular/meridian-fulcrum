@@ -5,6 +5,15 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const crypto = require('node:crypto');
+
+// A Date whose "now" is clock.now (milliseconds), so tests can move time.
+function fakeDate(clock) {
+  return class extends Date {
+    constructor(...args) { if (args.length === 0) super(clock.now); else super(...args); }
+    static now() { return clock.now; }
+  };
+}
 
 const API = path.resolve(__dirname, '../../api');
 
@@ -15,6 +24,7 @@ function memoryProperties(initial = {}) {
     store, writes,
     service: { getScriptProperties: () => ({
       getProperty: key => (store.has(key) ? store.get(key) : null),
+      getKeys: () => [...store.keys()],
       setProperty: (key, value) => { writes.push([key, value]); store.set(key, String(value)); },
     }) },
   };
@@ -67,7 +77,8 @@ function spreadsheet(sheets) {
 }
 
 // Loads api files (default: all .gs) into one context.
-function gasRuntime({ files, globals = {}, properties = {}, sheets = [] } = {}) {
+// `signedIn` (default true) gives get/post a valid session token; `anon` never does.
+function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock = null, signedIn = true } = {}) {
   const props = memoryProperties(properties);
   const cache = memoryCache();
   const logs = [];
@@ -78,16 +89,27 @@ function gasRuntime({ files, globals = {}, properties = {}, sheets = [] } = {}) 
     PropertiesService: props.service, CacheService: cache.service,
     SpreadsheetApp: { getActiveSpreadsheet: () => ss },
     LockService: { getScriptLock: () => ({ tryLock: () => { lock.attempts++; return lock.free; }, releaseLock() { lock.releases++; } }) },
-    Utilities: { getUuid: () => require('node:crypto').randomUUID(), formatDate: date => date.toISOString() },
+    Utilities: {
+      getUuid: () => crypto.randomUUID(), formatDate: date => date.toISOString(),
+      MacAlgorithm: { HMAC_SHA_1: 'sha1' },
+      // GAS returns signed bytes (-128..127).
+      computeHmacSignature: (algorithm, message, key) => Array.from(crypto.createHmac(algorithm, Buffer.from(key)).update(Buffer.from(message)).digest(), byte => (byte > 127 ? byte - 256 : byte)),
+    },
+    ...(clock ? { Date: fakeDate(clock) } : {}),
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: text => ({ text, getContent: () => text, setMimeType() { return this; } }) },
     ...globals,
   });
   const list = files || fs.readdirSync(API).filter(file => file.endsWith('.gs')).sort();
   for (const file of list) vm.runInContext(fs.readFileSync(path.join(API, file), 'utf8'), ctx, { filename: file });
   const read = output => JSON.parse(output.getContent());
-  const get = parameter => read(ctx.doGet({ parameter }));
-  const post = body => read(ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }));
-  return { ctx, props, cache, logs, lock, sheets, Sheet, get, post };
+  const rawGet = parameter => read(ctx.doGet({ parameter }));
+  const rawPost = body => read(ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }));
+  const token = signedIn && typeof ctx.createSession_ === 'function' ? ctx.createSession_().token : null;
+  const sign = fields => (token === null || typeof fields !== 'object' || fields === null || 'token' in fields ? fields : { ...fields, token });
+  const get = parameter => rawGet(sign(parameter));
+  const post = body => rawPost(sign(body));
+  const anon = { get: rawGet, post: rawPost };
+  return { ctx, props, cache, logs, lock, sheets, Sheet, get, post, anon, token };
 }
 
 module.exports = { API, Sheet, gasRuntime, memoryCache, memoryProperties };

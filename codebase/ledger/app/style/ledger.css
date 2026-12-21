@@ -188,3 +188,20 @@ td.n,th.n{text-align:right;font-family:var(--mono);font-size:12.5px;white-space:
 .toast button{border:0;background:none;min-height:32px;width:32px;padding:0;flex:none;margin:-4px -4px -4px 0}
 @media(max-width:719px){.toast{bottom:calc(var(--dock) + var(--sab) + 16px)}}
 .kvt td:first-child{color:var(--muted);width:40%}
+/* lock screen: one centred card, nothing else. Without the sidebar the page is one column. */
+.app.locked{grid-template-columns:minmax(0,1fr)}
+.app.locked .top .brand{display:flex}
+.app.locked .top .brand h1{display:block}
+.lock{margin:clamp(20px,9vh,96px) auto 14px;padding:28px 24px 24px;gap:18px;text-align:center}
+.lock .chip{margin:0 auto}
+.lock h2{font-size:22px}
+.lock .sub{margin:6px auto 0;max-width:30ch}
+.lock .msg{margin:0;text-align:left}
+.lock-form{display:flex;flex-direction:column;gap:14px}
+.lock-form .field{text-align:left}
+.lock-form input{font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;text-align:center;min-height:52px}
+.lock-form button{min-height:52px;font-size:15px;margin-top:4px}
+.narrow{max-width:620px}
+@media(max-width:399px){.lock{padding:22px 16px 18px}}
+@media(max-height:640px){.lock{margin-top:12px;gap:12px;padding-top:18px}.lock .chip{width:40px;height:40px}}
+#pinErrorIco,#pinSubmitIco,#msgIco{display:contents}

@@ -8,8 +8,8 @@ A task is `done` only when its automated tests pass, its manual checks have been
 
 | # | Task | Mock | Status | Finished | Notes |
 |---|---|---|---|---|---|
-| 01 | [Foundation](tasks/01-foundation/task.md) | [mock](tasks/01-foundation/mock.html) | done | 2026-12-21 | Deployed to prod (version 15). 22 automated tests pass; manual checks done on localhost against the real backend. Not checked: installing on a real phone, which needs `main` pushed. The endpoint is open (only `ping`) until task 02: do task 02 next. |
-| 02 | [Sign-in](tasks/02-sign-in/task.md) | [mock](tasks/02-sign-in/mock.html) | not started | | |
+| 01 | [Foundation](tasks/01-foundation/task.md) | [mock](tasks/01-foundation/mock.html) | done | 2026-12-21 | Deployed to prod (version 15). 22 automated tests pass; manual checks done on localhost against the real backend. Not checked: installing on a real phone, which needs `main` pushed. The open endpoint was closed by task 02 on 2026-12-21. |
+| 02 | [Sign-in](tasks/02-sign-in/task.md) | [mock](tasks/02-sign-in/mock.html) | in progress | | Built and deployed to prod (version 17); 37 automated tests pass. Left: the user signs in with the real PIN and code (manual checks 2–8), and the frontend is pushed so GitHub Pages matches the backend. |
 | 03 | [Lookups](tasks/03-lookups/task.md) | [mock](tasks/03-lookups/mock.html) | not started | | |
 | 04 | [Rates and settings](tasks/04-rates-and-settings/task.md) | [mock](tasks/04-rates-and-settings/mock.html) | not started | | |
 | 05 | [Accounts](tasks/05-accounts/task.md) | [mock](tasks/05-accounts/mock.html) | not started | | |
@@ -33,6 +33,8 @@ Add one line per working session, newest first: date, task, what was done, what 
 
 | Date | Task | What happened |
 |---|---|---|
+| 2026-12-21 | 02 | Lock screen was broken on wide screens (page collapsed into the sidebar's column when the sidebar was hidden); it had only been checked at phone width. Fixed: one-column page when locked, centred card, brand shown in the header, larger PIN and code fields, tighter on short screens; Settings card no longer stretches full width. Looked at 1280, 1024, 882, 440, 393, 344 and 320 wide, both themes. |
+| 2026-12-21 | 02 | Built sign-in: `api/app-auth.gs` (PIN, TOTP, sessions, lock-out, sign-in pause, audit), router checks on every action, lock screen (`_shared/auth.js`, `app/core/auth.js`), Session rows and Lock now in Settings. Deployed. Live endpoint now answers `auth` to `ping` without a session. Lock screen, each message, unlock, reload, Lock now and a refused session were checked on localhost at phone width with stubbed server answers; a real sign-in was not done because the PIN is the user's. Left: manual checks 2–8 by the user; push the frontend (GitHub Pages still serves task 01's page, which the new backend refuses). |
 | 2026-12-21 | 01 | Reused the old expense tracker's prod Apps Script project, deployment and sheet (ids copied into `codebase/ledger/cicd/envs.json`, URL into `app/config.js`). Deployed; the live endpoint answers `ping`, `unknown_action` and `invalid_json` correctly. Settings shows Connected / prod / 0.1; a failed request shows the message and Try again recovers. The old expense tracker's backend is gone from prod. |
 | 2026-12-21 | 01 | Built `codebase/ledger/`: backend (`api/`: router, config, utils and row helpers, `ping`), app shell and Settings Connection card (`app/`, `_shared/`), manifest and icons, deploy and logs scripts, `make ledger-*` targets, 22 automated tests passing. Checked on localhost at 320, 344, 393, 440, 882, 1024 and 1280 wide in both themes: no sideways scroll, no small targets, no console errors; failure message and Try again work; theme and section remembered. Connected state checked with a stubbed answer only. Left: the setup steps in `codebase/ledger/cicd/README.md`, first deploy, `SCRIPT_URL` in `app/config.js`, then manual checks 1–3 and 7 against the real backend. |
 
@@ -42,6 +44,11 @@ Anything that differs from a task brief, and why. Newest first.
 
 | Date | Task | Decision |
 |---|---|---|
+| 2026-12-21 | 02 | The prod project holds the PIN and authenticator secret under their old names, `PIN_SECRET` and `TOTP_SECRET`. The backend reads `MERIDIAN_FULCRUM_PIN` / `MERIDIAN_FULCRUM_SECRET` first and falls back to the old names, so nothing had to be re-entered. `not_setup` names the missing property. Task 15: `infrastructure/.env.prod` has both values empty; the Python jobs will need them. |
+| 2026-12-21 | 02 | Sessions use the standard's hardened option, not PIN-on-every-call: `verify` (a POST, so the PIN is never in an address) returns a random token held in CacheService for 6 hours; every other action needs the token. The PIN is not kept in the browser. Reason: with the PIN as bearer, any action could be used to guess the PIN and skip the authenticator code. Later tasks and the Python jobs sign in with `verify` and send `token`. |
+| 2026-12-21 | 02 | Added a sign-in pause: 5 wrong sign-ins from anywhere within 15 minutes refuse all sign-ins for 15 minutes (`too_many_attempts`, clears itself). Reason: the address used for the 3-failure lock is reported by the browser and can be faked or left out, so that lock alone does not stop guessing. Existing sessions keep working during a pause. |
+| 2026-12-21 | 02 | `failure_count` counts consecutive failures (a good sign-in resets it to 0), as the brief's test says. The old code never reset it, so three typos over any length of time locked the address. Only sign-in attempts are written to `audit_access`; ordinary calls are not, which also saves a sheet write per request. |
+| 2026-12-21 | 02 | `not_setup` is returned when the PIN property is missing, and when `TOTP_ENABLED` is `true` but the secret is missing. `ping` reports `totp_enabled`; Settings shows whether the code is enforced. `sign_out` ends a session on the server (Lock now). The address lookup lives in `core/api.js` so it stays the only file that calls the network. `getOrCreateSheet(name, columns, { sync: false })` makes a log tab without sync columns. |
 | 2026-12-21 | 01 | Ledger runs on the old expense tracker's prod script, deployment and sheet (user: ignore the old app). The old tabs are still in the sheet. `account_types` and `rates` share names with Ledger tables: task 03 must rename or clear them before creating its tabs (ask first). The PIN and authenticator Script Properties `MERIDIAN_FULCRUM_PIN` / `MERIDIAN_FULCRUM_SECRET` already exist for task 02. |
 | 2026-12-21 | 01 | The router calls `bumpDataVersion_()` once after every successful POST (and after one that threw), so a handler cannot forget it. Handlers do not call it themselves. |
 | 2026-12-21 | 01 | `stampUpdate_` always moves `updated_at` forward by at least 1 ms, so two writes in the same millisecond still differ. `checkFresh_` and sync rely on that. |
@@ -56,7 +63,7 @@ Steps marked **Needs you** in a task that are not yet done.
 
 | Task | Needed |
 |---|---|
-| 02 | Nothing new if the existing PIN and authenticator (Script Properties `MERIDIAN_FULCRUM_PIN`, `MERIDIAN_FULCRUM_SECRET`) are kept |
+| 02 | Sign in with the real PIN and code and do manual checks 2–8 |
 | 03 | A yes to rename or clear the old tabs in the sheet (`account_types`, `rates` collide) |
 | 04 | Confirm the rates source; its API key as a Script Property if it needs one |
 | 15 | A `ledger` database on the prod Postgres; a service account with access to the sheet, key path in the environment file |

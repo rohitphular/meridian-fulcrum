@@ -23,7 +23,7 @@ test('ping answers with environment, version, data version and server time', () 
   const runtime = gasRuntime();
   const response = runtime.get({ action: 'ping' });
   assert.equal(response.ok, true);
-  assert.deepEqual(Object.keys(response.data).sort(), ['data_version', 'environment', 'server_time', 'version']);
+  assert.deepEqual(Object.keys(response.data).sort(), ['data_version', 'environment', 'server_time', 'totp_enabled', 'version']);
   assert.equal(response.data.environment, 'prod');
   assert.equal(response.data.version, runtime.ctx.ping_().data.version);
   assert.equal(response.data.data_version, 0);
@@ -40,16 +40,15 @@ test('router returns unknown_action for an unknown, missing or inherited action'
   }
   assert.equal(runtime.post({ action: 'nope' }).error, 'unknown_action');
   assert.equal(runtime.post({ action: 'ping' }).error, 'unknown_action', 'ping is a GET');
-  assert.equal(plain(JSON.parse(runtime.ctx.doGet({}).getContent())).error, 'unknown_action');
 });
 
 test('a POST with a broken or non-object JSON body is refused', () => {
   const runtime = gasRuntime();
-  assert.equal(runtime.post('{not json').error, 'invalid_json');
-  assert.equal(runtime.post('').error, 'invalid_json');
+  assert.equal(runtime.anon.post('{not json').error, 'invalid_json');
+  assert.equal(runtime.anon.post('').error, 'invalid_json');
   assert.equal(JSON.parse(runtime.ctx.doPost({}).getContent()).error, 'invalid_json');
-  assert.equal(runtime.post('[1,2]').error, 'invalid_request');
-  assert.equal(runtime.post('null').error, 'invalid_request');
+  assert.equal(runtime.anon.post('[1,2]').error, 'invalid_request');
+  assert.equal(runtime.anon.post('null').error, 'invalid_request');
   assert.equal(runtime.lock.attempts, 0, 'nothing is locked for a request that cannot run');
 });
 
@@ -210,7 +209,7 @@ test('cachedView_ returns the cached value on the second call and recomputes aft
 });
 
 test('cachedView_ still answers when the cache is unavailable or the value is too large', () => {
-  const broken = gasRuntime({ globals: { CacheService: { getScriptCache: () => { throw new Error('cache down'); } } } });
+  const broken = gasRuntime({ signedIn: false, globals: { CacheService: { getScriptCache: () => { throw new Error('cache down'); } } } });
   assert.deepEqual(plain(broken.ctx.cachedView_('home', () => ({ n: 1 }))), { n: 1 });
   const runtime = gasRuntime();
   let computed = 0;
@@ -218,5 +217,5 @@ test('cachedView_ still answers when the cache is unavailable or the value is to
   runtime.ctx.cachedView_('big', big);
   runtime.ctx.cachedView_('big', big);
   assert.equal(computed, 2, 'a value over the cache limit is computed each time');
-  assert.equal(runtime.cache.puts.length, 0);
+  assert.equal(runtime.cache.puts.filter(put => put.key.startsWith('lg:v')).length, 0);
 });

@@ -51,6 +51,16 @@
       <button type="button" id="themeToggle" class="icb" aria-label="Switch colour theme"></button>
     </header>
     <div class="wrap">
+      <section class="card lock hidden" id="pinOverlay" aria-labelledby="pinTitle">
+        <span class="chip brand" id="pinChip"></span>
+        <div><h2 id="pinTitle">Unlock</h2><p class="sub">Your PIN and the 6-digit code from your authenticator app.</p></div>
+        <div class="msg err hidden" id="pinErrorBox" role="alert"><span id="pinErrorIco"></span><div id="pinError"></div></div>
+        <form id="pinForm" class="lock-form" autocomplete="off" novalidate>
+          <div class="field"><label for="pinInput">PIN</label><input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></div>
+          <div class="field"><label for="totpInput">Authenticator code</label><input id="totpInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></div>
+          <button type="submit" class="primary" id="pinSubmit"><span id="pinSubmitIco"></span>Unlock</button>
+        </form>
+      </section>
       <main id="view"></main>
     </div>
   </div>

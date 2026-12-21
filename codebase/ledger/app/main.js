@@ -2,6 +2,7 @@ import { state } from './core/state.js';
 import { el, store } from './core/utils.js';
 import { icon, hideMsg } from './core/ui.js';
 import { initNav, showSection } from './core/nav.js';
+import { startAuth } from './core/auth.js';
 
 const THEME_COLORS = { light: '#EEF1F5', dark: '#0D1117' };
 
@@ -28,15 +29,21 @@ function init() {
   el('msgClose').innerHTML = icon('x');
   el('msgClose').addEventListener('click', hideMsg);
 
-  initNav();
-  showSection(store.get('section'));
+  el('pinChip').innerHTML = icon('lock');
+  el('pinErrorIco').innerHTML = icon('alert');
+  el('pinSubmitIco').innerHTML = icon('unlock');
 
-  // Sections dispatch lg:reload after a successful change; the screen is then
+  initNav();
+
+  // Dispatched after sign-in and after every successful change: the screen is
   // drawn again from fresh server data.
   document.addEventListener('lg:reload', () => {
     state.connection = { status: 'idle', data: null, message: '' };
-    showSection(state.section);
+    showSection(state.section ?? store.get('section'));
   });
+
+  // Nothing is drawn or requested until there is a session.
+  if (startAuth()) showSection(store.get('section'));
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

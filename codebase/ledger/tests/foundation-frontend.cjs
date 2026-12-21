@@ -71,10 +71,11 @@ test('api never throws: not configured, offline, bad answers and timeouts all re
     assert.equal(calls, 0);
 
     globalThis.CONFIG = { SCRIPT_URL: 'https://script.example/exec' };
+    LedgerAPI.setSession({ token: 'tok', expires_at: new Date(Date.now() + 60000).toISOString(), meta: { ip: '203.0.113.7', ua: 'test' } });
     let seen = null;
     globalThis.fetch = async (url, options) => { seen = { url, options }; return { ok: true, json: async () => ({ ok: true, data: { environment: 'prod' } }) }; };
     assert.deepEqual(await LedgerAPI.ping(), { ok: true, data: { environment: 'prod' } });
-    assert.equal(seen.url, 'https://script.example/exec?action=ping');
+    assert.equal(seen.url, 'https://script.example/exec?action=ping&token=tok&ip=203.0.113.7&ua=test');
     assert.equal(seen.options.method, 'GET');
 
     const cases = [
@@ -100,6 +101,7 @@ test('api never throws: not configured, offline, bad answers and timeouts all re
     assert.equal(calls, 0);
   } finally {
     globalThis.fetch = realFetch;
+    (await load('app/core/api.js')).LedgerAPI.setSession(null);
     if (nav) Object.defineProperty(globalThis, 'navigator', nav);
     delete globalThis.CONFIG;
   }
@@ -130,4 +132,38 @@ test('the manifest is installable and its icons exist at the stated sizes', () =
   assert.equal(size('icons/apple-touch-icon.png'), '180x180');
   const html = fs.readFileSync(path.join(ROOT, 'app/index.html'), 'utf8');
   for (const needle of ['rel="manifest"', 'rel="apple-touch-icon"', 'viewport-fit=cover', 'name="theme-color"']) assert.ok(html.includes(needle), needle);
+});
+
+test('a stored session is used until it expires; a damaged or expired one is cleared', async () => {
+  const { createAuthModule } = await load('_shared/auth.js');
+  const map = new Map();
+  const storage = { getItem: k => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, v), removeItem: k => map.delete(k) };
+  let clock = 1000;
+  const sessions = [];
+  const auth = createAuthModule({ sessionKey: 'lg_session', storage, now: () => clock, onSession: s => sessions.push(s), verifyFn: null, signOutFn: null, metaFn: null, reloadEvent: 'lg:reload' });
+  assert.equal(auth.readSession(), null);
+  const good = { token: 'tok', expires_at: new Date(5000).toISOString(), meta: { ip: 'unknown' } };
+  map.set('lg_session', JSON.stringify(good));
+  assert.deepEqual(auth.readSession(), good);
+  clock = 5000;
+  assert.equal(auth.readSession(), null, 'expired');
+  assert.equal(map.has('lg_session'), false);
+  for (const bad of ['{not json', 'null', '{}', JSON.stringify({ token: '', expires_at: good.expires_at }), JSON.stringify({ token: 'tok', expires_at: 'soon' })]) {
+    clock = 1000;
+    map.set('lg_session', bad);
+    assert.equal(auth.readSession(), null, bad);
+    assert.equal(map.has('lg_session'), false, bad);
+  }
+  assert.equal(sessions.every(s => s === null), true);
+});
+
+test('the PIN is never stored, logged or put in an address', () => {
+  const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+  const auth = read('_shared/auth.js');
+  assert.match(auth, /const session = \{ token: res\.data\.token, expires_at: res\.data\.expires_at, meta \};/);
+  assert.equal(/localStorage/.test(auth + read('app/core/auth.js')), false);
+  assert.equal(/console\./.test(auth + read('app/core/auth.js') + read('app/core/api.js')), false);
+  assert.match(read('app/core/api.js'), /verify:\s+fields => _send\(/, 'sign-in is a POST body, not a query string');
+  assert.match(read('app/index.html'), /id="pinInput" type="password" inputmode="numeric" autocomplete="off"/);
+  assert.match(read('app/index.html'), /id="totpInput" type="text" inputmode="numeric"/);
 });

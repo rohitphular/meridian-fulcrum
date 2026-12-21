@@ -4,6 +4,13 @@
 
 const GET_TIMEOUT_MS  = 30000;
 const POST_TIMEOUT_MS = 120000;
+const GEO_TIMEOUT_MS  = 3000;
+
+// Set by core/auth.js: { token, expires_at, meta } or null. Held in memory
+// here; the copy that survives a reload is in sessionStorage (core/auth.js).
+let _session = null;
+let _authErrorHandler = null;
+const AUTH_ERRORS = ['auth', 'locked'];
 
 const MESSAGES = {
   not_configured:   'The app has not been pointed at its backend yet. Set SCRIPT_URL in app/config.js.',
@@ -42,21 +49,70 @@ async function _request(url, options) {
   }
 }
 
+// Every call except sign-in carries the session token and the audit details.
+// A call that comes back `auth` or `locked` reopens the sign-in gate.
+function _signed(fields) {
+  return { ...fields, token: _session.token, ...(_session.meta ?? {}) };
+}
+
+async function _guard(send) {
+  if (_session === null || Date.now() >= Date.parse(_session.expires_at)) {
+    const expired = { ok: false, error: 'auth', message: 'Your session ended. Unlock again.' };
+    if (_authErrorHandler !== null) _authErrorHandler(expired);
+    return expired;
+  }
+  const response = await send();
+  if (response.ok === false && AUTH_ERRORS.includes(response.error) && _authErrorHandler !== null) _authErrorHandler(response);
+  return response;
+}
+
 function _get(params) {
   const url = _scriptUrl();
   if (url === null) return Promise.resolve(_fail('not_configured'));
-  return _request(`${url}?${new URLSearchParams(params).toString()}`, { method: 'GET' });
+  return _guard(() => _request(`${url}?${new URLSearchParams(_signed(params)).toString()}`, { method: 'GET' }));
 }
 
 // Content-Type text/plain avoids a CORS preflight, which Apps Script cannot
 // answer. A POST that times out may still have been saved: reload before retrying.
-function _post(body) {
+function _send(body) {
   const url = _scriptUrl();
   if (url === null) return Promise.resolve(_fail('not_configured'));
   return _request(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
 }
 
+function _post(body) {
+  return _guard(() => _send(_signed(body)));
+}
+
+// This device's public address and rough location, for the server's audit log
+// and its lock-out. Optional: sign-in works without it.
+async function _clientMeta() {
+  const ua = globalThis.navigator?.userAgent ?? '';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GEO_TIMEOUT_MS);
+  try {
+    const response = await fetch('https://ipapi.co/json/', { signal: controller.signal });
+    if (!response.ok) throw new Error('unavailable');
+    const d = await response.json();
+    return { ip: d.ip ?? 'unknown', city: d.city ?? '', country: d.country_name ?? '', ua };
+  } catch (_) {
+    return { ip: 'unknown', city: '', country: '', ua };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const LedgerAPI = {
+  setSession:  session => { _session = session; },
+  onAuthError: fn => { _authErrorHandler = typeof fn === 'function' ? fn : null; },
+
+  clientMeta:  _clientMeta,
+
+  // Sign-in. The PIN and code go in the request body, never in the address.
+  verify:  fields => _send({ action: 'verify', ...fields }),
+  // Ends a session on the server. Sent with that session's own token.
+  signOut: session => _send({ action: 'sign_out', token: session.token, ...(session.meta ?? {}) }),
+
   ping: () => _get({ action: 'ping' }),
 };
 
