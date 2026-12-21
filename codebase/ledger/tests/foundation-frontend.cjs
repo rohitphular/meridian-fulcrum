@@ -49,7 +49,7 @@ test('icon falls back to a dot for an unknown or inherited name', async () => {
 test('shared pieces escape their text', async () => {
   const c = await load('_shared/components.js');
   const evil = '<b onclick=x>"&';
-  for (const html of [c.pageHead('home', evil, evil), c.card(evil, ''), c.message('err', evil), c.emptyState('list', evil),
+  for (const html of [c.pageHead(evil, evil), c.card(evil, ''), c.message('err', evil), c.emptyState('list', evil),
     c.button(evil, { id: evil, data: { open: evil } }), c.listRow({ title: evil, meta: evil, open: evil }), c.facts([[evil, '']])]) {
     assert.equal(html.includes('<b onclick'), false, html);
     assert.equal(/="[^"]*"&/.test(html.replace(/&quot;|&amp;|&lt;|&gt;|&#39;/g, '')), false, html);

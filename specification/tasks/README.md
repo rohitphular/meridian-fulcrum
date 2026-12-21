@@ -81,7 +81,7 @@ Rules that are never broken:
 
 ## Design
 
-The mock in each task is the reference for layout, spacing and behaviour. The colours, fonts and type sizes are the Fulcrum tokens in `UX-DESIGN-FULCRUM.md` and do not change. What is specific to this app is below. Where it differs from the Fulcrum multi-tab shell (tabs along the top), this section wins for this module; put the difference in the module's own CSS, not in the shared tokens.
+The mock in each task is the reference for layout, spacing and behaviour. The colours and the two font families are the Fulcrum tokens in `UX-DESIGN-FULCRUM.md` and do not change. The type scale and what each colour is used for are Ledger's own, set out under *Type, colour and words* below. What is specific to this app is below. Where it differs from the Fulcrum multi-tab shell (tabs along the top), this section wins for this module; put the difference in the module's own CSS, not in the shared tokens.
 
 ### One layout, three widths
 
@@ -92,8 +92,8 @@ The mock in each task is the reference for layout, spacing and behaviour. The co
 | 1100px and up | A sidebar with icons and names | Tablet, laptop |
 
 - The order of sections is one array: Home, Transactions, Add, Accounts, Budget, Debts, Recurring, Payees, Categories, Settings. The bar shows the first four that exist plus More; with five or fewer sections it shows them all.
-- The header is sticky: the app mark, the month (previous, picker, next) and the theme toggle. Under 480px the month is shortened (*Oct 2026*).
-- Content sits in one column up to 1080px wide. Two-column forms fall to one column under 860px.
+- The header is sticky: the app mark, the month (previous, picker, next) and the theme toggle. Under 480px the month is shortened (*Oct 2026*). The month shows only on screens that are about a month: Home, Transactions, Budget, Recurring and Debts.
+- Content sits in one column up to 960px wide, and a form in a card up to 640px, so a name and its amount are never a screen apart. Two-column forms fall to one column under 860px.
 - The page itself never scrolls sideways at any width from 320px up. A table that is wider than its card scrolls inside the card.
 
 ### Icons
@@ -102,14 +102,33 @@ The mock in each task is the reference for layout, spacing and behaviour. The co
 - No icon font, no image files, no emoji, no icon library from a CDN.
 - **Which icon a category or an account subtype uses is data**: the `icon` column in the lookups ([task 03](03-lookups/task.md)). Sections, kinds (income, spending, transfer, adjustment) and account types have fixed icons in the app.
 - An icon never stands alone as the only label of an action, except the theme toggle and the month arrows, which carry an `aria-label`. Every other button has its icon and its words.
-- Kind colours: income teal, spending ember, transfer slate, adjustment amber. Colour is always backed by the icon, a sign or a word.
+- Kind colours: income teal, transfer slate, adjustment amber; spending is neutral. Colour is always backed by the icon, a sign or a word.
+- Icon tiles are neutral grey. Only income and adjustment tiles are tinted.
+
+### Type, colour and words
+
+These came out of a design review on 2026-12-21, after tasks 01 and 02. Every mock follows them; so must every screen.
+
+- **Ember is for doing, not for money.** It marks the primary button, the Add button and the current section. It is never the colour of an amount, a category or a warning.
+- **Money is ink.** Spending, balances and what is owed are plain text with a minus sign where one applies. Income is teal with a plus. A screen full of red numbers says nothing.
+- **Red (`--neg`) means act on this**: the month is short, a budget is over, a bank account is below zero, a card is over its limit, an input is wrong, a delete. Nothing else is red.
+- **One typeface for reading.** Space Grotesk for everything, with tabular figures for money. IBM Plex Mono is only for codes: the PIN and authenticator fields, and keys shown to the builder.
+- **Sizes**: body 15px; page title 26px (24px on a phone); the one headline figure on a screen 40px (34px); figures in stat tiles 22px; row title 15px semibold; the muted line and labels 12.5 to 13px. Nothing under 11px, and no uppercase mono labels.
+- **A page starts with its title**, with no icon beside it, and at most one short line under it that the user needs. No explanation of how the app works, and no builder vocabulary (scope, key, stored as). The mock's builder notes sit in a collapsed block marked *not shown in the app*.
+- **A row is two lines**: a title, and one muted line that is cut with an ellipsis. Tapping the row shows the whole line and its actions. No time of day under an amount.
+- **Stat tiles** hold a label, a figure and at most one short note. No icon.
+- **Badges** are small rounded pills, sentence case, no border.
+- **Budget is a list**, not a table: name, *spent of target*, the bar underneath, then *left* or *over*. It reads the same on a phone.
+- **A debt card** shows the name, what is owed, the interest rate as a badge, then one line (*£201 a month · 7 payments left · ends Jun 2027*) and one muted line (*Still to pay…*).
+- **A due recurring item** shows **Confirm** directly under its text, not on a separate right-aligned line.
+- **The add form starts with the amount**, large, straight after the kind.
 
 ### Lists, not tables, for the everyday screens
 
 - Transactions, Accounts, Recurring and Debts are lists of rows: an icon, a name with one muted line under it, and the amount on the right. They read the same on a phone and a laptop.
 - **Tap a row to show its actions** (Edit, Delete, Add valuation) on a line beneath it. Rows are not crowded with buttons. A recurring item that is due shows **Confirm** without a tap. Rows are reachable by keyboard and open with Enter.
 - Deleting asks in that same line (*Delete this transaction? Yes, delete · Keep*).
-- Tables remain for reference screens with many columns: Categories, Payees, Budget, and the rates in Settings.
+- Tables remain for reference screens with many columns: Categories, Payees, and the rates in Settings.
 - Every empty list has an icon and a sentence.
 
 ### Touch and phones

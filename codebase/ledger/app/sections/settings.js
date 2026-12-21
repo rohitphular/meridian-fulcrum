@@ -8,7 +8,7 @@ let _mount = null;
 
 export function renderSettings(mount) {
   _mount = mount;
-  mount.innerHTML = pageHead('sliders', 'Settings', 'How this app is connected.') + `<div class="narrow">${_connectionCard()}</div>`;
+  mount.innerHTML = pageHead('Settings') + `<div class="narrow">${_connectionCard()}</div>`;
   _attachEvents();
   if (state.connection.status === 'idle') _checkConnection();
 }

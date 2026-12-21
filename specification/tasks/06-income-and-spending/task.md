@@ -7,13 +7,14 @@
 **Mock:** [mock.html](mock.html), **Add transaction** tab, then **Transactions**.
 
 - Step 1 **Kind**: Income or Spending (the other two kinds arrive in task 07).
-- Step 2 **What was it**: subcategories of that kind, grouped by category.
+- **Category**: a button showing the chosen subcategory with its icon and category. Tapping it opens a search box and a list underneath, in place (no dropdown of 66 items). With nothing typed the list is the subcategories of the chosen kind; typing searches every kind built so far, and picking a result from another kind switches the kind with it. It uses `searchCategories` from task 03.
+- Whatever has been typed (amount, date, payee, description) survives a change of kind or category.
 - Step 3 the account: **Paid from** for spending, **Paid into** for income. Only eligible accounts are offered.
 - Amount (labelled with the account's currency), when, description.
 - The panel on the right shows the rule for the chosen subcategory and exactly what will be stored. It is a teaching aid in the mock; in the real app keep the rule line, drop the JSON preview.
 - After saving, a message states the new balance of the account.
 - **Transactions** lists the month, newest first, with income and spending totals. A month picker appears in the header.
-- On Categories, **Try** opens the form for that subcategory.
+- On Categories, **+ Transaction** under a row is enabled for income and spending subcategories and opens the form on that subcategory.
 
 ## What exists after this task
 
@@ -194,7 +195,7 @@ Sums across currencies are converted with [exchange_rates](../04-rates-and-setti
 One form for everything. Three steps, each narrowing the next:
 
 1. **Kind**: Spending (default), Income, Transfer, Adjustment.
-2. **Subcategory**: the active subcategories of that kind, grouped by category. Recently used first.
+2. **Category**: the active subcategories of that kind, grouped by category, recently used first, chosen through the searchable picker described at the top.
 3. **Accounts and amount**: only the fields the subcategory needs, only eligible accounts in each list.
 
 | Subcategory has | The form shows |
@@ -244,12 +245,13 @@ Validation, one test per rule and per error code above. At least:
 
 1. Record a grocery spend from the bank, then one from a credit card. Each message states the new balance; Accounts agrees.
 2. Record salary. Bank balance rises.
-3. For three different subcategories, compare the accounts offered with the mock's rule panel for that subcategory.
+3. For three different subcategories, compare the accounts offered with the mock's rule panel for that subcategory (open **Builder notes** under the form).
 4. Try to save with no amount: a clear message, nothing saved.
 5. Transactions shows the entries newest first; the totals are right.
 6. Record something dated last month: the month picker gains that month and the row appears there.
 7. Time it: from opening the app (already unlocked) to a saved grocery spend should take under 15 seconds on the phone.
-8. Categories: **Try** opens the form on that subcategory.
+8. Categories: tap a row, then **+ Transaction** opens the form on that subcategory.
+9. Type an amount, open the category picker, search *sal* and pick a result: the kind switches to Income, the fields follow, and the amount is still there.
 
 ## Done when
 

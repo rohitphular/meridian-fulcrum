@@ -4,7 +4,7 @@
 
 **Depends on:** 02.
 
-**Mock:** [mock.html](mock.html), **Categories** tab. A table of all 66 subcategories (kind, category, subcategory, From scope, To scope, necessity) and below it the scopes with their account subtypes. Read-only.
+**Mock:** [mock.html](mock.html), **Categories** tab. A search box, a kind filter, and a list of all 66 subcategories grouped by category; tapping a row shows its actions. Below it, folded shut, the account groups (scopes) with their account subtypes. Read-only.
 
 ## What exists after this task
 
@@ -32,7 +32,7 @@ One `<domain>-schema.gs` / `-core.gs` / `-validation.gs` set per lookup, or one 
 |---|---|---|
 | `seed_lookups` | POST | `{ added: { account_types: n, ... } }` |
 | `get_options` | GET | Active rows of all five lookups, sorted by `sort_order`, plus each scope resolved to its list of subtypes |
-| `view_categories` | GET | The Categories screen payload: subcategory rows in order, and the scope table |
+| `view_categories` | GET | The Categories screen payload: subcategory rows in order, grouped by category, and the scope table. |
 
 Integrity checks, run by `seed_lookups` after inserting and exposed as `check_lookups`:
 
@@ -51,9 +51,11 @@ Lookups are edited directly in the sheet in this build; there is no screen to ad
 ### Frontend
 
 - `sections/categories.js` renders `view_categories`. No computation in the browser.
-- Kind is a coloured badge, necessity a badge, scopes shown as code. Match the mock.
-- **Icons are data.** `get_options` returns each subtype's and each category's `icon` name; the app draws it with `icon(name)` and falls back to a dot for a name it does not know. No screen maps a category or subtype to an icon itself. The four kinds and the three account types have fixed icons in the app (see the design section of the [README](../README.md#design)).
-- The eligible-account counts and the **Try** links in later mocks arrive with tasks 05 and 06; leave them out now.
+- **A list, not a table.** Rows are grouped under a category heading (name, kind badge, how many). Every row is the same height: the category's icon, the subcategory name, one muted line (*From: …*, *Into: …* or *… → …* using the scope's display name, then the necessity), and a **···** button. A retired subcategory carries a *retired* badge. Scope keys are never shown.
+- **Search filters the rows already on the screen.** `view_categories` returns all rows once; typing narrows them at once, with no request and no loader, and the kind chips (All, Income, Spending, Transfer, Adjustment, read from the payload) narrow them further. The match is text contained, case ignored, in the subcategory, category or kind name, the description or the necessity. Put it in one function in its own file, `core/category-search.js`: `searchCategories(rows, text)`. The add form uses the same function in task 06, and a later version adds a meaning-based (RAG) search behind it as a server action, without changing either screen. This is the one agreed exception to "no filtering in the browser": the list is fixed, small and already loaded. The heading line reads *12 of 66 subcategories* while narrowed; no match shows an empty state that repeats the search text.
+- **Row actions.** Tapping a row (or Enter on it) opens a line under it, like every other list; the **···** at the end of the row is only the hint that it opens. The line holds up to four buttons: **+ Transaction** (open the add form on this subcategory), **Transactions** with a search icon (open Transactions filtered to this subcategory), **Budget target** (spending rows only: open Budget with this subcategory chosen and the amount focused) and **Recurring** (not on adjustment rows: open the new recurring form on this subcategory). Build all of them now, disabled, with the note the mock shows. Tasks 06 and 07 enable the first, 08 the second, 14 the third, 12 the fourth. One row is open at a time. An open row shows its muted line in full.
+- **Account groups** sit under the list in a block that is folded shut, with display names only.
+- The *used* count on a row and the *Your accounts* column of the account groups arrive with tasks 06 and 05; leave them out now.
 
 ## Specification
 
@@ -531,7 +533,9 @@ How a transaction is split between beneficiaries is in [task 06](../06-income-an
 **Manual**
 
 1. Run `seed_lookups`. Open the five tabs: headers match the column lists; row counts as above.
-2. Categories tab matches the mock row for row (kind, category, subcategory, scopes, necessity).
+2. Categories matches the mock row for row (category group, subcategory, accounts line, necessity), and every row is the same height on a phone and a laptop.
+2a. Search *food*, then *zzzz*, then clear it; choose **Spending**. The list, the count line and the empty state match the mock, with no request sent while typing.
+2b. Tapping a row shows its actions, disabled; opening another row closes the first. A spending row has four, an income or transfer row three, an adjustment row two.
 3. In the sheet set one subcategory's `is_active` to `false`. Reload: it is gone from `get_options` but still listed on Categories, marked retired.
 4. Phone width: the table scrolls inside its card; the page does not.
 

@@ -14,7 +14,7 @@
 
 ## What exists after this task
 
-- All four kinds can be recorded.
+- All four kinds can be recorded. On Categories, **+ Transaction** is now enabled on every row.
 - A transfer is **one row** with two accounts and two amounts. There is never a pair of rows.
 
 ## Build

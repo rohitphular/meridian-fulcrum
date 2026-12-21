@@ -6,8 +6,10 @@ import { icon } from './icons.js';
 
 export const chip = (iconName, tone = '') => `<span class="chip ${esc(tone)}">${icon(iconName)}</span>`;
 
-export function pageHead(iconName, title, sub = '') {
-  return `<div class="ph">${chip(iconName, 'brand')}<div><h2>${esc(title)}</h2>${sub === '' ? '' : `<p class="sub">${esc(sub)}</p>`}</div></div>`;
+// The page title, with at most one short line under it. No icon: the
+// navigation already shows which section this is.
+export function pageHead(title, sub = '') {
+  return `<div class="ph"><h2>${esc(title)}</h2>${sub === '' ? '' : `<p class="sub">${esc(sub)}</p>`}</div>`;
 }
 
 export function card(title, html) {

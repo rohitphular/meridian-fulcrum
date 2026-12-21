@@ -7,6 +7,7 @@
 **Mock:** [mock.html](mock.html), **Transactions** tab.
 
 - A kind filter and a search box above the list.
+- On Categories, **Transactions** under a row is enabled: it opens this list filtered to that subcategory, by `subcategory_key` (an exact filter sent to the server, not search text), with a removable chip above the list naming it. The mock shows it as search text; build the exact filter.
 - Transactions are grouped by day, newest first, each day headed by its date and what was spent. Each row has the category's icon in its kind's colour, the payee or description, a muted line (subcategory, account, who for), and the signed amount with the time.
 - Tap a row to show **Edit** and **Delete** beneath it.
 - **Edit** opens the same form as Add, titled *Edit transaction*, prefilled, with **Save changes** and **Cancel**. Saving returns to the list.

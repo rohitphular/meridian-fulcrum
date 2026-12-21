@@ -11,6 +11,7 @@
 - A list of what should fall in the chosen month, by date. Each row has the day, the name, a muted line (subcategory, account, end date), a status (*done*, *due*, *upcoming*), and the expected amount with the actual under it once done. A due row shows **Confirm** without a tap.
 - **Confirm** opens Add transaction prefilled with the subcategory, accounts, amount, payee and date. Nothing is posted automatically.
 - Tap a row to show **Edit**; **Stop from today** is inside the edit form.
+- On Categories, **Recurring** under a row is enabled: it opens the new recurring form on that subcategory.
 
 ## What exists after this task
 

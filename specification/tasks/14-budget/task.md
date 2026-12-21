@@ -7,8 +7,9 @@
 **Mock:** [mock.html](mock.html), **Budget** tab.
 
 - A row to set a target: choose a subcategory, type an amount, **Set target**. It applies from the chosen month. An empty amount removes the target.
-- A table of categories with their subcategories indented: target, spent, left, and a bar. The line across each bar is how much of the month has gone; a bar turns red when over target.
+- A list of categories with their subcategories indented. Each line shows the name and *spent of target*; with a target it also shows a bar and *left* or *over* underneath. The line across each bar is how much of the month has gone; a bar turns red when over target.
 - Discretionary subcategories carry a badge.
+- On Categories, **Budget target** under a spending row is enabled: it opens Budget with that subcategory chosen and the amount focused.
 - A **By beneficiary** card: this month's spending per beneficiary, with relationship, and the essential and discretionary totals.
 
 ## What exists after this task
@@ -60,7 +61,7 @@ A target of 0 is valid and meaningful (a subcategory you intend to spend nothing
 - `sections/budget.js`. The subcategory list in the target row is the spending subcategories from `get_options`, grouped by category.
 - Bars and the pace line are drawn from percentages the server sends.
 - After `set_budget`: a message saying what was set and from which month, and `lg:reload`.
-- No targets at all: the table still shows this month's spending by subcategory, with a sentence inviting the first target.
+- No targets at all: the list still shows this month's spending by subcategory, with a sentence inviting the first target.
 
 ## Specification
 
@@ -167,13 +168,13 @@ Spending against target for the month.
 
 **Manual**
 
-1. Set targets for groceries, takeaway (0) and eating out. The table matches the mock's shape.
+1. Set targets for groceries, takeaway (0) and eating out. The list matches the mock's shape.
 2. Record a takeaway: its bar turns red and Left goes negative.
 3. Change a target for next month; this month's target is unchanged.
 4. Remove a target: the row disappears if it has no spending.
 5. By beneficiary matches a hand calculation for two or three transactions.
 6. Mid-month, the pace line sits at roughly the right fraction.
-7. Phone: the set-target row wraps; the table scrolls in its card.
+7. Phone: the set-target row wraps; the list fits the width with no sideways scroll.
 
 ## Done when
 
