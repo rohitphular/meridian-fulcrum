@@ -2,6 +2,7 @@ import { state } from '../core/state.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { isOlder, heldText } from '../core/months.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
 // Answers that mean the row on screen is out of date: the list is loaded again.
@@ -46,14 +47,16 @@ function _page() {
 // is never interrupted.
 function _paint() {
   const d = state.transactions.data;
+  const held = heldText(d);
   el('txRoot').querySelector('.ph .sub').textContent = d.summary;
+  if (held !== '') el('txRoot').querySelector('.ph .sub').insertAdjacentHTML('beforeend', ` <b class="held-note">${esc(held)}</b>`);
   el('txList').innerHTML =
     _filterChips(d)
     + (d.note === '' ? '' : message('warn', d.note))
     + '<div class="card">'
     + (d.count > 0 ? d.days.map(_day).join('')
       : d.filtered ? emptyState('search', d.empty_text)
-      : emptyState('list', d.empty_text) + `<div class="ctl tx-first">${button('Add transaction', { id: 'txAdd', iconName: 'plus', variant: 'primary' })}</div>`)
+      : emptyState('list', d.empty_text) + (held === '' ? `<div class="ctl tx-first">${button('Add transaction', { id: 'txAdd', iconName: 'plus', variant: 'primary' })}</div>` : ''))
     + '</div>'
     + (d.truncated ? `<p class="hint tx-more">${esc(d.truncated_text)}</p>` : '');
 }
@@ -82,6 +85,9 @@ function _row(row) {
 
 // Delete asks in the same line before anything is sent.
 function _actions(row) {
+  // Frozen history: the whole line can be read, and nothing can be changed.
+  const held = heldText(state.transactions.data);
+  if (held !== '') return `<span class="tx-ask">${esc(held)}</span>`;
   const data = { id: row.id };
   if (state.transactions.deleting === row.id) {
     return '<span class="tx-ask">Delete this transaction?</span>'
@@ -185,7 +191,8 @@ async function _ask() {
   const ticket = ++_ticket;
   clearTimeout(_typing);
   const t = state.transactions;
-  const response = await LedgerAPI.viewTransactions(state.month ?? '', listFilter(t));
+  // A month the sheet no longer holds is read from Postgres by the local job.
+  const response = isOlder() ? await LedgerAPI.localTransactions(state.month, listFilter(t)) : await LedgerAPI.viewTransactions(state.month ?? '', listFilter(t));
   // The month or the filter was changed while this was on its way: the newer request draws the screen.
   if (ticket !== _ticket) return false;
   const data = response.ok === true ? response.data : null;

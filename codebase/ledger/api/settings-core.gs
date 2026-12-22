@@ -76,16 +76,26 @@ function updateSetting_(body) {
 // The words and the sheet's own figure for Settings → Sync. The app knows only
 // where it was opened from (Phone or Local) and picks that mode's words; the
 // Postgres figures and the steps come from the local job, in Local only.
-function syncCard_() {
+// `today` is today in the home timezone: it decides whether the next sync will
+// move the cut-off.
+function syncCard_(today) {
   const count = liveRows_(readTransactions_()).length;
+  const info = windowInfo_(today);
   return {
     title: 'Sync',
     mode_label: 'Running as',
     modes: {
-      phone: { label: 'Phone', icon: 'phone', text: 'Opened from GitHub Pages. Reads and writes the sheet only.', note: 'Sync runs from your machine: open the app there and press Sync now.' },
-      local: { label: 'Local', icon: 'db', text: 'Opened on your machine. Entries still go to the sheet; Sync now copies them to Postgres and checks the copy.', note: '' },
+      phone: { label: 'Phone', icon: 'phone', text: 'Opened from GitHub Pages. Reads and writes the sheet only: the current month and the three before it.', note: 'Sync runs from your machine: open the app there and press Sync now.' },
+      local: { label: 'Local', icon: 'db', text: 'Opened on your machine. Entries still go to the sheet; any month can be read from Postgres; Sync now copies the sheet there and keeps the sheet to its window.', note: '' },
     },
-    rows: [{ label: 'Transactions in the sheet', text: formatNumber_(count, 0) }],
+    rows: [
+      { label: 'Sheet holds from', text: info.cutoff === '' ? 'The start: nothing has left it yet' : info.cutoff_text },
+      { label: 'Transactions in the sheet', text: formatNumber_(count, 0) },
+      { label: 'Frozen', text: info.cutoff === '' ? 'Nothing yet' : 'Anything before ' + info.cutoff_text + ' cannot be added, edited or deleted' },
+    ],
+    // What the next sync will do to the window; '' when it will not move.
+    due_text: info.due_text,
+    window: info,
     button: 'Sync now',
     running_text: 'Syncing\u2026',
     checking_text: 'Looking for the local job\u2026',
@@ -159,7 +169,7 @@ function viewSettings_() {
         }),
       },
       daily_fetch: PropertiesService.getScriptProperties().getProperty(RATES_TRIGGER_PROPERTY) === 'true',
-      sync: syncCard_(),
+      sync: syncCard_(today),
     },
   };
 }

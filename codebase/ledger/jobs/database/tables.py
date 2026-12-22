@@ -13,7 +13,8 @@ sheet cell is read and what it is in PostgreSQL:
     wall     timestamp without time zone  a local date-time that travels with its own timezone column
     boolean  boolean
 
-Every table also carries the four sync columns. The migration spells the same columns out as SQL; a test
+Every table also carries the four sync columns. A row that has left the sheet (pruned, or a checkpoint
+that was replaced) stays in PostgreSQL: nothing is ever deleted here. The migration spells the same columns out as SQL; a test
 compares the two, and another compares this file with the headers the Apps Script backend writes.
 """
 
@@ -78,6 +79,8 @@ TABLES: dict[str, dict[str, str]] = {
         "linked_account_id": "uuid",
     },
     "account_valuations": {"account_id": "uuid", "valued_on": "date", "value": "money", "note": "text"},
+    # The sheet holds one row per account, replaced at each new cut-off; here every row ever written is kept.
+    "account_checkpoints": {"account_id": "uuid", "checkpoint_on": "date", "balance": "money"},
     "payees": {
         "name": "text",
         "payee_type_key": "text",
@@ -130,6 +133,10 @@ TRANSACTIONS = "transactions"
 SPLITS = "transaction_beneficiaries"
 PAYEES = "payees"
 ACCOUNTS = "accounts"
+RATES = "exchange_rates"
+CHECKPOINTS = "account_checkpoints"
+# The tabs the sheet keeps only a window of: Prune removes their rows before the cut-off.
+PRUNED = (SPLITS, TRANSACTIONS, RATES)
 # The tables whose rows name a payee: a merged payee is repointed in each.
 PAYEE_REFERENCES = ("transactions", "recurring_transactions")
 

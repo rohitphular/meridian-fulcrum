@@ -59,6 +59,18 @@ class Sheet {
   getName() { return this.name; }
   setName(name) { this.name = name; }
   getLastRow() { return this.rows.length; }
+  // The grid is as long as its data plus `spare` blank rows (none by default:
+  // the hardest case for deleteRows).
+  getMaxRows() { return this.rows.length + (this.spare ?? 0); }
+  insertRowsAfter(after, count) { if (after !== this.getMaxRows()) throw new Error('fake sheet: rows can only be added at the end'); this.spare = (this.spare ?? 0) + count; }
+  // As Sheets does: the rows go and those below move up; it refuses to delete
+  // every row under the frozen header.
+  deleteRows(start, count) {
+    if (start < 2 || start + count - 1 > this.rows.length) throw new Error('fake sheet: rows out of range');
+    if (count >= this.getMaxRows() - 1) throw new Error('Sorry, it is not possible to delete all non-frozen rows.');
+    this.writes++; this.deletes = (this.deletes ?? 0) + 1;
+    this.rows.splice(start - 1, count);
+  }
   getLastColumn() { return Math.max(0, ...this.rows.map(row => row.length)); }
   getDataRange() { return { getValues: () => { this.reads++; return this.rows.map(row => row.slice()); } }; }
   setFrozenRows() {}

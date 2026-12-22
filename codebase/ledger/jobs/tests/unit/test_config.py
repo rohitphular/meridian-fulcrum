@@ -11,6 +11,7 @@ _VALUES = {
     "LEDGER_SPREADSHEET_ID": "sheet-id",
     "LEDGER_SERVICE_ACCOUNT_FILE": "/nowhere/key.json",
     "LEDGER_SCRIPT_URL": "https://script.invalid/exec",
+    "LEDGER_JOB_SECRET": "not-a-real-secret-0123456789",
     "MERIDIAN_LOG_ROOT": "/tmp/logs",
 }
 
@@ -52,6 +53,12 @@ def test_an_empty_variable_counts_as_missing_and_no_value_is_echoed(environment)
     with pytest.raises(EnvironmentError) as raised:
         config.load()
     assert str(raised.value) == "invalid_environment_variable:LEDGER_SCRIPT_URL"
+    # A job secret too short for the sheet's server to accept is refused here, by name, never echoed.
+    environment.setenv("LEDGER_SCRIPT_URL", "https://script.invalid/exec")
+    environment.setenv("LEDGER_JOB_SECRET", "too-short")
+    with pytest.raises(EnvironmentError) as raised:
+        config.load()
+    assert str(raised.value) == "invalid_environment_variable:LEDGER_JOB_SECRET"
 
 
 def test_a_sync_from_the_terminal_needs_the_pin_and_the_authenticator_secret(environment):

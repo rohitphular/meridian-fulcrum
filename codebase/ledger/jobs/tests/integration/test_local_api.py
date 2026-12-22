@@ -13,8 +13,14 @@ import pytest
 
 from api.server import make_server
 from api.service import SyncService
+from tests.support import BEFORE_ANY_CUTOFF, FakeBackend, no_rates
 
 ORIGIN = "http://localhost:8001"
+
+
+def _service(connect, sheet, balances) -> SyncService:
+    """The service over the fixture: `balances(token)` is all the sheet's server is asked for."""
+    return SyncService(connect, sheet, lambda token: FakeBackend(lambda: balances(token)), no_rates, lambda: BEFORE_ANY_CUTOFF)
 
 
 class _Api:
@@ -58,7 +64,7 @@ def api_for() -> Iterator[Any]:
 
 
 def test_it_listens_on_this_machine_only(connect, ledger, api_for):
-    api = api_for(SyncService(connect, lambda: ledger.sheet("base"), lambda token: ledger.balances("base")))
+    api = api_for(_service(connect, lambda: ledger.sheet("base"), lambda token: ledger.balances("base")))
     assert api.address[0] == "127.0.0.1"
 
 
@@ -69,35 +75,44 @@ def test_status_then_sync_then_status_then_a_second_sync_that_finds_nothing(conn
         tokens.append(token)
         return ledger.balances("base")
 
-    api = api_for(SyncService(connect, lambda: ledger.sheet("base"), balances))
+    api = api_for(_service(connect, lambda: ledger.sheet("base"), balances))
     status, body, headers = api.call("GET", "/status")
     assert (status, body["ok"], headers["Access-Control-Allow-Origin"], headers["Cache-Control"]) == (200, True, ORIGIN, "no-store")
     assert body["data"]["rows"] == [{"label": "In Postgres", "text": "0"}, {"label": "Waiting to sync", "text": "7 transactions and 149 other rows"}, {"label": "Last synced", "text": "Never"}]
     assert body["data"]["sync"] == {"running": False, "steps": [], "message": ""}
     waiting = {entry["table_name"]: (entry["rows"], entry["waiting"], entry["last_pulled_at"]) for entry in body["data"]["tables"]}
-    assert waiting["transactions"] == (0, 7, None) and waiting["categories"] == (0, 66, None) and len(waiting) == 15
+    assert waiting["transactions"] == (0, 7, None) and waiting["categories"] == (0, 66, None) and len(waiting) == 16
 
     status, body, _ = api.call("POST", "/sync", {"token": "the-apps-session"})
     assert (status, body["ok"], body["data"]["passed"], body["data"]["message"]) == (200, True, True, "Sync finished. Every step succeeded.")
-    assert [(step["key"], step["name"], step["status"]) for step in body["data"]["steps"]] == [("pull", "Pull", "done"), ("verify", "Verify", "done")]
+    assert [(step["key"], step["name"], step["status"]) for step in body["data"]["steps"]] == [
+        ("pull", "Pull", "done"),
+        ("verify", "Verify", "done"),
+        ("rates", "Rates", "done"),
+        ("checkpoint", "Checkpoint", "done"),
+        ("prune", "Prune", "done"),
+    ]
     assert body["data"]["steps"][0]["text"] == "156 changed rows copied to Postgres (7 transactions)"
     assert tokens == ["the-apps-session"]
 
     _, body, _ = api.call("GET", "/status")
     rows = {row["label"]: row["text"] for row in body["data"]["rows"]}
     assert (rows["In Postgres"], rows["Waiting to sync"]) == ("7", "Nothing") and rows["Last synced"] != "Never"
-    assert [step["status"] for step in body["data"]["sync"]["steps"]] == ["done", "done"] and body["data"]["sync"]["message"] == "Sync finished. Every step succeeded."
-    assert all(entry["waiting"] == 0 and entry["last_pulled_at"] is not None for entry in body["data"]["tables"])
+    assert [step["status"] for step in body["data"]["sync"]["steps"]] == ["done"] * 5 and body["data"]["sync"]["message"] == "Sync finished. Every step succeeded."
+    # The checkpoints tab is empty until a cut-off is set, so it alone has no last pull.
+    assert all(entry["waiting"] == 0 and (entry["last_pulled_at"] is not None or entry["table_name"] == "account_checkpoints") for entry in body["data"]["tables"])
 
     _, body, _ = api.call("POST", "/sync", {"token": "the-apps-session"})
     assert [step["text"] for step in body["data"]["steps"]][0] == "Nothing new to copy" and body["data"]["passed"] is True
 
-    assert api.call("GET", "/months")[1] == {"ok": True, "data": {"months": ["2026-11"]}}
+    assert rows["Balance check"] == "Sheet and Postgres agree on every account"
+    # No checkpoint yet: every month is still in the sheet, so none is offered as held in Postgres.
+    assert api.call("GET", "/months")[1] == {"ok": True, "data": {"months": ["2026-11"], "cutoff": None, "older": []}}
 
 
 def test_rows_changed_in_the_sheet_since_the_last_pull_are_waiting(connect, ledger, api_for):
     name = {"now": "base"}
-    api = api_for(SyncService(connect, lambda: ledger.sheet(name["now"]), lambda token: ledger.balances(name["now"])))
+    api = api_for(_service(connect, lambda: ledger.sheet(name["now"]), lambda token: ledger.balances(name["now"])))
     api.call("POST", "/sync", {})
     name["now"] = "deleted"
     rows = {row["label"]: row["text"] for row in api.call("GET", "/status")[1]["data"]["rows"]}
@@ -116,7 +131,7 @@ def test_a_second_sync_while_one_runs_is_answered_sync_running(connect, ledger, 
         assert release.wait(timeout=30)
         return ledger.sheet("base")
 
-    api = api_for(SyncService(connect, slow_sheet, lambda token: ledger.balances("base")))
+    api = api_for(_service(connect, slow_sheet, lambda token: ledger.balances("base")))
     first: dict[str, Any] = {}
     thread = threading.Thread(target=lambda: first.update(answer=api.call("POST", "/sync", {})))
     thread.start()
@@ -127,7 +142,9 @@ def test_a_second_sync_while_one_runs_is_answered_sync_running(connect, ledger, 
         # While it runs, status shows the steps so far and reads neither the sheet nor the database.
         _, body, _ = api.call("GET", "/status")
         assert body["data"]["sync"]["running"] is True and body["data"]["rows"] == []
-        assert [(step["name"], step["status"], step["text"]) for step in body["data"]["sync"]["steps"]] == [("Pull", "running", "Running\u2026"), ("Verify", "waiting", "Waiting")]
+        assert [(step["name"], step["status"], step["text"]) for step in body["data"]["sync"]["steps"]] == [("Pull", "running", "Running\u2026")] + [
+            (name, "waiting", "Waiting") for name in ("Verify", "Rates", "Checkpoint", "Prune")
+        ]
     finally:
         release.set()
         thread.join(timeout=60)
@@ -143,7 +160,7 @@ def test_a_request_from_another_origin_is_refused(connect, ledger, api_for):
         reads.append(1)
         return ledger.sheet("base")
 
-    api = api_for(SyncService(connect, sheet, lambda token: ledger.balances("base")))
+    api = api_for(_service(connect, sheet, lambda token: ledger.balances("base")))
     for method, path in (("GET", "/status"), ("POST", "/sync"), ("GET", "/months"), ("OPTIONS", "/sync")):
         for origin in ("https://rohitphular.github.io", "http://localhost:8002", "null", None):
             status, body, headers = api.call(method, path, {} if method == "POST" else None, origin=origin)
@@ -159,7 +176,7 @@ def test_a_request_from_another_origin_is_refused(connect, ledger, api_for):
 
 
 def test_an_unknown_address_and_an_oversized_body_are_refused(connect, ledger, api_for):
-    api = api_for(SyncService(connect, lambda: ledger.sheet("base"), lambda token: ledger.balances("base")))
+    api = api_for(_service(connect, lambda: ledger.sheet("base"), lambda token: ledger.balances("base")))
     assert api.call("GET", "/.env")[0] == 404
     assert api.call("POST", "/sync", {"token": "x" * 5000})[0] == 413
 
@@ -170,7 +187,7 @@ def test_a_refused_balance_check_fails_verify_with_the_servers_sentence(connect,
     def refuse(token):
         raise BackendError("The sheet's server refused the balance check: You are no longer signed in. Unlock again.")
 
-    api = api_for(SyncService(connect, lambda: ledger.sheet("base"), refuse))
+    api = api_for(_service(connect, lambda: ledger.sheet("base"), refuse))
     body = api.call("POST", "/sync", {})[1]
     assert (body["ok"], body["data"]["passed"], body["data"]["message"]) == (True, False, "Sync stopped at Verify. Nothing after it was run.")
     assert [(step["status"], step["text"]) for step in body["data"]["steps"]][1] == ("failed", "The sheet's server refused the balance check: You are no longer signed in. Unlock again.")

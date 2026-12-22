@@ -15,7 +15,7 @@ MODES = ("serve", "sync")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ledger local jobs: copy the sheet to PostgreSQL and verify the copy")
+    parser = argparse.ArgumentParser(description="Ledger local jobs: copy the sheet to PostgreSQL, verify the copy, fill missing rates and keep the sheet to its window")
     parser.add_argument("--mode", required=True, choices=MODES, help="serve: the local API the app calls for Sync now; sync: run the steps once, here")
     args = parser.parse_args()
     # Before anything else is loaded: a missing variable is named and nothing has started.
@@ -31,7 +31,8 @@ def main() -> None:
 
     from api.server import make_server
     from api.service import SyncService
-    from sheets.backend import check_balances, sign_in
+    from rates.source import fetch_rates
+    from sheets.backend import SheetBackend, sign_in
     from sheets.client import LedgerSheet
     from sync.run import DONE, Sources, run_sync
 
@@ -46,7 +47,7 @@ def main() -> None:
     logger.info(f"runner: start=true mode={args.mode}")
     try:
         if args.mode == "serve":
-            service = SyncService(connect, sheet, lambda token: check_balances(settings.script_url, token))
+            service = SyncService(connect, sheet, lambda token: SheetBackend(settings.script_url, lambda: token, settings.job_secret), fetch_rates)
             server = make_server(service, config.APP_ORIGINS, config.API_HOST, config.API_PORT)
             logger.info(f"runner: serving=true host={config.API_HOST} port={config.API_PORT}")
             try:
@@ -55,7 +56,8 @@ def main() -> None:
                 server.server_close()
         else:
             pin, secret = secrets
-            steps = run_sync(Sources(connect=connect, sheet=sheet, balances=lambda: check_balances(settings.script_url, sign_in(settings.script_url, pin, secret))))
+            backend = SheetBackend(settings.script_url, lambda: sign_in(settings.script_url, pin, secret), settings.job_secret)
+            steps = run_sync(Sources(connect=connect, sheet=sheet, backend=lambda: backend, rates=fetch_rates))
             for step in steps:
                 # The log gets the step and how it ended. Its sentence can carry a balance, so it goes
                 # to the terminal only.

@@ -1,38 +1,64 @@
-"""Sync now: the steps in order. A failed step stops the run; the steps after it are not run."""
+"""Sync now: the steps in order. A failed step stops the run; the steps after it are not run.
+
+    1 Pull        copy what changed in the sheet to PostgreSQL
+    2 Verify      PostgreSQL holds what the sheet holds
+    3 Rates       fetch every day that has no rate set, into both sides
+    4 Checkpoint  when a new month has moved the cut-off, write each account's balance at it
+    5 Prune       remove from the sheet what is before the cut-off
+
+Prune is the only step that removes anything. It can run only after Pull and Verify have passed in the
+same run and after the checkpoints are written and verified: the order below is the guard, and a step
+that raises ends the run.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from decimal import Decimal
+from datetime import datetime
 from typing import Any
 
 from py_logging import get_logger
 
+import database.store as store
+from core.window import today_in
+from database.tables import CHECKPOINTS
+from rates.source import RatesSourceError
 from sheets.backend import BackendError
 from sheets.client import read_tables
 from sheets.rows import SheetRowError
+from sync.checkpoint import StepFailure, checkpoint
+from sync.prune import prune
 from sync.pull import pull, pull_text
+from sync.rates import RateSource, backfill_rates
 from sync.verify import VerifyFailure, verify
 
 logger = get_logger(__name__)
 
-# key, the name shown. Tasks 16 and 17 add Rates, Checkpoint, Prune and Reports after these.
-STEPS = (("pull", "Pull"), ("verify", "Verify"))
+# key, the name shown. Task 17 adds Reports after these.
+STEPS = (("pull", "Pull"), ("verify", "Verify"), ("rates", "Rates"), ("checkpoint", "Checkpoint"), ("prune", "Prune"))
 
 WAITING, RUNNING, DONE, FAILED, NOT_RUN = "waiting", "running", "done", "failed", "not_run"
 _STATUS_TEXT = {WAITING: "Waiting", RUNNING: "Running\u2026", NOT_RUN: "Not run"}
 # Failures whose message was written to be shown. Anything else is reported without its detail.
-_SHOWN = (SheetRowError, VerifyFailure, BackendError)
+_SHOWN = (SheetRowError, VerifyFailure, BackendError, RatesSourceError, StepFailure)
+BALANCE_CHECK = "balances"
+BALANCES_AGREE = "Sheet and Postgres agree on every account"
 
 
 @dataclass(frozen=True)
 class Sources:
-    """Where a run reads from. Each is a function so a run opens what it needs and nothing sooner."""
+    """What a run works with. Each is a function so a run opens what it needs and nothing sooner.
+
+    `backend` is the sheet's own server (sheets.backend.SheetBackend); `rates` fetches whole rate sets
+    for a span of days; `now` is the clock, for tests.
+    """
 
     connect: Callable[[], Any]
     sheet: Callable[[], Any]
-    balances: Callable[[], dict[str, Decimal]]
+    backend: Callable[[], Any]
+    rates: RateSource
+    now: Callable[[], datetime] | None = None
 
 
 def blank_steps() -> list[dict[str, str]]:
@@ -61,6 +87,17 @@ def _failure_log(error: Exception) -> str:
     return f"error={type(error).__name__}{detail}"
 
 
+def _record_balance_check(conn: Any, passed: bool, detail: str) -> None:
+    """Keep the outcome for the Sync card. Never fails a run: the check itself already has its answer."""
+    try:
+        with conn.cursor() as cursor:
+            store.record_check(cursor, BALANCE_CHECK, passed, detail)
+        conn.commit()
+    except Exception as error:
+        conn.rollback()
+        logger.warning(f"_record_balance_check: error={type(error).__name__}")
+
+
 def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], None] | None = None) -> list[dict[str, str]]:
     """Run every step; return each step's key, name, status and result text."""
     steps = blank_steps()
@@ -80,13 +117,39 @@ def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], Non
     try:
         mark(0, RUNNING)
         conn = sources.connect()
-        tables = read_tables(sources.sheet())
+        sheet = sources.sheet()
+        tables = read_tables(sheet)
         mark(0, DONE, pull_text(pull(conn, tables)))
+
         index = 1
         mark(1, RUNNING)
-        mark(1, DONE, verify(conn, tables, sources.balances()))
+        backend = sources.backend()
+        mark(1, DONE, verify(conn, tables, backend.check_balances()))
+        _record_balance_check(conn, True, BALANCES_AGREE)
+
+        index = 2
+        mark(2, RUNNING)
+        try:
+            with conn.cursor() as cursor:
+                today = today_in(store.setting(cursor, "home_timezone"), None if sources.now is None else sources.now())
+        finally:
+            conn.rollback()
+        mark(2, DONE, backfill_rates(conn, sheet, backend, sources.rates, today))
+
+        index = 3
+        mark(3, RUNNING)
+        text, cutoff = checkpoint(conn, sheet, backend, tables[CHECKPOINTS], today)
+        mark(3, DONE, text)
+
+        index = 4
+        mark(4, RUNNING)
+        mark(4, DONE, prune(conn, sheet, backend, cutoff))
     except Exception as error:
         logger.error(f"run_sync: step={steps[index]['key']} passed=false {_failure_log(error)}")
+        if conn is not None:
+            conn.rollback()
+            if isinstance(error, VerifyFailure) and error.what == "the balance":
+                _record_balance_check(conn, False, str(error))
         mark(index, FAILED, _failure_text(error))
         for later in range(index + 1, len(steps)):
             mark(later, NOT_RUN)

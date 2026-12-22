@@ -1,8 +1,8 @@
 import { state } from './state.js';
 import { el, esc, store, dockLayout } from './utils.js';
-import { icon } from './ui.js';
+import { icon, pageHead, card, button } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
-import { showMonth } from './months.js';
+import { showMonth, isOlder, chooseCurrent } from './months.js';
 
 const _byKey = key => SECTIONS.find(s => s.key === key);
 
@@ -15,7 +15,25 @@ export function showSection(key) {
   store.set('section', section.key);
   drawNav();
   showMonth(section.month === true);
+  if (section.sheetOnly === true && isOlder() && heldReadable(state.settings.data)) { _renderHeld(section, el('view')); return; }
   section.render(el('view'));
+}
+
+export function heldReadable(settings) {
+  const words = settings?.sync?.window?.older;
+  return words !== null && typeof words === 'object' && ['held_text', 'held_hint', 'back_label'].every(key => typeof words[key] === 'string');
+}
+
+// A screen that works on the sheet, while the month chosen is one the sheet
+// no longer holds. The words are the server's.
+export function heldCard(section, month, words) {
+  return pageHead(section.label, month) + card('', `<p class="held-text">${esc(words.held_text)}</p><p class="mut held-hint">${esc(words.held_hint)}</p><div class="ctl">${button(words.back_label, { id: 'heldBack', iconName: 'left', variant: 'primary' })}</div>`);
+}
+
+function _renderHeld(section, mount) {
+  const option = state.months.data.months.find(entry => entry.month === state.month);
+  mount.innerHTML = `<div id="heldRoot" class="narrow">${heldCard(section, option.label, state.settings.data.sync.window.older)}</div>`;
+  el('heldBack').addEventListener('click', chooseCurrent);
 }
 
 // Sidebar / rail, phone dock and the More sheet are all drawn from SECTIONS.

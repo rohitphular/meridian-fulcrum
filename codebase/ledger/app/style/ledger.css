@@ -353,3 +353,13 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .sync-res span{min-width:0;overflow-wrap:anywhere}
 .sync-res.pos span{color:var(--ink)}
 #syncCard .msg{margin:12px 0}
+
+/* The three-month window (task 16) */
+.sync-due{margin:10px 0 0}
+.held-text{margin:0 0 6px}
+.held-hint{margin:0 0 14px}
+.held-note{font-weight:600;color:var(--ink)}
+/* A narrow window on a month held in Postgres: its mark needs the room the logo takes. */
+@media(max-width:399px){.top:has(#monthSelect:not([hidden]) option[data-older]:checked) .brand{display:none}}
+/* With the month picker and the Phone badge side by side, a 375px header had 6px too little for "Dec 2026". */
+@media(max-width:399px){.top:has(.monthbox select:not([hidden])){gap:6px}}

@@ -2,6 +2,7 @@ import { state } from '../core/state.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { pageHead, card, chip, message, button, icon } from '../core/ui.js';
+import { isOlder, heldText } from '../core/months.js';
 
 let _mount = null;
 let _ticket = 0;
@@ -33,6 +34,7 @@ export function homePage(h) {
 // or the sentence that stands in for it.
 function _hero(d) {
   const left = d.left_over, worth = d.net_worth, bar = d.bar;
+  const held = heldText(d) !== '';
   const pill = left.status_text === '' ? '' : `<span class="pill ${esc(left.tone)}">${icon(left.status_icon)}${esc(left.status_text)}</span>`;
   const segments = bar.parts.map(part => (part.show ? `<i class="a-${esc(part.key)}" style="flex:${esc(part.percent)}"></i>` : '')).join('');
   const legend = bar.parts.map(part => `<span><i class="a-${esc(part.key)}"></i>${esc(part.label)} <b>${esc(part.text)}</b></span>`).join('');
@@ -41,7 +43,7 @@ function _hero(d) {
     + `<div class="hero-side"><span class="eyebrow">${esc(worth.label)}</span><b>${esc(worth.text)}</b><small>${esc(worth.note)}</small></div></div>`
     + (bar.show
       ? `<div class="alloc" role="img" aria-label="${esc(bar.label)}">${segments}</div><div class="legend">${legend}</div>`
-      : `<p class="mut home-none">${esc(bar.empty_text)}</p><div class="ctl">${button(bar.add_label, { id: 'homeAdd', iconName: 'plus', variant: 'primary' })}</div>`)
+      : `<p class="mut home-none">${esc(bar.empty_text)}</p>${held ? '' : `<div class="ctl">${button(bar.add_label, { id: 'homeAdd', iconName: 'plus', variant: 'primary' })}</div>`}`)
     + '</div>';
 }
 
@@ -83,7 +85,8 @@ async function _load() {
   const ticket = ++_ticket;
   state.home = { status: 'loading', data: null, message: '' };
   _repaint();
-  const response = await LedgerAPI.viewHome(state.month ?? '');
+  // A month the sheet no longer holds is read from Postgres by the local job.
+  const response = isOlder() ? await LedgerAPI.localHome(state.month) : await LedgerAPI.viewHome(state.month ?? '');
   // The month was changed while this was on its way: the newer request draws the screen.
   if (ticket !== _ticket) return;
   const data = response.ok === true ? response.data : null;

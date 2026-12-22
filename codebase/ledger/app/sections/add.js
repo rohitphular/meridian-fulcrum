@@ -369,7 +369,7 @@ function _form(form) {
     + picker + '</div>'
     + _side('from', category.from, category.from === null ? [] : category.from.account_ids, chosen.from, category.from === null ? '' : category.from.empty_text, form)
     + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : form.other_empty_text), form)
-    + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local" value="${esc(d.when === '' ? _now : d.when)}"></div>`
+    + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local"${typeof form.earliest_at === 'string' && form.earliest_at !== '' ? ` min="${esc(form.earliest_at)}"` : ''} value="${esc(d.when === '' ? _now : d.when)}"></div>`
     + (category.payee ? _payee(form, category, d) : '')
     + (hasWho(form, category) ? _who(form, d) : '')
     + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description" placeholder="Optional" value="${esc(d.description)}"></div>`

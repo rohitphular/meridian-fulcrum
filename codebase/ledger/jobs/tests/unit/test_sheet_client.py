@@ -55,7 +55,7 @@ def test_tabs_are_read_in_one_unformatted_request_and_a_missing_tab_is_empty():
 def test_a_sheet_with_no_ledger_tabs_yet_reads_as_empty_without_asking_for_values():
     sheet = _sheet({"Sheet1": [[]]})
     tables = read_tables(sheet)
-    assert all(rows == [] for rows in tables.values()) and len(tables) == 15
+    assert all(rows == [] for rows in tables.values()) and len(tables) == 16
     assert sheet._ss.requests == []
 
 

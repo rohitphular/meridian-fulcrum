@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from decimal import Decimal
 
@@ -11,8 +12,9 @@ import database.store as store
 from database.tables import TABLES, columns
 from sheets.client import read_tables
 from sync.pull import pull, pull_text
-from sync.run import Sources, run_sync
+from sync.run import run_sync
 from sync.verify import VerifyFailure, verify
+from tests.support import plain_sources
 
 
 def _pull(connect, ledger, name):
@@ -42,7 +44,8 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
     found: dict[str, dict[str, str]] = {}
     for table, column, data_type in query("SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public'"):
         found.setdefault(table, {})[column] = data_type
-    assert set(found) == set(TABLES) | {"sync_state"}
+    assert set(found) == set(TABLES) | {"sync_state", "sync_checks"}
+    assert set(found["sync_checks"]) == {"check_key", "passed", "detail", "checked_at"}
     for table in TABLES:
         assert found[table] == {column: kinds[kind] for column, kind in columns(table).items()}, table
     assert set(found["sync_state"]) == {"table_name", "last_pulled_at", "last_run_at", "rows_moved"}
@@ -60,13 +63,14 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
 
 def test_every_foreign_key_is_deferred_and_the_soft_delete_keys_are_partial(query):
     keys = query("SELECT conrelid::regclass::text, condeferrable, condeferred FROM pg_constraint WHERE contype = 'f'")
-    assert len(keys) == 23 and all(deferrable and deferred for _, deferrable, deferred in keys)
+    assert len(keys) == 24 and all(deferrable and deferred for _, deferrable, deferred in keys)
     assert {table for table, _, _ in keys} == {
         "account_scopes",
         "exchange_rates",
         "accounts",
         "account_terms",
         "account_valuations",
+        "account_checkpoints",
         "payees",
         "recurring_transactions",
         "budgets",
@@ -85,11 +89,11 @@ def test_first_pull_of_the_full_fixture_copies_every_row_of_every_table(connect,
     tables = read_tables(ledger.sheet("base"))
     moved = pull(connect(), tables)
     assert moved == {table: len(rows) for table, rows in tables.items()}
-    assert moved["transactions"] == 7 and moved["categories"] == 66 and all(count > 0 for count in moved.values())
+    assert moved["transactions"] == 7 and moved["categories"] == 66 and all(count > 0 for table, count in moved.items() if table != "account_checkpoints")
     for table in TABLES:
         assert query(f"SELECT count(*) FROM {table}")[0][0] == len(tables[table]), table
     assert pull_text(moved) == f"{sum(moved.values())} changed rows copied to Postgres (7 transactions)"
-    assert _state(query) == {table: max(row["updated_at"] for row in rows) for table, rows in tables.items()}
+    assert _state(query) == {table: max((row["updated_at"] for row in rows), default=None) for table, rows in tables.items()}
     assert {moved for (moved,) in query("SELECT rows_moved FROM sync_state WHERE table_name = 'transactions'")} == {7}
 
 
@@ -262,14 +266,14 @@ def test_verify_fails_on_a_missing_transaction_a_wrong_count_and_a_wrong_balance
     query("UPDATE transactions SET to_amount = to_amount + 0.01 WHERE id = %s", (ledger.ids["tx"]["salary"],))
     with pytest.raises(VerifyFailure) as raised:
         verify(connect(), tables, balances)
-    assert str(raised.value) == f"accounts {bank}: the balance is 6880.23 in the sheet and 6880.24 in Postgres"
+    assert str(raised.value) == f"Northern Current (accounts {bank}): the balance is 6880.23 in the sheet and 6880.24 in Postgres"
     query("UPDATE transactions SET to_amount = to_amount - 0.01 WHERE id = %s", (ledger.ids["tx"]["salary"],))
     verify(connect(), tables, balances)
 
     # An account the sheet reports that PostgreSQL does not have, and the other way round.
     with pytest.raises(VerifyFailure, match="the balance is 1.00 in the sheet and missing in Postgres"):
         verify(connect(), tables, {**balances, "00000000-0000-4000-8000-00000000000a": Decimal("1")})
-    with pytest.raises(VerifyFailure, match=f"accounts {bank}: the balance is missing in the sheet and 6880.23 in Postgres"):
+    with pytest.raises(VerifyFailure, match=re.escape(f"Northern Current (accounts {bank}): the balance is missing in the sheet and 6880.23 in Postgres")):
         verify(connect(), tables, {account: value for account, value in balances.items() if account != bank})
 
     query("UPDATE budgets SET deleted_at = now() WHERE start_month = '2026-12-01'")
@@ -286,9 +290,11 @@ def test_verify_fails_on_a_missing_transaction_a_wrong_count_and_a_wrong_balance
 
 
 def test_a_whole_run_pulls_then_verifies_and_a_second_run_finds_nothing(connect, query, ledger):
-    sources = Sources(connect=connect, sheet=lambda: ledger.sheet("merged"), balances=lambda: ledger.balances("merged"))
+    sources = plain_sources(connect, lambda: ledger.sheet("merged"), lambda: ledger.balances("merged"))
     first = run_sync(sources)
-    assert [(step["name"], step["status"]) for step in first] == [("Pull", "done"), ("Verify", "done")]
+    assert [(step["name"], step["status"]) for step in first] == [("Pull", "done"), ("Verify", "done"), ("Rates", "done"), ("Checkpoint", "done"), ("Prune", "done")]
+    # Nothing is before the cut-off yet, so nothing is frozen and nothing leaves the sheet.
+    assert [step["text"] for step in first[3:]] == ["No account has history before 1 Jul 2026: nothing to move out of the sheet", "Nothing to remove"]
     assert first[0]["text"].endswith("changed rows copied to Postgres (7 transactions)")
     assert first[1]["text"] == "7 sheet transactions all present in Postgres; row counts and 4 account balances agree"
     second = run_sync(sources)
@@ -300,9 +306,10 @@ def test_a_whole_run_pulls_then_verifies_and_a_second_run_finds_nothing(connect,
 
 def test_a_run_whose_verify_fails_keeps_the_pull_and_says_what_differs(connect, query, ledger):
     wrong = {**ledger.balances("base"), ledger.ids["card"]: Decimal("-300.00")}
-    steps = run_sync(Sources(connect=connect, sheet=lambda: ledger.sheet("base"), balances=lambda: wrong))
-    assert [step["status"] for step in steps] == ["done", "failed"]
-    assert steps[1]["text"] == f"accounts {ledger.ids['card']}: the balance is -300.00 in the sheet and -317.30 in Postgres"
+    steps = run_sync(plain_sources(connect, lambda: ledger.sheet("base"), lambda: wrong))
+    assert [step["status"] for step in steps] == ["done", "failed", "not_run", "not_run", "not_run"]
+    assert steps[1]["text"] == f"Blue Card (accounts {ledger.ids['card']}): the balance is -300.00 in the sheet and -317.30 in Postgres"
+    assert query("SELECT passed, detail FROM sync_checks WHERE check_key = 'balances'") == [(False, steps[1]["text"])]
     # A failure stops the run without undoing earlier steps.
     assert query("SELECT count(*) FROM transactions") == [(7,)]
 
@@ -311,8 +318,8 @@ def test_a_sheet_row_that_cannot_be_read_fails_pull_before_anything_is_written(c
     sheet = ledger.sheet("base")
     headers = sheet.grids["transactions"][0]
     sheet.grids["transactions"][3][headers.index("from_amount")] = "twenty"
-    steps = run_sync(Sources(connect=connect, sheet=lambda: sheet, balances=dict))
-    assert [(step["status"], step["text"]) for step in steps] == [("failed", "transactions row 4: from_amount is not an amount with at most 2 decimal places"), ("not_run", "Not run")]
+    steps = run_sync(plain_sources(connect, lambda: sheet, dict))
+    assert [(step["status"], step["text"]) for step in steps] == [("failed", "transactions row 4: from_amount is not an amount with at most 2 decimal places")] + [("not_run", "Not run")] * 4
     assert query("SELECT count(*) FROM account_types") == [(0,)]
 
 
@@ -320,6 +327,6 @@ def test_a_reference_postgres_refuses_is_reported_by_its_rule_not_its_values(con
     sheet = ledger.sheet("base")
     headers = sheet.grids["transactions"][0]
     sheet.grids["transactions"][1][headers.index("subcategory_key")] = "no-such-category"
-    steps = run_sync(Sources(connect=connect, sheet=lambda: sheet, balances=dict))
+    steps = run_sync(plain_sources(connect, lambda: sheet, dict))
     assert steps[0] == {"key": "pull", "name": "Pull", "status": "failed", "text": "Postgres refused a row in transactions: it breaks the rule fk_transactions_subcategory. Nothing was copied."}
     assert "no-such-category" not in steps[0]["text"]

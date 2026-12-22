@@ -140,6 +140,13 @@ function _syncSteps(steps) {
   }).join('')}</tbody></table></div>`;
 }
 
+// A figure of the card. A row may carry a tone (the balance check: pos when
+// the sheet and Postgres agree, neg when they do not).
+function _syncRow(row) {
+  const tone = row.tone === 'pos' || row.tone === 'neg' ? row.tone : '';
+  return [row.label, tone === '' ? esc(row.text) : `<span class="sync-res ${tone}">${icon(tone === 'pos' ? 'check' : 'alert')}<span>${esc(row.text)}</span></span>`];
+}
+
 // Where the app is running, what the sheet and Postgres hold, and Sync now.
 // `s` is state.settings (the server's words and the sheet's figure), `y` is
 // state.sync (the local job's figures and steps), `mode` is phone or local.
@@ -150,15 +157,17 @@ export function syncCard(s, y, mode) {
   const m = c.modes[mode];
   const local = mode === 'local';
   const rows = [[c.mode_label, `<span class="sync-mode">${icon(m.icon)}${esc(m.label)}</span>`]]
-    .concat(c.rows.map(row => [row.label, esc(row.text)]))
-    .concat(local && y.status === 'ok' ? y.data.rows.map(row => [row.label, esc(row.text)]) : []);
+    .concat(c.rows.map(_syncRow))
+    .concat(local && y.status === 'ok' ? y.data.rows.map(_syncRow) : []);
+  // What the next sync will do to the window, when it will move it.
+  const due = typeof c.due_text === 'string' && c.due_text !== '' ? `<p class="hint sync-due">${esc(c.due_text)}</p>` : '';
   let foot = '';
   if (!local) foot = `<p class="mut sync-note">${esc(m.note)}</p>`;
   else if (y.status === 'unavailable') foot = message('warn', c.unavailable_text) + button(c.retry, { id: 'syncRetry', iconName: 'sync' });
   else if (y.status === 'failed') foot = message('err', y.message) + button(c.retry, { id: 'syncRetry', iconName: 'sync' });
   else if (y.status !== 'ok') foot = `<p class="mut sync-note" role="status">${esc(c.checking_text)}</p>`;
   else foot = `<div class="ctl sync-go"><button type="button" class="primary" id="syncNow"${y.running ? ' disabled' : ''}>${icon('sync')}${esc(y.running ? c.running_text : c.button)}</button></div>`;
-  return card(c.title, `<p class="hint sync-sub">${esc(m.text)}</p>` + facts(rows) + foot + (local ? _syncSteps(y.steps) : ''));
+  return card(c.title, `<p class="hint sync-sub">${esc(m.text)}</p>` + facts(rows) + due + foot + (local ? _syncSteps(y.steps) : ''));
 }
 
 function _syncPaint() {
@@ -206,7 +215,11 @@ async function _syncNow() {
   state.sync = { ...state.sync, running: false, steps: done ? response.data.steps : state.sync.steps };
   if (done) showMsg(response.data.message, response.data.passed === true ? 'success' : 'warn');
   else showMsg(response.ok === true ? 'The local job sent an answer the app could not read. Try again.' : response.message, 'warn');
-  // The figures have moved: what is in Postgres, what is waiting, when it last ran.
+  // A sync changes the sheet too (missing rates, a new cut-off, older months
+  // removed): everything is asked for again, which also clears the header's
+  // note about old rates. The steps of this run stay on the card.
+  if (done) { document.dispatchEvent(new CustomEvent('lg:reload')); return; }
+  // The figures may have moved: what is in Postgres, what is waiting, when it last ran.
   _loadSync();
 }
 

@@ -9,7 +9,7 @@ from py_logging import get_logger
 
 import database.store as store
 from database.tables import PAYEES, SPLITS, TABLES, TRANSACTIONS
-from sheets.rows import Row, changed_since
+from sheets.rows import Row, changed_since, parse_tab
 
 logger = get_logger(__name__)
 
@@ -76,6 +76,27 @@ def pull(conn: Any, tables: dict[str, list[Row]]) -> dict[str, int]:
         raise
     logger.info(f"pull: rows_moved={sum(moved.values())} transactions={moved[TRANSACTIONS]} tables_changed={sum(1 for count in moved.values() if count > 0)} payee_rows_repointed={repointed}")
     return moved
+
+
+def pull_table(conn: Any, sheet: Any, table: str) -> list[Row]:
+    """Read one tab again and copy what changed in it since its last pull, as its own transaction.
+
+    For the tabs this job has just asked the sheet's server to write (rates, checkpoints): the rows are
+    stamped by the sheet, so PostgreSQL takes them from there like any other row. Returns the tab's rows.
+    """
+    rows = parse_tab(table, sheet.read_tabs([table]).get(table, []), sheet.timezone)
+    try:
+        with conn.cursor() as cursor:
+            cursor_at = store.cursors(cursor)[table]
+            changed = changed_since(rows, cursor_at)
+            store.upsert(cursor, table, changed)
+            store.record_pull(cursor, table, latest(rows, cursor_at), len(changed))
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    logger.info(f"pull_table: table={table} rows_moved={len(changed)}")
+    return rows
 
 
 def pull_text(moved: dict[str, int]) -> str:

@@ -368,7 +368,7 @@ test('nothing reads the transactions tab without liveRows_', () => {
     const source = fs.readFileSync(path.join(API, file), 'utf8');
     for (const match of source.matchAll(/(.{0,12})\b(readTransactions_\(\)|sheetToObjects\(transactionsSheet_\(\)\))/g)) {
       if (match[1].includes('function ')) continue;                                             // readTransactions_'s own definition
-      if (match[2].startsWith('sheetToObjects')) { assert.equal(file, 'accounts-core.gs'); continue; }   // its one read of the tab
+      if (match[2].startsWith('sheetToObjects')) { assert.ok(['accounts-core.gs', 'window-core.gs'].includes(file), file); continue; }   // its one read of the tab, and the prune, which removes deleted rows too
       reads++;
       assert.ok(match[1].endsWith('liveRows_('), `${file}: ${match[0]}`);
     }

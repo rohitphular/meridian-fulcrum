@@ -6,14 +6,14 @@ all or nothing. Table and column names come only from database.tables, never fro
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
 from psycopg2 import sql
 from psycopg2.extras import execute_values
 
-from database.tables import ACCOUNTS, PAYEE_REFERENCES, SPLITS, TABLES, TRANSACTIONS, columns
+from database.tables import ACCOUNTS, CHECKPOINTS, PAYEE_REFERENCES, RATES, SPLITS, TABLES, TRANSACTIONS, columns
 
 Row = dict[str, Any]
 
@@ -85,12 +85,40 @@ def row_counts(cursor: Any, live_only: bool = False) -> dict[str, int]:
     return counts
 
 
-def transaction_stamps(cursor: Any, ids: list[str]) -> dict[str, datetime]:
-    """updated_at of each of the given transactions that PostgreSQL has."""
+def row_stamps(cursor: Any, table: str, ids: list[str]) -> dict[str, datetime]:
+    """updated_at of each of the given rows of a table that PostgreSQL has."""
     if not ids:
         return {}
-    cursor.execute(sql.SQL("SELECT id::text, updated_at FROM {} WHERE id = ANY(%s::uuid[])").format(sql.Identifier(TRANSACTIONS)), (ids,))
+    cursor.execute(sql.SQL("SELECT id::text, updated_at FROM {} WHERE id = ANY(%s::uuid[])").format(sql.Identifier(table)), (ids,))
     return dict(cursor.fetchall())
+
+
+def transaction_stamps(cursor: Any, ids: list[str]) -> dict[str, datetime]:
+    """updated_at of each of the given transactions that PostgreSQL has."""
+    return row_stamps(cursor, TRANSACTIONS, ids)
+
+
+def window_counts(cursor: Any, cutoff: date | None) -> dict[str, int]:
+    """Rows that are not deleted, per table, counting only what the sheet still holds of the pruned tables:
+    transactions on or after the cut-off, the beneficiary rows of those, and rates on or after it.
+    With no cut-off nothing has left the sheet and every row counts. Checkpoints are not counted: the
+    sheet keeps one per account and PostgreSQL keeps them all."""
+    counts = row_counts(cursor, live_only=True)
+    del counts[CHECKPOINTS]
+    if cutoff is None:
+        return counts
+    cursor.execute(sql.SQL("SELECT count(*) FROM {} WHERE deleted_at IS NULL AND occurred_at >= %s").format(sql.Identifier(TRANSACTIONS)), (cutoff,))
+    counts[TRANSACTIONS] = cursor.fetchone()[0]
+    cursor.execute(
+        sql.SQL("SELECT count(*) FROM {splits} s JOIN {transactions} t ON t.id = s.transaction_id WHERE s.deleted_at IS NULL AND t.occurred_at >= %s").format(
+            splits=sql.Identifier(SPLITS), transactions=sql.Identifier(TRANSACTIONS)
+        ),
+        (cutoff,),
+    )
+    counts[SPLITS] = cursor.fetchone()[0]
+    cursor.execute(sql.SQL("SELECT count(*) FROM {} WHERE deleted_at IS NULL AND rate_on >= %s").format(sql.Identifier(RATES)), (cutoff,))
+    counts[RATES] = cursor.fetchone()[0]
+    return counts
 
 
 def balances(cursor: Any) -> dict[str, Decimal]:
@@ -111,3 +139,86 @@ def months(cursor: Any) -> list[str]:
     """The months (yyyy-MM, newest first) that have a transaction that is not deleted."""
     cursor.execute(sql.SQL("SELECT DISTINCT to_char(occurred_at, 'YYYY-MM') FROM {} WHERE deleted_at IS NULL AND occurred_at IS NOT NULL ORDER BY 1 DESC").format(sql.Identifier(TRANSACTIONS)))
     return [month for (month,) in cursor.fetchall()]
+
+
+def checkpoint_balances(cursor: Any, cutoff: date, keep: list[str]) -> dict[str, Decimal]:
+    """Each account's balance at the start of `cutoff`, from the full history: opening_balance + received
+    − sent over transactions before that day that are not deleted.
+
+    Only accounts with history before the cut-off get one: tracked from before it (or from an unknown
+    day), or named by a transaction before it. An account opened later keeps using its opening balance.
+    `keep` are accounts that already have a checkpoint in the sheet: they always get the next one.
+    """
+    cursor.execute(
+        sql.SQL(
+            """SELECT a.id::text,
+                      COALESCE(a.opening_balance, 0)
+                      + COALESCE((SELECT sum(t.to_amount) FROM {transactions} t WHERE t.to_account_id = a.id AND t.deleted_at IS NULL AND t.occurred_at < %(cutoff)s), 0)
+                      - COALESCE((SELECT sum(t.from_amount) FROM {transactions} t WHERE t.from_account_id = a.id AND t.deleted_at IS NULL AND t.occurred_at < %(cutoff)s), 0)
+               FROM {accounts} a
+               WHERE a.deleted_at IS NULL
+                 AND (a.tracking_from IS NULL OR a.tracking_from < %(cutoff)s OR a.id = ANY(%(keep)s::uuid[])
+                      OR EXISTS (SELECT 1 FROM {transactions} t WHERE t.deleted_at IS NULL AND t.occurred_at < %(cutoff)s AND (t.to_account_id = a.id OR t.from_account_id = a.id)))
+               ORDER BY a.created_at, a.id"""
+        ).format(transactions=sql.Identifier(TRANSACTIONS), accounts=sql.Identifier(ACCOUNTS)),
+        {"cutoff": cutoff, "keep": keep},
+    )
+    return dict(cursor.fetchall())
+
+
+def checkpoint_cutoff(cursor: Any) -> date | None:
+    """The latest cut-off any checkpoint PostgreSQL holds was written at: where the sheet's window starts."""
+    cursor.execute(sql.SQL("SELECT max(checkpoint_on) FROM {} WHERE deleted_at IS NULL").format(sql.Identifier(CHECKPOINTS)))
+    return cursor.fetchone()[0]
+
+
+def rate_days(cursor: Any) -> set[date]:
+    """Every day that has a rate row, deleted or not: a day is written once."""
+    cursor.execute(sql.SQL("SELECT DISTINCT rate_on FROM {} WHERE rate_on IS NOT NULL").format(sql.Identifier(RATES)))
+    return {day for (day,) in cursor.fetchall()}
+
+
+def first_day_needing_rates(cursor: Any) -> date | None:
+    """The earliest day anything is dated: the first rate, transaction or account start. None when there is nothing."""
+    cursor.execute(
+        sql.SQL(
+            """SELECT min(day) FROM (
+                   SELECT min(rate_on) AS day FROM {rates} WHERE deleted_at IS NULL
+                   UNION ALL SELECT min(occurred_at)::date FROM {transactions} WHERE deleted_at IS NULL
+                   UNION ALL SELECT min(tracking_from)::date FROM {accounts} WHERE deleted_at IS NULL
+               ) days"""
+        ).format(rates=sql.Identifier(RATES), transactions=sql.Identifier(TRANSACTIONS), accounts=sql.Identifier(ACCOUNTS))
+    )
+    return cursor.fetchone()[0]
+
+
+def rate_currencies(cursor: Any) -> list[str]:
+    """The currencies a day's rate set must cover: every active one except gold, which is the base."""
+    cursor.execute("SELECT currency_code FROM currencies WHERE deleted_at IS NULL AND is_active IS TRUE AND currency_code IS NOT NULL AND currency_code <> 'XAU' ORDER BY created_at, currency_code")
+    return [code for (code,) in cursor.fetchall()]
+
+
+def setting(cursor: Any, key: str) -> str | None:
+    cursor.execute("SELECT value FROM settings WHERE key = %s AND deleted_at IS NULL", (key,))
+    found = cursor.fetchone()
+    return None if found is None or found[0] is None or found[0].strip() == "" else found[0].strip()
+
+
+def record_check(cursor: Any, key: str, passed: bool, detail: str) -> None:
+    """The outcome of a check, replacing the one before it."""
+    cursor.execute(
+        """INSERT INTO sync_checks (check_key, passed, detail, checked_at) VALUES (%s, %s, %s, now())
+           ON CONFLICT (check_key) DO UPDATE SET passed = EXCLUDED.passed, detail = EXCLUDED.detail, checked_at = EXCLUDED.checked_at""",
+        (key, passed, detail),
+    )
+
+
+def last_check(cursor: Any, key: str) -> dict[str, Any] | None:
+    cursor.execute("SELECT passed, detail, checked_at FROM sync_checks WHERE check_key = %s", (key,))
+    found = cursor.fetchone()
+    return None if found is None else {"passed": found[0], "detail": found[1], "checked_at": found[2]}
+
+
+def account_names(cursor: Any) -> dict[str, str]:
+    cursor.execute(sql.SQL("SELECT id::text, name FROM {} WHERE name IS NOT NULL").format(sql.Identifier(ACCOUNTS)))
+    return dict(cursor.fetchall())

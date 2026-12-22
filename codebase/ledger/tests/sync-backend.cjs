@@ -76,13 +76,13 @@ test('check_balances needs a session, changes nothing and has no accounts to rep
 test('view_settings carries the sync card: both modes\u2019 words, the sheet\u2019s count of live transactions, and what the buttons say', () => {
   const { runtime, post, ids } = setup();
   const card = () => runtime.get({ action: 'view_settings' }).data.sync;
-  assert.deepEqual(card().rows, [{ label: 'Transactions in the sheet', text: '0' }]);
+  assert.deepEqual(card().rows, [{ label: 'Sheet holds from', text: 'The start: nothing has left it yet' }, { label: 'Transactions in the sheet', text: '0' }, { label: 'Frozen', text: 'Nothing yet' }]);
   const first = post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: ids.bank, from_amount: '5', occurred_at: '2026-11-03T10:00' }).id;
   post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: ids.bank, from_amount: '6', occurred_at: '2026-11-03T11:00' });
-  assert.equal(card().rows[0].text, '2');
+  assert.equal(card().rows[1].text, '2');
   post({ action: 'delete_transaction', id: first, expected_updated_at: runtime.ctx.isoText_(runtime.ctx.findTransaction_(first).updated_at) });
   const sync = card();
-  assert.equal(sync.rows[0].text, '1');
+  assert.equal(sync.rows[1].text, '1');
   assert.deepEqual([sync.title, sync.mode_label, sync.button, sync.retry], ['Sync', 'Running as', 'Sync now', 'Try again']);
   assert.deepEqual(Object.keys(sync.modes), ['phone', 'local']);
   assert.deepEqual([sync.modes.phone.label, sync.modes.phone.icon, sync.modes.local.label, sync.modes.local.icon], ['Phone', 'phone', 'Local', 'db']);
@@ -93,9 +93,9 @@ test('view_settings carries the sync card: both modes\u2019 words, the sheet\u20
   for (const text of [sync.running_text, sync.checking_text]) assert.ok(text.length > 0);
 });
 
-test('the version is 0.15 and the new action has a place in the router', () => {
+test('the version is 0.16 and the new action has a place in the router', () => {
   const { runtime } = setup();
-  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.15');
+  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.16');
   assert.equal(typeof runtime.ctx.getActions_().check_balances, 'function');
   assert.equal(Object.prototype.hasOwnProperty.call(runtime.ctx.postActions_(), 'check_balances'), false);
 });

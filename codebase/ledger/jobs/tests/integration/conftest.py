@@ -8,11 +8,15 @@ template that has this module's migrations applied. Tests are skipped when the b
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
 import tempfile
+import urllib.request
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -115,3 +119,94 @@ def query(connect: Callable[[], Any]) -> Callable[..., list[tuple]]:
         return rows
 
     return run
+
+
+SHEET_SERVER = MODULE_ROOT / "tests" / "fixtures" / "sheet-server.cjs"
+
+
+class _LiveSheet:
+    """Stands in for sheets.client.LedgerSheet, reading the stand-in sheet as it is at that moment."""
+
+    def __init__(self, url: str) -> None:
+        self._url = url
+        self.timezone = "UTC"
+        self.reads = 0
+
+    def read_tabs(self, names: list[str]) -> dict[str, list[list[Any]]]:
+        with urllib.request.urlopen(f"{self._url}/tabs", timeout=30) as response:
+            body = json.loads(response.read().decode("utf-8"), parse_float=Decimal)
+        self.timezone = body["timezone"]
+        self.reads += 1
+        return {name: body["tabs"].get(name, []) for name in names}
+
+
+class LiveLedger:
+    """The real Apps Script files over an in-memory sheet (tests/fixtures/sheet-server.cjs), reached
+    over loopback HTTP as the job reaches the real web app. `ids` name the rows the tests use."""
+
+    def __init__(self, port: int, token: str, secret: str, ids: dict[str, Any]) -> None:
+        self.url = f"http://127.0.0.1:{port}"
+        self.token, self.secret, self.ids = token, secret, ids
+        self.now = datetime(2026, 10, 20, 12, 0, tzinfo=UTC)
+
+    def control(self, **op: Any) -> Any:
+        request = urllib.request.Request(f"{self.url}/control", data=json.dumps(op).encode("utf-8"), method="POST")
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    def clock(self, moment: datetime) -> None:
+        self.now = moment
+        self.token = self.control(op="clock", now=moment.isoformat())["token"]
+
+    def post(self, **body: Any) -> dict[str, Any]:
+        """An action sent as the signed-in app sends it."""
+        return self.control(op="post", body=body)
+
+    def get(self, **params: Any) -> dict[str, Any]:
+        return self.control(op="get", params=params)
+
+    def fail(self, action: str, times: int = 1) -> None:
+        """The next `times` calls of an action fail before they reach the server."""
+        self.control(op="fail", action=action, times=times)
+
+    def cell(self, tab: str, row_id: str, column: str, value: Any) -> None:
+        """Change one cell by hand, as someone editing the sheet would."""
+        self.control(op="cell", tab=tab, id=row_id, column=column, value=value)
+
+    def sheet(self) -> _LiveSheet:
+        return _LiveSheet(self.url)
+
+    def tabs(self) -> dict[str, list[dict[str, Any]]]:
+        """Every tab as a list of rows by header name."""
+        with urllib.request.urlopen(f"{self.url}/tabs", timeout=30) as response:
+            grids = json.loads(response.read().decode("utf-8"), parse_float=Decimal)["tabs"]
+        return {name: [dict(zip(grid[0], row, strict=False)) for row in grid[1:]] for name, grid in grids.items() if grid}
+
+    def backend(self, secret: str | None = None) -> Any:
+        from sheets.backend import SheetBackend
+
+        return SheetBackend(f"{self.url}/exec", lambda: self.token, self.secret if secret is None else secret)
+
+    def balances(self) -> dict[str, str]:
+        return {entry["account_id"]: entry["balance"] for entry in self.get(action="check_balances")["data"]["balances"]}
+
+    def sources(self, connect: Callable[[], Any], rates: Any) -> Any:
+        from sync.run import Sources
+
+        return Sources(connect=connect, sheet=self.sheet, backend=self.backend, rates=rates, now=lambda: self.now)
+
+
+@pytest.fixture
+def live() -> Iterator[LiveLedger]:
+    """A fresh stand-in sheet and server for one test. Skipped when node is not installed."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    process = subprocess.Popen([node, str(SHEET_SERVER)], cwd=MODULE_ROOT.parents[2], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert process.stdout is not None
+        started = json.loads(process.stdout.readline())
+        yield LiveLedger(started["port"], started["token"], started["secret"], started["ids"])
+    finally:
+        process.kill()
+        process.wait(timeout=10)

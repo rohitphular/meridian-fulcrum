@@ -2,7 +2,9 @@
 
     GET  /status   the sync card's figures and the steps of the run in hand
     POST /sync     run the steps; the body may carry the app's session as {"token": ...}
-    GET  /months   months that have transactions in PostgreSQL
+    GET  /months   months that have transactions in PostgreSQL, and which of them the sheet no longer holds
+    GET  /view/home?month=          a month's Home figures from PostgreSQL
+    GET  /view/transactions?month=  a month's transactions from PostgreSQL (kind, q, subcategory_key, beneficiary narrow it)
 
 Only the local app's origin is answered, and only when the request was addressed to this machine by
 name (a page elsewhere cannot reach it by pointing its own hostname here). It asks for no PIN and never
@@ -12,6 +14,7 @@ serves a secret.
 from __future__ import annotations
 
 import json
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -32,11 +35,16 @@ def allowed(origin: str | None, host: str | None, origins: tuple[str, ...], port
 
 def route(service: SyncService, method: str, path: str, body: bytes) -> tuple[int, dict[str, Any]]:
     """The status code and body for a request that passed the origin check."""
-    path = path.split("?", 1)[0]
+    path, _, query = path.partition("?")
+    params = {key: values[-1] for key, values in urllib.parse.parse_qs(query, keep_blank_values=True).items()}
     if method == "GET" and path == "/status":
         return 200, service.status()
     if method == "GET" and path == "/months":
         return 200, service.months()
+    if method == "GET" and path == "/view/home":
+        return 200, service.view_home(params.get("month", ""))
+    if method == "GET" and path == "/view/transactions":
+        return 200, service.view_transactions(params)
     if method == "POST" and path == "/sync":
         try:
             fields = json.loads(body.decode("utf-8")) if body.strip() else {}

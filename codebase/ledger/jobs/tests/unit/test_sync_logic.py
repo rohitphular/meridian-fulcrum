@@ -4,8 +4,9 @@ from api.server import allowed, route
 from api.service import SyncService, moment_text, waiting_text
 from database.tables import TABLES
 from sync.pull import latest, payee_merges, pull_text
-from sync.run import Sources, blank_steps, run_sync, summary
+from sync.run import STEPS, Sources, blank_steps, run_sync, summary
 from sync.verify import VerifyFailure
+from tests.support import no_rates
 
 ORIGINS = ("http://localhost:8001", "http://127.0.0.1:8001")
 
@@ -43,6 +44,8 @@ def test_the_words_for_what_moved_and_what_is_waiting():
 def test_a_difference_names_the_table_the_id_and_both_values():
     failure = VerifyFailure("transactions", "abc", "updated_at", "2026-11-19T12:00:11.000+00:00", "missing")
     assert str(failure) == "transactions abc: updated_at is 2026-11-19T12:00:11.000+00:00 in the sheet and missing in Postgres"
+    # A balance that differs names the account as the owner knows it, and by its id.
+    assert str(VerifyFailure("accounts", "abc", "the balance", "1.00", "2.00", "Blue Card")) == "Blue Card (accounts abc): the balance is 1.00 in the sheet and 2.00 in Postgres"
     assert str(VerifyFailure("budgets", "", "the number of rows", 2, 1)) == "budgets: the number of rows is 2 in the sheet and 1 in Postgres"
 
 
@@ -52,13 +55,15 @@ def test_a_step_that_fails_stops_the_run_and_the_next_step_is_not_run():
     def refuse():
         raise ConnectionError("password=hunter2 host=10.0.0.1")
 
-    steps = run_sync(Sources(connect=refuse, sheet=lambda: None, balances=dict), seen.append)
-    assert [(step["name"], step["status"]) for step in steps] == [("Pull", "failed"), ("Verify", "not_run")]
+    steps = run_sync(Sources(connect=refuse, sheet=lambda: None, backend=lambda: None, rates=no_rates), seen.append)
+    assert [step["name"] for step in steps] == ["Pull", "Verify", "Rates", "Checkpoint", "Prune"] == [name for _, name in STEPS]
+    assert [step["status"] for step in steps] == ["failed"] + ["not_run"] * 4
     # What went wrong inside is never shown: an error's own text can hold anything.
     assert steps[0]["text"] == "It could not be completed, and nothing was changed. The job's log has the reason." and steps[1]["text"] == "Not run"
-    assert [[step["status"] for step in snapshot] for snapshot in seen] == [["running", "waiting"], ["failed", "waiting"], ["failed", "not_run"]]
+    assert [[step["status"] for step in snapshot] for snapshot in seen][:2] == [["running"] + ["waiting"] * 4, ["failed"] + ["waiting"] * 4]
+    assert [step["status"] for step in seen[-1]] == ["failed"] + ["not_run"] * 4
     assert summary(steps) == "Sync stopped at Pull. Nothing after it was run."
-    assert [step["status"] for step in blank_steps()] == ["waiting", "waiting"]
+    assert [step["status"] for step in blank_steps()] == ["waiting"] * 5
 
 
 def test_only_the_local_app_addressing_this_machine_is_answered():
@@ -89,8 +94,14 @@ class _Service:
         self.tokens.append(token)
         return {"ok": True, "data": "sync"}
 
+    def view_home(self, month):
+        return {"ok": True, "data": ("home", month)}
 
-def test_the_three_addresses_and_nothing_else():
+    def view_transactions(self, params):
+        return {"ok": True, "data": ("transactions", params)}
+
+
+def test_the_addresses_and_nothing_else():
     service = _Service()
     assert route(service, "GET", "/status", b"") == (200, {"ok": True, "data": "status"})
     assert route(service, "GET", "/months?x=1", b"") == (200, {"ok": True, "data": "months"})
@@ -99,7 +110,10 @@ def test_the_three_addresses_and_nothing_else():
     assert route(service, "POST", "/sync", b'{"token": 5}')[1]["ok"] is True
     assert service.tokens == ["abc", "", ""]
     assert route(service, "POST", "/sync", b"{not json")[1]["error"] == "invalid_json"
-    for method, path in (("GET", "/sync"), ("POST", "/status"), ("GET", "/"), ("GET", "/.env"), ("DELETE", "/status")):
+    assert route(service, "GET", "/view/home?month=2026-07", b"")[1]["data"] == ("home", "2026-07")
+    assert route(service, "GET", "/view/home", b"")[1]["data"] == ("home", "")
+    assert route(service, "GET", "/view/transactions?month=2026-07&q=corner%20shop&kind=", b"")[1]["data"] == ("transactions", {"month": "2026-07", "q": "corner shop", "kind": ""})
+    for method, path in (("GET", "/sync"), ("POST", "/status"), ("GET", "/"), ("GET", "/.env"), ("DELETE", "/status"), ("POST", "/view/home"), ("GET", "/view"), ("GET", "/view/accounts")):
         status, body = route(service, method, path, b"")
         assert (status, body["ok"], body["error"]) == (404, False, "unknown_action")
 
@@ -108,6 +122,9 @@ def test_status_says_so_when_postgres_cannot_be_reached_without_passing_on_why()
     def refuse():
         raise ConnectionError("password=hunter2")
 
-    answer = SyncService(refuse, lambda: None, lambda token: {}).status()
+    answer = SyncService(refuse, lambda: None, lambda token: None, no_rates).status()
     assert answer == {"ok": False, "error": "database_unavailable", "message": "Postgres could not be reached. Start it, check its settings, then try again."}
-    assert SyncService(refuse, lambda: None, lambda token: {}).months()["error"] == "database_unavailable"
+    assert SyncService(refuse, lambda: None, lambda token: None, no_rates).months()["error"] == "database_unavailable"
+    assert SyncService(refuse, lambda: None, lambda token: None, no_rates).view_home("2026-07")["error"] == "database_unavailable"
+    # A month that is not a month is refused before PostgreSQL is asked.
+    assert SyncService(refuse, lambda: None, lambda token: None, no_rates).view_transactions({"month": "July"})["error"] == "invalid_month"

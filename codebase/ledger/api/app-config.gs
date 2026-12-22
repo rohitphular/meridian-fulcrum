@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.15';
+const APP_VERSION     = '0.16';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -33,6 +33,7 @@ const PAYEES_SHEET             = 'payees';
 const TRANSACTION_BENEFICIARIES_SHEET = 'transaction_beneficiaries';
 const RECURRING_SHEET          = 'recurring_transactions';
 const BUDGETS_SHEET            = 'budgets';
+const ACCOUNT_CHECKPOINTS_SHEET = 'account_checkpoints';
 
 // Script Property set once the daily rates trigger is installed.
 const RATES_TRIGGER_PROPERTY = 'RATES_TRIGGER_INSTALLED';

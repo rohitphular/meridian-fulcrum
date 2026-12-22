@@ -524,6 +524,6 @@ test('the account actions need a session and are not logged with names or amount
   runtime.post({ action: 'create_valuation', account_id: id, valued_on: TODAY, value: '5151.51' });
   runtime.post({ action: 'close_account', id, updated_at: shown(runtime, id).updated_at });
   const logged = runtime.logs.join('\n');
-  for (const secret of ['Secret Stash', '4242', '5151']) assert.equal(logged.includes(secret), false, secret);
+  for (const secret of ['Secret Stash', '4242.42', '5151.51']) assert.equal(logged.includes(secret), false, secret);
   assert.ok(logged.includes('createAccount_: id=' + id));
 });

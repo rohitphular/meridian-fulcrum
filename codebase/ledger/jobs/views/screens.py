@@ -1,0 +1,295 @@
+"""Home and Transactions for one month, from PostgreSQL, in the shapes the sheet's server sends
+(`view_home` in api/home-core.gs, `view_transactions` in api/transactions-core.gs).
+
+The app draws these exactly as it draws the sheet's answers. Each also carries `held`, which says the
+month is read-only and why: the sheet no longer has it, so nothing in it can be edited.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+from sheets.backend import stamp_text
+from views.figures import DEBT_REPAYMENT, INCOME, INVEST, SELF_RELATIONSHIP, SPENDING, TRANSFER, Book, NoRate, amount_text, fixed, js_round, month_figures, month_label, number, round_money, text_of
+
+LIST_CAP = 250
+FORM_KINDS = (SPENDING, INCOME, TRANSFER, "adjustment")
+HELD_TEXT = "Read-only: frozen history, held in Postgres only."
+_DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def _percent(part: float, whole: float) -> str:
+    return fixed(part / whole * 100) if whole > 0 else "0.00"
+
+
+def _share(amount: float, income: float) -> str:
+    if not income > 0:
+        return ""
+    percent = js_round(amount / income * 100)
+    return ("<1" if percent < 1 else str(percent)) + "% of income"
+
+
+def _held() -> dict[str, Any]:
+    return {"read_only": True, "text": HELD_TEXT}
+
+
+def home_view(book: Book, month: str) -> dict[str, Any]:
+    figures = month_figures(book, month)
+    display, missing = book.display, figures["missing"]
+    income, spending, repaid, invested, left = figures["income"], figures["spending"], figures["repaid"], figures["invested"], figures["left"]
+    essential, discretionary, borrowed, count = figures["essential"], figures["discretionary"], figures["borrowed"], figures["count"]
+    net_worth = book.net_worth(missing)
+
+    def total(amount: float) -> str:
+        return book.money(amount, display, 0)
+
+    def icon_of(key: str, fallback: str) -> str:
+        return text_of(book.categories[key]["icon"]) if key in book.categories and text_of(book.categories[key]["icon"]) != "" else fallback
+
+    parts = [("spending", "Spending", spending), ("debt", "Debt repaid", repaid), ("invest", "Invested", invested), ("left", "Left over", left)]
+    whole = 0.0
+    for _, _, amount in parts:
+        whole += max(0.0, amount)
+
+    rows = figures["categories"] + [
+        {"key": DEBT_REPAYMENT, "label": "Debt repaid", "icon": icon_of(DEBT_REPAYMENT, "card"), "tone": TRANSFER, "badge": "transfer", "amount": repaid},
+        {"key": INVEST, "label": "Invested", "icon": icon_of(INVEST, "chart"), "tone": TRANSFER, "badge": "transfer", "amount": invested},
+    ]
+    for row in rows:
+        row["amount"] = round_money(row["amount"])
+    # Largest first, then by name: two stable sorts, the second key first.
+    rows = sorted(sorted((row for row in rows if row["amount"] > 0), key=lambda row: row["label"]), key=lambda row: -row["amount"])
+    largest = rows[0]["amount"] if rows else 0.0
+    label = month_label(month)
+    return {
+        "month": month,
+        "title": label,
+        "display_currency": display,
+        "count": count,
+        "note": "" if not missing else "There is no exchange rate for " + ", ".join(missing) + " on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.",
+        "left_over": {
+            "label": "Left over",
+            "amount": amount_text(left),
+            "text": total(left),
+            "tone": "neg" if left < 0 else "pos" if left > 0 else "",
+            "status": "short" if left < 0 else "surplus" if left > 0 else "",
+            "status_text": "Short this month" if left < 0 else "Surplus" if left > 0 else "",
+            "status_icon": "alert" if left < 0 else "check",
+        },
+        "net_worth": {"label": "Net worth", "amount": amount_text(net_worth), "text": total(net_worth), "note": "all accounts, today"},
+        "bar": {
+            "label": "How the month\u2019s income was used",
+            "show": whole > 0,
+            "empty_text": f"Nothing recorded in {label} yet. Add the first transaction to see where the money goes."
+            if count == 0
+            else f"No income, spending, repayment or investing recorded in {label} yet.",
+            "add_label": "Add transaction",
+            "parts": [
+                {"key": key, "label": name, "amount": amount_text(amount), "text": total(amount), "show": amount > 0, "percent": _percent(max(0.0, amount), whole)} for key, name, amount in parts
+            ],
+        },
+        "tiles": [
+            {"key": "income", "label": "Income", "amount": amount_text(income), "text": total(income), "tone": "pos"},
+            {"key": "spending", "label": "Spending", "amount": amount_text(spending), "text": total(spending), "tone": ""},
+            {"key": "debt", "label": "Debt repaid", "amount": amount_text(repaid), "text": total(repaid), "tone": ""},
+            {"key": "invest", "label": "Invested", "amount": amount_text(invested), "text": total(invested), "tone": ""},
+        ],
+        "essential": {"amount": amount_text(essential), "text": total(essential)},
+        "discretionary": {"amount": amount_text(discretionary), "text": total(discretionary)},
+        "borrowed": {
+            "amount": amount_text(borrowed),
+            "text": total(borrowed),
+            "warning": borrowed > 0,
+            "title": total(borrowed) + " was borrowed this month." if borrowed > 0 else "",
+            "detail": "Borrowed money is a transfer from a debt account, not income, so it is not counted in what is left over." if borrowed > 0 else "",
+        },
+        "where": {
+            "title": "Where it went",
+            "split": [
+                {"text": "Of " + total(spending) + " spent, ", "strong": False},
+                {"text": total(essential), "strong": True},
+                {"text": " was essential and ", "strong": False},
+                {"text": total(discretionary), "strong": True},
+                {"text": " discretionary.", "strong": False},
+            ]
+            if spending > 0
+            else [],
+            "rows": [
+                {
+                    "key": row["key"],
+                    "label": row["label"],
+                    "icon": row["icon"],
+                    "tone": row["tone"],
+                    "badge": row["badge"],
+                    "amount": amount_text(row["amount"]),
+                    "text": total(row["amount"]),
+                    "share_text": _share(row["amount"], income),
+                    "bar": _percent(row["amount"], largest),
+                }
+                for row in rows
+            ],
+        },
+        "held": _held(),
+    }
+
+
+def _stamp(moment: Any) -> str:
+    return "" if moment is None else stamp_text(moment)
+
+
+def _percent_text(share: float) -> str:
+    text = fixed(share)
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _day_label(day: date) -> str:
+    return f"{_DAYS[day.weekday()]} {day.day} {day:%b}"
+
+
+def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[str, Any]:
+    display, categories = book.display, book.categories
+    names = {text_of(row["beneficiary_key"]): text_of(row["beneficiary_value"]) for row in book.beneficiaries}
+    self_key = next((text_of(row["beneficiary_key"]) for row in book.beneficiaries if row["is_active"] is True and text_of(row["relationship_key"]) == SELF_RELATIONSHIP), "")
+
+    kind_names: dict[str, str] = {}
+    for category in categories.values():
+        kind_names[text_of(category["kind_key"])] = text_of(category["kind_value"])
+    kinds = [{"kind_key": "", "kind_value": "All kinds"}] + [{"kind_key": key, "kind_value": kind_names[key]} for key in FORM_KINDS if key in kind_names]
+
+    kind_filter = text_of(params.get("kind")) if text_of(params.get("kind")) in kind_names else ""
+    sub_filter = text_of(params.get("subcategory_key")) if text_of(params.get("subcategory_key")) in categories else ""
+    who_filter = text_of(params.get("beneficiary")) if text_of(params.get("beneficiary")) != "" and text_of(params.get("beneficiary")) in names else ""
+    search = text_of(params.get("q"))
+    needle = search.lower()
+    filtered = kind_filter != "" or sub_filter != "" or who_filter != "" or needle != ""
+
+    def payee_of(row: dict[str, Any]) -> str:
+        return book.payees.get(row["payee_id"] or "", "")
+
+    def split_of(row: dict[str, Any], kind: str) -> list[dict[str, Any]]:
+        if kind != SPENDING:
+            return []
+        if row["id"] in book.splits:
+            return book.splits[row["id"]]
+        return [] if self_key == "" else [{"beneficiary_key": self_key, "share_percent": 100.0}]
+
+    entries = []
+    for row in book.transactions:
+        if row["at"][:7] != month:
+            continue
+        category = categories.get(text_of(row["subcategory_key"]))
+        split = split_of(row, "" if category is None else text_of(category["kind_key"]))
+        if who_filter != "" and not any(part["beneficiary_key"] == who_filter for part in split):
+            continue
+        if kind_filter != "" and (category is None or text_of(category["kind_key"]) != kind_filter):
+            continue
+        if sub_filter != "" and text_of(row["subcategory_key"]) != sub_filter:
+            continue
+        if needle != "":
+            name = text_of(row["subcategory_key"]) if category is None else text_of(category["subcategory_value"])
+            if not any(needle in text.lower() for text in (payee_of(row), text_of(row["description"]), name)):
+                continue
+        entries.append((row, category, split))
+    # Newest first; the same minute, the one entered last first. Stable, as the sheet's sort is.
+    entries.sort(key=lambda entry: entry[0]["created_at"], reverse=True)
+    entries.sort(key=lambda entry: entry[0]["at"], reverse=True)
+
+    missing: dict[str, bool] = {}
+
+    def in_display(amount: float, currency: str, day: date) -> float | None:
+        try:
+            return book.convert(amount, currency, display, day)
+        except NoRate:
+            missing[currency] = True
+            return None
+
+    def who_for(split: list[dict[str, Any]]) -> str:
+        if not split:
+            return ""
+        if len(split) == 1:
+            key = split[0]["beneficiary_key"]
+            return "" if key == self_key else names.get(key, key)
+        return ", ".join(f"{names.get(part['beneficiary_key'], part['beneficiary_key'])} {_percent_text(part['share_percent'])}%" for part in split)
+
+    income = spending = 0.0
+    days: list[dict[str, Any]] = []
+    for index, (row, category, split) in enumerate(entries):
+        day = row["occurred_at"].date()
+        key = text_of(row["subcategory_key"])
+        kind = "" if category is None else text_of(category["kind_key"])
+        source, target = book.account_of.get(row["from_account_id"] or ""), book.account_of.get(row["to_account_id"] or "")
+        from_currency = "" if source is None else text_of(source["currency_code"])
+        to_currency = "" if target is None else text_of(target["currency_code"])
+        from_amount, to_amount = number(row["from_amount"]), number(row["to_amount"])
+        has_from, has_to = row["from_account_id"] is not None, row["to_account_id"] is not None
+
+        spent = 0.0
+        if kind == INCOME and target is not None:
+            amount = in_display(to_amount, to_currency, day)
+            if amount is not None:
+                income += amount
+        if kind == SPENDING and source is not None:
+            amount = in_display(from_amount, from_currency, day)
+            if amount is not None:
+                spending += amount
+                spent = amount
+        if index >= LIST_CAP:
+            continue
+
+        if not days or days[-1]["day"] != day.isoformat():
+            days.append({"day": day.isoformat(), "label": _day_label(day), "spent": 0.0, "rows": []})
+        group = days[-1]
+        group["spent"] += spent
+
+        sign = "" if has_from and has_to else "\u2212" if has_from else "+"
+        subcategory = key if category is None else text_of(category["subcategory_value"])
+        description = text_of(row["description"])
+        payee_name = payee_of(row)
+        accounts_text = " \u2192 ".join(text_of(account["name"]) for account in (source, target) if account is not None)
+        for_whom = who_for(split)
+        line = ["" if payee_name == "" and description == "" else subcategory, accounts_text, "" if payee_name == "" else description, "" if for_whom == "" else "for " + for_whom]
+        group["rows"].append(
+            {
+                "id": row["id"],
+                "updated_at": _stamp(row["updated_at"]),
+                "kind_key": kind,
+                "icon": "dot" if category is None else text_of(category["icon"]),
+                "payee_name": payee_name,
+                "title": payee_name if payee_name != "" else subcategory if description == "" else description,
+                "who_for": for_whom,
+                "line": " \u00b7 ".join(part for part in line if part != ""),
+                "amount_text": sign + (book.money(from_amount, from_currency) if has_from else book.money(to_amount, to_currency)),
+                "small_text": "\u2192 " + book.money(to_amount, to_currency) if has_from and has_to and from_currency != to_currency else "",
+                "tone": "pos" if kind == INCOME else "",
+            }
+        )
+
+    count = len(entries)
+    truncated = count > LIST_CAP
+    label = month_label(month)
+    return {
+        "month": month,
+        "month_label": label,
+        "display_currency": display,
+        "count": count,
+        "summary": "" if count == 0 else f"{count} {'transaction' if count == 1 else 'transactions'} \u00b7 in {book.money(income, display, 0)} \u00b7 out {book.money(spending, display, 0)}",
+        "note": "" if not missing else "There is no exchange rate for " + ", ".join(missing) + " on some of these dates, so those amounts are left out of the totals.",
+        "empty_text": f"Nothing in {label} matches." if filtered else f"Nothing recorded in {label}.",
+        "filtered": filtered,
+        "filter": {
+            "kind": kind_filter,
+            "q": search,
+            "subcategory_key": sub_filter,
+            "subcategory_value": "" if sub_filter == "" else text_of(categories[sub_filter]["subcategory_value"]),
+            "beneficiary": who_filter,
+            "beneficiary_value": "" if who_filter == "" else "For " + names[who_filter],
+        },
+        "kinds": kinds,
+        "search_label": "Search payee, description, subcategory",
+        "truncated": truncated,
+        "truncated_text": f"Showing the newest {LIST_CAP} of {count}. Narrow the list to see the rest." if truncated else "",
+        "totals": {"income": {"amount": amount_text(income), "text": book.money(income, display, 0)}, "spending": {"amount": amount_text(spending), "text": book.money(spending, display, 0)}},
+        "days": [{"day": group["day"], "label": group["label"], "spent_text": "" if group["spent"] == 0 else "spent " + book.money(group["spent"], display), "rows": group["rows"]} for group in days],
+        "held": _held(),
+    }

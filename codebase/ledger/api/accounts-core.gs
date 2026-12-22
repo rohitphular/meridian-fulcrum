@@ -73,14 +73,10 @@ function firstTransactionAt_(account) {
 
 // opening_balance + everything received − everything sent, over transactions
 // that are not deleted. One formula for every type of account.
+// Once a sync has moved older history out of the sheet, the same sum starts
+// from the account's checkpoint instead (window-core.gs), with the same result.
 function balanceOf_(account) {
-  const id = String(account.id);
-  let balance = Number(account.opening_balance) || 0;
-  liveRows_(readTransactions_()).forEach(function(row) {
-    if (String(row.to_account_id) === id) balance += Number(row.to_amount) || 0;
-    if (String(row.from_account_id) === id) balance -= Number(row.from_amount) || 0;
-  });
-  return roundMoney_(balance);
+  return balanceUsing_(account, readCheckpoints_().byAccount);
 }
 
 function hasTransactions_(account) {
@@ -137,8 +133,12 @@ function netWorthContribution_(account, date, displayCurrency) {
 
 // ── Mutations ─────────────────────────────────────────────────────────────────
 
+// Why an account's start cannot change once a checkpoint stands in for its
+// older history: the checkpoint was worked out from it.
+const CHECKPOINTED_ACCOUNT_TEXT = 'Fixed: older history has left the sheet. To correct the balance, record an adjustment dated today.';
+
 function accountContext_(accounts) {
-  return { accounts: accounts, subtypes: subtypeIndex_(), currencies: activeCurrencies_(), today: todayText_(), inUse: false, firstTransactionAt: '' };
+  return { accounts: accounts, subtypes: subtypeIndex_(), currencies: activeCurrencies_(), today: todayText_(), inUse: false, checkpointed: false, firstTransactionAt: '' };
 }
 
 function findAccount_(accounts, id) {
@@ -172,7 +172,10 @@ function updateAccount_(body) {
   const stale = checkFresh_(row, body.updated_at);
   if (stale !== null) return stale;
   const context = accountContext_(accounts);
-  context.inUse = hasTransactions_(row);
+  // An account whose older history has left the sheet is in use even when no
+  // transaction of the window names it.
+  context.checkpointed = hasCheckpoint_(row);
+  context.inUse = hasTransactions_(row) || context.checkpointed;
   context.firstTransactionAt = firstTransactionAt_(row);
   const checked = validateAccount_(body, row, context);
   if (checked.ok !== true) return checked;
@@ -378,7 +381,8 @@ function viewAccounts_() {
       if (inDisplay !== '') line.push(inDisplay);
     }
 
-    const inUse = hasTransactions_(row);
+    const checkpointed = hasCheckpoint_(row);
+    const inUse = hasTransactions_(row) || checkpointed;
     const formTerms = {};
     TERMS_COLUMNS.forEach(function(key) {
       if (key === 'account_id') return;
@@ -403,8 +407,8 @@ function viewAccounts_() {
       flags:         flags,
       alert:         flags.some(function(flag) { return flag.key === 'negative' || flag.key === 'over_limit'; }),
       actions:       actions.filter(function(action) { return action.types.indexOf(typeKey) !== -1; }).map(function(action) { return action.key; }),
-      locked_fields: inUse ? ['subtype_key', 'currency_code'] : [],
-      locked_reason: inUse ? 'Fixed: this account has transactions.' : '',
+      locked_fields: checkpointed ? ['subtype_key', 'currency_code', 'tracking_from', 'opening_balance'] : inUse ? ['subtype_key', 'currency_code'] : [],
+      locked_reason: checkpointed ? CHECKPOINTED_ACCOUNT_TEXT : inUse ? 'Fixed: this account has transactions.' : '',
       form: {
         name:              textOf_(row.name),
         institution:       textOf_(row.institution),

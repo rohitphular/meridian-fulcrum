@@ -54,6 +54,10 @@ function postActions_() {
     update_recurring: updateRecurring_,
     stop_recurring: stopRecurring_,
     set_budget: setBudget_,
+    // The local job only (window-core.gs): each also needs the job's secret.
+    write_rates: writeRates_,
+    write_checkpoints: writeCheckpoints_,
+    prune_before: pruneBefore_,
   };
 }
 
@@ -170,6 +174,15 @@ function errorMessage_(code) {
     account_opened_invalid:     'The opening date is not a valid date.',
     account_opening_sign:       'A debt\'s opening balance is zero or negative. Any other account\'s is zero or more.',
     account_in_use:             'The type and currency cannot change once the account has transactions.',
+    history_frozen:             'That date is in frozen history, which has left the sheet. Record an adjustment dated today instead, with the reason in its description.',
+    job_not_setup:              'The local job\'s secret has not been set on the server yet (Script Property LEDGER_JOB_SECRET).',
+    job_only:                   'Only the local sync job can do that.',
+    checkpoint_invalid:         'The checkpoints sent were not valid, so nothing was written.',
+    checkpoint_mismatch:        'The checkpoints would change a balance, so nothing was written.',
+    prune_not_checkpointed:     'History can be removed only up to the date every checkpoint carries. Nothing was removed.',
+    prune_not_verified:         'A row before the cut-off is not in Postgres exactly as the sheet has it, so nothing was removed. Sync again.',
+    prune_would_change_balance: 'Removing that history would change a balance, so nothing was removed.',
+    rates_invalid:              'The rates sent were not valid, so nothing was written.',
     account_tracking_in_use:    'Tracking cannot start after the account\'s first transaction. Choose that day or an earlier one.',
     subcategory_invalid:        'Choose a category from the list.',
     from_account_required:      'Choose the account the money left.',

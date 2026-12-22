@@ -217,6 +217,10 @@ export const LedgerAPI = {
   // to this computer and nowhere else. text/plain avoids a preflight.
   localStatus: () => _local('/status', { method: 'GET' }),
   localMonths: () => _local('/months', { method: 'GET' }),
+  // A month the sheet no longer holds (task 16), read from Postgres by the
+  // local job, in the shapes of view_home and view_transactions.
+  localHome:         month => _local('/view/home?' + new URLSearchParams({ month }), { method: 'GET' }),
+  localTransactions: (month, filter = {}) => _local('/view/transactions?' + new URLSearchParams(_filled({ month, ...filter })), { method: 'GET' }),
   localSync:   () => _guard(() => _local('/sync', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ token: _session.token }) })),
 };
 

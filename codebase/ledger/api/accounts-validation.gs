@@ -77,8 +77,9 @@ function validateTerms_(terms, context) {
 
 // `existing` is the stored row on update, null on create.
 // `context`: { accounts (live rows), subtypes (by key), currencies (active
-// rows), today, inUse (the account has transactions), firstTransactionAt
-// (wall time of its earliest transaction, or '') }.
+// rows), today, inUse (the account has transactions or a checkpoint),
+// checkpointed (it has a checkpoint), firstTransactionAt (wall time of its
+// earliest transaction, or '') }.
 function validateAccount_(body, existing, context) {
   const fail = function(code) { return { ok: false, error: code }; };
   const same = function(column, value) { return existing !== null && textOf_(existing[column]) === value; };
@@ -121,6 +122,12 @@ function validateAccount_(body, existing, context) {
   });
   if (taken) return fail('account_name_taken');
   if (existing !== null && context.inUse && (!same('subtype_key', subtypeKey) || !same('currency_code', currency))) return fail('account_in_use');
+  // A checkpoint was worked out from the opening balance and the day it was
+  // true: neither can change once the account has one.
+  if (existing !== null && context.checkpointed === true
+      && (trackingFrom !== wallTimeText_(existing.tracking_from) || roundMoney_(opening) !== roundMoney_(Number(existing.opening_balance) || 0))) {
+    return { ok: false, error: 'account_in_use', message: 'Tracking from and the opening balance are fixed once older history has left the sheet. To correct the balance, record an adjustment dated today.' };
+  }
   // History starts at tracking_from: it may move back freely, but never past
   // a transaction that is already recorded.
   if (existing !== null && textOf_(context.firstTransactionAt) !== '' && trackingFrom > context.firstTransactionAt) return fail('account_tracking_in_use');

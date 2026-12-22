@@ -1,8 +1,11 @@
-"""The sheet's own server (the Apps Script web app): the balances it computes, for Verify.
+"""The sheet's own server (the Apps Script web app): the balances it computes, for Verify, and the three
+things only this job may ask of it: add missing rates, replace the checkpoints, prune the sheet.
 
 The job needs a session to ask. The app passes its own when Sync now is pressed; a run from the
-terminal signs in with the PIN and the authenticator secret from the environment. Neither a token, a
-PIN nor a secret is ever logged.
+terminal signs in with the PIN and the authenticator secret from the environment. The three writes
+also carry the job's own secret, which the app never has. Neither a token, a PIN nor a secret is ever
+logged, and each travels only in a request body, never in an address, except the session on a read,
+exactly as the app sends it.
 """
 
 from __future__ import annotations
@@ -16,6 +19,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
+from datetime import UTC, date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
@@ -25,6 +30,8 @@ from py_logging import get_logger
 logger = get_logger(__name__)
 
 _TIMEOUT_SECONDS = 60
+# A prune deletes rows one run at a time; Apps Script allows a request six minutes.
+_WRITE_TIMEOUT_SECONDS = 360
 
 
 class BackendError(RuntimeError):
@@ -41,25 +48,29 @@ def totp(secret: str, at: float | None = None) -> str:
     return f"{(struct.unpack('>I', digest[offset : offset + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
 
 
-def _call(request: urllib.request.Request) -> dict[str, Any]:
+def _call(request: urllib.request.Request, what: str = "the balance check", timeout: int = _TIMEOUT_SECONDS) -> dict[str, Any]:
     try:
-        with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             body = json.loads(response.read().decode("utf-8"), parse_float=Decimal)
     except (urllib.error.URLError, TimeoutError, ValueError) as error:
         logger.warning(f"_call: reason={type(error).__name__}")
-        raise BackendError("The sheet's server could not be reached for the balance check.") from error
+        raise BackendError(f"The sheet's server could not be reached for {what}.") from error
     if not isinstance(body, dict) or not isinstance(body.get("ok"), bool):
         raise BackendError("The sheet's server sent an answer that could not be read.")
     if body["ok"] is not True:
         logger.warning(f"_call: refused={body.get('error')}")
-        raise BackendError(f"The sheet's server refused the balance check: {body.get('message') or body.get('error')}")
+        raise BackendError(f"The sheet's server refused {what}: {body.get('message') or body.get('error')}")
     return body.get("data") or {}
+
+
+def _post(script_url: str, fields: dict[str, Any], what: str, timeout: int = _TIMEOUT_SECONDS) -> dict[str, Any]:
+    payload = json.dumps(fields).encode("utf-8")
+    return _call(urllib.request.Request(script_url, data=payload, headers={"Content-Type": "text/plain"}, method="POST"), what, timeout)
 
 
 def sign_in(script_url: str, pin: str, secret: str) -> str:
     """A session token, from the PIN and the current authenticator code."""
-    payload = json.dumps({"action": "verify", "pin": pin, "totp": totp(secret), "ip": "local-job", "ua": "ledger-jobs"}).encode("utf-8")
-    data = _call(urllib.request.Request(script_url, data=payload, headers={"Content-Type": "text/plain"}, method="POST"))
+    data = _post(script_url, {"action": "verify", "pin": pin, "totp": totp(secret), "ip": "local-job", "ua": "ledger-jobs"}, "the sign-in")
     token = data.get("token")
     if not isinstance(token, str) or token == "":
         raise BackendError("The sheet's server sent an answer that could not be read.")
@@ -86,3 +97,59 @@ def check_balances(script_url: str, token: str) -> dict[str, Decimal]:
     balances = parse_balances(_call(urllib.request.Request(f"{script_url}?{query}", method="GET")))
     logger.info(f"check_balances: accounts={len(balances)}")
     return balances
+
+
+def stamp_text(moment: Any) -> str:
+    """An instant as the sheet writes one: UTC, ISO 8601, milliseconds, Z."""
+    moment = moment.astimezone(UTC)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
+
+
+class SheetBackend:
+    """One run's conversation with the sheet's server. `token` is asked for once, when first needed: the
+    session the app sent, or a sign-in from the terminal."""
+
+    def __init__(self, script_url: str, token: Callable[[], str], job_secret: str) -> None:
+        self._url, self._token_source, self._secret = script_url, token, job_secret
+        self._token: str | None = None
+
+    def _session(self) -> str:
+        if self._token is None:
+            self._token = self._token_source()
+        return self._token
+
+    def _write(self, action: str, fields: dict[str, Any], what: str) -> dict[str, Any]:
+        return _post(self._url, {"action": action, "token": self._session(), "job_secret": self._secret, "ip": "local-job", "ua": "ledger-jobs", **fields}, what, _WRITE_TIMEOUT_SECONDS)
+
+    def check_balances(self) -> dict[str, Decimal]:
+        return check_balances(self._url, self._session())
+
+    def write_rates(self, sets: dict[date, dict[str, Decimal]]) -> list[date]:
+        """Add whole rate sets for days the sheet has none for. Returns the days it added."""
+        body = [{"rate_on": day.isoformat(), "rates": {code: format(rate, "f") for code, rate in rates.items()}} for day, rates in sorted(sets.items())]
+        data = self._write("write_rates", {"sets": body}, "the missing rates")
+        try:
+            added = [date.fromisoformat(day) for day in data["added"]]
+        except (KeyError, TypeError, ValueError) as error:
+            raise BackendError("The sheet's server sent an answer that could not be read.") from error
+        logger.info(f"write_rates: asked={len(body)} added={len(added)}")
+        return added
+
+    def write_checkpoints(self, checkpoint_on: date, balances: dict[str, Decimal]) -> None:
+        """Replace every checkpoint row. The server refuses unless no balance changes."""
+        rows = [{"account_id": account, "balance": f"{balance:.2f}"} for account, balance in balances.items()]
+        self._write("write_checkpoints", {"checkpoint_on": checkpoint_on.isoformat(), "checkpoints": rows}, "the checkpoints")
+        logger.info(f"write_checkpoints: checkpoint_on={checkpoint_on.isoformat()} accounts={len(rows)}")
+
+    def prune_before(self, cutoff: date, proven: dict[str, dict[str, Any]]) -> dict[str, int]:
+        """Remove the sheet's rows before the cut-off. `proven` is {tab: {id: updated_at}}: the rows
+        PostgreSQL holds exactly as the sheet has them. Returns rows removed per tab."""
+        rows = {tab: {row_id: stamp_text(moment) for row_id, moment in stamps.items()} for tab, stamps in proven.items()}
+        data = self._write("prune_before", {"cutoff": cutoff.isoformat(), "rows": rows}, "the prune")
+        try:
+            removed = {tab: int(count) for tab, count in data["removed"].items()}
+            removed["live_transactions"] = int(data["live_transactions"])
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            raise BackendError("The sheet's server sent an answer that could not be read.") from error
+        logger.info(f"prune_before: cutoff={cutoff.isoformat()} " + " ".join(f"{tab}={count}" for tab, count in removed.items()))
+        return removed

@@ -1,0 +1,269 @@
+"""A month's figures from PostgreSQL: the one implementation the local screens and the reports share.
+
+These are the sheet's own rules (api/home-core.gs, api/transactions-core.gs), carried over step for
+step, so a month reads the same here as it did in the sheet before it was pruned: a transaction belongs
+to the month of its occurred_at as written; each amount is converted at the latest rate on or before
+its own day and rounded to the penny before it is added. The sheet's server works in binary floating
+point and rounds as JavaScript's toFixed does, so this file does the same on purpose: `fixed` and
+`round_money` reproduce it exactly. Nothing here is written back anywhere.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+
+from psycopg2 import sql
+
+import database.store as store
+
+GOLD_CODE = "XAU"
+INDIAN_GROUPING = ("INR",)
+INCOME, SPENDING, TRANSFER = "income", "spending", "transfer"
+INVESTMENT_TYPE = "investment"
+SELF_RELATIONSHIP = "self"
+DEBT_REPAYMENT, INVEST, WITHDRAW, BORROWING = "debt-repayment", "invest", "investment-withdrawal", "borrowing"
+ESSENTIAL, DISCRETIONARY = "essential", "discretionary"
+DISPLAY_FALLBACK = "GBP"
+MONTH_NAMES = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+
+
+class NoRate(Exception):
+    """No rate on or before the day for a currency."""
+
+
+def fixed(value: float, places: int = 2) -> str:
+    """JavaScript's Number.prototype.toFixed: the exact binary value, halves away from zero."""
+    return format(Decimal(value).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP), "f")
+
+
+def round_money(value: float) -> float:
+    rounded = float(fixed(value))
+    return 0.0 if rounded == 0 else rounded
+
+
+def amount_text(value: float) -> str:
+    return fixed(round_money(value))
+
+
+def js_round(value: float) -> int:
+    """JavaScript's Math.round: halves go up."""
+    return math.floor(value + 0.5)
+
+
+def number(value: Any) -> float:
+    return 0.0 if value is None else float(value)
+
+
+def text_of(value: Any) -> str:
+    return "" if value is None else str(value).strip()
+
+
+def month_label(month: str) -> str:
+    return f"{MONTH_NAMES[int(month[5:7]) - 1]} {month[:4]}"
+
+
+def _group(digits: str, indian: bool) -> str:
+    if not indian:
+        return f"{int(digits):,}" if digits.isdigit() else digits
+    if len(digits) <= 3:
+        return digits
+    head, tail = digits[:-3], digits[-3:]
+    pairs = []
+    while len(head) > 2:
+        pairs.insert(0, head[-2:])
+        head = head[:-2]
+    return ",".join([head, *pairs] if head else pairs) + "," + tail
+
+
+@dataclass
+class Book:
+    """Everything a month's figures are worked out from, read once in one transaction."""
+
+    display: str
+    today: date
+    symbols: dict[str, str] = field(default_factory=dict)
+    categories: dict[str, dict[str, Any]] = field(default_factory=dict)
+    subtype_types: dict[str, str] = field(default_factory=dict)
+    accounts: list[dict[str, Any]] = field(default_factory=list)
+    balances: dict[str, float] = field(default_factory=dict)
+    valuations: dict[str, list[tuple[date, float]]] = field(default_factory=dict)
+    rates: dict[str, list[tuple[date, float]]] = field(default_factory=dict)
+    payees: dict[str, str] = field(default_factory=dict)
+    beneficiaries: list[dict[str, Any]] = field(default_factory=list)
+    splits: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    transactions: list[dict[str, Any]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self.account_of: dict[str, dict[str, Any]] = {account["id"]: account for account in self.accounts}
+
+    def money(self, amount: float, code: str, places: int = 2) -> str:
+        """'£127.91', '−£1,510.00', '₹1,25,00,000', as the sheet's server writes money."""
+        parts = fixed(abs(float(amount)), places).split(".")
+        negative = float(amount) < 0 and float(".".join(parts)) != 0
+        parts[0] = _group(parts[0], code in INDIAN_GROUPING)
+        symbol = self.symbols[code] if code in self.symbols else f"{code} "
+        return ("\u2212" if negative else "") + symbol + ".".join(parts)
+
+    def rate_on(self, currency: str, day: date) -> float:
+        if currency == GOLD_CODE:
+            return 1.0
+        for rate_day, rate in reversed(self.rates.get(currency, [])):
+            if rate_day <= day:
+                return rate
+        raise NoRate(currency)
+
+    def convert(self, amount: float, source: str, target: str, day: date) -> float:
+        if source == target:
+            return amount
+        return amount * self.rate_on(target, day) / self.rate_on(source, day)
+
+    def net_worth(self, missing: dict[str, bool]) -> float:
+        """Your share of every active account's value today, in the display currency."""
+        total = 0.0
+        for account in self.accounts:
+            type_key = self.subtype_types.get(text_of(account["subtype_key"]), "")
+            if account["is_active"] is not True or type_key == "":
+                continue
+            value = self.balances.get(account["id"], 0.0)
+            if type_key == INVESTMENT_TYPE:
+                for valued_on, valued in reversed(self.valuations.get(account["id"], [])):
+                    if valued_on <= self.today:
+                        value = valued
+                        break
+            try:
+                total += self.convert(value * number(account["ownership_percent"]) / 100, text_of(account["currency_code"]), self.display, self.today)
+            except NoRate:
+                missing[text_of(account["currency_code"])] = True
+        return round_money(total)
+
+
+def _rows(cursor: Any, table: str, columns: list[str], where: str = "deleted_at IS NULL", order: str = "created_at, id") -> list[dict[str, Any]]:
+    cursor.execute(sql.SQL("SELECT {} FROM {} WHERE " + where + " ORDER BY " + order).format(sql.SQL(", ").join(sql.Identifier(column) for column in columns), sql.Identifier(table)))
+    return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+
+
+def _text_ids(rows: list[dict[str, Any]], *columns: str) -> list[dict[str, Any]]:
+    for row in rows:
+        for column in columns:
+            row[column] = None if row[column] is None else str(row[column])
+    return rows
+
+
+def load(cursor: Any, today: date) -> Book:
+    """Read the book. Rows come in the order they were created, which is the order the sheet holds them."""
+    book = Book(display=store.setting(cursor, "display_currency") or DISPLAY_FALLBACK, today=today)
+    book.symbols = {text_of(row["currency_code"]): text_of(row["symbol"]) for row in _rows(cursor, "currencies", ["currency_code", "symbol"])}
+    book.categories = {
+        text_of(row["subcategory_key"]): row
+        for row in _rows(cursor, "categories", ["kind_key", "kind_value", "category_key", "category_value", "subcategory_key", "subcategory_value", "necessity", "icon"])
+    }
+    book.subtype_types = {text_of(row["subtype_key"]): text_of(row["type_key"]) for row in _rows(cursor, "account_types", ["subtype_key", "type_key"])}
+    book.accounts = _text_ids(_rows(cursor, "accounts", ["id", "name", "subtype_key", "currency_code", "ownership_percent", "is_active"]), "id")
+    book.account_of = {account["id"]: account for account in book.accounts}
+    book.balances = {account: float(balance) for account, balance in store.balances(cursor).items()}
+    for row in _rows(cursor, "account_valuations", ["account_id", "valued_on", "value"], "deleted_at IS NULL AND valued_on IS NOT NULL AND value IS NOT NULL", "valued_on, created_at, id"):
+        book.valuations.setdefault(str(row["account_id"]), []).append((row["valued_on"], float(row["value"])))
+    for row in _rows(cursor, "exchange_rates", ["currency_code", "rate_on", "rate"], "deleted_at IS NULL AND rate_on IS NOT NULL AND rate > 0", "rate_on, created_at, id"):
+        book.rates.setdefault(text_of(row["currency_code"]), []).append((row["rate_on"], float(row["rate"])))
+    # A payee that was merged away shows as the payee it was merged into: a pruned transaction still
+    # carries the old id, because the sheet could no longer re-point it.
+    payees = {str(row["id"]): row for row in _rows(cursor, "payees", ["id", "name", "merged_into_id"], "TRUE")}
+    for payee_id in payees:
+        seen, current = set(), payee_id
+        while payees[current]["merged_into_id"] is not None and str(payees[current]["merged_into_id"]) in payees and current not in seen:
+            seen.add(current)
+            current = str(payees[current]["merged_into_id"])
+        book.payees[payee_id] = text_of(payees[current]["name"])
+    book.beneficiaries = _rows(cursor, "beneficiaries", ["beneficiary_key", "beneficiary_value", "relationship_key", "is_active"])
+    # In the order written (the sheet stamps a split's rows a millisecond apart): the first part takes the rounding penny.
+    for row in _rows(cursor, "transaction_beneficiaries", ["transaction_id", "beneficiary_key", "share_percent"]):
+        book.splits.setdefault(str(row["transaction_id"]), []).append({"beneficiary_key": text_of(row["beneficiary_key"]), "share_percent": number(row["share_percent"])})
+    book.transactions = _text_ids(
+        _rows(cursor, "transactions", ["id", "occurred_at", "subcategory_key", "from_account_id", "from_amount", "to_account_id", "to_amount", "payee_id", "description", "created_at", "updated_at"]),
+        "id",
+        "from_account_id",
+        "to_account_id",
+        "payee_id",
+    )
+    for row in book.transactions:
+        row["at"] = "" if row["occurred_at"] is None else row["occurred_at"].isoformat(timespec="seconds")
+    return book
+
+
+def month_figures(book: Book, month: str) -> dict[str, Any]:
+    """What a month's money did, in the display currency: income, spending (and by category, essential,
+    discretionary), debt repaid, invested, borrowed, left over, and how many transactions it has.
+
+    `missing` lists the currencies that had no rate on some day; those amounts count as nothing.
+    """
+    missing: dict[str, bool] = {}
+
+    def in_display(amount: Any, account_id: str | None, day: date) -> float:
+        account = book.account_of.get(account_id or "")
+        if account is None:
+            return 0.0
+        currency = text_of(account["currency_code"])
+        try:
+            return round_money(book.convert(number(amount), currency, book.display, day))
+        except NoRate:
+            missing[currency] = True
+            return 0.0
+
+    income = spending = essential = discretionary = repaid = invested = borrowed = 0.0
+    count = 0
+    by_category: dict[str, dict[str, Any]] = {}
+    for row in book.transactions:
+        if row["at"][:7] != month:
+            continue
+        count += 1
+        key = text_of(row["subcategory_key"])
+        category = book.categories.get(key)
+        if category is None:
+            continue
+        kind, day = text_of(category["kind_key"]), row["occurred_at"].date()
+        if kind == INCOME:
+            income += in_display(row["to_amount"], row["to_account_id"], day)
+            continue
+        if kind == SPENDING:
+            amount = in_display(row["from_amount"], row["from_account_id"], day)
+            spending += amount
+            if text_of(category["necessity"]) == ESSENTIAL:
+                essential += amount
+            if text_of(category["necessity"]) == DISCRETIONARY:
+                discretionary += amount
+            category_key = text_of(category["category_key"])
+            entry = by_category.setdefault(
+                category_key, {"key": category_key, "label": text_of(category["category_value"]), "icon": text_of(category["icon"]), "tone": SPENDING, "badge": "", "amount": 0.0}
+            )
+            entry["amount"] += amount
+            continue
+        if key == DEBT_REPAYMENT:
+            repaid += in_display(row["from_amount"], row["from_account_id"], day)
+        if key == INVEST:
+            invested += in_display(row["from_amount"], row["from_account_id"], day)
+        if key == WITHDRAW:
+            invested -= in_display(row["to_amount"], row["to_account_id"], day)
+        if key == BORROWING:
+            borrowed += in_display(row["to_amount"], row["to_account_id"], day)
+
+    income, spending, essential, discretionary = round_money(income), round_money(spending), round_money(essential), round_money(discretionary)
+    repaid, invested, borrowed = round_money(repaid), round_money(invested), round_money(borrowed)
+    return {
+        "month": month,
+        "count": count,
+        "income": income,
+        "spending": spending,
+        "essential": essential,
+        "discretionary": discretionary,
+        "repaid": repaid,
+        "invested": invested,
+        "borrowed": borrowed,
+        # Borrowed money is not income: it is not added here or taken off anywhere.
+        "left": round_money(income - spending - repaid - invested),
+        "categories": list(by_category.values()),
+        "missing": missing,
+    }

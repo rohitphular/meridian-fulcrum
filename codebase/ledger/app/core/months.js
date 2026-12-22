@@ -1,8 +1,10 @@
 // The month picker in the header: previous, a list, next. It shows only on
 // screens about a month, lists what view_months sends, and tells the app when
 // the month changes (`lg:month`). It never works a month out for itself.
+// In Local it also lists the months the sheet no longer holds, as the local
+// job names them ("July 2026 (Postgres)"): those are read from Postgres.
 import { state } from './state.js';
-import { el, esc } from './utils.js';
+import { el, esc, runMode } from './utils.js';
 import { LedgerAPI } from './api.js';
 
 const NARROW = '(max-width:479px)';   // the short label, "Oct 2026", under this width
@@ -25,6 +27,34 @@ export function monthStep(months, month, step) {
   return at === -1 || to < 0 || to >= months.length ? null : months[to].month;
 }
 
+// The months the sheet no longer holds, as last listed. Kept while the list
+// is being asked for again, so a reload does not send an older month's screen
+// to the sheet in the meantime.
+let _older = new Set();
+
+// True when `month` is one the sheet no longer holds: only the local job can
+// read it, and nothing in it can be changed.
+export function isOlder(month = state.month) {
+  return _older.has(month);
+}
+
+// The sentence a month's answer carries when it came from Postgres and is
+// read-only; '' for an answer from the sheet.
+export function heldText(data) {
+  return data !== null && typeof data === 'object' && data.held !== null && typeof data.held === 'object' && data.held.read_only === true && typeof data.held.text === 'string' ? data.held.text : '';
+}
+
+// view_months' answer with the local job's older months after it. An answer
+// from the job that cannot be read adds nothing: the picker shows the sheet's
+// months, as on a phone.
+export function withOlder(data, local) {
+  const older = local !== null && typeof local === 'object' && local.ok === true && local.data !== null && typeof local.data === 'object' && Array.isArray(local.data.older) ? local.data.older : [];
+  const listed = new Set(data.months.map(option => option.month));
+  const extra = older.filter(option => option !== null && typeof option === 'object' && typeof option.month === 'string' && typeof option.label === 'string' && typeof option.short_label === 'string' && !listed.has(option.month))
+    .map(option => ({ month: option.month, label: option.label, short_label: option.short_label, older: true }));
+  return { ...data, months: data.months.concat(extra) };
+}
+
 export function paintMonth() {
   const select = el('monthSelect');
   const m = state.months;
@@ -33,7 +63,7 @@ export function paintMonth() {
   if (!show) return;
   const short = _narrow();
   select.innerHTML = m.data.months.map(option =>
-    `<option value="${esc(option.month)}"${option.month === state.month ? ' selected' : ''}>${esc(short ? option.short_label : option.label)}</option>`).join('');
+    `<option value="${esc(option.month)}"${option.older === true ? ' data-older' : ''}${option.month === state.month ? ' selected' : ''}>${esc(short ? option.short_label : option.label)}</option>`).join('');
   el('monthPrev').disabled = monthStep(m.data.months, state.month, -1) === null;
   el('monthNext').disabled = monthStep(m.data.months, state.month, 1) === null;
 }
@@ -48,16 +78,28 @@ export function showMonth(wanted) {
 function _load() {
   if (_loading !== null) return _loading;
   state.months = { status: 'loading', data: null };
-  _loading = LedgerAPI.viewMonths().then(response => {
+  const local = runMode() === 'local' ? LedgerAPI.localMonths() : Promise.resolve(null);
+  _loading = Promise.all([LedgerAPI.viewMonths(), local]).then(([response, held]) => {
     _loading = null;
-    const data = response.ok === true ? response.data : null;
-    const readable = data !== null && typeof data === 'object' && Array.isArray(data.months) && typeof data.current === 'string';
+    const answer = response.ok === true ? response.data : null;
+    const readable = answer !== null && typeof answer === 'object' && Array.isArray(answer.months) && typeof answer.current === 'string';
+    const data = readable ? withOlder(answer, held) : null;
     // Without the list the picker stays hidden and the screens show this month.
     state.months = readable ? { status: 'ok', data } : { status: 'failed', data: null };
     if (readable && monthIndex(data.months, state.month) === -1) state.month = data.current;
+    const was = isOlder();
+    if (readable) _older = new Set(data.months.filter(option => option.older === true).map(option => option.month));
     paintMonth();
+    // The month on screen has just left the sheet (a sync pruned it), or come
+    // back: its screen is drawn again from where it now lives.
+    if (readable && isOlder() !== was) document.dispatchEvent(new CustomEvent('lg:month'));
   });
   return _loading;
+}
+
+// Back to the server's current month, from a month the sheet no longer holds.
+export function chooseCurrent() {
+  if (state.months.status === 'ok') _choose(state.months.data.current);
 }
 
 function _choose(month) {

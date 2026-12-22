@@ -23,11 +23,14 @@ REQUIRED = (
     "LEDGER_SPREADSHEET_ID",
     "LEDGER_SERVICE_ACCOUNT_FILE",
     "LEDGER_SCRIPT_URL",
+    "LEDGER_JOB_SECRET",
     LOG_ROOT,
 )
 # Only for a sync started from the terminal, which has no session of the app's to use.
 PIN = "MERIDIAN_FULCRUM_PIN"
 TOTP_SECRET = "MERIDIAN_FULCRUM_SECRET"
+# The sheet's server refuses a job secret shorter than this (JOB_SECRET_MIN_LENGTH in api/window-schema.gs).
+JOB_SECRET_MIN_LENGTH = 24
 
 
 @dataclass(frozen=True)
@@ -36,6 +39,8 @@ class Settings:
     spreadsheet_id: str
     service_account_file: str
     script_url: str
+    # Proves to the sheet's server that a write comes from this job (the Script Property of the same name).
+    job_secret: str
 
 
 def require(name: str) -> str:
@@ -54,11 +59,14 @@ def load() -> Settings:
         raise EnvironmentError("invalid_environment_variable:LEDGER_DB_PORT") from error
     if not values["LEDGER_SCRIPT_URL"].startswith("https://"):
         raise EnvironmentError("invalid_environment_variable:LEDGER_SCRIPT_URL")
+    if len(values["LEDGER_JOB_SECRET"]) < JOB_SECRET_MIN_LENGTH:
+        raise EnvironmentError("invalid_environment_variable:LEDGER_JOB_SECRET")
     return Settings(
         db=ConnectionConfig(host=values["LEDGER_DB_HOST"], port=port, user=values["LEDGER_DB_USER"], password=values["LEDGER_DB_PASSWORD"], connect_database=values["LEDGER_DB_NAME"]),
         spreadsheet_id=values["LEDGER_SPREADSHEET_ID"],
         service_account_file=values["LEDGER_SERVICE_ACCOUNT_FILE"],
         script_url=values["LEDGER_SCRIPT_URL"],
+        job_secret=values["LEDGER_JOB_SECRET"],
     )
 
 

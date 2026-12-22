@@ -74,8 +74,11 @@ function validateTransaction_(body, context) {
   if (occurredAt === '') return fail('occurred_at_invalid');
   if (occurredAt > wallTimeIn_(new Date(context.now.getTime() + FUTURE_ALLOWANCE_MS), timezone)) return fail('occurred_at_invalid');
 
-  // 7. Not before either account started being tracked. (The frozen-history
-  // half of this rule arrives with the sync cut-off in task 16.)
+  // 7. Not in frozen history: before the cut-off a sync has set, nothing can
+  // be added or changed (window-core.gs). And not before either account
+  // started being tracked.
+  const frozen = frozenFailure_(occurredAt);
+  if (frozen !== null) return frozen;
   for (const side of ['from', 'to']) {
     if (sides[side] === null) continue;
     const trackingFrom = wallTimeText_(sides[side].account.tracking_from);

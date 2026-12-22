@@ -145,6 +145,9 @@ function updateTransaction_(body) {
   if (row === undefined) return { ok: false, error: 'transaction_not_found' };
   const stale = staleTransaction_(row, body.expected_updated_at);
   if (stale !== null) return stale;
+  // A transaction that is already in frozen history cannot be changed at all.
+  const frozen = frozenFailure_(wallTimeText_(row.occurred_at));
+  if (frozen !== null) return frozen;
 
   const accounts = readAccounts_();
   // The split it has now, as spending: kept when the edit names none.
@@ -183,6 +186,8 @@ function deleteTransaction_(body) {
   if (row === undefined) return { ok: false, error: 'transaction_not_found' };
   const stale = staleTransaction_(row, body.expected_updated_at);
   if (stale !== null) return stale;
+  const frozen = frozenFailure_(wallTimeText_(row.occurred_at));
+  if (frozen !== null) return frozen;
 
   const accounts = readAccounts_();
   writeObject_(transactionsSheet_(), softDelete_(row));
@@ -355,6 +360,8 @@ function addFormOptions_(categories, scopes, accounts, payees) {
     rate_hint: 'Enter both amounts as they really were. No rate is stored.',
     other_empty_text: 'You have no second account of this kind yet.',
     timezone: settingValue_('home_timezone'),
+    // The earliest moment the When field takes: the cut-off, or '' while nothing is frozen.
+    earliest_at: currentCutoff_() === '' ? '' : currentCutoff_() + 'T00:00',
     empty_text: 'The category lists have not been set up yet. Set them up on Categories first.',
     accounts_link: 'Add an account',
   };
@@ -381,6 +388,7 @@ function currentMonth_() {
 // The months that have transactions, newest first, for the month picker. The
 // current month is always there, so the picker has somewhere to stand, and
 // the month after it once a recurring transaction or a budget target exists.
+// Nothing before the cut-off: those months have left the sheet.
 // Not cached: it depends on today.
 function viewMonths_() {
   const current = currentMonth_();
@@ -392,7 +400,10 @@ function viewMonths_() {
     const month = wallTimeText_(row.occurred_at).slice(0, 7);
     if (isMonth_(month)) seen[month] = true;
   });
-  return { ok: true, data: { current: current, months: Object.keys(seen).sort().reverse().map(monthOption_) } };
+  // Months before the cut-off are no longer whole in the sheet: they are not offered.
+  const first = currentCutoff_().slice(0, 7);
+  const months = Object.keys(seen).filter(function(month) { return month >= first; });
+  return { ok: true, data: { current: current, months: months.sort().reverse().map(monthOption_) } };
 }
 
 // ── view_transactions ─────────────────────────────────────────────────────────
@@ -455,7 +466,10 @@ function viewTransactions_(params) {
   }).sort(function(a, b) {
     if (a.at !== b.at) return a.at < b.at ? 1 : -1;
     const x = isoText_(a.row.created_at), y = isoText_(b.row.created_at);
-    return x < y ? 1 : x > y ? -1 : 0;
+    if (x !== y) return x < y ? 1 : -1;
+    // Entered in the same instant: by id, so the copy in Postgres lists them in the same order.
+    const i = textOf_(a.row.id), j = textOf_(b.row.id);
+    return i < j ? -1 : i > j ? 1 : 0;
   });
 
   const noRate = {};

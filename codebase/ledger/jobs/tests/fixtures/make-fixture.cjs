@@ -76,6 +76,9 @@ const edit = (id, changes) => {
     occurred_at: form.occurred_at, description: row.description, ...changes });
 };
 
+// The checkpoints tab exists from the first sync on; it is made here, empty, so its columns are in the fixture.
+runtime.ctx.checkpointsSheet_();
+
 snap('base');
 edit(tx.groceries, { from_amount: '60.00' });
 snap('amount_changed');
