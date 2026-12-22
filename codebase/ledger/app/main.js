@@ -6,7 +6,7 @@ import { initNav, showSection } from './core/nav.js';
 import { startAuth } from './core/auth.js';
 import { loadSettings, paintHeader } from './core/header.js';
 import { initMonths } from './core/months.js';
-import { endEdit } from './sections/add.js';
+import { endEdit, endConfirm } from './sections/add.js';
 
 const THEME_COLORS = { light: '#EEF1F5', dark: '#0D1117' };
 
@@ -50,11 +50,15 @@ function init() {
   document.addEventListener('lg:month', () => {
     state.home = { status: 'idle', data: null, message: '' };
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
+    // A form that is open stays open: its lists do not depend on the month.
+    state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null };
     showSection(state.section);
   });
   // The add form was left while it held a transaction being edited: the edit
   // is dropped, so Add is a new entry the next time it is opened.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endEdit(state.add); });
+  // The same for an expected item being confirmed there (Recurring → Confirm).
+  document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endConfirm(state.add); });
 
   // Dispatched after sign-in and after every successful change: the screen is
   // drawn again from fresh server data.
@@ -66,6 +70,7 @@ function init() {
     state.accounts = { status: 'idle', data: null, message: '', open: null, form: null, valuing: null };
     state.months = { status: 'idle', data: null };
     state.home = { status: 'idle', data: null, message: '' };
+    state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null };
     // The list comes back on the same month and filter.
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
     // The list comes back on the same search and filter.

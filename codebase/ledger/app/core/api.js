@@ -180,6 +180,13 @@ export const LedgerAPI = {
 
   // Home (task 11). `month` is yyyy-MM; '' means this month.
   viewHome: month => _get(_filled({ action: 'view_home', month })),
+
+  // Recurring (task 12). `month` is yyyy-MM; '' means this month. An update
+  // or a stop sends the updated_at it last saw.
+  viewRecurring:   month => _get(_filled({ action: 'view_recurring', month })),
+  createRecurring: fields => _post({ action: 'create_recurring', ...fields }),
+  updateRecurring: fields => _post({ action: 'update_recurring', ...fields }),
+  stopRecurring:   (id, expectedUpdatedAt) => _post({ action: 'stop_recurring', id, expected_updated_at: expectedUpdatedAt }),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.

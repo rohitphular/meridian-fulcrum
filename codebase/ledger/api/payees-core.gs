@@ -221,7 +221,8 @@ function mergePayee_(body) {
 
   const moved = repointPayee_(transactionsSheet_(), fromId, intoId);
   forgetTransactions_();
-  // The recurring tab arrives with task 12; until then there is nothing to move.
+  // Through existingSheet_, so a merge never makes the tab; it is there once
+  // anything recurring has been looked at or saved.
   const recurring = existingSheet_(RECURRING_SHEET);
   const movedRecurring = recurring === null ? 0 : repointPayee_(recurring, fromId, intoId);
   softDelete_(from);
@@ -337,6 +338,13 @@ function viewPayees_(params) {
       if (amount !== null) entry.received += amount;
     }
   });
+  // How many recurring transactions name each payee: one that is expected
+  // again is in use, even before its first transaction.
+  const recurringUses = {};
+  readRecurring_().forEach(function(row) {
+    const id = textOf_(row.payee_id);
+    if (id !== '') recurringUses[id] = (recurringUses[id] || 0) + 1;
+  });
   const statOf = function(row) {
     const id = String(row.id);
     return Object.prototype.hasOwnProperty.call(stats, id) ? stats[id] : { used: 0, spent: 0, received: 0, lastDay: '' };
@@ -377,9 +385,11 @@ function viewPayees_(params) {
     const spent = roundMoney_(stat.spent), received = roundMoney_(stat.received);
     const account = textOf_(row.linked_account_id) === '' ? undefined : accountOf[textOf_(row.linked_account_id)];
     const uses = countText_(stat.used, 'transaction', 'transactions');
+    const expected = recurringUses[String(row.id)] || 0;
+    const unused = stat.used === 0 && expected === 0;
     const actions = [{ key: 'edit', label: 'Edit', icon: 'pencil' }];
     if (targets.some(function(target) { return target.id !== String(row.id); })) actions.push({ key: 'merge', label: 'Merge into\u2026', icon: 'merge' });
-    if (stat.used === 0) actions.push({ key: 'retire', label: 'Remove', icon: 'trash' });
+    if (unused) actions.push({ key: 'retire', label: 'Remove', icon: 'trash' });
     else if (active) actions.push({ key: 'retire', label: 'Retire', icon: 'stop' });
     return {
       id:          String(row.id),
@@ -392,6 +402,7 @@ function viewPayees_(params) {
       line:        [typeKey === '' ? 'No type' : labelOf_(types, typeKey), channel === '' ? '' : labelOf_(channels, channel), area,
         stat.used === 0 ? 'not used' : 'used ' + (stat.used === 1 ? 'once' : stat.used + ' times'),
         stat.lastDay === '' ? '' : 'last ' + shortDay_(stat.lastDay),
+        expected === 0 ? '' : 'on ' + countText_(expected, 'recurring transaction', 'recurring transactions'),
         account === undefined ? '' : 'debt: ' + textOf_(account.name),
         // Paid directly to a beneficiary: the payee is one of the people you spend on.
         person === '' ? '' : 'paid directly to ' + (Object.prototype.hasOwnProperty.call(beneficiaryName, person) ? beneficiaryName[person] : person),
@@ -406,7 +417,7 @@ function viewPayees_(params) {
       form:        { name: name, payee_type_key: typeKey, channel: channel, area: area, beneficiary_key: person },
       actions:     actions,
       merge:       { label: 'Merge ' + uses, note: uses + ' will move to the payee you choose, and ' + name + ' is removed. This cannot be undone.' },
-      retire:      stat.used === 0
+      retire:      unused
         ? { ask: 'Remove ' + name + '? It was never used.', yes: 'Yes, remove' }
         : { ask: 'Retire ' + name + '? It stops being suggested when you add a transaction; its history stays.', yes: 'Yes, retire' },
     };

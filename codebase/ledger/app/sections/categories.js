@@ -4,8 +4,7 @@ import { el, esc } from '../core/utils.js';
 import { searchCategories } from '../core/category-search.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
-// Row actions that work. Later tasks add theirs here: 14 `budget`,
-// 12 `recurring`. A row's `actions_later` names the ones the
+// Row actions that work. Task 14 adds `budget` here. A row's `actions_later` names the ones the
 // server says are not ready for that row (`add` on kinds the form cannot record).
 const ACTION_HANDLERS = {
   // Opens the add form on this subcategory; what is already typed there stays.
@@ -18,6 +17,11 @@ const ACTION_HANDLERS = {
   transactions: key => {
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: key };
     document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'transactions' } }));
+  },
+  // Opens the new recurring form on this subcategory.
+  recurring: key => {
+    state.recurring = { ...state.recurring, open: null, form: { id: null, sub: key, draft: null, error: '', stopping: false, endTouched: false } };
+    document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'recurring' } }));
   },
 };
 

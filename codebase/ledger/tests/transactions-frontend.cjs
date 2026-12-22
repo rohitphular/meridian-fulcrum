@@ -36,12 +36,12 @@ test('Transactions and Add are sections, first after Home, with icons that exist
   const { dockLayout } = await load('_shared/utils.js');
   const sections = read('app/sections/sections.js');
   const entries = [...sections.matchAll(/\{ key: '([a-z]+)', label: '([A-Za-z ]+)',(?: dockLabel: '([A-Za-z]+)',)? icon: '([a-z]+)', render: \w+(, month: true)? \}/g)];
-  assert.deepEqual(entries.map(m => m[1]), ['home', 'transactions', 'add', 'accounts', 'payees', 'categories', 'settings']);
+  assert.deepEqual(entries.map(m => m[1]), ['home', 'transactions', 'add', 'accounts', 'recurring', 'payees', 'categories', 'settings']);
   for (const m of entries) assert.equal(hasIcon(m[4]), true, m[4]);
-  assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['home', 'transactions']);
+  assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['home', 'transactions', 'recurring']);   // Recurring is a month screen too (task 12)
   assert.equal(entries[2][3], 'Add');
-  // Seven sections (Payees joined in task 09, Home in task 11): four in the phone dock with Add raised in the middle, the rest under More.
-  assert.deepEqual(dockLayout(entries.map(m => m[1])), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['payees', 'categories', 'settings'], raised: true });
+  // Eight sections (Payees joined in task 09, Home in task 11, Recurring in task 12): four in the phone dock with Add raised in the middle, the rest under More.
+  assert.deepEqual(dockLayout(entries.map(m => m[1])), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['recurring', 'payees', 'categories', 'settings'], raised: true });
 });
 
 test('settle keeps a chosen subcategory and its kind, else falls to the first of the kind', async () => {
@@ -236,7 +236,7 @@ test('Categories opens the add form from a row, on every row but a retired one',
   const sheet = runtime.sheets.find(s => s.name === 'categories');
   sheet.rows[sheet.rows.findIndex(row => row.includes('groceries'))][sheet.rows[0].indexOf('is_active')] = false;
   runtime.ctx.bumpDataVersion_();
-  assert.deepEqual(runtime.get({ action: 'view_categories' }).data.rows.find(row => row.subcategory_key === 'groceries').actions_later, ['add']);
+  assert.deepEqual(runtime.get({ action: 'view_categories' }).data.rows.find(row => row.subcategory_key === 'groceries').actions_later, ['add', 'recurring']);   // task 12: nor can it recur
   sheet.rows[sheet.rows.findIndex(row => row.includes('groceries'))][sheet.rows[0].indexOf('is_active')] = true;
   runtime.ctx.bumpDataVersion_();
   // Every row the action is live on is a subcategory the form knows.

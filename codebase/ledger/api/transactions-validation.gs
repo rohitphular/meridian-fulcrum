@@ -4,6 +4,30 @@
 // subcategory's two scope columns decide everything about the accounts.
 // =============================================================================
 
+// Rules 2 and 3, shared with recurring transactions: each side is required
+// and eligible when the subcategory names a scope for it, and empty (account
+// and amount) when it does not.
+// Returns { ok: false, error } or { ok: true, sides: { from, to } } where a
+// side is null or { account (the row), amountText, amount: null }.
+function accountSides_(category, body, context) {
+  const sides = { from: null, to: null };
+  for (const side of ['from', 'to']) {
+    const scopeKey = textOf_(category[side + '_scope_key']);
+    const accountId = textOf_(body[side + '_account_id']);
+    const amountText = textOf_(body[side + '_amount']);
+    if (scopeKey === '') {
+      if (accountId !== '' || amountText !== '') return { ok: false, error: side + '_account_not_allowed' };
+      continue;
+    }
+    if (accountId === '') return { ok: false, error: side + '_account_required' };
+    const account = context.accounts.find(function(row) { return String(row.id) === accountId; });
+    const members = Object.prototype.hasOwnProperty.call(context.scopes, scopeKey) ? context.scopes[scopeKey] : [];
+    if (account === undefined || !isActive_(account) || members.indexOf(textOf_(account.subtype_key)) === -1) return { ok: false, error: side + '_account_ineligible' };
+    sides[side] = { account: account, amountText: amountText, amount: null };
+  }
+  return { ok: true, sides: sides };
+}
+
 // `context`: { categories (live rows by subcategory_key), scopes (subtype keys
 // by scope_key), accounts (live rows), homeTimezone, now (a Date), payees (live
 // rows), currentPayeeId (the payee an edited row has; '' for a new one),
@@ -23,21 +47,9 @@ function validateTransaction_(body, context) {
 
   // 2 and 3. Each side: required and eligible when the subcategory names a
   // scope for it; empty (account and amount) when it does not.
-  const sides = { from: null, to: null };
-  for (const side of ['from', 'to']) {
-    const scopeKey = textOf_(category[side + '_scope_key']);
-    const accountId = textOf_(body[side + '_account_id']);
-    const amountText = textOf_(body[side + '_amount']);
-    if (scopeKey === '') {
-      if (accountId !== '' || amountText !== '') return fail(side + '_account_not_allowed');
-      continue;
-    }
-    if (accountId === '') return fail(side + '_account_required');
-    const account = context.accounts.find(function(row) { return String(row.id) === accountId; });
-    const members = Object.prototype.hasOwnProperty.call(context.scopes, scopeKey) ? context.scopes[scopeKey] : [];
-    if (account === undefined || !isActive_(account) || members.indexOf(textOf_(account.subtype_key)) === -1) return fail(side + '_account_ineligible');
-    sides[side] = { account: account, amountText: amountText, amount: null };
-  }
+  const checkedSides = accountSides_(category, body, context);
+  if (checkedSides.ok !== true) return checkedSides;
+  const sides = checkedSides.sides;
 
   // 4. An amount for each account, greater than zero.
   for (const side of ['from', 'to']) {

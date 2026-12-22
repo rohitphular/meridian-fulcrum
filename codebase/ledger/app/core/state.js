@@ -56,7 +56,18 @@ export const state = {
   //   keep: the sub, kind and draft of the new entry the form held before,
   //   who: null or { keys, text } the split it was loaded with,
   //   whoExtra: the people it has who are no longer offered }.
-  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false }, error: '', flash: null, saving: false, editing: null },
+  // `confirming` is null, or the expected item (Recurring → Confirm) this
+  // entry will record: { recurring_id, note, back_label,
+  //   keep: the sub, kind, draft and touched of the new entry the form held }.
+  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false }, error: '', flash: null, saving: false, editing: null, confirming: null },
+
+  // Recurring for `month` (view_recurring). `open` is the key of the row
+  // showing its actions; `allOpen` is the list of everything set up being
+  // unfolded. `form` is null or { id (null for a new one), sub (the
+  // subcategory a new one starts on, or null), draft (null until the lists
+  // have arrived), error, stopping (asking "Stop?"), endTouched (Ends was
+  // typed, so it no longer follows the account) }.
+  recurring: { status: 'idle', data: null, message: '', open: null, allOpen: false, form: null },
 
   // Payees. `q` and `unset` (only payees with no type) narrow the list; they
   // are sent to the server and survive a reload. `open` is the id of the row

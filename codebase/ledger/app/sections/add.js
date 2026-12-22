@@ -109,9 +109,12 @@ export function needsSecond(category, draft) {
 // What a save sends. Only the sides the subcategory has are sent. One typed
 // amount goes to both; between two currencies each side sends its own. The
 // server checks all of it again. `loaded` is the beneficiary keys a
-// transaction being edited came with; null for a new one.
-export function transactionBody(draft, category, when, form, loaded = null) {
+// transaction being edited came with; null for a new one. `recurringId` is the
+// recurring transaction a confirmed entry belongs to.
+export function transactionBody(draft, category, when, form, loaded = null, recurringId = '') {
   const body = { subcategory_key: category.subcategory_key, occurred_at: when, description: draft.description };
+  // Confirming an expected item: the entry says which recurring transaction it is.
+  if (recurringId !== '') body.recurring_id = recurringId;
   const chosen = chosenSides(category, draft);
   const two = category.from !== null && category.to !== null && twoCurrencies(form, category, draft) !== null;
   if (category.from !== null) { body.from_account_id = chosen.from; body.from_amount = draft.amount; }
@@ -231,6 +234,40 @@ export function endEdit(add) {
   add.payeeHint = '';
 }
 
+// Recurring → Confirm: the form starts from what was expected (`prefill`, from
+// view_recurring) and keeps the new entry it held for afterwards. Nothing is
+// saved until the user saves it; everything can be changed first.
+export function startConfirm(add, prefill) {
+  endEdit(add);
+  const keep = add.confirming !== null ? add.confirming.keep : { sub: add.sub, kind: add.kind, draft: { ...add.draft }, touched: { ...add.touched } };
+  add.confirming = { recurring_id: prefill.recurring_id, note: prefill.note ?? '', back_label: prefill.back_label ?? '', keep };
+  add.sub = prefill.subcategory_key;
+  add.kind = null;
+  add.draft = { amount: prefill.amount, amount2: '', from: prefill.from_account_id, to: prefill.to_account_id, when: prefill.occurred_at, description: '', payee: prefill.payee_name ?? '', who: null };
+  // Everything was chosen for this entry: a payee used before fills in nothing.
+  add.touched = { sub: true, from: true, to: true };
+  add.pick = false;
+  add.q = '';
+  add.error = '';
+  add.flash = null;
+  add.payeeHint = '';
+}
+
+// The confirmation is over, saved or not: the form goes back to the new entry it held.
+export function endConfirm(add) {
+  if (add.confirming === null || add.confirming === undefined) return;
+  const keep = add.confirming.keep;
+  add.confirming = null;
+  add.sub = keep.sub;
+  add.kind = keep.kind;
+  add.draft = { ...keep.draft };
+  add.touched = { ...keep.touched };
+  add.pick = false;
+  add.q = '';
+  add.error = '';
+  add.payeeHint = '';
+}
+
 // ── Markup ────────────────────────────────────────────────────────────────────
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
@@ -243,8 +280,9 @@ function _readable(form) {
 function _page() {
   const o = state.options;
   const e = state.add.editing;
+  const c = state.add.confirming ?? null;
   const title = e === null ? 'Add transaction' : 'Edit transaction';
-  const back = e === null ? '' : button('Back to Transactions', { id: 'addCancel', iconName: 'left' });
+  const back = e !== null ? button('Back to Transactions', { id: 'addCancel', iconName: 'left' }) : c !== null ? button(c.back_label, { id: 'addBack', iconName: 'left' }) : '';
   const failed = text => pageHead(title) + card('', message('err', text) + `<div class="ctl">${button('Try again', { id: 'addRetry', iconName: 'sync', variant: 'primary' })}${back}</div>`);
   if (e !== null && e.status === 'failed') return failed(e.message);
   if (e !== null && e.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading the transaction…</p>');
@@ -312,12 +350,15 @@ function _form(form) {
     : `<span class="hint">${esc(category.description)}</span>`;
 
   const e = a.editing;
+  const c = a.confirming ?? null;
   const save = `<button type="submit" class="primary" id="addSave"${blocked(category) || needsSecond(category, d) ? ' disabled' : ''}>${icon('check')}${e === null ? 'Save transaction' : 'Save changes'}</button>`
-    + (e === null ? '' : button('Cancel', { id: 'addCancel', iconName: 'x' }));
+    + (e === null ? '' : button('Cancel', { id: 'addCancel', iconName: 'x' }))
+    + (c === null ? '' : button(c.back_label, { id: 'addBack', iconName: 'left' }));
 
-  return (a.flash === null || e !== null ? '' : `<div id="addFlash">${message('ok', a.flash.text)}${a.flash.warn === '' ? '' : message('warn', a.flash.warn)}</div>`)
+  return (a.flash === null || e !== null || c !== null ? '' : `<div id="addFlash">${message('ok', a.flash.text)}${a.flash.warn === '' ? '' : message('warn', a.flash.warn)}</div>`)
     + '<form class="card add-form" id="addForm" novalidate autocomplete="off">'
     + (a.error === '' ? '' : message('err', a.error))
+    + (c === null || c.note === '' ? '' : message('warn', c.note))
     + (e === null || e.note === '' ? '' : message('warn', e.note))
     + `<div class="field add-kind"><span class="eyebrow" id="addKindL">Kind</span><div class="seg kinds" role="group" aria-labelledby="addKindL">${kinds}</div></div>`
     + '<div class="form">'
@@ -456,11 +497,25 @@ async function _save() {
   const form = state.options.data.add_form;
   const category = _category(form, a.sub);
   const loaded = a.editing === null ? null : (a.editing.who?.keys ?? []);
-  const body = transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form, loaded);
+  const confirming = a.editing === null ? a.confirming ?? null : null;
+  const body = transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form, loaded, confirming === null ? '' : confirming.recurring_id);
   if (a.editing !== null) { _saveEdit(body); return; }
   a.saving = true;
   const response = await LedgerAPI.createTransaction(body);
   a.saving = false;
+  if (response.ok === true && confirming !== null) {
+    const warn = response.data.warning_text ?? '';
+    showMsg(warn === '' ? response.data.message : `${response.data.message} ${warn}`, warn === '' ? 'success' : 'warn');
+    // Back to Recurring, where the row shows as done (unless the form was left
+    // while the save was on its way: then the screen in front is drawn again).
+    if (a.confirming === confirming) {
+      endConfirm(a);
+      window.scrollTo(0, 0);
+      state.section = 'recurring';
+    }
+    document.dispatchEvent(new CustomEvent('lg:reload'));
+    return;
+  }
   if (response.ok === true) {
     // The same subcategory and account stay for the next entry. When goes
     // back to now, so a date typed for one entry never lands on the next.
@@ -529,6 +584,8 @@ function _attachEvents() {
     const b = e.target.closest('button');
     if (b === null) return;
     if (b.id === 'addCancel') { _leaveEdit(false); return; }
+    // Leaving puts the confirmation away (lg:leave); nothing was saved.
+    if (b.id === 'addBack') { window.scrollTo(0, 0); document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'recurring' } })); return; }
     if (b.id === 'addRetry') {
       const e = state.add.editing;
       if (e !== null && e.status === 'failed') e.status = 'idle';

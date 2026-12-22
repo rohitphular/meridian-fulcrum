@@ -24,6 +24,7 @@ function getActions_() {
     view_payees: viewPayees_,
     view_beneficiaries: viewBeneficiaries_,
     view_home: viewHome_,
+    view_recurring: viewRecurring_,
   };
 }
 
@@ -46,6 +47,9 @@ function postActions_() {
     create_beneficiary: createBeneficiary_,
     update_beneficiary: updateBeneficiary_,
     retire_beneficiary: retireBeneficiary_,
+    create_recurring: createRecurring_,
+    update_recurring: updateRecurring_,
+    stop_recurring: stopRecurring_,
   };
 }
 
@@ -193,6 +197,14 @@ function errorMessage_(code) {
     beneficiary_name_required:  'A beneficiary needs a name with at least one letter or digit.',
     beneficiary_self_required:  'One beneficiary is you. It cannot be retired or given another relationship.',
     beneficiary_attribute_invalid: 'Choose a relationship from the list, yes or no, and a birth year of four digits that is not in the future.',
+    recurring_name_required:    'A recurring transaction needs a name.',
+    recurring_amount_invalid:   'Enter an expected amount greater than zero.',
+    recurring_schedule_invalid: 'Choose how often it happens, and the day it falls on: a day of the month from 1 to 31, a weekday, or a month.',
+    recurring_dates_invalid:    'Enter the first day it can fall on. If it ends, the end cannot be before the start.',
+    recurring_subcategory_invalid: 'Choose a category that is in use. An adjustment cannot recur.',
+    recurring_amount_locked:    'This one has already been confirmed, so its amount stays as it was. Stop it from today and add a new one with the new amount.',
+    recurring_not_found:        'That recurring transaction is no longer there. Reload and try again.',
+    recurring_stopped:          'This one has already ended.',
     account_not_found:          'That account is no longer there. Reload and try again.',
     account_closed:             'That account is closed.',
     account_not_settled:        'The account still has a balance. Bring it to zero before closing.',

@@ -46,11 +46,14 @@ function createTransaction_(body) {
     beneficiaries: readLookup_('beneficiaries'), currentSplit: [],
   });
   if (checked.ok !== true) return checked;
+  // Confirming an expected item: the recurring transaction it belongs to must be there.
+  const recurringId = textOf_(body.recurring_id);
+  if (recurringId !== '' && findRecurring_(readRecurring_(), recurringId) === undefined) return { ok: false, error: 'recurring_not_found' };
 
   // Every check has passed: a payee typed for the first time is added now,
   // with the transaction, never without it.
   const payee = savePayeeFor_(checked);
-  const row = stampCreate_(Object.assign({ payee_id: '', recurring_id: '' }, checked.transaction));
+  const row = stampCreate_(Object.assign({ payee_id: '' }, checked.transaction, { recurring_id: recurringId }));
   appendObject_(transactionsSheet_(), row);
   saveSplit_(row.id, checked.split);
   forgetTransactions_();
@@ -376,12 +379,15 @@ function currentMonth_() {
 }
 
 // The months that have transactions, newest first, for the month picker. The
-// current month is always there, so the picker has somewhere to stand.
+// current month is always there, so the picker has somewhere to stand, and
+// the month after it once a recurring transaction exists.
 // Not cached: it depends on today.
 function viewMonths_() {
   const current = currentMonth_();
   const seen = {};
   seen[current] = true;
+  // With anything recurring set up, next month is there to look ahead to.
+  if (readRecurring_().length > 0) seen[nextMonth_(current)] = true;
   liveRows_(readTransactions_()).forEach(function(row) {
     const month = wallTimeText_(row.occurred_at).slice(0, 7);
     if (isMonth_(month)) seen[month] = true;

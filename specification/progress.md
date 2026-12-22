@@ -19,7 +19,7 @@ A task is `done` only when its automated tests pass, its manual checks have been
 | 09 | [Payees](tasks/09-payees/task.md) | [mock](tasks/09-payees/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 260 automated tests pass. Payees looked at on the local stand-in backend at 375 wide (the build also checked 320 to 1280, dark, edit, merge, retire and the payee field on the Add form). Not done on the real backend: manual checks 1–8, and the payee suggestions on a real phone keyboard. |
 | 10 | [Beneficiaries](tasks/10-beneficiaries/task.md) | [mock](tasks/10-beneficiaries/mock.html) | built, waiting on user | 2026-12-22 | Deployed and pushed. 300 automated tests pass. The Who for chips and the Beneficiaries card looked at on the local stand-in backend at 375 wide (the build also checked 320, 882, 1024, 1280 and dark). Not done on the real backend: manual checks 1–7. |
 | 11 | [Home](tasks/11-home/task.md) | [mock](tasks/11-home/mock.html) | built, waiting on user | 2026-12-22 | Deployed and pushed. 324 automated tests pass, with the brief's figures (income 6,721.74, left over 4,651.74). Home looked at on the local stand-in backend at 1280 and 375 wide (the build also checked 320, 882, dark, a short month and a month with only moves). Not done on the real backend: manual checks 1–7. |
-| 12 | [Recurring transactions](tasks/12-recurring/task.md) | [mock](tasks/12-recurring/mock.html) | not started | | |
+| 12 | [Recurring transactions](tasks/12-recurring/task.md) | [mock](tasks/12-recurring/mock.html) | built, waiting on user | 2026-12-22 | Deployed and pushed. 365 automated tests pass. Recurring looked at on the local stand-in backend at 375 wide (the build also checked 1280, dark, the form, Confirm, edit and Stop). Not done on the real backend: the brief's manual checks. |
 | 13 | [Debts](tasks/13-debts/task.md) | [mock](tasks/13-debts/mock.html) | not started | | |
 | 14 | [Budget](tasks/14-budget/task.md) | [mock](tasks/14-budget/mock.html) | not started | | |
 | 15 | [Postgres and Sync now](tasks/15-postgres-and-sync/task.md) | [mock](tasks/15-postgres-and-sync/mock.html) | not started | | |
@@ -33,6 +33,7 @@ Add one line per working session, newest first: date, task, what was done, what 
 
 | Date | Task | What happened |
 |---|---|---|
+| 2026-12-22 | 12 | Built recurring: `api/recurring-schema.gs`, `-validation.gs`, `-core.gs` (`view_recurring`, `create_recurring`, `update_recurring`, `stop_recurring`) and `app/sections/recurring.js`. The month's expected items with Done, due and Upcoming; **Confirm** opens the Add form prefilled and links the entry by `recurring_id`; the Categories **Recurring** action opens the form. Nothing runs on a schedule, so no trigger or new permission is needed. |
 | 2026-12-22 | 11 | Built Home: `api/home-core.gs` (`view_home`) and `app/sections/home.js`. Left over with its pill, net worth, the four-part bar, four tiles, the borrowing band, and Where it went with shares of income. Home is the first section and follows the header month. |
 | 2026-12-22 | 10 | Built beneficiaries: `api/beneficiaries-schema.gs`, `-validation.gs`, `-core.gs` (`view_beneficiaries`, `create_beneficiary`, `update_beneficiary`, `retire_beneficiary`), the `transaction_beneficiaries` tab and rule 9, **Who for** chips on spending with an even split, the split on transaction rows, the Beneficiaries card on Settings, and **Paid directly to** on a payee. |
 | 2026-12-21 | 09 | Built payees: `api/payees-schema.gs`, `-validation.gs`, `-core.gs` (`view_payees`, `match_payee`, `update_payee`, `merge_payee`, `retire_payee`); a payee field on the Add form for income and spending with suggestions and prefill; payee in the transactions search; the Payees screen with spending by type, place and channel. |
@@ -57,6 +58,9 @@ Anything that differs from a task brief, and why. Newest first.
 
 | Date | Task | Decision |
 |---|---|---|
+| 2026-12-22 | 12 | Nothing is posted until confirmed. Confirm shows only on rows that are due; upcoming rows offer Edit. The prefill time is 09:00 on the expected day, or now when that is today. A confirmed item still counts at its expected amount in the figures. |
+| 2026-12-22 | 12 | The amount is locked once an entry carries the item's id (`recurring_amount_locked`). Update and stop need the row's `updated_at`. New code `recurring_stopped`. Weekly items match an entry within the Monday-to-Sunday week, others within the month. |
+| 2026-12-22 | 12 | A folded Everything set up list lets items outside the shown month be edited or stopped. `view_months` offers next month once anything recurring exists. Skipped status, a notes field and Due soon on Home are not built. Confirm is a plain button, not a primary one, because a month shows many of them. |
 | 2026-12-22 | 11 | Each transaction is converted at its own day's rate and rounded to the penny before adding, so the parts add up exactly; figures are shown without pennies. `view_home` is cached by month, display currency and today. |
 | 2026-12-22 | 11 | Invested is money into investments minus withdrawals; when negative the tile shows it and the bar has no part for it. Bar parts are shares of spending + debt repaid + invested + left over, negatives counted as zero. |
 | 2026-12-22 | 11 | Above zero is Surplus in teal, below zero is Short this month in red, exactly zero has no pill. Net worth stays ink when negative. The borrowing band does not claim the month is short. Change since last month and Due soon are not built (Due soon needs task 12). |
@@ -124,5 +128,6 @@ Steps marked **Needs you** in a task that are not yet done.
 | 09 | Do manual checks 1–8. Say whether Payees as a list is fine (the mock had a 9-column table), and whether typing a retired payee's name should bring it back |
 | 10 | Do manual checks 1–7. Say whether a retired beneficiary needs a **Bring back** action (today it means setting `is_active` in the sheet) |
 | 11 | Do manual checks 1–7. Say whether net worth should show the change since last month (in the specification's table, not in the build table), and whether the spending part of the bar should stay ember |
+| 12 | Set up your real recurring items (rent, salary, loan repayments) and do the brief's manual checks. Say whether upcoming rows should also offer Confirm, and whether Left after commitments should use the actual amount once an item is confirmed |
 | 15 | A `ledger` database on the prod Postgres; a service account with access to the sheet, key path in the environment file |
 | 18 | Agreement to clear the test data; the go-ahead to commit and push |
