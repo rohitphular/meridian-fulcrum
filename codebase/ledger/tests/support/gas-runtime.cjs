@@ -20,10 +20,12 @@ const API = path.resolve(__dirname, '../../api');
 function memoryProperties(initial = {}) {
   const store = new Map(Object.entries(initial));
   const writes = [];
+  // How many times a property was read: a screen must not read one per row.
+  const counts = { reads: 0 };
   return {
-    store, writes,
+    store, writes, counts,
     service: { getScriptProperties: () => ({
-      getProperty: key => (store.has(key) ? store.get(key) : null),
+      getProperty: key => { counts.reads++; return store.has(key) ? store.get(key) : null; },
       getKeys: () => [...store.keys()],
       setProperty: (key, value) => { writes.push([key, value]); store.set(key, String(value)); },
     }) },
@@ -43,18 +45,46 @@ function memoryCache() {
   };
 }
 
-// What Sheets does with a written string: one that starts with = + - or @ is
-// read as a formula (counted in `formulas`, so a test can see it happen); a
-// leading apostrophe means "text" and is not part of the stored value.
+// What Sheets does with a written string. A leading apostrophe means "text"
+// and is not part of the stored value. One that starts with = + - or @ is read
+// as a formula (counted in `formulas`, so a test can see it happen). Anything
+// else is read the way a person typing it would be: `TRUE` is a boolean,
+// `007`, `1e5`, `50%` and `£20` are numbers, `10:30` is a time and `7/11` or
+// `March 2026` a date (see typedValue). Not modelled: the app's own machine
+// values (yyyy-MM-dd, yyyy-MM-ddTHH:mm:ss, ISO timestamps) stay text here,
+// where real Sheets may make date cells of them; every reader takes both.
 const FORMULA_START = /^[=+\-@]/;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+function typedValue(text) {
+  const t = text.trim();
+  if (/^(true|false)$/i.test(t)) return t.toLowerCase() === 'true';
+  if (/^\d+(\.\d+)?%$/.test(t)) return Number(t.slice(0, -1)) / 100;
+  if (/^[\u00a3$\u20ac\u20b9]\d[\d,]*(\.\d+)?$/.test(t)) return Number(t.slice(1).replace(/,/g, ''));
+  if (/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t)) return Number(t);
+  const time = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(t);
+  if (time !== null && Number(time[1]) < 24 && Number(time[2]) < 60) return new Date(Date.UTC(1899, 11, 30, Number(time[1]), Number(time[2]), Number(time[3] ?? 0)));
+  // Day/month, as a sheet set to the United Kingdom reads it.
+  const slash = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/.exec(t);
+  if (slash !== null && Number(slash[1]) >= 1 && Number(slash[1]) <= 31 && Number(slash[2]) >= 1 && Number(slash[2]) <= 12) {
+    const year = slash[3] === undefined ? 2026 : Number(slash[3]) < 100 ? 2000 + Number(slash[3]) : Number(slash[3]);
+    return new Date(Date.UTC(year, Number(slash[2]) - 1, Number(slash[1])));
+  }
+  const named = /^([a-z]{3,9}) (\d{4})$/i.exec(t);
+  if (named !== null) {
+    const month = MONTHS.findIndex(name => named[1].toLowerCase() === name || (named[1].length > 3 && new Date(Date.UTC(2000, MONTHS.indexOf(name), 1)).toLocaleString('en-GB', { month: 'long', timeZone: 'UTC' }).toLowerCase() === named[1].toLowerCase()));
+    if (month !== -1) return new Date(Date.UTC(Number(named[2]), month, 1));
+  }
+  return text;
+}
 
 class Sheet {
   constructor(name, rows = []) { this.name = name; this.rows = rows.map(row => row.slice()); this.reads = 0; this.writes = 0; this.formulas = 0; }
   entered(value) {
     if (typeof value !== 'string') return value;
     if (value.startsWith("'")) return value.slice(1);
-    if (FORMULA_START.test(value)) this.formulas++;
-    return value;
+    if (FORMULA_START.test(value)) { this.formulas++; return value; }
+    return typedValue(value);
   }
   getName() { return this.name; }
   setName(name) { this.name = name; }
@@ -72,6 +102,9 @@ class Sheet {
     this.rows.splice(start - 1, count);
   }
   getLastColumn() { return Math.max(0, ...this.rows.map(row => row.length)); }
+  // A new sheet is 26 columns wide; `columns` narrows or widens the grid for a test.
+  getMaxColumns() { return Math.max(this.columns ?? 26, this.getLastColumn()); }
+  insertColumnsAfter(after, count) { if (after !== this.getMaxColumns()) throw new Error('fake sheet: columns can only be added at the end'); this.columns = after + count; }
   getDataRange() { return { getValues: () => { this.reads++; return this.rows.map(row => row.slice()); } }; }
   setFrozenRows() {}
   appendRow(row) { this.writes++; this.rows.push(row.map(value => this.entered(value))); }
@@ -145,4 +178,4 @@ function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock =
   return { ctx, props, cache, logs, lock, sheets, Sheet, get, post, anon, token };
 }
 
-module.exports = { API, Sheet, gasRuntime, memoryCache, memoryProperties };
+module.exports = { API, Sheet, gasRuntime, memoryCache, memoryProperties, typedValue };

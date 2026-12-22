@@ -70,9 +70,13 @@ class SyncService:
         self._lock = threading.Lock()
         self._steps: list[dict[str, str]] = []
         self._message = ""
+        # How many runs this job has started since it was started itself. The app compares it with the
+        # number it saw before pressing Sync now, to tell the run it asked for from an earlier one when
+        # the answer to its request is lost.
+        self._runs = 0
 
     def _run_state(self, running: bool) -> Body:
-        return {"running": running, "steps": [dict(step) for step in self._steps], "message": "" if running else self._message}
+        return {"running": running, "runs": self._runs, "steps": [dict(step) for step in self._steps], "message": "" if running else self._message}
 
     def status(self) -> Body:
         """Per table: rows in PostgreSQL, the last pull and the rows waiting; and the last run's steps.
@@ -125,6 +129,7 @@ class SyncService:
             return fail("sync_running", "A sync is already running. Wait for it to finish.")
         try:
             self._message = ""
+            self._runs += 1
 
             def progress(steps: list[dict[str, str]]) -> None:
                 self._steps = steps

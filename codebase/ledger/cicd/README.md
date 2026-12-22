@@ -116,9 +116,20 @@ Prune is the only step that removes anything, and it removes only from the
 sheet. It cannot run unless Pull and Verify passed in the same run and the
 checkpoints were written and read back. The backend refuses it unless every
 checkpoint carries exactly that cut-off, every row to be removed is named by
-the job with the `updated_at` Postgres holds for it, and no balance would
-change. For each currency the latest rate on or before the cut-off stays in the
-sheet. Nothing is ever deleted from Postgres.
+the job with the `updated_at` and the values Postgres holds for it, those are
+the values the sheet has at that moment, and no balance would change. For each
+currency the latest rate on or before the cut-off stays in the sheet. Nothing is
+ever deleted from Postgres.
+
+**Editing a row by hand in the sheet.** Sync finds what changed by `updated_at`,
+so a cell changed by hand is not copied to Postgres unless that row's
+`updated_at` changes too. After any hand edit, set the row's `updated_at` to
+the time now, in the form the other rows have (`2026-12-22T09:30:00.000Z`).
+If you forget, nothing is lost: Prune compares every column of every row it is
+about to remove with Postgres, and stops with *The row … of the … tab is not
+the same in the sheet and in Postgres*, naming the tab, the row's id and the
+columns. Set that row's `updated_at` and sync again. A changed amount is caught
+earlier, by Verify, because the balances no longer agree.
 
 The service account stays a **Viewer**: the job never writes to the sheet
 itself. The three writes go through the Apps Script backend (`write_rates`,
@@ -142,6 +153,16 @@ itself. The three writes go through the Apps Script backend (`write_rates`,
 - A failed step leaves the sheet as it was at that point; press **Sync now**
   again. If Prune failed after Checkpoint succeeded, balances are still right
   (the checkpoints and the old rows agree) and the next sync finishes the prune.
+  Prune removes transactions first, then their beneficiary rows, then rates. If
+  it stops part-way, the sheet may hold beneficiary rows whose transaction has
+  gone; they change nothing on any screen and the next sync removes them.
+- Rates: the source is asked only for the days after the latest day that has
+  rates, and for gaps longer than four days. If it cannot be read for days
+  before the cut-off, the Rates step says so and the sync goes on; if it cannot
+  be read for a day from the cut-off on, the sync stops at Rates as before.
+- **Sync now** has no time limit in the browser. If the page loses its
+  connection to the local job while a sync runs, the card keeps asking the job
+  until the run stops and then shows its real result.
 - To put the sheet back exactly: Google Sheets → File → Version history →
   restore the version from before the sync. Make a named version first
   (File → Version history → Name current version) before the first real sync.
@@ -215,3 +236,48 @@ currency until the next sync makes it again.
   hand: a row that cannot be read is ignored.
 - The all-time figures are as of the last sync. An entry made since then shows
   in the sheet's own totals at once and in the all-time figure after the next sync.
+
+## If sign-in is paused or locked
+
+A wrong PIN and a wrong authenticator code get the same answer (*The PIN or the
+code is not right*), so a guess never learns which one was wrong. Two separate
+guards then apply.
+
+- **Locked** (*Locked after 3 wrong attempts…*): three failures in a row from one
+  address lock that address. It stays locked until you clear it: open the
+  sheet, tab `audit_access`, find the row with that address in `ip`, and set
+  `is_locked` to `FALSE` (or delete the row). Sign in again. The tab is read
+  by its header names, so the columns may be in any order.
+- **Paused** (*Too many wrong attempts…*): five failures within 15 minutes, from
+  anywhere, pause sign-in for everyone. Nothing is stored for this in the
+  sheet or in Script Properties (it is a counter in the script cache), so
+  there is nothing to clear: it ends by itself 15 minutes after the last
+  failure that counted. Attempts made while it is paused are refused before
+  anything is checked and do not extend it.
+- **If someone keeps hammering the address**, the pause comes back every 15
+  minutes and you cannot get in. The way out is a new address: in the Apps
+  Script editor, Deploy → New deployment (web app, execute as you, anyone has
+  access), copy its `/exec` URL and its deployment id into `cicd/envs.json`
+  (`script_url`, `deployment_id`) and the URL into `SCRIPT_URL` in
+  `app/config.js`, then commit and push so GitHub Pages serves it. Archive the
+  old deployment (Deploy → Manage deployments) so the old address answers
+  nothing. The local job reads the new URL from `cicd/envs.json` the next time
+  it starts.
+- The local job sends no address of its own, so it has no row in
+  `audit_access` and cannot be locked out that way. Its sign-in failures still
+  count towards the pause.
+
+## Releasing a new version of the page
+
+`LEDGER_VERSION` at the top of `app/index.html` is the one version every
+stylesheet, `config.js` and every module is fetched by (`file?v=<version>`; the
+modules through an import map, so no import statement changes). Raise it
+together with `APP_VERSION` in `api/app-config.gs` on every release: a browser
+that has kept the old files then fetches the new ones on its next ordinary
+load, with no hard refresh. `make ledger-test` fails if the two numbers differ,
+or if a module file is missing from `LEDGER_MODULES` in `app/index.html`.
+GitHub Pages lets a browser keep `index.html` itself for up to ten minutes, so
+on every load the page also asks for itself afresh and, when a newer
+`LEDGER_VERSION` is out, loads itself again once (at most once per version).
+The same check runs when the copy the browser kept is older than that.
+

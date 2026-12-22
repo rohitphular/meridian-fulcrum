@@ -57,7 +57,8 @@ def pull(conn: Any, tables: dict[str, list[Row]]) -> dict[str, int]:
             for table in TABLES:
                 changed = changed_since(tables[table], cursors[table])
                 if table == SPLITS:
-                    # A changed transaction's split is replaced as a set, whichever of its rows changed.
+                    # A changed transaction's split is replaced as a set, whichever of its rows changed
+                    # (replace_splits leaves alone a transaction the sheet has no beneficiary rows for).
                     ids = set(changed_transactions)
                     store.replace_splits(cursor, changed_transactions, [row for row in tables[table] if row["transaction_id"] in ids])
                     store.upsert(cursor, table, [row for row in changed if row["transaction_id"] not in ids])

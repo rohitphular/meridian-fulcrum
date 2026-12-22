@@ -65,6 +65,7 @@ function postActions_() {
 
 function doGet(e) {
   try {
+    newExecution_();
     const params = e !== null && e !== undefined && e.parameter ? e.parameter : {};
     const refused = refuseUnlessSignedIn_(extractMeta(params), params.token);
     if (refused !== null) return fail_(refused);
@@ -72,12 +73,13 @@ function doGet(e) {
     if (handler === null) return fail_('unknown_action');
     return json(withMessage_(handler(params)));
   } catch (error) {
-    return requestFailure_('doGet');
+    return requestFailure_('doGet', error);
   }
 }
 
 function doPost(e) {
   try {
+    newExecution_();
     let body;
     try { body = JSON.parse(e.postData.contents); }
     catch (_) { return fail_('invalid_json'); }
@@ -94,7 +96,7 @@ function doPost(e) {
     if (handler === null) return fail_('unknown_action');
     return underLock_(function() { return handler(body); }, true);
   } catch (error) {
-    return requestFailure_('doPost');
+    return requestFailure_('doPost', error);
   }
 }
 
@@ -118,7 +120,7 @@ function underLock_(fn, changesData) {
   } catch (error) {
     // A handler may have written rows before throwing; invalidate to be safe.
     if (changesData) { try { bumpDataVersion_(); } catch (_) { console.error('doPost: error=data_version_bump_failed'); } }
-    return requestFailure_('doPost');
+    return requestFailure_('doPost', error);
   } finally {
     lock.releaseLock();
   }
@@ -149,8 +151,8 @@ function errorMessage_(code) {
     busy_retry:      'Another change is being saved. Try again in a moment.',
     stale_write:     'This was changed somewhere else. Reload and try again.',
     request_failed:  'Something went wrong on the server. Try again.',
+    sheet_header_damaged: 'The header row of a tab has been changed, so the app cannot read it. Put the column names back in row 1, then try again.',
     auth:            'You are no longer signed in. Unlock again.',
-    totp_invalid:    'That code is not valid. Codes change every 30 seconds.',
     locked:          'Locked after ' + MAX_FAILURES + ' wrong attempts. It stays locked until you unlock it in the sheet.',
     too_many_attempts: 'Too many wrong attempts. Wait 15 minutes and try again.',
     not_setup:       'Sign-in has not been set up on the server yet.',
@@ -183,6 +185,7 @@ function errorMessage_(code) {
     checkpoint_mismatch:        'The checkpoints would change a balance, so nothing was written.',
     prune_not_checkpointed:     'History can be removed only up to the date every checkpoint carries. Nothing was removed.',
     prune_not_verified:         'A row before the cut-off is not in Postgres exactly as the sheet has it, so nothing was removed. Sync again.',
+    prune_row_differs:          'A row before the cut-off is not the same in the sheet and in Postgres, so nothing was removed.',
     prune_would_change_balance: 'Removing that history would change a balance, so nothing was removed.',
     rates_invalid:              'The rates sent were not valid, so nothing was written.',
     reports_invalid:            'The reports sent were not valid, so nothing was written.',
@@ -195,6 +198,7 @@ function errorMessage_(code) {
     to_account_required:        'Choose the account the money went into.',
     to_account_not_allowed:     'This category does not put money into an account.',
     to_account_ineligible:      'That account cannot receive money for this category.',
+    request_id_invalid:         'The app could not name this save. Reload the app and try again.',
     amount_invalid:             'Enter an amount greater than zero.',
     same_account:               'The two accounts must be different.',
     amounts_differ:             'Both accounts hold the same currency, so the two amounts must be equal.',
@@ -241,7 +245,12 @@ function errorMessage_(code) {
 }
 
 // Unexpected errors are logged by handler name only and never returned raw.
-function requestFailure_(handler) {
+// A failure raised with knownFailure_ carries its own code and sentence.
+function requestFailure_(handler, error) {
+  if (error !== undefined && error !== null && error.ledgerFailure !== undefined && error.ledgerFailure !== null) {
+    console.error(handler + ': error=' + error.ledgerFailure.error);
+    return json(withMessage_({ ok: false, error: error.ledgerFailure.error, message: error.ledgerFailure.message }));
+  }
   console.error(handler + ': error=request_failed');
   return fail_('request_failed');
 }

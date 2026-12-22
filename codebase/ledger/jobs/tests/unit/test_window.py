@@ -11,8 +11,8 @@ import pytest
 from core.window import cutoff_for, day_text, today_in
 from rates.source import derive, parse_chart
 from sheets.backend import SheetBackend, stamp_text
-from sync.prune import candidates
-from sync.rates import missing_days, whole_sets
+from sync.prune import candidates, proof_text, proof_values
+from sync.rates import missing_days, wanted_spans, whole_sets
 from sync.verify import sheet_cutoff, window_rows
 from views.figures import Book, amount_text, fixed, js_round, round_money
 from views.screens import _percent_text, _share
@@ -112,6 +112,63 @@ def test_a_prune_takes_what_is_before_the_cut_off_and_keeps_each_currencys_lates
     assert [row["id"] for row in leaving["transactions"]] == ["old", "gone"]
     assert [row["id"] for row in leaving["transaction_beneficiaries"]] == ["s1", "s3"]
     assert [row["id"] for row in leaving["exchange_rates"]] == ["g1", "i1"]
+    # Transactions go first: a prune that stops part-way never leaves a transaction without its beneficiary rows.
+    assert list(leaving) == ["transactions", "transaction_beneficiaries", "exchange_rates"]
+    # A beneficiary row whose transaction an earlier, unfinished prune removed goes with the next one.
+    tables["transaction_beneficiaries"].append({"id": "s4", "transaction_id": "pruned-last-time"})
+    assert [row["id"] for row in candidates(tables, CUTOFF)["transaction_beneficiaries"]] == ["s1", "s3", "s4"]
+
+
+def test_a_row_is_compared_as_the_same_text_the_sheets_server_makes_of_its_own_cells():
+    # The same cases as proofText_ (tests/window-backend.cjs).
+    assert [proof_text(Decimal("20"), "money"), proof_text(Decimal("68.42"), "money"), proof_text(None, "money")] == ["20.00", "68.42", ""]
+    assert [proof_text(Decimal("70.12345678"), "rate"), proof_text(Decimal("70.5"), "rate")] == ["70.12345678", "70.50000000"]
+    assert [proof_text(Decimal("50"), "number"), proof_text(Decimal("33.34"), "number"), proof_text(Decimal("33.330000000000005"), "number"), proof_text(Decimal("0E-8"), "number")] == [
+        "50",
+        "33.34",
+        "33.33",
+        "0",
+    ]
+    assert proof_text(Decimal("100.000000"), "number") == "100"
+    assert [proof_text(date(2026, 7, 1), "date"), proof_text(datetime(2026, 7, 1, 9, 0), "wall"), proof_text("ABC-DEF ", "uuid"), proof_text(None, "uuid")] == [
+        "2026-07-01",
+        "2026-07-01T09:00:00",
+        "abc-def",
+        "",
+    ]
+    assert [proof_text(" Tesco ", "text"), proof_text("   ", "text"), proof_text(None, "text"), proof_text("7", "text")] == [" Tesco ", "", "", "7"]
+    values = proof_values("transaction_beneficiaries", {"transaction_id": "T1", "beneficiary_key": "rohit", "share_percent": Decimal("50"), "id": "x", "updated_at": NOW})
+    assert values == {"transaction_id": "t1", "beneficiary_key": "rohit", "share_percent": "50"}
+
+
+def test_the_source_is_asked_for_the_days_after_the_latest_set_and_for_real_gaps_never_for_weekends():
+    day = date.fromisoformat
+    # Sets on every weekday of two weeks, Monday 2 to Friday 13 November 2026; today is Monday the 16th.
+    weekdays = {
+        day("2026-11-02"),
+        day("2026-11-03"),
+        day("2026-11-04"),
+        day("2026-11-05"),
+        day("2026-11-06"),
+        day("2026-11-09"),
+        day("2026-11-10"),
+        day("2026-11-11"),
+        day("2026-11-12"),
+        day("2026-11-13"),
+    }
+    # The weekend inside is not asked for; the days after the latest set are.
+    assert wanted_spans(day("2026-11-02"), day("2026-11-16"), weekdays) == [(day("2026-11-14"), day("2026-11-16"))]
+    # Today already has a set: nothing at all, so the source is not even called.
+    assert wanted_spans(day("2026-11-02"), day("2026-11-13"), weekdays) == []
+    # Four closed days in a row (Good Friday to Easter Monday) are still closed days; five are a gap.
+    assert wanted_spans(day("2026-11-02"), day("2026-11-13"), weekdays - {day("2026-11-06"), day("2026-11-09")}) == []
+    assert wanted_spans(day("2026-11-02"), day("2026-11-13"), weekdays - {day("2026-11-05"), day("2026-11-06"), day("2026-11-09")}) == [(day("2026-11-05"), day("2026-11-09"))]
+    # History that starts before the first set is asked for once it is longer than closed days.
+    assert wanted_spans(day("2026-10-01"), day("2026-11-13"), weekdays) == [(day("2026-10-01"), day("2026-11-01"))]
+    assert wanted_spans(day("2026-10-31"), day("2026-11-13"), weekdays) == []
+    # Nothing stored yet: everything from the first dated day to today, as one span.
+    assert wanted_spans(day("2026-11-02"), day("2026-11-16"), set()) == [(day("2026-11-02"), day("2026-11-16"))]
+    assert wanted_spans(None, day("2026-11-16"), set()) == [(day("2026-11-16"), day("2026-11-16"))]
 
 
 def test_the_cut_off_is_the_date_the_sheets_live_checkpoints_carry_and_counts_start_there():
@@ -167,13 +224,15 @@ def test_the_job_sends_exact_text_and_its_secret_only_in_a_request_body(monkeypa
     backend = SheetBackend("https://script.invalid/exec", lambda: "a-session", "the-job-secret-0123456789")
     assert backend.write_rates({date(2026, 11, 17): {"GBP": Decimal("70.10000000"), "INR": Decimal("1E+4")}}) == [date(2026, 11, 17)]
     backend.write_checkpoints(date(2026, 8, 1), {"a1": Decimal("1030"), "a2": Decimal("-0.5")})
-    removed = backend.prune_before(date(2026, 8, 1), {"transactions": {"t1": datetime(2026, 11, 19, 12, 0, 1, 250000, tzinfo=UTC)}})
+    removed = backend.prune_before(date(2026, 8, 1), {"transactions": {"t1": (datetime(2026, 11, 19, 12, 0, 1, 250000, tzinfo=UTC), {"from_amount": "5.00", "description": ""})}})
     assert removed == {"transactions": 2, "transaction_beneficiaries": 1, "exchange_rates": 0, "live_transactions": 1}
     assert [fields["action"] for _, fields, _ in sent] == ["write_rates", "write_checkpoints", "prune_before"]
     assert all(url == "https://script.invalid/exec" and fields["token"] == "a-session" and fields["job_secret"] == "the-job-secret-0123456789" for url, fields, _ in sent)
     assert sent[0][1]["sets"] == [{"rate_on": "2026-11-17", "rates": {"GBP": "70.10000000", "INR": "10000"}}]
     assert sent[1][1]["checkpoints"] == [{"account_id": "a1", "balance": "1030.00"}, {"account_id": "a2", "balance": "-0.50"}]
-    assert sent[2][1]["rows"] == {"transactions": {"t1": "2026-11-19T12:00:01.250Z"}} and sent[2][1]["cutoff"] == "2026-08-01"
+    assert sent[2][1]["rows"] == {"transactions": {"t1": {"updated_at": "2026-11-19T12:00:01.250Z", "values": {"from_amount": "5.00", "description": ""}}}} and sent[2][1]["cutoff"] == "2026-08-01"
+    # No address is sent: the server's audit log has no row a stranger could lock the job out by.
+    assert all("ip" not in fields for _, fields, _ in sent)
     assert stamp_text(datetime(2026, 11, 19, 12, 0, 1, tzinfo=UTC)) == "2026-11-19T12:00:01.000Z"
     # Whatever zone the database session hands an instant back in, the text is the same instant in UTC.
     assert stamp_text(datetime.fromisoformat("2026-10-20T13:00:16.250+01:00")) == "2026-10-20T12:00:16.250Z"

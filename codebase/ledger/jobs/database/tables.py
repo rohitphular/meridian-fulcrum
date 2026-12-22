@@ -125,6 +125,8 @@ TABLES: dict[str, dict[str, str]] = {
         "city": "text",
         "country": "text",
         "recurring_id": "uuid",
+        # The id the Add form gave the draft a row was saved from (migration 0004).
+        "request_id": "uuid",
     },
     "transaction_beneficiaries": {"transaction_id": "uuid", "beneficiary_key": "text", "share_percent": "number"},
 }
@@ -135,8 +137,8 @@ PAYEES = "payees"
 ACCOUNTS = "accounts"
 RATES = "exchange_rates"
 CHECKPOINTS = "account_checkpoints"
-# The tabs the sheet keeps only a window of: Prune removes their rows before the cut-off.
-PRUNED = (SPLITS, TRANSACTIONS, RATES)
+# The tabs the sheet keeps only a window of: Prune removes their rows before the cut-off, in this order.
+PRUNED = (TRANSACTIONS, SPLITS, RATES)
 # The tables whose rows name a payee: a merged payee is repointed in each.
 PAYEE_REFERENCES = ("transactions", "recurring_transactions")
 

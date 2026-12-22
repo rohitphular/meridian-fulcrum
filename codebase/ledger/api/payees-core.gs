@@ -350,10 +350,11 @@ function viewPayees_(params) {
   });
 
   const noRate = {};
+  // Each row is rounded to the penny before it is added, as on Home.
   const inDisplay = function(amount, account, day) {
     if (account === undefined) return null;
     const currency = textOf_(account.currency_code);
-    try { return convert_(amount, currency, display, day); }
+    try { return roundMoney_(convert_(amount, currency, display, day)); }
     catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return null; }
   };
 

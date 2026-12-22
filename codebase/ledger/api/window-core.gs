@@ -230,18 +230,23 @@ function deleteSheetRows_(sheet, rowNumbers) {
 
 // The rows a prune to `cutoff` would remove, per tab, as sheet rows (deleted
 // ones included): every transaction dated before the cut-off, the beneficiary
-// rows of those transactions, and the rates before the cut-off. For each
-// currency the latest rate on or before the cut-off stays, with everything
-// after it, so the first days of the window still find a rate.
+// rows of those transactions, and the rates before the cut-off. A beneficiary
+// row whose transaction is not in the sheet at all goes too: an earlier prune
+// removed its transaction and stopped before it. For each currency the latest
+// rate on or before the cut-off stays, with everything after it, so the first
+// days of the window still find a rate.
 function pruneCandidates_(cutoff) {
-  const transactions = sheetToObjects(transactionsSheet_()).filter(function(row) {
+  const every = sheetToObjects(transactionsSheet_());
+  const transactions = every.filter(function(row) {
     const day = wallTimeText_(row.occurred_at).slice(0, 10);
     return day !== '' && day < cutoff;
   });
-  const gone = {};
+  const gone = {}, present = {};
+  every.forEach(function(row) { present[textOf_(row.id)] = true; });
   transactions.forEach(function(row) { gone[textOf_(row.id)] = true; });
   const splits = sheetToObjects(splitsSheet_()).filter(function(row) {
-    return Object.prototype.hasOwnProperty.call(gone, textOf_(row.transaction_id));
+    const id = textOf_(row.transaction_id);
+    return Object.prototype.hasOwnProperty.call(gone, id) || !Object.prototype.hasOwnProperty.call(present, id);
   });
   const rates = sheetToObjects(ratesSheet_());
   const keepFrom = {};
@@ -257,14 +262,49 @@ function pruneCandidates_(cutoff) {
   return { transaction_beneficiaries: splits, transactions: transactions, exchange_rates: oldRates };
 }
 
+// A cell as the text it is compared by, for a column of the given kind. The
+// local job writes what Postgres holds in exactly this form (proof_text in
+// jobs/sync/prune.py): an empty cell is '', money has two places, a rate
+// eight, a day is yyyy-MM-dd, a local date-time yyyy-MM-ddTHH:mm:ss, an id is
+// lowercase, and text is the cell as it is.
+function proofText_(value, kind) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string' && value.trim() === '') return '';
+  if (kind === 'date') return dayText_(value);
+  if (kind === 'wall') return wallTimeText_(value);
+  if (kind === 'uuid') return String(value).trim().toLowerCase();
+  if (kind === 'money' || kind === 'rate' || kind === 'number') {
+    const n = typeof value === 'number' || typeof value === 'string' ? parseNumber_(value) : null;
+    if (n === null) return String(value);
+    if (kind === 'money') return amountText_(n);
+    if (kind === 'rate') return n.toFixed(RATE_DECIMALS);
+    const rounded = Number(n.toFixed(PROOF_NUMBER_DECIMALS));
+    return String(rounded === 0 ? 0 : rounded);
+  }
+  return String(value);
+}
+
+// The columns of a row that differ from what the job says Postgres holds
+// (`values`: { column: text }), by name. A column only one side knows differs.
+function proofDifferences_(row, kinds, values) {
+  const sent = values !== null && typeof values === 'object' && !Array.isArray(values) ? values : {};
+  const differing = Object.keys(kinds).filter(function(column) {
+    return !Object.prototype.hasOwnProperty.call(sent, column) || typeof sent[column] !== 'string' || sent[column] !== proofText_(row[column], kinds[column]);
+  });
+  return differing.concat(Object.keys(sent).filter(function(column) { return !Object.prototype.hasOwnProperty.call(kinds, column); }));
+}
+
 // Physically removes transactions, their beneficiary rows and rates dated
 // before `cutoff`. Refused, with nothing removed, unless:
 //   - there are checkpoints and every one carries exactly this date, so a
 //     prune can never run ahead of the checkpoint;
 //   - every row it would remove is named in `rows` with the updated_at the
-//     sheet has now: the job's proof that Postgres holds that very row;
+//     sheet has now and with the values Postgres holds for it, and those are
+//     the values the sheet has now: the job's proof that Postgres holds that
+//     very row. The values matter because a cell changed by hand keeps its
+//     row's updated_at, so the timestamp alone would let the change be lost;
 //   - no account's balance would change.
-// `rows` is { tab: { id: updated_at } }.
+// `rows` is { tab: { id: { updated_at, values: { column: text } } } }.
 function pruneBefore_(body) {
   const refused = jobRefusal_(body);
   if (refused !== null) return refused;
@@ -280,16 +320,34 @@ function pruneBefore_(body) {
 
   const candidates = pruneCandidates_(cutoff);
   const proven = body.rows !== null && typeof body.rows === 'object' && !Array.isArray(body.rows) ? body.rows : {};
+  const kinds = prunedColumnKinds_();
   for (let t = 0; t < PRUNED_SHEETS.length; t++) {
     const tab = PRUNED_SHEETS[t];
     const known = proven[tab] !== null && typeof proven[tab] === 'object' ? proven[tab] : {};
+    const proofOf = function(row) {
+      const id = textOf_(row.id);
+      const proof = id !== '' && Object.prototype.hasOwnProperty.call(known, id) ? known[id] : null;
+      return proof !== null && typeof proof === 'object' && !Array.isArray(proof) ? proof : null;
+    };
     const unproven = candidates[tab].filter(function(row) {
-      const id = textOf_(row.id), stamp = Date.parse(isoText_(row.updated_at));
-      return id === '' || !Object.prototype.hasOwnProperty.call(known, id) || !Number.isFinite(stamp) || Date.parse(textOf_(known[id])) !== stamp;
+      const proof = proofOf(row), stamp = Date.parse(isoText_(row.updated_at));
+      return proof === null || !Number.isFinite(stamp) || Date.parse(textOf_(proof.updated_at)) !== stamp;
     });
     if (unproven.length > 0) {
       console.warn('pruneBefore_: error=prune_not_verified tab=' + tab + ' rows=' + unproven.length);
       return { ok: false, error: 'prune_not_verified' };
+    }
+    for (let r = 0; r < candidates[tab].length; r++) {
+      const row = candidates[tab][r];
+      const columns = proofDifferences_(row, kinds[tab], proofOf(row).values);
+      if (columns.length === 0) continue;
+      // The tab, the id and the columns; never what either side holds.
+      console.warn('pruneBefore_: error=prune_row_differs tab=' + tab + ' id=' + textOf_(row.id) + ' columns=' + columns.join(','));
+      return {
+        ok: false, error: 'prune_row_differs',
+        message: 'The row ' + textOf_(row.id) + ' of the ' + tab + ' tab is not the same in the sheet and in Postgres (' + columns.join(', ')
+          + '), so nothing was removed. It was probably changed by hand in the sheet: set its updated_at to the time now, then sync again.',
+      };
     }
   }
 
@@ -304,6 +362,10 @@ function pruneBefore_(body) {
   }
 
   const sheets = { transaction_beneficiaries: splitsSheet_(), transactions: transactionsSheet_(), exchange_rates: ratesSheet_() };
+  // Rows are about to go. The data version moves first, so that a prune cut
+  // short (Apps Script stops a request after six minutes) cannot leave a
+  // cached screen that still shows them. The router bumps it again at the end.
+  if (PRUNED_SHEETS.some(function(tab) { return candidates[tab].length > 0; })) bumpDataVersion_();
   const removed = {};
   PRUNED_SHEETS.forEach(function(tab) {
     deleteSheetRows_(sheets[tab], candidates[tab].map(function(row) { return row._row; }));

@@ -31,6 +31,8 @@ const ACTION_HANDLERS = {
 };
 
 let _mount = null;
+// A change is on its way: nothing else is sent until it is answered.
+let _sending = false;
 
 export function renderCategories(mount) {
   _mount = mount;
@@ -156,7 +158,10 @@ async function _load() {
 }
 
 async function _seed() {
+  if (_sending) return;
+  _sending = true;
   const response = await LedgerAPI.seedLookups();
+  _sending = false;
   if (response.ok === true) {
     showMsg('The lists are set up.');
     document.dispatchEvent(new CustomEvent('lg:reload'));

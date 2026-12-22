@@ -125,7 +125,9 @@ test('the Sync card says where the sheet starts, what is frozen, what the next s
 
 test('after a sync everything is asked for again, so the header\u2019s note about old rates clears; the add form will not offer a frozen date', () => {
   const source = read('app/sections/settings.js');
-  assert.match(source, /if \(done\) \{ document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\); return; \}/);
+  // Every way a run ends with a known result goes through _syncEnd, which asks for everything again.
+  assert.match(source, /function _syncEnd\(outcome\) \{[\s\S]*?document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\);\n\}/);
+  assert.equal(source.match(/_syncEnd\(/g).length, 4, 'the definition, the answer itself, and the two ways a lost answer is followed');
   for (const word of ['Sheet holds from', 'Frozen', 'Balance check', 'cut-off', 'agree']) assert.equal(code('app/sections/settings.js').includes(word), false, word);
   assert.match(read('app/sections/add.js'), /form\.earliest_at !== '' \? ` min="\$\{esc\(form\.earliest_at\)\}"` : ''/);
   const css = read('app/style/ledger.css');

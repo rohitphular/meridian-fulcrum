@@ -15,6 +15,27 @@ let _payeeTicket = 0;
 let _payeeAsked = null;   // the name the hint on screen is about
 let _now = '';   // the When value drawn for "now": a field still holding it was not touched
 
+// The id of the entry being filled in, sent with create_transaction as
+// request_id. The server saves a draft once: if the answer to a save is lost
+// (a timeout, a dropped connection) and Save is pressed again, the same id
+// goes again and the server answers with the row it already has. A new id is
+// made when a save succeeds, when another subcategory is chosen and when the
+// form is handed to or back from an edit or a confirmation.
+export function newRequestId() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+// The id of the draft in hand, made the first time it is asked for.
+export function draftRequestId(add) {
+  if (typeof add.requestId !== 'string' || add.requestId === '') add.requestId = newRequestId();
+  return add.requestId;
+}
+
 // One form for everything that can be recorded. It is drawn from get_options
 // (`add_form`): the kinds, the subcategories, and for each subcategory the
 // accounts its two sides may use. Nothing about eligibility is decided here.
@@ -225,6 +246,7 @@ export function endEdit(add) {
   if (add.editing === null) return;
   const keep = add.editing.keep;
   add.editing = null;
+  add.requestId = null;
   add.sub = keep.sub;
   add.kind = keep.kind;
   add.draft = { ...keep.draft };
@@ -241,6 +263,7 @@ export function startConfirm(add, prefill) {
   endEdit(add);
   const keep = add.confirming !== null ? add.confirming.keep : { sub: add.sub, kind: add.kind, draft: { ...add.draft }, touched: { ...add.touched } };
   add.confirming = { recurring_id: prefill.recurring_id, note: prefill.note ?? '', back_label: prefill.back_label ?? '', keep };
+  add.requestId = null;
   add.sub = prefill.subcategory_key;
   add.kind = null;
   add.draft = { amount: prefill.amount, amount2: '', from: prefill.from_account_id, to: prefill.to_account_id, when: prefill.occurred_at, description: '', payee: prefill.payee_name ?? '', who: null };
@@ -258,6 +281,7 @@ export function endConfirm(add) {
   if (add.confirming === null || add.confirming === undefined) return;
   const keep = add.confirming.keep;
   add.confirming = null;
+  add.requestId = null;
   add.sub = keep.sub;
   add.kind = keep.kind;
   add.draft = { ...keep.draft };
@@ -403,6 +427,8 @@ function _capture() {
 function _choose(key, kind) {
   const a = state.add;
   _capture();
+  // Another kind or subcategory is another entry.
+  if (a.sub !== key || a.kind !== kind) a.requestId = null;
   a.kind = kind;
   a.sub = key;
   if (key !== null) a.subOf[kind] = key;
@@ -501,8 +527,12 @@ async function _save() {
   const body = transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form, loaded, confirming === null ? '' : confirming.recurring_id);
   if (a.editing !== null) { _saveEdit(body); return; }
   a.saving = true;
-  const response = await LedgerAPI.createTransaction(body);
+  const requestId = draftRequestId(a);
+  const response = await LedgerAPI.createTransaction({ ...body, request_id: requestId });
   a.saving = false;
+  // Saved: the next entry is a new draft. Anything else keeps the id, so
+  // pressing Save again can never make a second transaction of this one.
+  if (response.ok === true && a.requestId === requestId) a.requestId = null;
   if (response.ok === true && confirming !== null) {
     const warn = response.data.warning_text ?? '';
     showMsg(warn === '' ? response.data.message : `${response.data.message} ${warn}`, warn === '' ? 'success' : 'warn');

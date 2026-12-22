@@ -44,10 +44,12 @@ function _request(url, options) {
   return _busy(() => _requestNow(url, options));
 }
 
-async function _requestNow(url, options) {
+// `noTimeout` is for the one call that has no upper limit (a sync: see
+// localSync). It is not passed on to fetch.
+async function _requestNow(url, { noTimeout = false, ...options }) {
   if (globalThis.navigator?.onLine === false) return _fail('offline');
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.method === 'POST' ? POST_TIMEOUT_MS : GET_TIMEOUT_MS);
+  const timer = noTimeout ? null : setTimeout(() => controller.abort(), options.method === 'POST' ? POST_TIMEOUT_MS : GET_TIMEOUT_MS);
   try {
     const response = await fetch(url, { ...options, signal: controller.signal });
     if (!response.ok) return _fail('connection_error');
@@ -93,7 +95,9 @@ function _get(params, quiet = false) {
 const _filled = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== '' && value !== undefined && value !== null));
 
 // Content-Type text/plain avoids a CORS preflight, which Apps Script cannot
-// answer. A POST that times out may still have been saved: reload before retrying.
+// answer. A POST that times out may still have been saved. Saving a new
+// transaction again is safe: it carries the draft's request_id, and the server
+// answers a second save of the same draft with the row it already has.
 function _send(body) {
   const url = _scriptUrl();
   if (url === null) return Promise.resolve(_fail('not_configured'));
@@ -225,7 +229,10 @@ export const LedgerAPI = {
   // local job, in the shapes of view_home and view_transactions.
   localHome:         month => _local('/view/home?' + new URLSearchParams({ month }), { method: 'GET' }),
   localTransactions: (month, filter = {}) => _local('/view/transactions?' + new URLSearchParams(_filled({ month, ...filter })), { method: 'GET' }),
-  localSync:   () => _guard(() => _local('/sync', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ token: _session.token }) })),
+  // A sync has no time limit here: a first backfill or a long prune takes as
+  // long as it takes, and the job answers when it is done. If the connection
+  // drops first, Settings follows the run through localStatus instead.
+  localSync:   () => _guard(() => _local('/sync', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ token: _session.token }), noTimeout: true })),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.

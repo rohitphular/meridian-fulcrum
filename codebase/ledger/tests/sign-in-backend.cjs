@@ -64,15 +64,19 @@ test('ping needs a session; verify returns one that works', () => {
   assert.equal(runtime.ctx.dataVersion_(), 0, 'signing in does not invalidate views');
 });
 
-test('wrong PIN is auth; right PIN with a wrong code is totp_invalid', () => {
+test('a wrong PIN and a wrong code are answered alike: the same code and the same sentence', () => {
   const runtime = app();
   for (const pin of ['000000', '', undefined, PIN + '0', PIN.slice(0, 5), ' ' + PIN]) { runtime.cache.store.clear(); assert.equal(runtime.verify({ pin, ip: 'unknown' }).error, 'auth', String(pin)); }
   runtime.cache.store.clear();
   const wrong = runtime.code() === '000000' ? '000001' : '000000';
-  for (const totp of [wrong, '', undefined, '12345', '1234567', 'abcdef']) { runtime.cache.store.clear(); assert.equal(runtime.verify({ totp, ip: 'unknown' }).error, 'totp_invalid', String(totp)); }
+  for (const totp of [wrong, '', undefined, '12345', '1234567', 'abcdef']) { runtime.cache.store.clear(); assert.equal(runtime.verify({ totp, ip: 'unknown' }).error, 'auth', String(totp)); }
   runtime.cache.store.clear();
-  assert.match(runtime.verify({ totp: wrong, ip: 'unknown' }).message, /code/);
-  assert.match(runtime.verify({ pin: 'x', ip: 'unknown' }).message, /^Wrong PIN/);
+  // Neither the code nor the sentence says which of the two was wrong.
+  const badCode = runtime.verify({ totp: wrong, ip: 'unknown' }), badPin = runtime.verify({ pin: 'x', ip: 'unknown' }), both = runtime.verify({ pin: 'x', totp: wrong, ip: 'unknown' });
+  assert.deepEqual(badCode, badPin);
+  assert.deepEqual(both, badPin);
+  assert.deepEqual(badPin, { ok: false, error: 'auth', message: 'The PIN or the code is not right. Try both again; a code lasts 30 seconds.' });
+  assert.equal(runtime.ctx.errorMessage_('totp_invalid'), 'Totp invalid.', 'the old code has no sentence of its own any more');
   assert.match(runtime.anon.get({ action: 'ping' }).message, /no longer signed in/);
 });
 
@@ -80,11 +84,11 @@ test('a code from the previous or next 30-second window is accepted; two windows
   const runtime = app();
   assert.equal(runtime.verify({ totp: runtime.code(-1) }).ok, true);
   assert.equal(runtime.verify({ totp: runtime.code(1) }).ok, true);
-  assert.equal(runtime.verify({ totp: runtime.code(-2), ip: 'unknown' }).error, 'totp_invalid');
-  assert.equal(runtime.verify({ totp: runtime.code(2), ip: 'unknown' }).error, 'totp_invalid');
+  assert.equal(runtime.verify({ totp: runtime.code(-2), ip: 'unknown' }).error, 'auth');
+  assert.equal(runtime.verify({ totp: runtime.code(2), ip: 'unknown' }).error, 'auth');
   const old = runtime.code();
   runtime.clock.now += 61000;
-  assert.equal(runtime.verify({ totp: old, ip: 'unknown' }).error, 'totp_invalid', 'a code expires');
+  assert.equal(runtime.verify({ totp: old, ip: 'unknown' }).error, 'auth', 'a code expires');
 });
 
 test('the third consecutive failure locks the address, and correct values are then still refused', () => {
@@ -111,7 +115,7 @@ test('failures only lock when consecutive: a good sign-in resets the count', () 
   const runtime = app();
   for (let round = 0; round < 3; round++) {
     assert.equal(runtime.verify({ pin: 'x' }).error, 'auth');
-    assert.equal(runtime.verify({ totp: 'x' }).error, 'totp_invalid');
+    assert.equal(runtime.verify({ totp: 'x' }).error, 'auth');
     assert.equal(runtime.verify().ok, true);
     runtime.cache.store.delete('lg:verify_failures');
   }
@@ -211,7 +215,7 @@ test('the PIN and secret are also read from their old Script Property names', ()
   const old = app({ properties: { PIN_SECRET: PIN, TOTP_SECRET: SECRET, TOTP_ENABLED: 'true' } });
   assert.equal(old.verify().ok, true);
   assert.equal(old.verify({ pin: 'x', ip: 'unknown' }).error, 'auth');
-  assert.equal(old.verify({ totp: old.code(5), ip: 'unknown' }).error, 'totp_invalid');
+  assert.equal(old.verify({ totp: old.code(5), ip: 'unknown' }).error, 'auth');
   // The current name wins when both are set.
   const both = app({ properties: { MERIDIAN_FULCRUM_PIN: PIN, PIN_SECRET: '999999', MERIDIAN_FULCRUM_SECRET: SECRET, TOTP_SECRET: 'JBSWY3DPEHPK3PXP', TOTP_ENABLED: 'true' } });
   assert.equal(both.verify().ok, true);

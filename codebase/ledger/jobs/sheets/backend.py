@@ -70,8 +70,11 @@ def _post(script_url: str, fields: dict[str, Any], what: str, timeout: int = _TI
 
 
 def sign_in(script_url: str, pin: str, secret: str) -> str:
-    """A session token, from the PIN and the current authenticator code."""
-    data = _post(script_url, {"action": "verify", "pin": pin, "totp": totp(secret), "ip": "local-job", "ua": "ledger-jobs"}, "the sign-in")
+    """A session token, from the PIN and the current authenticator code.
+
+    No address is sent, here or with any write: the server's audit log then has no row for the job,
+    so nobody can lock the job out by failing sign-ins under a name it would share."""
+    data = _post(script_url, {"action": "verify", "pin": pin, "totp": totp(secret), "ua": "ledger-jobs"}, "the sign-in")
     token = data.get("token")
     if not isinstance(token, str) or token == "":
         raise BackendError("The sheet's server sent an answer that could not be read.")
@@ -120,7 +123,7 @@ class SheetBackend:
         return self._token
 
     def _write(self, action: str, fields: dict[str, Any], what: str) -> dict[str, Any]:
-        return _post(self._url, {"action": action, "token": self._session(), "job_secret": self._secret, "ip": "local-job", "ua": "ledger-jobs", **fields}, what, _WRITE_TIMEOUT_SECONDS)
+        return _post(self._url, {"action": action, "token": self._session(), "job_secret": self._secret, "ua": "ledger-jobs", **fields}, what, _WRITE_TIMEOUT_SECONDS)
 
     def check_balances(self) -> dict[str, Decimal]:
         return check_balances(self._url, self._session())
@@ -143,9 +146,10 @@ class SheetBackend:
         logger.info(f"write_checkpoints: checkpoint_on={checkpoint_on.isoformat()} accounts={len(rows)}")
 
     def prune_before(self, cutoff: date, proven: dict[str, dict[str, Any]]) -> dict[str, int]:
-        """Remove the sheet's rows before the cut-off. `proven` is {tab: {id: updated_at}}: the rows
-        PostgreSQL holds exactly as the sheet has them. Returns rows removed per tab."""
-        rows = {tab: {row_id: stamp_text(moment) for row_id, moment in stamps.items()} for tab, stamps in proven.items()}
+        """Remove the sheet's rows before the cut-off. `proven` is {tab: {id: (updated_at, {column:
+        text})}}: each row as PostgreSQL holds it, which the server compares with the row it has.
+        Returns rows removed per tab."""
+        rows = {tab: {row_id: {"updated_at": stamp_text(moment), "values": values} for row_id, (moment, values) in held.items()} for tab, held in proven.items()}
         data = self._write("prune_before", {"cutoff": cutoff.isoformat(), "rows": rows}, "the prune")
         try:
             removed = {tab: int(count) for tab, count in data["removed"].items()}

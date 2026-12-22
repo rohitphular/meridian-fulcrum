@@ -4,9 +4,14 @@
 // =============================================================================
 
 // payee_id names a row of the payees tab. recurring_id names the recurring
-// transaction an entry confirms; empty on every other.
+// transaction an entry confirms; empty on every other. request_id is the id
+// the Add form gave the draft this row was saved from: a second save of the
+// same draft (the first answer was lost on the way back) finds the row by it
+// and adds nothing. Empty on a row that was not saved from a form.
 const TRANSACTION_COLUMNS = ['occurred_at', 'timezone', 'subcategory_key', 'from_account_id', 'from_amount',
-  'to_account_id', 'to_amount', 'payee_id', 'description', 'area', 'city', 'country', 'recurring_id'];
+  'to_account_id', 'to_amount', 'payee_id', 'description', 'area', 'city', 'country', 'recurring_id', 'request_id'];
+// What a request_id looks like: a UUID, as crypto.randomUUID() makes one.
+const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // A tab named `transactions` without these belongs to the old app (see getOrCreateSheet).
 const TRANSACTION_KEY_COLUMNS = ['subcategory_key', 'from_account_id', 'to_account_id'];
 

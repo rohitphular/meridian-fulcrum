@@ -107,8 +107,8 @@ export function createAuthModule({ sessionKey, verifyFn, signOutFn, metaFn, onSe
         return;
       }
       pinError(res.message ?? 'Sign-in failed. Try again.');
+      // The server does not say which of the two was wrong: both start again.
       if (res.error === 'auth') { el('pinInput').value = ''; el('pinInput').focus(); }
-      else if (res.error === 'totp_invalid') el('totpInput').focus();
     } finally {
       submitting = false;
       el('pinSubmit').disabled = false;

@@ -47,10 +47,12 @@ function setup({ secret = SECRET, now = '2026-11-19T12:00:00Z' } = {}) {
     const bank = 1000 + 2100 - 80 - 12, card = -400 - 15;
     assert.equal(job({ action: 'write_checkpoints', checkpoint_on: CUTOFF, checkpoints: [{ account_id: ids.bank, balance: bank.toFixed(2) }, { account_id: ids.card, balance: card.toFixed(2) }] }).ok, true);
     const gone = new Set(old.map(row => row.id));
+    // Each row with its updated_at and its values as Postgres holds them.
+    const proof = name => row => [row.id, { updated_at: iso(row.updated_at), values: Object.fromEntries(Object.entries(runtime.ctx.prunedColumnKinds_()[name]).map(([column, kind]) => [column, runtime.ctx.proofText_(row[column], kind)])) }];
     const pruned = job({ action: 'prune_before', cutoff: CUTOFF, rows: {
-      transactions: Object.fromEntries(old.map(row => [row.id, iso(row.updated_at)])),
-      transaction_beneficiaries: Object.fromEntries(objects('transaction_beneficiaries').filter(row => gone.has(row.transaction_id)).map(row => [row.id, iso(row.updated_at)])),
-      exchange_rates: Object.fromEntries(objects('exchange_rates').filter(row => row.rate_on < CUTOFF).map(row => [row.id, iso(row.updated_at)])),
+      transactions: Object.fromEntries(old.map(proof('transactions'))),
+      transaction_beneficiaries: Object.fromEntries(objects('transaction_beneficiaries').filter(row => gone.has(row.transaction_id)).map(proof('transaction_beneficiaries'))),
+      exchange_rates: Object.fromEntries(objects('exchange_rates').filter(row => row.rate_on < CUTOFF).map(proof('exchange_rates'))),
     } });
     assert.equal(pruned.ok, true, JSON.stringify(pruned));
   };
@@ -393,11 +395,11 @@ test('view_debts takes interest and fees so far from the report once the sheet i
 
 // ── Settings, version, router ─────────────────────────────────────────────────
 
-test('Settings says when the reports were generated; the version is 0.17 and the two actions are where they belong', () => {
+test('Settings says when the reports were generated; the version is 0.18 and the two actions are where they belong', () => {
   const world = setup();
   world.write();
   assert.deepEqual(world.view('view_settings').sync.rows.at(-1), { label: 'Reports', text: 'Generated 19 Nov 2026, 12:30' });
-  assert.equal(world.get({ action: 'ping' }).data.version, '0.17');
+  assert.equal(world.get({ action: 'ping' }).data.version, '0.18');
   const gets = world.runtime.ctx.getActions_(), posts = world.runtime.ctx.postActions_();
   assert.equal(typeof gets.view_report, 'function');
   assert.equal(typeof posts.write_reports, 'function');

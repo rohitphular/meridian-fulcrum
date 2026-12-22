@@ -62,16 +62,18 @@ function setup({ secret = SECRET, now = '2026-11-19T12:00:00Z' } = {}) {
   });
   const job = body => { clock.now += 1000; return runtime.post({ job_secret: SECRET, ...body }); };
   const checkpoint = (on = CUTOFF) => job({ action: 'write_checkpoints', checkpoint_on: on, checkpoints: checkpointsAt(on) });
-  // Every row before the day, by tab, with the updated_at the sheet has: what
-  // the job sends once it has found each of them in Postgres.
+  // Every row before the day, by tab, with the updated_at the sheet has and
+  // its values as Postgres holds them: what the job sends once it has found
+  // each of them in Postgres.
   const proven = (on = CUTOFF) => {
     const iso = value => runtime.ctx.isoText_(value);
+    const proof = name => row => [row.id, { updated_at: iso(row.updated_at), values: Object.fromEntries(Object.entries(runtime.ctx.prunedColumnKinds_()[name]).map(([column, kind]) => [column, runtime.ctx.proofText_(row[column], kind)])) }];
     const old = objects('transactions').filter(row => String(row.occurred_at).slice(0, 10) < on);
     const gone = new Set(old.map(row => row.id));
     return {
-      transactions: Object.fromEntries(old.map(row => [row.id, iso(row.updated_at)])),
-      transaction_beneficiaries: Object.fromEntries(objects('transaction_beneficiaries').filter(row => gone.has(row.transaction_id)).map(row => [row.id, iso(row.updated_at)])),
-      exchange_rates: Object.fromEntries(objects('exchange_rates').filter(row => row.rate_on < on).map(row => [row.id, iso(row.updated_at)])),
+      transactions: Object.fromEntries(old.map(proof('transactions'))),
+      transaction_beneficiaries: Object.fromEntries(objects('transaction_beneficiaries').filter(row => gone.has(row.transaction_id)).map(proof('transaction_beneficiaries'))),
+      exchange_rates: Object.fromEntries(objects('exchange_rates').filter(row => row.rate_on < on).map(proof('exchange_rates'))),
     };
   };
   const prune = (on = CUTOFF, rows = proven(on)) => job({ action: 'prune_before', cutoff: on, rows });
@@ -306,7 +308,9 @@ test('prune_before removes nothing unless every row it would remove is proven to
   refusedUnchanged(world, send(without('transaction_beneficiaries', Object.keys(good.transaction_beneficiaries)[0])), 'prune_not_verified');
   refusedUnchanged(world, send(without('exchange_rates', Object.keys(good.exchange_rates)[0])), 'prune_not_verified');
   // Postgres has the row, but as it was before a change the job has not seen.
-  refusedUnchanged(world, send({ ...good, transactions: { ...good.transactions, [tx.julyPay]: '2026-11-19T11:00:00.000Z' } }), 'prune_not_verified');
+  refusedUnchanged(world, send({ ...good, transactions: { ...good.transactions, [tx.julyPay]: { ...good.transactions[tx.julyPay], updated_at: '2026-11-19T11:00:00.000Z' } } }), 'prune_not_verified');
+  // The proof as the job sent it before it carried the values: an updated_at alone proves nothing now.
+  refusedUnchanged(world, send({ ...good, transactions: Object.fromEntries(Object.entries(good.transactions).map(([id, proof]) => [id, proof.updated_at])) }), 'prune_not_verified');
   // A row changed by hand in the sheet after the proof was made.
   const sheet = tab('transactions');
   const row = sheet.rows.find(cells => cells[sheet.rows[0].indexOf('id')] === tx.julyMove);
@@ -317,7 +321,7 @@ test('prune_before removes nothing unless every row it would remove is proven to
   row[sheet.rows[0].indexOf('updated_at')] = was;
   runtime.ctx.bumpDataVersion_();
   // The same proof with the offset written another way is the same instant.
-  const plus = Object.fromEntries(Object.entries(good.transactions).map(([id, at]) => [id, at.replace('Z', '+00:00')]));
+  const plus = Object.fromEntries(Object.entries(good.transactions).map(([id, proof]) => [id, { ...proof, updated_at: proof.updated_at.replace('Z', '+00:00') }]));
   assert.equal(job({ action: 'prune_before', cutoff: CUTOFF, rows: { ...good, transactions: plus } }).ok, true);
 });
 
@@ -470,4 +474,109 @@ test('write_rates refuses a set that is not whole, a rate that is not a rate, an
     [good, { rate_on: '2026-11-31', rates: whole }],
     [good, good],
   ]) refusedUnchanged(world, () => job({ action: 'write_rates', sets }), 'rates_invalid');
+});
+
+// ── The proof by content, and a prune that stops part-way (version 0.18) ──────
+
+test('a row changed by hand in the sheet, its updated_at left alone, refuses the prune: the message names the tab and the id, never a value', () => {
+  const world = setup();
+  const { runtime, tx, job, proven, checkpoint, tab, objects } = world;
+  assert.equal(checkpoint().ok, true);
+  const good = proven();
+  const cell = (name, id, column) => { const sheet = tab(name); return { row: sheet.rows.find(cells => cells[sheet.rows[0].indexOf('id')] === id), at: sheet.rows[0].indexOf(column) }; };
+  const change = (name, id, column, value) => { const { row, at } = cell(name, id, column); const was = row[at]; row[at] = value; runtime.ctx.bumpDataVersion_(); return () => { row[at] = was; runtime.ctx.bumpDataVersion_(); }; };
+  const split = objects('transaction_beneficiaries').find(row => row.transaction_id === tx.julyShop);
+  const rate = objects('exchange_rates').find(row => row.rate_on < CUTOFF && Object.prototype.hasOwnProperty.call(good.exchange_rates, row.id));
+  const cases = [
+    ['transactions', tx.julyCard, 'description', 'Secret dinner 4411'],     // free text: no balance moves, no stamp moves
+    ['transactions', tx.julyCard, 'subcategory_key', 'groceries'],
+    ['transactions', tx.julyGone, 'description', 'x'],                       // a deleted row is compared too
+    ['transaction_beneficiaries', split.id, 'share_percent', 60],
+    ['transaction_beneficiaries', split.id, 'beneficiary_key', 'aryan'],
+    ['exchange_rates', rate.id, 'rate', Number(rate.rate) + 0.5],
+  ];
+  for (const [name, id, column, value] of cases) {
+    const undo = change(name, id, column, value);
+    const response = refusedUnchanged(world, () => job({ action: 'prune_before', cutoff: CUTOFF, rows: good }), 'prune_row_differs');
+    assert.match(response.message, new RegExp('The row ' + id + ' of the ' + name + ' tab is not the same in the sheet and in Postgres \\(' + column + '\\)'));
+    assert.equal(response.message.includes(String(value)), false, 'the message carries a value');
+    assert.equal(JSON.stringify(runtime.logs).includes('Secret dinner'), false, 'a log line carries a value');
+    undo();
+  }
+  // What Postgres holds differs (the job read the sheet before the hand edit).
+  const stale = { ...good, transactions: { ...good.transactions, [tx.julyPay]: { ...good.transactions[tx.julyPay], values: { ...good.transactions[tx.julyPay].values, to_amount: '2100.11' } } } };
+  refusedUnchanged(world, () => job({ action: 'prune_before', cutoff: CUTOFF, rows: stale }), 'prune_row_differs');
+  // A column only one side knows, or values missing altogether.
+  const { description, ...fewer } = good.transactions[tx.julyPay].values;
+  refusedUnchanged(world, () => job({ action: 'prune_before', cutoff: CUTOFF, rows: { ...good, transactions: { ...good.transactions, [tx.julyPay]: { ...good.transactions[tx.julyPay], values: fewer } } } }), 'prune_row_differs');
+  refusedUnchanged(world, () => job({ action: 'prune_before', cutoff: CUTOFF, rows: { ...good, transactions: { ...good.transactions, [tx.julyPay]: { ...good.transactions[tx.julyPay], values: { ...good.transactions[tx.julyPay].values, colour: 'red' } } } } }), 'prune_row_differs');
+  refusedUnchanged(world, () => job({ action: 'prune_before', cutoff: CUTOFF, rows: { ...good, transactions: { ...good.transactions, [tx.julyPay]: { updated_at: good.transactions[tx.julyPay].updated_at } } } }), 'prune_row_differs');
+  // Untouched, the same proof prunes.
+  assert.equal(job({ action: 'prune_before', cutoff: CUTOFF, rows: good }).ok, true);
+});
+
+test('the proof compares values, not how a cell happens to be held: a number as text, a float with noise, a date cell', () => {
+  const world = setup();
+  const text = world.runtime.ctx.proofText_;
+  assert.deepEqual([text(20, 'money'), text('20', 'money'), text('20.00', 'money'), text(68.420000000000002, 'money'), text('', 'money'), text(null, 'money')], ['20.00', '20.00', '20.00', '68.42', '', '']);
+  assert.deepEqual([text(70.12345678, 'rate'), text('70.5', 'rate'), text(50, 'number'), text('33.34', 'number'), text(33.330000000000005, 'number'), text(0, 'number')], ['70.12345678', '70.50000000', '50', '33.34', '33.33', '0']);
+  assert.deepEqual([text('2026-07-01', 'date'), text(new Date(Date.UTC(2026, 6, 1)), 'date'), text('2026-07-01T09:00:00', 'wall'), text('ABC-DEF ', 'uuid'), text('', 'uuid')], ['2026-07-01', '2026-07-01', '2026-07-01T09:00:00', 'abc-def', '']);
+  assert.deepEqual([text(' Tesco ', 'text'), text('   ', 'text'), text('', 'text'), text(7, 'text')], [' Tesco ', '', '', '7']);
+  assert.equal(text('abc', 'money'), 'abc');   // unreadable: compared as it is, so it differs
+});
+
+test('transactions are removed first: a prune that stops part-way leaves beneficiary rows without a transaction, never the other way round, and the next prune removes them', () => {
+  const world = setup();
+  const { runtime, tx, job, proven, checkpoint, tab, objects, balances } = world;
+  assert.equal(checkpoint().ok, true);
+  const before = balances();
+  const good = proven();
+  // The beneficiary rows cannot be removed this time (Apps Script stopped, or Sheets failed).
+  const splits = tab('transaction_beneficiaries');
+  const real = splits.deleteRows.bind(splits);
+  splits.deleteRows = () => { throw new Error('Service Spreadsheets failed'); };
+  const failed = job({ action: 'prune_before', cutoff: CUTOFF, rows: good });
+  assert.deepEqual([failed.ok, failed.error], [false, 'request_failed']);
+  splits.deleteRows = real;
+  assert.equal(objects('transactions').some(row => String(row.occurred_at).slice(0, 10) < CUTOFF), false, 'the transactions went');
+  const left = new Set(objects('transactions').map(row => row.id));
+  const orphans = objects('transaction_beneficiaries').filter(row => !left.has(row.transaction_id));
+  assert.equal(orphans.length, Object.keys(good.transaction_beneficiaries).length, 'their beneficiary rows are still there');
+  assert.equal(orphans.filter(row => row.transaction_id === tx.julyShop).length, 2);
+  // Every screen still answers and no balance moved.
+  assert.deepEqual(balances(), before);
+  for (const action of ['view_home', 'view_transactions', 'view_payees', 'view_accounts']) assert.equal(runtime.get({ action }).ok, true, action);
+  // A transaction in the window keeps its split throughout.
+  assert.equal(objects('transaction_beneficiaries').filter(row => row.transaction_id === tx.novShop).length, 2);
+
+  // The next sync: the rows left behind are candidates, and are proven like any other.
+  const candidates = runtime.ctx.pruneCandidates_(CUTOFF);
+  assert.deepEqual(candidates.transaction_beneficiaries.map(row => row.id).sort(), orphans.map(row => row.id).sort());
+  refusedUnchanged(world, () => job({ action: 'prune_before', cutoff: CUTOFF, rows: {} }), 'prune_not_verified');
+  const next = job({ action: 'prune_before', cutoff: CUTOFF, rows: { transactions: {}, transaction_beneficiaries: good.transaction_beneficiaries, exchange_rates: good.exchange_rates } });
+  assert.equal(next.ok, true, JSON.stringify(next));
+  assert.deepEqual(next.data.removed, { transactions: 0, transaction_beneficiaries: orphans.length, exchange_rates: candidates.exchange_rates.length });
+  assert.equal(objects('transaction_beneficiaries').some(row => !left.has(row.transaction_id)), false);
+  assert.equal(objects('transaction_beneficiaries').filter(row => row.transaction_id === tx.novShop).length, 2);
+  assert.deepEqual(balances(), before);
+});
+
+test('the data version moves before the first row is removed, so a prune cut short leaves no cached screen showing rows that have gone', () => {
+  const world = setup();
+  const { runtime, job, proven, checkpoint, tab } = world;
+  assert.equal(checkpoint().ok, true);
+  const stored = () => Number(runtime.props.store.get('DATA_VERSION'));
+  const before = stored();
+  const seen = [];
+  for (const name of ['transactions', 'transaction_beneficiaries', 'exchange_rates']) {
+    const sheet = tab(name), real = sheet.deleteRows.bind(sheet);
+    sheet.deleteRows = (start, count) => { seen.push(stored()); return real(start, count); };
+  }
+  assert.equal(job({ action: 'prune_before', cutoff: CUTOFF, rows: proven() }).ok, true);
+  assert.ok(seen.length > 0);
+  assert.ok(seen.every(version => version > before), 'a row was removed while cached screens were still current');
+  // A prune with nothing to remove moves it once (the router), not twice.
+  const idle = stored();
+  assert.equal(job({ action: 'prune_before', cutoff: CUTOFF, rows: {} }).ok, true);
+  assert.equal(stored(), idle + 1);
 });

@@ -121,20 +121,23 @@ function auditSheet_() {
   return getOrCreateSheet(AUDIT_SHEET, AUDIT_COLUMNS, { sync: false });
 }
 
+// The tab is read and written by header name, never by position: it was left
+// by the old app, and its columns may be in any order.
 // checkLocked runs first on every request; recordAccess reuses its read of the
 // audit sheet for the same address.
 let _authAuditSnapshot = null;
 
+function auditRowFor_(rows, ip) {
+  return rows.find(function(row) { return String(row.ip) === ip; });
+}
+
 function checkLocked(ip) {
   _authAuditSnapshot = null;
   if (!ip || ip === 'unknown') return false;
-  const sheet  = auditSheet_();
-  const values = sheet.getDataRange().getValues();
-  _authAuditSnapshot = { ip: ip, sheet: sheet, values: values };
-  for (let i = 1; i < values.length; i++) {
-    if (values[i][0] === ip && values[i][10] === true) return true;
-  }
-  return false;
+  const sheet = auditSheet_();
+  const rows  = sheetToObjects(sheet);
+  _authAuditSnapshot = { ip: ip, sheet: sheet, rows: rows };
+  return rows.some(function(row) { return String(row.ip) === ip && row.is_locked === true; });
 }
 
 // Called once per sign-in attempt. failure_count counts consecutive failures:
@@ -146,39 +149,37 @@ function recordAccess(meta, success) {
   _authAuditSnapshot = null;
   if (!ip || ip === 'unknown') return;
 
-  const sheet  = snapshot !== null ? snapshot.sheet : auditSheet_();
-  const values = snapshot !== null ? snapshot.values : sheet.getDataRange().getValues();
-  const now    = new Date().toISOString();
+  const sheet = snapshot !== null ? snapshot.sheet : auditSheet_();
+  const rows  = snapshot !== null ? snapshot.rows : sheetToObjects(sheet);
+  const now   = new Date().toISOString();
+  const count = function(value) { const n = Number(value); return Number.isFinite(n) ? n : 0; };
 
-  for (let i = 1; i < values.length; i++) {
-    if (values[i][0] !== ip) continue;
-    const rowNum        = i + 1;
-    const totalAttempts = Number(values[i][6]) + 1;
-    const successCount  = Number(values[i][7]) + (success ? 1 : 0);
-    const failureCount  = success ? 0 : Number(values[i][8]) + 1;
-    const lastFailedAt  = success ? values[i][9] : now;
-    const shouldLock    = !success && failureCount >= MAX_FAILURES;
-    const isLocked      = values[i][10] === true || shouldLock;
-    const lockedAt      = shouldLock ? now : String(values[i][11]);
-
+  const row = auditRowFor_(rows, ip);
+  if (row !== undefined) {
+    const failureCount = success ? 0 : count(row.failure_count) + 1;
+    const shouldLock   = !success && failureCount >= MAX_FAILURES;
     if (shouldLock) console.log('recordAccess: locked ip=' + ip + ' failures=' + failureCount);
-
-    // One write for columns 4..12 (user_agent .. locked_at); first_seen is carried over.
-    sheet.getRange(rowNum, 4, 1, 9).setValues([[
-      cellValue_(meta.ua), values[i][4], now, totalAttempts, successCount, failureCount, lastFailedAt, isLocked, lockedAt,
-    ]]);
+    // One write for the row; ip, city, country and first_seen are carried over.
+    row.user_agent     = meta.ua;
+    row.last_seen      = now;
+    row.total_attempts = count(row.total_attempts) + 1;
+    row.success_count  = count(row.success_count) + (success ? 1 : 0);
+    row.failure_count  = failureCount;
+    if (!success) row.last_failed_at = now;
+    row.is_locked      = row.is_locked === true || shouldLock;
+    if (shouldLock) row.locked_at = now;
+    writeObject_(sheet, row);
     return;
   }
 
-  sheet.appendRow([
-    cellValue_(ip), cellValue_(meta.city), cellValue_(meta.country), cellValue_(meta.ua),
-    now, now, 1,
-    success ? 1 : 0,
-    success ? 0 : 1,
-    success ? '' : now,
-    !success && 1 >= MAX_FAILURES,
-    !success && 1 >= MAX_FAILURES ? now : ''
-  ]);
+  const locked = !success && 1 >= MAX_FAILURES;
+  appendObject_(sheet, {
+    ip: ip, city: meta.city, country: meta.country, user_agent: meta.ua,
+    first_seen: now, last_seen: now,
+    total_attempts: 1, success_count: success ? 1 : 0, failure_count: success ? 0 : 1,
+    last_failed_at: success ? '' : now,
+    is_locked: locked, locked_at: locked ? now : '',
+  });
 }
 
 // -----------------------------------------------------------------------------
@@ -229,8 +230,13 @@ function endSession_(token) {
 
 // -----------------------------------------------------------------------------
 // verify — the only action that works without a session
-// Order: locked address → sign-in pause → setup → PIN → code → record → session
+// Order: locked address → sign-in pause → setup → PIN and code → record → session
 // -----------------------------------------------------------------------------
+
+// What a failed sign-in says, whichever of the two was wrong. One code and one
+// sentence: an answer that told a wrong PIN from a wrong code would let the
+// PIN be guessed on its own, without the authenticator.
+const SIGN_IN_FAILED_TEXT = 'The PIN or the code is not right. Try both again; a code lasts 30 seconds.';
 
 function verify_(body, meta) {
   if (checkLocked(meta.ip)) return { ok: false, error: 'locked' };
@@ -243,8 +249,11 @@ function verify_(body, meta) {
     console.error('verify_: error=not_setup missing=' + TOTP_SECRET_PROPERTY);
     return notSetup_(TOTP_SECRET_PROPERTY);
   }
-  if (!checkPin(body.pin)) return verifyFailed_(meta, 'auth', 'Wrong PIN. Try again.');
-  if (!verifyTotp(body.totp)) return verifyFailed_(meta, 'totp_invalid');
+  // Both are always checked, the PIN first, so neither the answer nor the time
+  // it takes says which one was wrong.
+  const pinOk = checkPin(body.pin);
+  const codeOk = verifyTotp(body.totp);
+  if (!pinOk || !codeOk) return verifyFailed_(meta);
   recordAccess(meta, true);
   return { ok: true, data: createSession_() };
 }
@@ -262,9 +271,9 @@ function notSetup_(property) {
   return { ok: false, error: 'not_setup', message: 'Sign-in is not set up on the server: the Script Property ' + property + ' is missing.' + why };
 }
 
-function verifyFailed_(meta, code, message) {
-  console.log('verify_: fail=' + code + ' ip=' + meta.ip);
+function verifyFailed_(meta) {
+  console.log('verify_: fail=auth ip=' + meta.ip);
   noteVerifyFailure_();
   recordAccess(meta, false);
-  return message === undefined ? { ok: false, error: code } : { ok: false, error: code, message: message };
+  return { ok: false, error: 'auth', message: SIGN_IN_FAILED_TEXT };
 }

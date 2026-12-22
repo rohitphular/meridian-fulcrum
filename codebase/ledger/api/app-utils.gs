@@ -10,12 +10,18 @@ function json(obj) {
 }
 
 // The one way to reach a tab. Creates it with its header row when missing, and
-// appends any expected column the tab does not have yet. Existing columns and
-// data are never moved or rewritten; all reads and writes go by header name.
+// appends any expected column the tab does not have yet (a column a later
+// version added goes after the last one, whatever rows the tab already has).
+// Existing columns and data are never moved or rewritten; all reads and writes
+// go by header name.
 // `options.sync === false` is for logs (audit_access): no sync columns.
 // `options.keyColumns` names the columns a Ledger tab must have. A tab of this
-// name that has a header row without them belongs to the old app: it is renamed
-// with OLD_SHEET_PREFIX, untouched, and a new tab is created in its place.
+// name that has a header row without them is one of two things:
+//   - the old app's tab (it has no Ledger sync columns): it is renamed with
+//     OLD_SHEET_PREFIX, untouched, and a new tab is created in its place;
+//   - a Ledger tab whose header row was damaged by hand: it is never renamed
+//     or written to. The request fails with `sheet_header_damaged` until the
+//     column name is put back, because a fresh tab would hide every row.
 function getOrCreateSheet(name, columns, options) {
   const withSync = !(options !== undefined && options !== null && options.sync === false);
   const keyColumns = options !== undefined && options !== null && Array.isArray(options.keyColumns) ? options.keyColumns : [];
@@ -24,7 +30,13 @@ function getOrCreateSheet(name, columns, options) {
   let sheet = ss.getSheetByName(name);
   if (sheet && keyColumns.length > 0) {
     const found = sheetHeaders_(sheet).filter(function(h) { return String(h).trim() !== ''; });
-    if (found.length > 0 && keyColumns.some(function(col) { return found.indexOf(col) === -1; })) {
+    const missing = keyColumns.filter(function(col) { return found.indexOf(col) === -1; });
+    if (found.length > 0 && missing.length > 0) {
+      if (LEDGER_TAB_COLUMNS.every(function(col) { return found.indexOf(col) !== -1; })) {
+        console.error('getOrCreateSheet: error=sheet_header_damaged sheet=' + name + ' missing=' + missing.join(','));
+        throw knownFailure_('sheet_header_damaged', 'The header row of the ' + name + ' tab has been changed: the app cannot find the column '
+          + missing.join(', ') + '. Nothing was read or written. Put the name back in row 1 of that tab, then try again.');
+      }
       let parked = OLD_SHEET_PREFIX + name;
       for (let n = 2; ss.getSheetByName(parked) !== null; n++) parked = OLD_SHEET_PREFIX + name + '_' + n;
       sheet.setName(parked);
@@ -40,13 +52,24 @@ function getOrCreateSheet(name, columns, options) {
     return sheet;
   }
   const headers = sheetHeaders_(sheet);
-  let added = 0;
-  expected.forEach(function(col) {
-    if (headers.indexOf(col) !== -1) return;
-    sheet.getRange(1, headers.length + ++added).setValue(col);
-  });
-  if (added > 0) console.log('getOrCreateSheet: sheet=' + name + ' columns_added=' + added);
+  const absent = expected.filter(function(col) { return headers.indexOf(col) === -1; });
+  if (absent.length > 0) {
+    // The grid may end at the last header: make room before writing past it.
+    const room = sheet.getMaxColumns() - headers.length;
+    if (room < absent.length) sheet.insertColumnsAfter(sheet.getMaxColumns(), absent.length - room);
+    sheet.getRange(1, headers.length + 1, 1, absent.length).setValues([absent]);
+    console.log('getOrCreateSheet: sheet=' + name + ' columns_added=' + absent.length);
+  }
   return sheet;
+}
+
+// A failure a handler cannot answer in the usual way because it is found deep
+// inside a read (getOrCreateSheet). The router answers with this code and
+// sentence instead of the general `request_failed`.
+function knownFailure_(code, message) {
+  const error = new Error(code);
+  error.ledgerFailure = { ok: false, error: code, message: message };
+  return error;
 }
 
 // A tab that a later task creates, or null while it does not exist. Never
@@ -79,18 +102,28 @@ function getColIndex(schema, name) {
   return f.sheet_column_position - 1;
 }
 
-// Sheets reads text that starts with = + - or @ as a formula. A leading
-// apostrophe tells it "this is text": the cell then holds the text exactly as
-// typed and reads back without the apostrophe. Text that itself starts with an
-// apostrophe gets one more for the same reason. Numbers, booleans and dates
-// pass through. Every write by header name goes through here (rowValues_);
-// a write built by hand must call this for anything a person typed.
-function cellValue_(value) {
-  return typeof value === 'string' && /^[=+\-@']/.test(value) ? "'" + value : value;
+// What to hand Sheets so that a cell ends up holding `value`.
+// Sheets reads typed text the way a person typing it would be read: `=1+1` is
+// a formula, `March 2026` and `7/11` are dates, `10:30` a time, `50%`, `007`
+// and `1e5` numbers, `TRUE` a boolean. A leading apostrophe tells it "this is
+// text": the cell then holds the text exactly as typed and reads back without
+// the apostrophe.
+//   - A string for a column a person types into (TEXT_COLUMNS) always gets
+//     one, so whatever was typed is what comes back.
+//   - A string for any other column is a value the app made (an id, a key, a
+//     day, a timestamp): it is written as it is, as before, unless it starts
+//     with = + - @ or an apostrophe.
+// Numbers, booleans, dates and empty text pass through. Every write by header
+// name goes through here (rowValues_); a write built by hand must call this,
+// with the column's name, for anything a person typed.
+function cellValue_(value, column) {
+  if (typeof value !== 'string' || value === '') return value;
+  if (TEXT_COLUMNS.indexOf(column) !== -1) return "'" + value;
+  return /^[=+\-@']/.test(value) ? "'" + value : value;
 }
 
 function rowValues_(headers, obj) {
-  return headers.map(function(h) { return (obj[h] !== null && obj[h] !== undefined) ? cellValue_(obj[h]) : ''; });
+  return headers.map(function(h) { return (obj[h] !== null && obj[h] !== undefined) ? cellValue_(obj[h], h) : ''; });
 }
 
 // Appends an object as a row, by header name. Returns the object with `_row`.
@@ -165,16 +198,34 @@ function checkFresh_(row, expectedUpdatedAt) {
 
 // ── Data version and view cache ───────────────────────────────────────────────
 
-function dataVersion_() {
-  const stored = PropertiesService.getScriptProperties().getProperty(DATA_VERSION_PROPERTY);
-  const n = Number(stored);
-  return stored !== null && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+// What one execution has already read and need not read again: the data
+// version (a Script Property) and the settings tab. A screen that converts
+// hundreds of rows asks for both on every row. Apps Script starts every
+// request with fresh globals; the router also calls newExecution_ first, so
+// the same holds wherever several requests share one scope (the tests).
+let EXECUTION_ = { version: null, settings: null };
+
+function newExecution_() {
+  EXECUTION_ = { version: null, settings: null };
 }
 
-// Called once by the router after every successful mutation.
+function dataVersion_() {
+  if (EXECUTION_.version !== null) return EXECUTION_.version;
+  const stored = PropertiesService.getScriptProperties().getProperty(DATA_VERSION_PROPERTY);
+  const n = Number(stored);
+  EXECUTION_.version = stored !== null && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+  return EXECUTION_.version;
+}
+
+// Called once by the router after every successful mutation, and by a handler
+// that removes rows before it starts (prune_before). The stored value is read
+// again, never taken from this execution's copy, and the copy then follows
+// it: everything read "once per data version" is read again from here on.
 function bumpDataVersion_() {
+  EXECUTION_.version = null;
   const next = dataVersion_() + 1;
   PropertiesService.getScriptProperties().setProperty(DATA_VERSION_PROPERTY, String(next));
+  EXECUTION_.version = next;
   return next;
 }
 

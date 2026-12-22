@@ -66,7 +66,7 @@ export const state = {
   // `confirming` is null, or the expected item (Recurring → Confirm) this
   // entry will record: { recurring_id, note, back_label,
   //   keep: the sub, kind, draft and touched of the new entry the form held }.
-  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false }, error: '', flash: null, saving: false, editing: null, confirming: null },
+  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false }, error: '', flash: null, saving: false, requestId: null, editing: null, confirming: null },
 
   // Recurring for `month` (view_recurring). `open` is the key of the row
   // showing its actions; `allOpen` is the list of everything set up being

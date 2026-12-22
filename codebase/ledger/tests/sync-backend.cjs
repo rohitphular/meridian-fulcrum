@@ -93,9 +93,9 @@ test('view_settings carries the sync card: both modes\u2019 words, the sheet\u20
   for (const text of [sync.running_text, sync.checking_text]) assert.ok(text.length > 0);
 });
 
-test('the version is 0.17 and the new action has a place in the router', () => {
+test('the version is 0.18 and the new action has a place in the router', () => {
   const { runtime } = setup();
-  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.17');
+  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.18');
   assert.equal(typeof runtime.ctx.getActions_().check_balances, 'function');
   assert.equal(Object.prototype.hasOwnProperty.call(runtime.ctx.postActions_(), 'check_balances'), false);
 });

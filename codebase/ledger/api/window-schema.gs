@@ -23,4 +23,26 @@ const JOB_SECRET_MIN_LENGTH = 24;
 const RATE_SOURCE_LOCAL = 'local';
 
 // The tabs prune_before removes rows from, in the order it does so.
-const PRUNED_SHEETS = ['transaction_beneficiaries', 'transactions', 'exchange_rates'];
+// Transactions go first: if a prune stops part-way, what is left in the sheet
+// is beneficiary rows whose transaction has gone (harmless, and removed by the
+// next prune), never a transaction that has lost its beneficiary rows.
+const PRUNED_SHEETS = ['transactions', 'transaction_beneficiaries', 'exchange_rates'];
+
+// How each column of those tabs is compared with the copy in Postgres before
+// its row may be removed (proofText_ in window-core.gs). The local job sends
+// the same columns, read the same way (jobs/sync/prune.py); a column only one
+// side knows refuses the prune.
+function prunedColumnKinds_() {
+  return {
+    transactions: {
+      occurred_at: 'wall', timezone: 'text', subcategory_key: 'text', from_account_id: 'uuid', from_amount: 'money',
+      to_account_id: 'uuid', to_amount: 'money', payee_id: 'uuid', description: 'text', area: 'text', city: 'text',
+      country: 'text', recurring_id: 'uuid', request_id: 'uuid',
+    },
+    transaction_beneficiaries: { transaction_id: 'uuid', beneficiary_key: 'text', share_percent: 'number' },
+    exchange_rates: { rate_on: 'date', currency_code: 'text', rate: 'rate', source: 'text' },
+  };
+}
+
+// A plain number (a share) is compared to this many places.
+const PROOF_NUMBER_DECIMALS = 6;

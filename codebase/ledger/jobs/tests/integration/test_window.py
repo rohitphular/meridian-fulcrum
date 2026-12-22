@@ -8,7 +8,7 @@ The stand-in starts on 20 October 2026 with history from June. A first sync sets
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -16,9 +16,13 @@ import pytest
 import database.store as store
 from api.server import route
 from api.service import SyncService
+from database.tables import PRUNED
 from rates.source import RatesSourceError
 from sheets.backend import BackendError
-from sync.prune import prune
+from sheets.client import read_tables
+from sheets.rows import parse_tab
+from sync.prune import candidates, proof_values, prune
+from sync.pull import pull
 from sync.run import run_sync
 from sync.verify import VerifyFailure
 from tests.support import FakeRates
@@ -64,8 +68,15 @@ def test_the_first_sync_sets_the_cut_off_and_adds_the_missing_rates_to_both_side
     texts = _texts(steps)
     assert texts["rates"] == "3 missing days fetched and written to both sides"
     assert texts["checkpoint"] == "4 account balances written at 1 Jul 2026"
-    # Asked once, for the span from the first day anything is dated to today, for every currency but gold.
-    assert rates.calls == [(date(2026, 6, 2), date(2026, 10, 20), ["GBP", "INR"])]
+    # Asked for each real gap between the sets the sheet has (1 June, 15 and 30 July, 19 October) and for
+    # today, for every currency but gold; never for a day that has a set.
+    codes = ["GBP", "INR"]
+    assert rates.calls == [
+        (date(2026, 6, 2), date(2026, 7, 14), codes),
+        (date(2026, 7, 16), date(2026, 7, 29), codes),
+        (date(2026, 7, 31), date(2026, 10, 18), codes),
+        (date(2026, 10, 20), date(2026, 10, 20), codes),
+    ]
     added = [row for row in live.tabs()["exchange_rates"] if row["source"] == "local"]
     assert sorted({row["rate_on"] for row in added}) == ["2026-06-02", "2026-07-03", "2026-10-20"] and len(added) == 6
     # Both sides hold the very same rows: PostgreSQL took them from the sheet, with the sheet's ids.
@@ -270,3 +281,139 @@ def test_a_rates_source_that_cannot_be_read_stops_the_run_and_a_part_set_is_neve
     assert _statuses(steps) == ALL_DONE and _texts(steps)["rates"] == "1 missing day fetched and written to both sides"
     assert query("SELECT DISTINCT rate_on::text FROM exchange_rates WHERE source = 'local'") == [("2026-07-03",)]
     assert {row["rate_on"] for row in live.tabs()["exchange_rates"] if row["source"] == "local"} == {"2026-07-03"}
+
+
+def test_a_weekend_is_not_asked_for_again_and_a_source_that_fails_only_for_old_history_is_a_warning(live, connect, query):
+    assert _statuses(_sync(live, connect)) == ALL_DONE
+    # Every weekday from the first dated day to today has a set; the weekends never will.
+    first, today = date(2026, 6, 1), date(2026, 10, 20)
+    weekdays = {first + timedelta(days=offset): _SET for offset in range((today - first).days + 1) if (first + timedelta(days=offset)).weekday() < 5}
+    assert _statuses(_sync(live, connect, FakeRates(weekdays))) == ALL_DONE
+    quiet = FakeRates({})
+    steps = _sync(live, connect, quiet)
+    assert _statuses(steps) == ALL_DONE and _texts(steps)["rates"] == "Nothing missing"
+    assert quiet.calls == [], "forty weekends without a set, and the source was asked again"
+
+    # A new day: only the days after the latest set are asked for.
+    live.clock(datetime(2026, 10, 22, 12, 0, tzinfo=UTC))
+    tail = FakeRates({date(2026, 10, 21): _SET})
+    steps = _sync(live, connect, tail)
+    assert _statuses(steps) == ALL_DONE and _texts(steps)["rates"] == "1 missing day fetched and written to both sides"
+    assert tail.calls == [(date(2026, 10, 21), date(2026, 10, 22), ["GBP", "INR"])]
+
+
+def test_a_source_failure_for_days_before_the_window_is_said_in_the_step_and_the_run_goes_on(live, connect, query):
+    # The first sync leaves gaps in June and July that the source has nothing for; today (20 October) has a set.
+    assert _statuses(_sync(live, connect)) == ALL_DONE
+    live.clock(datetime(2026, 11, 19, 12, 0, tzinfo=UTC))
+    asked = []
+
+    def old_history_unreadable(first, last, codes):
+        asked.append((first, last))
+        if last < date(2026, 8, 1):
+            raise RatesSourceError("The rates source (Yahoo Finance) could not be read. Nothing was written; sync again later.")
+        return {date(2026, 11, 19): _SET} if first <= date(2026, 11, 19) <= last else {}
+
+    steps = run_sync(live.sources(connect, old_history_unreadable))
+    # Every later step ran: the cut-off moved, July was pruned and the reports were made.
+    assert _statuses(steps) == ALL_DONE
+    texts = _texts(steps)
+    assert texts["rates"] == "1 missing day fetched and written to both sides. The rates source could not be read for 55 older days; the next sync will try again."
+    assert texts["checkpoint"] == "4 account balances written at 1 Aug 2026"
+    assert [span for span in asked if span[1] < date(2026, 8, 1)] == [(date(2026, 6, 3), date(2026, 7, 2)), (date(2026, 7, 4), date(2026, 7, 14)), (date(2026, 7, 16), date(2026, 7, 29))]
+    assert query("SELECT count(*) FROM exchange_rates WHERE rate_on = '2026-11-19'") == [(2,)]
+
+    # The same failure for a day the window needs still stops the run.
+    live.clock(datetime(2026, 11, 20, 12, 0, tzinfo=UTC))
+
+    def unreadable(first, last, codes):
+        raise RatesSourceError("The rates source (Yahoo Finance) could not be read. Nothing was written; sync again later.")
+
+    steps = run_sync(live.sources(connect, unreadable))
+    assert _statuses(steps) == ["done", "done", "failed", "not_run", "not_run", "not_run"]
+
+
+def test_a_cell_changed_by_hand_without_its_updated_at_stops_the_prune_and_names_the_row_never_the_value(live, connect, query):
+    _to_november(live, connect)
+    row_id = live.ids["tx"]["julyCard"]
+    # Free text: no balance moves, no updated_at moves, so Pull and Verify see nothing.
+    live.cell("transactions", row_id, "description", "Secret supper 4411")
+    snapshot = live.tabs()
+    steps = _sync(live, connect)
+    assert _statuses(steps) == ["done", "done", "done", "done", "failed", "not_run"]
+    assert steps[4]["text"] == (
+        f"The row {row_id} of the transactions tab is not the same in the sheet and in Postgres (description), so nothing was removed. "
+        "It was probably changed by hand in the sheet: set its updated_at to the time now, then sync again."
+    )
+    after = live.tabs()
+    assert after["transactions"] == snapshot["transactions"] and after["transaction_beneficiaries"] == snapshot["transaction_beneficiaries"] and after["exchange_rates"] == snapshot["exchange_rates"]
+    assert query("SELECT description FROM transactions WHERE id = %s", (row_id,)) == [("Dinner",)]
+
+    # The server holds the same line on its own: sent what PostgreSQL holds, it finds its own row differs.
+    with connect().cursor() as cursor:
+        grids = live.sheet().read_tabs(list(PRUNED))
+        leaving = candidates({table: parse_tab(table, grids[table], "Europe/London") for table in PRUNED}, AUGUST)
+        held = {table: store.rows_by_id(cursor, table, [row["id"] for row in rows]) for table, rows in leaving.items()}
+    proven = {table: {row["id"]: (held[table][row["id"]]["updated_at"], proof_values(table, held[table][row["id"]])) for row in rows} for table, rows in leaving.items()}
+    with pytest.raises(BackendError) as raised:
+        live.backend().prune_before(AUGUST, proven)
+    assert f"The row {row_id} of the transactions tab is not the same in the sheet and in Postgres (description)" in str(raised.value)
+    assert "Secret" not in str(raised.value) and "Dinner" not in str(raised.value)
+    assert live.tabs()["transactions"] == snapshot["transactions"]
+
+    # The owner does what the message says: the change is pulled, and the next sync prunes.
+    live.cell("transactions", row_id, "updated_at", "2026-11-19T12:30:00.000Z")
+    assert _statuses(_sync(live, connect)) == ALL_DONE
+    assert query("SELECT description FROM transactions WHERE id = %s", (row_id,)) == [("Secret supper 4411",)]
+    assert len(live.tabs()["transactions"]) == 3
+
+
+def test_a_prune_that_stops_part_way_then_a_payee_merge_loses_no_beneficiary_row_on_either_side(live, connect, query):
+    _to_november(live, connect)
+    before = live.balances()
+    july_shop = live.ids["tx"]["julyShop"]
+    splits = "SELECT beneficiary_key, share_percent, deleted_at IS NULL FROM transaction_beneficiaries WHERE transaction_id = %s ORDER BY beneficiary_key"
+    held = query(splits, (july_shop,))
+    assert [key for key, _, _ in held] == ["reena", "rohit"]
+    everything = query("SELECT count(*) FROM transaction_beneficiaries")
+
+    # The prune removes the transactions, then fails on the beneficiary rows.
+    live.break_tab("transaction_beneficiaries")
+    steps = _sync(live, connect)
+    assert _statuses(steps) == ["done", "done", "done", "done", "failed", "not_run"]
+    tabs = live.tabs()
+    assert len(tabs["transactions"]) == 3, "the transactions went first"
+    assert july_shop in {row["transaction_id"] for row in tabs["transaction_beneficiaries"]}, "their beneficiary rows were left behind"
+    assert live.balances() == before
+
+    # The payee of a pruned July spend is merged into another, and the next sync runs.
+    express, shop = live.ids["payees"]["express"], live.ids["payees"]["shop"]
+    stamp = next(row["updated_at"] for row in live.tabs()["payees"] if row["id"] == express)
+    assert live.post(action="merge_payee", from_id=express, into_id=shop, expected_updated_at=stamp)["ok"] is True
+    steps = _sync(live, connect)
+    assert _statuses(steps) == ALL_DONE
+    assert _texts(steps)["prune"] == "6 rates before 1 Aug 2026 removed from the sheet"
+    tabs = live.tabs()
+    ids = live.ids["tx"]
+    assert {row["transaction_id"] for row in tabs["transaction_beneficiaries"]} == {ids["firstMinute"], ids["octShop"]}
+    # PostgreSQL still has every beneficiary row, the July spend's two as they were, under the payee that was kept.
+    assert query(splits, (july_shop,)) == held
+    assert query("SELECT count(*) FROM transaction_beneficiaries") == everything
+    assert query("SELECT payee_id::text FROM transactions WHERE id = %s", (july_shop,)) == [(shop,)]
+    assert live.balances() == before
+    assert _statuses(_sync(live, connect)) == ALL_DONE
+
+
+def test_a_changed_transaction_with_no_beneficiary_rows_in_the_sheet_keeps_the_ones_postgres_holds(live, connect, query):
+    """The state a prune of the earlier order could leave: the beneficiary rows gone, their transaction still there."""
+    assert _statuses(_sync(live, connect)) == ALL_DONE
+    july_shop = live.ids["tx"]["julyShop"]
+    count = "SELECT count(*) FROM transaction_beneficiaries WHERE transaction_id = %s AND deleted_at IS NULL"
+    assert query(count, (july_shop,)) == [(2,)]
+    tables = read_tables(live.sheet())
+    tables["transaction_beneficiaries"] = [row for row in tables["transaction_beneficiaries"] if row["transaction_id"] != july_shop]
+    for row in tables["transactions"]:
+        if row["id"] == july_shop:
+            row["updated_at"] = datetime(2026, 10, 21, 9, 0, tzinfo=UTC)
+    pull(connect(), tables)
+    assert query(count, (july_shop,)) == [(2,)]

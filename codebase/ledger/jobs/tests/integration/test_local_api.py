@@ -79,7 +79,7 @@ def test_status_then_sync_then_status_then_a_second_sync_that_finds_nothing(conn
     status, body, headers = api.call("GET", "/status")
     assert (status, body["ok"], headers["Access-Control-Allow-Origin"], headers["Cache-Control"]) == (200, True, ORIGIN, "no-store")
     assert body["data"]["rows"] == [{"label": "In Postgres", "text": "0"}, {"label": "Waiting to sync", "text": "7 transactions and 149 other rows"}, {"label": "Last synced", "text": "Never"}]
-    assert body["data"]["sync"] == {"running": False, "steps": [], "message": ""}
+    assert body["data"]["sync"] == {"running": False, "runs": 0, "steps": [], "message": ""}
     waiting = {entry["table_name"]: (entry["rows"], entry["waiting"], entry["last_pulled_at"]) for entry in body["data"]["tables"]}
     assert waiting["transactions"] == (0, 7, None) and waiting["categories"] == (0, 66, None) and len(waiting) == 16
 
@@ -143,6 +143,8 @@ def test_a_second_sync_while_one_runs_is_answered_sync_running(connect, ledger, 
         # While it runs, status shows the steps so far and reads neither the sheet nor the database.
         _, body, _ = api.call("GET", "/status")
         assert body["data"]["sync"]["running"] is True and body["data"]["rows"] == []
+        # The run is counted as soon as it starts; a call refused because one is running is not a run.
+        assert body["data"]["sync"]["runs"] == 1
         assert [(step["name"], step["status"], step["text"]) for step in body["data"]["sync"]["steps"]] == [("Pull", "running", "Running\u2026")] + [
             (name, "waiting", "Waiting") for name in ("Verify", "Rates", "Checkpoint", "Prune", "Reports")
         ]
@@ -152,6 +154,7 @@ def test_a_second_sync_while_one_runs_is_answered_sync_running(connect, ledger, 
     assert first["answer"][1]["data"]["passed"] is True
     # The lock is free again.
     assert api.call("POST", "/sync", {})[1]["ok"] is True
+    assert api.call("GET", "/status")[1]["data"]["sync"]["runs"] == 2
 
 
 def test_a_request_from_another_origin_is_refused(connect, ledger, api_for):

@@ -77,6 +77,14 @@ function control(body) {
   if (body.op === 'post') { clock.now += 1000; return runtime.anon.post({ ...body.body, token }); }
   if (body.op === 'get') return runtime.anon.get({ ...body.params, token });
   if (body.op === 'fail') { failing[body.action] = body.times; return {}; }
+  if (body.op === 'break') {
+    // The next `times` removals of rows from a tab fail, as when Sheets fails or Apps Script stops a request part-way.
+    const sheet = runtime.sheets.find(tab => tab.name === body.tab);
+    const real = sheet.deleteRows.bind(sheet);
+    let left = body.times;
+    sheet.deleteRows = (start, count) => { if (left > 0) { left--; throw new Error('stand_in_delete_failure'); } return real(start, count); };
+    return {};
+  }
   if (body.op === 'cell') {
     const sheet = runtime.sheets.find(tab => tab.name === body.tab);
     const row = sheet.rows.find(cells => cells[sheet.rows[0].indexOf('id')] === body.id);

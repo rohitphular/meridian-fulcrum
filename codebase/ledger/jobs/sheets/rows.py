@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -21,6 +21,9 @@ Row = dict[str, Any]
 # Day 0 of a Sheets date serial number.
 _SERIAL_EPOCH = datetime(1899, 12, 30)
 _PLACES = {"money": Decimal("0.01"), "rate": Decimal("0.00000001")}
+# A sheet number is a binary float: 68.42 may arrive as 68.420000000000002. A float carries 15
+# significant digits it can be trusted for, so a cell is read to that many before its places are counted.
+_FLOAT_DIGITS = 15
 _NUMBER_TEXT = re.compile(r"-?\d+(\.\d+)?")
 # What a column of each kind must hold, for the message when a cell does not.
 _EXPECTED = {
@@ -66,11 +69,24 @@ def parse_decimal(value: Any) -> Decimal | None:
         raise ValueError("not_a_number") from error
 
 
+def _without_float_noise(number: Decimal) -> Decimal:
+    """A number with more digits than a float can hold, rounded to the digits it can: 68.420000000000002
+    is 68.42, and 0.30000000000000004 is 0.3. A number with fewer digits is returned as it is."""
+    digits = number.as_tuple().digits
+    if len(digits) <= _FLOAT_DIGITS or not number.is_finite():
+        return number
+    return number.quantize(Decimal(1).scaleb(number.adjusted() - _FLOAT_DIGITS + 1), rounding=ROUND_HALF_EVEN)
+
+
 def parse_fixed(value: Any, kind: str) -> Decimal | None:
-    """Money to 2 places, a rate to 8. A value with more places than that is refused, not rounded."""
+    """Money to 2 places, a rate to 8. A value that really has more places than that is refused, not
+    rounded; the noise in the last digits of a binary float is not more places."""
     number = parse_decimal(value)
     if number is None:
         return None
+    if not isinstance(value, str):
+        # A number cell. Typed text is exact and is taken as it is.
+        number = _without_float_noise(number)
     fixed = number.quantize(_PLACES[kind])
     if fixed != number:
         raise ValueError("too_many_decimal_places")

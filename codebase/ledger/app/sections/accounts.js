@@ -5,6 +5,9 @@ import { loadOptions } from '../core/options.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
 let _mount = null;
+// A change is on its way: nothing else is sent until it is answered, however
+// the form is submitted (a second click, the Enter key).
+let _sending = false;
 
 export function renderAccounts(mount) {
   _mount = mount;
@@ -196,11 +199,14 @@ function _refused(target, response) {
 
 async function _save() {
   const f = state.accounts.form;
+  if (_sending || f === null) return;
   const subtype = findSubtype(_formOptions().types, f.draft.subtype_key);
   const body = accountBody(f.draft, subtype === null ? [] : subtype.term_fields);
+  _sending = true;
   const response = f.id === null
     ? await LedgerAPI.createAccount(body)
     : await LedgerAPI.updateAccount({ id: f.id, updated_at: _account(f.id).updated_at, ...body });
+  _sending = false;
   if (response.ok === true) { _saved(f.id === null ? 'Account added.' : 'Changes saved.'); return; }
   _refused(f, response);
   if (el('accForm') !== null) el('accForm').scrollIntoView({ block: 'start' });
@@ -208,7 +214,10 @@ async function _save() {
 
 async function _close() {
   const f = state.accounts.form;
+  if (_sending || f === null) return;
+  _sending = true;
   const response = await LedgerAPI.closeAccount(f.id, _account(f.id).updated_at);
+  _sending = false;
   if (response.ok === true) { _saved('Account closed. Its history stays.'); return; }
   f.closing = false;
   _refused(f, response);
@@ -217,7 +226,10 @@ async function _close() {
 
 async function _saveValuation() {
   const v = state.accounts.valuing;
+  if (_sending || v === null) return;
+  _sending = true;
   const response = await LedgerAPI.createValuation({ account_id: v.id, valued_on: v.valued_on, value: v.value });
+  _sending = false;
   if (response.ok === true) { _saved('Valuation saved.'); return; }
   _refused(v, response);
 }

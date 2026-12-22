@@ -22,6 +22,25 @@ def test_an_amount_never_picks_up_a_floats_error():
     assert isinstance(parse_fixed(54.2, "money"), Decimal)
 
 
+def test_a_number_cell_with_a_binary_floats_noise_is_read_as_the_amount_it_shows():
+    # What the Sheets API can send for a cell that shows 68.42, 0.3 or 8210.40123456.
+    assert parse_fixed(Decimal("68.420000000000002"), "money") == Decimal("68.42")
+    assert parse_fixed(Decimal("0.30000000000000004"), "money") == Decimal("0.30")
+    assert parse_fixed(Decimal("-463.19999999999999"), "money") == Decimal("-463.20")
+    assert parse_fixed(Decimal("8210.4012345600003"), "rate") == Decimal("8210.40123456")
+    assert parse_fixed(Decimal("1234567.8900000001"), "money") == Decimal("1234567.89")
+    assert str(parse_fixed(Decimal("68.420000000000002"), "money")) == "68.42"
+    # A number that really has more places is still refused, as a cell or as text; text is never rounded.
+    for value, kind in ((Decimal("68.425"), "money"), (Decimal("68.4200001"), "money"), (Decimal("1.123456789"), "rate"), ("68.420000000000002", "money")):
+        with pytest.raises(ValueError):
+            parse_fixed(value, kind)
+    with pytest.raises(SheetRowError, match="transactions row 2: from_amount is not an amount with at most 2 decimal places"):
+        parse_tab("transactions", [["id", "updated_at", "from_amount"], ["0f8fad5b-d9cb-469f-a165-70867728950e", "2026-11-19T12:00:00.000Z", Decimal("68.425")]], "UTC")
+    assert parse_tab("transactions", [["id", "updated_at", "from_amount"], ["0f8fad5b-d9cb-469f-a165-70867728950e", "2026-11-19T12:00:00.000Z", Decimal("68.420000000000002")]], "UTC")[0][
+        "from_amount"
+    ] == Decimal("68.42")
+
+
 def test_an_amount_with_more_places_than_its_column_is_refused_not_rounded():
     with pytest.raises(ValueError):
         parse_fixed("12.345", "money")

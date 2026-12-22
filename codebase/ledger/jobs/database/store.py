@@ -40,7 +40,13 @@ def upsert(cursor: Any, table: str, rows: list[Row]) -> None:
 
 
 def replace_splits(cursor: Any, transaction_ids: list[str], rows: list[Row]) -> None:
-    """The beneficiary rows of the given transactions, replaced as a set by the sheet's."""
+    """The beneficiary rows of the given transactions, replaced as a set by the sheet's.
+
+    Only a transaction the sheet has beneficiary rows for is replaced. The sheet never removes a
+    beneficiary row while its transaction stays (a split that changes is marked deleted, not removed),
+    so a transaction with none there has none to replace, and what PostgreSQL holds for it is kept.
+    """
+    transaction_ids = sorted({row["transaction_id"] for row in rows} & set(transaction_ids))
     if not transaction_ids:
         return
     cursor.execute(sql.SQL("DELETE FROM {} WHERE transaction_id = ANY(%s::uuid[])").format(sql.Identifier(SPLITS)), (transaction_ids,))
@@ -91,6 +97,20 @@ def row_stamps(cursor: Any, table: str, ids: list[str]) -> dict[str, datetime]:
         return {}
     cursor.execute(sql.SQL("SELECT id::text, updated_at FROM {} WHERE id = ANY(%s::uuid[])").format(sql.Identifier(table)), (ids,))
     return dict(cursor.fetchall())
+
+
+def rows_by_id(cursor: Any, table: str, ids: list[str]) -> dict[str, Row]:
+    """The given rows of a table as PostgreSQL holds them, every column, by id."""
+    if not ids:
+        return {}
+    names = list(columns(table))
+    cursor.execute(
+        sql.SQL("SELECT id::text, {names} FROM {table} WHERE id = ANY(%s::uuid[])").format(
+            names=sql.SQL(", ").join(sql.SQL("{}::text").format(sql.Identifier(name)) if columns(table)[name] == "uuid" else sql.Identifier(name) for name in names), table=sql.Identifier(table)
+        ),
+        (ids,),
+    )
+    return {found[0]: dict(zip(names, found[1:], strict=True)) for found in cursor.fetchall()}
 
 
 def transaction_stamps(cursor: Any, ids: list[str]) -> dict[str, datetime]:

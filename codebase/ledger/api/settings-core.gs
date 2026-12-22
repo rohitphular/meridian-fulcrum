@@ -16,8 +16,11 @@ function settingsSheet_() {
   return getOrCreateSheet(SETTINGS_SHEET, ['key', 'value'], { keyColumns: ['key', 'value'] });
 }
 
-// Stored values over defaults.
+// Stored values over defaults. Read once per execution (app-utils.gs): a list
+// of several hundred rows asks for the display currency and the home timezone
+// on every row. A write to the tab here calls forgetSettings_.
 function readSettings_() {
+  if (EXECUTION_.settings !== null) return EXECUTION_.settings;
   const defs = settingDefs_();
   const values = {};
   Object.keys(defs).forEach(function(key) { values[key] = defs[key].fallback; });
@@ -25,7 +28,12 @@ function readSettings_() {
     const key = String(row.key).trim();
     if (Object.prototype.hasOwnProperty.call(defs, key) && String(row.value).trim() !== '') values[key] = String(row.value).trim();
   });
+  EXECUTION_.settings = values;
   return values;
+}
+
+function forgetSettings_() {
+  EXECUTION_.settings = null;
 }
 
 function settingValue_(key) {
@@ -67,6 +75,7 @@ function updateSetting_(body) {
   const row = liveRows_(sheetToObjects(sheet)).find(function(r) { return String(r.key).trim() === key; });
   if (row === undefined) appendObject_(sheet, stampCreate_({ key: key, value: value }));
   else { row.value = value; writeObject_(sheet, stampUpdate_(row)); }
+  forgetSettings_();
   console.log('updateSetting_: key=' + key);
   return { ok: true, data: { key: key, value: value } };
 }

@@ -38,6 +38,16 @@ function creditLimits_() {
 // ── create_transaction ────────────────────────────────────────────────────────
 
 function createTransaction_(body) {
+  // A draft that was already saved is answered with the row it became, and
+  // nothing is written: Save pressed again after its answer was lost.
+  const requestId = textOf_(body.request_id).toLowerCase();
+  if (requestId !== '' && !REQUEST_ID_PATTERN.test(requestId)) return { ok: false, error: 'request_id_invalid' };
+  if (requestId !== '') {
+    forgetTransactions_();
+    const saved = liveRows_(readTransactions_()).find(function(row) { return textOf_(row.request_id).toLowerCase() === requestId; });
+    if (saved !== undefined) return alreadySaved_(saved);
+  }
+
   const accounts = readAccounts_();
   const checked = validateTransaction_(body, {
     categories: categoryIndex_(), scopes: scopeMembers_(), accounts: accounts,
@@ -53,12 +63,30 @@ function createTransaction_(body) {
   // Every check has passed: a payee typed for the first time is added now,
   // with the transaction, never without it.
   const payee = savePayeeFor_(checked);
-  const row = stampCreate_(Object.assign({ payee_id: '' }, checked.transaction, { recurring_id: recurringId }));
+  const row = stampCreate_(Object.assign({ payee_id: '' }, checked.transaction, { recurring_id: recurringId, request_id: requestId }));
   appendObject_(transactionsSheet_(), row);
   saveSplit_(row.id, checked.split);
   forgetTransactions_();
   console.log('createTransaction_: id=' + row.id);
   return transactionResult_(row, [['from', checked.from], ['to', checked.to]], 'Saved.' + payeeSentence_(payee), payee, checked.split);
+}
+
+// The answer to a save whose draft is already a row: the same shape as the
+// first answer, from the row as it is now, with `already_saved` set.
+function alreadySaved_(row) {
+  const accounts = readAccounts_();
+  const categories = categoryIndex_();
+  const key = textOf_(row.subcategory_key);
+  const kind = Object.prototype.hasOwnProperty.call(categories, key) ? textOf_(categories[key].kind_key) : '';
+  const payeeId = textOf_(row.payee_id);
+  const names = payeeId === '' ? {} : payeeNames_();
+  const payee = payeeId === '' ? null : { id: payeeId, name: Object.prototype.hasOwnProperty.call(names, payeeId) ? names[payeeId] : '', created: false, revived: false };
+  const from = findAccount_(accounts, row.from_account_id), to = findAccount_(accounts, row.to_account_id);
+  console.log('createTransaction_: already_saved=' + row.id);
+  const result = transactionResult_(row, [['from', from === undefined ? null : from], ['to', to === undefined ? null : to]],
+    'Already saved.', payee, splitOf_(row, kind, selfKey_(readLookup_('beneficiaries'))));
+  result.data.already_saved = true;
+  return result;
 }
 
 // What a saved change answers with: the new balance of each account touched,
@@ -473,9 +501,11 @@ function viewTransactions_(params) {
   });
 
   const noRate = {};
-  // An amount in the display currency at the rate on its own date, or null.
+  // An amount in the display currency at the rate on its own date, rounded to
+  // the penny before it is added to anything (as Home and Budget do, so the
+  // three screens show the same totals), or null.
   const inDisplay = function(amount, currency, day) {
-    try { return convert_(amount, currency, display, day); }
+    try { return roundMoney_(convert_(amount, currency, display, day)); }
     catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return null; }
   };
 

@@ -97,7 +97,7 @@ test('the saved row has its sync columns, the home timezone, and no kind anywher
     ['2026-12-20T18:30:00', 'Europe/London', 'groceries', ids.current, 20, '', '', '', '', '']);
   assert.deepEqual([row.description, row.area, row.city, row.country], ['Tesco', 'Isleworth', 'London', 'UK']);
   assert.deepEqual([...tab(runtime, 'transactions').rows[0]], ['occurred_at', 'timezone', 'subcategory_key', 'from_account_id', 'from_amount', 'to_account_id', 'to_amount',
-    'payee_id', 'description', 'area', 'city', 'country', 'recurring_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
+    'payee_id', 'description', 'area', 'city', 'country', 'recurring_id', 'request_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
   for (const sheet of runtime.sheets) assert.equal(sheet.rows[0].includes('kind'), false, sheet.name);
   assert.equal(Object.keys(data.transaction).includes('kind'), false);
   assert.equal(runtime.ctx.dataVersion_() > 0, true);

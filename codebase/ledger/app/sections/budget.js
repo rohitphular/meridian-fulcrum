@@ -7,6 +7,8 @@ import { pageHead, card, chip, message, emptyState, button, showMsg } from '../c
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
 let _mount = null;
+// A change is on its way: nothing else is sent until it is answered.
+let _sending = false;
 let _ticket = 0;
 
 // Spending against target for the month, exactly as view_budget sends it:
@@ -111,8 +113,11 @@ function _attachEvents() {
 
 // The server decides whether the amount is one and what an empty one means.
 async function _set() {
+  if (_sending || el('budSub') === null) return;
   const sub = el('budSub').value;
+  _sending = true;
   const response = await LedgerAPI.setBudget(sub, state.budget.amount, state.budget.data.month);
+  _sending = false;
   if (response.ok === true) {
     state.budget = { ...state.budget, sub, amount: '', error: '' };
     showMsg(response.data.message);

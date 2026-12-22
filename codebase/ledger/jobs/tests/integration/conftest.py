@@ -169,6 +169,10 @@ class LiveLedger:
         """The next `times` calls of an action fail before they reach the server."""
         self.control(op="fail", action=action, times=times)
 
+    def break_tab(self, tab: str, times: int = 1) -> None:
+        """The next `times` removals of rows from a tab fail inside the server."""
+        self.control(op="break", tab=tab, times=times)
+
     def cell(self, tab: str, row_id: str, column: str, value: Any) -> None:
         """Change one cell by hand, as someone editing the sheet would."""
         self.control(op="cell", tab=tab, id=row_id, column=column, value=value)

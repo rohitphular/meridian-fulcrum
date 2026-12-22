@@ -3,11 +3,28 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.17';
+const APP_VERSION     = '0.18';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
 const SYNC_COLUMNS = ['id', 'created_at', 'updated_at', 'deleted_at'];
+
+// Columns that hold what a person typed, or a key made from it, in any tab.
+// Every string written to one is stored as text exactly as typed: Sheets would
+// otherwise turn `March 2026`, `7/11`, `10:30`, `50%`, `007`, `1e5` or `TRUE`
+// into a date, a number or a boolean (see cellValue_). Every other column
+// holds values the app makes itself: ids, keys from the fixed lists, days,
+// timestamps and numbers.
+const TEXT_COLUMNS = [
+  'name', 'institution', 'notes', 'note', 'description', 'area', 'city', 'country',
+  'beneficiary_key', 'beneficiary_value',
+  'ip', 'user_agent',
+];
+
+// What marks a tab as Ledger's own when its header row is in doubt (see
+// getOrCreateSheet). The old app's tabs had `id` and `updated_at` too, but
+// never `deleted_at`.
+const LEDGER_TAB_COLUMNS = ['id', 'updated_at', 'deleted_at'];
 
 // Script Property holding the counter that invalidates cached views.
 const DATA_VERSION_PROPERTY = 'DATA_VERSION';
