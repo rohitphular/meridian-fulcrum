@@ -2,26 +2,39 @@
 
 python -m core.runner --mode serve   the local API behind Sync now, until stopped
 python -m core.runner --mode sync    one sync from the terminal; exits 1 if a step fails
+python -m core.runner --mode reset --confirm '<the words>'
+                                     clear the data on both sides (sync/reset.py); refused unless
+                                     LEDGER_RESET=yes is in the environment and the words are exact
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 import core.config as config
 
-MODES = ("serve", "sync")
+MODES = ("serve", "sync", "reset")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Ledger local jobs: copy the sheet to PostgreSQL, verify the copy, fill missing rates, keep the sheet to its window and make the reports")
     parser.add_argument("--mode", required=True, choices=MODES, help="serve: the local API the app calls for Sync now; sync: run the steps once, here")
+    parser.add_argument("--confirm", default=None, help="reset only: the confirmation, typed out")
     args = parser.parse_args()
+    if args.mode == "reset":
+        # Before the configuration is read: a reset that was not asked for in full touches nothing.
+        from sync.reset import SWITCH, refusal
+
+        reason = refusal(os.environ.get(SWITCH), args.confirm)
+        if reason is not None:
+            sys.stderr.write(f"runner: reset_refused {reason}\n")
+            sys.exit(1)
     # Before anything else is loaded: a missing variable is named and nothing has started.
     try:
         settings = config.load()
-        secrets = config.sign_in_secrets() if args.mode == "sync" else None
+        secrets = config.sign_in_secrets() if args.mode in ("sync", "reset") else None
     except EnvironmentError as error:
         sys.stderr.write(f"runner: job_failed reason={error}\n")
         sys.exit(1)
@@ -32,7 +45,7 @@ def main() -> None:
     from api.server import make_server
     from api.service import SyncService
     from rates.source import fetch_rates
-    from sheets.backend import SheetBackend, sign_in
+    from sheets.backend import BackendError, SheetBackend, sign_in
     from sheets.client import LedgerSheet
     from sync.run import DONE, Sources, run_sync
 
@@ -54,6 +67,19 @@ def main() -> None:
                 server.serve_forever()
             finally:
                 server.server_close()
+        elif args.mode == "reset":
+            from sync.reset import SWITCH, reset
+
+            pin, secret = secrets
+            backend = SheetBackend(settings.script_url, lambda: sign_in(settings.script_url, pin, secret), settings.job_secret)
+            try:
+                removed = reset(connect, lambda: backend, os.environ.get(SWITCH), args.confirm)
+            except BackendError as error:
+                # Written to be shown. PostgreSQL was rolled back: both sides are as they were.
+                sys.stderr.write(f"runner: reset_failed {error} PostgreSQL was left as it was.\n")
+                sys.exit(1)
+            for side, counts in removed.items():
+                sys.stdout.write(f"{side}: {sum(counts.values())} rows removed from {len(counts)} tables\n")
         else:
             pin, secret = secrets
             backend = SheetBackend(settings.script_url, lambda: sign_in(settings.script_url, pin, secret), settings.job_secret)

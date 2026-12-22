@@ -60,6 +60,8 @@ function postActions_() {
     write_checkpoints: writeCheckpoints_,
     prune_before: pruneBefore_,
     write_reports: writeReports_,
+    // Clears the data (reset-core.gs). Off unless the owner has switched it on.
+    reset_data: resetData_,
   };
 }
 
@@ -189,6 +191,8 @@ function errorMessage_(code) {
     prune_would_change_balance: 'Removing that history would change a balance, so nothing was removed.',
     rates_invalid:              'The rates sent were not valid, so nothing was written.',
     reports_invalid:            'The reports sent were not valid, so nothing was written.',
+    reset_not_confirmed:        'Nothing was cleared. The confirmation words were missing or not exactly right.',
+    reset_not_allowed:          'Nothing was cleared. Clearing the data is switched off; to allow it once, set the Script Property LEDGER_RESET_ALLOWED to yes.',
     report_missing:             'That report has not been made yet. Reports are made by a sync from your machine.',
     account_tracking_in_use:    'Tracking cannot start after the account\'s first transaction. Choose that day or an earlier one.',
     subcategory_invalid:        'Choose a category from the list.',

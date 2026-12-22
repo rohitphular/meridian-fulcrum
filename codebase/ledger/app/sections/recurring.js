@@ -145,7 +145,7 @@ const _options = (list, value) => list.map(o => `<option value="${esc(o.value)}"
 function _side(name, side, ids, chosen, emptyText, addForm) {
   if (side === null) return '';
   if (ids.length === 0) {
-    return `<div class="field"><span class="eyebrow">${esc(side.label)}</span><p class="add-none">${esc(emptyText)} <button type="button" class="link" data-go="accounts">${esc(addForm.accounts_link)}</button></p><span class="hint">${esc(side.hint)}</span></div>`;
+    return `<div class="field"><span class="eyebrow">${esc(side.label)}</span><p class="add-none">${esc(emptyText)} <button type="button" class="link" data-go="accounts">${icon('plus')}${esc(addForm.accounts_link)}</button></p><span class="hint">${esc(side.hint)}</span></div>`;
   }
   const accounts = addForm.accounts.filter(account => ids.includes(account.id));
   return `<div class="field"><label for="rec_${esc(name)}">${esc(side.label)}</label>`

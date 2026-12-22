@@ -395,11 +395,12 @@ test('view_debts takes interest and fees so far from the report once the sheet i
 
 // ── Settings, version, router ─────────────────────────────────────────────────
 
-test('Settings says when the reports were generated; the version is 0.18 and the two actions are where they belong', () => {
+test('Settings says when the reports were generated; the version is 0.18 or later and the two actions are where they belong', () => {
   const world = setup();
   world.write();
   assert.deepEqual(world.view('view_settings').sync.rows.at(-1), { label: 'Reports', text: 'Generated 19 Nov 2026, 12:30' });
-  assert.equal(world.get({ action: 'ping' }).data.version, '0.18');
+  const [major, minor] = world.get({ action: 'ping' }).data.version.split('.').map(Number);
+  assert.ok(major > 0 || minor >= 18);
   const gets = world.runtime.ctx.getActions_(), posts = world.runtime.ctx.postActions_();
   assert.equal(typeof gets.view_report, 'function');
   assert.equal(typeof posts.write_reports, 'function');

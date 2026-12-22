@@ -9,6 +9,7 @@
 //   GET  /tabs            every tab's cells, as the Sheets API would return them
 //   POST /control         { op: 'clock', now } | { op: 'post', body } | { op: 'get', params }
 //                         | { op: 'fail', action, times } | { op: 'cell', tab, id, column, value }
+//                         | { op: 'property', key, value } (a Script Property; null removes it, no value reads it)
 //
 // Started by tests/integration/conftest.py from the repository root; prints
 // one line of JSON (port, session, secret, ids) once it is listening.
@@ -76,6 +77,11 @@ function control(body) {
   if (body.op === 'clock') { clock.now = Date.parse(body.now); token = runtime.ctx.createSession_().token; return { token }; }
   if (body.op === 'post') { clock.now += 1000; return runtime.anon.post({ ...body.body, token }); }
   if (body.op === 'get') return runtime.anon.get({ ...body.params, token });
+  if (body.op === 'property') {
+    if (body.value === null) runtime.props.store.delete(body.key);
+    else if (body.value !== undefined) runtime.props.store.set(body.key, String(body.value));
+    return { value: runtime.props.store.has(body.key) ? runtime.props.store.get(body.key) : null };
+  }
   if (body.op === 'fail') { failing[body.action] = body.times; return {}; }
   if (body.op === 'break') {
     // The next `times` removals of rows from a tab fail, as when Sheets fails or Apps Script stops a request part-way.

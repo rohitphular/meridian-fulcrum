@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.18';
+const APP_VERSION     = '0.19';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -55,6 +55,15 @@ const REPORTS_SHEET             = 'reports';
 
 // Script Property set once the daily rates trigger is installed.
 const RATES_TRIGGER_PROPERTY = 'RATES_TRIGGER_INSTALLED';
+
+// Clearing every tab of data (reset_data in reset-core.gs). The action answers
+// only while this Script Property holds exactly RESET_ALLOWED_VALUE, and
+// removes the property itself after a run, so it is off unless the owner has
+// just switched it on. The request must also carry RESET_CONFIRM_TEXT, typed
+// out, as its `confirm` field.
+const RESET_ALLOWED_PROPERTY = 'LEDGER_RESET_ALLOWED';
+const RESET_ALLOWED_VALUE    = 'yes';
+const RESET_CONFIRM_TEXT     = 'CLEAR ALL LEDGER DATA';
 
 // A tab left by the old expense tracker under a name Ledger needs is renamed
 // with this prefix, never changed or deleted (see getOrCreateSheet).

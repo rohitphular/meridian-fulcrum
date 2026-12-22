@@ -28,6 +28,7 @@ function memoryProperties(initial = {}) {
       getProperty: key => { counts.reads++; return store.has(key) ? store.get(key) : null; },
       getKeys: () => [...store.keys()],
       setProperty: (key, value) => { writes.push([key, value]); store.set(key, String(value)); },
+      deleteProperty: key => { writes.push([key, null]); store.delete(key); },
     }) },
   };
 }

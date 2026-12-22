@@ -28,9 +28,9 @@ h3{font-size:15px;margin:0 0 10px;font-weight:600}
 .top .brand{display:none;margin-right:auto;padding:0}
 .monthbox{display:flex;align-items:center;border:1px solid var(--hair-strong);border-radius:12px;background:var(--panel);overflow:hidden;min-width:0;flex:0 1 auto}
 .monthbox:has(select[hidden]){display:none}
-.monthbox button{border:0;border-radius:0;padding:0;width:40px;flex:none;background:none}
+.monthbox button{border:0;border-radius:0;padding:0;width:44px;flex:none;background:none}
 .monthbox button:disabled{opacity:.3}
-.monthbox select{border:0;min-height:42px;padding:0 2px;text-align:center;text-align-last:center;font-weight:600;width:auto;min-width:0;flex:0 1 auto;text-overflow:ellipsis;background:none;-webkit-appearance:none;appearance:none}
+.monthbox select{border:0;min-height:44px;padding:0 2px;text-align:center;text-align-last:center;font-weight:600;width:auto;min-width:0;flex:0 1 auto;text-overflow:ellipsis;background:none;-webkit-appearance:none;appearance:none}
 .icb{width:44px;padding:0;flex:none}
 .wrap{max-width:960px;margin:0 auto;padding:14px max(16px,var(--sar)) 48px max(16px,var(--sal))}
 .status{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-bottom:18px;padding:6px 10px;border:1px dashed var(--hair-strong);border-radius:10px}
@@ -54,7 +54,7 @@ h3{font-size:15px;margin:0 0 10px;font-weight:600}
 select,input,textarea,button{font:16px var(--grotesk);color:var(--ink)}
 select,input,textarea{background:var(--panel);border:1px solid var(--hair-strong);border-radius:10px;padding:9px 12px;width:100%;min-height:44px}
 input[type=checkbox]{width:20px;height:20px;min-height:0;padding:0;accent-color:var(--ember)}
-select:focus,input:focus,button:focus-visible,.tap:focus-visible{outline:2px solid var(--ember);outline-offset:1px}
+select:focus,input:focus,textarea:focus,button:focus-visible,.tap:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ember);outline-offset:1px}
 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;border-radius:10px;border:1px solid var(--hair-strong);background:var(--panel);padding:9px 14px;min-height:44px;font-size:15px;font-weight:500}
 button.primary{background:var(--ember);border-color:var(--ember);color:#fff;font-weight:600}
 button.danger{color:var(--neg);border-color:var(--neg)}
@@ -221,14 +221,15 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:1099px){.side{width:76px;padding:18px 10px}.side .brand span,.side nav button span{display:none}.side .brand{justify-content:center;padding:0}.side nav button{justify-content:center;padding:10px 0}}
 @media(max-width:860px){.two{grid-template-columns:1fr}}
 @media(max-width:719px){.side{display:none}.app{grid-template-columns:minmax(0,1fr)}.top .brand{display:flex}.app:not(.locked) .dock{display:grid}.wrap{padding-bottom:calc(var(--dock) + var(--sab) + 40px)}.tl{grid-template-columns:104px 1fr 56px}.card{padding:14px}.big{font-size:34px}h2{font-size:24px}.grid{grid-template-columns:1fr 1fr}.grid>:last-child:nth-child(odd){grid-column:1/-1}}
-@media(max-width:399px){.top:has(.monthbox:not([hidden]) select:not([hidden])) .brand h1{display:none}.dock button{font-size:10px;letter-spacing:-.02em}}
-@media(max-width:359px){.wrap{padding-left:12px;padding-right:12px}.row{gap:10px}.chip,.datechip{width:34px;height:34px}.row-acts.due{padding-left:46px}.dock{padding-left:2px;padding-right:2px}.dock button{font-size:9.5px}}
+@media(max-width:399px){.dock button{letter-spacing:-.02em}}
+@media(max-width:359px){.wrap{padding-left:12px;padding-right:12px}.row{gap:10px}.chip,.datechip{width:34px;height:34px}.row-acts.due{padding-left:46px}}
 @media(prefers-reduced-motion:no-preference){button,.row.tap{transition:background-color .15s,color .15s}}
 
 /* toast banner (core/ui.js showMsg) */
 .hidden{display:none!important}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;z-index:40;width:max-content;max-width:min(520px,calc(100vw - 24px));margin:0;box-shadow:var(--shadow);color:var(--ink)}
-.toast button{border:0;background:none;min-height:32px;width:32px;padding:0;flex:none;margin:-4px -4px -4px 0}
+/* The dismiss button is a full 44px target; the negative margin keeps the banner its height. */
+.toast button{border:0;background:none;min-height:44px;width:44px;padding:0;flex:none;margin:-10px -10px -10px 0}
 @media(max-width:719px){.toast{bottom:calc(var(--dock) + var(--sab) + 16px)}}
 .kvt td:first-child{color:var(--muted);width:40%}
 .kvt button.link{min-height:44px;padding:0 8px}
@@ -289,7 +290,10 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .top #ratesNote{flex:0 1000 auto}
 @media(max-width:479px){.top:has(.monthbox select:not([hidden])) #ratesNote{display:none}}
 select:disabled,input:disabled{opacity:.55;cursor:default}
-@media(max-width:359px){.top{gap:6px;padding-left:12px;padding-right:12px}.monthbox button{width:36px}}
+/* The month and its two 44px arrows are never cut short: beside them the app's name goes first (under 540px), then its mark (under 400px). */
+@media(max-width:539px){.top:has(.monthbox select:not([hidden])) .brand h1{display:none}}
+@media(max-width:399px){.top:has(.monthbox select:not([hidden])) .brand{display:none}}
+@media(max-width:359px){.top{gap:6px;padding-left:12px;padding-right:12px}.monthbox select{padding:0}.dock{padding-left:0;padding-right:0}.dock button{padding:4px 0;letter-spacing:-.04em}}
 /* payees: three summary cards, the search with its filter, and a row's edit and merge forms */
 .pay-cards{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
 .pay-cards .card{margin:0}

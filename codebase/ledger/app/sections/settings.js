@@ -74,7 +74,7 @@ function _ratesCard() {
 }
 
 function _shown(row) {
-  return `${esc(row.text)}${row.input === '' ? '' : ` <button type="button" class="link" data-edit="${esc(row.key)}">Change</button>`}`;
+  return `${esc(row.text)}${row.input === '' ? '' : ` <button type="button" class="link" data-edit="${esc(row.key)}">${icon('pencil')}Change</button>`}`;
 }
 
 // The field for one setting; its choices come from the server.
@@ -82,7 +82,7 @@ function _editor(row) {
   const field = row.input === 'choice'
     ? `<select id="setValue" aria-label="${esc(row.label)}">${row.options.map(o => `<option value="${esc(o.value)}"${o.value === row.value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
     : `<input id="setValue" inputmode="decimal" autocomplete="off" aria-label="${esc(row.label)}" value="${esc(row.value)}">`;
-  return `<div class="ctl">${field}${button('Save', { id: 'setSave', variant: 'primary', data: { key: row.key } })}${button('Cancel', { id: 'setCancel' })}</div>`
+  return `<div class="ctl">${field}${button('Save', { id: 'setSave', iconName: 'check', variant: 'primary', data: { key: row.key } })}${button('Cancel', { id: 'setCancel', iconName: 'x' })}</div>`
     + (typeof row.hint === 'string' && row.hint !== '' ? `<p class="hint">${esc(row.hint)}</p>` : '');
 }
 

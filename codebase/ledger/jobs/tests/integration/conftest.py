@@ -177,6 +177,10 @@ class LiveLedger:
         """Change one cell by hand, as someone editing the sheet would."""
         self.control(op="cell", tab=tab, id=row_id, column=column, value=value)
 
+    def property(self, key: str, *value: Any) -> Any:
+        """A Script Property of the stand-in: read it, or set it when a value is given (None removes it)."""
+        return self.control(op="property", key=key, **({"value": value[0]} if value else {}))["value"]
+
     def sheet(self) -> _LiveSheet:
         return _LiveSheet(self.url)
 

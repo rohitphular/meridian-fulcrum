@@ -92,7 +92,7 @@ function _valuation() {
   return (v.error === '' ? '' : message('err', v.error))
     + `<input id="valOn" type="date" value="${esc(v.valued_on)}" max="${esc(state.accounts.data.today)}" aria-label="${esc(labels.date_label)}">`
     + `<input id="valValue" inputmode="decimal" autocomplete="off" value="${esc(v.value)}" placeholder="${esc(labels.value_label)}" aria-label="${esc(labels.value_label)}">`
-    + button('Save', { id: 'valSave', iconName: 'check', variant: 'primary' }) + button('Cancel', { id: 'valCancel' });
+    + button('Save', { id: 'valSave', iconName: 'check', variant: 'primary' }) + button('Cancel', { id: 'valCancel', iconName: 'x' });
 }
 
 // A list of { value, label } as options. A stored value the list no longer
@@ -127,7 +127,7 @@ function _form() {
   const ends = f.closing === true
     ? `<span class="acc-ask">Close this account? Its history stays.</span>${button('Yes, close', { id: 'accCloseYes', iconName: 'check', variant: 'danger' })}${button('Keep', { id: 'accCloseNo', iconName: 'x' })}`
     : `<button type="submit" class="primary" id="accSave">${icon(f.id === null ? 'plus' : 'check')}${f.id === null ? 'Add account' : 'Save changes'}</button>${button('Cancel', { id: 'accCancel', iconName: 'x' })}`
-      + (f.id === null ? '' : `<span class="acc-end">${button('Close account', { id: 'accClose' })}</span>`);
+      + (f.id === null ? '' : `<span class="acc-end">${button('Close account', { id: 'accClose', iconName: 'stop' })}</span>`);
 
   return `<form class="card acc-form" id="accForm" novalidate autocomplete="off"><h3>${f.id === null ? 'Add account' : `Edit ${esc(row.name)}`}</h3>`
     + (f.error === '' ? '' : message('err', f.error))

@@ -1,6 +1,6 @@
 """The sheet's own server (the Apps Script web app): the balances it computes, for Verify, and the four
 things only this job may ask of it: add missing rates, replace the checkpoints, prune the sheet, replace
-the reports.
+the reports. `make reset` also asks it, once, to clear the data (reset_data).
 
 The job needs a session to ask. The app passes its own when Sync now is pressed; a run from the
 terminal signs in with the PIN and the authenticator secret from the environment. The four writes
@@ -170,3 +170,14 @@ class SheetBackend:
             raise BackendError("The sheet's server sent an answer that could not be read.") from error
         logger.info(f"write_reports: sent={len(body)} written={written}")
         return written
+
+    def reset_data(self, confirm: str) -> dict[str, int]:
+        """Clear the sheet's data tabs and put its lists back to the seed (sync/reset.py). The server
+        refuses unless its own switch is on. Returns the rows removed per tab."""
+        data = self._write("reset_data", {"confirm": confirm}, "the reset")
+        try:
+            emptied = {str(tab): int(count) for tab, count in data["emptied"].items()}
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            raise BackendError("The sheet's server sent an answer that could not be read.") from error
+        logger.info(f"reset_data: tabs={len(emptied)} rows={sum(emptied.values())}")
+        return emptied

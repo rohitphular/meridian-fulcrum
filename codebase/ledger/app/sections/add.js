@@ -328,7 +328,7 @@ function _side(name, side, ids, chosen, emptyText, form) {
   if (side === null) return '';
   const id = 'add_' + name;
   if (ids.length === 0) {
-    return `<div class="field"><span class="eyebrow">${esc(side.label)}</span><p class="add-none">${esc(emptyText)} <button type="button" class="link" data-go="accounts">${esc(form.accounts_link)}</button></p><span class="hint">${esc(side.hint)}</span></div>`;
+    return `<div class="field"><span class="eyebrow">${esc(side.label)}</span><p class="add-none">${esc(emptyText)} <button type="button" class="link" data-go="accounts">${icon('plus')}${esc(form.accounts_link)}</button></p><span class="hint">${esc(side.hint)}</span></div>`;
   }
   const options = form.accounts.filter(account => ids.includes(account.id));
   return `<div class="field"><label for="${esc(id)}">${esc(side.label)}</label>`

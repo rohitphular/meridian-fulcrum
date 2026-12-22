@@ -17,6 +17,18 @@ serve: ## Start the local API behind Sync now → http://127.0.0.1:8003 (applies
 sync: ## Run one sync from the terminal: Pull, Verify, Rates, Checkpoint, Prune, Reports (applies pending migrations first)
 	bash cicd/start-up.sh sync
 
+##@ Release (task 18)
+
+# Clears the data on both sides. Refused unless both are on the command line:
+#   LEDGER_RESET=yes make reset CONFIRM='CLEAR ALL LEDGER DATA'
+# and unless the sheet's server has its own switch on (Script Property
+# LEDGER_RESET_ALLOWED = yes, which it removes after a run). See ../README.md.
+CONFIRM ?=
+
+.PHONY: reset
+reset: ## Clear every data table and tab, lists back to the seed: LEDGER_RESET=yes make reset CONFIRM='CLEAR ALL LEDGER DATA'
+	@bash cicd/start-up.sh reset "$(CONFIRM)"
+
 ##@ Dev
 
 .PHONY: lint
