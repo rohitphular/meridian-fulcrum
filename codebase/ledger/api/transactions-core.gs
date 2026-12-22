@@ -43,6 +43,7 @@ function createTransaction_(body) {
     categories: categoryIndex_(), scopes: scopeMembers_(), accounts: accounts,
     homeTimezone: settingValue_('home_timezone'), now: new Date(),
     payees: readPayees_(), currentPayeeId: '',
+    beneficiaries: readLookup_('beneficiaries'), currentSplit: [],
   });
   if (checked.ok !== true) return checked;
 
@@ -51,9 +52,10 @@ function createTransaction_(body) {
   const payee = savePayeeFor_(checked);
   const row = stampCreate_(Object.assign({ payee_id: '', recurring_id: '' }, checked.transaction));
   appendObject_(transactionsSheet_(), row);
+  saveSplit_(row.id, checked.split);
   forgetTransactions_();
   console.log('createTransaction_: id=' + row.id);
-  return transactionResult_(row, [['from', checked.from], ['to', checked.to]], 'Saved.' + payeeSentence_(payee), payee);
+  return transactionResult_(row, [['from', checked.from], ['to', checked.to]], 'Saved.' + payeeSentence_(payee), payee, checked.split);
 }
 
 // What a saved change answers with: the new balance of each account touched,
@@ -62,7 +64,8 @@ function createTransaction_(body) {
 // limit. `touched` is [side, account row or null] pairs; only the sides 'from'
 // and 'to' can warn. An account named twice is reported once.
 // `payee` is what savePayeeFor_ returned: null, or the payee now on the row.
-function transactionResult_(row, touched, lead, payee) {
+// `split` is who it is for as it was stored ([] or left out when nobody).
+function transactionResult_(row, touched, lead, payee, split) {
   const money = moneyFormatter_();
   const limits = creditLimits_();
   const texts = transactionWarnings_();
@@ -84,6 +87,11 @@ function transactionResult_(row, touched, lead, payee) {
     if (side === 'from' && Object.prototype.hasOwnProperty.call(limits, id) && -balance > limits[id]) warnings.push('over_credit_limit');
   });
 
+  // The split as it was stored, said back when it is not just for yourself.
+  const stored = Array.isArray(split) ? split : [];
+  const beneficiaries = stored.length === 0 ? [] : readLookup_('beneficiaries');
+  const whoFor = stored.length === 0 ? '' : whoForText_(stored, beneficiaryNames_(beneficiaries), selfKey_(beneficiaries));
+
   const occurredAt = wallTimeText_(row.occurred_at);
   return {
     ok: true,
@@ -97,10 +105,12 @@ function transactionResult_(row, touched, lead, payee) {
         payee_id: textOf_(row.payee_id), description: row.description,
       },
       payee: payee === undefined ? null : payee,
+      beneficiaries: stored,
+      who_for: whoFor,
       month: occurredAt.slice(0, 7),
       balances: balances,
       warnings: warnings,
-      message: [lead].concat(sentences).join(' '),
+      message: [lead].concat(sentences, whoFor === '' ? [] : ['For ' + whoFor + '.']).join(' '),
       warning_text: warnings.map(function(code) { return texts[code]; }).join(' '),
     },
   };
@@ -134,26 +144,37 @@ function updateTransaction_(body) {
   if (stale !== null) return stale;
 
   const accounts = readAccounts_();
+  // The split it has now, as spending: kept when the edit names none.
+  const categories = categoryIndex_();
+  const beneficiaries = readLookup_('beneficiaries');
+  const was = textOf_(row.subcategory_key);
+  forgetSplits_();
+  const currentSplit = splitOf_(row, Object.prototype.hasOwnProperty.call(categories, was) ? textOf_(categories[was].kind_key) : '', selfKey_(beneficiaries));
   // A transaction keeps the timezone it was written in unless a new one is sent.
   const input = textOf_(body.timezone) === '' ? Object.assign({}, body, { timezone: textOf_(row.timezone) }) : body;
   const checked = validateTransaction_(input, {
-    categories: categoryIndex_(), scopes: scopeMembers_(), accounts: accounts,
+    categories: categories, scopes: scopeMembers_(), accounts: accounts,
     homeTimezone: settingValue_('home_timezone'), now: new Date(),
     payees: readPayees_(), currentPayeeId: textOf_(row.payee_id),
+    beneficiaries: beneficiaries, currentSplit: currentSplit,
   });
   if (checked.ok !== true) return checked;
 
   const payee = savePayeeFor_(checked);
   const before = [row.from_account_id, row.to_account_id].map(function(id) { return findAccount_(accounts, id); });
+  // The split rows are replaced as a set, and the transaction's own
+  // updated_at moves with them, so sync sees one change.
   writeObject_(transactionsSheet_(), stampUpdate_(Object.assign(row, checked.transaction)));
+  saveSplit_(row.id, checked.split);
   forgetTransactions_();
   console.log('updateTransaction_: id=' + row.id);
   // The accounts it touches now, then any it no longer touches: all have moved.
-  return transactionResult_(row, [['from', checked.from], ['to', checked.to], ['before', before[0]], ['before', before[1]]], 'Changes saved.' + payeeSentence_(payee), payee);
+  return transactionResult_(row, [['from', checked.from], ['to', checked.to], ['before', before[0]], ['before', before[1]]], 'Changes saved.' + payeeSentence_(payee), payee, checked.split);
 }
 
 // A soft delete: deleted_at is set and the row stays in the sheet. From then
-// on liveRows_ keeps it out of every balance, total and list.
+// on liveRows_ keeps it out of every balance, total and list. Its split rows
+// are left as they are: they are ignored because the transaction is.
 function deleteTransaction_(body) {
   const row = findTransaction_(body.id);
   if (row === undefined) return { ok: false, error: 'transaction_not_found' };
@@ -189,6 +210,14 @@ function getTransaction_(params) {
   const occurredAt = wallTimeText_(row.occurred_at);
   const payeeId = textOf_(row.payee_id);
   const payeeNames = payeeId === '' ? {} : payeeNames_();
+  // Who it was for: each beneficiary with their share and their part of the
+  // amount. A retired one is still listed, so the form can keep it.
+  const beneficiaries = readLookup_('beneficiaries');
+  const names = beneficiaryNames_(beneficiaries);
+  const split = splitOf_(row, category === null ? '' : textOf_(category.kind_key), selfKey_(beneficiaries));
+  const parts = beneficiaryAmounts_(Number(row.from_amount) || 0, split);
+  const money = moneyFormatter_();
+  const currency = from === undefined ? '' : textOf_(from.currency_code);
   return {
     ok: true,
     data: {
@@ -196,6 +225,19 @@ function getTransaction_(params) {
       updated_at:      isoText_(row.updated_at),
       payee_id:        payeeId,
       payee_name:      Object.prototype.hasOwnProperty.call(payeeNames, payeeId) ? payeeNames[payeeId] : '',
+      beneficiaries:   split.map(function(part, i) {
+        const known = beneficiaries.find(function(entry) { return textOf_(entry.beneficiary_key) === part.beneficiary_key; });
+        return {
+          beneficiary_key:   part.beneficiary_key,
+          beneficiary_value: Object.prototype.hasOwnProperty.call(names, part.beneficiary_key) ? names[part.beneficiary_key] : part.beneficiary_key,
+          share_percent:     part.share_percent,
+          amount:            amountText_(parts[i]),
+          amount_text:       money(parts[i], currency),
+          is_active:         known !== undefined && isActive_(known),
+        };
+      }),
+      // The split as it is stored, in words, for the line under the chips.
+      split_text:      split.length === 0 ? '' : WHO_FOR_SPLIT_TEXT.replace('{split}', splitText_(split, names)),
       subcategory_key: key,
       kind_key:        category === null ? '' : textOf_(category.kind_key),
       from_account_id: textOf_(row.from_account_id),
@@ -280,6 +322,8 @@ function addFormOptions_(categories, scopes, accounts, payees) {
         from:              side(labels.from, textOf_(row.from_scope_key)),
         to:                side(labels.to, textOf_(row.to_scope_key)),
         rule_text:         Object.prototype.hasOwnProperty.call(rules, textOf_(row.kind_key)) ? rules[textOf_(row.kind_key)] : '',
+        // Only spending says who it was for.
+        who_for:           textOf_(row.kind_key) === SPENDING_KIND,
         // Null on the kinds that take no payee. `ids` lead the suggestions.
         payee:             !Object.prototype.hasOwnProperty.call(payeeFields, textOf_(row.kind_key)) ? null : {
           label:       payeeFields[textOf_(row.kind_key)].label,
@@ -301,6 +345,7 @@ function addFormOptions_(categories, scopes, accounts, payees) {
     }),
     payees: payeeLists.list,
     payee_hint: PAYEE_HINT,
+    who_for: whoForOptions_(),
     amount_label: 'Amount',
     // Shown under the second amount: a hint about what was typed, never stored.
     rate_text: 'Implied rate: 1 {from} = {rate} {to}',
@@ -349,7 +394,8 @@ function viewMonths_() {
 // One month, newest first, grouped by day, every row ready to render. A month
 // is decided by occurred_at as it was written, in its own timezone: 23:30 on
 // the 31st belongs to that month wherever the server is.
-// `kind` and `subcategory_key` are exact filters, `q` is text looked for in
+// `kind`, `subcategory_key` and `beneficiary` (a beneficiary_key: spending
+// that was at least partly for them) are exact filters, `q` is text looked for in
 // the payee, the description and the subcategory name, any case. A filter the server does
 // not know is ignored. The count and the totals are of the rows that match;
 // at most TRANSACTION_LIST_CAP of them are sent, newest first.
@@ -362,6 +408,9 @@ function viewTransactions_(params) {
   const accountOf = {};
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
   const payeeNames = payeeNames_();
+  const beneficiaries = readLookup_('beneficiaries');
+  const beneficiaryNames = beneficiaryNames_(beneficiaries);
+  const self = selfKey_(beneficiaries);
   const payeeOf = function(row) {
     const id = textOf_(row.payee_id);
     return id !== '' && Object.prototype.hasOwnProperty.call(payeeNames, id) ? payeeNames[id] : '';
@@ -380,15 +429,18 @@ function viewTransactions_(params) {
 
   const kindFilter = Object.prototype.hasOwnProperty.call(kindNames, textOf_(params.kind)) ? textOf_(params.kind) : '';
   const subFilter = Object.prototype.hasOwnProperty.call(categories, textOf_(params.subcategory_key)) ? textOf_(params.subcategory_key) : '';
+  const whoFilter = textOf_(params.beneficiary) !== '' && Object.prototype.hasOwnProperty.call(beneficiaryNames, textOf_(params.beneficiary)) ? textOf_(params.beneficiary) : '';
   const search = textOf_(params.q);
   const needle = search.toLowerCase();
-  const filtered = kindFilter !== '' || subFilter !== '' || needle !== '';
+  const filtered = kindFilter !== '' || subFilter !== '' || whoFilter !== '' || needle !== '';
 
   const rows = liveRows_(readTransactions_()).map(function(row) {
     return { row: row, at: wallTimeText_(row.occurred_at), category: categoryOf(row) };
   }).filter(function(entry) {
     if (entry.at.slice(0, 7) !== month) return false;
     const category = entry.category;
+    entry.split = splitOf_(entry.row, category === null ? '' : textOf_(category.kind_key), self);
+    if (whoFilter !== '' && !entry.split.some(function(part) { return part.beneficiary_key === whoFilter; })) return false;
     if (kindFilter !== '' && (category === null || textOf_(category.kind_key) !== kindFilter)) return false;
     if (subFilter !== '' && textOf_(entry.row.subcategory_key) !== subFilter) return false;
     if (needle === '') return true;
@@ -447,6 +499,8 @@ function viewTransactions_(params) {
     const description = textOf_(row.description);
     const payeeName = payeeOf(row);
     const accountsText = [from, to].filter(function(a) { return a !== null; }).map(function(a) { return textOf_(a.name); }).join(' \u2192 ');
+    // Empty when the spend was just for you.
+    const whoFor = whoForText_(entry.split, beneficiaryNames, self);
     group.rows.push({
       id:          String(row.id),
       updated_at:  isoText_(row.updated_at),
@@ -455,7 +509,8 @@ function viewTransactions_(params) {
       // Who it was with leads; without a payee, the description; else the subcategory.
       payee_name:  payeeName,
       title:       payeeName !== '' ? payeeName : description === '' ? subcategory : description,
-      line:        [payeeName === '' && description === '' ? '' : subcategory, accountsText, payeeName === '' ? '' : description]
+      who_for:     whoFor,
+      line:        [payeeName === '' && description === '' ? '' : subcategory, accountsText, payeeName === '' ? '' : description, whoFor === '' ? '' : 'for ' + whoFor]
         .filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       amount_text: sign + (hasFrom ? money(fromAmount, fromCurrency) : money(toAmount, toCurrency)),
       small_text:  hasFrom && hasTo && fromCurrency !== toCurrency ? '\u2192 ' + money(toAmount, toCurrency) : '',
@@ -485,6 +540,8 @@ function viewTransactions_(params) {
         q:                 search,
         subcategory_key:   subFilter,
         subcategory_value: subFilter === '' ? '' : textOf_(categories[subFilter].subcategory_value),
+        beneficiary:       whoFilter,
+        beneficiary_value: whoFilter === '' ? '' : 'For ' + beneficiaryNames[whoFilter],
       },
       kinds:            kinds,
       search_label:     'Search payee, description, subcategory',

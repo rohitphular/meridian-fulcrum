@@ -26,7 +26,7 @@ export function renderTransactions(mount) {
 
 // What the list is narrowed by, as view_transactions takes it.
 export function listFilter(t) {
-  return { kind: t.kind, q: t.q.trim(), subcategory_key: t.sub };
+  return { kind: t.kind, q: t.q.trim(), subcategory_key: t.sub, beneficiary: t.who ?? '' };
 }
 
 function _page() {
@@ -48,7 +48,7 @@ function _paint() {
   const d = state.transactions.data;
   el('txRoot').querySelector('.ph .sub').textContent = d.summary;
   el('txList').innerHTML =
-    (d.filter.subcategory_key === '' ? '' : `<div class="chips tx-sub"><button type="button" id="txSubClear" aria-pressed="true" title="Remove this filter">${esc(d.filter.subcategory_value)}${icon('x')}</button></div>`)
+    _filterChips(d)
     + (d.note === '' ? '' : message('warn', d.note))
     + '<div class="card">'
     + (d.count > 0 ? d.days.map(_day).join('')
@@ -56,6 +56,15 @@ function _paint() {
       : emptyState('list', d.empty_text) + `<div class="ctl tx-first">${button('Add transaction', { id: 'txAdd', iconName: 'plus', variant: 'primary' })}</div>`)
     + '</div>'
     + (d.truncated ? `<p class="hint tx-more">${esc(d.truncated_text)}</p>` : '');
+}
+
+// What the list is narrowed to besides the kind and the search: a
+// subcategory, a person. Each is a chip that removes itself.
+function _filterChips(d) {
+  const who = d.filter.beneficiary ?? '';
+  const chips = (d.filter.subcategory_key === '' ? '' : `<button type="button" id="txSubClear" aria-pressed="true" title="Remove this filter">${esc(d.filter.subcategory_value)}${icon('x')}</button>`)
+    + (who === '' ? '' : `<button type="button" id="txWhoClear" aria-pressed="true" title="Remove this filter">${esc(d.filter.beneficiary_value)}${icon('x')}</button>`);
+  return chips === '' ? '' : `<div class="chips tx-sub">${chips}</div>`;
 }
 
 function _day(day) {
@@ -133,6 +142,7 @@ function _attachEvents() {
     if (b !== null && b.id === 'txRetry') { _load(); return; }
     if (b !== null && b.id === 'txAdd') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } })); return; }
     if (b !== null && b.id === 'txSubClear') { state.transactions.sub = ''; _refresh(); return; }
+    if (b !== null && b.id === 'txWhoClear') { state.transactions.who = ''; _refresh(); return; }
     if (b !== null && b.dataset.act !== undefined) {
       const t = state.transactions, id = b.dataset.id;
       if (b.dataset.act === 'edit') _edit(id);

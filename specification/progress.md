@@ -17,7 +17,7 @@ A task is `done` only when its automated tests pass, its manual checks have been
 | 07 | [Transfers and adjustments](tasks/07-transfers-and-adjustments/task.md) | [mock](tasks/07-transfers-and-adjustments/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 193 automated tests pass. The transfer form looked at on the local stand-in backend at 375 wide (the build also checked 320 to 1280 and dark at 375). Not done on the real backend: manual checks 1–7. |
 | 08 | [Transactions list](tasks/08-transactions-list/task.md) | [mock](tasks/08-transactions-list/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 220 automated tests pass. The list, an open row and its actions looked at on the local stand-in backend at 375 wide (the build also checked 320 to 1280, dark, edit, delete, a stale edit and the Categories link). Not done on the real backend: manual checks 1–8. |
 | 09 | [Payees](tasks/09-payees/task.md) | [mock](tasks/09-payees/mock.html) | built, waiting on user | 2026-12-21 | Deployed and pushed. 260 automated tests pass. Payees looked at on the local stand-in backend at 375 wide (the build also checked 320 to 1280, dark, edit, merge, retire and the payee field on the Add form). Not done on the real backend: manual checks 1–8, and the payee suggestions on a real phone keyboard. |
-| 10 | [Beneficiaries](tasks/10-beneficiaries/task.md) | [mock](tasks/10-beneficiaries/mock.html) | not started | | |
+| 10 | [Beneficiaries](tasks/10-beneficiaries/task.md) | [mock](tasks/10-beneficiaries/mock.html) | built, waiting on user | 2026-12-22 | Deployed and pushed. 300 automated tests pass. The Who for chips and the Beneficiaries card looked at on the local stand-in backend at 375 wide (the build also checked 320, 882, 1024, 1280 and dark). Not done on the real backend: manual checks 1–7. |
 | 11 | [Home](tasks/11-home/task.md) | [mock](tasks/11-home/mock.html) | not started | | |
 | 12 | [Recurring transactions](tasks/12-recurring/task.md) | [mock](tasks/12-recurring/mock.html) | not started | | |
 | 13 | [Debts](tasks/13-debts/task.md) | [mock](tasks/13-debts/mock.html) | not started | | |
@@ -33,6 +33,7 @@ Add one line per working session, newest first: date, task, what was done, what 
 
 | Date | Task | What happened |
 |---|---|---|
+| 2026-12-22 | 10 | Built beneficiaries: `api/beneficiaries-schema.gs`, `-validation.gs`, `-core.gs` (`view_beneficiaries`, `create_beneficiary`, `update_beneficiary`, `retire_beneficiary`), the `transaction_beneficiaries` tab and rule 9, **Who for** chips on spending with an even split, the split on transaction rows, the Beneficiaries card on Settings, and **Paid directly to** on a payee. |
 | 2026-12-21 | 09 | Built payees: `api/payees-schema.gs`, `-validation.gs`, `-core.gs` (`view_payees`, `match_payee`, `update_payee`, `merge_payee`, `retire_payee`); a payee field on the Add form for income and spending with suggestions and prefill; payee in the transactions search; the Payees screen with spending by type, place and channel. |
 | 2026-12-21 | 08 | Built the transactions list: kind filter, search and subcategory filter on the server in `view_transactions`; `get_transaction`, `update_transaction`, `delete_transaction` (soft delete); Edit and Delete under a row; the Add form in edit mode; the Categories **Transactions** action opens the list on that subcategory. |
 | 2026-12-21 | 07 | Built transfers and adjustments: all four kinds in the Add form, a second amount when the two accounts differ in currency, the implied rate (`app/core/implied-rate.js`), From removed from the To list, and the rule line under the form. The server already validated and listed all four kinds; no new error codes. |
@@ -55,6 +56,10 @@ Anything that differs from a task brief, and why. Newest first.
 
 | Date | Task | Decision |
 |---|---|---|
+| 2026-12-22 | 10 | The split is shown with names. The even split for each head-count comes with `get_options`, so the form never works one out; chip order decides who gets the remainder, so you get the 34. Who for resets to yourself after a save. |
+| 2026-12-22 | 10 | An edit that sends no beneficiaries keeps the split it has, so a 60/40 typed in the sheet survives an amount edit; changing the people gives the even split. Replacing a split soft-deletes the old rows, so `(transaction_id, beneficiary_key)` is unique among live rows only. A spend edited into a transfer loses its split. |
+| 2026-12-22 | 10 | A retired beneficiary stays on entries and payees that already have them and cannot be added to new ones. A key is never reused. The self row has a fixed relationship and no Retire. Dependent and Household are Not set / Yes / No lists. New code: `beneficiary_name_required`. |
+| 2026-12-22 | 10 | The `beneficiary` filter on the list keeps whole-row totals, not that person's share. Version checks in tests compare the two parts as whole numbers, since 0.10 follows 0.9. |
 | 2026-12-21 | 09 | Payees is a two-line list with row actions, not the mock's table. Location, `linked_account_id` and `beneficiary_key` are accepted by the server but not on a form yet. |
 | 2026-12-21 | 09 | A payee name keeps letters and digits of any alphabet when compared; one with neither is refused. `payee_id` wins over a typed name. Typing a retired payee's name on a new entry uses it and brings it back; that is the only way back. |
 | 2026-12-21 | 09 | `retire_payee` removes a payee that was never used and retires one that was. Update, merge and retire need the row's `updated_at`. Merge repoints transactions (and recurring items once that tab exists) in two column writes. |
@@ -112,5 +117,6 @@ Steps marked **Needs you** in a task that are not yet done.
 | 07 | Enter a transfer between your GBP and INR accounts, a card or loan repayment and an adjustment, and do manual checks 1–7 |
 | 08 | Edit and delete a few entries and do manual checks 1–8, including the same entry open in two tabs |
 | 09 | Do manual checks 1–8. Say whether Payees as a list is fine (the mock had a 9-column table), and whether typing a retired payee's name should bring it back |
+| 10 | Do manual checks 1–7. Say whether a retired beneficiary needs a **Bring back** action (today it means setting `is_active` in the sheet) |
 | 15 | A `ledger` database on the prod Postgres; a service account with access to the sheet, key path in the environment file |
 | 18 | Agreement to clear the test data; the go-ahead to commit and push |

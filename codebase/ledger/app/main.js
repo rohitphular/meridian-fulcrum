@@ -68,6 +68,8 @@ function init() {
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
     // The list comes back on the same search and filter.
     state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' };
+    // The row that was open stays open: its values are saved one at a time.
+    state.beneficiaries = { ...state.beneficiaries, status: 'idle', data: null, message: '', draft: null, error: '', retiring: false, addError: '' };
     // state.add is kept: the form stays on its subcategory for the next entry.
     paintHeader();
     loadSettings();

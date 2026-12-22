@@ -184,7 +184,7 @@ test('the payee field is drawn from the payload, escaped; the hint is the server
   assert.equal(source.split('a.touched.sub = true').length, 3);
   assert.ok(source.includes('state.add.touched[name] = true'));
   assert.ok(read('app/sections/categories.js').includes('touched: { ...state.add.touched, sub: true }'));
-  assert.ok(read('app/core/state.js').includes("payee: '' }, payeeHint: '', touched: { sub: false, from: false, to: false }"));
+  assert.ok(read('app/core/state.js').includes("payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false }"));
 });
 
 test('payeeFilter, payeeBody and mergeTargets: what the Payees screen sends, and whom a row can merge into', async () => {
@@ -199,7 +199,7 @@ test('payeeFilter, payeeBody and mergeTargets: what the Payees screen sends, and
   assert.deepEqual(mergeTargets(view().merge_targets, row.id).map(target => target.name), ['Apple']);
   // The form's values as the row gave them, changed, go back as the server takes them.
   const body = payeeBody(row, { ...row.form, name: 'Apple Shop', payee_type_key: 'merchant', channel: 'in-person', area: 'Oxford Circus' });
-  assert.deepEqual(Object.keys(body), ['id', 'expected_updated_at', 'name', 'payee_type_key', 'channel', 'area']);
+  assert.deepEqual(Object.keys(body), ['id', 'expected_updated_at', 'name', 'payee_type_key', 'channel', 'area', 'beneficiary_key']);
   const saved = runtime.post({ action: 'update_payee', ...body });
   assert.equal(saved.ok, true, JSON.stringify(saved));
   assert.equal(view().rows.find(entry => entry.id === row.id).line, 'Merchant · In person · Oxford Circus · used once · last 20 Dec 2026');

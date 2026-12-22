@@ -93,7 +93,8 @@ function validatePayee_(body, row, context) {
   if (sent('beneficiary_key')) {
     const key = textOf_(body.beneficiary_key);
     const known = context.beneficiaries.some(function(entry) { return textOf_(entry.beneficiary_key) === key && isActive_(entry); });
-    if (key !== '' && !known) return fail('payee_link_invalid');
+    // A retired beneficiary stays on the payee that already has it.
+    if (key !== '' && !known && key !== textOf_(row.beneficiary_key)) return fail('payee_link_invalid');
     changes.beneficiary_key = key;
   }
   return { ok: true, changes: changes };

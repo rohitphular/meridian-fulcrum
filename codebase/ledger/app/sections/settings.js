@@ -2,17 +2,20 @@ import { state } from '../core/state.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { readSession, lockNow } from '../core/auth.js';
-import { pageHead, card, message, button, facts, icon, showMsg } from '../core/ui.js';
+import { pageHead, card, chip, message, emptyState, button, facts, icon, showMsg, hideMsg } from '../core/ui.js';
 import { loadSettings } from '../core/header.js';
 
 let _mount = null;
+let _benSending = false;
 
 export function renderSettings(mount) {
   _mount = mount;
-  mount.innerHTML = pageHead('Settings') + `<div class="narrow" id="setRoot">${_connectionCard()}${_ratesCard()}</div>`;
+  mount.innerHTML = pageHead('Settings') + `<div class="narrow" id="setRoot">${_connectionCard()}${_ratesCard()}<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div></div>`;
   _attachEvents();
+  _attachBeneficiaryEvents(el('setRoot'));
   if (state.connection.status === 'idle') _checkConnection();
   if (state.settings.status === 'idle' || state.settings.status === 'loading') loadSettings().then(_repaint);
+  if (state.beneficiaries.status === 'idle') _loadBeneficiaries();
 }
 
 function _connectionCard() {
@@ -104,6 +107,185 @@ function _attachEvents() {
     if (b.id === 'settingsRetry') { state.settings.status = 'idle'; _repaint(); return; }
     if (b.id === 'ratesFetch') { _run(LedgerAPI.fetchRatesToday, data => (data.added > 0 ? 'Today\u2019s rates are in.' : 'Today\u2019s rates were already there.')); return; }
     if (b.id === 'ratesDaily') _run(LedgerAPI.installTriggers, () => 'The daily fetch is on.');
+  });
+}
+
+// ── Beneficiaries ─────────────────────────────────────────────────────────────
+
+// What a change of one field sends: that field alone, and the updated_at the
+// row had when it was drawn.
+export function beneficiaryBody(row, field, value) {
+  return { beneficiary_key: row.beneficiary_key, expected_updated_at: row.updated_at, [field]: value };
+}
+
+const _options = (list, value) => list.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
+
+// Who spending can be for, as the server sends them. Tapping a row shows its
+// fields; each is saved as it is changed. A value that was never set shows as
+// the server's words for that, never as a default.
+export function beneficiariesCard(b) {
+  const title = 'Beneficiaries';
+  if (b.status === 'failed') return card(title, message('err', b.message) + button('Try again', { id: 'benRetry', iconName: 'sync', variant: 'primary' }));
+  if (b.status !== 'ok') return card(title, '<p class="mut" role="status">Loading beneficiaries…</p>');
+  const d = b.data;
+  return card(title, `<p class="hint ben-sub">${esc(d.summary)}</p>`
+    + (d.rows.length === 0 ? emptyState('users', d.empty_text) : d.rows.map(row => _benRow(b, row)).join(''))
+    + `<form class="ben-add" id="benAdd" novalidate autocomplete="off">${b.addError === '' ? '' : message('err', b.addError)}`
+    + `<div class="ctl"><input id="benName" aria-label="${esc(d.add.label)}" autocapitalize="words" placeholder="${esc(d.add.label)}" value="${esc(b.name)}">`
+    + `<button type="submit" id="benAddSave">${icon('plus')}${esc(d.add.button)}</button></div></form>`);
+}
+
+function _benRow(b, row) {
+  const open = b.open === row.beneficiary_key;
+  const flags = row.flags.map(flag => `<span class="badge ${esc(flag.tone)}">${esc(flag.label)}</span>`).join('');
+  return `<div class="row tap${open ? ' open' : ''}" data-ben="${esc(row.beneficiary_key)}" role="button" tabindex="0" aria-expanded="${open}">`
+    + chip(row.icon)
+    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div></div>`
+    + (!open ? '' : row.editable ? _benEdit(b, row) : `<div class="row-acts"><span class="tx-ask">${esc(row.note)}</span></div>`);
+}
+
+// The fields of the open row. Each control names its column (data-ben-field).
+function _benEdit(b, row) {
+  const d = b.data;
+  const f = b.draft ?? row.form;
+  const pick = (id, field, label, list, hint) => `<div class="field"><label for="${id}">${label}</label><select id="${id}" data-ben-field="${field}">${_options(list, f[field])}</select>${hint === '' ? '' : `<span class="hint">${esc(hint)}</span>`}</div>`;
+  const retire = row.retire === null ? ''
+    : b.retiring
+      ? `<div class="row-acts"><span class="tx-ask">${esc(row.retire.ask)}</span>${button(row.retire.yes, { iconName: 'check', variant: 'danger', data: { benact: 'retire-yes' } })}${button('Keep', { iconName: 'x', data: { benact: 'keep' } })}</div>`
+      : `<div class="row-acts">${button(row.retire.label, { iconName: 'stop', data: { benact: 'retire' } })}</div>`;
+  return `<div class="pay-edit ben-edit" id="benEdit">${b.error === '' ? '' : message('err', b.error)}<div class="form">`
+    + `<div class="field"><label for="benValue">Name</label><input id="benValue" data-ben-field="beneficiary_value" autocapitalize="words" autocomplete="off" value="${esc(f.beneficiary_value)}"></div>`
+    + (row.is_self
+      ? `<div class="field"><span class="eyebrow">Relationship</span><p class="ben-fixed">${esc(row.relationship_text)}</p></div>`
+      : pick('benRelationship', 'relationship_key', 'Relationship', d.relationships, ''))
+    + pick('benDependent', 'is_dependent', 'Dependent', d.yes_no, d.hints.is_dependent)
+    + pick('benHousehold', 'is_household', 'Household', d.yes_no, d.hints.is_household)
+    + `<div class="field"><label for="benBirth">Birth year</label><input id="benBirth" data-ben-field="birth_year" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="${esc(d.not_set)}" value="${esc(f.birth_year)}"><span class="hint">${esc(d.hints.birth_year)}</span></div>`
+    + `</div>${retire}</div>`;
+}
+
+const _benFind = key => state.beneficiaries.data.rows.find(row => row.beneficiary_key === key);
+
+// The open row's values as they stand in its fields.
+function _benCapture() {
+  const draft = {};
+  el('benEdit').querySelectorAll('[data-ben-field]').forEach(input => { draft[input.dataset.benField] = input.value.trim(); });
+  return draft;
+}
+
+function _benPaint() {
+  if (state.section === 'settings' && el('benCard') !== null) el('benCard').innerHTML = beneficiariesCard(state.beneficiaries);
+}
+
+function _benToggle(key) {
+  const b = state.beneficiaries;
+  b.open = b.open === key ? null : key;
+  b.draft = null;
+  b.error = '';
+  b.retiring = false;
+  _benPaint();
+  const row = [...el('benCard').querySelectorAll('.row.tap')].find(node => node.dataset.ben === key);
+  if (row !== undefined) row.focus({ preventScroll: true });
+}
+
+// One change at a time. A success says so briefly and loads everything again,
+// the row still open; a refusal shows in the row, which keeps what was typed.
+async function _benSend(call) {
+  const b = state.beneficiaries;
+  const row = _benFind(b.open);
+  if (row === undefined || _benSending) return;
+  const draft = _benCapture();
+  _benSending = true;
+  const response = await call(row);
+  _benSending = false;
+  if (response.ok === true) {
+    if (response.data.retired === true) state.beneficiaries.open = null;
+    showMsg(response.data.message);
+    document.dispatchEvent(new CustomEvent('lg:reload'));
+    return;
+  }
+  // Changed somewhere else: show what is there now.
+  if (response.error === 'stale_write') { showMsg(response.message, 'warn'); document.dispatchEvent(new CustomEvent('lg:reload')); return; }
+  // The last "Saved." must not sit beside a refusal.
+  hideMsg();
+  state.beneficiaries.draft = draft;
+  state.beneficiaries.error = response.message;
+  state.beneficiaries.retiring = false;
+  _benPaint();
+}
+
+async function _benAdd() {
+  const b = state.beneficiaries;
+  if (_benSending || el('benName') === null) return;
+  b.name = el('benName').value.trim();
+  _benSending = true;
+  const response = await LedgerAPI.createBeneficiary(b.name);
+  _benSending = false;
+  if (response.ok === true) {
+    state.beneficiaries.name = '';
+    showMsg(response.data.message);
+    document.dispatchEvent(new CustomEvent('lg:reload'));
+    return;
+  }
+  hideMsg();
+  state.beneficiaries.addError = response.message;
+  _benPaint();
+  if (el('benName') !== null) el('benName').focus({ preventScroll: true });
+}
+
+function _benReadable(data) {
+  return data !== null && typeof data === 'object' && Array.isArray(data.rows) && Array.isArray(data.relationships) && Array.isArray(data.yes_no)
+    && data.hints !== null && typeof data.hints === 'object' && data.add !== null && typeof data.add === 'object'
+    && data.rows.every(row => Array.isArray(row.flags) && row.form !== null && typeof row.form === 'object');
+}
+
+async function _loadBeneficiaries() {
+  state.beneficiaries = { ...state.beneficiaries, status: 'loading', data: null, message: '' };
+  const response = await LedgerAPI.viewBeneficiaries();
+  const data = response.ok === true ? response.data : null;
+  const now = state.beneficiaries;
+  state.beneficiaries = _benReadable(data)
+    ? { ...now, status: 'ok', data, message: '', open: data.rows.some(row => row.beneficiary_key === now.open) ? now.open : null }
+    : { ...now, status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message };
+  _benPaint();
+}
+
+function _attachBeneficiaryEvents(root) {
+  root.addEventListener('click', e => {
+    if (e.target.closest('#benCard') === null) return;
+    const b = e.target.closest('button');
+    if (b !== null && b.id === 'benRetry') { _loadBeneficiaries(); _benPaint(); return; }
+    if (state.beneficiaries.status !== 'ok') return;
+    if (b !== null && b.dataset.benact !== undefined) {
+      if (b.dataset.benact === 'retire-yes') { _benSend(row => LedgerAPI.retireBeneficiary(row.beneficiary_key, row.updated_at).then(response => (response.ok === true ? { ...response, data: { ...response.data, retired: true } } : response))); return; }
+      state.beneficiaries.draft = _benCapture();
+      state.beneficiaries.retiring = b.dataset.benact === 'retire';
+      _benPaint();
+      const next = el('benCard').querySelector(`button[data-benact="${state.beneficiaries.retiring ? 'keep' : 'retire'}"]`);
+      if (next !== null) next.focus({ preventScroll: true });
+      return;
+    }
+    if (b !== null) return;
+    const row = e.target.closest('.row.tap');
+    if (row !== null && row.dataset.ben !== undefined) _benToggle(row.dataset.ben);
+  });
+  // A field changed: that one value is saved.
+  root.addEventListener('change', e => {
+    const field = e.target.dataset.benField;
+    if (field === undefined) return;
+    const value = e.target.value.trim();
+    _benSend(row => LedgerAPI.updateBeneficiary(beneficiaryBody(row, field, value)));
+  });
+  root.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (!e.target.classList.contains('row') || e.target.dataset.ben === undefined) return;
+    e.preventDefault();
+    _benToggle(e.target.dataset.ben);
+  });
+  root.addEventListener('submit', e => {
+    if (e.target.id !== 'benAdd') return;
+    e.preventDefault();
+    _benAdd();
   });
 }
 

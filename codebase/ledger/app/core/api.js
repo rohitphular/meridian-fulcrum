@@ -154,7 +154,7 @@ export const LedgerAPI = {
   createValuation: fields => _post({ action: 'create_valuation', ...fields }),
 
   // Income and spending (task 06). `month` is yyyy-MM; '' means this month.
-  // `filter` (task 08) is { kind, q, subcategory_key }; an empty value is not sent.
+  // `filter` (task 08) is { kind, q, subcategory_key, beneficiary }; an empty value is not sent.
   viewTransactions:  (month, filter = {}) => _get(_filled({ action: 'view_transactions', month, ...filter })),
   viewMonths:        () => _get({ action: 'view_months' }),
   createTransaction: fields => _post({ action: 'create_transaction', ...fields }),
@@ -171,6 +171,12 @@ export const LedgerAPI = {
   updatePayee: fields => _post({ action: 'update_payee', ...fields }),
   mergePayee:  (fromId, intoId, expectedUpdatedAt) => _post({ action: 'merge_payee', from_id: fromId, into_id: intoId, expected_updated_at: expectedUpdatedAt }),
   retirePayee: (id, expectedUpdatedAt) => _post({ action: 'retire_payee', id, expected_updated_at: expectedUpdatedAt }),
+
+  // Beneficiaries (task 10). An update sends only the field that changed.
+  viewBeneficiaries: () => _get({ action: 'view_beneficiaries' }),
+  createBeneficiary: name => _post({ action: 'create_beneficiary', beneficiary_value: name }),
+  updateBeneficiary: fields => _post({ action: 'update_beneficiary', ...fields }),
+  retireBeneficiary: (key, expectedUpdatedAt) => _post({ action: 'retire_beneficiary', beneficiary_key: key, expected_updated_at: expectedUpdatedAt }),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.

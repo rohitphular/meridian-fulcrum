@@ -108,8 +108,9 @@ export function needsSecond(category, draft) {
 
 // What a save sends. Only the sides the subcategory has are sent. One typed
 // amount goes to both; between two currencies each side sends its own. The
-// server checks all of it again.
-export function transactionBody(draft, category, when, form) {
+// server checks all of it again. `loaded` is the beneficiary keys a
+// transaction being edited came with; null for a new one.
+export function transactionBody(draft, category, when, form, loaded = null) {
   const body = { subcategory_key: category.subcategory_key, occurred_at: when, description: draft.description };
   const chosen = chosenSides(category, draft);
   const two = category.from !== null && category.to !== null && twoCurrencies(form, category, draft) !== null;
@@ -118,7 +119,58 @@ export function transactionBody(draft, category, when, form) {
   // The name as typed, on the kinds that take a payee: the server decides
   // whether it is one it knows or a new one. Empty means no payee.
   if (category.payee) body.payee_name = draft.payee ?? '';
+  // Who it was for, where the category takes it: the keys only; the server does the split.
+  // A transaction being edited whose people were not changed sends none, and
+  // so keeps the split it has, whatever its shares.
+  if (hasWho(form, category)) {
+    const keys = chosenWho(form.who_for, draft);
+    if (loaded === null || !sameKeys(loaded, keys)) body.beneficiaries = keys.map(key => ({ beneficiary_key: key }));
+  }
   return body;
+}
+
+// ── Who for ───────────────────────────────────────────────────────────────────
+
+// The category says who it was for (`who_for`, the server's), and the server sent the chips.
+export function hasWho(form, category) {
+  const w = form?.who_for;
+  return category.who_for === true && w !== null && typeof w === 'object' && Array.isArray(w.chips) && Array.isArray(w.default_keys) && Array.isArray(w.even_splits);
+}
+
+// The people chosen: the draft's, or the server's default (you).
+export function chosenWho(whoFor, draft) {
+  return Array.isArray(draft.who) && draft.who.length > 0 ? draft.who : whoFor.default_keys;
+}
+
+// The same people, in any order.
+export function sameKeys(a, b) {
+  return a.length === b.length && a.every(key => b.includes(key));
+}
+
+// The chips: the server's, then anyone an edited transaction has who is no
+// longer offered (`extra`), so editing never drops them unasked.
+export function whoChips(whoFor, extra = []) {
+  return [...whoFor.chips, ...extra.filter(person => !whoFor.chips.some(chip => chip.beneficiary_key === person.beneficiary_key))];
+}
+
+// A chip pressed: that person in or out, the rest kept in the chips' order.
+// Never nobody: with the last one taken out it is the server's default again.
+export function toggleWho(whoFor, chips, selected, key) {
+  const next = selected.includes(key) ? selected.filter(k => k !== key) : [...selected, key];
+  const ordered = chips.map(chip => chip.beneficiary_key).filter(k => next.includes(k));
+  return ordered.length === 0 ? [...whoFor.default_keys] : ordered;
+}
+
+// The line under the chips. The shares are the server's: its even split for
+// this many people, looked up, never worked out here. For a transaction being
+// edited whose people are unchanged (`loaded`: { keys, text }) it is the
+// split as stored, in the server's words.
+export function splitHint(whoFor, chips, keys, loaded = null) {
+  if (loaded !== null && sameKeys(loaded.keys, keys)) return loaded.text;
+  const shares = whoFor.even_splits[keys.length - 1];
+  if (!Array.isArray(shares)) return '';
+  const name = key => chips.find(chip => chip.beneficiary_key === key)?.beneficiary_value ?? key;
+  return whoFor.split_text.replace('{split}', keys.map((key, i) => `${name(key)} ${shares[i]}%`).join(', '));
 }
 
 // The names the payee field suggests: the ones the server says were used with
@@ -160,6 +212,7 @@ export function editDraft(transaction) {
       from: transaction.from_account_id, to: transaction.to_account_id,
       when: transaction.occurred_at, description: transaction.description,
       payee: transaction.payee_name ?? '',
+      who: Array.isArray(transaction.beneficiaries) && transaction.beneficiaries.length > 0 ? transaction.beneficiaries.map(person => person.beneficiary_key) : null,
     },
   };
 }
@@ -232,6 +285,18 @@ function _payee(form, category, d) {
     + `<span class="hint" id="addPayeeHint" aria-live="polite">${esc(hint)}</span></div>`;
 }
 
+// Who it was for: a chip per person, pressed for the ones chosen, and under
+// them the split that will be stored.
+function _who(form, d) {
+  const w = form.who_for;
+  const e = state.add.editing;
+  const chips = whoChips(w, e === null ? [] : e.whoExtra ?? []);
+  const keys = chosenWho(w, d);
+  return `<div class="field wide"><span class="eyebrow" id="addWhoL">${esc(w.label)}</span>`
+    + `<div class="chips" id="addWho" role="group" aria-labelledby="addWhoL">${chips.map(chip => `<button type="button" data-who="${esc(chip.beneficiary_key)}" aria-pressed="${keys.includes(chip.beneficiary_key)}">${esc(chip.beneficiary_value)}</button>`).join('')}</div>`
+    + `<span class="hint" id="addWhoHint" aria-live="polite">${esc(splitHint(w, chips, keys, e === null ? null : e.who ?? null))}</span></div>`;
+}
+
 function _form(form) {
   const a = state.add;
   const d = a.draft;
@@ -265,6 +330,7 @@ function _form(form) {
     + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : form.other_empty_text), form)
     + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local" value="${esc(d.when === '' ? _now : d.when)}"></div>`
     + (category.payee ? _payee(form, category, d) : '')
+    + (hasWho(form, category) ? _who(form, d) : '')
     + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description" placeholder="Optional" value="${esc(d.description)}"></div>`
     + `<div class="field wide"><div class="ctl">${save}</div></div>`
     + '</div></form>'
@@ -371,6 +437,10 @@ async function _loadEdit() {
     e.status = 'ok';
     e.updated_at = data.updated_at;
     e.note = data.note ?? '';
+    // The people it has, and the split as stored: kept unless they are changed.
+    const people = Array.isArray(data.beneficiaries) ? data.beneficiaries : [];
+    e.who = people.length === 0 ? null : { keys: people.map(person => person.beneficiary_key), text: data.split_text ?? '' };
+    e.whoExtra = people.filter(person => person.is_active === false);
   } else {
     e.status = 'failed';
     e.message = response.ok === true ? UNREADABLE : response.message;
@@ -385,7 +455,8 @@ async function _save() {
   if (a.saving) return;
   const form = state.options.data.add_form;
   const category = _category(form, a.sub);
-  const body = transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form);
+  const loaded = a.editing === null ? null : (a.editing.who?.keys ?? []);
+  const body = transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form, loaded);
   if (a.editing !== null) { _saveEdit(body); return; }
   a.saving = true;
   const response = await LedgerAPI.createTransaction(body);
@@ -398,6 +469,8 @@ async function _save() {
     a.draft.description = '';
     a.draft.when = '';
     a.draft.payee = '';
+    // The next entry is for you again unless someone is chosen.
+    a.draft.who = null;
     a.payeeHint = '';
     // The next entry is a fresh one: a payee used before may fill it in again.
     a.touched = { sub: false, from: false, to: false };
@@ -480,6 +553,15 @@ function _attachEvents() {
       a.q = '';
       _repaint();
       (a.pick ? el('addPickQ') : el('addPick')).focus({ preventScroll: true });
+      return;
+    }
+    if (b.dataset.who !== undefined) {
+      // Only the chips and the line under them change; nothing typed is touched.
+      const w = state.options.data.add_form.who_for;
+      const chips = whoChips(w, a.editing === null ? [] : a.editing.whoExtra ?? []);
+      a.draft.who = toggleWho(w, chips, chosenWho(w, a.draft), b.dataset.who);
+      el('addWho').querySelectorAll('button[data-who]').forEach(chip => chip.setAttribute('aria-pressed', String(a.draft.who.includes(chip.dataset.who))));
+      el('addWhoHint').textContent = splitHint(w, chips, a.draft.who, a.editing === null ? null : a.editing.who ?? null);
       return;
     }
     if (b.dataset.pick !== undefined) {

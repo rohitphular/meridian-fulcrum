@@ -233,7 +233,7 @@ test('linked_account_id must be an active liability account, beneficiary_key an 
   refused(runtime, { action: 'update_payee', id, expected_updated_at: at(), beneficiary_key: 'nobody' }, 'payee_link_invalid');
   saved(post({ action: 'update_payee', id, expected_updated_at: at(), linked_account_id: ids.loan, beneficiary_key: 'reena', payee_type_key: 'lender' }));
   assert.deepEqual([byName(runtime, 'Zilch').linked_account_id, byName(runtime, 'Zilch').beneficiary_key], [ids.loan, 'reena']);
-  assert.match(view(runtime).rows[0].line, /debt: Lendable · beneficiary: reena$/);
+  assert.match(view(runtime).rows[0].line, /debt: Lendable · paid directly to Reena$/);
   // A closed debt cannot be linked.
   const loan = objects(runtime, 'accounts').find(row => row.id === ids.loan);
   const sheet = tab(runtime, 'accounts');
@@ -471,7 +471,7 @@ test('view_payees rows: most spent first, with type, channel, place, uses, spent
   const row = data.rows[1];
   assert.deepEqual([row.line, row.used, row.spent, row.received, row.amount_text, row.small_text, row.tone],
     ['Merchant · In person · Isleworth · used 3 times · last 20 Dec 2026', 3, '45.50', '5.00', '£45.50', '+£5.00 received', '']);
-  assert.deepEqual(row.form, { name: 'Tesco', payee_type_key: 'merchant', channel: 'in-person', area: 'Isleworth' });
+  assert.deepEqual(row.form, { name: 'Tesco', payee_type_key: 'merchant', channel: 'in-person', area: 'Isleworth', beneficiary_key: '' });
   assert.deepEqual(row.actions, [{ key: 'edit', label: 'Edit', icon: 'pencil' }, { key: 'merge', label: 'Merge into…', icon: 'merge' }, { key: 'retire', label: 'Retire', icon: 'stop' }]);
   assert.deepEqual(row.merge, { label: 'Merge 3 transactions', note: '3 transactions will move to the payee you choose, and Tesco is removed. This cannot be undone.' });
   assert.equal(row.updated_at, byName(runtime, 'Tesco').updated_at);
@@ -536,9 +536,11 @@ test("a tab named payees left by the old app is set aside as old_payees, untouch
   assert.deepEqual(payees(runtime).map(row => row.name), ['Aldi']);
 });
 
-test('the router knows the payee actions, each failure has a sentence, and the version says task 09', () => {
+test('the router knows the payee actions, each failure has a sentence, and the version is task 09 or later', () => {
   const { runtime } = setup();
-  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.9');
+  // '0.10' comes after '0.9': the two parts are compared as whole numbers, never as a decimal or as text.
+  const [major, minor] = runtime.get({ action: 'ping' }).data.version.split('.').map(Number);
+  assert.ok(major > 0 || minor >= 9);
   for (const action of ['update_payee', 'merge_payee', 'retire_payee']) assert.equal(runtime.get({ action }).error, 'unknown_action');
   for (const action of ['match_payee', 'view_payees']) assert.equal(runtime.post({ action }).error, 'unknown_action');
   assert.equal(runtime.anon.get({ action: 'view_payees' }).error, 'auth');

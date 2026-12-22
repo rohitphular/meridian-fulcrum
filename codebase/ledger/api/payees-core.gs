@@ -297,6 +297,17 @@ function viewPayees_(params) {
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
   const types = payeeTypes_(), channels = payeeChannels_();
   const payees = readPayees_();
+  // The people a payee can be: the ones in use, and a retired one a payee still names.
+  const linked = {};
+  payees.forEach(function(row) { linked[textOf_(row.beneficiary_key)] = true; });
+  const beneficiaryName = {};
+  const beneficiaries = [{ value: '', label: PAYEE_NOT_SET }];
+  bySortOrder_(readLookup_('beneficiaries')).forEach(function(row) {
+    const key = textOf_(row.beneficiary_key);
+    beneficiaryName[key] = textOf_(row.beneficiary_value);
+    if (isActive_(row)) beneficiaries.push({ value: key, label: beneficiaryName[key] });
+    else if (linked[key] === true) beneficiaries.push({ value: key, label: beneficiaryName[key] + ' (retired)' });
+  });
 
   const noRate = {};
   const inDisplay = function(amount, account, day) {
@@ -362,6 +373,7 @@ function viewPayees_(params) {
     const name = textOf_(row.name);
     const active = isActive_(row);
     const typeKey = textOf_(row.payee_type_key), channel = textOf_(row.channel), area = textOf_(row.area);
+    const person = textOf_(row.beneficiary_key);
     const spent = roundMoney_(stat.spent), received = roundMoney_(stat.received);
     const account = textOf_(row.linked_account_id) === '' ? undefined : accountOf[textOf_(row.linked_account_id)];
     const uses = countText_(stat.used, 'transaction', 'transactions');
@@ -381,7 +393,8 @@ function viewPayees_(params) {
         stat.used === 0 ? 'not used' : 'used ' + (stat.used === 1 ? 'once' : stat.used + ' times'),
         stat.lastDay === '' ? '' : 'last ' + shortDay_(stat.lastDay),
         account === undefined ? '' : 'debt: ' + textOf_(account.name),
-        textOf_(row.beneficiary_key) === '' ? '' : 'beneficiary: ' + textOf_(row.beneficiary_key),
+        // Paid directly to a beneficiary: the payee is one of the people you spend on.
+        person === '' ? '' : 'paid directly to ' + (Object.prototype.hasOwnProperty.call(beneficiaryName, person) ? beneficiaryName[person] : person),
       ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       used:        stat.used,
       spent:       amountText_(spent),
@@ -390,7 +403,7 @@ function viewPayees_(params) {
       amount_text: spent > 0 ? money(spent, display) : received > 0 ? '+' + money(received, display) : '',
       small_text:  spent > 0 && received > 0 ? '+' + money(received, display) + ' received' : spent > 0 ? '' : received > 0 ? 'received' : '',
       tone:        spent > 0 || received === 0 ? '' : 'pos',
-      form:        { name: name, payee_type_key: typeKey, channel: channel, area: area },
+      form:        { name: name, payee_type_key: typeKey, channel: channel, area: area, beneficiary_key: person },
       actions:     actions,
       merge:       { label: 'Merge ' + uses, note: uses + ' will move to the payee you choose, and ' + name + ' is removed. This cannot be undone.' },
       retire:      stat.used === 0
@@ -420,6 +433,9 @@ function viewPayees_(params) {
       // The edit form's lists, each starting with "Not set".
       types:        [{ value: '', label: PAYEE_NOT_SET }].concat(types.map(function(type) { return { value: type.value, label: type.label }; })),
       channels:     [{ value: '', label: PAYEE_NOT_SET }].concat(channels),
+      beneficiaries: beneficiaries,
+      beneficiary_label: 'Paid directly to',
+      beneficiary_hint:  'Set when this payee is one of the people you spend on.',
       area_placeholder: 'No single place',
       merge_targets: targets,
       rows:         rows,

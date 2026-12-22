@@ -1,7 +1,8 @@
 // =============================================================================
 // LEDGER — Lookups: the five fixed lists (account types, account scopes,
 // categories, currencies, beneficiaries). Column lists, keys and fixed values.
-// Edited directly in the sheet in this build; the app only reads them.
+// Edited directly in the sheet in this build; the app only reads them, apart
+// from beneficiaries, which Settings adds to and edits (beneficiaries-core.gs).
 // =============================================================================
 
 // Built inside a function: GAS does not guarantee file load order.

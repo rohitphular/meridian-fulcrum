@@ -261,7 +261,7 @@ test('filter by subcategory_key: exact, named for the chip, and never a text sea
   const t = month(ctx);
   const data = view(ctx.runtime, { subcategory_key: 'coffee-snacks' });
   assert.deepEqual(listed(data).map(row => row.id), [t.coffee]);   // not the meeting, whose description says COFFEE
-  assert.deepEqual(data.filter, { kind: '', q: '', subcategory_key: 'coffee-snacks', subcategory_value: 'Coffee & snacks' });
+  assert.deepEqual(data.filter, { kind: '', q: '', subcategory_key: 'coffee-snacks', subcategory_value: 'Coffee & snacks', beneficiary: '', beneficiary_value: '' });
   assert.deepEqual([data.filtered, data.totals.spending.amount], [true, '3.40']);
   const none = view(ctx.runtime, { subcategory_key: 'rent' });
   assert.deepEqual([none.count, none.filter.subcategory_value, none.empty_text], [0, 'Rent', 'Nothing in December 2026 matches.']);
@@ -274,7 +274,7 @@ test('edit a two-currency transfer: both amounts come back and both are saved', 
   const was = saved(post({ ...move('move-money', ids.bank, ids.rupees, '500', '57500'), description: 'To India' })).transaction;
   const got = saved(runtime.get({ action: 'get_transaction', id: was.id }));
   assert.deepEqual(got, {
-    id: was.id, updated_at: was.updated_at, payee_id: '', payee_name: '', subcategory_key: 'move-money', kind_key: 'transfer',
+    id: was.id, updated_at: was.updated_at, payee_id: '', payee_name: '', beneficiaries: [], split_text: '', subcategory_key: 'move-money', kind_key: 'transfer',
     from_account_id: ids.bank, from_amount: '500.00', to_account_id: ids.rupees, to_amount: '57500.00',
     amount: '500.00', amount2: '57500.00', occurred_at: '2026-12-20T18:30', timezone: 'Europe/London', description: 'To India', month: '2026-12', note: '',
   });
@@ -378,7 +378,9 @@ test('nothing reads the transactions tab without liveRows_', () => {
 
 test('the router knows the new actions, each failure has a sentence, and the version is task 08 or later', () => {
   const { runtime } = setup();
-  assert.ok(Number(runtime.get({ action: 'ping' }).data.version) >= 0.8);
+  // '0.10' comes after '0.9': the two parts are compared as whole numbers, never as a decimal or as text.
+  const [major, minor] = runtime.get({ action: 'ping' }).data.version.split('.').map(Number);
+  assert.ok(major > 0 || minor >= 8);
   // update and delete are POSTs only; get_transaction is a GET only.
   for (const action of ['update_transaction', 'delete_transaction']) assert.equal(runtime.get({ action }).error, 'unknown_action');
   assert.equal(runtime.post({ action: 'get_transaction', id: 'x' }).error, 'unknown_action');

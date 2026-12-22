@@ -301,3 +301,10 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .pay-edit{display:flex;flex-direction:column;gap:12px;padding:2px 2px 14px}
 .pay-edit .msg{margin:0}
 #payList .card>.row:first-child{border-top:0}
+/* beneficiaries (Settings): rows that open on their fields, and the add line */
+.ben-sub{margin:0 0 4px}
+.ben-sub+.row{border-top:0}
+.ben-fixed{margin:0;min-height:44px;display:flex;align-items:center}
+.ben-edit .row-acts{padding-bottom:0}
+.ben-add{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.ben-add .msg{margin:0}

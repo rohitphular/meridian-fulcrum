@@ -30,9 +30,10 @@ export const state = {
 
   // Transactions for `month`. `open` is the id of the row showing its whole
   // line and its actions, `deleting` the id of the row asking "Delete?".
-  // `kind`, `q` and `sub` (a subcategory_key) narrow the list; they are sent
-  // to the server, which does the narrowing, and survive a reload.
-  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '' },
+  // `kind`, `q`, `sub` (a subcategory_key) and `who` (a beneficiary_key)
+  // narrow the list; they are sent to the server, which does the narrowing,
+  // and survive a reload.
+  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '' },
 
   // The add form. It survives a reload, so several entries can follow each
   // other. `sub` and `kind` are the chosen subcategory and kind (null: the
@@ -45,10 +46,14 @@ export const state = {
   // line about it ('' until it has answered). `touched` says which of the
   // subcategory and the two accounts were chosen by hand for this entry: a
   // payee used before fills in only the ones that were not.
+  // `draft.who` is the beneficiary keys chosen on the Who for row; null means
+  // the server's default (you).
   // `editing` is null, or the transaction being corrected in this form:
   // { id, status: idle | loading | ok | failed, updated_at, note, message,
-  //   keep: the sub, kind and draft of the new entry the form held before }.
-  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '' }, payeeHint: '', touched: { sub: false, from: false, to: false }, error: '', flash: null, saving: false, editing: null },
+  //   keep: the sub, kind and draft of the new entry the form held before,
+  //   who: null or { keys, text } the split it was loaded with,
+  //   whoExtra: the people it has who are no longer offered }.
+  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false }, error: '', flash: null, saving: false, editing: null },
 
   // Payees. `q` and `unset` (only payees with no type) narrow the list; they
   // are sent to the server and survive a reload. `open` is the id of the row
@@ -56,4 +61,11 @@ export const state = {
   // 'edit', 'merge' or 'retire'. `draft` holds the edit form's values, `into`
   // the payee chosen to merge into, `error` the refusal shown in the row.
   payees: { status: 'idle', data: null, message: '', q: '', unset: false, open: null, mode: null, draft: null, into: '', error: '' },
+
+  // Settings → Beneficiaries (view_beneficiaries). `open` is the key of the
+  // row showing its fields and survives a reload, so a row stays open while
+  // its values are saved one by one. `draft` holds that row's values after a
+  // refused save, `error` the refusal; `retiring` is the row asking "Retire?".
+  // `name` is what is typed in the add field, `addError` its refusal.
+  beneficiaries: { status: 'idle', data: null, message: '', open: null, draft: null, error: '', retiring: false, name: '', addError: '' },
 };

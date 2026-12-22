@@ -22,6 +22,7 @@ function getActions_() {
     get_transaction: getTransaction_,
     match_payee: matchPayee_,
     view_payees: viewPayees_,
+    view_beneficiaries: viewBeneficiaries_,
   };
 }
 
@@ -41,6 +42,9 @@ function postActions_() {
     update_payee: updatePayee_,
     merge_payee: mergePayee_,
     retire_payee: retirePayee_,
+    create_beneficiary: createBeneficiary_,
+    update_beneficiary: updateBeneficiary_,
+    retire_beneficiary: retireBeneficiary_,
   };
 }
 
@@ -180,6 +184,14 @@ function errorMessage_(code) {
     payee_type_invalid:         'Choose a type from the list.',
     payee_channel_invalid:      'Choose a channel from the list.',
     payee_not_found:            'That payee is no longer there. It may have been merged or removed somewhere else.',
+    beneficiaries_not_allowed:  'Only spending says who it was for. Income, transfers and adjustments do not.',
+    beneficiary_invalid:        'One of the people chosen is no longer in use. Choose again.',
+    beneficiary_duplicate:      'The same person is named twice.',
+    beneficiary_shares_invalid: 'The shares must each be more than 0 and add up to exactly 100.',
+    beneficiary_key_taken:      'There is already a beneficiary with that name.',
+    beneficiary_name_required:  'A beneficiary needs a name with at least one letter or digit.',
+    beneficiary_self_required:  'One beneficiary is you. It cannot be retired or given another relationship.',
+    beneficiary_attribute_invalid: 'Choose a relationship from the list, yes or no, and a birth year of four digits that is not in the future.',
     account_not_found:          'That account is no longer there. Reload and try again.',
     account_closed:             'That account is closed.',
     account_not_settled:        'The account still has a balance. Bring it to zero before closing.',

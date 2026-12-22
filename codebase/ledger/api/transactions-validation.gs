@@ -1,15 +1,18 @@
 // =============================================================================
 // LEDGER — Transactions: input validation, the same for all four kinds.
-// Nothing here writes. Rules 1 to 8 of the specification, in that order; the
+// Nothing here writes. Rules 1 to 9 of the specification, in that order; the
 // subcategory's two scope columns decide everything about the accounts.
 // =============================================================================
 
 // `context`: { categories (live rows by subcategory_key), scopes (subtype keys
 // by scope_key), accounts (live rows), homeTimezone, now (a Date), payees (live
-// rows), currentPayeeId (the payee an edited row has; '' for a new one) }.
-// Returns { ok: false, error } or { ok: true, transaction, from, to, payee }
-// where from / to are the account rows touched, or null, and payee is what
-// resolvePayee_ decided (the payee to use, add or bring back).
+// rows), currentPayeeId (the payee an edited row has; '' for a new one),
+// beneficiaries (live lookup rows), currentSplit (the split an edited spend
+// has; [] for a new one) }.
+// Returns { ok: false, error } or { ok: true, transaction, from, to, payee,
+// split } where from / to are the account rows touched, or null, payee is
+// what resolvePayee_ decided (the payee to use, add or bring back) and split
+// is who it was for ([] on anything but spending).
 function validateTransaction_(body, context) {
   const fail = function(code) { return { ok: false, error: code }; };
 
@@ -71,9 +74,14 @@ function validateTransaction_(body, context) {
   const payee = resolvePayee_(body, textOf_(category.kind_key), context);
   if (payee.ok !== true) return payee;
 
+  // 9. Who it was for: spending only, and the shares total exactly 100.
+  const split = resolveSplit_(body, textOf_(category.kind_key), context);
+  if (split.ok !== true) return split;
+
   return {
     ok: true,
     payee: payee,
+    split: split.split,
     from: sides.from === null ? null : sides.from.account,
     to: sides.to === null ? null : sides.to.account,
     transaction: {

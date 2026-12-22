@@ -57,8 +57,8 @@ test('the api has the list calls, and view_transactions carries the filter witho
 
 test('the list sends kind, search and subcategory to the server and filters nothing in the browser', async () => {
   const { listFilter } = await load('app/sections/transactions.js');
-  assert.deepEqual(listFilter({ kind: 'transfer', q: '  coffee ', sub: '' }), { kind: 'transfer', q: 'coffee', subcategory_key: '' });
-  assert.deepEqual(listFilter({ kind: '', q: '', sub: 'groceries' }), { kind: '', q: '', subcategory_key: 'groceries' });
+  assert.deepEqual(listFilter({ kind: 'transfer', q: '  coffee ', sub: '' }), { kind: 'transfer', q: 'coffee', subcategory_key: '', beneficiary: '' });
+  assert.deepEqual(listFilter({ kind: '', q: '', sub: 'groceries' }), { kind: '', q: '', subcategory_key: 'groceries', beneficiary: '' });
   const source = read('app/sections/transactions.js');
   assert.ok(source.includes("LedgerAPI.viewTransactions(state.month ?? '', listFilter(t))"));
   // No narrowing here: nothing is filtered, searched or matched over the rows.
@@ -89,7 +89,7 @@ test('the filter survives a reload and a change of month; Categories opens the l
     assert.ok(body.includes("state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null }"), event);
     assert.equal(/kind:|q:|sub:/.test(body), false, event);
   }
-  assert.ok(read('app/core/state.js').includes("transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '' }"));
+  assert.ok(read('app/core/state.js').includes("transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '' }"));
   const categories = read('app/sections/categories.js');
   const handler = categories.split('transactions: key => {')[1].split('},')[0];
   assert.ok(handler.includes("kind: '', q: '', sub: key") && handler.includes("status: 'idle'"));
@@ -130,7 +130,7 @@ test('editDraft fills the form from get_transaction, and what it sends back is s
   const got = runtime.get({ action: 'get_transaction', id: made.id }).data;
   const filled = editDraft(got);
   assert.deepEqual(filled, { sub: 'move-money', kind: 'transfer',
-    draft: { amount: '500.00', amount2: '57500.00', from: ids.bank, to: ids.rupees, when: WHEN, description: 'To India', payee: '' } });
+    draft: { amount: '500.00', amount2: '57500.00', from: ids.bank, to: ids.rupees, when: WHEN, description: 'To India', payee: '', who: null } });
   const f = form();
   assert.deepEqual(settle(filled, f), { kind: 'transfer', sub: 'move-money' });
   const category = of(f, 'move-money');
@@ -149,8 +149,9 @@ test('editDraft fills the form from get_transaction, and what it sends back is s
   // A spend: one amount, one account; changing its subcategory keeps what was typed.
   const spend = runtime.post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: WHEN, from_account_id: ids.card, from_amount: '9.80', description: 'Tesco' }).data;
   const one = editDraft(runtime.get({ action: 'get_transaction', id: spend.id }).data);
-  assert.deepEqual(one.draft, { amount: '9.80', amount2: '', from: ids.card, to: '', when: WHEN, description: 'Tesco', payee: '' });
-  const body = transactionBody(one.draft, of(f, 'eating-out'), one.draft.when, f);
+  assert.deepEqual(one.draft, { amount: '9.80', amount2: '', from: ids.card, to: '', when: WHEN, description: 'Tesco', payee: '', who: ['rohit'] });
+  // The people it came with, unchanged, are not sent (task 10): the server keeps its split.
+  const body = transactionBody(one.draft, of(f, 'eating-out'), one.draft.when, f, one.draft.who);
   assert.deepEqual(body, { subcategory_key: 'eating-out', occurred_at: WHEN, description: 'Tesco', from_account_id: ids.card, from_amount: '9.80', payee_name: '' });
 });
 
