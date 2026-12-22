@@ -126,6 +126,122 @@ function setBudget_(body) {
   return { ok: true, data: { subcategory_key: key, month: month, amount: removing ? '' : amountText_(amount), message: message } };
 }
 
+// ── Planned surplus ───────────────────────────────────────────────────────────
+
+// Rupees per pound for a monthly plan, or null when the setting is empty.
+function planningRate_() {
+  const rate = parseNumber_(settingValue_('planning_rate_GBP_INR'));
+  return rate !== null && rate > 0 ? rate : null;
+}
+
+// Planned surplus for `month`: expected income − commitments − the targets
+// of everything that is not already a commitment.
+//   expected income, commitments — what Recurring expects in that month
+//   targets — the targets in force in that month; a subcategory that also has
+//             a recurring transaction in the month is counted once, as the
+//             commitment
+// A plan is not a record, so nothing is converted at a past day's rate:
+// pounds and rupees meet at the planning rate when one is set, and anything
+// else at the latest rate. With no expected income there is no figure, only a
+// sentence; with nothing planned at all the card is not shown.
+// `budgets` are the rows of readBudgets_; `noRate` collects currencies
+// that have no rate.
+function plannedSurplus_(month, monthLabel, budgets, categories, display, today, money, noRate) {
+  const planning = planningRate_();
+  let planned = false;
+  const inPlan = function(amount, currency) {
+    try {
+      const converted = planConvert_(amount, currency, display, today, planning);
+      if (converted.planned) planned = true;
+      return roundMoney_(converted.amount);
+    } catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return 0; }
+  };
+  const plan = monthPlan_(month, inPlan);
+  let targets = 0, counted = 0;
+  const twice = [];
+  budgets.forEach(function(budget) {
+    if (!budgetCovers_(budget, month)) return;
+    counted++;
+    if (plan.committed[budget.key] === true) {
+      twice.push(Object.prototype.hasOwnProperty.call(categories, budget.key) ? textOf_(categories[budget.key].subcategory_value) : budget.key);
+      return;
+    }
+    targets += inPlan(roundMoney_(Number(budget.row.amount) || 0), textOf_(budget.row.currency_code));
+  });
+  targets = roundMoney_(targets);
+  const surplus = roundMoney_(plan.income - plan.commitments - targets);
+  const tidy = function(amount) { return budgetMoney_(money, amount, display); };
+  const hasFigure = plan.income > 0;
+  const symbols = {};
+  readLookup_('currencies').forEach(function(row) { symbols[textOf_(row.currency_code)] = textOf_(row.symbol); });
+  const notes = [];
+  if (hasFigure && twice.length > 0) {
+    notes.push(twice.length === 1 ? twice[0] + ' has a target and a recurring transaction: it is counted once, as the commitment.'
+      : twice.slice(0, -1).join(', ') + ' and ' + twice[twice.length - 1] + ' each have a target and a recurring transaction: each is counted once, as the commitment.');
+  }
+  if (hasFigure && planned) notes.push('Rupees and pounds meet at your planning rate, ' + (symbols.INR || '') + settingValue_('planning_rate_GBP_INR') + ' = ' + (symbols.GBP || '') + '1.');
+  return {
+    show:        counted > 0 || plan.count > 0,
+    title:       'Planned surplus',
+    has_figure:  hasFigure,
+    amount:      hasFigure ? amountText_(surplus) : '',
+    text:        hasFigure ? tidy(surplus) : '',
+    // Red only when the plan does not cover itself.
+    tone:        hasFigure && surplus < 0 ? 'neg' : '',
+    income:      amountText_(plan.income),
+    commitments: amountText_(plan.commitments),
+    targets:     amountText_(targets),
+    // How it was worked out, or why there is no figure.
+    line:        !hasFigure ? 'No income is expected in ' + monthLabel + ', so there is no planned surplus yet. Add your pay on Recurring.'
+      : 'Expected income ' + tidy(plan.income) + ' \u2212 commitments ' + tidy(plan.commitments)
+        + (counted === 0 ? '. No target applies to ' + monthLabel + ' yet.' : ' \u2212 targets ' + tidy(targets) + '.'),
+    note:        notes.join(' '),
+  };
+}
+
+// What was spent for each beneficiary over the whole history, as the
+// beneficiary-totals report has it: largest first, in the currency the report
+// was made in. Not shown until a sync has written the report. `names` are the
+// names in use now; a key the sheet no longer knows keeps the report's name.
+function beneficiariesAllTime_(names, display, today, money) {
+  const report = reportOf_(REPORT_BENEFICIARIES, REPORT_PERIOD_ALL);
+  const none = { show: false, title: 'All time', sub: '', old: false, old_text: '', note: '', empty_text: '', rows: [] };
+  if (report === null) return none;
+  const age = reportAge_(report.generated_at, today);
+  const currency = reportCurrency_(report.payload, display);
+  const total = reportAmount_(report.payload.total);
+  const rows = (Array.isArray(report.payload.rows) ? report.payload.rows : []).filter(function(entry) {
+    return isPlainObject_(entry) && textOf_(entry.key) !== '' && reportAmount_(entry.spent) !== null;
+  }).map(function(entry) {
+    const key = textOf_(entry.key), spent = reportAmount_(entry.spent), relationship = textOf_(entry.relationship);
+    const share = total !== null && total > 0 ? spent / total * 100 : 0;
+    const years = isPlainObject_(entry.by_year) ? Object.keys(entry.by_year).filter(function(year) { return reportAmount_(entry.by_year[year]) !== null; }).sort().reverse() : [];
+    return {
+      key:          key,
+      name:         Object.prototype.hasOwnProperty.call(names, key) ? names[key] : textOf_(entry.name) === '' ? key : textOf_(entry.name),
+      icon:         BUDGET_BENEFICIARY_ICON,
+      // Each year's part, newest first, when there is more than one year.
+      line:         [relationship === '' ? 'Relationship not set' : relationshipLabel_(relationship)].concat(years.length < 2 ? [] : years.map(function(year) {
+        return year + ' ' + money(reportAmount_(entry.by_year[year]), currency.code, 0);
+      })).join(' \u00b7 '),
+      amount:       amountText_(spent),
+      text:         money(spent, currency.code, 0),
+      percent:      share.toFixed(2),
+      percent_text: (share > 0 && share < 1 ? '<1' : String(Math.round(share))) + '%',
+    };
+  });
+  return {
+    show:       true,
+    title:      'All time',
+    sub:        'Everything recorded up to the last sync, from the report generated ' + age.generated_text + '.',
+    old:        age.old,
+    old_text:   age.old_text,
+    note:       currency.text,
+    empty_text: 'No spending had been recorded when the report was made.',
+    rows:       rows,
+  };
+}
+
 // ── view_budget ───────────────────────────────────────────────────────────────
 
 // Spending against target for one month, in the display currency.
@@ -138,7 +254,7 @@ function setBudget_(body) {
 //   shown   — subcategories with spending in the month or a target in force
 //   by beneficiary — each spending transaction's amount × each share
 // A category adds up its subcategories; its target is the sum of theirs and
-// is empty only when none has one.
+// is empty only when none has one. Planned surplus is plannedSurplus_ above.
 // Not cached: it depends on today and on the rates.
 function viewBudget_(params) {
   const display = settingValue_('display_currency');
@@ -252,8 +368,9 @@ function viewBudget_(params) {
   }).filter(function(person) { return person.amount > 0; })
     .sort(function(a, b) { return b.amount - a.amount || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
 
-  const missing = Object.keys(noRate);
   const monthLabel = monthOption_(month).label;
+  const planned = plannedSurplus_(month, monthLabel, budgets, categories, display, today, money, noRate);
+  const missing = Object.keys(noRate);
   const anyTarget = Object.keys(targetOf).length > 0;
   return {
     ok: true,
@@ -275,6 +392,7 @@ function viewBudget_(params) {
         hint:              'Applies from ' + monthLabel + '. Leave the amount empty to remove a target.',
       },
       spending:   { amount: amountText_(spending), text: tidy(spending) },
+      planned:    planned,
       count:      lines,
       // No target anywhere yet: the list still shows the spending, with this above it.
       invite:     budgets.length === 0 && lines > 0 ? 'No targets yet. Choose a subcategory above and set the first one to see how the month is going.' : '',
@@ -307,6 +425,8 @@ function viewBudget_(params) {
         essential:     { label: 'Essential', amount: amountText_(essential), text: tidy(essential) },
         discretionary: { label: 'Discretionary', amount: amountText_(discretionary), text: tidy(discretionary) },
         split_text:    spending > 0 ? 'Essential ' + tidy(essential) + ' \u00b7 discretionary ' + tidy(discretionary) + '.' : '',
+        // The same people over the whole history, from the report; not shown until there is one.
+        all_time:      beneficiariesAllTime_(names, display, today, money),
       },
     },
   };

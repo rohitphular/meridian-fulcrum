@@ -158,6 +158,10 @@ def test_a_pruned_month_reads_from_postgres_exactly_as_the_sheet_showed_it(live,
     status, body = route(service, "GET", "/view/home?month=2026-07", b"")
     assert (status, body["ok"]) == (200, True)
     assert body["data"].pop("held") == {"read_only": True, "text": "Read-only: frozen history, held in Postgres only."}
+    # Net worth by month is the sheet's own card, made from the latest report whatever month is open: a
+    # month read from Postgres does not carry it.
+    assert home.pop("worth_by_month")["show"] is True
+    assert body["data"].pop("worth_by_month") == {"show": False, "title": "Net worth by month", "sub": "", "label": "", "old": False, "old_text": "", "note": "", "rows": []}
     assert body["data"] == home
     # Not a trivial match: the month has income, spending in two currencies, a repayment and a net worth.
     assert (home["tiles"][0]["text"], home["tiles"][1]["amount"], home["tiles"][2]["amount"]) == ("\u00a32,100", "96.10", "120.00")

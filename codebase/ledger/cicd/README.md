@@ -172,6 +172,9 @@ itself. The three writes go through the Apps Script backend (`write_rates`,
   database (drop it and create it again) and sync afresh. Do this only when the
   version you restore is from before the first prune; after that, Postgres is
   the only place older months live and must not be emptied.
+- If the sheet is lost or damaged and no version can be restored:
+  `make ledger-restore` writes the sheet's tabs again from Postgres, into empty
+  tabs only. The steps are in the module README under *Recovery*.
 - To stop any pruning without restoring: delete the `LEDGER_JOB_SECRET` Script
   Property. Pull and Verify still run; Rates is refused, so Checkpoint, Prune
   and Reports are not run.

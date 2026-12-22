@@ -18,6 +18,7 @@ FORM_KINDS = (SPENDING, INCOME, TRANSFER, "adjustment")
 HELD_TEXT = "Read-only: frozen history, held in Postgres only."
 _DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 # The sheet's Home lists the months that have left it; a month read from here is one of them and lists none.
+_NO_WORTH = {"show": False, "title": "Net worth by month", "sub": "", "label": "", "old": False, "old_text": "", "note": "", "rows": []}
 _NO_EARLIER = {
     "title": "Earlier months",
     "sub": "",
@@ -143,6 +144,8 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
         },
         "earlier_months": [],
         "earlier": dict(_NO_EARLIER),
+        # Net worth by month is the sheet's own card (netWorthMonths_ in api/home-core.gs): a month read from here does not carry it.
+        "worth_by_month": dict(_NO_WORTH),
         "held": _held(),
     }
 

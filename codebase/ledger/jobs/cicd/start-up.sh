@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts a Ledger local job: serve (the local API behind Sync now), sync (one
-# run from the terminal) or reset (clear the data on both sides; see below). One environment: prod. Secrets come from
+# run from the terminal), reset (clear the data on both sides; see below) or
+# restore (fill an empty sheet from PostgreSQL; see below). One environment: prod. Secrets come from
 # infrastructure/.env.prod and are never printed; the sheet id and the backend
 # address come from codebase/ledger/cicd/envs.json.
 set -euo pipefail
@@ -13,8 +14,8 @@ ENV_FILE="$ROOT/infrastructure/.env.prod"
 
 MODE="${1:-}"
 case "$MODE" in
-  serve|sync|reset) ;;
-  *) echo "Usage: ./cicd/start-up.sh serve|sync|reset"; exit 1 ;;
+  serve|sync|reset|restore) ;;
+  *) echo "Usage: ./cicd/start-up.sh serve|sync|reset|restore"; exit 1 ;;
 esac
 
 # reset clears every data table in PostgreSQL and every data tab of the sheet.
@@ -31,6 +32,21 @@ if [[ "$MODE" == "reset" ]]; then
   fi
   if [[ "$RESET_CONFIRM" != "CLEAR ALL LEDGER DATA" ]]; then
     echo "REFUSED: nothing was cleared. Give the confirmation exactly: CONFIRM='CLEAR ALL LEDGER DATA'."
+    exit 1
+  fi
+fi
+
+# restore fills the sheet's tabs from PostgreSQL, and only tabs that are empty.
+# The same two things must be on the command line: LEDGER_RESTORE=yes in the
+# environment, and the confirmation words as the second argument.
+RESTORE_SWITCH="${LEDGER_RESTORE:-}"
+if [[ "$MODE" == "restore" ]]; then
+  if [[ "$RESTORE_SWITCH" != "yes" ]]; then
+    echo "REFUSED: nothing was written. Set LEDGER_RESTORE=yes on the command line to allow it."
+    exit 1
+  fi
+  if [[ "$RESET_CONFIRM" != "RESTORE LEDGER SHEET" ]]; then
+    echo "REFUSED: nothing was written. Give the confirmation exactly: CONFIRM='RESTORE LEDGER SHEET'."
     exit 1
   fi
 fi
@@ -66,12 +82,13 @@ set -a; source "$ENV_FILE"; set +a
 export LEDGER_SPREADSHEET_ID LEDGER_SCRIPT_URL
 # Whatever the environment file says, the switch is what the command line gave.
 export LEDGER_RESET="$RESET_SWITCH"
+export LEDGER_RESTORE="$RESTORE_SWITCH"
 # The local API uses the session the app sends; only a run from the terminal signs in.
 if [[ "$MODE" == "serve" ]]; then unset MERIDIAN_FULCRUM_PIN MERIDIAN_FULCRUM_SECRET; fi
 
 # Names only: a missing value is reported, never a value.
 REQUIRED=(LEDGER_DB_HOST LEDGER_DB_PORT LEDGER_DB_USER LEDGER_DB_PASSWORD LEDGER_DB_NAME LEDGER_SERVICE_ACCOUNT_FILE LEDGER_JOB_SECRET MERIDIAN_LOG_ROOT)
-if [[ "$MODE" == "sync" || "$MODE" == "reset" ]]; then REQUIRED+=(MERIDIAN_FULCRUM_PIN MERIDIAN_FULCRUM_SECRET); fi
+if [[ "$MODE" == "sync" || "$MODE" == "reset" || "$MODE" == "restore" ]]; then REQUIRED+=(MERIDIAN_FULCRUM_PIN MERIDIAN_FULCRUM_SECRET); fi
 for name in "${REQUIRED[@]}"; do
   if [[ -z "${!name:-}" ]]; then
     echo "ERROR: $name is not set in infrastructure/.env.prod."
@@ -91,12 +108,18 @@ export MERIDIAN_LOG_ROOT="$MERIDIAN_LOG_ROOT/ledger-jobs"
 echo "[prod] Installing dependencies..."
 uv sync --locked --quiet
 
-echo "[prod] Running migrations..."
-uv run --locked py-db-migrate run --db postgres
+# A restore only reads PostgreSQL: it does not even apply a migration.
+if [[ "$MODE" != "restore" ]]; then
+  echo "[prod] Running migrations..."
+  uv run --locked py-db-migrate run --db postgres
+fi
 
 echo "[prod] Starting ledger jobs ($MODE)..."
 # exec: a signal sent to this launcher (Ctrl-C, kill) reaches the job itself.
 if [[ "$MODE" == "reset" ]]; then
   exec uv run --locked python -m core.runner --mode reset --confirm "$RESET_CONFIRM"
+fi
+if [[ "$MODE" == "restore" ]]; then
+  exec uv run --locked python -m core.runner --mode restore --confirm "$RESET_CONFIRM"
 fi
 exec uv run --locked python -m core.runner --mode "$MODE"

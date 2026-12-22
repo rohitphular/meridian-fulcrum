@@ -29,6 +29,16 @@ CONFIRM ?=
 reset: ## Clear every data table and tab, lists back to the seed: LEDGER_RESET=yes make reset CONFIRM='CLEAR ALL LEDGER DATA'
 	@bash cicd/start-up.sh reset "$(CONFIRM)"
 
+# Fills the sheet's tabs from PostgreSQL, for a sheet that was lost or damaged.
+# Only ever writes tabs that are empty under their header row. Refused unless
+# both are on the command line:
+#   LEDGER_RESTORE=yes make restore CONFIRM='RESTORE LEDGER SHEET'
+# and unless the sheet's server has its own switch on (Script Property
+# LEDGER_RESTORE_ALLOWED = yes, which it removes after a run). See ../README.md.
+.PHONY: restore
+restore: ## Fill an empty sheet from Postgres: LEDGER_RESTORE=yes make restore CONFIRM='RESTORE LEDGER SHEET'
+	@bash cicd/start-up.sh restore "$(CONFIRM)"
+
 ##@ Dev
 
 .PHONY: lint

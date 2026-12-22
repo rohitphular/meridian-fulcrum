@@ -62,6 +62,8 @@ function postActions_() {
     write_reports: writeReports_,
     // Clears the data (reset-core.gs). Off unless the owner has switched it on.
     reset_data: resetData_,
+    // Fills an empty sheet from Postgres (restore-core.gs). The local job only, and off unless the owner has switched it on.
+    restore_data: restoreData_,
   };
 }
 
@@ -193,6 +195,10 @@ function errorMessage_(code) {
     reports_invalid:            'The reports sent were not valid, so nothing was written.',
     reset_not_confirmed:        'Nothing was cleared. The confirmation words were missing or not exactly right.',
     reset_not_allowed:          'Nothing was cleared. Clearing the data is switched off; to allow it once, set the Script Property LEDGER_RESET_ALLOWED to yes.',
+    restore_not_confirmed:      'Nothing was written. The confirmation words were missing or not exactly right.',
+    restore_not_allowed:        'Nothing was written. Restoring the sheet is switched off; to allow it once, set the Script Property LEDGER_RESTORE_ALLOWED to yes.',
+    restore_invalid:            'Nothing was written. The rows sent for the restore were not what a restore may write.',
+    restore_not_empty:          'Nothing was written. A restore only fills tabs that are empty under their header row.',
     report_missing:             'That report has not been made yet. Reports are made by a sync from your machine.',
     account_tracking_in_use:    'Tracking cannot start after the account\'s first transaction. Choose that day or an earlier one.',
     subcategory_invalid:        'Choose a category from the list.',

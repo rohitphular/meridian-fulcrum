@@ -1,7 +1,8 @@
 """The reports: figures that need more history than the sheet keeps, worked out from PostgreSQL.
 
 Each report is one function, `(connection, today, display_currency) → [(period, payload)]`. It reads the
-full history, writes nothing and ends its own read transaction. `period` is a month (yyyy-MM) or `all`.
+full history, writes nothing and ends its own read transaction. `period` is a month (yyyy-MM) or `all`;
+a report too long for one cell continues on further rows, `all-2`, `all-3`… (`paged`).
 A payload is plain JSON, ready to be shown: every amount is decimal text with its currency code beside
 it (`currency`), and every payload names the `display_currency` it was worked out in. An amount in
 another currency is converted at the rate on its own transaction's day, as the sheet's screens do.
@@ -20,17 +21,21 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
+import database.store as store
 from views.figures import BORROWING, DEBT_REPAYMENT, INCOME, INVESTMENT_TYPE, SELF_RELATIONSHIP, SPENDING, Book, NoRate, amount_text, js_round, load, month_figures, number, round_money, text_of
 
-MONTHLY, NET_WORTH, PAYEES, BENEFICIARIES, DEBTS = "monthly-summary", "net-worth", "payee-totals", "beneficiary-totals", "debt-cost"
+MONTHLY, NET_WORTH, PAYEES, BENEFICIARIES, DEBTS, RECURRING = "monthly-summary", "net-worth", "payee-totals", "beneficiary-totals", "debt-cost", "recurring-use"
 PERIOD_ALL = "all"
 LIABILITY_TYPE = "liability"
 DEBT_COST_CATEGORY = "cost-of-debt"
-# payee-totals names this many payees, most spent first; the rest are one `other` line.
-PAYEE_ROWS = 200
-PAYEE_COLUMNS = ("id", "name", "used", "spent", "received", "first_on", "last_on")
+# payee-totals names every payee that was ever used. The three `_before` columns cover only the
+# transactions dated before the cut-off: what the sheet no longer holds.
+PAYEE_COLUMNS = ("id", "name", "used", "spent", "received", "first_on", "last_on", "used_before", "spent_before", "received_before")
+RECURRING_COLUMNS = ("id", "used")
 # A sheet cell holds 50,000 characters and the sheet's server takes 45,000; a payload stays well inside.
 PAYLOAD_LIMIT = 40_000
+# What a page of a long report may spend on its rows; the rest of the limit is for everything around them.
+PAGE_ROOM = PAYLOAD_LIMIT - 2_000
 
 Payload = dict[str, Any]
 Report = Callable[[Any, date, str], list[tuple[str, Payload]]]
@@ -47,6 +52,34 @@ def _book(conn: Any, today: date, display: str) -> Book:
             return load(cursor, today, display)
     finally:
         conn.rollback()
+
+
+def _cutoff(conn: Any) -> date | None:
+    """The sheet's cut-off as PostgreSQL knows it: the date its newest checkpoints carry."""
+    try:
+        with conn.cursor() as cursor:
+            return store.checkpoint_cutoff(cursor)
+    finally:
+        conn.rollback()
+
+
+def page_period(page: int) -> str:
+    """The period a page of a long report is stored under: `all`, then `all-2`, `all-3`…"""
+    return PERIOD_ALL if page == 1 else f"{PERIOD_ALL}-{page}"
+
+
+def paged(rows: list[list[Any]], room: int = PAGE_ROOM) -> list[list[list[Any]]]:
+    """Rows in their order, cut into pages whose text each fits `room`. Always at least one page."""
+    pages: list[list[list[Any]]] = [[]]
+    size = 0
+    for row in rows:
+        length = len(json.dumps(row, ensure_ascii=False, separators=(",", ":"))) + 1
+        if pages[-1] and size + length > room:
+            pages.append([])
+            size = 0
+        pages[-1].append(row)
+        size += length
+    return pages
 
 
 def _pence(amount: float) -> Decimal:
@@ -186,34 +219,55 @@ def net_worth(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]
 # ── payee-totals ──────────────────────────────────────────────────────────────
 
 
-def _payee_payload(display: str, ranked: list[dict[str, Any]], top: int, missing: dict[str, bool]) -> Payload:
-    def add(entries: list[dict[str, Any]]) -> dict[str, Any]:
-        return {
-            "payees": len(entries),
-            "used": sum(entry["used"] for entry in entries),
-            "spent": _money(sum((entry["spent"] for entry in entries), Decimal(0))),
-            "received": _money(sum((entry["received"] for entry in entries), Decimal(0))),
-        }
-
-    named, rest = ranked[:top], ranked[top:]
-    return {
+def payee_pages(display: str, ranked: list[dict[str, Any]], cutoff: date | None, missing: dict[str, bool], room: int = PAGE_ROOM) -> list[tuple[str, Payload]]:
+    """payee-totals as its rows: every payee, most spent first, over as many pages as that takes. The
+    first page (`all`) says how many pages there are, the cut-off the `_before` columns were worked
+    out at, and the total over everyone."""
+    rows = [
+        [
+            entry["id"],
+            entry["name"],
+            entry["used"],
+            _money(entry["spent"]),
+            _money(entry["received"]),
+            entry["first"].isoformat(),
+            entry["last"].isoformat(),
+            entry["used_before"],
+            _money(entry["spent_before"]),
+            _money(entry["received_before"]),
+        ]
+        for entry in ranked
+    ]
+    pages = paged(rows, room)
+    total = {
+        "payees": len(ranked),
+        "used": sum(entry["used"] for entry in ranked),
+        "spent": _money(sum((entry["spent"] for entry in ranked), Decimal(0))),
+        "received": _money(sum((entry["received"] for entry in ranked), Decimal(0))),
+    }
+    first: Payload = {
         "display_currency": display,
         "currency": display,
+        "cutoff": "" if cutoff is None else cutoff.isoformat(),
         "columns": list(PAYEE_COLUMNS),
-        "rows": [[entry["id"], entry["name"], entry["used"], _money(entry["spent"]), _money(entry["received"]), entry["first"].isoformat(), entry["last"].isoformat()] for entry in named],
-        # Everyone past the named rows, added up, so the lines still sum to the total.
-        "other": add(rest) if rest else None,
-        "total": add(ranked),
+        "pages": len(pages),
+        "rows": pages[0],
+        "total": total,
         "missing_rates": sorted(missing),
     }
+    return [(PERIOD_ALL, first)] + [(page_period(number + 2), {"display_currency": display, "currency": display, "page": number + 2, "rows": page}) for number, page in enumerate(pages[1:])]
 
 
 def payee_totals(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]:
-    """One row, `all`: per payee, how often it was used, what was spent with it and received from it,
-    and the first and last day it was used, over the whole history. A payee that was merged away counts
-    as the payee it was merged into. The PAYEE_ROWS most spent are named; the rest are one `other` line.
+    """Per payee, how often it was used, what was spent with it and received from it, and the first and
+    last day it was used, over the whole history; and the same three figures over the transactions
+    before the cut-off alone, so the sheet can add what it still holds to what it no longer does. A
+    payee that was merged away counts as the payee it was merged into. Every payee is named: a list too
+    long for one cell continues on `all-2`, `all-3`… Each amount is rounded to the penny before it is
+    added, as the sheet's Payees screen does.
     """
     book = _book(conn, today, display)
+    cutoff = _cutoff(conn)
     missing: dict[str, bool] = {}
     stats: dict[str, dict[str, Any]] = {}
     for row in book.transactions:
@@ -221,25 +275,28 @@ def payee_totals(conn: Any, today: date, display: str) -> list[tuple[str, Payloa
         if payee is None or row["occurred_at"] is None:
             continue
         day = row["occurred_at"].date()
-        entry = stats.setdefault(payee, {"id": payee, "name": book.payees[payee], "used": 0, "spent": 0.0, "received": 0.0, "first": day, "last": day})
+        entry = stats.setdefault(
+            payee, {"id": payee, "name": book.payees[payee], "used": 0, "spent": 0.0, "received": 0.0, "first": day, "last": day, "used_before": 0, "spent_before": 0.0, "received_before": 0.0}
+        )
+        before = cutoff is not None and day < cutoff
         entry["used"] += 1
+        entry["used_before"] += 1 if before else 0
         entry["first"], entry["last"] = min(entry["first"], day), max(entry["last"], day)
         category = book.categories.get(text_of(row["subcategory_key"]))
         kind = "" if category is None else text_of(category["kind_key"])
         if kind == SPENDING:
-            entry["spent"] += _in(book, number(row["from_amount"]), row["from_account_id"], display, day, missing) or 0.0
+            amount = round_money(_in(book, number(row["from_amount"]), row["from_account_id"], display, day, missing) or 0.0)
+            entry["spent"] += amount
+            entry["spent_before"] += amount if before else 0.0
         if kind == INCOME:
-            entry["received"] += _in(book, number(row["to_amount"]), row["to_account_id"], display, day, missing) or 0.0
+            amount = round_money(_in(book, number(row["to_amount"]), row["to_account_id"], display, day, missing) or 0.0)
+            entry["received"] += amount
+            entry["received_before"] += amount if before else 0.0
     for entry in stats.values():
-        entry["spent"], entry["received"] = _pence(round_money(entry["spent"])), _pence(round_money(entry["received"]))
+        for figure in ("spent", "received", "spent_before", "received_before"):
+            entry[figure] = _pence(round_money(entry[figure]))
     ranked = sorted(stats.values(), key=lambda entry: (-entry["spent"], -entry["received"], entry["name"].lower(), entry["id"]))
-    top = PAYEE_ROWS
-    payload = _payee_payload(display, ranked, top, missing)
-    # Very long names: name fewer payees rather than outgrow the cell.
-    while payload_size(payload) > PAYLOAD_LIMIT and top > 0:
-        top -= 10
-        payload = _payee_payload(display, ranked, top, missing)
-    return [(PERIOD_ALL, payload)]
+    return payee_pages(display, ranked, cutoff, missing)
 
 
 # ── beneficiary-totals ────────────────────────────────────────────────────────
@@ -336,5 +393,24 @@ def debt_cost(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]
     return [(PERIOD_ALL, {"display_currency": display, "rows": rows, "missing_rates": sorted(missing)})]
 
 
+# ── recurring-use ─────────────────────────────────────────────────────────────
+
+
+def recurring_use(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]:
+    """One row, `all`: every recurring transaction that was ever confirmed, with how many transactions
+    that are not deleted carry its id, over the whole history. The sheet locks the amount of one that
+    has been confirmed; the transactions that say so may have left it. `cutoff` is the sheet's cut-off
+    when this was worked out: the sheet trusts the list only while that is still its own."""
+    cutoff = _cutoff(conn)
+    try:
+        with conn.cursor() as cursor:
+            uses = store.recurring_uses(cursor)
+    finally:
+        conn.rollback()
+    return [
+        (PERIOD_ALL, {"display_currency": display, "cutoff": "" if cutoff is None else cutoff.isoformat(), "columns": list(RECURRING_COLUMNS), "rows": [[recurring, used] for recurring, used in uses]})
+    ]
+
+
 # report_key → its function. Reports are made in this order.
-REPORTS: dict[str, Report] = {MONTHLY: monthly_summary, NET_WORTH: net_worth, PAYEES: payee_totals, BENEFICIARIES: beneficiary_totals, DEBTS: debt_cost}
+REPORTS: dict[str, Report] = {MONTHLY: monthly_summary, NET_WORTH: net_worth, PAYEES: payee_totals, BENEFICIARIES: beneficiary_totals, DEBTS: debt_cost, RECURRING: recurring_use}

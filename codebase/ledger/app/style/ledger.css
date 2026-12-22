@@ -297,6 +297,7 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 /* payees: three summary cards, the search with its filter, and a row's edit and merge forms */
 .pay-cards{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
 .pay-cards .card{margin:0}
+.pay-cover{margin:0 2px 8px}
 .pay-cards td{padding:7px 4px}
 .pay-cards td:first-child{overflow-wrap:anywhere}
 .pay-none{margin:0}
@@ -336,7 +337,14 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .bud-set>select{flex:1 1 200px;max-width:280px}
 .bud-set>input{flex:1 1 170px;max-width:240px}
 .bud-set .hint{flex:1 1 100%}
-.bud-set+.two .card{margin-bottom:0}
+.bud-set~.two .card{margin-bottom:0}
+/* planned surplus: one figure and how it was reached, between the form and the lists */
+.bud-plan{margin-bottom:14px}
+.bud-plan small{overflow-wrap:anywhere}
+/* by beneficiary, all time: a second list under the month's, in the same card */
+.bud-all{border-top:1px solid var(--hair);margin-top:14px;padding-top:14px}
+.bud-all .sub{margin-bottom:6px}
+.bud-all .m{white-space:normal;overflow-wrap:anywhere}
 .bud-invite{margin:0 2px 10px}
 .bud-none,.bud-note{margin:0}
 .bud-note{margin-top:10px}
@@ -368,6 +376,11 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 /* With the month picker and the Phone badge side by side, a 375px header had 6px too little for "Dec 2026". */
 @media(max-width:399px){.top:has(.monthbox select:not([hidden])){gap:6px}}
 /* reports (task 17): the months that have left the sheet, and the line saying where an all-time figure comes from */
+/* net worth by month: every bar gets the same room, so their lengths compare */
+.home-worth .sub{margin-bottom:6px}
+.home-worth .amt{flex:0 0 150px;white-space:normal;overflow-wrap:anywhere}
+.home-worth .amt small,.home-worth .t{white-space:normal}
+@media(max-width:359px){.home-worth .amt{flex-basis:124px}}
 .home-earlier .sub{margin-bottom:10px}
 .home-earlier th[scope=row]{color:var(--ink);font:inherit;font-weight:500;border-bottom:1px solid var(--hair);padding:10px}
 .home-earlier tr:last-child th{border-bottom:0}

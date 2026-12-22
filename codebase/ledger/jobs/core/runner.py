@@ -5,6 +5,9 @@ python -m core.runner --mode sync    one sync from the terminal; exits 1 if a st
 python -m core.runner --mode reset --confirm '<the words>'
                                      clear the data on both sides (sync/reset.py); refused unless
                                      LEDGER_RESET=yes is in the environment and the words are exact
+python -m core.runner --mode restore --confirm '<the words>'
+                                     fill an empty sheet from PostgreSQL (sync/restore.py); refused unless
+                                     LEDGER_RESTORE=yes is in the environment and the words are exact
 """
 
 from __future__ import annotations
@@ -15,13 +18,13 @@ import sys
 
 import core.config as config
 
-MODES = ("serve", "sync", "reset")
+MODES = ("serve", "sync", "reset", "restore")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Ledger local jobs: copy the sheet to PostgreSQL, verify the copy, fill missing rates, keep the sheet to its window and make the reports")
     parser.add_argument("--mode", required=True, choices=MODES, help="serve: the local API the app calls for Sync now; sync: run the steps once, here")
-    parser.add_argument("--confirm", default=None, help="reset only: the confirmation, typed out")
+    parser.add_argument("--confirm", default=None, help="reset and restore: the confirmation, typed out")
     args = parser.parse_args()
     if args.mode == "reset":
         # Before the configuration is read: a reset that was not asked for in full touches nothing.
@@ -31,10 +34,19 @@ def main() -> None:
         if reason is not None:
             sys.stderr.write(f"runner: reset_refused {reason}\n")
             sys.exit(1)
+    if args.mode == "restore":
+        # The same: a restore that was not asked for in full reads nothing and writes nothing.
+        from sync.restore import SWITCH as RESTORE_SWITCH
+        from sync.restore import refusal as restore_refusal
+
+        reason = restore_refusal(os.environ.get(RESTORE_SWITCH), args.confirm)
+        if reason is not None:
+            sys.stderr.write(f"runner: restore_refused {reason}\n")
+            sys.exit(1)
     # Before anything else is loaded: a missing variable is named and nothing has started.
     try:
         settings = config.load()
-        secrets = config.sign_in_secrets() if args.mode in ("sync", "reset") else None
+        secrets = config.sign_in_secrets() if args.mode in ("sync", "reset", "restore") else None
     except EnvironmentError as error:
         sys.stderr.write(f"runner: job_failed reason={error}\n")
         sys.exit(1)
@@ -80,6 +92,28 @@ def main() -> None:
                 sys.exit(1)
             for side, counts in removed.items():
                 sys.stdout.write(f"{side}: {sum(counts.values())} rows removed from {len(counts)} tables\n")
+        elif args.mode == "restore":
+            from sync.restore import SWITCH as RESTORE_SWITCH
+            from sync.restore import RestoreRefused, restore
+            from sync.verify import VerifyFailure
+
+            pin, secret = secrets
+            backend = SheetBackend(settings.script_url, lambda: sign_in(settings.script_url, pin, secret), settings.job_secret)
+            try:
+                restored = restore(connect, lambda: backend, os.environ.get(RESTORE_SWITCH), args.confirm)
+            except (BackendError, RestoreRefused) as error:
+                # Written to be shown. PostgreSQL is only ever read by a restore.
+                sys.stderr.write(f"runner: restore_failed {error}\n")
+                sys.exit(1)
+            except VerifyFailure as error:
+                # The rows are in the sheet, and a balance there is not PostgreSQL's. The sentence can carry a balance: terminal only.
+                sys.stderr.write(f"runner: restore_failed The rows were written, but the balances do not agree. {error} Do not use the sheet; run a sync to see the difference.\n")
+                sys.exit(1)
+            for name, count in restored["written"].items():
+                sys.stdout.write(f"{name}: {count} rows written\n")
+            for name in restored["skipped"]:
+                sys.stdout.write(f"{name}: already restored, left as it was\n")
+            sys.stdout.write("Every account balance in the sheet agrees with Postgres. Run a sync now: it should find nothing to copy.\n")
         else:
             pin, secret = secrets
             backend = SheetBackend(settings.script_url, lambda: sign_in(settings.script_url, pin, secret), settings.job_secret)

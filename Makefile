@@ -110,6 +110,10 @@ ledger-serve: ## Start the Ledger local API behind Sync now → http://127.0.0.1
 ledger-sync: ## Run one Ledger sync from the terminal (Pull, Verify, Rates, Checkpoint, Prune, Reports)
 	@$(MAKE) -C codebase/ledger/jobs sync
 
+.PHONY: ledger-restore
+ledger-restore: ## Fill an empty Ledger sheet from Postgres: LEDGER_RESTORE=yes make ledger-restore CONFIRM='RESTORE LEDGER SHEET'
+	@$(MAKE) -C codebase/ledger/jobs restore CONFIRM="$(CONFIRM)"
+
 .PHONY: ledger-deploy
 ledger-deploy: ## Deploy the Ledger GAS backend to prod (asks for a description; DESC="..." skips it)
 	@bash codebase/ledger/cicd/deploy.sh prod $(if $(DESC),"$(DESC)")

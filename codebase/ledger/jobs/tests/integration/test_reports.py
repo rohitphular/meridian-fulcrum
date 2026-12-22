@@ -83,7 +83,7 @@ def _same_as_home(report: dict, home: dict) -> None:
     assert report["missing_rates"] == []
 
 
-def test_the_sixth_step_writes_five_reports_to_postgres_and_the_sheet_and_no_screen_changes_until_then(live, connect, query):
+def test_the_sixth_step_writes_six_reports_to_postgres_and_the_sheet_and_no_screen_changes_until_then(live, connect, query):
     _seed(live)
     # Before any sync: no tab, no card, and Payees and Debts say what they always said.
     assert "reports" not in live.tabs()
@@ -95,7 +95,7 @@ def test_the_sixth_step_writes_five_reports_to_postgres_and_the_sheet_and_no_scr
     steps = _sync(live, connect)
     assert _statuses(steps) == ALL_DONE
     assert [step["key"] for step in steps] == ["pull", "verify", "rates", "checkpoint", "prune", "reports"]
-    assert _texts(steps)["reports"] == "5 reports recomputed from full history and replaced in the sheet"
+    assert _texts(steps)["reports"] == "6 reports recomputed from full history and replaced in the sheet"
 
     found = query("SELECT report_key, count(*), count(DISTINCT generated_at), min(generated_at) FROM reports GROUP BY 1 ORDER BY 1")
     # One instant for the whole run: the run's own clock.
@@ -105,10 +105,11 @@ def test_the_sixth_step_writes_five_reports_to_postgres_and_the_sheet_and_no_scr
         ("monthly-summary", 4, 1, live.now),
         ("net-worth", 5, 1, live.now),
         ("payee-totals", 1, 1, live.now),
+        ("recurring-use", 1, 1, live.now),
     ]
     # The sheet holds the very same rows, as text, with the tab's sync columns.
     sheet = _sheet_reports(live)
-    assert len(sheet) == 12 and len({row["id"] for row in sheet}) == 12
+    assert len(sheet) == 13 and len({row["id"] for row in sheet}) == 13
     assert {(row["report_key"], row["period"]) for row in sheet} == set(_reports(query))
     assert {row["generated_at"] for row in sheet} == {"2026-10-20T12:00:00.000Z"}
     assert all(row["deleted_at"] == "" and row["created_at"] != "" for row in sheet)
@@ -218,8 +219,17 @@ def test_payee_totals_cover_months_that_have_left_the_sheet_and_a_merged_payee_c
     _to_november(live, connect)
     assert _statuses(_sync(live, connect)) == ALL_DONE
     payload = _reports(query)[("payee-totals", "all")]
-    assert payload["columns"] == ["id", "name", "used", "spent", "received", "first_on", "last_on"]
-    rows = {row[1]: row[2:] for row in payload["rows"]}
+    assert payload["columns"] == ["id", "name", "used", "spent", "received", "first_on", "last_on", "used_before", "spent_before", "received_before"]
+    assert (payload["pages"], payload["cutoff"]) == (1, "2026-08-01")
+    rows = {row[1]: row[2:7] for row in payload["rows"]}
+    # What each had before the cut-off: everything but Corner Shop's October spend.
+    assert {row[1]: row[7:] for row in payload["rows"]} == {
+        "Corner Shop": [1, "10.80", "0.00"],
+        "Corner Shop Express": [1, "54.20", "0.00"],
+        "Blue Card Bank": [3, "10.50", "0.00"],
+        "Toy Shop": [1, "10.00", "0.00"],
+        "Acme Works": [1, "0.00", "2100.10"],
+    }
     shop, express = live.ids["payees"]["shop"], live.ids["payees"]["express"]
     # Most spent first. Corner Shop's July spend was in rupees and is no longer in the sheet.
     assert [row[1] for row in payload["rows"]] == ["Corner Shop", "Corner Shop Express", "Blue Card Bank", "Toy Shop", "Acme Works"]
@@ -228,7 +238,7 @@ def test_payee_totals_cover_months_that_have_left_the_sheet_and_a_merged_payee_c
     assert rows["Blue Card Bank"] == [3, "10.50", "0.00", "2026-07-10", "2026-07-12"]
     assert rows["Toy Shop"] == [1, "10.00", "0.00", "2026-06-10", "2026-06-10"]
     assert rows["Acme Works"] == [1, "0.00", "2100.10", "2026-07-01", "2026-07-01"]
-    assert payload["other"] is None
+    assert "other" not in payload
     assert payload["total"] == {"payees": 5, "used": 8, "spent": "139.70", "received": "2100.10"}
 
     # The sheet shows its own window and, beside it, the all-time figure.
@@ -244,7 +254,7 @@ def test_payee_totals_cover_months_that_have_left_the_sheet_and_a_merged_payee_c
     assert _statuses(_sync(live, connect)) == ALL_DONE
     payload = _reports(query)[("payee-totals", "all")]
     assert [row[1] for row in payload["rows"]] == ["Corner Shop", "Blue Card Bank", "Toy Shop", "Acme Works"]
-    assert payload["rows"][0] == [shop, "Corner Shop", 3, "119.20", "0.00", "2026-07-05", "2026-10-03"]
+    assert payload["rows"][0] == [shop, "Corner Shop", 3, "119.20", "0.00", "2026-07-05", "2026-10-03", 2, "65.00", "0.00"]
     assert payload["total"] == {"payees": 4, "used": 8, "spent": "139.70", "received": "2100.10"}
     assert made["lender"] in {row[0] for row in payload["rows"]}
 
@@ -333,7 +343,7 @@ def test_a_month_whose_only_transaction_was_deleted_loses_its_row_on_both_sides(
     assert sorted(period for key, period in reports if key == "monthly-summary") == ["2026-07", "2026-08"]
     sheet = _sheet_reports(live)
     assert sorted(row["period"] for row in sheet if row["report_key"] == "monthly-summary") == ["2026-07", "2026-08"]
-    assert len(sheet) == len(reports) == 11
+    assert len(sheet) == len(reports) == 12
     assert live.get(action="view_report", report_key="monthly-summary", period="2026-10")["error"] == "report_missing"
     # The month is still a month for net worth, and its payee is no longer in the totals.
     assert ("net-worth", "2026-10") in reports
@@ -343,7 +353,7 @@ def test_a_month_whose_only_transaction_was_deleted_loses_its_row_on_both_sides(
 def test_when_the_rates_step_fails_reports_are_not_run_and_the_last_reports_stay(live, connect, query):
     assert _statuses(_sync(live, connect)) == ALL_DONE
     kept, kept_sheet = query("SELECT report_key, period, generated_at, payload FROM reports ORDER BY 1, 2"), _sheet_reports(live)
-    assert len(kept) == 11
+    assert len(kept) == 12
 
     def unreachable(first, last, codes):
         raise RatesSourceError("The rates source (Yahoo Finance) could not be read. Nothing was written; sync again later.")
@@ -373,7 +383,7 @@ def test_a_sheet_that_will_not_take_the_reports_fails_the_step_and_keeps_the_las
     assert live.get(action="view_home", month="2026-10")["data"]["earlier_months"] == []
     assert _statuses(_sync(live, connect)) == ALL_DONE
     kept = query("SELECT report_key, period, generated_at, payload FROM reports ORDER BY 1, 2")
-    assert len(kept) == 11
+    assert len(kept) == 12
 
     # The job's secret is wrong: the server refuses, and the reports of the last run stay.
     live.clock(datetime(2026, 10, 21, 9, 0, tzinfo=UTC))
@@ -391,13 +401,13 @@ def test_a_sheet_that_will_not_take_the_reports_fails_the_step_and_keeps_the_las
         return made
 
     steps = run_sync(replace(sources, backend=backend))
-    assert _statuses(steps) == ["done", "done", "done", "done", "done", "failed"] and calls == [11]
+    assert _statuses(steps) == ["done", "done", "done", "done", "done", "failed"] and calls == [12]
     assert steps[5]["text"] == "The sheet's server refused the reports: Only the local sync job can do that."
     assert query("SELECT report_key, period, generated_at, payload FROM reports ORDER BY 1, 2") == kept
     assert {row["generated_at"] for row in _sheet_reports(live)} == {"2026-10-20T12:00:00.000Z"}
 
 
-def test_five_hundred_payees_give_two_hundred_rows_and_one_other_line_that_sum_to_the_total(live, connect, query):
+def test_five_hundred_payees_are_all_named_over_two_rows_of_the_tab_and_sum_to_the_total(live, connect, query):
     assert _statuses(_sync(live, connect)) == ALL_DONE
     seed = live.ids["tx"]["octShop"]
     amounts = [Decimal(index) + Decimal(index) / 100 for index in range(1, 501)]
@@ -410,19 +420,22 @@ def test_five_hundred_payees_give_two_hundred_rows_and_one_other_line_that_sum_t
             (str(uuid4()), amount, payee, seed),
         )
     connection = connect()
-    [(period, payload)] = payee_totals(connection, date(2026, 10, 20), "GBP")
-    assert period == "all"
-    assert len(payload["rows"]) == 200
-    # The 200 most spent: 500 down to 301.
-    assert payload["rows"][0][1:4] == ["Payee number 500 with a fairly long name", 1, "505.00"]
-    assert payload["rows"][-1][1:4] == ["Payee number 301 with a fairly long name", 1, "304.01"]
-    named = sum(Decimal(row[3]) for row in payload["rows"])
+    pages = payee_totals(connection, date(2026, 10, 20), "GBP")
+    assert [period for period, _ in pages] == ["all", "all-2"]
+    payload = pages[0][1]
+    assert payload["pages"] == 2 and "other" not in payload
+    named = [row for _, page in pages for row in page["rows"]]
+    # Every payee that was ever used, most spent first: nobody is folded into a line of others.
+    assert len(named) == 503 and len({row[0] for row in named}) == 503
+    assert named[0][1:4] == ["Payee number 500 with a fairly long name", 1, "505.00"]
+    assert next(row[1:4] for row in named if row[1].startswith("Payee number 001")) == ["Payee number 001 with a fairly long name", 1, "1.01"]
+    assert [Decimal(row[3]) for row in named] == sorted((Decimal(row[3]) for row in named), reverse=True)
     grand = sum(amounts) + Decimal("119.20")
-    assert payload["other"] == {"payees": 303, "used": 304, "spent": _pence(grand - named), "received": "2100.10"}
     assert payload["total"] == {"payees": 503, "used": 504, "spent": _pence(grand), "received": "2100.10"}
-    assert named + Decimal(payload["other"]["spent"]) == Decimal(payload["total"]["spent"]) == grand
-    # It fits a sheet cell, and the sheet's own server takes the whole set.
-    assert payload_size(payload) <= PAYLOAD_LIMIT
+    assert sum(Decimal(row[3]) for row in named) == Decimal(payload["total"]["spent"]) == grand
+    # Each page fits a sheet cell, and the sheet's own server takes the whole set.
+    assert all(payload_size(page) <= PAYLOAD_LIMIT for _, page in pages)
     rows = build_reports(connection, date(2026, 10, 20))
     assert live.backend().write_reports(datetime(2026, 10, 20, 13, 0, tzinfo=UTC), rows) == len(rows)
     assert live.get(action="view_report", report_key="payee-totals")["data"]["payload"] == payload
+    assert live.get(action="view_report", report_key="payee-totals", period="all-2")["data"]["payload"] == pages[1][1]

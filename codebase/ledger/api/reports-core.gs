@@ -56,6 +56,27 @@ function reportOf_(key, period) {
   return byKey[key][period];
 }
 
+// Every row of a report that is spread over pages (`all`, `all-2`…): the rows
+// of each page's payload, joined, with the first page's payload and time.
+// null when there is no report, or a page is missing or from another run: a
+// part of a list would read as the whole of it.
+function reportPages_(key) {
+  const first = reportOf_(key, REPORT_PERIOD_ALL);
+  if (first === null) return null;
+  const pages = first.payload.pages === undefined ? 1 : Number(first.payload.pages);
+  if (!Number.isInteger(pages) || pages < 1) return null;
+  let rows = Array.isArray(first.payload.rows) ? first.payload.rows : [];
+  for (let page = 2; page <= pages; page++) {
+    const next = reportOf_(key, REPORT_PERIOD_ALL + '-' + page);
+    if (next === null || next.generated_at !== first.generated_at || !Array.isArray(next.payload.rows)) {
+      console.warn('reportPages_: error=page_missing report_key=' + key + ' page=' + page);
+      return null;
+    }
+    rows = rows.concat(next.payload.rows);
+  }
+  return { generated_at: first.generated_at, payload: first.payload, rows: rows };
+}
+
 // An amount from a payload (decimal text) as a number, or null.
 function reportAmount_(value) {
   return typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) ? roundMoney_(Number(value)) : null;
@@ -138,40 +159,40 @@ function viewReport_(params) {
 
 // ── write_reports (the local job only) ────────────────────────────────────────
 
-// Replaces every report row in one write. `reports` is [{ report_key, period,
-// payload }]; `generated_at` is the one instant of the run. Refused, with
-// nothing written, unless every entry has a key, a period that is a month or
+// What write_reports and restore_data take as the reports: `reports` is
+// [{ report_key, period, payload }] and `generated_at` the one instant they
+// carry. Returns the rows to store, or null when anything is not right: every
+// entry needs a key, a period that is a month, `all` or a further page of
 // `all`, no twin, and a payload that is an object naming its display currency
-// and fits a cell. A period that is no longer sent is gone: the tab holds the
-// last run and nothing else. These rows are the job's own output, so they are
-// never pulled back into Postgres.
-function writeReports_(body) {
-  const refused = jobRefusal_(body);
-  if (refused !== null) return refused;
-  const bad = { ok: false, error: 'reports_invalid' };
-
-  const at = typeof body.generated_at === 'string' ? body.generated_at : '';
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(at) || !Number.isFinite(Date.parse(at))) return bad;
-  if (!Array.isArray(body.reports) || body.reports.length > REPORT_ROWS_MAX) return bad;
+// and fits a cell.
+function checkedReports_(reports, generatedAt) {
+  const at = typeof generatedAt === 'string' ? generatedAt : '';
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(at) || !Number.isFinite(Date.parse(at))) return null;
+  if (!Array.isArray(reports) || reports.length > REPORT_ROWS_MAX) return null;
   const generated = new Date(Date.parse(at)).toISOString();
 
   const seen = {};
   const entries = [];
-  for (let i = 0; i < body.reports.length; i++) {
-    const entry = body.reports[i];
-    if (!isPlainObject_(entry) || typeof entry.report_key !== 'string' || typeof entry.period !== 'string') return bad;
+  for (let i = 0; i < reports.length; i++) {
+    const entry = reports[i];
+    if (!isPlainObject_(entry) || typeof entry.report_key !== 'string' || typeof entry.period !== 'string') return null;
     const key = entry.report_key, period = entry.period;
-    if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(key) || key.length > 40) return bad;
-    if (period !== REPORT_PERIOD_ALL && !isMonth_(period)) return bad;
-    if (!isPlainObject_(entry.payload) || typeof entry.payload.display_currency !== 'string' || entry.payload.display_currency === '') return bad;
+    if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(key) || key.length > 40) return null;
+    if (period !== REPORT_PERIOD_ALL && !isMonth_(period) && !REPORT_PAGE_PATTERN.test(period)) return null;
+    if (!isPlainObject_(entry.payload) || typeof entry.payload.display_currency !== 'string' || entry.payload.display_currency === '') return null;
     const text = JSON.stringify(entry.payload);
-    if (text.length > REPORT_PAYLOAD_MAX_CHARS) return bad;
+    if (text.length > REPORT_PAYLOAD_MAX_CHARS) return null;
     const twin = key + ' ' + period;
-    if (Object.prototype.hasOwnProperty.call(seen, twin)) return bad;
+    if (Object.prototype.hasOwnProperty.call(seen, twin)) return null;
     seen[twin] = true;
     entries.push({ report_key: key, period: period, generated_at: generated, payload: text });
   }
+  return { generated_at: generated, entries: entries };
+}
 
+// The reports tab becomes exactly `entries` (from checkedReports_), in one
+// write: the new rows over the old, and blanks over any old rows left.
+function storeReports_(entries) {
   const sheet = reportsSheet_();
   const headers = sheetHeaders_(sheet);
   const periodColumn = headers.indexOf('period');
@@ -181,11 +202,22 @@ function writeReports_(body) {
     values[periodColumn] = "'" + entry.period;
     return values;
   });
-  // One write: the new rows over the old, and blanks over any old rows left.
   const blank = headers.map(function() { return ''; });
   for (let n = rows.length; n < sheet.getLastRow() - 1; n++) rows.push(blank);
   if (rows.length > 0) sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
   forgetReports_();
-  console.log('writeReports_: reports=' + entries.length + ' generated_at=' + generated);
-  return { ok: true, data: { generated_at: generated, written: entries.length } };
+}
+
+// Replaces every report row in one write. Refused, with nothing written,
+// unless every entry is right (checkedReports_). A period that is no longer
+// sent is gone: the tab holds the last run and nothing else. These rows are
+// the job's own output, so they are never pulled back into Postgres.
+function writeReports_(body) {
+  const refused = jobRefusal_(body);
+  if (refused !== null) return refused;
+  const checked = checkedReports_(body.reports, body.generated_at);
+  if (checked === null) return { ok: false, error: 'reports_invalid' };
+  storeReports_(checked.entries);
+  console.log('writeReports_: reports=' + checked.entries.length + ' generated_at=' + checked.generated_at);
+  return { ok: true, data: { generated_at: checked.generated_at, written: checked.entries.length } };
 }

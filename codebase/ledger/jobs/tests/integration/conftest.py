@@ -173,6 +173,15 @@ class LiveLedger:
         """The next `times` removals of rows from a tab fail inside the server."""
         self.control(op="break", tab=tab, times=times)
 
+    def wipe(self, tabs: list[str] | None = None, drop: bool = False) -> None:
+        """Lose the sheet: every row under the header of the given tabs (every tab but audit_access when
+        none are given), or the tabs themselves when `drop` is set."""
+        self.control(op="wipe", tabs=tabs, drop=drop)
+
+    def break_write(self, tab: str, times: int = 1) -> None:
+        """The next `times` writes of rows to a tab fail inside the server."""
+        self.control(op="breakwrite", tab=tab, times=times)
+
     def cell(self, tab: str, row_id: str, column: str, value: Any) -> None:
         """Change one cell by hand, as someone editing the sheet would."""
         self.control(op="cell", tab=tab, id=row_id, column=column, value=value)

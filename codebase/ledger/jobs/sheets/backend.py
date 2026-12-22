@@ -1,6 +1,7 @@
 """The sheet's own server (the Apps Script web app): the balances it computes, for Verify, and the four
 things only this job may ask of it: add missing rates, replace the checkpoints, prune the sheet, replace
-the reports. `make reset` also asks it, once, to clear the data (reset_data).
+the reports. `make reset` also asks it, once, to clear the data (reset_data), and `make restore` to
+fill an empty sheet from PostgreSQL (restore_data).
 
 The job needs a session to ask. The app passes its own when Sync now is pressed; a run from the
 terminal signs in with the PIN and the authenticator secret from the environment. The four writes
@@ -181,3 +182,24 @@ class SheetBackend:
             raise BackendError("The sheet's server sent an answer that could not be read.") from error
         logger.info(f"reset_data: tabs={len(emptied)} rows={sum(emptied.values())}")
         return emptied
+
+    def restore_data(self, confirm: str, cutoff: date | None, tabs: dict[str, dict[str, Any]], reports: list[tuple[str, str, datetime, dict[str, Any]]]) -> dict[str, Any]:
+        """Fill the sheet's empty tabs with the rows PostgreSQL holds (sync/restore.py). `tabs` is {tab:
+        {"columns": [name], "rows": [[cell]]}}; `reports` are (report_key, period, generated_at,
+        payload). The server refuses unless its own switch is on and every tab is empty under its
+        header, or already holds exactly these rows. Returns {"written": rows per tab, "skipped": tabs}."""
+        fields = {
+            "confirm": confirm,
+            "cutoff": "" if cutoff is None else cutoff.isoformat(),
+            "tabs": tabs,
+            "reports": [{"report_key": key, "period": period, "payload": payload} for key, period, _, payload in reports],
+            "reports_generated_at": stamp_text(max(generated for _, _, generated, _ in reports)) if reports else "",
+        }
+        data = self._write("restore_data", fields, "the restore")
+        try:
+            written = {str(name): int(count) for name, count in data["written"].items()}
+            skipped = [str(name) for name in data["skipped"]]
+        except (KeyError, TypeError, ValueError, AttributeError) as error:
+            raise BackendError("The sheet's server sent an answer that could not be read.") from error
+        logger.info(f"restore_data: tabs={len(written)} rows={sum(written.values())} skipped={len(skipped)}")
+        return {"written": written, "skipped": skipped}

@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.19';
+const APP_VERSION     = '0.20';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -64,6 +64,16 @@ const RATES_TRIGGER_PROPERTY = 'RATES_TRIGGER_INSTALLED';
 const RESET_ALLOWED_PROPERTY = 'LEDGER_RESET_ALLOWED';
 const RESET_ALLOWED_VALUE    = 'yes';
 const RESET_CONFIRM_TEXT     = 'CLEAR ALL LEDGER DATA';
+
+// Writing the sheet's tabs again from Postgres (restore_data in
+// restore-core.gs), for a sheet that was lost or damaged. Armed the same way
+// as the reset: the action answers only while this Script Property holds
+// exactly RESTORE_ALLOWED_VALUE, removes it after one success, and needs
+// RESTORE_CONFIRM_TEXT, typed out, as its `confirm` field. It only ever fills
+// tabs that are empty under their header row.
+const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';
+const RESTORE_ALLOWED_VALUE    = 'yes';
+const RESTORE_CONFIRM_TEXT     = 'RESTORE LEDGER SHEET';
 
 // A tab left by the old expense tracker under a name Ledger needs is renamed
 // with this prefix, never changed or deleted (see getOrCreateSheet).

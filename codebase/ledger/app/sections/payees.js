@@ -74,6 +74,12 @@ export function payeeAmount(row) {
   return `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}${all === '' ? '' : `<small class="pay-all">${esc(all)}</small>`}</div>`;
 }
 
+// What the three summaries cover, in the server's words, once the sheet holds
+// only the last months. Nothing before that, or from a server that says nothing.
+export function cardsNote(text) {
+  return typeof text !== 'string' || text === '' ? '' : `<p class="hint pay-cover">${esc(text)}</p>`;
+}
+
 function _card(entry) {
   const rows = entry.rows.map(row =>
     `<tr><td${row.unset ? ' class="mut"' : ''}>${esc(row.label)}</td><td class="n">${esc(row.amount_text)}</td><td class="n mut">${esc(row.share_text)}</td></tr>`).join('');
@@ -85,7 +91,7 @@ function _paint() {
   const d = state.payees.data;
   if (el('payList') === null) return;
   el('payRoot').querySelector('.ph .sub').textContent = d.summary;
-  el('payTop').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report) + `<div class="grid pay-cards">${d.cards.map(_card).join('')}</div>`;
+  el('payTop').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report) + cardsNote(d.cards_note) + `<div class="grid pay-cards">${d.cards.map(_card).join('')}</div>`;
   const unset = el('payUnset');
   unset.setAttribute('aria-pressed', String(d.filter.unset_only === true));
   unset.textContent = d.unset.label;

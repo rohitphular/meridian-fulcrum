@@ -91,6 +91,64 @@ function earlierMonths_(display, today) {
   };
 }
 
+// Net worth at each month end, newest first, as the net-worth report has it:
+// what was owned minus what was owed on the last day of the month (the day of
+// the sync, for the month it ran in), with the change from the month before.
+// Nothing here is worked out again from the accounts: the report is shown as
+// it was written, in the currency it was made in. Not shown until a sync has
+// written the report. `percent` is the bar's length, against the largest
+// figure in the list.
+function netWorthMonths_(display, today) {
+  const card = { show: false, title: 'Net worth by month', sub: '', label: '', old: false, old_text: '', note: '', rows: [] };
+  const byKey = readReports_().byKey;
+  const found = Object.prototype.hasOwnProperty.call(byKey, REPORT_NET_WORTH) ? byKey[REPORT_NET_WORTH] : {};
+  const months = Object.keys(found).filter(function(period) { return isMonth_(period) && reportAmount_(found[period].payload.net_worth) !== null; }).sort().reverse();
+  if (months.length === 0) return card;
+
+  const money = moneyFormatter_();
+  const newest = found[months[0]];
+  const age = reportAge_(newest.generated_at, today);
+  const currency = reportCurrency_(newest.payload, display);
+  const worth = function(month) { return reportAmount_(found[month].payload.net_worth); };
+  let largest = 0;
+  months.forEach(function(month) { largest = Math.max(largest, Math.abs(worth(month))); });
+  const rows = months.map(function(month, i) {
+    const payload = found[month].payload;
+    const code = reportCurrency_(payload, display).code;
+    const net = worth(month);
+    const previous = i + 1 < months.length ? months[i + 1] : '';
+    const change = previous === '' ? null : roundMoney_(net - worth(previous));
+    const before = previous === '' ? '' : monthOption_(previous).short_label.slice(0, 3);
+    // The month the sync ran in stops at that day.
+    const asOf = dayText_(payload.as_of);
+    const whole = asOf === '' || new Date(Date.parse(asOf + 'T00:00:00Z') + 86400000).toISOString().slice(0, 7) !== asOf.slice(0, 7);
+    const missing = Array.isArray(payload.missing_rates) ? payload.missing_rates.filter(function(code) { return typeof code === 'string' && code !== ''; }) : [];
+    return {
+      month:       month,
+      label:       monthOption_(month).short_label + (whole ? '' : ', to ' + shortDay_(asOf).split(' ').slice(0, 2).join(' ')),
+      amount:      amountText_(net),
+      text:        money(net, code, 0),
+      owned_text:  reportAmount_(payload.owned) === null ? '' : money(reportAmount_(payload.owned), code, 0),
+      owed_text:   reportAmount_(payload.owed) === null ? '' : money(reportAmount_(payload.owed), code, 0),
+      negative:    net < 0,
+      percent:     homePercent_(Math.abs(net), largest),
+      change:      change === null ? '' : amountText_(change),
+      change_text: [change === null ? 'First month recorded' : change === 0 ? 'Same as ' + before : (change > 0 ? '+' : '') + money(change, code, 0) + ' from ' + before,
+        missing.length === 0 ? '' : 'no rate for ' + missing.join(', ')].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+    };
+  });
+  return {
+    show:     true,
+    title:    'Net worth by month',
+    sub:      'What you owned minus what you owed at each month end, from the report generated ' + age.generated_text + '.',
+    label:    'Net worth at each month end, newest first',
+    old:      age.old,
+    old_text: age.old_text,
+    note:     currency.text,
+    rows:     rows,
+  };
+}
+
 // A month is decided by occurred_at as it was written, in its own timezone,
 // as on the Transactions screen. Each transaction is converted at the rate on
 // its own day and rounded to the penny before it is added, so the figures add
@@ -258,5 +316,7 @@ function buildHomeView_(month, display, today) {
     // The months before the cut-off, from the report; [] until there are any.
     earlier_months: earlier.rows,
     earlier:        earlier.card,
+    // Net worth at each month end, from the report; not shown until there is one.
+    worth_by_month: netWorthMonths_(display, today),
   };
 }

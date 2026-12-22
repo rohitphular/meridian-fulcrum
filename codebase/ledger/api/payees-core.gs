@@ -219,6 +219,9 @@ function mergePayee_(body) {
   const stale = checkFresh_(from, body.expected_updated_at);
   if (stale !== null) return stale;
 
+  // Read before anything moves: the merged payee's older history, which only
+  // Postgres holds, follows at the next sync.
+  const older = payeeOlderUses_(payeeAllTime_(), fromId, payeeReferences_(transactionsSheet_(), fromId));
   const moved = repointPayee_(transactionsSheet_(), fromId, intoId);
   forgetTransactions_();
   // Through existingSheet_, so a merge never makes the tab; it is there once
@@ -229,9 +232,10 @@ function mergePayee_(body) {
   from.merged_into_id = intoId;
   writeObject_(sheet, from);
   console.log('mergePayee_: from=' + fromId + ' into=' + intoId + ' moved=' + moved + ' recurring=' + movedRecurring);
-  return { ok: true, data: { from_id: fromId, into_id: intoId, moved: moved, moved_recurring: movedRecurring,
+  return { ok: true, data: { from_id: fromId, into_id: intoId, moved: moved, moved_recurring: movedRecurring, older: older,
     message: 'Merged ' + textOf_(from.name) + ' into ' + textOf_(into.name) + ': ' + countText_(moved, 'transaction', 'transactions') + ' moved'
-      + (movedRecurring === 0 ? '' : ', and ' + countText_(movedRecurring, 'recurring transaction', 'recurring transactions')) + '.' } };
+      + (movedRecurring === 0 ? '' : ', and ' + countText_(movedRecurring, 'recurring transaction', 'recurring transactions')) + '.'
+      + (older === 0 ? '' : ' ' + countText_(older, 'older transaction', 'older transactions') + ' no longer in the sheet ' + (older === 1 ? 'follows' : 'follow') + ' at the next sync.') } };
 }
 
 // How many transactions and recurring transactions name this payee.
@@ -249,9 +253,8 @@ function retirePayee_(body) {
   const stale = checkFresh_(row, body.expected_updated_at);
   if (stale !== null) return stale;
 
-  // A payee the report has seen used is retired, not removed: its transactions
-  // may all have left the sheet.
-  const removed = payeeUses_(String(row.id)) === 0 && !Object.prototype.hasOwnProperty.call(payeeAllTime_().byId, String(row.id));
+  // A payee with history that has left the sheet is retired, not removed.
+  const removed = payeeUses_(String(row.id)) === 0 && !payeeHasHistory_(payeeAllTime_(), String(row.id));
   if (removed) softDelete_(row);
   else { row.is_active = false; stampUpdate_(row); }
   writeObject_(sheet, row);
@@ -264,26 +267,77 @@ function retirePayee_(body) {
 // ── All-time figures ──────────────────────────────────────────────────────────
 
 // Each payee's figures over the whole history, from the payee-totals report:
-// { inUse, byId: { id: { used, spent, received, first_on, last_on } }, age,
-// currency }. In use only once older months have left the sheet and a sync has
-// written the report; until then the sheet's own totals are the all-time ones.
-// The report names its 200 most-spent payees; the rest are one `other` line
-// there and have no all-time figure here.
+//   { inUse, current, exact, byId, generated_at, payload }
+//   byId[id] — { used, spent, received, first_on, last_on } as the report had
+//              them when it was made, and `before`: { used, spent, received }
+//              over the transactions dated before the report's cut-off.
+// The report names every payee that was ever used, over as many rows as that
+// takes. A payee that has since been merged away counts as the payee it was
+// merged into, so the history follows the merge at once.
+//   inUse   — older months have left the sheet and the whole report was read;
+//             until then the sheet's own totals are the all-time ones.
+//   current — the report was made at the sheet's own cut-off, so `before` is
+//             exactly what the sheet no longer holds: all time is `before`
+//             plus what the sheet holds now.
+//   exact   — current, and in the display currency, so amounts can be added.
 function payeeAllTime_() {
-  const none = { inUse: false, byId: {}, generated_at: '', payload: null };
-  const report = currentCutoff_() === '' ? null : reportOf_(REPORT_PAYEES, REPORT_PERIOD_ALL);
+  const none = { inUse: false, current: false, exact: false, byId: {}, generated_at: '', payload: null };
+  const cutoff = currentCutoff_();
+  const report = cutoff === '' ? null : reportPages_(REPORT_PAYEES);
   if (report === null) return none;
   const columns = Array.isArray(report.payload.columns) ? report.payload.columns : [];
   const at = function(name) { return columns.indexOf(name); };
+  const amount = function(values, name) { const found = at(name) === -1 ? null : reportAmount_(values[at(name)]); return found === null ? 0 : found; };
+  // Each payee id as the id it ends up as after merges.
+  const mergedInto = {};
+  sheetToObjects(payeesSheet_()).forEach(function(row) { if (textOf_(row.merged_into_id) !== '') mergedInto[String(row.id)] = textOf_(row.merged_into_id); });
+  const kept = function(id) {
+    const seen = {};
+    let current = id;
+    while (Object.prototype.hasOwnProperty.call(mergedInto, current) && seen[current] !== true) { seen[current] = true; current = mergedInto[current]; }
+    return current;
+  };
   const byId = {};
-  (Array.isArray(report.payload.rows) ? report.payload.rows : []).forEach(function(values) {
+  report.rows.forEach(function(values) {
     if (!Array.isArray(values)) return;
     const id = textOf_(values[at('id')]), used = Number(values[at('used')]);
     const spent = reportAmount_(values[at('spent')]), received = reportAmount_(values[at('received')]);
     if (id === '' || !(used > 0) || spent === null || received === null) return;
-    byId[id] = { used: used, spent: spent, received: received, first_on: dayText_(values[at('first_on')]), last_on: dayText_(values[at('last_on')]) };
+    const usedBefore = at('used_before') === -1 ? 0 : Number(values[at('used_before')]);
+    const entry = { used: used, spent: spent, received: received, first_on: dayText_(values[at('first_on')]), last_on: dayText_(values[at('last_on')]),
+      before: { used: usedBefore > 0 ? usedBefore : 0, spent: amount(values, 'spent_before'), received: amount(values, 'received_before') } };
+    const target = kept(id);
+    if (!Object.prototype.hasOwnProperty.call(byId, target)) { byId[target] = entry; return; }
+    const sum = byId[target];
+    sum.used += entry.used; sum.spent = roundMoney_(sum.spent + entry.spent); sum.received = roundMoney_(sum.received + entry.received);
+    if (entry.first_on !== '' && (sum.first_on === '' || entry.first_on < sum.first_on)) sum.first_on = entry.first_on;
+    if (entry.last_on > sum.last_on) sum.last_on = entry.last_on;
+    sum.before.used += entry.before.used;
+    sum.before.spent = roundMoney_(sum.before.spent + entry.before.spent);
+    sum.before.received = roundMoney_(sum.before.received + entry.before.received);
   });
-  return { inUse: true, byId: byId, generated_at: report.generated_at, payload: report.payload };
+  const current = at('used_before') !== -1 && textOf_(report.payload.cutoff) === cutoff;
+  const exact = current && !reportCurrency_(report.payload, settingValue_('display_currency')).mismatch;
+  return { inUse: true, current: current, exact: exact, byId: byId, generated_at: report.generated_at, payload: report.payload };
+}
+
+// How many of a payee's transactions are no longer in the sheet. `inSheet` is
+// how many the sheet holds now. Exactly the report's count before the cut-off
+// when the report is current; else what the report counted beyond the sheet.
+function payeeOlderUses_(allTime, id, inSheet) {
+  const entry = Object.prototype.hasOwnProperty.call(allTime.byId, id) ? allTime.byId[id] : null;
+  if (entry === null) return 0;
+  return allTime.current ? entry.before.used : Math.max(0, entry.used - inSheet);
+}
+
+// Whether a payee has history the sheet no longer holds, as far as can be
+// known. Before any cut-off the sheet holds everything. With a cut-off and no
+// report made at it, nothing can be shown either way, so the answer is yes:
+// a payee is then retired, never removed.
+function payeeHasHistory_(allTime, id) {
+  if (currentCutoff_() === '') return false;
+  if (!allTime.current) return true;
+  return payeeOlderUses_(allTime, id, 0) > 0;
 }
 
 // ── view_payees ───────────────────────────────────────────────────────────────
@@ -314,8 +368,10 @@ function payeeCard_(key, title, groups, total, money, display, limit) {
 // The Payees screen: three summaries of spending (by type, by place, online
 // and in person) over every payee, and the list, most spent first. `q` narrows
 // the list by name (normalised, so punctuation and capitals do not matter);
-// `unset_only` keeps payees with no type. Totals cover every transaction in
-// the sheet, each converted at the rate on its own date.
+// `unset_only` keeps payees with no type. A payee's own total covers every
+// transaction in the sheet, each converted at the rate on its own date; the
+// summaries, and the line under a total, cover all time once a report says
+// what has left the sheet.
 // Not cached: the totals depend on the rates and the display currency.
 function viewPayees_(params) {
   const display = settingValue_('display_currency');
@@ -362,13 +418,14 @@ function viewPayees_(params) {
   liveRows_(readTransactions_()).forEach(function(row) {
     const id = textOf_(row.payee_id);
     if (id === '') return;
-    if (!Object.prototype.hasOwnProperty.call(stats, id)) stats[id] = { used: 0, spent: 0, received: 0, lastDay: '' };
+    if (!Object.prototype.hasOwnProperty.call(stats, id)) stats[id] = { used: 0, spent: 0, received: 0, lastDay: '', firstDay: '' };
     const entry = stats[id];
     const key = textOf_(row.subcategory_key);
     const kind = Object.prototype.hasOwnProperty.call(categories, key) ? textOf_(categories[key].kind_key) : '';
     const day = wallTimeText_(row.occurred_at).slice(0, 10);
     entry.used++;
     if (day > entry.lastDay) entry.lastDay = day;
+    if (day !== '' && (entry.firstDay === '' || day < entry.firstDay)) entry.firstDay = day;
     if (kind === SPENDING_KIND) {
       const amount = inDisplay(Number(row.from_amount) || 0, accountOf[String(row.from_account_id)], day);
       if (amount !== null) entry.spent += amount;
@@ -392,15 +449,36 @@ function viewPayees_(params) {
   const cutoff = currentCutoff_();
   const statOf = function(row) {
     const id = String(row.id);
-    return Object.prototype.hasOwnProperty.call(stats, id) ? stats[id] : { used: 0, spent: 0, received: 0, lastDay: '' };
+    return Object.prototype.hasOwnProperty.call(stats, id) ? stats[id] : { used: 0, spent: 0, received: 0, lastDay: '', firstDay: '' };
+  };
+  // A payee over the whole history, or null when there is nothing beyond the
+  // sheet to say. With a report made at the sheet's own cut-off and in the
+  // display currency: what the report has before the cut-off plus what the
+  // sheet holds now, so a transaction added today counts at once. Otherwise
+  // the report's own line, as of the day it was made.
+  const allOf = function(row, stat) {
+    const id = String(row.id);
+    const entry = Object.prototype.hasOwnProperty.call(allTime.byId, id) ? allTime.byId[id] : null;
+    if (!allTime.exact) return entry;
+    const before = entry === null ? { used: 0, spent: 0, received: 0 } : entry.before;
+    if (before.used + stat.used === 0) return null;
+    // The first day is the report's when anything is before the cut-off. The
+    // last day is the sheet's; with nothing in the sheet, the report's when
+    // that is before the cut-off.
+    const first = before.used > 0 ? entry.first_on : stat.firstDay;
+    const last = stat.used > 0 ? stat.lastDay : entry !== null && entry.last_on < cutoff ? entry.last_on : '';
+    return { used: before.used + stat.used, spent: roundMoney_(before.spent + stat.spent), received: roundMoney_(before.received + stat.received), first_on: first, last_on: last };
   };
 
-  // The summaries are of every payee, whatever the list is narrowed to.
+  // The summaries are of every payee, whatever the list is narrowed to. They
+  // cover all time once the sheet is a window and a report has been read.
   const byType = {}, byPlace = {}, byChannel = {};
   let total = 0;
   const addTo = function(groups, label, amount) { groups[label] = (groups[label] || 0) + amount; };
+  const cardCode = allTime.inUse ? reportCurrency.code : display;
   payees.forEach(function(row) {
-    const spent = statOf(row).spent;
+    const all = allTime.inUse ? allOf(row, statOf(row)) : null;
+    const spent = allTime.inUse ? (all === null ? 0 : all.spent) : statOf(row).spent;
     total += spent;
     addTo(byType, textOf_(row.payee_type_key) === '' ? PAYEE_NOT_SET : labelOf_(types, textOf_(row.payee_type_key)), spent);
     addTo(byPlace, textOf_(row.area) === '' ? PAYEE_NOT_SET : textOf_(row.area), spent);
@@ -431,8 +509,10 @@ function viewPayees_(params) {
     const account = textOf_(row.linked_account_id) === '' ? undefined : accountOf[textOf_(row.linked_account_id)];
     const uses = countText_(stat.used, 'transaction', 'transactions');
     const expected = recurringUses[String(row.id)] || 0;
-    const all = Object.prototype.hasOwnProperty.call(allTime.byId, String(row.id)) ? allTime.byId[String(row.id)] : null;
-    const unused = stat.used === 0 && expected === 0 && all === null;
+    const all = allOf(row, stat);
+    const older = payeeOlderUses_(allTime, String(row.id), stat.used);
+    const unused = stat.used === 0 && expected === 0 && all === null && !payeeHasHistory_(allTime, String(row.id));
+    const everUsed = countText_(stat.used + older, 'transaction', 'transactions');
     // Said only when the whole history differs from what the sheet holds.
     const more = all !== null && (reportCurrency.mismatch || all.used !== stat.used || all.spent !== spent || all.received !== received);
     const actions = [{ key: 'edit', label: 'Edit', icon: 'pencil' }];
@@ -477,7 +557,11 @@ function viewPayees_(params) {
       },
       form:        { name: name, payee_type_key: typeKey, channel: channel, area: area, beneficiary_key: person, linked_account_id: account === undefined ? '' : String(account.id) },
       actions:     actions,
-      merge:       { label: 'Merge ' + uses, note: uses + ' will move to the payee you choose, and ' + name + ' is removed. This cannot be undone.' },
+      // Every transaction that names the payee, the ones Postgres alone holds included.
+      merge:       { label: 'Merge ' + everUsed, note: older === 0
+        ? uses + ' will move to the payee you choose, and ' + name + ' is removed. This cannot be undone.'
+        : everUsed + ' will move to the payee you choose: ' + stat.used + ' in the sheet now, and ' + older + ' no longer in the sheet at the next sync. '
+          + name + ' is removed. This cannot be undone.' },
       retire:      unused
         ? { ask: 'Remove ' + name + '? It was never used.', yes: 'Yes, remove' }
         : { ask: 'Retire ' + name + '? It stops being suggested when you add a transaction; its history stays.', yes: 'Yes, retire' },
@@ -505,10 +589,15 @@ function viewPayees_(params) {
           : readReports_().count === 0 ? 'All-time figures appear after the first sync.' : '',
       },
       note:        missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some dates, so those amounts are left out of the totals.',
+      // What the three summaries cover, once the sheet is a window.
+      cards_note:  payees.length === 0 || cutoff === '' ? ''
+        : !allTime.inUse ? 'The three summaries cover the months in the sheet.'
+        : allTime.exact ? 'The three summaries cover all time.'
+        : 'The three summaries cover all time up to the report generated ' + reportAge.generated_day_text + '.',
       cards: [
-        payeeCard_('type', 'Spending by payee type', byType, total, money, display),
-        payeeCard_('place', 'Spending by place', byPlace, total, money, display, PAYEE_PLACES_SHOWN),
-        payeeCard_('channel', 'Online and in person', byChannel, total, money, display),
+        payeeCard_('type', 'Spending by payee type', byType, total, money, cardCode),
+        payeeCard_('place', 'Spending by place', byPlace, total, money, cardCode, PAYEE_PLACES_SHOWN),
+        payeeCard_('channel', 'Online and in person', byChannel, total, money, cardCode),
       ],
       filtered:     filtered,
       filter:       { q: search, unset_only: unsetOnly },

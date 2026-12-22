@@ -53,7 +53,21 @@ export function budgetPage(b, options) {
     + (d.note === '' ? '' : message('warn', d.note))
     + (b.error === '' ? '' : message('err', b.error))
     + _form(d.form, options.data.budget_form.groups, b)
+    + plannedCard(d.planned)
     + `<div class="two"><div class="card">${_list(d)}</div>${_people(d.beneficiaries)}</div>`;
+}
+
+// Planned surplus, as the server worked it out: the figure in the ink of money
+// (red only when the plan does not cover itself), then how it was reached.
+// With no expected income the server sends the sentence and no figure; with
+// nothing planned, or from a server that does not send it, nothing is drawn.
+export function plannedCard(planned) {
+  if (planned === null || typeof planned !== 'object' || planned.show !== true) return '';
+  return `<div class="stat bud-plan"><span class="eyebrow">${esc(planned.title)}</span>`
+    + (planned.has_figure ? `<b class="${esc(planned.tone)}">${esc(planned.text)}</b>` : '')
+    + `<small>${esc(planned.line)}</small>`
+    + (planned.note === '' ? '' : `<small>${esc(planned.note)}</small>`)
+    + '</div>';
 }
 
 // Choose a subcategory, type an amount, Set target. What was chosen and typed
@@ -85,7 +99,8 @@ function _line(line, d, sub) {
   return `<div class="bud${sub ? ' sub' : ''}">${top}${progress}</div>`;
 }
 
-// Who the month's spending was for, largest first, then the two totals.
+// Who the month's spending was for, largest first, then the two totals; under
+// them the same people over all time, once a report has been written.
 function _people(people) {
   const rows = people.rows.map(person => `<div class="row">${chip(person.icon)}`
     + `<div class="body"><div class="t">${esc(person.name)}</div><div class="m">${esc(person.relationship_text)}</div></div>`
@@ -93,6 +108,21 @@ function _people(people) {
   return `<div class="card bud-people"><h3>${esc(people.title)}</h3>`
     + (people.rows.length === 0 ? `<p class="mut bud-none">${esc(people.empty_text)}</p>`
       : `<div class="list">${rows}</div><p class="hint bud-note">${esc(people.note)} ${esc(people.split_text)}</p>`)
+    + peopleAllTime(people.all_time)
+    + '</div>';
+}
+
+// What was spent for each person over the whole history, from the report the
+// last sync wrote. Not drawn until the server says there is one.
+export function peopleAllTime(all) {
+  if (all === null || typeof all !== 'object' || all.show !== true || !Array.isArray(all.rows)) return '';
+  const rows = all.rows.map(person => `<div class="row">${chip(person.icon)}`
+    + `<div class="body"><div class="t">${esc(person.name)}</div><div class="m">${esc(person.line)}</div></div>`
+    + `<div class="amt">${esc(person.text)}<small>${esc(person.percent_text)}</small></div></div>`).join('');
+  return `<div class="bud-all"><h3>${esc(all.title)}</h3><p class="sub">${esc(all.sub)}</p>`
+    + (all.old ? message('warn', all.old_text) : '')
+    + (all.note === '' ? '' : message('warn', all.note))
+    + (all.rows.length === 0 ? `<p class="mut bud-none">${esc(all.empty_text)}</p>` : `<div class="list">${rows}</div>`)
     + '</div>';
 }
 

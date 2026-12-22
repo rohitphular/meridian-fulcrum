@@ -94,6 +94,68 @@ function recurringUses_(id) {
   return liveRows_(readTransactions_()).filter(function(row) { return textOf_(row.recurring_id) === wanted; }).length;
 }
 
+// The recurring transactions that were ever confirmed, over the whole history,
+// from the recurring-use report: { current, ids: { id: true } }. `current` is
+// false until a sync has written the report at the sheet's own cut-off: an
+// older report (or none) cannot say what the last prune moved out.
+function recurringHistory_() {
+  const cutoff = currentCutoff_();
+  const report = cutoff === '' ? null : reportOf_(REPORT_RECURRING, REPORT_PERIOD_ALL);
+  if (report === null || textOf_(report.payload.cutoff) !== cutoff) return { current: false, ids: {} };
+  const ids = {};
+  (Array.isArray(report.payload.rows) ? report.payload.rows : []).forEach(function(values) {
+    if (Array.isArray(values) && textOf_(values[0]) !== '' && Number(values[1]) > 0) ids[textOf_(values[0]).toLowerCase()] = true;
+  });
+  return { current: true, ids: ids };
+}
+
+// Whether the amount of a recurring transaction is fixed: it has been
+// confirmed at least once, so past months must keep the amount that was true
+// then. A transaction that confirmed it may have left the sheet with the
+// months before the cut-off; the recurring-use report remembers it. When no
+// report was made at this cut-off, one that started before the cut-off stays
+// locked: it cannot be shown that it was never confirmed.
+function recurringLocked_(row) {
+  if (recurringUses_(row.id) > 0) return true;
+  const cutoff = currentCutoff_();
+  if (cutoff === '') return false;
+  const history = recurringHistory_();
+  if (!history.current) return dayText_(row.start_on) === '' || dayText_(row.start_on) < cutoff;
+  return Object.prototype.hasOwnProperty.call(history.ids, textOf_(row.id).toLowerCase());
+}
+
+// What `month` expects from the recurring transactions, as the Recurring
+// screen counts it: income, commitments (spending and debt repayments), and
+// the spending subcategories that have a commitment (`committed`). Each
+// occurrence counts at its expected amount; one that was switched off counts
+// only where it was confirmed. `inPlan(amount, currency)` gives the amount in
+// the currency of the plan, to the penny.
+function monthPlan_(month, inPlan) {
+  const categories = categoryIndex_();
+  const accountOf = {};
+  readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
+  const display = settingValue_('display_currency');
+  let income = 0, commitments = 0, count = 0;
+  const committed = {};
+  readRecurring_().forEach(function(row) {
+    const key = textOf_(row.subcategory_key);
+    const kind = Object.prototype.hasOwnProperty.call(categories, key) ? textOf_(categories[key].kind_key) : '';
+    const from = Object.prototype.hasOwnProperty.call(accountOf, String(row.from_account_id)) ? accountOf[String(row.from_account_id)] : null;
+    const to = Object.prototype.hasOwnProperty.call(accountOf, String(row.to_account_id)) ? accountOf[String(row.to_account_id)] : null;
+    const holder = textOf_(row.from_account_id) !== '' && from !== null ? from : to;
+    const currency = holder === null ? display : textOf_(holder.currency_code);
+    const amount = roundMoney_(Number(row.amount) || 0);
+    occurrencesIn_(row, month).forEach(function(date) {
+      if (!isActive_(row) && matchOccurrence_(row, date) === null) return;
+      count++;
+      if (kind === INCOME_KIND) income += inPlan(amount, currency);
+      if (kind === SPENDING_KIND || key === RECURRING_DEBT_REPAYMENT) commitments += inPlan(amount, currency);
+      if (kind === SPENDING_KIND) committed[key] = true;
+    });
+  });
+  return { income: roundMoney_(income), commitments: roundMoney_(commitments), committed: committed, count: count };
+}
+
 // ── Words ─────────────────────────────────────────────────────────────────────
 
 // 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st.
@@ -144,7 +206,7 @@ function updateRecurring_(body) {
   if (stale !== null) return stale;
   const checked = validateRecurring_(body, recurringContext_(textOf_(row.payee_id)));
   if (checked.ok !== true) return checked;
-  if (checked.recurring.amount !== roundMoney_(Number(row.amount) || 0) && recurringUses_(row.id) > 0) return { ok: false, error: 'recurring_amount_locked' };
+  if (checked.recurring.amount !== roundMoney_(Number(row.amount) || 0) && recurringLocked_(row)) return { ok: false, error: 'recurring_amount_locked' };
 
   const payee = savePayeeFor_({ payee: checked.payee, transaction: checked.recurring });
   Object.assign(row, checked.recurring);
@@ -300,7 +362,7 @@ function viewRecurring_(params) {
     return (ended(a) ? 1 : 0) - (ended(b) ? 1 : 0) || a.name.toLowerCase().localeCompare(b.name.toLowerCase());
   }).map(function(item) {
     const row = item.row;
-    const used = recurringUses_(item.id);
+    const locked = recurringLocked_(row);
     const notes = [];
     if (item.category === null || !isActive_(item.category)) notes.push('Its category is no longer in use. Choose another before saving.');
     else if (!item.usable) notes.push('One of its accounts is closed. Choose another before saving.');
@@ -324,8 +386,8 @@ function viewRecurring_(params) {
       },
       note:          notes.join(' '),
       // Confirmed at least once: past months keep this amount.
-      amount_locked: used > 0,
-      locked_reason: used > 0 ? 'It has been confirmed, so the amount stays. For a new amount, stop this one and add another.' : '',
+      amount_locked: locked,
+      locked_reason: locked ? 'It has been confirmed, so the amount stays. For a new amount, stop this one and add another.' : '',
       can_stop:      item.endOn === '' || item.endOn > today,
       stop:          { label: 'Stop from today', ask: 'Stop ' + item.name + ' from today? Past months still show it.', yes: 'Yes, stop' },
     };

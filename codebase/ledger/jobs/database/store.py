@@ -256,3 +256,58 @@ def reports(cursor: Any) -> list[tuple[str, str, datetime, dict[str, Any]]]:
     """Every report row: report_key, period, generated_at, payload."""
     cursor.execute("SELECT report_key, period, generated_at, payload FROM reports ORDER BY report_key, period")
     return list(cursor.fetchall())
+
+
+def recurring_uses(cursor: Any) -> list[tuple[str, int]]:
+    """Each recurring transaction that a transaction that is not deleted names, with how many do."""
+    cursor.execute(sql.SQL("SELECT recurring_id::text, count(*) FROM {} WHERE deleted_at IS NULL AND recurring_id IS NOT NULL GROUP BY 1 ORDER BY 1").format(sql.Identifier(TRANSACTIONS)))
+    return [(recurring, int(used)) for recurring, used in cursor.fetchall()]
+
+
+def _restore_order(table: str) -> sql.Composable:
+    """The order rows go back into a tab: as they were made. Rows made in the same instant (a seeded
+    list, or the checkpoints of one sync, go down in one write) follow their sort_order when the table
+    has one, then their first column: PostgreSQL has no record of where a row sat in the sheet.
+    Checkpoints are written account by account in the order the accounts were made."""
+    if table == CHECKPOINTS:
+        return sql.SQL("t.created_at, (SELECT a.created_at FROM {} a WHERE a.id = t.account_id), t.account_id, t.id").format(sql.Identifier(ACCOUNTS))
+    own = list(TABLES[table])
+    keys = ["created_at", *(["sort_order"] if "sort_order" in own else []), own[0], "id"]
+    return sql.SQL(", ").join(sql.SQL("t.{}").format(sql.Identifier(key)) for key in keys)
+
+
+def window_rows(cursor: Any, table: str, cutoff: date | None) -> list[Row]:
+    """The rows of a table that the sheet holds between syncs, every column, deleted rows included, in
+    the order they go back (sync/restore.py). This is the other side of Prune:
+
+        transactions               dated on or after the cut-off (or with no date)
+        transaction_beneficiaries  the rows of those transactions
+        exchange_rates             from each currency's latest usable rate on or before the cut-off on
+        account_checkpoints        the newest row per account at the cut-off; none without a cut-off
+        every other table          every row
+
+    With no cut-off nothing has ever left the sheet and every row counts."""
+    names = list(columns(table))
+    kinds = columns(table)
+    selected = sql.SQL(", ").join(sql.SQL("t.{}::text").format(sql.Identifier(name)) if kinds[name] == "uuid" else sql.SQL("t.{}").format(sql.Identifier(name)) for name in names)
+    where, parameters = sql.SQL("TRUE"), {"cutoff": cutoff}
+    if table == CHECKPOINTS:
+        where = sql.SQL(
+            "t.deleted_at IS NULL AND t.checkpoint_on = %(cutoff)s AND NOT EXISTS (SELECT 1 FROM {table} n WHERE n.deleted_at IS NULL AND n.account_id = t.account_id"
+            " AND n.checkpoint_on = t.checkpoint_on AND (n.created_at, n.id) > (t.created_at, t.id))"
+        ).format(table=sql.Identifier(CHECKPOINTS))
+    elif cutoff is not None and table == TRANSACTIONS:
+        where = sql.SQL("t.occurred_at IS NULL OR t.occurred_at >= %(cutoff)s")
+    elif cutoff is not None and table == SPLITS:
+        where = sql.SQL("EXISTS (SELECT 1 FROM {} x WHERE x.id = t.transaction_id AND (x.occurred_at IS NULL OR x.occurred_at >= %(cutoff)s))").format(sql.Identifier(TRANSACTIONS))
+    elif cutoff is not None and table == RATES:
+        where = sql.SQL(
+            "t.rate_on IS NULL OR t.rate_on >= COALESCE((SELECT max(k.rate_on) FROM {} k WHERE k.deleted_at IS NULL AND k.currency_code = t.currency_code"
+            " AND k.rate_on <= %(cutoff)s AND k.rate > 0), '-infinity'::date)"
+        ).format(sql.Identifier(RATES))
+    elif table == SPLITS:
+        where = sql.SQL("EXISTS (SELECT 1 FROM {} x WHERE x.id = t.transaction_id)").format(sql.Identifier(TRANSACTIONS))
+    cursor.execute(
+        sql.SQL("SELECT {selected} FROM {table} t WHERE {where} ORDER BY {order}").format(selected=selected, table=sql.Identifier(table), where=where, order=_restore_order(table)), parameters
+    )
+    return [dict(zip(names, found, strict=True)) for found in cursor.fetchall()]

@@ -41,6 +41,7 @@ All commands are run from the repository root.
 | `make ledger-start` / `make ledger-stop` | Serve the page at http://localhost:8001/codebase/ledger/app/ |
 | `make ledger-serve` | Start the local job's API on `http://127.0.0.1:8003` (second terminal). The page opened on this computer then shows **Sync now** in Settings and can read any month from Postgres |
 | `make ledger-sync` | Run one sync from the terminal, without the page |
+| `make ledger-restore` | Fill an empty sheet from Postgres. Refused unless armed in two places; see *Recovery* |
 
 The page opened locally talks to the same real backend and sheet as the phone.
 
@@ -83,6 +84,7 @@ written in this repository; these are the names.
 | `TOTP_ENABLED` | `true` makes the authenticator code required |
 | `LEDGER_JOB_SECRET` | Proves a request comes from the local job; the same text as in the environment file |
 | `LEDGER_RESET_ALLOWED` | Set to `yes` only to arm one reset (see *Going live*); the reset removes it |
+| `LEDGER_RESTORE_ALLOWED` | Set to `yes` only to arm one restore of the sheet from Postgres (see *Recovery*); the restore removes it |
 | `DATA_VERSION`, `RATES_TRIGGER_INSTALLED` | Written by the backend itself. Do not set them by hand |
 
 **Environment variables** of the job (`infrastructure/.env.prod`, read by `jobs/cicd/start-up.sh`):
@@ -93,9 +95,10 @@ written in this repository; these are the names.
 | `LEDGER_SERVICE_ACCOUNT_FILE` | Path to the Google service-account key that may read the sheet (Viewer) |
 | `LEDGER_JOB_SECRET` | The same text as the Script Property |
 | `MERIDIAN_LOG_ROOT` | Logs go to `<root>/ledger-jobs/` |
-| `MERIDIAN_FULCRUM_PIN`, `MERIDIAN_FULCRUM_SECRET` | Only for `make ledger-sync` and `make reset`, which sign in from the terminal |
+| `MERIDIAN_FULCRUM_PIN`, `MERIDIAN_FULCRUM_SECRET` | Only for `make ledger-sync`, `make reset` and `make ledger-restore`, which sign in from the terminal |
 | `LEDGER_SPREADSHEET_ID`, `LEDGER_SCRIPT_URL` | Not in the file: `start-up.sh` sets them from `cicd/envs.json` |
 | `LEDGER_RESET` | Never in the file. Given on the command line, for one `make reset` only |
+| `LEDGER_RESTORE` | Never in the file. Given on the command line, for one `make ledger-restore` only |
 
 The ids in `cicd/envs.json` and `SCRIPT_URL` in `app/config.js` are not secrets.
 
@@ -124,42 +127,84 @@ one, are in the runbook under *If it goes wrong*.
 
 ### Restoring the sheet from Postgres
 
-What exists, honestly:
+Two ways, in this order.
 
-- **Google's version history is the restore that works today.** File → Version
-  history → restore a version. Name a version before the first real sync and before
-  any reset. What to do with Postgres afterwards depends on whether that version is
-  from before the first prune; the runbook says which (*If it goes wrong*, the entry
-  that starts *To put the sheet back exactly*).
-- **There is no command that writes Postgres back into the sheet.** The job's service
-  account is a Viewer on purpose. If the sheet is lost and no version can be restored,
-  the copy is made by hand, as below. It has not been rehearsed on the real sheet.
+**1. Google's version history, whenever a version can be restored.** File → Version
+history → restore a version. It brings back everything, the sign-in log included, and
+needs no command. Name a version before the first real sync and before any reset.
+What to do with Postgres afterwards depends on whether that version is from before
+the first prune; the runbook says which (*If it goes wrong*, the entry that starts
+*To put the sheet back exactly*).
 
-By hand:
+**2. `make ledger-restore`, when the sheet is lost or damaged and no version will
+do.** It writes the sheet's tabs again from Postgres, through the backend:
 
-1. Postgres has one table per tab, with the same name and the same columns
-   (`jobs/database/tables.py` lists them). It holds every row the sheet ever had,
-   including soft-deleted rows and rows that have since been pruned.
-2. Make a new sheet and deploy to it (runbook, *First-time setup*). The backend makes
-   each tab, with its header row, the first time it is used: open every screen once.
-3. Copy these tables whole, pasting the rows under the header, columns in the header's
-   order: `account_types`, `account_scopes`, `categories`, `currencies`,
-   `beneficiaries`, `settings`, `accounts`, `account_terms`, `account_valuations`,
-   `payees`, `recurring_transactions`, `budgets`.
-4. Copy only the window for the three tabs that are pruned. The cut-off is the first
-   day of the month three months before this month (22 December 2026 gives
-   1 September 2026): `transactions` with `occurred_at` on or after it,
-   `transaction_beneficiaries` belonging to those transactions, and `exchange_rates`
-   with `rate_on` on or after it plus, for each currency, its latest row before it.
-5. Checkpoints: `account_checkpoints` in Postgres keeps old sets too. Copy only the
-   rows whose cut-off is the latest one. If none are copied the sheet has no cut-off,
-   balances then count only what is in the sheet, and Verify will stop the next sync
-   on the balances; so copy them.
-6. Do not copy `reports`: the next sync writes that tab again. `audit_access` is not in
-   Postgres and starts empty.
-7. Dates and times must stay text in the form the header's other rows use (paste as
-   plain text, or format the columns as plain text first). Then run a sync: Verify
-   compares every row and every balance with Postgres and names anything that differs.
+    LEDGER_RESTORE=yes make ledger-restore CONFIRM='RESTORE LEDGER SHEET'
+
+What it writes is what the sheet holds between syncs, not the whole history:
+
+- `transactions` from the current cut-off on, the `transaction_beneficiaries` rows of
+  those transactions, and `exchange_rates` from the cut-off on plus each currency's
+  latest rate before it;
+- `account_checkpoints` at the cut-off, so every balance is right;
+- every other tab whole: the five lists, `settings`, `accounts`, `account_terms`,
+  `account_valuations`, `payees`, `recurring_transactions`, `budgets`;
+- `reports`, as the last sync made them.
+
+Every row comes back with the `id`, `created_at`, `updated_at` and `deleted_at` it
+had, soft-deleted rows included, so the sync that follows finds nothing to copy and
+Verify passes. Older months stay in Postgres only, as they were.
+
+What does not come back: anything entered in the sheet after the last sync (it was
+never in Postgres), and `audit_access`, the sign-in log, which starts again.
+
+It cannot write over anything. It is refused unless all of these hold:
+
+- `LEDGER_RESTORE=yes` and the exact words in `CONFIRM` are on the command line;
+- the Script Property `LEDGER_RESTORE_ALLOWED` is `yes` (the backend deletes it after
+  one restore that succeeds);
+- every tab it would write is empty under its header row, or does not exist yet.
+  One tab that holds rows refuses the whole run and is named in the message.
+
+It only reads Postgres: nothing there is changed, and no migration is applied. The
+app has no button for it.
+
+Steps:
+
+1. Decide where it goes. **The same sheet**, damaged: in every tab except
+   `audit_access`, delete all the rows under row 1 (or delete the tabs). **A new
+   sheet**: make it and deploy to it as in the runbook (*First-time setup*): the
+   Script Properties above, the ids in `cicd/envs.json`, the service account as a
+   Viewer. Do not press **Set up the lists**: the lists come back from Postgres with
+   the ids the transactions point at. If they were set up already, delete those rows.
+2. In the Apps Script editor, Project Settings, add the Script Property
+   `LEDGER_RESTORE_ALLOWED` with the value `yes`.
+3. Run the command above from the repository root. It prints the rows written per
+   tab, then compares every account's balance in the sheet with Postgres.
+4. Run `make ledger-sync`. Pull should say *Nothing new to copy* and Verify should
+   pass. Then open the app and look at Home, Accounts and Transactions.
+
+If it goes wrong:
+
+- *These hold rows: …*: nothing was written. Empty the tabs it names and run the
+  same command again.
+- It stopped part-way (the connection dropped, or Apps Script ran out of time): each
+  tab is written in one write, so a tab is either complete or still empty. Run the
+  same command again: it leaves the complete tabs as they are and writes the rest.
+  The Script Property stays until a run has succeeded.
+- *Restoring the sheet is switched off*: the Script Property is missing or was
+  already used. Set it again.
+- The rows were written but a balance differs: do not use the sheet. Run
+  `make ledger-sync` to see which account, and compare that account's rows.
+- You gave up before a run succeeded: delete `LEDGER_RESTORE_ALLOWED` yourself.
+
+Two things are not the same as before, and neither matters to the app or to a sync:
+rows that were written in the same instant (a seeded list, one day's rates) may sit in
+a different order within their tab, and the rows of `reports` get new ids.
+
+The command is covered by the automated tests (a sync, a prune, the sheet emptied,
+the restore, then a sync that finds nothing to copy) on a stand-in sheet and a
+throwaway Postgres. It has not been run against the real sheet.
 
 ### Unlocking sign-in
 

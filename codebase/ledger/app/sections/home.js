@@ -28,7 +28,23 @@ export function homePage(h) {
     + `<div class="grid home-tiles">${d.tiles.map(_tile).join('')}</div>`
     + (d.borrowed.warning ? `<div class="msg warn" role="status">${icon('info')}<div><b>${esc(d.borrowed.title)}</b> ${esc(d.borrowed.detail)}</div></div>` : '')
     + _where(d.where)
+    + worthCard(d.worth_by_month)
     + earlierCard(d, runMode());
+}
+
+// Net worth at each month end, newest first, as the report has it: the month,
+// a bar whose length the server worked out, the figure, and the change from
+// the month before in words. Nothing is drawn until a sync has written the
+// report, or from a server that does not send it.
+export function worthCard(worth) {
+  if (worth === null || typeof worth !== 'object' || worth.show !== true || !Array.isArray(worth.rows) || worth.rows.length === 0) return '';
+  const rows = worth.rows.map(row => `<div class="row" role="listitem"><div class="body"><div class="t">${esc(row.label)}</div>`
+    + `<div class="bar"><i${row.negative ? ' class="over"' : ''} style="width:${esc(row.percent)}%"></i></div></div>`
+    + `<div class="amt${row.negative ? ' neg' : ''}">${esc(row.text)}<small>${esc(row.change_text)}</small></div></div>`).join('');
+  return `<div class="card home-worth"><h3>${esc(worth.title)}</h3><p class="sub">${esc(worth.sub)}</p>`
+    + (worth.old ? message('warn', worth.old_text) : '')
+    + (worth.note === '' ? '' : message('warn', worth.note))
+    + `<div class="list" role="list" aria-label="${esc(worth.label)}">${rows}</div></div>`;
 }
 
 // The months that have left the sheet, as the report has them. Drawn only on

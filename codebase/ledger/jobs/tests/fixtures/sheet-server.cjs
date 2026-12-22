@@ -10,6 +10,8 @@
 //   POST /control         { op: 'clock', now } | { op: 'post', body } | { op: 'get', params }
 //                         | { op: 'fail', action, times } | { op: 'cell', tab, id, column, value }
 //                         | { op: 'property', key, value } (a Script Property; null removes it, no value reads it)
+//                         | { op: 'wipe', tabs, drop } (the rows of tabs, or the tabs, are lost)
+//                         | { op: 'breakwrite', tab, times } (the next writes of rows to a tab fail)
 //
 // Started by tests/integration/conftest.py from the repository root; prints
 // one line of JSON (port, session, secret, ids) once it is listening.
@@ -96,6 +98,32 @@ function control(body) {
     const row = sheet.rows.find(cells => cells[sheet.rows[0].indexOf('id')] === body.id);
     row[sheet.rows[0].indexOf(body.column)] = body.value;
     runtime.ctx.bumpDataVersion_();
+    return {};
+  }
+  if (body.op === 'wipe') {
+    // The sheet is lost: every row under the header goes from the given tabs (all but audit_access when none
+    // are given), or the tabs themselves when `drop` is set, as in a new spreadsheet.
+    const names = Array.isArray(body.tabs) ? body.tabs : runtime.sheets.map(tab => tab.name).filter(name => name !== 'audit_access');
+    names.forEach(name => {
+      const at = runtime.sheets.findIndex(tab => tab.name === name);
+      if (at === -1) return;
+      if (body.drop === true) runtime.sheets.splice(at, 1);
+      else runtime.sheets[at].rows.length = Math.min(1, runtime.sheets[at].rows.length);
+    });
+    runtime.ctx.bumpDataVersion_();
+    return {};
+  }
+  if (body.op === 'breakwrite') {
+    // The next `times` writes of rows to a tab fail, as when Apps Script stops a request part-way.
+    const sheet = runtime.sheets.find(tab => tab.name === body.tab);
+    const real = sheet.getRange.bind(sheet);
+    let left = body.times;
+    sheet.getRange = (...args) => {
+      const range = real(...args);
+      const write = range.setValues;
+      range.setValues = values => { if (left > 0) { left--; throw new Error('stand_in_write_failure'); } return write(values); };
+      return range;
+    };
     return {};
   }
   throw new Error('unknown_op');

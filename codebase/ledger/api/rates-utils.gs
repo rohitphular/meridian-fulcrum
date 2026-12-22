@@ -100,3 +100,13 @@ function convert_(amount, from, to, date) {
   if (from === to) return amount;
   return amount * rateOn_(to, date) / rateOn_(from, date);
 }
+
+// A planned amount, for figures that say what is intended and record nothing
+// (planned surplus): pounds and rupees meet at the planning rate setting when
+// there is one (`planning`, rupees per pound, or null); anything else is
+// converted at the rate on `date`. Returns { amount, planned }.
+function planConvert_(amount, from, to, date, planning) {
+  if (from !== to && planning !== null && from === 'INR' && to === 'GBP') return { amount: amount / planning, planned: true };
+  if (from !== to && planning !== null && from === 'GBP' && to === 'INR') return { amount: amount * planning, planned: true };
+  return { amount: convert_(amount, from, to, date), planned: false };
+}
