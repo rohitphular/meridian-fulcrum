@@ -299,5 +299,6 @@ test('the router knows view_home as a GET behind sign-in, conversion stays in co
   assert.ok(source.includes('convert_(') && source.includes('netWorthContribution_('));
   assert.equal(/rateOn_\(|getSheetByName|UrlFetchApp/.test(source), false);
   // No amount reaches the log.
-  assert.equal(runtime.logs.some(line => /6721|4651|1370/.test(line)), false);
+  // Ids are random and may hold these digits by chance, so they are taken out first.
+  assert.equal(runtime.logs.some(line => /6721|4651|1370/.test(line.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ''))), false);
 });

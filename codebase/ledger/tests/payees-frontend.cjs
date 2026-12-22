@@ -68,7 +68,7 @@ test('Payees is a section, before Categories, with icons that exist: its own and
   const { hasIcon } = await load('_shared/icons.js');
   const sections = read('app/sections/sections.js');
   const keys = [...sections.matchAll(/key: '([a-z]+)'/g)].map(match => match[1]);
-  assert.deepEqual(keys, ['home', 'transactions', 'add', 'accounts', 'recurring', 'payees', 'categories', 'settings']);   // Home leads since task 11
+  assert.deepEqual(keys, ['home', 'transactions', 'add', 'accounts', 'debts', 'recurring', 'payees', 'categories', 'settings']);   // Home leads since task 11
   const entry = /\{ key: 'payees', label: 'Payees', icon: '([a-z]+)', render: renderPayees \}/.exec(sections);   // not a month screen
   assert.equal(hasIcon(entry[1]), true);
   const { ctx } = gasRuntime();
@@ -199,7 +199,7 @@ test('payeeFilter, payeeBody and mergeTargets: what the Payees screen sends, and
   assert.deepEqual(mergeTargets(view().merge_targets, row.id).map(target => target.name), ['Apple']);
   // The form's values as the row gave them, changed, go back as the server takes them.
   const body = payeeBody(row, { ...row.form, name: 'Apple Shop', payee_type_key: 'merchant', channel: 'in-person', area: 'Oxford Circus' });
-  assert.deepEqual(Object.keys(body), ['id', 'expected_updated_at', 'name', 'payee_type_key', 'channel', 'area', 'beneficiary_key']);
+  assert.deepEqual(Object.keys(body), ['id', 'expected_updated_at', 'name', 'payee_type_key', 'channel', 'area', 'beneficiary_key', 'linked_account_id']);   // the debt joined the form in task 13
   const saved = runtime.post({ action: 'update_payee', ...body });
   assert.equal(saved.ok, true, JSON.stringify(saved));
   assert.equal(view().rows.find(entry => entry.id === row.id).line, 'Merchant · In person · Oxford Circus · used once · last 20 Dec 2026');

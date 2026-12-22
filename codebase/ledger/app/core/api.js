@@ -187,6 +187,9 @@ export const LedgerAPI = {
   createRecurring: fields => _post({ action: 'create_recurring', ...fields }),
   updateRecurring: fields => _post({ action: 'update_recurring', ...fields }),
   stopRecurring:   (id, expectedUpdatedAt) => _post({ action: 'stop_recurring', id, expected_updated_at: expectedUpdatedAt }),
+
+  // Debts (task 13). `month` is yyyy-MM; '' means this month.
+  viewDebts: month => _get(_filled({ action: 'view_debts', month })),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.

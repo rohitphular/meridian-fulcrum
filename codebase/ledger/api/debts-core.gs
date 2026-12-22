@@ -1,0 +1,301 @@
+// =============================================================================
+// LEDGER — Debts: what is owed, what it costs each month and when each debt
+// ends. This screen has no table of its own: every figure is worked out from
+// accounts, their terms, recurring transactions, transactions and payees.
+// =============================================================================
+
+// The category whose spending is the cost of a debt (interest, fees).
+const DEBT_COST_CATEGORY = 'cost-of-debt';
+
+// The timeline is drawn up to the latest end date within this many years;
+// a debt that ends later (a mortgage) is named in a note instead.
+const DEBT_TIMELINE_YEARS = 5;
+
+// The narrowest bar the timeline draws, so a debt ending next month still shows.
+const DEBT_TIMELINE_MIN_PERCENT = 2;
+
+// No schedule is followed further than this many months when counting payments.
+const DEBT_MONTHS_CAP = 1200;
+
+const DEBT_EMPTY_ICON = 'check';
+
+// How many times a recurring transaction still falls strictly after `today`,
+// up to its end_on. null when it has no end: the count is then not known.
+function paymentsLeft_(recurring, today) {
+  const end = dayText_(recurring.end_on);
+  if (end === '') return null;
+  const last = end.slice(0, 7);
+  let count = 0;
+  for (let month = today.slice(0, 7), n = 0; month <= last && n < DEBT_MONTHS_CAP; month = nextMonth_(month), n++) {
+    count += occurrencesIn_(recurring, month).filter(function(day) { return day > today; }).length;
+  }
+  return count;
+}
+
+// '34.9' for 34.9, '12' for 12.0: a rate as it was typed.
+function rateText_(rate) {
+  return String(Number(rate));
+}
+
+// ── view_debts ────────────────────────────────────────────────────────────────
+
+// A debt is an active account whose type is liability. Costliest first: by
+// interest rate, highest first, those with no rate last.
+//   owed          — −balance, in the account's currency
+//   monthly       — the sum of its running monthly debt-repayment recurring
+//                   transactions (To = this account)
+//   ends          — the latest end_on of its running schedules; none when one
+//                   of them has no end
+//   payments left — occurrences strictly after today up to end_on
+//   still to pay  — payments left × amount, per schedule
+//   interest and fees so far — cost-of-debt spending from the debt itself,
+//                   plus from another account to a payee linked to the debt
+// A schedule is running while it is switched on and its end_on is after today.
+// Totals are in the display currency at today's rate; the month's cost of debt
+// converts each transaction at its own day, as Home does.
+// Not cached: it depends on today and on the rates.
+function viewDebts_(params) {
+  const display = settingValue_('display_currency');
+  const month = isMonth_(params.month) ? textOf_(params.month) : currentMonth_();
+  const today = todayText_();
+  const money = moneyFormatter_();
+  const categories = categoryIndex_();
+  const subtypes = subtypeIndex_();
+  const accounts = readAccounts_();
+  const accountOf = {};
+  accounts.forEach(function(row) { accountOf[String(row.id)] = row; });
+  const currencyOf = function(id) {
+    return Object.prototype.hasOwnProperty.call(accountOf, String(id)) ? textOf_(accountOf[String(id)].currency_code) : '';
+  };
+  const termsOf = {};
+  liveRows_(sheetToObjects(termsSheet_())).forEach(function(row) { termsOf[String(row.account_id)] = row; });
+
+  const noRate = {};
+  // An amount in another currency at the rate on `day`, to the penny; 0 (and
+  // the currency remembered for the note) when there is no rate.
+  const exchange = function(amount, from, to, day) {
+    try { return roundMoney_(convert_(amount, from, to, day)); }
+    catch (error) { if (error.message !== 'no_rate') throw error; noRate[from === display ? to : from] = true; return 0; }
+  };
+
+  const debtIds = {};
+  const debtRows = accounts.filter(function(row) { return isActive_(row) && accountTypeKey_(row) === LIABILITY_TYPE; });
+  debtRows.forEach(function(row) { debtIds[String(row.id)] = true; });
+
+  // Running repayment schedules by debt, and what is expected to come in this month.
+  const schedulesOf = {};
+  let income = 0;
+  const thisMonth = today.slice(0, 7);
+  readRecurring_().forEach(function(row) {
+    if (!isActive_(row)) return;
+    const key = textOf_(row.subcategory_key);
+    const amount = roundMoney_(Number(row.amount) || 0);
+    const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
+    if (category !== null && textOf_(category.kind_key) === INCOME_KIND) {
+      const currency = currencyOf(row.to_account_id);
+      if (currency !== '') income += occurrencesIn_(row, thisMonth).length * exchange(amount, currency, display, today);
+      return;
+    }
+    const debtId = textOf_(row.to_account_id);
+    const endOn = dayText_(row.end_on);
+    if (key !== RECURRING_DEBT_REPAYMENT || debtIds[debtId] !== true || (endOn !== '' && endOn <= today)) return;
+    if (!Object.prototype.hasOwnProperty.call(schedulesOf, debtId)) schedulesOf[debtId] = [];
+    // The amount is in the From account's currency, as on Recurring.
+    const paidIn = currencyOf(row.from_account_id);
+    schedulesOf[debtId].push({
+      amount: amount, currency: paidIn === '' ? currencyOf(debtId) : paidIn, endOn: endOn,
+      monthly: textOf_(row.frequency) === RECURRING_MONTHLY, left: paymentsLeft_(row, today),
+    });
+  });
+  income = roundMoney_(income);
+
+  // The debt each payee's interest and fees belong to.
+  const debtOfPayee = {};
+  readPayees_().forEach(function(row) {
+    const linked = textOf_(row.linked_account_id);
+    if (linked !== '') debtOfPayee[String(row.id)] = linked;
+  });
+
+  // One pass over the transactions: interest and fees per debt (in the debt's
+  // currency), the month's cost of debt, and which debts were ever repaid.
+  const costOf = {}, repaid = {};
+  let monthCost = 0;
+  liveRows_(readTransactions_()).forEach(function(row) {
+    const key = textOf_(row.subcategory_key);
+    if (key === RECURRING_DEBT_REPAYMENT) { repaid[textOf_(row.to_account_id)] = true; return; }
+    const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
+    if (category === null || textOf_(category.kind_key) !== SPENDING_KIND || textOf_(category.category_key) !== DEBT_COST_CATEGORY) return;
+    const fromId = textOf_(row.from_account_id);
+    const paidIn = currencyOf(fromId);
+    if (paidIn === '') return;
+    const at = wallTimeText_(row.occurred_at);
+    const day = at.slice(0, 10);
+    const amount = roundMoney_(Number(row.from_amount) || 0);
+    if (at.slice(0, 7) === month) monthCost += exchange(amount, paidIn, display, day);
+    // Added to the debt itself, or paid from the bank to the lender.
+    const payeeId = textOf_(row.payee_id);
+    const debtId = debtIds[fromId] === true ? fromId : Object.prototype.hasOwnProperty.call(debtOfPayee, payeeId) ? debtOfPayee[payeeId] : '';
+    if (debtIds[debtId] !== true) return;
+    costOf[debtId] = (costOf[debtId] || 0) + exchange(amount, paidIn, currencyOf(debtId), day);
+  });
+  monthCost = roundMoney_(monthCost);
+
+  const short = function(day) { return monthOption_(day.slice(0, 7)).short_label; };
+  // Whole amounts without pennies: '£500', not '£500.00'.
+  const tidy = function(amount, currency) { return money(amount, currency, Number.isInteger(amount) ? 0 : MONEY_DECIMALS); };
+
+  let totalOwed = 0, totalMonthly = 0, totalToPay = 0;
+  const debts = debtRows.map(function(row) {
+    const id = String(row.id);
+    const currency = textOf_(row.currency_code);
+    const subtype = subtypes[textOf_(row.subtype_key)];
+    const terms = Object.prototype.hasOwnProperty.call(termsOf, id) ? termsOf[id] : null;
+    const rate = terms === null || textOf_(terms.interest_rate) === '' || !Number.isFinite(Number(terms.interest_rate)) ? null : Number(terms.interest_rate);
+    const limit = terms === null || textOf_(terms.credit_limit) === '' || !(Number(terms.credit_limit) > 0) ? null : Number(terms.credit_limit);
+    const owed = roundMoney_(-balanceOf_(row));
+    const share = Number(row.ownership_percent);
+    const schedules = Object.prototype.hasOwnProperty.call(schedulesOf, id) ? schedulesOf[id] : [];
+
+    // Schedules paid from accounts in different currencies are added up in the debt's own.
+    const paidIn = schedules.length > 0 && schedules.every(function(s) { return s.currency === schedules[0].currency; }) ? schedules[0].currency : currency;
+    const hasEnd = schedules.length > 0 && schedules.every(function(s) { return s.endOn !== ''; });
+    let monthly = 0, left = 0, toPay = 0, endOn = '';
+    schedules.forEach(function(s) {
+      if (s.monthly) monthly += exchange(s.amount, s.currency, paidIn, today);
+      if (!hasEnd) return;
+      left += s.left;
+      toPay += exchange(roundMoney_(s.left * s.amount), s.currency, paidIn, today);
+      if (s.endOn > endOn) endOn = s.endOn;
+    });
+    monthly = roundMoney_(monthly); toPay = roundMoney_(toPay);
+    const cost = roundMoney_(costOf[id] || 0);
+
+    const owedDisplay = exchange(roundMoney_(owed * share / 100), currency, display, today);
+    const monthlyDisplay = exchange(monthly, paidIn, display, today);
+    totalOwed += owedDisplay;
+    totalMonthly += monthlyDisplay;
+    if (hasEnd) totalToPay += exchange(toPay, paidIn, display, today);
+
+    const flags = [];
+    if (share < 100) flags.push({ key: 'joint', label: fieldText_(share) + '% yours', tone: '' });
+    if (owed < 0) flags.push({ key: 'above_zero', label: 'Above zero', tone: 'warn' });
+    if (limit !== null && owed > limit) flags.push({ key: 'over_limit', label: 'Over limit', tone: 'warn' });
+    if (schedules.length === 0) flags.push({ key: 'no_schedule', label: 'No schedule', tone: '' });
+    else if (repaid[id] !== true) flags.push({ key: 'no_repayment_recorded', label: 'No repayment recorded', tone: 'warn' });
+
+    const available = limit === null ? 0 : roundMoney_(limit - owed);
+    return {
+      id:            id,
+      name:          textOf_(row.name),
+      subtype:       subtype === undefined ? '' : textOf_(subtype.subtype_value),
+      icon:          subtype === undefined || textOf_(subtype.icon) === '' ? 'card' : textOf_(subtype.icon),
+      currency_code: currency,
+      rate:          rate === null ? '' : rateText_(rate),
+      rate_text:     rate === null ? '' : rateText_(rate) + '% interest',
+      owed:          amountText_(owed),
+      owed_text:     money(owed, currency),
+      owed_label:    'owed',
+      flags:         flags,
+      // The share of the limit that is used, for the bar; red only when over it.
+      limit:         limit === null ? null : {
+        limit:          amountText_(limit),
+        available:      amountText_(available),
+        percent:        Math.max(0, Math.min(100, owed / limit * 100)).toFixed(2),
+        over:           owed > limit,
+        label:          'Share of the limit used',
+        text:           tidy(limit, currency) + ' limit \u00b7 ' + tidy(available, currency) + ' available',
+      },
+      monthly:       monthly > 0 ? amountText_(monthly) : '',
+      ends_on:       hasEnd ? endOn : '',
+      ends_text:     hasEnd ? short(endOn) : '',
+      payments_left: hasEnd ? String(left) : '',
+      still_to_pay:  hasEnd ? amountText_(toPay) : '',
+      cost:          amountText_(cost),
+      line:          [
+        monthly > 0 ? tidy(monthly, paidIn) + ' a month' : '',
+        hasEnd ? countText_(left, 'payment', 'payments') + ' left' : '',
+        hasEnd ? 'ends ' + short(endOn) : '',
+      ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      more:          [
+        hasEnd ? 'Still to pay ' + tidy(toPay, paidIn) : '',
+        cost > 0 ? 'Interest and fees so far ' + tidy(cost, currency) : '',
+      ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      // Not sent on: what the order and the timeline are worked out from.
+      _rate: rate, _hasEnd: hasEnd, _endOn: endOn, _frees: monthlyDisplay,
+    };
+  }).sort(function(a, b) {
+    if ((a._rate === null) !== (b._rate === null)) return a._rate === null ? 1 : -1;
+    return (a._rate === null ? 0 : b._rate - a._rate) || a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  });
+  totalOwed = roundMoney_(totalOwed); totalMonthly = roundMoney_(totalMonthly); totalToPay = roundMoney_(totalToPay);
+
+  // The timeline: soonest end first, the monthly total stepping down as each ends.
+  const horizon = (Number(today.slice(0, 4)) + DEBT_TIMELINE_YEARS) + today.slice(4);
+  const ending = debts.filter(function(debt) { return debt._hasEnd; }).sort(function(a, b) {
+    return a._endOn < b._endOn ? -1 : a._endOn > b._endOn ? 1 : a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  });
+  let edge = '';
+  ending.forEach(function(debt) { if (debt._endOn <= horizon && debt._endOn > edge) edge = debt._endOn; });
+  const span = edge === '' ? 0 : daysBetween_(today, edge);
+  let running = totalMonthly;
+  const timelineRows = [], later = [];
+  ending.forEach(function(debt) {
+    running = roundMoney_(running - debt._frees);
+    if (debt._endOn > horizon) { later.push(debt.name + ' (to ' + debt._endOn.slice(0, 4) + ')'); return; }
+    timelineRows.push({
+      id:             debt.id,
+      name:           debt.name,
+      end_month:      debt._endOn.slice(0, 7),
+      end_text:       short(debt._endOn),
+      percent:        Math.max(DEBT_TIMELINE_MIN_PERCENT, Math.min(100, span > 0 ? daysBetween_(today, debt._endOn) / span * 100 : 100)).toFixed(2),
+      frees:          amountText_(debt._frees),
+      remaining:      amountText_(running),
+      text:           debt._frees > 0
+        ? 'frees ' + money(debt._frees, display, 0) + ' a month \u2192 repayments fall to ' + money(running, display, 0)
+        : 'nothing monthly to free \u2192 repayments stay at ' + money(running, display, 0),
+    });
+  });
+  const timelineNote = [
+    later.length === 0 ? '' : later.join(', ') + (later.length === 1 ? ' runs' : ' run') + ' past this chart.',
+    timelineRows.length === 0 ? '' : 'Bars are measured from ' + shortDay_(today) + ' to ' + monthOption_(edge.slice(0, 7)).label + '.',
+  ].filter(function(part) { return part !== ''; }).join(' ');
+
+  const percent = income > 0 ? Math.round(totalMonthly / income * 100) : null;
+  const missing = Object.keys(noRate);
+  const monthLabel = monthOption_(month).label;
+  const figure = function(key, label, amount, note) {
+    return { key: key, label: label, amount: amountText_(amount), text: money(amount, display, 0), note: note };
+  };
+  return {
+    ok: true,
+    data: {
+      month:            month,
+      month_label:      monthLabel,
+      today:            today,
+      display_currency: display,
+      title:            'Debts',
+      sub:              'Costliest first: the order to overpay in. Still to pay is every payment to the end, not the settlement figure.',
+      note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
+      figures: [
+        figure('owed', 'Total owed', totalOwed, ''),
+        figure('monthly', 'Monthly repayments', totalMonthly, percent === null ? '' : (percent < 1 && totalMonthly > 0 ? '<1' : String(percent)) + '% of expected income'),
+        figure('to_pay', 'Still to pay', totalToPay, 'debts with an end date'),
+        figure('cost', 'Cost of debt', monthCost, monthLabel),
+      ],
+      count:      debts.length,
+      empty_text: 'No debts. Nothing is owed.',
+      empty_icon: DEBT_EMPTY_ICON,
+      debts:      debts.map(function(debt) {
+        const sent = {};
+        Object.keys(debt).forEach(function(key) { if (key.charAt(0) !== '_') sent[key] = debt[key]; });
+        return sent;
+      }),
+      timeline: {
+        show:  timelineRows.length > 0 || later.length > 0,
+        title: 'When each debt ends, and what it frees up',
+        rows:  timelineRows,
+        note:  timelineNote,
+      },
+    },
+  };
+}

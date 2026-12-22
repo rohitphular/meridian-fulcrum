@@ -52,6 +52,7 @@ function init() {
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
     // A form that is open stays open: its lists do not depend on the month.
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null };
+    state.debts = { status: 'idle', data: null, message: '' };
     showSection(state.section);
   });
   // The add form was left while it held a transaction being edited: the edit
@@ -71,6 +72,7 @@ function init() {
     state.months = { status: 'idle', data: null };
     state.home = { status: 'idle', data: null, message: '' };
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null };
+    state.debts = { status: 'idle', data: null, message: '' };
     // The list comes back on the same month and filter.
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
     // The list comes back on the same search and filter.

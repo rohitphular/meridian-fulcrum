@@ -87,7 +87,9 @@ function validatePayee_(body, row, context) {
   if (sent('linked_account_id')) {
     const id = textOf_(body.linked_account_id);
     const account = id === '' ? undefined : context.accounts.find(function(entry) { return String(entry.id) === id; });
-    if (id !== '' && (account === undefined || !isActive_(account) || accountTypeKey_(account) !== LIABILITY_TYPE)) return fail('payee_link_invalid');
+    // A debt that has since been closed stays on a payee that already names it.
+    const usable = account !== undefined && accountTypeKey_(account) === LIABILITY_TYPE && (isActive_(account) || id === textOf_(row.linked_account_id));
+    if (id !== '' && !usable) return fail('payee_link_invalid');
     changes.linked_account_id = id;
   }
   if (sent('beneficiary_key')) {

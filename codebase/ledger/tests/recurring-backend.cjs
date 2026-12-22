@@ -552,5 +552,5 @@ test('the router knows the four actions behind sign-in, each change bumps the da
   }
   // Nothing in these files writes a transaction, and no amount reaches the log.
   assert.equal(/transactionsSheet_\(|createTransaction_\(/.test(fs.readFileSync(path.join(API, 'recurring-core.gs'), 'utf8')), false);
-  assert.equal(runtime.logs.some(line => /1000|6400/.test(line)), false);
+  assert.equal(runtime.logs.some(line => /1000|6400/.test(line.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ''))), false);
 });

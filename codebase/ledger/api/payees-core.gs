@@ -309,6 +309,18 @@ function viewPayees_(params) {
     if (isActive_(row)) beneficiaries.push({ value: key, label: beneficiaryName[key] });
     else if (linked[key] === true) beneficiaries.push({ value: key, label: beneficiaryName[key] + ' (retired)' });
   });
+  // The debts a payee's interest and fees can belong to: the open ones, and a
+  // closed one a payee still names.
+  const linkedDebt = {};
+  payees.forEach(function(row) { linkedDebt[textOf_(row.linked_account_id)] = true; });
+  const debts = [{ value: '', label: PAYEE_NOT_SET }];
+  Object.keys(accountOf).map(function(id) { return accountOf[id]; }).filter(function(account) {
+    return accountTypeKey_(account) === LIABILITY_TYPE && (isActive_(account) || linkedDebt[String(account.id)] === true);
+  }).sort(function(a, b) {
+    return textOf_(a.name).toLowerCase().localeCompare(textOf_(b.name).toLowerCase());
+  }).forEach(function(account) {
+    debts.push({ value: String(account.id), label: textOf_(account.name) + (isActive_(account) ? '' : ' (closed)') });
+  });
 
   const noRate = {};
   const inDisplay = function(amount, account, day) {
@@ -414,7 +426,7 @@ function viewPayees_(params) {
       amount_text: spent > 0 ? money(spent, display) : received > 0 ? '+' + money(received, display) : '',
       small_text:  spent > 0 && received > 0 ? '+' + money(received, display) + ' received' : spent > 0 ? '' : received > 0 ? 'received' : '',
       tone:        spent > 0 || received === 0 ? '' : 'pos',
-      form:        { name: name, payee_type_key: typeKey, channel: channel, area: area, beneficiary_key: person },
+      form:        { name: name, payee_type_key: typeKey, channel: channel, area: area, beneficiary_key: person, linked_account_id: account === undefined ? '' : String(account.id) },
       actions:     actions,
       merge:       { label: 'Merge ' + uses, note: uses + ' will move to the payee you choose, and ' + name + ' is removed. This cannot be undone.' },
       retire:      unused
@@ -447,6 +459,9 @@ function viewPayees_(params) {
       beneficiaries: beneficiaries,
       beneficiary_label: 'Paid directly to',
       beneficiary_hint:  'Set when this payee is one of the people you spend on.',
+      debts:        debts,
+      debt_label:   'Interest and fees belong to',
+      debt_hint:    'Set on a lender whose interest or fees leave your bank. Debts then counts them against that debt.',
       area_placeholder: 'No single place',
       merge_targets: targets,
       rows:         rows,

@@ -34,7 +34,7 @@ export function payeeFilter(p) {
 // What a save of the edit form sends: the fields on screen, and the
 // updated_at the row had when it was drawn.
 export function payeeBody(row, draft) {
-  return { id: row.id, expected_updated_at: row.updated_at, name: draft.name, payee_type_key: draft.payee_type_key, channel: draft.channel, area: draft.area, beneficiary_key: draft.beneficiary_key };
+  return { id: row.id, expected_updated_at: row.updated_at, name: draft.name, payee_type_key: draft.payee_type_key, channel: draft.channel, area: draft.area, beneficiary_key: draft.beneficiary_key, linked_account_id: draft.linked_account_id };
 }
 
 // The payees a row can be merged into: every one the server offers but itself.
@@ -96,8 +96,9 @@ function _actions(row) {
 const _options = (list, value) => list.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
 const _error = () => (state.payees.error === '' ? '' : message('err', state.payees.error));
 
-// Name, type, channel, area, and the beneficiary this payee is, if it is one
-// of the people you spend on. The lists are the server's.
+// Name, type, channel, area, the beneficiary this payee is, if it is one of
+// the people you spend on, and the debt its interest and fees belong to, if
+// it charges them. The lists are the server's.
 function _edit(row) {
   const d = state.payees.data;
   const f = state.payees.draft;
@@ -107,6 +108,7 @@ function _edit(row) {
     + `<div class="field"><label for="payChannel">Channel</label><select id="payChannel" data-field="channel">${_options(d.channels, f.channel)}</select></div>`
     + `<div class="field"><label for="payArea">Area</label><input id="payArea" data-field="area" autocapitalize="words" placeholder="${esc(d.area_placeholder)}" value="${esc(f.area)}"></div>`
     + (!Array.isArray(d.beneficiaries) ? '' : `<div class="field wide"><label for="payPerson">${esc(d.beneficiary_label)}</label><select id="payPerson" data-field="beneficiary_key">${_options(d.beneficiaries, f.beneficiary_key)}</select><span class="hint">${esc(d.beneficiary_hint)}</span></div>`)
+    + (!Array.isArray(d.debts) ? '' : `<div class="field wide"><label for="payDebt">${esc(d.debt_label)}</label><select id="payDebt" data-field="linked_account_id">${_options(d.debts, f.linked_account_id)}</select><span class="hint">${esc(d.debt_hint)}</span></div>`)
     + `<div class="field wide"><div class="ctl"><button type="submit" class="primary" id="paySave">${icon('check')}Save changes</button>${button('Cancel', { iconName: 'x', data: { act: 'cancel', id: row.id } })}</div></div>`
     + '</div></form>';
 }

@@ -239,7 +239,11 @@ test('linked_account_id must be an active liability account, beneficiary_key an 
   const sheet = tab(runtime, 'accounts');
   sheet.rows[sheet.rows.findIndex(row => row.includes(ids.loan))][sheet.rows[0].indexOf('is_active')] = false;
   assert.equal(loan.is_active, true);
-  refused(runtime, { action: 'update_payee', id, expected_updated_at: at(), linked_account_id: ids.loan }, 'payee_link_invalid');
+  saved(post(spend(ids, { payee_name: 'Klarna' })));
+  refused(runtime, { action: 'update_payee', id: byName(runtime, 'Klarna').id, expected_updated_at: byName(runtime, 'Klarna').updated_at, linked_account_id: ids.loan }, 'payee_link_invalid');
+  // Task 13: a payee that already names it keeps it, so its other fields can still be saved.
+  saved(post({ action: 'update_payee', id, expected_updated_at: at(), linked_account_id: ids.loan, area: 'Online' }));
+  assert.equal(byName(runtime, 'Zilch').linked_account_id, ids.loan);
   saved(post({ action: 'update_payee', id, expected_updated_at: at(), linked_account_id: '', beneficiary_key: '' }));
   assert.deepEqual([byName(runtime, 'Zilch').linked_account_id, byName(runtime, 'Zilch').beneficiary_key], ['', '']);
 });
@@ -471,7 +475,7 @@ test('view_payees rows: most spent first, with type, channel, place, uses, spent
   const row = data.rows[1];
   assert.deepEqual([row.line, row.used, row.spent, row.received, row.amount_text, row.small_text, row.tone],
     ['Merchant · In person · Isleworth · used 3 times · last 20 Dec 2026', 3, '45.50', '5.00', '£45.50', '+£5.00 received', '']);
-  assert.deepEqual(row.form, { name: 'Tesco', payee_type_key: 'merchant', channel: 'in-person', area: 'Isleworth', beneficiary_key: '' });
+  assert.deepEqual(row.form, { name: 'Tesco', payee_type_key: 'merchant', channel: 'in-person', area: 'Isleworth', beneficiary_key: '', linked_account_id: '' });   // the debt joined the form in task 13
   assert.deepEqual(row.actions, [{ key: 'edit', label: 'Edit', icon: 'pencil' }, { key: 'merge', label: 'Merge into…', icon: 'merge' }, { key: 'retire', label: 'Retire', icon: 'stop' }]);
   assert.deepEqual(row.merge, { label: 'Merge 3 transactions', note: '3 transactions will move to the payee you choose, and Tesco is removed. This cannot be undone.' });
   assert.equal(row.updated_at, byName(runtime, 'Tesco').updated_at);

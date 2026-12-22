@@ -69,6 +69,9 @@ export const state = {
   // typed, so it no longer follows the account) }.
   recurring: { status: 'idle', data: null, message: '', open: null, allOpen: false, form: null },
 
+  // Debts as of today, with the cost of debt for `month` (view_debts).
+  debts: { status: 'idle', data: null, message: '' },
+
   // Payees. `q` and `unset` (only payees with no type) narrow the list; they
   // are sent to the server and survive a reload. `open` is the id of the row
   // showing its actions; `mode` is what that row is doing: null (its actions),

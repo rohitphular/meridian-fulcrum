@@ -319,3 +319,11 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 /* where it went: every bar gets the same room, so their lengths compare; a name and its badge may wrap */
 .home-where .amt{flex:none;min-width:104px}
 .home-where .t{white-space:normal}
+/* debts: the badges under a card's first line, and the timeline's sentence under each bar */
+.debts .row{border-top:0}
+.debt-fl{margin:0}
+.debts .facts+.facts{margin-top:-6px}
+.tl-n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-e{text-align:right;white-space:nowrap}
+.tl-free{margin:0 0 12px;font-size:12.5px}
+.tl-note{margin:4px 0 0}

@@ -36,12 +36,12 @@ test('Transactions and Add are sections, first after Home, with icons that exist
   const { dockLayout } = await load('_shared/utils.js');
   const sections = read('app/sections/sections.js');
   const entries = [...sections.matchAll(/\{ key: '([a-z]+)', label: '([A-Za-z ]+)',(?: dockLabel: '([A-Za-z]+)',)? icon: '([a-z]+)', render: \w+(, month: true)? \}/g)];
-  assert.deepEqual(entries.map(m => m[1]), ['home', 'transactions', 'add', 'accounts', 'recurring', 'payees', 'categories', 'settings']);
+  assert.deepEqual(entries.map(m => m[1]), ['home', 'transactions', 'add', 'accounts', 'debts', 'recurring', 'payees', 'categories', 'settings']);
   for (const m of entries) assert.equal(hasIcon(m[4]), true, m[4]);
-  assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['home', 'transactions', 'recurring']);   // Recurring is a month screen too (task 12)
+  assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['home', 'transactions', 'debts', 'recurring']);   // Recurring is a month screen too (task 12), and Debts (task 13)
   assert.equal(entries[2][3], 'Add');
   // Eight sections (Payees joined in task 09, Home in task 11, Recurring in task 12): four in the phone dock with Add raised in the middle, the rest under More.
-  assert.deepEqual(dockLayout(entries.map(m => m[1])), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['recurring', 'payees', 'categories', 'settings'], raised: true });
+  assert.deepEqual(dockLayout(entries.map(m => m[1])), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['debts', 'recurring', 'payees', 'categories', 'settings'], raised: true });
 });
 
 test('settle keeps a chosen subcategory and its kind, else falls to the first of the kind', async () => {
