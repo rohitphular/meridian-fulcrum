@@ -31,17 +31,17 @@ test('the api has the transaction calls', async () => {
   for (const name of ['viewTransactions', 'viewMonths', 'createTransaction']) assert.equal(typeof LedgerAPI[name], 'function', name);
 });
 
-test('Transactions and Add are sections, first in the order, with icons that exist; only Transactions is a month screen', async () => {
+test('Transactions and Add are sections, first after Home, with icons that exist; Home and Transactions are the month screens', async () => {
   const { hasIcon } = await load('_shared/icons.js');
   const { dockLayout } = await load('_shared/utils.js');
   const sections = read('app/sections/sections.js');
   const entries = [...sections.matchAll(/\{ key: '([a-z]+)', label: '([A-Za-z ]+)',(?: dockLabel: '([A-Za-z]+)',)? icon: '([a-z]+)', render: \w+(, month: true)? \}/g)];
-  assert.deepEqual(entries.map(m => m[1]), ['transactions', 'add', 'accounts', 'payees', 'categories', 'settings']);
+  assert.deepEqual(entries.map(m => m[1]), ['home', 'transactions', 'add', 'accounts', 'payees', 'categories', 'settings']);
   for (const m of entries) assert.equal(hasIcon(m[4]), true, m[4]);
-  assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['transactions']);
-  assert.equal(entries[1][3], 'Add');
-  // Six sections (Payees joined in task 09): four in the phone dock with Add raised in the middle, the rest under More.
-  assert.deepEqual(dockLayout(entries.map(m => m[1])), { main: ['transactions', 'accounts', 'add', 'payees'], rest: ['categories', 'settings'], raised: true });
+  assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['home', 'transactions']);
+  assert.equal(entries[2][3], 'Add');
+  // Seven sections (Payees joined in task 09, Home in task 11): four in the phone dock with Add raised in the middle, the rest under More.
+  assert.deepEqual(dockLayout(entries.map(m => m[1])), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['payees', 'categories', 'settings'], raised: true });
 });
 
 test('settle keeps a chosen subcategory and its kind, else falls to the first of the kind', async () => {

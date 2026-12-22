@@ -308,3 +308,14 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .ben-edit .row-acts{padding-bottom:0}
 .ben-add{display:flex;flex-direction:column;gap:10px;margin-top:14px}
 .ben-add .msg{margin:0}
+/* home: the pill when the month is short, a transfer's bar, the sentence that stands in for the bar */
+.pill.neg{background:var(--neg-soft);color:var(--neg)}
+.pill.pos{color:var(--ink)}
+.alloc i{min-width:3px}
+.bar i.b-transfer{background:var(--slate)}
+.home-none{margin:0}
+.home-split{margin-bottom:8px}
+.home-split b{color:var(--ink);font-weight:600}
+/* where it went: every bar gets the same room, so their lengths compare; a name and its badge may wrap */
+.home-where .amt{flex:none;min-width:104px}
+.home-where .t{white-space:normal}

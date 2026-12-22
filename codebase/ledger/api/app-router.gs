@@ -23,6 +23,7 @@ function getActions_() {
     match_payee: matchPayee_,
     view_payees: viewPayees_,
     view_beneficiaries: viewBeneficiaries_,
+    view_home: viewHome_,
   };
 }
 

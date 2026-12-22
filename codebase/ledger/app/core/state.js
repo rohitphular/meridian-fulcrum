@@ -28,6 +28,9 @@ export const state = {
   month: null,
   months: { status: 'idle', data: null },
 
+  // Home for `month` (view_home), drawn as it arrives.
+  home: { status: 'idle', data: null, message: '' },
+
   // Transactions for `month`. `open` is the id of the row showing its whole
   // line and its actions, `deleting` the id of the row asking "Delete?".
   // `kind`, `q`, `sub` (a subcategory_key) and `who` (a beneficiary_key)

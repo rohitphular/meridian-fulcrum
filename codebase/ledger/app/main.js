@@ -48,6 +48,7 @@ function init() {
   document.addEventListener('lg:open', e => { showSection(e.detail.section); window.scrollTo(0, 0); });
   // The header's month changed: the month screens are drawn again for it.
   document.addEventListener('lg:month', () => {
+    state.home = { status: 'idle', data: null, message: '' };
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
     showSection(state.section);
   });
@@ -64,6 +65,7 @@ function init() {
     state.options = { status: 'idle', data: null, message: '' };
     state.accounts = { status: 'idle', data: null, message: '', open: null, form: null, valuing: null };
     state.months = { status: 'idle', data: null };
+    state.home = { status: 'idle', data: null, message: '' };
     // The list comes back on the same month and filter.
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
     // The list comes back on the same search and filter.

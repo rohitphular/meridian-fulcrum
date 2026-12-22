@@ -1,0 +1,99 @@
+import { state } from '../core/state.js';
+import { LedgerAPI } from '../core/api.js';
+import { el, esc } from '../core/utils.js';
+import { pageHead, card, chip, message, button, icon } from '../core/ui.js';
+
+let _mount = null;
+let _ticket = 0;
+
+// The month in one view, exactly as view_home sends it: every figure, label,
+// share and bar width is the server's. Nothing is added up or compared here.
+export function renderHome(mount) {
+  _mount = mount;
+  mount.innerHTML = `<div id="homeRoot">${homePage(state.home)}</div>`;
+  _attachEvents();
+  if (state.home.status === 'idle') _load();
+}
+
+export function homePage(h) {
+  if (h.status === 'failed') {
+    return pageHead('Home') + card('', message('err', h.message) + button('Try again', { id: 'homeRetry', iconName: 'sync', variant: 'primary' }));
+  }
+  if (h.status !== 'ok') return pageHead('Home') + card('', '<p class="mut" role="status">Loading the month…</p>');
+  const d = h.data;
+  return pageHead(d.title)
+    + (d.note === '' ? '' : message('warn', d.note))
+    + _hero(d)
+    + `<div class="grid home-tiles">${d.tiles.map(_tile).join('')}</div>`
+    + (d.borrowed.warning ? `<div class="msg warn" role="status">${icon('info')}<div><b>${esc(d.borrowed.title)}</b> ${esc(d.borrowed.detail)}</div></div>` : '')
+    + _where(d.where);
+}
+
+// Left over leads, net worth beside it; under them the bar with its legend,
+// or the sentence that stands in for it.
+function _hero(d) {
+  const left = d.left_over, worth = d.net_worth, bar = d.bar;
+  const pill = left.status_text === '' ? '' : `<span class="pill ${esc(left.tone)}">${icon(left.status_icon)}${esc(left.status_text)}</span>`;
+  const segments = bar.parts.map(part => (part.show ? `<i class="a-${esc(part.key)}" style="flex:${esc(part.percent)}"></i>` : '')).join('');
+  const legend = bar.parts.map(part => `<span><i class="a-${esc(part.key)}"></i>${esc(part.label)} <b>${esc(part.text)}</b></span>`).join('');
+  return `<div class="card hero home-hero"><div class="hero-top">`
+    + `<div><span class="eyebrow">${esc(left.label)}</span><b class="big ${esc(left.tone)}">${esc(left.text)}</b>${pill}</div>`
+    + `<div class="hero-side"><span class="eyebrow">${esc(worth.label)}</span><b>${esc(worth.text)}</b><small>${esc(worth.note)}</small></div></div>`
+    + (bar.show
+      ? `<div class="alloc" role="img" aria-label="${esc(bar.label)}">${segments}</div><div class="legend">${legend}</div>`
+      : `<p class="mut home-none">${esc(bar.empty_text)}</p><div class="ctl">${button(bar.add_label, { id: 'homeAdd', iconName: 'plus', variant: 'primary' })}</div>`)
+    + '</div>';
+}
+
+function _tile(tile) {
+  return `<div class="stat"><span class="eyebrow">${esc(tile.label)}</span><b class="${esc(tile.tone)}">${esc(tile.text)}</b></div>`;
+}
+
+function _where(where) {
+  if (where.rows.length === 0) return '';
+  const split = where.split.map(piece => (piece.strong ? `<b>${esc(piece.text)}</b>` : esc(piece.text))).join('');
+  return `<div class="card"><h3>${esc(where.title)}</h3>${split === '' ? '' : `<p class="sub home-split">${split}</p>`}<div class="list home-where">${where.rows.map(_whereRow).join('')}</div></div>`;
+}
+
+function _whereRow(row) {
+  return `<div class="row">${chip(row.icon, row.tone)}`
+    + `<div class="body"><div class="t">${esc(row.label)}${row.badge === '' ? '' : ` <span class="badge ${esc(row.tone)}">${esc(row.badge)}</span>`}</div>`
+    + `<div class="bar"><i class="b-${esc(row.tone)}" style="width:${esc(row.bar)}%"></i></div></div>`
+    + `<div class="amt">${esc(row.text)}${row.share_text === '' ? '' : `<small>${esc(row.share_text)}</small>`}</div></div>`;
+}
+
+function _attachEvents() {
+  el('homeRoot').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b !== null && b.id === 'homeRetry') { _load(); return; }
+    if (b !== null && b.id === 'homeAdd') document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } }));
+  });
+}
+
+export function homeReadable(data) {
+  const figure = value => value !== null && typeof value === 'object' && typeof value.text === 'string';
+  return data !== null && typeof data === 'object' && typeof data.title === 'string' && typeof data.note === 'string'
+    && figure(data.left_over) && figure(data.net_worth) && Array.isArray(data.tiles)
+    && data.bar !== null && typeof data.bar === 'object' && Array.isArray(data.bar.parts)
+    && data.borrowed !== null && typeof data.borrowed === 'object'
+    && data.where !== null && typeof data.where === 'object' && Array.isArray(data.where.rows) && Array.isArray(data.where.split);
+}
+
+async function _load() {
+  const ticket = ++_ticket;
+  state.home = { status: 'loading', data: null, message: '' };
+  _repaint();
+  const response = await LedgerAPI.viewHome(state.month ?? '');
+  // The month was changed while this was on its way: the newer request draws the screen.
+  if (ticket !== _ticket) return;
+  const data = response.ok === true ? response.data : null;
+  state.home = homeReadable(data)
+    ? { status: 'ok', data, message: '' }
+    : { status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message };
+  _repaint();
+}
+
+// The answer may arrive after the user has moved to another section.
+function _repaint() {
+  if (state.section === 'home' && _mount !== null) renderHome(_mount);
+}

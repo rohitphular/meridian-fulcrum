@@ -1,0 +1,206 @@
+// =============================================================================
+// LEDGER — Home: where one month's income went, and whether the month is short
+// or in surplus. Every figure, label, share and bar width is worked out here;
+// the screen only draws.
+// =============================================================================
+
+// The transfers Home counts. Every other transfer (move-money, refinance,
+// investment-move) and every adjustment appears nowhere on the screen.
+const HOME_DEBT_REPAYMENT = 'debt-repayment';
+const HOME_INVEST         = 'invest';
+const HOME_WITHDRAW       = 'investment-withdrawal';
+const HOME_BORROWING      = 'borrowing';
+
+const HOME_ESSENTIAL     = 'essential';
+const HOME_DISCRETIONARY = 'discretionary';
+
+// ── view_home ─────────────────────────────────────────────────────────────────
+
+// Cached until the next change, per month and display currency. Net worth is
+// as of today, so today is part of the key: the first request of a new day
+// works it out again.
+function viewHome_(params) {
+  const display = settingValue_('display_currency');
+  const month = isMonth_(params.month) ? textOf_(params.month) : currentMonth_();
+  const today = todayText_();
+  return { ok: true, data: cachedView_('view_home:' + month + ':' + display + ':' + today, function() { return buildHomeView_(month, display, today); }) };
+}
+
+// A share of a whole as text with two places, '0.00' when there is no whole.
+function homePercent_(part, whole) {
+  return whole > 0 ? (part / whole * 100).toFixed(2) : '0.00';
+}
+
+// '15% of income', to the whole percent; a share that rounds to nothing reads
+// '<1% of income'. Empty when there is no income to be a share of.
+function homeShare_(amount, income) {
+  if (!(income > 0)) return '';
+  const percent = Math.round(amount / income * 100);
+  return (percent < 1 ? '<1' : String(percent)) + '% of income';
+}
+
+// A month is decided by occurred_at as it was written, in its own timezone,
+// as on the Transactions screen. Each transaction is converted at the rate on
+// its own day and rounded to the penny before it is added, so the figures add
+// up exactly: categories to Spending, and Income − Spending − Debt repaid −
+// Invested to Left over. Net worth is at today's rate.
+function buildHomeView_(month, display, today) {
+  const money = moneyFormatter_();
+  const categories = categoryIndex_();
+  const accountOf = {};
+  const accounts = readAccounts_();
+  accounts.forEach(function(row) { accountOf[String(row.id)] = row; });
+
+  const noRate = {};
+  // An amount in the display currency at the rate on `day`, to the penny; 0
+  // (and the currency remembered for the note) when there is no rate.
+  const inDisplay = function(amount, accountId, day) {
+    const account = Object.prototype.hasOwnProperty.call(accountOf, String(accountId)) ? accountOf[String(accountId)] : null;
+    if (account === null) return 0;
+    const currency = textOf_(account.currency_code);
+    try { return roundMoney_(convert_(Number(amount) || 0, currency, display, day)); }
+    catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return 0; }
+  };
+
+  let income = 0, spending = 0, essential = 0, discretionary = 0, repaid = 0, invested = 0, borrowed = 0, count = 0;
+  const byCategory = {};
+  liveRows_(readTransactions_()).forEach(function(row) {
+    const at = wallTimeText_(row.occurred_at);
+    if (at.slice(0, 7) !== month) return;
+    count++;
+    const key = textOf_(row.subcategory_key);
+    const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
+    if (category === null) return;
+    const kind = textOf_(category.kind_key);
+    const day = at.slice(0, 10);
+    if (kind === INCOME_KIND) { income += inDisplay(row.to_amount, row.to_account_id, day); return; }
+    if (kind === SPENDING_KIND) {
+      const amount = inDisplay(row.from_amount, row.from_account_id, day);
+      spending += amount;
+      if (textOf_(category.necessity) === HOME_ESSENTIAL) essential += amount;
+      if (textOf_(category.necessity) === HOME_DISCRETIONARY) discretionary += amount;
+      const categoryKey = textOf_(category.category_key);
+      if (!Object.prototype.hasOwnProperty.call(byCategory, categoryKey)) {
+        byCategory[categoryKey] = { key: categoryKey, label: textOf_(category.category_value), icon: textOf_(category.icon), tone: SPENDING_KIND, badge: '', amount: 0 };
+      }
+      byCategory[categoryKey].amount += amount;
+      return;
+    }
+    // Money that left the bank for a debt or an investment, and money that
+    // came back into the bank from an investment or a lender.
+    if (key === HOME_DEBT_REPAYMENT) repaid += inDisplay(row.from_amount, row.from_account_id, day);
+    if (key === HOME_INVEST) invested += inDisplay(row.from_amount, row.from_account_id, day);
+    if (key === HOME_WITHDRAW) invested -= inDisplay(row.to_amount, row.to_account_id, day);
+    if (key === HOME_BORROWING) borrowed += inDisplay(row.to_amount, row.to_account_id, day);
+  });
+
+  income = roundMoney_(income); spending = roundMoney_(spending); essential = roundMoney_(essential); discretionary = roundMoney_(discretionary);
+  repaid = roundMoney_(repaid); invested = roundMoney_(invested); borrowed = roundMoney_(borrowed);
+  // Borrowed money is not income: it is not added here or taken off anywhere.
+  const left = roundMoney_(income - spending - repaid - invested);
+
+  // Net worth today: the accounts the Accounts screen adds up.
+  let netWorth = 0;
+  accounts.filter(isActive_).forEach(function(row) {
+    if (accountTypeKey_(row) === '') return;   // its subtype was removed from the sheet
+    try { netWorth += netWorthContribution_(row, today, display); }
+    catch (error) { if (error.message !== 'no_rate') throw error; noRate[textOf_(row.currency_code)] = true; }
+  });
+  netWorth = roundMoney_(netWorth);
+
+  const figure = function(amount) { return { amount: amountText_(amount), text: money(amount, display, 0) }; };
+  const iconOf = function(key, fallback) { return Object.prototype.hasOwnProperty.call(categories, key) && textOf_(categories[key].icon) !== '' ? textOf_(categories[key].icon) : fallback; };
+
+  // The bar: how the income was used. A part below zero has no segment; when
+  // the month is short the three uses fill the bar between them.
+  const parts = [
+    { key: 'spending', label: 'Spending',    amount: spending },
+    { key: 'debt',     label: 'Debt repaid', amount: repaid },
+    { key: 'invest',   label: 'Invested',    amount: invested },
+    { key: 'left',     label: 'Left over',   amount: left },
+  ];
+  let whole = 0;
+  parts.forEach(function(part) { whole += Math.max(0, part.amount); });
+
+  // Where it went: spending by category, then the two transfers that use
+  // income. Largest first; nothing at zero or below.
+  const rows = Object.keys(byCategory).map(function(key) { return byCategory[key]; }).concat([
+    { key: HOME_DEBT_REPAYMENT, label: 'Debt repaid', icon: iconOf(HOME_DEBT_REPAYMENT, 'card'), tone: TRANSFER_KIND, badge: 'transfer', amount: repaid },
+    { key: HOME_INVEST,         label: 'Invested',    icon: iconOf(HOME_INVEST, 'chart'),        tone: TRANSFER_KIND, badge: 'transfer', amount: invested },
+  ]).map(function(row) { row.amount = roundMoney_(row.amount); return row; })
+    .filter(function(row) { return row.amount > 0; })
+    .sort(function(a, b) { return b.amount - a.amount || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0); });
+  const largest = rows.length > 0 ? rows[0].amount : 0;
+
+  const missing = Object.keys(noRate);
+  const monthLabel = monthOption_(month).label;
+  return {
+    month:            month,
+    title:            monthLabel,
+    display_currency: display,
+    count:            count,
+    note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.',
+    left_over: {
+      label:       'Left over',
+      amount:      amountText_(left),
+      text:        money(left, display, 0),
+      // Red only when the month is short.
+      tone:        left < 0 ? 'neg' : left > 0 ? 'pos' : '',
+      status:      left < 0 ? 'short' : left > 0 ? 'surplus' : '',
+      status_text: left < 0 ? 'Short this month' : left > 0 ? 'Surplus' : '',
+      status_icon: left < 0 ? 'alert' : 'check',
+    },
+    net_worth: { label: 'Net worth', amount: amountText_(netWorth), text: money(netWorth, display, 0), note: 'all accounts, today' },
+    // Nothing to draw a bar from: the sentence takes its place.
+    bar: {
+      label:      'How the month\u2019s income was used',
+      show:       whole > 0,
+      empty_text: count === 0 ? 'Nothing recorded in ' + monthLabel + ' yet. Add the first transaction to see where the money goes.'
+                              : 'No income, spending, repayment or investing recorded in ' + monthLabel + ' yet.',
+      add_label:  'Add transaction',
+      parts:      parts.map(function(part) {
+        return { key: part.key, label: part.label, amount: amountText_(part.amount), text: money(part.amount, display, 0), show: part.amount > 0, percent: homePercent_(Math.max(0, part.amount), whole) };
+      }),
+    },
+    tiles: [
+      { key: 'income',   label: 'Income',      amount: amountText_(income),   text: money(income, display, 0),   tone: 'pos' },
+      { key: 'spending', label: 'Spending',    amount: amountText_(spending), text: money(spending, display, 0), tone: '' },
+      { key: 'debt',     label: 'Debt repaid', amount: amountText_(repaid),   text: money(repaid, display, 0),   tone: '' },
+      { key: 'invest',   label: 'Invested',    amount: amountText_(invested), text: money(invested, display, 0), tone: '' },
+    ],
+    essential:     figure(essential),
+    discretionary: figure(discretionary),
+    // The month was partly funded by debt. Empty text when nothing was borrowed.
+    borrowed: {
+      amount:  amountText_(borrowed),
+      text:    money(borrowed, display, 0),
+      warning: borrowed > 0,
+      title:   borrowed > 0 ? money(borrowed, display, 0) + ' was borrowed this month.' : '',
+      detail:  borrowed > 0 ? 'Borrowed money is a transfer from a debt account, not income, so it is not counted in what is left over.' : '',
+    },
+    where: {
+      title: 'Where it went',
+      // The sentence in pieces, so the two amounts can stand out.
+      split: spending > 0 ? [
+        { text: 'Of ' + money(spending, display, 0) + ' spent, ', strong: false },
+        { text: money(essential, display, 0), strong: true },
+        { text: ' was essential and ', strong: false },
+        { text: money(discretionary, display, 0), strong: true },
+        { text: ' discretionary.', strong: false },
+      ] : [],
+      rows: rows.map(function(row) {
+        return {
+          key:        row.key,
+          label:      row.label,
+          icon:       row.icon,
+          tone:       row.tone,
+          badge:      row.badge,
+          amount:     amountText_(row.amount),
+          text:       money(row.amount, display, 0),
+          share_text: homeShare_(row.amount, income),
+          bar:        homePercent_(row.amount, largest),
+        };
+      }),
+    },
+  };
+}

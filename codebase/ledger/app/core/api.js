@@ -177,6 +177,9 @@ export const LedgerAPI = {
   createBeneficiary: name => _post({ action: 'create_beneficiary', beneficiary_value: name }),
   updateBeneficiary: fields => _post({ action: 'update_beneficiary', ...fields }),
   retireBeneficiary: (key, expectedUpdatedAt) => _post({ action: 'retire_beneficiary', beneficiary_key: key, expected_updated_at: expectedUpdatedAt }),
+
+  // Home (task 11). `month` is yyyy-MM; '' means this month.
+  viewHome: month => _get(_filled({ action: 'view_home', month })),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.
