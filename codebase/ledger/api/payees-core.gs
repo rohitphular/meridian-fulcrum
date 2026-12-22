@@ -1,6 +1,6 @@
 // =============================================================================
 // LEDGER — Payees: the tab; a payee added or brought back with a transaction;
-// rename, merge and retire; the hint under the payee field (match_payee); what
+// one added on the Payees screen (create_payee); rename, merge and retire; the hint under the payee field (match_payee); what
 // get_options needs; and the Payees screen's payload.
 // =============================================================================
 
@@ -171,6 +171,76 @@ function payeeOptions_() {
     bySub[key] = bySub[key].sort(function(a, b) { return b.count - a.count || byName(a, b); }).map(function(entry) { return entry.id; });
   });
   return { list: list, bySub: bySub };
+}
+
+// ── create_payee ──────────────────────────────────────────────────────────────
+
+// The empty form the Payees screen opens for a new payee, and what a new
+// payee's checks start from: nothing set, nothing linked.
+function blankPayee_() {
+  return { name: '', payee_type_key: '', channel: '', area: '', beneficiary_key: '', linked_account_id: '' };
+}
+
+// A payee added on the Payees screen, before any transaction names it: a name
+// and, when given, the attributes the edit form saves, under the same checks.
+// The name follows the rule a name typed with a transaction follows:
+//   - a payee in use has it: refused, and the answer names that payee;
+//   - a payee of that name was merged into one in use: refused, and the
+//     answer names the payee it became;
+//   - a retired payee has it (or is what a merged one became): it comes back
+//     as it was, as it does when its name is typed with a transaction. No
+//     second payee of that name is made, and its own attributes are kept.
+// The same request sent again (its answer was lost) is answered "Already
+// saved." with the first answer. The name is never logged.
+function createPayee_(body) {
+  const request = requestIdOf_(body);
+  if (request.ok !== true) return request;
+  const recalled = recalledRequest_('create_payee', request.id);
+  if (recalled !== null) return recalled;
+
+  const sheet = payeesSheet_();
+  const payees = liveRows_(sheetToObjects(sheet));
+  const name = textOf_(body.name);
+  const key = normalise_(name);
+  if (key === '') return { ok: false, error: 'payee_name_required' };
+  const long = textTooLong_(name, TEXT_LIMITS.name, 'The name');
+  if (long !== null) return long;
+  // Everything but the name, checked as an edit of a payee with nothing set.
+  const rest = Object.assign({}, body);
+  delete rest.name;
+  const checked = validatePayee_(rest, blankPayee_(), { payees: payees, accounts: readAccounts_(), beneficiaries: readLookup_('beneficiaries') });
+  if (checked.ok !== true) return checked;
+
+  const live = payees.find(function(payee) { return normalise_(payee.name) === key; });
+  const row = live !== undefined ? live : mergedPayeeFor_(key, payees);
+  const quoted = '\u201c' + name + '\u201d';
+  if (row !== undefined && isActive_(row)) {
+    const kept = textOf_(row.name);
+    const which = { payee: { id: String(row.id), name: kept } };
+    if (live !== undefined) return { ok: false, error: 'payee_name_taken', message: quoted + ' matches the existing payee ' + kept + '. Use that one.', data: which };
+    return { ok: false, error: 'payee_name_merged', message: quoted + ' was merged into ' + kept + '. Use ' + kept + '.', data: which };
+  }
+
+  let data;
+  if (row !== undefined) {
+    row.is_active = true;
+    writeObject_(sheet, stampUpdate_(row));
+    console.log('createPayee_: revived=' + row.id);
+    const kept = textOf_(row.name);
+    data = { id: String(row.id), name: kept, created: false, revived: true,
+      message: (live !== undefined ? kept + ' was retired' : quoted + ' was merged into ' + kept + ', which was retired') + '. '
+        + kept + ' is back in the payee list, as it was.' };
+  } else {
+    const made = stampCreate_(Object.assign({
+      payee_type_key: '', channel: '', area: '', city: '', country: '',
+      linked_account_id: '', beneficiary_key: '', is_active: true, merged_into_id: '', notes: '',
+    }, checked.changes, { name: name }));
+    appendObject_(sheet, made);
+    console.log('createPayee_: created=' + made.id);
+    data = { id: made.id, name: name, created: true, revived: false, message: 'Added ' + name + '. It is offered when you add a transaction.' };
+  }
+  rememberRequest_('create_payee', request.id, { id: data.id, name: data.name, created: data.created, revived: data.revived });
+  return { ok: true, data: data };
 }
 
 // ── update_payee, merge_payee, retire_payee ───────────────────────────────────
@@ -411,10 +481,12 @@ function viewPayees_(params) {
   payees.forEach(function(row) { linked[textOf_(row.beneficiary_key)] = true; });
   const beneficiaryName = {};
   const beneficiaries = [{ value: '', label: PAYEE_NOT_SET }];
+  // What a new payee can be given: only what is in use now.
+  const newBeneficiaries = [{ value: '', label: PAYEE_NOT_SET }], newDebts = [{ value: '', label: PAYEE_NOT_SET }];
   bySortOrder_(readLookup_('beneficiaries')).forEach(function(row) {
     const key = textOf_(row.beneficiary_key);
     beneficiaryName[key] = textOf_(row.beneficiary_value);
-    if (isActive_(row)) beneficiaries.push({ value: key, label: beneficiaryName[key] });
+    if (isActive_(row)) { beneficiaries.push({ value: key, label: beneficiaryName[key] }); newBeneficiaries.push({ value: key, label: beneficiaryName[key] }); }
     else if (linked[key] === true) beneficiaries.push({ value: key, label: beneficiaryName[key] + ' (retired)' });
   });
   // The debts a payee's interest and fees can belong to: the open ones, and a
@@ -428,6 +500,7 @@ function viewPayees_(params) {
     return textOf_(a.name).toLowerCase().localeCompare(textOf_(b.name).toLowerCase());
   }).forEach(function(account) {
     debts.push({ value: String(account.id), label: textOf_(account.name) + (isActive_(account) ? '' : ' (closed)') });
+    if (isActive_(account)) newDebts.push({ value: String(account.id), label: textOf_(account.name) });
   });
 
   const noRate = {};
@@ -629,7 +702,20 @@ function viewPayees_(params) {
       search_label: 'Search payees',
       limits:       textLimits_(),
       unset:        { label: 'No type set (' + unsetCount + ')', count: unsetCount },
-      empty_text:   filtered ? 'No payee matches.' : 'No payees yet. Type a name in the Payee field when you add a transaction.',
+      empty_text:   filtered ? 'No payee matches.' : 'No payees yet. Add one here, or type a name in the Payee field when you add a transaction.',
+      // Adding a payee here (create_payee): the button, and the form it opens.
+      // The form is the edit form, empty; its lists of people and debts hold
+      // only what is in use now.
+      add: {
+        label:         'New payee',
+        title:         'New payee',
+        hint:          'Only the name is needed. The rest can be set now or later.',
+        save_label:    'Add payee',
+        cancel_label:  'Cancel',
+        form:          blankPayee_(),
+        beneficiaries: newBeneficiaries,
+        debts:         newDebts,
+      },
       // The edit form's lists, each starting with "Not set".
       types:        [{ value: '', label: PAYEE_NOT_SET }].concat(types.map(function(type) { return { value: type.value, label: type.label }; })),
       channels:     [{ value: '', label: PAYEE_NOT_SET }].concat(channels),

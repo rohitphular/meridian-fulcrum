@@ -190,3 +190,49 @@ def test_every_screen_and_every_tab_is_the_same_after_the_sheet_is_lost_and_rest
     assert statuses(steps) == ALL_DONE
     assert steps[0]["text"] == "Nothing new to copy"
     assert diff(views, all_views(live, EVERY_MONTH)) == []
+
+
+def test_a_payee_added_on_the_payees_screen_and_never_used_is_copied_kept_out_of_the_totals_and_restored(live, connect, query):
+    request = "3f2b8c1e-5a47-4d0b-9c6e-0123456789ab"
+    made = ok(live.post(action="create_payee", name="Kept For Later", payee_type_key="merchant", channel="in-person", area="Leeds", request_id=request))
+    assert (made["created"], made["revived"]) == (True, False)
+    # The same save sent again (its answer was lost) makes no second payee.
+    again = ok(live.post(action="create_payee", name="Kept For Later", request_id=request))
+    assert (again["id"], again["already_saved"], again["message"]) == (made["id"], True, "Already saved.")
+    assert [row["id"] for row in live.tabs()["payees"] if row["name"] == "Kept For Later"] == [made["id"]]
+
+    def shown() -> dict:
+        return next(row for row in ok(live.get(action="view_payees"))["rows"] if row["id"] == made["id"])
+
+    def offered() -> bool:
+        return any(payee["id"] == made["id"] for payee in ok(live.get(action="get_options"))["add_form"]["payees"])
+
+    before = shown()
+    assert (before["used"], before["spent"], before["received"], before["amount_text"], before["all_time"]) == (0, "0.00", "0.00", "", None)
+    assert before["line"] == "Merchant \u00b7 In person \u00b7 Leeds \u00b7 not used" and offered()
+    assert [action["label"] for action in before["actions"]] == ["Edit", "Merge into\u2026", "Remove"]
+
+    # Pull copies it; the reports, which name the payees that were used, leave it out.
+    live.clock(NOVEMBER)
+    assert statuses(sync(live, connect, rate_source=no_rates)) == ALL_DONE
+    assert query("SELECT name, payee_type_key, channel, area, is_active, deleted_at FROM payees WHERE id = %s", (made["id"],)) == [("Kept For Later", "merchant", "in-person", "Leeds", True, None)]
+    totals = query("SELECT payload FROM reports WHERE report_key = 'payee-totals'")
+    assert totals != [] and all(made["id"] not in {row[0] for row in payload["rows"]} for (payload,) in totals)
+    # History has left the sheet by now. The payee has none, so it reads as before and can still be removed.
+    assert ok(live.get(action="get_options"))["add_form"]["earliest_at"] != ""
+    assert diff(before, shown()) == [] and offered()
+    assert sync(live, connect, rate_source=no_rates)[0]["text"] == "Nothing new to copy"
+
+    # The sheet is lost and filled again from PostgreSQL: the payee is back as it was, row and screen.
+    views, tabs = all_views(live, IN_WINDOW), live.tabs()
+    live.wipe()
+    live.property("LEDGER_RESTORE_ALLOWED", "yes")
+    assert restore(connect, live.backend, "yes", CONFIRM_TEXT)["skipped"] == []
+    assert _rows(live.tabs(), "payees") == _rows(tabs, "payees")
+    assert diff(views, all_views(live, IN_WINDOW)) == []
+    assert diff(before, shown()) == [] and offered()
+
+    # Removed while unused: marked deleted in the sheet, and so in PostgreSQL at the next sync.
+    assert ok(live.post(action="retire_payee", id=made["id"], expected_updated_at=shown()["updated_at"]))["removed"] is True
+    assert statuses(sync(live, connect, rate_source=no_rates)) == ALL_DONE
+    assert query("SELECT deleted_at IS NOT NULL FROM payees WHERE id = %s", (made["id"],)) == [(True,)]

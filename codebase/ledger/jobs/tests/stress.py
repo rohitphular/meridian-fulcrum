@@ -359,4 +359,7 @@ def build_book(live: Any, seed: int = 7, count: int = 140, end: datetime = datet
         for day, body in entries:
             if datetime(2026, month, day, 9, 0) <= end:
                 ok(live.post(action="create_transaction", occurred_at=f"2026-{month:02d}-{day:02d}T09:00", **body), f"month {month} day {day}")
+    # A payee added on the Payees screen and never used: it is in no transaction, total or report, and
+    # is still copied, shown and restored like any other.
+    ids["unused_payee"] = ok(live.post(action="create_payee", name="Kept For Later", payee_type_key="merchant", channel="in-person", area="Leeds"), "create_payee")["id"]
     return ids

@@ -2,6 +2,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
+import { newRequestId } from './add.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
@@ -16,7 +17,9 @@ let _sending = false;
 // Who was paid and who paid, as the server sends them: three summaries of
 // spending and the list, most spent first. The search and the "no type" filter
 // are sent to the server; nothing is filtered or added up here. Tapping a row
-// shows its actions: edit, merge into another payee, retire.
+// shows its actions: edit, merge into another payee, retire. The server's
+// `add` puts a button beside the search that opens the edit form, empty, for
+// a payee that has no transaction yet.
 export function renderPayees(mount) {
   _mount = mount;
   mount.innerHTML = `<div id="payRoot">${_page()}</div>`;
@@ -38,12 +41,36 @@ export function payeeBody(row, draft) {
   return { id: row.id, expected_updated_at: row.updated_at, name: draft.name, payee_type_key: draft.payee_type_key, channel: draft.channel, area: draft.area, beneficiary_key: draft.beneficiary_key, linked_account_id: draft.linked_account_id };
 }
 
+// What the server's `add` must hold for the button and its form to be drawn.
+// A server that sends none (an older one) gets no button.
+export function canAdd(data) {
+  const add = data?.add;
+  return add !== null && typeof add === 'object' && ['label', 'title', 'hint', 'save_label', 'cancel_label'].every(key => typeof add[key] === 'string')
+    && add.label !== '' && add.form !== null && typeof add.form === 'object';
+}
+
+// The draft a new payee starts from: the server's empty form, and an id of
+// its own. The id goes with the save, so the same draft saved twice (its
+// first answer was lost) is one payee.
+export function newPayeeDraft(add, requestId) {
+  return { ...add.form, request_id: requestId };
+}
+
+// What a save of the new-payee form sends: the fields on screen and the
+// draft's id.
+export function newPayeeBody(draft) {
+  return { ...draft };
+}
+
 // The payees a row can be merged into: every one the server offers but itself.
 export function mergeTargets(targets, id) {
   return targets.filter(target => target.id !== id);
 }
 
 // ── Markup ────────────────────────────────────────────────────────────────────
+
+// The page and the new payee's card as they are drawn from the state, for the tests.
+export { _page as payeesPage, _new as newPayeeCard };
 
 function _page() {
   const p = state.payees;
@@ -52,11 +79,13 @@ function _page() {
   }
   if (p.status !== 'ok') return pageHead('Payees') + card('', '<p class="mut" role="status">Loading payees…</p>');
   const d = p.data;
-  if (d.count === 0) return pageHead('Payees') + card('', emptyState('store', d.empty_text));
+  const add = canAdd(d) ? button(d.add.label, { id: 'payNew', iconName: 'plus', variant: 'primary' }) : '';
+  if (d.count === 0) return pageHead('Payees') + (add === '' ? '' : `<div class="ctl pay-filter">${add}</div>`) + '<div id="payAdd"></div>' + card('', emptyState('store', d.empty_text));
   return pageHead('Payees', ' ')
     + '<div id="payTop"></div>'
     + `<div class="ctl pay-filter"><div class="search">${icon('search')}<input id="payQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(p.q)}"></div>`
-    + `<button type="button" id="payUnset" aria-pressed="${d.filter.unset_only === true}">${esc(d.unset.label)}</button></div>`
+    + `<button type="button" id="payUnset" aria-pressed="${d.filter.unset_only === true}">${esc(d.unset.label)}</button>${add}</div>`
+    + '<div id="payAdd"></div>'
     + '<div id="payList"></div>';
 }
 
@@ -90,6 +119,7 @@ function _card(entry) {
 // Draws everything but the search box, so typing is never interrupted.
 function _paint() {
   const d = state.payees.data;
+  if (el('payAdd') !== null) el('payAdd').innerHTML = state.payees.mode === 'new' && canAdd(d) ? _new() : '';
   if (el('payList') === null) return;
   el('payRoot').querySelector('.ph .sub').textContent = d.summary;
   el('payTop').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report) + cardsNote(d.cards_note) + `<div class="grid pay-cards">${d.cards.map(_card).join('')}</div>`;
@@ -120,19 +150,32 @@ const _error = () => (state.payees.error === '' ? '' : message('err', state.paye
 
 // Name, type, channel, area, the beneficiary this payee is, if it is one of
 // the people you spend on, and the debt its interest and fees belong to, if
-// it charges them. The lists are the server's.
+// it charges them. The lists are the server's. With no row it is the form of
+// a new payee: the same fields, with the people and debts a new payee can be
+// given, and the server's words on its buttons.
 function _edit(row) {
-  const d = state.payees.data;
+  const fresh = row === null;
+  const d = fresh ? { ...state.payees.data, beneficiaries: state.payees.data.add.beneficiaries, debts: state.payees.data.add.debts } : state.payees.data;
   const f = state.payees.draft;
-  return `<form class="pay-edit" id="payForm" novalidate autocomplete="off" data-id="${esc(row.id)}">${_error()}<div class="form">`
+  const words = state.payees.data.add;
+  return `<form class="pay-edit" id="payForm" novalidate autocomplete="off"${fresh ? '' : ` data-id="${esc(row.id)}"`}>${_error()}<div class="form">`
     + `<div class="field"><label for="payName">Name</label><input id="payName" data-field="name" autocapitalize="words"${maxLength(d.limits, 'name')} value="${esc(f.name)}"></div>`
     + `<div class="field"><label for="payType">Type</label><select id="payType" data-field="payee_type_key">${_options(d.types, f.payee_type_key)}</select></div>`
     + `<div class="field"><label for="payChannel">Channel</label><select id="payChannel" data-field="channel">${_options(d.channels, f.channel)}</select></div>`
     + `<div class="field"><label for="payArea">Area</label><input id="payArea" data-field="area" autocapitalize="words"${maxLength(d.limits, 'area')} placeholder="${esc(d.area_placeholder)}" value="${esc(f.area)}"></div>`
     + (!Array.isArray(d.beneficiaries) ? '' : `<div class="field wide"><label for="payPerson">${esc(d.beneficiary_label)}</label><select id="payPerson" data-field="beneficiary_key">${_options(d.beneficiaries, f.beneficiary_key)}</select><span class="hint">${esc(d.beneficiary_hint)}</span></div>`)
     + (!Array.isArray(d.debts) ? '' : `<div class="field wide"><label for="payDebt">${esc(d.debt_label)}</label><select id="payDebt" data-field="linked_account_id">${_options(d.debts, f.linked_account_id)}</select><span class="hint">${esc(d.debt_hint)}</span></div>`)
-    + `<div class="field wide"><div class="ctl"><button type="submit" class="primary" id="paySave">${icon('check')}Save changes</button>${button('Cancel', { iconName: 'x', data: { act: 'cancel', id: row.id } })}</div></div>`
+    + `<div class="field wide"><div class="ctl">${fresh
+      ? `<button type="submit" class="primary" id="paySave">${icon('check')}${esc(words.save_label)}</button>${button(words.cancel_label, { iconName: 'x', data: { act: 'cancel-new' } })}`
+      : `<button type="submit" class="primary" id="paySave">${icon('check')}Save changes</button>${button('Cancel', { iconName: 'x', data: { act: 'cancel', id: row.id } })}`}</div></div>`
     + '</div></form>';
+}
+
+// The new payee's form in a card of its own, under the search: the server's
+// title and hint, then the fields.
+function _new() {
+  const words = state.payees.data.add;
+  return `<div class="card pay-new"><h3>${esc(words.title)}</h3><p class="hint">${esc(words.hint)}</p>${_edit(null)}</div>`;
 }
 
 // The first press opened this; the second, on the button that says how many
@@ -160,7 +203,7 @@ const _find = id => state.payees.data.rows.find(row => row.id === id);
 // refused save) never loses what was typed.
 function _capture() {
   const p = state.payees;
-  if (p.mode === 'edit' && el('payForm') !== null) el('payForm').querySelectorAll('[data-field]').forEach(input => { p.draft[input.dataset.field] = input.value.trim(); });
+  if ((p.mode === 'edit' || p.mode === 'new') && el('payForm') !== null) el('payForm').querySelectorAll('[data-field]').forEach(input => { p.draft[input.dataset.field] = input.value.trim(); });
   if (p.mode === 'merge' && el('payInto') !== null) p.into = el('payInto').value;
 }
 
@@ -176,16 +219,45 @@ function _open(id, mode) {
   const p = state.payees;
   const row = _find(id);
   if (row === undefined) return;
+  // The form of a new payee closes with a full draw, which also takes its
+  // entry out of the browser's history.
+  const wasNew = p.mode === 'new';
   p.open = mode === null && p.open === id && p.mode === null ? null : id;
   p.mode = mode;
   p.error = '';
   p.draft = mode === 'edit' ? { ...row.form } : null;
   p.into = mode === 'merge' ? (mergeTargets(p.data.merge_targets, id)[0]?.id ?? '') : '';
-  _paint();
+  if (wasNew) _repaint();
+  else _paint();
   if (mode === 'edit') el('payName').focus({ preventScroll: true });
   else if (mode === 'merge') el('payInto').focus({ preventScroll: true });
   else if (mode === 'retire') _focus('button[data-act="cancel"]', id);
   else _focus('.row.tap', id);
+}
+
+// Opens the new payee's form, empty; a row that was open closes. Pressed
+// again while the form is open, the button only goes back to it.
+function _openNew() {
+  const p = state.payees;
+  if (!canAdd(p.data)) return;
+  if (p.mode !== 'new') {
+    p.open = null;
+    p.mode = 'new';
+    p.error = '';
+    p.into = '';
+    p.draft = newPayeeDraft(p.data.add, newRequestId());
+    _repaint();
+  }
+  const name = el('payName');
+  if (name === null) return;
+  name.scrollIntoView?.({ block: 'center' });
+  name.focus({ preventScroll: true });
+}
+
+function _closeNew() {
+  Object.assign(state.payees, _closed);
+  _repaint();
+  if (el('payNew') !== null) el('payNew').focus({ preventScroll: true });
 }
 
 // ── Saving ────────────────────────────────────────────────────────────────────
@@ -213,6 +285,31 @@ async function _send(id, call) {
   if (state.section === 'payees' && el('payList') !== null) _paint();
 }
 
+// A new payee. A success says what the server says (added, brought back, or
+// already saved) and loads everything again; a refusal shows in the form,
+// which keeps what was typed.
+async function _create() {
+  const p = state.payees;
+  if (_sending || p.mode !== 'new' || p.draft === null) return;
+  _capture();
+  _sending = true;
+  const response = await LedgerAPI.createPayee(newPayeeBody(p.draft));
+  _sending = false;
+  if (response.ok === true) {
+    showMsg(response.data.message);
+    document.dispatchEvent(new CustomEvent('lg:reload'));
+    return;
+  }
+  state.payees.error = response.message;
+  // The answer was lost, so nobody knows whether it was saved: the form stays
+  // open with what was typed, and the list is asked for again. Saving again
+  // sends the same id, and the server answers that it is already saved.
+  if (LOST_ANSWERS.includes(response.error)) { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
+  if (state.section !== 'payees' || el('payAdd') === null) return;
+  _paint();
+  if (el('payName') !== null) el('payName').focus({ preventScroll: true });
+}
+
 // ── Events ────────────────────────────────────────────────────────────────────
 
 function _attachEvents() {
@@ -223,6 +320,8 @@ function _attachEvents() {
     if (b !== null && b.id === 'payRetry') { _load(); return; }
     if (p.status !== 'ok') return;
     if (b !== null && b.id === 'payUnset') { p.unset = !p.unset; _refresh(); return; }
+    if (b !== null && b.id === 'payNew') { _openNew(); return; }
+    if (b !== null && b.dataset.act === 'cancel-new') { _closeNew(); return; }
     if (b !== null && b.dataset.act !== undefined) {
       const id = b.dataset.id;
       const act = b.dataset.act;
@@ -239,9 +338,11 @@ function _attachEvents() {
   root.addEventListener('submit', e => {
     e.preventDefault();
     if (e.target.id !== 'payForm') return;
+    if (state.payees.mode === 'new') { _create(); return; }
     _send(e.target.dataset.id, row => LedgerAPI.updatePayee(payeeBody(row, state.payees.draft)));
   });
   root.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && state.payees.mode === 'new') { e.preventDefault(); _closeNew(); return; }
     if (e.key === 'Escape' && state.payees.mode !== null) { e.preventDefault(); _open(state.payees.open, null); return; }
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
@@ -275,7 +376,8 @@ const _closed = { open: null, mode: null, draft: null, into: '', error: '' };
 // `quiet` is for a change of filter (asked while the user types): nothing
 // covers the page, and the row that was open closes with the old list. A
 // plain load keeps a row that is open, with what is typed in it, as long as
-// the new list still has that payee.
+// the new list still has that payee. The form of a new payee belongs to no
+// row: it stays open through both, with what is typed in it.
 async function _ask(quiet = false) {
   const ticket = ++_ticket;
   clearTimeout(_typing);
@@ -284,7 +386,7 @@ async function _ask(quiet = false) {
   const data = response.ok === true ? response.data : null;
   const now = state.payees;
   const readable = _readable(data);
-  const gone = quiet || !readable || now.open === null || !data.rows.some(row => row !== null && typeof row === 'object' && row.id === now.open);
+  const gone = now.mode !== 'new' && (quiet || !readable || now.open === null || !data.rows.some(row => row !== null && typeof row === 'object' && row.id === now.open));
   state.payees = readable
     ? { ...now, ...(gone ? _closed : {}), status: 'ok', data, message: '' }
     : { ...now, status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message };

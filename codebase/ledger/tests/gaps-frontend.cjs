@@ -62,7 +62,7 @@ test('no form sends a second change while one is on its way, whichever way it is
     'app/sections/add.js': [['async function _save()', 'if (a.saving) return;']],
     'app/sections/accounts.js': [['async function _save()', 'if (_sending || f === null) return;'], ['async function _close()', 'if (_sending || f === null) return;'], ['async function _saveValuation()', 'if (_sending || v === null) return;']],
     'app/sections/recurring.js': [['async function _save()', '_sending'], ['async function _stop()', '_sending']],
-    'app/sections/payees.js': [['async function _send(', '_sending']],
+    'app/sections/payees.js': [['async function _send(', '_sending'], ['async function _create()', '_sending']],
     'app/sections/transactions.js': [['async function _delete(', '_sending']],
     'app/sections/budget.js': [['async function _set()', 'if (_sending || el(\'budSub\') === null) return;']],
     'app/sections/categories.js': [['async function _seed()', 'if (_sending) return;']],

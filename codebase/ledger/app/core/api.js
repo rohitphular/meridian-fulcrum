@@ -122,7 +122,7 @@ const _filled = fields => Object.fromEntries(Object.entries(fields).filter(([, v
 // answer. A POST that times out may still have been saved. Saving a new
 // transaction again is safe: it carries the draft's request_id, and the server
 // answers a second save of the same draft with the row it already has. The
-// same holds for a new recurring item, account and beneficiary.
+// same holds for a new recurring item, account, beneficiary and payee.
 function _send(body) {
   const url = _scriptUrl();
   if (url === null) return Promise.resolve(_fail('not_configured'));
@@ -217,6 +217,8 @@ export const LedgerAPI = {
   // matchPayee is asked as the user types, so it never raises the loader.
   matchPayee:  name => _get({ action: 'match_payee', name }, true),
   viewPayees:  (filter = {}, quiet = false) => _get(_filled({ action: 'view_payees', ...filter }), quiet),
+  // createPayee (0.25) carries the draft's request_id, like the other creates.
+  createPayee: fields => _post({ action: 'create_payee', ...fields }),
   updatePayee: fields => _post({ action: 'update_payee', ...fields }),
   mergePayee:  (fromId, intoId, expectedUpdatedAt) => _post({ action: 'merge_payee', from_id: fromId, into_id: intoId, expected_updated_at: expectedUpdatedAt }),
   retirePayee: (id, expectedUpdatedAt) => _post({ action: 'retire_payee', id, expected_updated_at: expectedUpdatedAt }),

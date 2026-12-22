@@ -23,6 +23,15 @@ card or to buy now pay later is counted once: what was bought on it is already i
 Spending, so the repayment is not in Debt repaid (Home says how much was paid to cards
 in a sentence under the tiles). Repayments to loans and mortgages are Debt repaid.
 
+A payee is added in one of two ways: by typing a new name in the Payee field of Add
+transaction, or with **New payee** on the Payees screen, before any transaction names
+it. Either way a name is compared after normalising (capitals, spaces, punctuation
+and accents do not make a different payee). On Payees, a name that is in use is
+refused and the payee is named; a name that was merged away is refused and the payee
+it became is named; the name of a retired payee brings that payee back as it was.
+Payees is also where a payee is edited, merged into another, retired, or removed if
+it was never used.
+
 There is one environment, `prod`: one sheet, one Apps Script deployment, one database.
 
 | Folder | What it is |

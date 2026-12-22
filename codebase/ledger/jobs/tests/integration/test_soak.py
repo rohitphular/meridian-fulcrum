@@ -50,6 +50,7 @@ class _Life:
         # Whether some month, at some sync, had a repayment to a card and one to another debt.
         self.paid_cards = self.repaid_debt = False
         self.loan = ""
+        self.made_payees = 0
 
     # ── What the sheet has now ───────────────────────────────────────────────
     def form(self) -> dict:
@@ -181,7 +182,12 @@ class _Life:
             return
         row, other = self.rnd.sample(rows, 2)
         choice = self.rnd.random()
-        if choice < 0.5:
+        if choice < 0.15:
+            # Added on the Payees screen, before any transaction names it. Later steps may rename it,
+            # merge it away, remove it or use it; a name that is taken or was merged away is refused.
+            self.made_payees += 1
+            self.post("create_payee", action="create_payee", name=f"Kept For Later {self.made_payees % 7}", payee_type_key=self.rnd.choice(["", "merchant"]), area=self.rnd.choice(["", "Leeds"]))
+        elif choice < 0.5:
             self.post(
                 "update_payee", action="update_payee", id=row["id"], expected_updated_at=row["updated_at"], name=row["name"], city=self.rnd.choice(["Leeds", "Pune", ""]), notes="seen in the soak"
             )
@@ -383,6 +389,7 @@ def test_a_few_hundred_random_operations_with_syncs_and_prunes_between_them(live
     ):
         assert done.get(kind, 0) > 0, (kind, done, life.refusals)
     assert done.get("merge_payee", 0) + done.get("update_payee", 0) + done.get("retire_payee", 0) > 0
+    assert done.get("create_payee", 0) > 0, (done, life.refusals)
     assert sum(done.values()) > OPERATIONS * 0.6, (done, life.refusals)
     assert len(cutoffs) >= 4, cutoffs
     assert life.paid_cards and life.repaid_debt, "the life had a repayment to a card and one to a loan"
