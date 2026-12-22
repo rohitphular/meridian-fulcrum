@@ -135,11 +135,17 @@ function setBudget_(body) {
 
 // Planned surplus for `month`: expected income − commitments − the targets
 // of everything that is not already a commitment.
-//   expected income, commitments — what Recurring expects in that month; a
-//             repayment to a card is not one, and the note says so
+//   expected income, commitments — what Recurring expects in that month. A
+//             repayment to a card is one only for the part that recurring
+//             spending on that card does not cover (monthPlan_)
 //   targets — the targets in force in that month; a subcategory that also has
 //             a recurring transaction in the month is counted once, as the
-//             commitment
+//             commitment. A card repayment that is a commitment pays for
+//             things no recurring transaction expects, and those are what the
+//             targets plan for: so that much of the targets is taken to be
+//             bought on the cards and is not counted a second time. Which
+//             account a target is spent from is not known; the note says what
+//             was assumed.
 // Every amount is converted as everywhere else in the app: at the rate of the
 // day, and when that day has none, the latest one before it (rateOn_). For a
 // plan the day is today, so its income and commitments equal Recurring's.
@@ -166,7 +172,9 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
     if (committed > 0) twice.push(Object.prototype.hasOwnProperty.call(categories, budget.key) ? textOf_(categories[budget.key].subcategory_value) : budget.key);
     targets += Math.max(0, roundMoney_(target - committed));
   });
-  targets = roundMoney_(targets);
+  // What the card repayments in commitments already pay for.
+  const onCards = Math.min(roundMoney_(targets), plan.cardsCounted);
+  targets = roundMoney_(targets - onCards);
   const surplus = roundMoney_(plan.income - plan.commitments - targets);
   const tidy = function(amount) { return budgetMoney_(money, amount, display); };
   const hasFigure = plan.income > 0;
@@ -177,8 +185,12 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
     notes.push(twice.length === 1 ? twice[0] + ' has a target and a recurring transaction: the recurring amount is a commitment, and only the rest of the target is counted as a target.'
       : twice.slice(0, -1).join(', ') + ' and ' + twice[twice.length - 1] + ' each have a target and a recurring transaction: the recurring amounts are commitments, and only the rest of each target is counted as a target.');
   }
-  // A repayment to a card is not a commitment (monthPlan_): say where it went.
-  if (hasFigure && plan.cards > 0) notes.push(tidy(plan.cards) + ' of repayments to cards is not a commitment here: what is bought on the cards is already counted as bills and targets.');
+  // Repayments to cards (monthPlan_): say what was counted, and as what.
+  if (hasFigure && plan.cards > 0) notes.push(tidy(plan.cards) + ' of repayments to ' + plan.cardsWords + ' is not a commitment here: the recurring spending on them already is.');
+  if (hasFigure && plan.cardsCounted > 0) {
+    notes.push(tidy(plan.cardsCounted) + ' of repayments to ' + plan.cardsCountedWords + ' is a commitment'
+      + (onCards > 0 ? ', and ' + tidy(onCards) + ' of the targets is taken to be bought on them, so it is not counted a second time.' : ': no recurring spending on them covers it.'));
+  }
   return {
     show:        counted > 0 || plan.count > 0,
     title:       'Planned surplus',
@@ -189,8 +201,13 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
     tone:        hasFigure && surplus < 0 ? 'neg' : '',
     income:      amountText_(plan.income),
     commitments: amountText_(plan.commitments),
-    // Expected repayments to cards: in no figure here; the note says so.
-    cards:       amountText_(plan.cards),
+    // Expected repayments to cards: `cards` is in no figure here,
+    // `cards_counted` is inside commitments, and `targets_on_cards` is the part
+    // of the targets left out because those repayments pay for it. The note
+    // says each.
+    cards:            amountText_(plan.cards),
+    cards_counted:    amountText_(plan.cardsCounted),
+    targets_on_cards: amountText_(onCards),
     targets:     amountText_(targets),
     // How it was worked out, or why there is no figure.
     line:        !hasFigure ? 'No income is expected in ' + monthLabel + ', so there is no planned surplus yet. Add your pay on Recurring.'

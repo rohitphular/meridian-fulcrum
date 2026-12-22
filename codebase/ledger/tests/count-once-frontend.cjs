@@ -30,7 +30,7 @@ test('the sentence about cards is drawn once, straight after the tiles, in quiet
   const data = server();
   assert.equal(homeReadable(data), true);
   const html = homePage({ status: 'ok', data, message: '' });
-  const note = '<p class="sub home-cards">£100 paid to cards is not counted here: what was bought on them is already in Spending.</p>';
+  const note = '<p class="sub home-cards">£100 paid to credit card accounts is not counted here: what was bought on them is already in Spending.</p>';
   assert.equal(html.split(note).length, 2);
   assert.ok(html.includes('Invested</span><b class="">£0</b></div></div>' + note));
   assert.ok(text(html).includes('Spending £100 Debt repaid £50 Invested £0 Left over £1,850'));

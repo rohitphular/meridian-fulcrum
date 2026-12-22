@@ -156,12 +156,13 @@ test('a debt with a schedule and no repayment transaction is flagged until one i
 test('the four figures: total owed with E reducing it, monthly repayments with their share of expected income, still to pay for Loan A only, and the month\u2019s cost of debt', () => {
   const data = fixture().view();
   const owed = sum(1510, 803.14, 10000, pounds(200000), -12);
-  const monthly = sum(191.37, 100, pounds(40000));
+  // Count once: the two card repayments (£100 and ₹40,000) are in no monthly total; the note says so.
+  const monthly = 191.37, cards = sum(100, pounds(40000));
   assert.deepEqual(data.figures.map(row => [row.key, row.label]), [['owed', 'Total owed'], ['monthly', 'Monthly repayments'], ['to_pay', 'Still to pay'], ['cost', 'Cost of debt']]);
   assert.deepEqual(data.figures.map(row => row.amount), [owed.toFixed(2), monthly.toFixed(2), '1339.59', sum(3.5, pounds(10000)).toFixed(2)]);
   assert.equal(figure(data, 'owed').text, '£14,040');
-  assert.equal(figure(data, 'monthly').note, Math.round(monthly / 6400 * 100) + '% of expected income');
-  assert.equal(figure(data, 'monthly').note, '10% of expected income');
+  assert.equal(figure(data, 'monthly').note, Math.round(monthly / 6400 * 100) + '% of expected income; £' + Math.round(cards) + ' to credit card accounts is not counted: what is bought on them is already Spending');
+  assert.equal(figure(data, 'monthly').note, '3% of expected income; £448 to credit card accounts is not counted: what is bought on them is already Spending');
   assert.deepEqual([figure(data, 'to_pay').note, figure(data, 'cost').note, figure(data, 'owed').note], ['debts with an end date', 'November 2026', '']);
   assert.deepEqual([data.month, data.today, data.display_currency, data.title, data.note], [MONTH, TODAY, 'GBP', 'Debts', '']);
   assert.match(data.sub, /^Costliest first.*not the settlement figure\.$/);
@@ -189,12 +190,12 @@ test('with no expected income there is no share, and with no debts a sentence', 
 
 test('the timeline: Loan A ends June 2027, frees 191.37, and the monthly total falls by that', () => {
   const data = fixture().view();
-  const monthly = sum(191.37, 100, pounds(40000));
+  const monthly = 191.37;
   assert.equal(data.timeline.show, true);
   assert.equal(data.timeline.title, 'When each debt ends, and what it frees up');
   assert.deepEqual(JSON.parse(JSON.stringify(data.timeline.rows)).map(row => ({ ...row, id: '' })), [{
     id: '', name: 'Loan A', end_month: '2027-06', end_text: 'Jun 2027', percent: '100.00', frees: '191.37', remaining: sum(monthly, -191.37).toFixed(2),
-    text: 'frees £191 a month → repayments fall to £448',
+    text: 'frees £191 a month → repayments fall to £0',
   }]);
   assert.equal(data.timeline.note, 'Bars are measured from 19 Nov 2026 to June 2027.');
 });

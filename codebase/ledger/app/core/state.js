@@ -96,7 +96,7 @@ export const state = {
   // the payee chosen to merge into, `error` the refusal shown in the row.
   // `mode` 'new' with no row open is the form of a new payee: `draft` then
   // also holds the request_id its save is sent with.
-  payees: { status: 'idle', data: null, message: '', q: '', unset: false, open: null, mode: null, draft: null, into: '', error: '' },
+  payees: { status: 'idle', data: null, message: '', q: '', unset: false, open: null, mode: null, draft: null, kept: null, into: '', error: '' },
 
   // Settings → Beneficiaries (view_beneficiaries). `open` is the key of the
   // row showing its fields and survives a reload, so a row stays open while

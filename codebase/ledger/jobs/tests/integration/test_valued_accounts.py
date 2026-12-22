@@ -75,6 +75,41 @@ def test_a_valued_account_is_worth_the_same_before_and_after_the_movements_since
     assert _row(live, isa)["value"] == "1350.00"
 
 
+def test_deleting_the_latest_valuation_in_the_sheet_values_the_account_from_the_one_before_it_without_a_sync(live, connect):
+    bank = live.ids["bank"]
+    isa = ok(
+        live.post(action="create_account", name="Index ISA", subtype_key="stocks-shares", institution="", currency_code="GBP", ownership_percent="100", tracking_from="2026-07-24", opening_balance="0")
+    )["id"]
+
+    def invest(amount: str, on: str) -> None:
+        ok(live.post(action="create_transaction", subcategory_key="invest", from_account_id=bank, from_amount=amount, to_account_id=isa, to_amount=amount, occurred_at=f"{on}T10:00"))
+
+    ok(live.post(action="create_valuation", account_id=isa, valued_on="2026-07-25", value="1000", note=""))
+    invest("200.10", "2026-07-28")
+    latest = ok(live.post(action="create_valuation", account_id=isa, valued_on="2026-07-29", value="1300", note=""))["id"]
+    invest("0.05", "2026-07-31")
+    invest("50", "2026-08-10")
+    assert statuses(sync(live, connect)) == ALL_DONE
+    live.clock(NOVEMBER)
+    assert statuses(sync(live, connect)) == ALL_DONE
+    # July has left the sheet. The figure is carried for the latest valuation before the cut-off, and
+    # for the one before it.
+    assert [entry["accounts"][isa] for entry in _carry(live)] == [{"valued_on": "2026-07-29", "moved": "0.05", "earlier": {"2026-07-25": "200.15"}}]
+    assert _row(live, isa)["value"] == "1350.05"
+    worth = ok(live.get(action="view_home"))["net_worth"]["amount"]
+
+    # The latest valuation is deleted by hand in the sheet. The one of 25 July is the latest again, and
+    # what moved after it in July (200.15) is no longer in the sheet: the carried figure stands in.
+    live.cell("account_valuations", latest, "deleted_at", "2026-11-19T12:05:00.000Z")
+    live.cell("account_valuations", latest, "updated_at", "2026-11-19T12:05:00.000Z")
+    assert _row(live, isa)["value"] == "1250.15"
+    assert ok(live.get(action="view_home"))["net_worth"]["amount"] == f"{float(worth) - 99.90:.2f}"
+    # The next sync says the same, now with the valuation of 25 July as the latest.
+    assert statuses(sync(live, connect)) == ALL_DONE
+    assert [entry["accounts"][isa] for entry in _carry(live)] == [{"valued_on": "2026-07-25", "moved": "200.15"}]
+    assert _row(live, isa)["value"] == "1250.15"
+
+
 def test_the_carried_figure_comes_back_with_a_restore(live, connect):
     bank = live.ids["bank"]
     isa = ok(

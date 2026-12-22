@@ -77,6 +77,20 @@ function isSpendableDebt_(account, spendable) {
   return account !== null && account !== undefined && Object.prototype.hasOwnProperty.call(spendable, textOf_(account.subtype_key));
 }
 
+// The words for the kinds of account in `found` ({ subtype_key: true }), from
+// their own labels in the lookups, in list order: 'credit card accounts',
+// 'credit card and buy now pay later accounts'. '' when there are none. So a
+// sentence about repayments names what was really paid, and a subtype added
+// in the sheet reads by the label it was given there.
+function subtypeWords_(found) {
+  const subtypes = subtypeIndex_();
+  const labels = bySortOrder_(Object.keys(found).filter(function(key) { return Object.prototype.hasOwnProperty.call(subtypes, key); }).map(function(key) { return subtypes[key]; }))
+    .map(function(row) { return textOf_(row.subtype_value) === '' ? textOf_(row.subtype_key) : textOf_(row.subtype_value).toLowerCase(); });
+  Object.keys(found).sort().forEach(function(key) { if (!Object.prototype.hasOwnProperty.call(subtypes, key)) labels.push(key); });
+  if (labels.length === 0) return '';
+  return (labels.length === 1 ? labels[0] : labels.slice(0, -1).join(', ') + ' and ' + labels[labels.length - 1]) + ' accounts';
+}
+
 // ── Balance, value, net worth ─────────────────────────────────────────────────
 
 // Every row of the transactions tab, deleted ones included (callers pass them
@@ -180,17 +194,25 @@ function valuedAt_(account, valuation) {
 }
 
 // What moved on an account after `valuedOn` and before the cut-off the local
-// job's report was made for: { before: that cut-off, moved }. { before: '',
-// moved: 0 } when there is no report, or it is not for this valuation: every
-// row the sheet holds after the valuation then counts.
+// job's report was made for: { before: that cut-off, moved }. The report
+// carries the figure for the account's latest valuation before the cut-off
+// (`valued_on`, `moved`) and for each one before that (`earlier`, by day), so
+// when the latest is deleted in the sheet the one before it is still right
+// without waiting for a sync. { before: '', moved: 0 } when there is no
+// report, or it has nothing for this valuation: every row the sheet holds
+// after the valuation then counts.
 function valuationCarry_(accountId, valuedOn) {
   const none = { before: '', moved: 0 };
   const report = reportOf_(REPORT_VALUATION_CARRY, REPORT_PERIOD_ALL);
   if (report === null || !isPlainObject_(report.payload.accounts)) return none;
   const cutoff = textOf_(report.payload.cutoff);
   const entry = report.payload.accounts[accountId];
-  if (cleanDay_(cutoff) === '' || !isPlainObject_(entry) || textOf_(entry.valued_on) !== valuedOn) return none;
-  const moved = reportAmount_(entry.moved);
+  if (cleanDay_(cutoff) === '' || !isPlainObject_(entry)) return none;
+  let carried;
+  if (textOf_(entry.valued_on) === valuedOn) carried = entry.moved;
+  else if (isPlainObject_(entry.earlier) && Object.prototype.hasOwnProperty.call(entry.earlier, valuedOn)) carried = entry.earlier[valuedOn];
+  else return none;
+  const moved = reportAmount_(carried);
   return moved === null ? none : { before: cutoff, moved: moved };
 }
 

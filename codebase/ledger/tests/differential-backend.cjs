@@ -129,7 +129,7 @@ function world(seed) {
   const plan = [];
   const recurring = (name, key, side, account, amountPence, day, debt = 'loan') => {
     ok(post({ action: 'create_recurring', name, subcategory_key: key, [side + '_account_id']: id[account], ...(key === 'debt-repayment' ? { to_account_id: id[debt] } : {}), amount: text(amountPence), frequency: 'monthly', day_of_month: String(day), start_on: '2026-11-01' }));
-    plan.push({ key, account, amount: amountPence, toCard: key === 'debt-repayment' && CARDS.includes(debt) });
+    plan.push({ key, account, amount: amountPence, toCard: key === 'debt-repayment' && CARDS.includes(debt), debt });
   };
   recurring('Pay', 'monthly-pay', 'to', 'bank', 200000 + Math.floor(rnd() * 300000), 25);
   recurring('Rupee pay', 'monthly-pay', 'to', 'inr', 3000000 + Math.floor(rnd() * 9000000), 28);
@@ -143,7 +143,10 @@ function world(seed) {
   const targets = { groceries: 5000 + Math.floor(rnd() * 40000), rent: 40000 + Math.floor(rnd() * 120000), 'coffee-snacks': 500 + Math.floor(rnd() * 5000) };
   for (const [key, target] of Object.entries(targets)) ok(post({ action: 'set_budget', subcategory_key: key, amount: text(target), month: '2026-11' }));
 
-  return { runtime, post, ok, get, id, currency, balance, standing, inDisplay, plan, targets };
+  // Recurring spending on a card: it covers that much of the card's repayment, and no more.
+  recurring('Box on card', 'takeaway-delivery', 'from', 'card', 500 + Math.floor(rnd() * 4000), 20);
+
+  return { runtime, post, ok, get, id, currency, balance, standing, inDisplay, plan, targets, CARDS };
 }
 
 for (const seed of SEEDS) {
@@ -212,28 +215,45 @@ for (const seed of SEEDS) {
       }
 
       // December's plan: each occurrence at today's rate, to the penny; a target counts only for what its commitments leave.
-      const expected = { income: 0, commitments: 0, cards: 0, committed: {} };
+      // A repayment to a card is left out only as far as recurring spending on that card covers it; the
+      // rest is a commitment, and that much of the targets is taken to be what it pays for.
+      const expected = { income: 0, commitments: 0, cards: 0, counted: 0, committed: {} };
+      const repaidBy = {}, spentBy = {};
       for (const item of w.plan) {
         const value = w.inDisplay(item.amount, w.currency[item.account], display, TODAY);
         if (item.key === 'monthly-pay') expected.income += value;
-        // A repayment to a card is expected, and is not a commitment.
-        else if (item.toCard) expected.cards += value;
-        else { expected.commitments += value; if (item.key !== 'debt-repayment') expected.committed[item.key] = (expected.committed[item.key] || 0) + value; }
+        else if (item.toCard) repaidBy[item.debt] = (repaidBy[item.debt] || 0) + value;
+        else {
+          expected.commitments += value;
+          if (item.key !== 'debt-repayment') expected.committed[item.key] = (expected.committed[item.key] || 0) + value;
+          if (item.key !== 'debt-repayment' && w.CARDS.includes(item.account)) spentBy[item.account] = (spentBy[item.account] || 0) + value;
+        }
       }
-      const rest = Object.entries(w.targets).reduce((total, [key, target]) => total + Math.max(0, w.inDisplay(target, 'GBP', display, TODAY) - (expected.committed[key] || 0)), 0);
+      for (const [debt, repaid] of Object.entries(repaidBy)) {
+        const covered = Math.min(repaid, spentBy[debt] || 0);
+        expected.cards += covered;
+        expected.counted += repaid - covered;
+      }
+      expected.commitments += expected.counted;
+      const every = Object.entries(w.targets).reduce((total, [key, target]) => total + Math.max(0, w.inDisplay(target, 'GBP', display, TODAY) - (expected.committed[key] || 0)), 0);
+      const onCards = Math.min(every, expected.counted), rest = every - onCards;
       const planned = w.get({ action: 'view_budget', month: '2026-12' }).planned;
       same(display + ' planned income', planned.income, expected.income);
       same(display + ' planned commitments', planned.commitments, expected.commitments);
       same(display + ' planned targets', planned.targets, rest);
       same(display + ' planned surplus', planned.amount, expected.income - expected.commitments - rest);
-      same(display + ' planned repayments to cards', planned.cards, expected.cards);
-      assert.ok(expected.cards > 0 && planned.note.includes(' of repayments to cards is not a commitment here'), display + ' planned note: ' + planned.note);
+      same(display + ' planned repayments to cards, left out', planned.cards, expected.cards);
+      same(display + ' planned repayments to cards, counted', planned.cards_counted, expected.counted);
+      same(display + ' planned targets on cards', planned.targets_on_cards, onCards);
+      assert.ok(expected.cards > 0 && expected.counted > 0, 'the plan has both parts of a card repayment');
+      assert.ok(planned.note.includes(' of repayments to credit card accounts is not a commitment here'), display + ' planned note: ' + planned.note);
+      assert.ok(planned.note.includes(' of repayments to credit card and buy now pay later accounts is a commitment'), display + ' planned note: ' + planned.note);
       const recurring = w.get({ action: 'view_recurring', month: '2026-12' });
       const figure = key => recurring.figures.find(entry => entry.key === key).amount;
       same(display + ' Recurring income', figure('income'), expected.income);
       same(display + ' Recurring commitments', figure('commitments'), expected.commitments);
       same(display + ' Recurring left', figure('left'), expected.income - expected.commitments);
-      assert.ok(recurring.figures.find(entry => entry.key === 'commitments').note.endsWith('; ' + money(expected.cards / 100, display, 0) + ' to cards is not counted'));
+      assert.ok(recurring.figures.find(entry => entry.key === 'commitments').note.endsWith('; ' + money(expected.cards / 100, display, 0) + ' to credit card accounts is already counted as bills'));
       assert.equal(recurring.rows.length, w.plan.length);
 
       // Net worth today: each account at the latest rates, to the penny, then added.
@@ -249,7 +269,7 @@ for (const seed of SEEDS) {
       const debts = w.get({ action: 'view_debts' });
       const owed = ['card', 'rcard', 'later', 'loan'].reduce((total, key) => total - w.inDisplay(w.balance[key], w.currency[key], display, TODAY), 0);
       same(display + ' Debts total owed', debts.figures[0].amount, owed);
-      same(display + ' Debts monthly repayments', debts.figures.find(entry => entry.key === 'monthly').amount, w.plan.filter(item => item.key === 'debt-repayment').reduce((total, item) => total + w.inDisplay(item.amount, w.currency[item.account], display, TODAY), 0));
+      same(display + ' Debts monthly repayments', debts.figures.find(entry => entry.key === 'monthly').amount, w.plan.filter(item => item.key === 'debt-repayment' && !item.toCard).reduce((total, item) => total + w.inDisplay(item.amount, w.currency[item.account], display, TODAY), 0));
     }
   });
 }

@@ -126,23 +126,49 @@ function recurringLocked_(row) {
   return Object.prototype.hasOwnProperty.call(history.ids, textOf_(row.id).toLowerCase());
 }
 
+// A month's recurring repayments to the debts spending can be paid from
+// (cards: spendableDebtSubtypes_), split card by card into what is already a
+// commitment and what is not.
+//   repaidBy — { account id: what the month's recurring repayments pay it }
+//   spentBy  — { account id: the month's recurring spending paid from it }
+// A repayment is left out of commitments only as far as recurring spending on
+// that same card covers it: that spending is a commitment already, and paying
+// the card for it would count it twice. The rest of the repayment pays for
+// something no recurring transaction expects, so it is a commitment itself.
+// Returns { cards: left out, counted: a commitment, words / countedWords: the
+// kinds of account each went to, from their labels }.
+function cardRepayments_(repaidBy, spentBy, accountOf) {
+  let cards = 0, counted = 0;
+  const kinds = {}, countedKinds = {};
+  Object.keys(repaidBy).forEach(function(id) {
+    const repaid = roundMoney_(repaidBy[id]);
+    const covered = Math.min(repaid, roundMoney_(Object.prototype.hasOwnProperty.call(spentBy, id) ? spentBy[id] : 0));
+    const rest = roundMoney_(repaid - covered);
+    const subtype = textOf_(accountOf[id].subtype_key);
+    if (covered > 0) { cards += covered; kinds[subtype] = true; }
+    if (rest > 0) { counted += rest; countedKinds[subtype] = true; }
+  });
+  return { cards: roundMoney_(cards), counted: roundMoney_(counted), words: subtypeWords_(kinds), countedWords: subtypeWords_(countedKinds) };
+}
+
 // What `month` expects from the recurring transactions, as the Recurring
 // screen counts it: income, commitments (spending and debt repayments), and
 // the spending subcategories that have a commitment (`committed`). A
-// repayment to a debt that spending can be paid from (a card:
-// spendableDebtSubtypes_) is not a commitment, because what is bought on it is
-// already one or is inside a target; those are added up as `cards`. Each
-// occurrence counts at its expected amount; one that was switched off counts
-// only where it was confirmed. `inPlan(amount, currency)` gives the amount in
-// the currency of the plan, to the penny.
+// repayment to a card is a commitment only for the part that recurring
+// spending on that card does not cover (cardRepayments_): `cards` is the part
+// left out, `cardsCounted` the part inside `commitments`, each with the words
+// for the accounts it went to. Each occurrence counts at its expected amount;
+// one that was switched off counts only where it was confirmed.
+// `inPlan(amount, currency)` gives the amount in the currency of the plan, to
+// the penny.
 function monthPlan_(month, inPlan) {
   const categories = categoryIndex_();
   const accountOf = {};
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
   const display = settingValue_('display_currency');
   const cardLike = spendableDebtSubtypes_();
-  let income = 0, commitments = 0, cards = 0, count = 0;
-  const committed = {};
+  let income = 0, commitments = 0, count = 0;
+  const committed = {}, repaidBy = {}, spentBy = {};
   readRecurring_().forEach(function(row) {
     const key = textOf_(row.subcategory_key);
     const kind = Object.prototype.hasOwnProperty.call(categories, key) ? textOf_(categories[key].kind_key) : '';
@@ -155,12 +181,17 @@ function monthPlan_(month, inPlan) {
       if (!isActive_(row) && matchOccurrence_(row, date) === null) return;
       count++;
       if (kind === INCOME_KIND) income += inPlan(amount, currency);
-      if (key === RECURRING_DEBT_REPAYMENT && isSpendableDebt_(to, cardLike)) cards += inPlan(amount, currency);
+      if (key === RECURRING_DEBT_REPAYMENT && isSpendableDebt_(to, cardLike)) repaidBy[String(to.id)] = (repaidBy[String(to.id)] || 0) + inPlan(amount, currency);
       else if (kind === SPENDING_KIND || key === RECURRING_DEBT_REPAYMENT) commitments += inPlan(amount, currency);
       if (kind === SPENDING_KIND) committed[key] = (committed[key] || 0) + inPlan(amount, currency);
+      if (kind === SPENDING_KIND && isSpendableDebt_(from, cardLike)) spentBy[String(from.id)] = (spentBy[String(from.id)] || 0) + inPlan(amount, currency);
     });
   });
-  return { income: roundMoney_(income), commitments: roundMoney_(commitments), cards: roundMoney_(cards), committed: committed, count: count };
+  const split = cardRepayments_(repaidBy, spentBy, accountOf);
+  return {
+    income: roundMoney_(income), commitments: roundMoney_(commitments + split.counted), cards: split.cards, cardsWords: split.words,
+    cardsCounted: split.counted, cardsCountedWords: split.countedWords, committed: committed, count: count,
+  };
 }
 
 // ── Words ─────────────────────────────────────────────────────────────────────
@@ -267,7 +298,8 @@ function stopRecurring_(body) {
 // month (same week for a weekly one), else *due* when its day is today or
 // earlier, else *upcoming*. The figures are of what is expected, in the
 // display currency at the latest rate: they are a plan, not a record.
-// Commitments leave out a repayment to a card (see monthPlan_), and say so.
+// Commitments leave out a repayment to a card as far as recurring spending on
+// that card covers it (cardRepayments_), and say so.
 // Not cached: it depends on today and on the rates.
 function viewRecurring_(params) {
   const display = settingValue_('display_currency');
@@ -311,8 +343,10 @@ function viewRecurring_(params) {
       && (!hasFrom || (from !== null && isActive_(from))) && (!hasTo || (to !== null && isActive_(to)));
     const sign = hasFrom && hasTo ? '' : hasFrom ? '\u2212' : '+';
     return {
-      // A repayment to a card is expected like any other, and is not a commitment.
-      toCard: key === RECURRING_DEBT_REPAYMENT && isSpendableDebt_(to, cardLike),
+      // A repayment to a card is expected like any other; how much of it is a
+      // commitment depends on the recurring spending on that card.
+      toCard: key === RECURRING_DEBT_REPAYMENT && isSpendableDebt_(to, cardLike) ? String(to.id) : '',
+      onCard: kind === SPENDING_KIND && isSpendableDebt_(from, cardLike) ? String(from.id) : '',
       row: row, id: String(row.id), name: textOf_(row.name), key: key, kind: kind, category: category,
       currency: currency, amount: amount, endOn: endOn, usable: usable,
       subcategory: category === null ? key : textOf_(category.subcategory_value),
@@ -324,7 +358,8 @@ function viewRecurring_(params) {
     };
   };
 
-  let income = 0, commitments = 0, cards = 0;
+  let income = 0, commitments = 0;
+  const repaidBy = {}, spentBy = {};
   const rows = [];
   const all = readRecurring_().map(describe);
   all.forEach(function(item) {
@@ -335,8 +370,9 @@ function viewRecurring_(params) {
       if (match === null && !isActive_(row)) return;
       const status = match !== null ? 'done' : date <= today ? 'due' : 'upcoming';
       if (item.kind === INCOME_KIND) income += inDisplay(item.amount, item.currency);
-      if (item.toCard) cards += inDisplay(item.amount, item.currency);
+      if (item.toCard !== '') repaidBy[item.toCard] = (repaidBy[item.toCard] || 0) + inDisplay(item.amount, item.currency);
       else if (item.kind === SPENDING_KIND || item.key === RECURRING_DEBT_REPAYMENT) commitments += inDisplay(item.amount, item.currency);
+      if (item.onCard !== '') spentBy[item.onCard] = (spentBy[item.onCard] || 0) + inDisplay(item.amount, item.currency);
 
       let actualText = '';
       if (match !== null) {
@@ -383,7 +419,8 @@ function viewRecurring_(params) {
     });
   });
   rows.sort(function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
-  income = roundMoney_(income); commitments = roundMoney_(commitments); cards = roundMoney_(cards);
+  const split = cardRepayments_(repaidBy, spentBy, accountOf);
+  income = roundMoney_(income); commitments = roundMoney_(commitments + split.counted);
   const left = roundMoney_(income - commitments);
 
   // Everything that is set up, running ones first, so one that does not fall
@@ -455,7 +492,7 @@ function viewRecurring_(params) {
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       figures: [
         figure('income', 'Expected income', income, 'pos', ''),
-        figure('commitments', 'Commitments', commitments, '', 'bills and debt repayments' + (cards > 0 ? '; ' + money(cards, display, 0) + ' to cards is not counted' : '')),
+        figure('commitments', 'Commitments', commitments, '', 'bills and debt repayments' + (split.cards > 0 ? '; ' + money(split.cards, display, 0) + ' to ' + split.words + ' is already counted as bills' : '')),
         // Red only when what is expected does not cover what is committed.
         figure('left', 'Left after commitments', left, left < 0 ? 'neg' : '', ''),
       ],

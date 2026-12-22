@@ -20,8 +20,13 @@ It answers six questions:
 
 On Home, `Left over = Income − Spending − Debt repaid − Invested`. A repayment to a
 card or to buy now pay later is counted once: what was bought on it is already in
-Spending, so the repayment is not in Debt repaid (Home says how much was paid to cards
-in a sentence under the tiles). Repayments to loans and mortgages are Debt repaid.
+Spending, so the repayment is not in Debt repaid (Home says how much was paid to those
+accounts, naming them by their labels, in a sentence under the tiles). Repayments to
+loans and mortgages are Debt repaid. The same rule on the other screens: Debts leaves
+those repayments out of Monthly repayments and says how much they are; Recurring leaves
+a recurring repayment to a card out of Commitments only as far as recurring spending on
+that same card covers it, and counts the rest; Budget's planned surplus has the same
+commitments, and takes that much of the targets to be what the repayment pays for.
 
 A payee is added in one of two ways: by typing a new name in the Payee field of Add
 transaction, or with **New payee** on the Payees screen, before any transaction names

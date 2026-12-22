@@ -181,6 +181,8 @@ function buildHomeView_(month, display, today) {
   };
 
   let income = 0, spending = 0, essential = 0, discretionary = 0, repaid = 0, cards = 0, invested = 0, borrowed = 0, count = 0;
+  // The kinds of account those repayments went to: the sentence names them.
+  const cardKinds = {};
   const byCategory = {};
   liveRows_(readTransactions_()).forEach(function(row) {
     const at = wallTimeText_(row.occurred_at);
@@ -209,7 +211,7 @@ function buildHomeView_(month, display, today) {
     if (key === HOME_DEBT_REPAYMENT) {
       const amount = inDisplay(row.from_amount, row.from_account_id, day);
       const to = Object.prototype.hasOwnProperty.call(accountOf, String(row.to_account_id)) ? accountOf[String(row.to_account_id)] : null;
-      if (isSpendableDebt_(to, cardLike)) cards += amount; else repaid += amount;
+      if (isSpendableDebt_(to, cardLike)) { cards += amount; cardKinds[textOf_(to.subtype_key)] = true; } else repaid += amount;
     }
     if (key === HOME_INVEST) invested += inDisplay(row.from_amount, row.from_account_id, day);
     if (key === HOME_WITHDRAW) invested -= inDisplay(row.to_amount, row.to_account_id, day);
@@ -301,12 +303,13 @@ function buildHomeView_(month, display, today) {
       title:   borrowed > 0 ? money(borrowed, display, 0) + ' was borrowed this month.' : '',
       detail:  borrowed > 0 ? 'Borrowed money is a transfer from a debt account, not income, so it is not counted in what is left over.' : '',
     },
-    // Paid to cards: in no figure above. Empty text when nothing was.
+    // Paid to cards (and the like): in no figure above. Empty text when nothing
+    // was. The sentence names the kinds of account that were paid, by their labels.
     cards_paid: {
       amount: amountText_(cards),
       text:   money(cards, display, 0),
       show:   cards > 0,
-      note:   cards > 0 ? money(cards, display, 0) + ' paid to cards is not counted here: what was bought on them is already in Spending.' : '',
+      note:   cards > 0 ? money(cards, display, 0) + ' paid to ' + subtypeWords_(cardKinds) + ' is not counted here: what was bought on them is already in Spending.' : '',
     },
     where: {
       title: 'Where it went',

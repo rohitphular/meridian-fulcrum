@@ -14,7 +14,10 @@ from views.figures import Book, month_figures
 from views.screens import home_view
 
 GBP, INR = 68.42, 7868.30  # grams of gold; one pound is 115 rupees
-NOTE = " paid to cards is not counted here: what was bought on them is already in Spending."
+NOTE = " paid to credit card accounts is not counted here: what was bought on them is already in Spending."
+NOTE_BOTH = " paid to credit card and buy now pay later accounts is not counted here: what was bought on them is already in Spending."
+# Each subtype's label, in list order, as the seed has them.
+_LABELS = {"current": "Current", "savings": "Savings", "credit-card": "Credit Card", "personal-loan": "Personal Loan", "mortgage": "Mortgage", "bnpl": "Buy Now Pay Later"}
 
 _SUBTYPES = {"current": "cash-bank", "savings": "cash-bank", "credit-card": "liability", "bnpl": "liability", "personal-loan": "liability", "mortgage": "liability"}
 _SCOPES = {
@@ -62,6 +65,7 @@ def _book(display: str = "GBP", scopes: dict[str, list[str]] | None = None) -> B
         symbols={"GBP": "\u00a3", "INR": "\u20b9"},
         categories={row["subcategory_key"]: row for row in categories},
         subtype_types=dict(_SUBTYPES),
+        subtype_labels=dict(_LABELS),
         scopes=_SCOPES if scopes is None else scopes,
         accounts=[{"id": name, "name": name, "subtype_key": subtype, "currency_code": code, "ownership_percent": 100, "is_active": True} for name, (subtype, code) in _ACCOUNTS.items()],
         rates={"GBP": [(date(2026, 11, 1), GBP)], "INR": [(date(2026, 11, 1), INR)]},
@@ -143,7 +147,7 @@ def test_buy_now_pay_later_is_a_card_a_loan_and_a_mortgage_are_not():
     home = home_view(book, "2026-11")
     assert (_tiles(home)["spending"], _tiles(home)["debt"], home["left_over"]["amount"]) == ("40.00", "750.00", "2210.00")
     _adds_up(home)
-    assert (home["cards_paid"]["amount"], home["cards_paid"]["note"]) == ("100.50", "\u00a3101" + NOTE)
+    assert (home["cards_paid"]["amount"], home["cards_paid"]["note"]) == ("100.50", "\u00a3101" + NOTE_BOTH)
 
 
 def test_a_card_in_another_currency_and_a_card_paid_from_another_currency():
@@ -180,3 +184,19 @@ def test_a_repayment_to_an_account_that_is_not_there_is_debt_repaid_as_before():
     _repay(book, "bank", "gone", "30", 5)
     figures = month_figures(book, "2026-11")
     assert (figures["repaid"], figures["cards"]) == (30.0, 0.0)
+
+
+def test_the_sentence_names_the_kinds_of_account_that_were_paid_by_their_labels_in_list_order():
+    # Only buy now pay later was paid: the sentence does not say "cards".
+    book = _book()
+    _pay(book)
+    _repay(book, "bank", "later", "40", 8)
+    assert home_view(book, "2026-11")["cards_paid"]["note"] == "\u00a340 paid to buy now pay later accounts is not counted here: what was bought on them is already in Spending."
+    # The words are the labels the sheet holds, whatever the keys are, in the order of the list.
+    assert book.subtype_words({"bnpl", "credit-card"}) == "credit card and buy now pay later accounts"
+    assert book.subtype_words({"bnpl", "credit-card", "personal-loan"}) == "credit card, personal loan and buy now pay later accounts"
+    book.subtype_labels = {"bnpl": "Pay in 3", "credit-card": "Store card"}
+    assert book.subtype_words({"bnpl", "credit-card"}) == "pay in 3 and store card accounts"
+    assert home_view(book, "2026-11")["cards_paid"]["note"].startswith("\u00a340 paid to pay in 3 accounts is not counted here")
+    # A subtype with no label reads by its key; none at all is no words.
+    assert (book.subtype_words({"mystery"}), book.subtype_words(set())) == ("mystery accounts", "")

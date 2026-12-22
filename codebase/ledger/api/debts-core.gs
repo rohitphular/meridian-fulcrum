@@ -51,6 +51,11 @@ function rateText_(rate) {
 //   interest and fees so far — cost-of-debt spending from the debt itself,
 //                   plus from another account to a payee linked to the debt
 // A schedule is running while it is switched on and its end_on is after today.
+// Count once: the Monthly repayments figure, and the timeline that steps it
+// down, leave out the debts spending can be paid from (cards:
+// spendableDebtSubtypes_), as Home's Debt repaid does. What is bought on them
+// is Spending, so their repayments are no second cost; the figure's note says
+// how much goes to them, and each debt still shows its own repayment.
 // Totals are in the display currency at today's rate; the month's cost of debt
 // converts each transaction at its own day, as Home does.
 // Not cached: it depends on today and on the rates.
@@ -158,7 +163,9 @@ function viewDebts_(params) {
   // Whole amounts without pennies: '£500', not '£500.00'.
   const tidy = function(amount, currency) { return money(amount, currency, Number.isInteger(amount) ? 0 : MONEY_DECIMALS); };
 
-  let totalOwed = 0, totalMonthly = 0, totalToPay = 0;
+  const cardLike = spendableDebtSubtypes_();
+  const cardKinds = {};
+  let totalOwed = 0, totalMonthly = 0, totalCards = 0, totalToPay = 0;
   const debts = debtRows.map(function(row) {
     const id = String(row.id);
     const currency = textOf_(row.currency_code);
@@ -191,7 +198,9 @@ function viewDebts_(params) {
     const owedDisplay = exchange(roundMoney_(owed * share / 100), currency, display, today);
     const monthlyDisplay = exchange(monthly, paidIn, display, today);
     totalOwed += owedDisplay;
-    totalMonthly += monthlyDisplay;
+    const toCard = isSpendableDebt_(row, cardLike);
+    if (!toCard) totalMonthly += monthlyDisplay;
+    else if (monthlyDisplay > 0) { totalCards += monthlyDisplay; cardKinds[textOf_(row.subtype_key)] = true; }
     if (hasEnd) totalToPay += exchange(toPay, paidIn, display, today);
 
     // What each end date frees: a debt with two schedules frees each at its
@@ -257,19 +266,19 @@ function viewDebts_(params) {
         cost > 0 ? 'Interest and fees so far ' + tidy(cost, currency) + costSource : '',
       ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       // Not sent on: what the order and the timeline are worked out from.
-      _rate: rate, _hasEnd: hasEnd, _endOn: endOn, _ends: ends,
+      _rate: rate, _hasEnd: hasEnd, _endOn: endOn, _ends: ends, _toCard: toCard,
     };
   }).sort(function(a, b) {
     if ((a._rate === null) !== (b._rate === null)) return a._rate === null ? 1 : -1;
     return (a._rate === null ? 0 : b._rate - a._rate) || a.name.toLowerCase().localeCompare(b.name.toLowerCase());
   });
-  totalOwed = roundMoney_(totalOwed); totalMonthly = roundMoney_(totalMonthly); totalToPay = roundMoney_(totalToPay);
+  totalOwed = roundMoney_(totalOwed); totalMonthly = roundMoney_(totalMonthly); totalCards = roundMoney_(totalCards); totalToPay = roundMoney_(totalToPay);
 
   // The timeline: soonest end first, the monthly total stepping down as each ends.
   const horizon = (Number(today.slice(0, 4)) + DEBT_TIMELINE_YEARS) + today.slice(4);
   const ending = [];
   debts.filter(function(debt) { return debt._hasEnd; }).forEach(function(debt) {
-    debt._ends.forEach(function(end) { ending.push({ id: debt.id, name: debt.name, _endOn: end.endOn, _frees: end.frees }); });
+    debt._ends.forEach(function(end) { ending.push({ id: debt.id, name: debt.name, _endOn: end.endOn, _frees: end.frees, _toCard: debt._toCard }); });
   });
   ending.sort(function(a, b) {
     return a._endOn < b._endOn ? -1 : a._endOn > b._endOn ? 1 : a.name.toLowerCase().localeCompare(b.name.toLowerCase());
@@ -280,7 +289,8 @@ function viewDebts_(params) {
   let running = totalMonthly;
   const timelineRows = [], later = [];
   ending.forEach(function(debt) {
-    running = roundMoney_(running - debt._frees);
+    // A card's repayment is not in the monthly total, so its end takes nothing off it.
+    if (!debt._toCard) running = roundMoney_(running - debt._frees);
     if (debt._endOn > horizon) { later.push(debt.name + ' (to ' + debt._endOn.slice(0, 4) + ')'); return; }
     timelineRows.push({
       id:             debt.id,
@@ -290,7 +300,9 @@ function viewDebts_(params) {
       percent:        Math.max(DEBT_TIMELINE_MIN_PERCENT, Math.min(100, span > 0 ? daysBetween_(today, debt._endOn) / span * 100 : 100)).toFixed(2),
       frees:          amountText_(debt._frees),
       remaining:      amountText_(running),
-      text:           debt._frees > 0
+      text:           debt._frees > 0 && debt._toCard
+        ? 'its ' + money(debt._frees, display, 0) + ' a month is not in Monthly repayments \u2192 repayments stay at ' + money(running, display, 0)
+        : debt._frees > 0
         ? 'frees ' + money(debt._frees, display, 0) + ' a month \u2192 repayments fall to ' + money(running, display, 0)
         : 'nothing monthly to free \u2192 repayments stay at ' + money(running, display, 0),
     });
@@ -301,6 +313,10 @@ function viewDebts_(params) {
   ].filter(function(part) { return part !== ''; }).join(' ');
 
   const percent = income > 0 ? Math.round(totalMonthly / income * 100) : null;
+  const monthlyNote = [
+    percent === null ? '' : (percent < 1 && totalMonthly > 0 ? '<1' : String(percent)) + '% of expected income',
+    totalCards > 0 ? money(totalCards, display, 0) + ' to ' + subtypeWords_(cardKinds) + ' is not counted: what is bought on them is already Spending' : '',
+  ].filter(function(part) { return part !== ''; }).join('; ');
   const missing = Object.keys(noRate);
   const monthLabel = monthOption_(month).label;
   const figure = function(key, label, amount, note) {
@@ -318,7 +334,7 @@ function viewDebts_(params) {
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       figures: [
         figure('owed', 'Total owed', totalOwed, ''),
-        figure('monthly', 'Monthly repayments', totalMonthly, percent === null ? '' : (percent < 1 && totalMonthly > 0 ? '<1' : String(percent)) + '% of expected income'),
+        figure('monthly', 'Monthly repayments', totalMonthly, monthlyNote),
         figure('to_pay', 'Still to pay', totalToPay, 'debts with an end date'),
         figure('cost', 'Cost of debt', monthCost, monthLabel),
       ],

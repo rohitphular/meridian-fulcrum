@@ -333,3 +333,28 @@ test('the section holds no word, list or limit of its own for the new payee, and
   assert.ok(css.includes('.pay-act{margin-bottom:14px;justify-content:flex-end}') && css.includes('.pay-new{'));
   assert.equal(/\.pay-new[^{]*\{[^}]*(min-)?width:\s*\d{3,}px/.test(css), false);
 });
+
+test('opening a row while the new payee form is open keeps what was typed, and New payee brings it back', async () => {
+  const s = server();
+  s.spend({ payee_name: 'Tesco' });
+  const p = await screen(s);
+  await p.show();
+  await p.press({ id: 'payNew' });
+  const id = p.state.payees.draft.request_id;
+  Object.assign(p.state.payees.draft, { name: 'Corner Shop', area: 'Leeds' });
+  const row = p.state.payees.data.rows[0];
+  await p.press({ dataset: { act: 'cancel', id: row.id } });   // what a tap on the row does
+  assert.deepEqual([p.state.payees.open, p.state.payees.mode, p.form()], [row.id, null, '']);
+  await p.press({ id: 'payNew' });
+  assert.deepEqual([p.state.payees.mode, p.state.payees.draft.name, p.state.payees.draft.area, p.state.payees.draft.request_id, p.state.payees.kept], ['new', 'Corner Shop', 'Leeds', id, null]);
+  assert.ok(p.form().includes('value="Corner Shop"'));
+  // Cancel throws the draft away: the next one is empty, with a new id.
+  await p.press({ dataset: { act: 'cancel', id: row.id } });   // what a tap on the row does
+  await p.press({ id: 'payNew' });
+  await p.press({ dataset: { act: 'cancel-new' } });
+  assert.equal(p.state.payees.kept, null);
+  await p.press({ id: 'payNew' });
+  assert.equal(p.state.payees.draft.name, '');
+  assert.notEqual(p.state.payees.draft.request_id, id);
+  p.done();
+});

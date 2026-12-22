@@ -242,16 +242,17 @@ test('the same reading applies wherever money is typed: opening balances, terms,
 test('a repayment schedule that has not started is no part of the monthly repayments, though its payments are still to come', () => {
   const s = setup();
   const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
-  const card = s.account({ name: 'Card', subtype_key: 'credit-card', opening_balance: '-1200' });
+  // A loan: a card's repayment is in no monthly total (count once), started or not.
+  const card = s.account({ name: 'Loan', subtype_key: 'personal-loan', opening_balance: '-1200' });
   s.ok(s.post({ action: 'create_recurring', name: 'Card plan', subcategory_key: 'debt-repayment', from_account_id: bank, to_account_id: card, amount: '100', frequency: 'monthly', day_of_month: '10', start_on: '2027-06-01', end_on: '2027-12-31' }));
   let debts = s.get({ action: 'view_debts' });
   const figure = key => debts.figures.find(row => row.key === key).amount;
   assert.deepEqual([figure('monthly'), figure('to_pay')], ['0.00', '700.00']);
   assert.deepEqual([debts.debts[0].monthly, debts.debts[0].payments_left, debts.debts[0].still_to_pay, debts.debts[0].line], ['', '7', '700.00', '7 payments left · ends Dec 2027']);
-  assert.deepEqual(debts.timeline.rows.map(row => [row.name, row.frees, row.remaining]), [['Card', '0.00', '0.00']]);
+  assert.deepEqual(debts.timeline.rows.map(row => [row.name, row.frees, row.remaining]), [['Loan', '0.00', '0.00']]);
   // The same schedule seen on its first day counts.
   const later = setup({ now: Date.parse('2027-06-01T12:00:00Z') });
-  const bank2 = later.account({ name: 'Lloyds', opening_balance: '5000' }), card2 = later.account({ name: 'Card', subtype_key: 'credit-card', opening_balance: '-1200' });
+  const bank2 = later.account({ name: 'Lloyds', opening_balance: '5000' }), card2 = later.account({ name: 'Loan', subtype_key: 'personal-loan', opening_balance: '-1200' });
   later.ok(later.post({ action: 'create_recurring', name: 'Card plan', subcategory_key: 'debt-repayment', from_account_id: bank2, to_account_id: card2, amount: '100', frequency: 'monthly', day_of_month: '10', start_on: '2027-06-01', end_on: '2027-12-31' }));
   debts = later.get({ action: 'view_debts' });
   assert.deepEqual([figure('monthly'), debts.debts[0].monthly], ['100.00', '100.00']);

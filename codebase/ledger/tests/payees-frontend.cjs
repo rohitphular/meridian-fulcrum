@@ -271,7 +271,7 @@ test('the search and the filter survive a reload; an open row does not', () => {
   const main = read('app/main.js');
   const body = main.split("addEventListener('lg:reload'")[1].split('});')[0];
   assert.ok(body.includes("state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' }"));
-  assert.ok(read('app/core/state.js').includes("payees: { status: 'idle', data: null, message: '', q: '', unset: false, open: null, mode: null, draft: null, into: '', error: '' }"));
+  assert.ok(read('app/core/state.js').includes("payees: { status: 'idle', data: null, message: '', q: '', unset: false, open: null, mode: null, draft: null, kept: null, into: '', error: '' }"));
   const css = read('app/style/ledger.css');
   for (const rule of ['.pay-cards{', '.pay-filter{', '.pay-edit{']) assert.ok(css.includes(rule), rule);
 });

@@ -224,7 +224,9 @@ function _open(id, mode) {
   if (row === undefined) return;
   // The form of a new payee closes with a full draw, which also takes its
   // entry out of the browser's history.
+  // What was typed in it is kept, and comes back when its button is pressed again.
   const wasNew = p.mode === 'new';
+  if (wasNew) { _capture(); p.kept = p.draft; }
   p.open = mode === null && p.open === id && p.mode === null ? null : id;
   p.mode = mode;
   p.error = '';
@@ -248,7 +250,8 @@ function _openNew() {
     p.mode = 'new';
     p.error = '';
     p.into = '';
-    p.draft = newPayeeDraft(p.data.add, newRequestId());
+    p.draft = p.kept ?? newPayeeDraft(p.data.add, newRequestId());
+    p.kept = null;
     _repaint();
   }
   const name = el('payName');
@@ -258,7 +261,7 @@ function _openNew() {
 }
 
 function _closeNew() {
-  Object.assign(state.payees, _closed);
+  Object.assign(state.payees, _closed, { kept: null });
   _repaint();
   if (el('payNew') !== null) el('payNew').focus({ preventScroll: true });
 }

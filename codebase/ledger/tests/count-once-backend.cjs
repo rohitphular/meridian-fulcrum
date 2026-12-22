@@ -44,7 +44,7 @@ function setup() {
 const tile = (data, key) => data.tiles.find(entry => entry.key === key);
 const pence = text => Math.round(Number(text) * 100);
 const adds = data => assert.equal(pence(data.left_over.amount), pence(tile(data, 'income').amount) - pence(tile(data, 'spending').amount) - pence(tile(data, 'debt').amount) - pence(tile(data, 'invest').amount));
-const NOTE = amount => amount + ' paid to cards is not counted here: what was bought on them is already in Spending.';
+const NOTE = (amount, to = 'credit card accounts') => amount + ' paid to ' + to + ' is not counted here: what was bought on them is already in Spending.';
 
 test('a card spend of 100, a card repayment of 100 and a loan repayment of 50: Spending 100, Debt repaid 50, Left over is income less 150, and the note names the £100', () => {
   const s = setup();
@@ -94,7 +94,7 @@ test('buy now pay later is a card too; a loan and a mortgage are not; with nothi
   d = s.home();
   assert.deepEqual([tile(d, 'spending').amount, tile(d, 'debt').amount, d.left_over.amount], ['40.00', '750.00', '2210.00']);
   adds(d);
-  assert.deepEqual([d.cards_paid.amount, d.cards_paid.text, d.cards_paid.show, d.cards_paid.note], ['100.50', '£101', true, NOTE('£101')]);
+  assert.deepEqual([d.cards_paid.amount, d.cards_paid.text, d.cards_paid.show, d.cards_paid.note], ['100.50', '£101', true, NOTE('£101', 'credit card and buy now pay later accounts')]);
 });
 
 test('a card in another currency, and a card paid from an account in another currency: what left the paying account, at that day\'s rate', () => {
@@ -138,7 +138,7 @@ test('which debts are cards comes from the lookups: the groups spending may be p
   assert.deepEqual(Object.keys(s.runtime.ctx.spendableDebtSubtypes_()).sort(), ['bnpl', 'personal-loan']);
 });
 
-test('Recurring and Budget count it once too: a recurring card repayment is expected but is not a commitment, a loan repayment is, and both screens say so', () => {
+test('Recurring and Budget count it once too: a recurring card repayment is left out only as far as recurring spending on that card covers it; the rest is a commitment, and both screens say so', () => {
   const s = setup();
   const recurring = (name, key, fields, amount) => s.ok(s.post({ action: 'create_recurring', name, subcategory_key: key, ...fields, amount, frequency: 'monthly', day_of_month: '15', start_on: '2026-11-01' }));
   recurring('Pay', 'monthly-pay', { to_account_id: s.ids.bank }, '2000');
@@ -151,18 +151,22 @@ test('Recurring and Budget count it once too: a recurring card repayment is expe
   let planned = s.ok(s.runtime.get({ action: 'view_budget', month: '2026-12' })).planned;
   assert.deepEqual([planned.commitments, planned.amount, planned.note], ['1010.00', '990.00', '']);
 
+  // £300 to the card: Netflix (£10) is bought on it and is already a commitment, so £10 is left
+  // out; the other £290 pays for something no recurring transaction expects. ₹11,500 (£100) to
+  // the rupee card has no recurring spending on it at all.
   recurring('Card', 'debt-repayment', { from_account_id: s.ids.bank, to_account_id: s.ids.card }, '300');
   recurring('Rupee card', 'debt-repayment', { from_account_id: s.ids.rupees, to_account_id: s.ids.icici }, '11500');
   view = s.ok(s.runtime.get({ action: 'view_recurring', month: '2026-12' }));
-  assert.deepEqual([figure('income').amount, figure('commitments').amount, figure('left').amount], ['2000.00', '1010.00', '990.00']);
-  assert.equal(figure('commitments').note, 'bills and debt repayments; £400 to cards is not counted');
+  assert.deepEqual([figure('income').amount, figure('commitments').amount, figure('left').amount], ['2000.00', '1400.00', '600.00']);
+  assert.equal(figure('commitments').note, 'bills and debt repayments; £10 to credit card accounts is already counted as bills');
   // Both are still expected, with Confirm, like any other.
   assert.deepEqual(view.rows.map(row => row.name).sort(), ['Card', 'Loan', 'Netflix', 'Pay', 'Rent', 'Rupee card']);
   assert.equal(view.rows.find(row => row.name === 'Card').confirm.prefill.subcategory_key, 'debt-repayment');
   planned = s.ok(s.runtime.get({ action: 'view_budget', month: '2026-12' })).planned;
-  assert.deepEqual([planned.income, planned.commitments, planned.cards, planned.amount], ['2000.00', '1010.00', '400.00', '990.00']);
-  assert.equal(planned.note, '£400 of repayments to cards is not a commitment here: what is bought on the cards is already counted as bills and targets.');
-  // Debts is about the debts themselves: every repayment that is set up counts there.
+  assert.deepEqual([planned.income, planned.commitments, planned.cards, planned.cards_counted, planned.targets_on_cards, planned.targets, planned.amount], ['2000.00', '1400.00', '10.00', '390.00', '0.00', '0.00', '600.00']);
+  assert.equal(planned.note, '£10 of repayments to credit card accounts is not a commitment here: the recurring spending on them already is. '
+    + '£390 of repayments to credit card accounts is a commitment: no recurring spending on them covers it.');
+  // Debts leaves every card repayment out of Monthly repayments, as Home leaves them out of Debt repaid.
   const debts = s.ok(s.runtime.get({ action: 'view_debts' }));
-  assert.equal(debts.figures.find(entry => entry.key === 'monthly').amount, '600.00');
+  assert.equal(debts.figures.find(entry => entry.key === 'monthly').amount, '200.00');
 });

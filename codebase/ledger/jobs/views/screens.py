@@ -120,7 +120,7 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
             "amount": amount_text(cards),
             "text": total(cards),
             "show": cards > 0,
-            "note": total(cards) + " paid to cards is not counted here: what was bought on them is already in Spending." if cards > 0 else "",
+            "note": total(cards) + " paid to " + figures["cards_words"] + " is not counted here: what was bought on them is already in Spending." if cards > 0 else "",
         },
         "where": {
             "title": "Where it went",

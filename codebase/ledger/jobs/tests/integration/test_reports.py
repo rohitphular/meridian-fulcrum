@@ -335,6 +335,30 @@ def test_a_second_run_gives_the_same_rows_with_a_new_time_and_no_twins_and_verif
     assert live.get(action="view_settings")["data"]["sync"]["rows"][-1] == {"label": "Reports", "text": "Generated 19 Nov 2026, 15:00"}
 
 
+def test_rows_written_under_an_older_rule_are_replaced_for_every_month_by_the_next_sync(live, connect, query):
+    """A month that left the sheet long ago is worked out again at every sync, from the full history,
+    under the rules of the code that runs: a row an older version wrote (a card repayment still in
+    debt_repaid, no paid_to_cards) does not outlive the next sync, on either side."""
+    _seed(live)
+    _to_november(live, connect)
+    assert _statuses(_sync(live, connect)) == ALL_DONE
+    fresh, fresh_sheet = _reports(query), {(row["report_key"], row["period"]): row["payload"] for row in _sheet_reports(live)}
+    months = sorted(period for key, period in fresh if key == "monthly-summary")
+    assert len(months) >= 4, "months that have left the sheet and months still in it"
+    # Every monthly row is made to look as an older version wrote it, in PostgreSQL and in the sheet.
+    stale = '{"display_currency": "GBP", "currency": "GBP", "month": "2026-06", "income": "1.00", "spending": "0.00", "debt_repaid": "999.00", "left_over": "-998.00"}'
+    query("UPDATE reports SET payload = %s::jsonb WHERE report_key = 'monthly-summary'", (stale,))
+    for row in _sheet_reports(live):
+        if row["report_key"] == "monthly-summary":
+            live.cell("reports", row["id"], "payload", stale)
+    live.clock(NOVEMBER + timedelta(hours=1))
+    assert _statuses(_sync(live, connect)) == ALL_DONE
+    assert _reports(query) == fresh
+    again = {(row["report_key"], row["period"]): row["payload"] for row in _sheet_reports(live)}
+    assert again == fresh_sheet
+    assert all("paid_to_cards" in payload for (key, _), payload in _reports(query).items() if key == "monthly-summary")
+
+
 def test_a_month_whose_only_transaction_was_deleted_loses_its_row_on_both_sides(live, connect, query):
     _to_november(live, connect)
     assert _statuses(_sync(live, connect)) == ALL_DONE

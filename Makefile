@@ -96,7 +96,7 @@ ledger-stop: ## Stop the Ledger local HTTP server
 
 .PHONY: ledger-test
 ledger-test: ## Run the Ledger automated tests
-	@node --test codebase/ledger/tests/*.cjs
+	@node codebase/ledger/tests/support/run-all.cjs
 
 .PHONY: ledger-jobs-test
 ledger-jobs-test: ## Run the Ledger Python job tests (unit, and integration on a disposable PostgreSQL)

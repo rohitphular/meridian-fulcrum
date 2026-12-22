@@ -90,6 +90,8 @@ class Book:
     symbols: dict[str, str] = field(default_factory=dict)
     categories: dict[str, dict[str, Any]] = field(default_factory=dict)
     subtype_types: dict[str, str] = field(default_factory=dict)
+    # Each subtype's label, in list order (sort_order).
+    subtype_labels: dict[str, str] = field(default_factory=dict)
     # Subtype keys by scope_key: the account groups a category may be paid from or into.
     scopes: dict[str, list[str]] = field(default_factory=dict)
     accounts: list[dict[str, Any]] = field(default_factory=list)
@@ -121,6 +123,16 @@ class Book:
                 if self.subtype_types.get(subtype) == LIABILITY_TYPE:
                     found.add(subtype)
         return found
+
+    def subtype_words(self, found: set[str]) -> str:
+        """The words for the kinds of account in `found`, from their own labels in the lookups, in list
+        order: 'credit card accounts', 'credit card and buy now pay later accounts'; "" for none
+        (subtypeWords_ in api/accounts-core.gs)."""
+        labels = [(label.lower() if label != "" else key) for key, label in self.subtype_labels.items() if key in found]
+        labels += sorted(key for key in found if key not in self.subtype_labels)
+        if not labels:
+            return ""
+        return (labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]) + " accounts"
 
     def money(self, amount: float, code: str, places: int = 2) -> str:
         """'£127.91', '−£1,510.00', '₹1,25,00,000', as the sheet's server writes money."""
@@ -231,7 +243,10 @@ def load(cursor: Any, today: date, display: str | None = None) -> Book:
         text_of(row["subcategory_key"]): row
         for row in _rows(cursor, "categories", ["kind_key", "kind_value", "category_key", "category_value", "subcategory_key", "subcategory_value", "from_scope_key", "necessity", "icon"])
     }
-    book.subtype_types = {text_of(row["subtype_key"]): text_of(row["type_key"]) for row in _rows(cursor, "account_types", ["subtype_key", "type_key"])}
+    subtypes = _rows(cursor, "account_types", ["subtype_key", "type_key", "subtype_value", "sort_order"])
+    book.subtype_types = {text_of(row["subtype_key"]): text_of(row["type_key"]) for row in subtypes}
+    # In list order, as bySortOrder_ gives them on the server: a stable sort by sort_order.
+    book.subtype_labels = {text_of(row["subtype_key"]): text_of(row["subtype_value"]) for row in sorted(subtypes, key=lambda row: number(row["sort_order"]))}
     for row in _rows(cursor, "account_scopes", ["scope_key", "subtype_key"]):
         book.scopes.setdefault(text_of(row["scope_key"]), []).append(text_of(row["subtype_key"]))
     book.accounts = _text_ids(_rows(cursor, "accounts", ["id", "name", "subtype_key", "currency_code", "ownership_percent", "is_active", "opening_balance", "tracking_from", "closed_on"]), "id")
@@ -295,6 +310,7 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
 
     income = spending = essential = discretionary = repaid = cards = invested = borrowed = 0.0
     card_like = book.spendable_debts()
+    card_kinds: set[str] = set()
     count = 0
     by_category: dict[str, dict[str, Any]] = {}
     for row in book.transactions:
@@ -327,6 +343,7 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
             to = book.account_of.get(row["to_account_id"] or "")
             if to is not None and text_of(to["subtype_key"]) in card_like:
                 cards += amount
+                card_kinds.add(text_of(to["subtype_key"]))
             else:
                 repaid += amount
         if key == INVEST:
@@ -348,6 +365,8 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
         "repaid": repaid,
         # Paid to cards: in no other figure here.
         "cards": cards,
+        # The kinds of account those repayments went to, in words.
+        "cards_words": book.subtype_words(card_kinds),
         "invested": invested,
         "borrowed": borrowed,
         # Borrowed money is not income: it is not added here or taken off anywhere.

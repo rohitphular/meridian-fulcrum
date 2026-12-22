@@ -446,13 +446,18 @@ def valuation_carry(conn: Any, today: date, display: str) -> list[tuple[str, Pay
     cut-off. The sheet no longer holds those transactions, and an account's value is its valuation plus
     what moved after it (valuedAt_ in api/accounts-core.gs), so the sheet reads this figure.
 
+    The same figure is carried for each valuation before that one (`earlier`, by day; left out when
+    there is none): when the latest valuation is deleted in the sheet, the one before it becomes the
+    latest, and the sheet must not have to wait for a sync to value the account from it.
+
     One row, `all`; no row while nothing has left the sheet or no account has such a valuation.
     """
     cutoff = _cutoff(conn)
     if cutoff is None:
         return []
     book = _book(conn, today, display)
-    accounts: dict[str, dict[str, str]] = {}
+    accounts: dict[str, dict[str, Any]] = {}
+    last = cutoff - timedelta(days=1)
     for account in book.accounts:
         if book.subtype_types.get(text_of(account["subtype_key"]), "") != INVESTMENT_TYPE:
             continue
@@ -460,7 +465,10 @@ def valuation_carry(conn: Any, today: date, display: str) -> list[tuple[str, Pay
         if not before:
             continue
         valued_on = before[-1]
-        accounts[account["id"]] = {"valued_on": valued_on.isoformat(), "moved": amount_text(book.moved(account["id"], valued_on, cutoff - timedelta(days=1)))}
+        accounts[account["id"]] = {"valued_on": valued_on.isoformat(), "moved": amount_text(book.moved(account["id"], valued_on, last))}
+        earlier = {day.isoformat(): amount_text(book.moved(account["id"], day, last)) for day in before[:-1] if day != valued_on}
+        if earlier:
+            accounts[account["id"]]["earlier"] = earlier
     if not accounts:
         return []
     return [(PERIOD_ALL, {"display_currency": display, "cutoff": cutoff.isoformat(), "accounts": accounts})]
