@@ -44,11 +44,19 @@ function splitOf_(row, kindKey, selfKey) {
 // Each beneficiary's part of an amount, in the split's order: amount × share
 // ÷ 100, to the penny. The parts always add up to the amount exactly; a penny
 // lost or gained in rounding goes to the first. £10.00 at 34, 33, 33 is
-// 3.40, 3.30, 3.30.
+// 3.40, 3.30, 3.30. No part is ever less than nothing: when rounding gave
+// out more pennies than the first has (2p between four people is 1p each,
+// 4p in all), the rest come off the next in turn.
 function beneficiaryAmounts_(amount, split) {
   const whole = Math.round(roundMoney_(amount) * 100);
   const parts = split.map(function(part) { return Math.round(whole * part.share_percent / 100); });
-  if (parts.length > 0) parts[0] += whole - parts.reduce(function(sum, part) { return sum + part; }, 0);
+  let over = parts.reduce(function(sum, part) { return sum + part; }, 0) - whole;
+  if (parts.length > 0 && over < 0) parts[0] -= over;
+  for (let i = 0; i < parts.length && over > 0; i++) {
+    const taken = Math.min(over, Math.max(parts[i], 0));
+    parts[i] -= taken;
+    over -= taken;
+  }
   return parts.map(function(part) { return roundMoney_(part / 100); });
 }
 
@@ -152,9 +160,15 @@ function staleBeneficiary_(row, expectedUpdatedAt) {
 // hyphens, and no row of the tab, retired or deleted, may have it already:
 // a key is never used twice. The attributes start not set.
 function createBeneficiary_(body) {
+  const request = requestIdOf_(body);
+  if (request.ok !== true) return request;
+  const recalled = recalledRequest_('create_beneficiary', request.id);
+  if (recalled !== null) return recalled;
   const name = textOf_(body.beneficiary_value);
   const key = beneficiaryKeyOf_(name);
   if (key === '') return { ok: false, error: 'beneficiary_name_required' };
+  const long = textTooLong_(name, TEXT_LIMITS.name, 'The name');
+  if (long !== null) return long;
   const sheet = lookupSheet_('beneficiaries');
   const rows = sheetToObjects(sheet);
   const taken = rows.some(function(row) {
@@ -170,6 +184,7 @@ function createBeneficiary_(body) {
   }));
   // The key is the person's name: it stays out of the log.
   console.log('createBeneficiary_: added=1');
+  rememberRequest_('create_beneficiary', request.id, { beneficiary_key: key, beneficiary_value: name });
   return { ok: true, data: { beneficiary_key: key, beneficiary_value: name, message: 'Added ' + name + '. Set the relationship when you know it.' } };
 }
 
@@ -237,6 +252,7 @@ function buildBeneficiariesView_() {
     not_set:       BENEFICIARY_NOT_SET,
     hints:         { is_dependent: 'You support them financially.', is_household: 'They live with you.', birth_year: 'Four digits. Only for reports by age.' },
     add:           { label: 'New beneficiary', placeholder: 'Name', button: 'Add' },
+    limits:        textLimits_(),
     rows: ordered.map(function(row) {
       const name = textOf_(row.beneficiary_value);
       const active = isActive_(row);

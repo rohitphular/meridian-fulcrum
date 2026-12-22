@@ -46,9 +46,10 @@ function validateTerms_(terms, context) {
   }
   for (const key of ['credit_limit', 'original_principal']) {
     if (!has(key)) continue;
-    const amount = parseNumber_(terms[key]);
-    if (amount === null || amount < 0) return bad;
-    clean[key] = roundMoney_(amount);
+    const amount = moneyField_(terms[key], 'terms_invalid');
+    if (amount.ok !== true) return amount;
+    if (amount.value < 0) return bad;
+    clean[key] = amount.value;
   }
   if (has('statement_day')) {
     const day = parseNumber_(terms.statement_day);
@@ -64,6 +65,8 @@ function validateTerms_(terms, context) {
   if (has('end_on')) {
     clean.end_on = cleanDay_(terms.end_on);
     if (clean.end_on === '') return bad;
+    const range = dayOutOfRange_(clean.end_on);
+    if (range !== null) return range;
   }
   // cross-entity
   if (has('linked_account_id')) {
@@ -87,6 +90,9 @@ function validateAccount_(body, existing, context) {
   // required
   const name = textOf_(body.name);
   if (name === '') return fail('account_name_required');
+  const long = textTooLong_(name, TEXT_LIMITS.name, 'The name') || textTooLong_(body.institution, TEXT_LIMITS.institution, 'The institution')
+    || textTooLong_(body.notes, TEXT_LIMITS.notes, 'The notes');
+  if (long !== null) return long;
   if (textOf_(body.tracking_from) === '') return fail('account_tracking_invalid');
   if (textOf_(body.opening_balance) === '') return fail('account_opening_invalid');
 
@@ -101,15 +107,20 @@ function validateAccount_(body, existing, context) {
   // numeric
   const ownership = textOf_(body.ownership_percent) === '' ? 100 : parseNumber_(body.ownership_percent);
   if (ownership === null || ownership < 0 || ownership > 100) return fail('account_ownership_invalid');
-  const opening = parseNumber_(body.opening_balance);
-  if (opening === null) return fail('account_opening_invalid');
+  const openingTyped = moneyField_(body.opening_balance, 'account_opening_invalid');
+  if (openingTyped.ok !== true) return openingTyped;
+  const opening = openingTyped.value;
 
   // dates
   const trackingFrom = cleanTrackingFrom_(body.tracking_from);
   if (trackingFrom === '' || trackingFrom.slice(0, 10) > context.today) return fail('account_tracking_invalid');
+  // The day it is stored with may stay; a new one has to be a real year.
+  const trackingRange = existing !== null && trackingFrom === wallTimeText_(existing.tracking_from) ? null : dayOutOfRange_(trackingFrom);
+  if (trackingRange !== null) return trackingRange;
   const openedGiven = body.opened_on !== undefined && body.opened_on !== null;
   const openedOn = openedGiven ? cleanDay_(body.opened_on) : '';
   if (openedGiven && textOf_(body.opened_on) !== '' && openedOn === '') return fail('account_opened_invalid');
+  if (openedGiven && dayOutOfRange_(openedOn) !== null) return dayOutOfRange_(openedOn);
 
   // cross-field
   const liability = textOf_(subtype.type_key) === LIABILITY_TYPE;
@@ -155,9 +166,16 @@ function validateValuation_(body, account, context) {
   if (account === undefined || !isActive_(account)) return bad;
   const subtype = context.subtypes[textOf_(account.subtype_key)];
   if (subtype === undefined || textOf_(subtype.type_key) !== INVESTMENT_TYPE) return bad;
-  const value = textOf_(body.value) === '' ? null : parseNumber_(body.value);
-  if (value === null || value < 0) return bad;
+  if (textOf_(body.value) === '') return bad;
+  const typed = moneyField_(body.value, 'valuation_invalid');
+  if (typed.ok !== true) return typed;
+  const value = typed.value;
+  if (value < 0) return bad;
   const valuedOn = cleanDay_(body.valued_on);
   if (valuedOn === '' || valuedOn > context.today) return bad;
-  return { ok: true, valuation: { account_id: String(account.id), valued_on: valuedOn, value: roundMoney_(value), note: textOf_(body.note) } };
+  const range = dayOutOfRange_(valuedOn);
+  if (range !== null) return range;
+  const long = textTooLong_(body.note, TEXT_LIMITS.note, 'The note');
+  if (long !== null) return long;
+  return { ok: true, valuation: { account_id: String(account.id), valued_on: valuedOn, value: value, note: textOf_(body.note) } };
 }

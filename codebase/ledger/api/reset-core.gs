@@ -50,8 +50,16 @@ function resetData_(body) {
     console.warn('resetData_: error=reset_not_confirmed');
     return { ok: false, error: 'reset_not_confirmed' };
   }
+  const resetId = textOf_(body.reset_id).toLowerCase();
+  if (resetId !== '' && !REQUEST_ID_PATTERN.test(resetId)) return { ok: false, error: 'request_id_invalid' };
   const properties = PropertiesService.getScriptProperties();
   if (properties.getProperty(RESET_ALLOWED_PROPERTY) !== RESET_ALLOWED_VALUE) {
+    // The same reset asked for again: it was done, and its answer was lost on
+    // the way back. Said again, with nothing touched.
+    if (resetId !== '' && properties.getProperty(RESET_LAST_PROPERTY) === resetId) {
+      console.log('resetData_: already_done=true');
+      return { ok: true, data: { emptied: {}, seeded: 0, kept: resetKeptTabs_(), already_done: true } };
+    }
     console.warn('resetData_: error=reset_not_allowed');
     return { ok: false, error: 'reset_not_allowed' };
   }
@@ -80,6 +88,7 @@ function resetData_(body) {
     console.error('resetData_: error=' + seeded.error + ' rows=' + rows);
     return seeded;
   }
+  if (resetId !== '') properties.setProperty(RESET_LAST_PROPERTY, resetId);
   properties.deleteProperty(RESET_ALLOWED_PROPERTY);
   console.log('resetData_: tabs=' + (data.length + lookups.length) + ' rows=' + rows);
   return { ok: true, data: { emptied: emptied, seeded: seeded.data.added, kept: resetKeptTabs_() } };

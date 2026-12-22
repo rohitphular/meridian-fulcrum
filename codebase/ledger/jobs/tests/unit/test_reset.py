@@ -34,8 +34,8 @@ def test_both_given_is_not_refused_and_the_words_are_the_servers():
 
 
 def test_every_synced_table_and_the_jobs_own_three_are_emptied_and_the_migration_history_is_not():
-    assert set(EMPTIED) == set(TABLES) | {"sync_state", "sync_checks", "reports"}
-    assert len(EMPTIED) == len(set(EMPTIED)) == 19
+    assert set(EMPTIED) == set(TABLES) | {"sync_state", "sync_checks", "reports", "sheet_positions"}
+    assert len(EMPTIED) == len(set(EMPTIED)) == 20
     assert "schema_migrations_ledger" not in EMPTIED
 
 

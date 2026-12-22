@@ -253,29 +253,30 @@ test('an amount with no rate on its day is left out with a note instead of faili
   assert.ok(d.note.includes('INR') && !d.note.includes('GBP'));
 });
 
-test('view_home is cached per month and display currency until the next change, and a new day works it out again', () => {
+test('view_home is never cached: a cell changed by hand in the sheet shows at once, and so does a change of day or currency', () => {
   const { runtime, ids, post, clock } = fixture();
   const sheet = tab(runtime, 'transactions');
   const first = home(runtime);
-  const reads = sheet.reads;
   assert.deepEqual(home(runtime), first);
-  assert.equal(sheet.reads, reads);
-  const keys = [...runtime.cache.store.keys()].filter(key => key.includes('view_home'));
-  assert.ok(keys.some(key => key.endsWith('view_home:2026-11:GBP:2026-12-21')), keys.join(' '));
-  // Another month is another entry.
-  home(runtime, '2026-12');
-  assert.ok([...runtime.cache.store.keys()].some(key => key.endsWith('view_home:2026-12:GBP:2026-12-21')));
-  // A change drops it: the figures move without anyone asking twice.
+  assert.deepEqual([...runtime.cache.store.keys()].filter(key => key.includes('view_home')), []);
+  // An amount edited straight in the sheet moves no data version: the next answer has it all the same.
+  const before = tile(first, 'spending').amount;
+  const at = sheet.rows[0].indexOf('from_amount'), kind = sheet.rows[0].indexOf('subcategory_key');
+  const row = sheet.rows.findIndex((cells, index) => index > 0 && cells[kind] === 'groceries');
+  sheet.rows[row][at] = Number(sheet.rows[row][at]) + 5;
+  runtime.ctx.forgetTransactions_();   // a new execution reads the sheet again
+  assert.equal(pence(tile(home(runtime), 'spending').amount), pence(before) + 500);
+  sheet.rows[row][at] = Number(sheet.rows[row][at]) - 5;
+  runtime.ctx.forgetTransactions_();
+  // A change through the app moves the figures too.
   saved(post(spend(ids, 'groceries', '10', '16')));
   assert.equal(tile(home(runtime), 'spending').amount, '1380.00');
-  // The display currency is part of the key.
   saved(runtime.post({ action: 'update_setting', key: 'display_currency', value: 'INR' }));
   assert.equal(home(runtime).display_currency, 'INR');
-  assert.ok([...runtime.cache.store.keys()].some(key => key.endsWith('view_home:2026-11:INR:2026-12-21')));
-  // Net worth is as of today, so tomorrow is a new entry.
+  // Net worth is as of today: tomorrow it is worked out for tomorrow.
   clock.now += 86400000;
   assert.equal(runtime.ctx.viewHome_({ month: MONTH }).ok, true);   // the handler itself: the session has run out by then
-  assert.ok([...runtime.cache.store.keys()].some(key => key.endsWith('view_home:2026-11:INR:2026-12-22')));
+  assert.deepEqual([...runtime.cache.store.keys()].filter(key => key.includes('view_home')), []);
 });
 
 test('no month, or one that is not a month, means this month', () => {

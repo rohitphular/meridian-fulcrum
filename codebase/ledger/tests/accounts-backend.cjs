@@ -354,7 +354,7 @@ test('an update changes the row in place, keeps terms that were not sent and cle
   const runtime = setup();
   const id = add(runtime, { name: 'Card', subtype_key: 'credit-card', opening_balance: '-10', terms: { interest_rate: '24.9', credit_limit: '3000', statement_day: '15' } });
   const before = stored(runtime, id);
-  assert.equal(runtime.post(edit(runtime, id, { name: 'Barclaycard', ownership_percent: '', opening_balance: '-20.557', terms: { credit_limit: '3500', statement_day: '' } })).ok, true);
+  assert.equal(runtime.post(edit(runtime, id, { name: 'Barclaycard', ownership_percent: '', opening_balance: '-20.56', terms: { credit_limit: '3500', statement_day: '' } })).ok, true);
   const after = stored(runtime, id);
   assert.equal(objects(runtime, 'accounts').length, 1);
   assert.deepEqual([after.id, after.name, after.opening_balance, after.ownership_percent, after.created_at], [before.id, 'Barclaycard', -20.56, 100, before.created_at]);
@@ -484,7 +484,9 @@ test('money text groups rupees the Indian way and uses a real minus sign', () =>
   assert.equal(money(-0.001, 'GBP'), '£0.00');
   assert.equal(runtime.ctx.amountText_(-0.001), '0.00');
   assert.equal(runtime.ctx.parseNumber_('−1,510.50'), -1510.5);
-  for (const text of ['', ' ', '1.', '.5', '--1', '0x10', 'NaN', 'Infinity']) assert.equal(runtime.ctx.parseNumber_(text), null, text);
+  for (const text of ['', ' ', '.', '-.', '1..', '--1', '0x10', 'NaN', 'Infinity']) assert.equal(runtime.ctx.parseNumber_(text), null, text);
+  // A point with nothing on one side of it is still a number (version 0.23): a half, and one.
+  assert.deepEqual([runtime.ctx.parseNumber_('.5'), runtime.ctx.parseNumber_('1.')], [0.5, 1]);
 });
 
 test('every account change bumps the data version, so cached options and categories are rebuilt', () => {

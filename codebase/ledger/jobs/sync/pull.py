@@ -9,7 +9,7 @@ from py_logging import get_logger
 
 import database.store as store
 from database.tables import PAYEES, SPLITS, TABLES, TRANSACTIONS
-from sheets.rows import Row, changed_since, parse_tab
+from sheets.rows import Row, parse_tab
 
 logger = get_logger(__name__)
 
@@ -38,13 +38,25 @@ def latest(rows: list[Row], cursor: datetime | None) -> datetime | None:
     return max(stamps) if stamps else None
 
 
-def waiting(tables: dict[str, list[Row]], cursors: dict[str, datetime | None]) -> dict[str, int]:
-    """Per table, the rows changed in the sheet since its last pull."""
-    return {table: len(changed_since(tables[table], cursors[table])) for table in TABLES}
+def changed(cursor: Any, table: str, rows: list[Row]) -> list[Row]:
+    """The rows of a tab that PostgreSQL does not hold as they are now: the ones it has never seen and
+    the ones whose updated_at is not the one it has.
+
+    The newest updated_at seen is not trusted to say what is new. One stamp typed by hand ahead of the
+    clock (a local time written as UTC, say) would put every later write behind it, and none of them
+    would ever be copied."""
+    stamps = store.row_stamps(cursor, table, [row["id"] for row in rows])
+    return [row for row in rows if stamps.get(row["id"]) != row["updated_at"]]
+
+
+def waiting(cursor: Any, tables: dict[str, list[Row]]) -> dict[str, int]:
+    """Per table, the rows in the sheet that the next pull will copy."""
+    return {table: len(changed(cursor, table, tables[table])) for table in TABLES}
 
 
 def pull(conn: Any, tables: dict[str, list[Row]]) -> dict[str, int]:
-    """Upsert every changed row by id, in dependency order. Returns rows moved per table.
+    """Upsert by id every row PostgreSQL does not hold as the sheet has it, in dependency order.
+    Returns rows moved per table.
 
     One database transaction: any failure rolls everything back and leaves the cursors where they
     were, so the next run starts from the same place.
@@ -55,22 +67,23 @@ def pull(conn: Any, tables: dict[str, list[Row]]) -> dict[str, int]:
             cursors = store.cursors(cursor)
             changed_transactions: list[str] = []
             for table in TABLES:
-                changed = changed_since(tables[table], cursors[table])
+                differing = changed(cursor, table, tables[table])
                 if table == SPLITS:
                     # A changed transaction's split is replaced as a set, whichever of its rows changed
                     # (replace_splits leaves alone a transaction the sheet has no beneficiary rows for).
                     ids = set(changed_transactions)
                     store.replace_splits(cursor, changed_transactions, [row for row in tables[table] if row["transaction_id"] in ids])
-                    store.upsert(cursor, table, [row for row in changed if row["transaction_id"] not in ids])
+                    store.upsert(cursor, table, [row for row in differing if row["transaction_id"] not in ids])
                 else:
-                    store.upsert(cursor, table, changed)
+                    store.upsert(cursor, table, differing)
                 if table == TRANSACTIONS:
-                    changed_transactions = [row["id"] for row in changed]
-                moved[table] = len(changed)
+                    changed_transactions = [row["id"] for row in differing]
+                moved[table] = len(differing)
             # Older transactions that only PostgreSQL holds still name a merged payee.
             repointed = store.repoint_payees(cursor, payee_merges(tables[PAYEES]))
             for table in TABLES:
                 store.record_pull(cursor, table, latest(tables[table], cursors[table]), moved[table])
+                store.record_positions(cursor, table, [row["id"] for row in tables[table]])
         conn.commit()
     except Exception:
         conn.rollback()
@@ -89,14 +102,15 @@ def pull_table(conn: Any, sheet: Any, table: str) -> list[Row]:
     try:
         with conn.cursor() as cursor:
             cursor_at = store.cursors(cursor)[table]
-            changed = changed_since(rows, cursor_at)
-            store.upsert(cursor, table, changed)
-            store.record_pull(cursor, table, latest(rows, cursor_at), len(changed))
+            differing = changed(cursor, table, rows)
+            store.upsert(cursor, table, differing)
+            store.record_pull(cursor, table, latest(rows, cursor_at), len(differing))
+            store.record_positions(cursor, table, [row["id"] for row in rows])
         conn.commit()
     except Exception:
         conn.rollback()
         raise
-    logger.info(f"pull_table: table={table} rows_moved={len(changed)}")
+    logger.info(f"pull_table: table={table} rows_moved={len(differing)}")
     return rows
 
 

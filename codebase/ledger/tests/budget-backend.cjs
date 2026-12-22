@@ -21,7 +21,7 @@ function setup(now = NOON) {
   assert.equal(runtime.post({ action: 'seed_lookups' }).ok, true);
   const sheet = runtime.ctx.ratesSheet_();
   const headers = sheet.rows[0];
-  [['2026-07-01', 'GBP', GBP], ['2026-07-01', 'INR', INR_EARLY], ['2026-11-15', 'INR', INR_LATE]].forEach(([rate_on, currency_code, rate]) => {
+  [['2026-07-01', 'GBP', GBP], ['2026-07-01', 'INR', INR_EARLY], ['2026-11-15', 'GBP', GBP], ['2026-11-15', 'INR', INR_LATE]].forEach(([rate_on, currency_code, rate]) => {
     const row = { rate_on, currency_code, rate, source: 'script', id: 'x', created_at: 'x', updated_at: 'x', deleted_at: '' };
     sheet.rows.push(headers.map(h => row[h] ?? ''));
   });
@@ -146,7 +146,7 @@ test('only an active spending subcategory takes a target; a refusal writes nothi
 
 test('an amount below zero or not a number is refused, and so is a month that is not yyyy-MM; zero is a target', () => {
   const { runtime, set, saved } = setup();
-  for (const amount of ['-5', '\u22125', 'abc', '1e3', '=1+1', '12.5.1', '£20']) {
+  for (const amount of ['-5', '\u22125', 'abc', '1e3', '=1+1', '12.5.1', '20£', '£-5']) {
     const response = set('groceries', amount);
     assert.deepEqual([response.ok, response.error], [false, 'budget_amount_invalid'], amount);
   }
@@ -157,7 +157,7 @@ test('an amount below zero or not a number is refused, and so is a month that is
   }
   assert.deepEqual(stored(runtime), []);
   saved(set('takeaway-delivery', '0'));
-  saved(set('groceries', '1,250.456'));
+  saved(set('groceries', '1,250.46'));
   saved(set('coffee-snacks', 20));
   assert.deepEqual(stored(runtime).map(row => [row[0], row[1]]), [['takeaway-delivery', 0], ['groceries', 1250.46], ['coffee-snacks', 20]]);
 });
@@ -184,7 +184,7 @@ test('takeaway with a target of 0 and 12 spent is 12 over, with a full bar; with
     ['12.00', '0.00', 'of £0', '-12.00', '£12 over', true, '100.00', 'Discretionary']);
 });
 
-test('a category adds up its subcategories: Food with groceries 250 and takeaway 0 has a target of 250, and its spent includes eating out', () => {
+test('a category adds up its subcategories: Food with groceries 250 and takeaway 0 has a target of 250; its spent includes eating out, and what is left is measured on the targeted ones', () => {
   const { set, saved, spend, view } = setup();
   saved(set('groceries', '250'));
   saved(set('takeaway-delivery', '0'));
@@ -193,7 +193,7 @@ test('a category adds up its subcategories: Food with groceries 250 and takeaway
   spend('eating-out', '31.50');
   const food = group(view(), 'food');
   assert.deepEqual([food.name, food.spent, food.spent_text, food.has_target, food.target, food.of_text, food.left, food.left_text, food.over, food.badge],
-    ['Food', '223.50', '£223.50', true, '250.00', 'of £250', '26.50', '£26.50 left', false, '']);
+    ['Food', '223.50', '£223.50', true, '250.00', 'of £250', '58.00', '£58 left on its targets', false, '']);   // 250 − (180 + 12): eating out has no target
   // Subcategories in list order; eating out has spending and no target.
   assert.deepEqual(food.rows.map(row => [row.key, row.spent, row.target]), [['groceries', '180.00', '250.00'], ['eating-out', '31.50', ''], ['takeaway-delivery', '12.00', '0.00']]);
   const eating = line(view(), 'eating-out');

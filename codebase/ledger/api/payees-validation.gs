@@ -3,11 +3,19 @@
 // the check of an edited payee. Nothing here writes.
 // =============================================================================
 
-// Lowercase, then everything that is not a letter or a digit removed. Two
-// names are the same payee when these are equal: `Sainsbury's`, `sainsburys`
-// and ` SAINSBURYS ` are one.
+// What two names are compared by. Two names are the same payee when these
+// are equal: `Sainsbury's`, `sainsburys` and ` SAINSBURYS ` are one, and so
+// are `Café Nero` and `Cafe Nero`, `Straße` and `STRASSE`.
+//   - letters are taken apart from their accents (Unicode NFKD) and the
+//     accents dropped, so é is e however it was typed;
+//   - case is folded through upper case, so ß is ss and İ is i;
+//   - everything that is not a letter, a digit or a mark is removed.
+// Only the accents of the Latin, Greek and Cyrillic alphabets are dropped
+// (U+0300 to U+036F). The marks of other scripts are kept: in Devanagari
+// they are the vowels, and राम and रोम are different words.
 function normalise_(name) {
-  return textOf_(name).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const plain = function(text) { return text.normalize('NFKD').replace(/[\u0300-\u036f]/g, ''); };
+  return plain(plain(textOf_(name)).toUpperCase().toLowerCase()).replace(/[^\p{L}\p{N}\p{M}]/gu, '');
 }
 
 // Rule 8 of a transaction: who was paid, or who paid. Only income and
@@ -41,7 +49,12 @@ function resolvePayee_(body, kindKey, context) {
   if (name !== '') {
     const key = normalise_(name);
     if (key === '') return fail('payee_name_required');
-    const row = payees.find(function(payee) { return normalise_(payee.name) === key; });
+    const long = textTooLong_(name, TEXT_LIMITS.name, 'The payee name');
+    if (long !== null) return long;
+    // A payee in use by that name; else the payee a merged-away one of that
+    // name became, so typing the old name never makes the duplicate again.
+    const live = payees.find(function(payee) { return normalise_(payee.name) === key; });
+    const row = live !== undefined ? live : mergedPayeeFor_(key, payees);
     if (row === undefined) return done('', null, { name: name }, false);
     return done(String(row.id), row, null, !isActive_(row) && String(row.id) !== current);
   }
@@ -63,6 +76,8 @@ function validatePayee_(body, row, context) {
     const name = textOf_(body.name);
     const key = normalise_(name);
     if (key === '') return fail('payee_name_required');
+    const long = textTooLong_(name, TEXT_LIMITS.name, 'The name');
+    if (long !== null) return long;
     const clash = context.payees.find(function(other) { return String(other.id) !== String(row.id) && normalise_(other.name) === key; });
     if (clash !== undefined) {
       return {
@@ -81,7 +96,12 @@ function validatePayee_(body, row, context) {
     if (!oneOf(payeeChannels_(), textOf_(body.channel))) return fail('payee_channel_invalid');
     changes.channel = textOf_(body.channel);
   }
-  ['area', 'city', 'country', 'notes'].forEach(function(key) { if (sent(key)) changes[key] = textOf_(body[key]); });
+  for (const key of ['area', 'city', 'country', 'notes']) {
+    if (!sent(key)) continue;
+    const long = textTooLong_(body[key], TEXT_LIMITS[key], 'The ' + key);
+    if (long !== null) return long;
+    changes[key] = textOf_(body[key]);
+  }
 
   // The debt this payee's interest and fees belong to.
   if (sent('linked_account_id')) {

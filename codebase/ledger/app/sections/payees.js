@@ -1,6 +1,7 @@
 import { state } from '../core/state.js';
-import { LedgerAPI } from '../core/api.js';
-import { el, esc } from '../core/utils.js';
+import { draw } from '../core/paint.js';
+import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
+import { el, esc, maxLength } from '../core/utils.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
@@ -124,10 +125,10 @@ function _edit(row) {
   const d = state.payees.data;
   const f = state.payees.draft;
   return `<form class="pay-edit" id="payForm" novalidate autocomplete="off" data-id="${esc(row.id)}">${_error()}<div class="form">`
-    + `<div class="field"><label for="payName">Name</label><input id="payName" data-field="name" autocapitalize="words" value="${esc(f.name)}"></div>`
+    + `<div class="field"><label for="payName">Name</label><input id="payName" data-field="name" autocapitalize="words"${maxLength(d.limits, 'name')} value="${esc(f.name)}"></div>`
     + `<div class="field"><label for="payType">Type</label><select id="payType" data-field="payee_type_key">${_options(d.types, f.payee_type_key)}</select></div>`
     + `<div class="field"><label for="payChannel">Channel</label><select id="payChannel" data-field="channel">${_options(d.channels, f.channel)}</select></div>`
-    + `<div class="field"><label for="payArea">Area</label><input id="payArea" data-field="area" autocapitalize="words" placeholder="${esc(d.area_placeholder)}" value="${esc(f.area)}"></div>`
+    + `<div class="field"><label for="payArea">Area</label><input id="payArea" data-field="area" autocapitalize="words"${maxLength(d.limits, 'area')} placeholder="${esc(d.area_placeholder)}" value="${esc(f.area)}"></div>`
     + (!Array.isArray(d.beneficiaries) ? '' : `<div class="field wide"><label for="payPerson">${esc(d.beneficiary_label)}</label><select id="payPerson" data-field="beneficiary_key">${_options(d.beneficiaries, f.beneficiary_key)}</select><span class="hint">${esc(d.beneficiary_hint)}</span></div>`)
     + (!Array.isArray(d.debts) ? '' : `<div class="field wide"><label for="payDebt">${esc(d.debt_label)}</label><select id="payDebt" data-field="linked_account_id">${_options(d.debts, f.linked_account_id)}</select><span class="hint">${esc(d.debt_hint)}</span></div>`)
     + `<div class="field wide"><div class="ctl"><button type="submit" class="primary" id="paySave">${icon('check')}Save changes</button>${button('Cancel', { iconName: 'x', data: { act: 'cancel', id: row.id } })}</div></div>`
@@ -206,6 +207,9 @@ async function _send(id, call) {
   // Changed, merged or removed somewhere else: show what is there now.
   if (GONE.includes(response.error)) { showMsg(response.message, 'warn'); document.dispatchEvent(new CustomEvent('lg:reload')); return; }
   state.payees.error = response.message;
+  // The answer was lost, so nobody knows whether it was saved: the row stays
+  // open with what was typed, and the list is asked for again.
+  if (LOST_ANSWERS.includes(response.error)) { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
   if (state.section === 'payees' && el('payList') !== null) _paint();
 }
 
@@ -231,6 +235,7 @@ function _attachEvents() {
     const row = e.target.closest('.row.tap');
     if (row !== null) _open(row.dataset.open, null);
   });
+  root.addEventListener('change', e => { if (e.target.id !== 'payQ') _capture(); });
   root.addEventListener('submit', e => {
     e.preventDefault();
     if (e.target.id !== 'payForm') return;
@@ -244,7 +249,9 @@ function _attachEvents() {
     _open(e.target.dataset.open, null);
   });
   root.addEventListener('input', e => {
-    if (e.target.id !== 'payQ') return;
+    // Every keystroke is in the draft at once: whatever redraws the screen, or
+    // locks the app, finds what was typed.
+    if (e.target.id !== 'payQ') { _capture(); return; }
     state.payees.q = e.target.value;
     clearTimeout(_typing);
     _typing = setTimeout(_refresh, SEARCH_PAUSE_MS);
@@ -255,31 +262,37 @@ function _attachEvents() {
 
 function _readable(data) {
   return data !== null && typeof data === 'object' && typeof data.count === 'number' && typeof data.summary === 'string'
-    && Array.isArray(data.rows) && Array.isArray(data.cards) && data.cards.every(entry => Array.isArray(entry.rows))
+    && Array.isArray(data.rows) && Array.isArray(data.cards) && data.cards.every(entry => Array.isArray(entry?.rows))
     && Array.isArray(data.types) && Array.isArray(data.channels) && Array.isArray(data.merge_targets)
     && data.filter !== null && typeof data.filter === 'object' && data.unset !== null && typeof data.unset === 'object'
-    && data.rows.every(row => Array.isArray(row.actions) && Array.isArray(row.flags) && row.form !== null && typeof row.form === 'object');
+    && data.rows.every(row => Array.isArray(row?.actions) && Array.isArray(row.flags) && row.form !== null && typeof row.form === 'object');
 }
 
 const _closed = { open: null, mode: null, draft: null, into: '', error: '' };
 
 // Asks the server for the list with the filter as it stands. Returns false
 // when a newer request has taken over.
-async function _ask() {
+// `quiet` is for a change of filter (asked while the user types): nothing
+// covers the page, and the row that was open closes with the old list. A
+// plain load keeps a row that is open, with what is typed in it, as long as
+// the new list still has that payee.
+async function _ask(quiet = false) {
   const ticket = ++_ticket;
   clearTimeout(_typing);
-  const response = await LedgerAPI.viewPayees(payeeFilter(state.payees));
+  const response = await LedgerAPI.viewPayees(payeeFilter(state.payees), quiet);
   if (ticket !== _ticket) return false;
   const data = response.ok === true ? response.data : null;
   const now = state.payees;
-  state.payees = _readable(data)
-    ? { ...now, ..._closed, status: 'ok', data, message: '' }
-    : { ...now, ..._closed, status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message };
+  const readable = _readable(data);
+  const gone = quiet || !readable || now.open === null || !data.rows.some(row => row !== null && typeof row === 'object' && row.id === now.open);
+  state.payees = readable
+    ? { ...now, ...(gone ? _closed : {}), status: 'ok', data, message: '' }
+    : { ...now, status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message };
   return true;
 }
 
 async function _load() {
-  state.payees = { ...state.payees, ..._closed, status: 'loading', data: null, message: '' };
+  state.payees = { ...state.payees, status: 'loading', data: null, message: '' };
   _repaint();
   if (await _ask()) _repaint();
 }
@@ -287,13 +300,13 @@ async function _load() {
 // The filter changed: the list is asked for again while the controls stay as
 // they are, so the search box keeps the keyboard.
 async function _refresh() {
-  if (!await _ask()) return;
+  if (!await _ask(true)) return;
   if (state.section !== 'payees' || _mount === null) return;
   if (state.payees.status === 'ok' && el('payList') !== null) _paint();
-  else renderPayees(_mount);
+  else _repaint();
 }
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
-  if (state.section === 'payees' && _mount !== null) renderPayees(_mount);
+  if (state.section === 'payees' && _mount !== null) draw('payees', renderPayees, _mount);
 }

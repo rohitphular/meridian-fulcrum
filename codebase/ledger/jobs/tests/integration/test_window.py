@@ -130,7 +130,7 @@ def test_a_new_month_moves_the_cut_off_and_prunes_july_with_every_balance_the_sa
     assert query("SELECT deleted_at IS NOT NULL FROM transactions WHERE id = %s", (ids["julyGone"],)) == [(True,)]
     assert query("SELECT checkpoint_on::text, count(*), count(deleted_at) FROM account_checkpoints GROUP BY 1 ORDER BY 1") == [("2026-07-01", 4, 0), ("2026-08-01", 4, 0)]
     assert query("SELECT balance FROM account_checkpoints WHERE account_id = %s AND checkpoint_on = '2026-08-01'", (live.ids["bank"],)) == [(Decimal("2425.90"),)]
-    assert query("SELECT passed, detail FROM sync_checks") == [(True, "Sheet and Postgres agree on every account")]
+    assert query("SELECT passed, detail FROM sync_checks WHERE check_key = 'balances'") == [(True, "Sheet and Postgres agree on every account")]
 
     # The sheet now refuses July; PostgreSQL still answers for it.
     refused = live.post(action="create_transaction", subcategory_key="groceries", from_account_id=live.ids["bank"], from_amount="5", occurred_at="2026-07-10T10:00")

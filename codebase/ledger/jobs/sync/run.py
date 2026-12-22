@@ -46,6 +46,9 @@ _STATUS_TEXT = {WAITING: "Waiting", RUNNING: "Running\u2026", NOT_RUN: "Not run"
 # Failures whose message was written to be shown. Anything else is reported without its detail.
 _SHOWN = (SheetRowError, VerifyFailure, BackendError, RatesSourceError, StepFailure)
 BALANCE_CHECK = "balances"
+# When the last run began, when one last finished every step, and where one last stopped: kept in
+# sync_checks for the Sync card, which says "Last synced" only of a run that finished.
+RUN_STARTED, RUN_COMPLETED, RUN_FAILED = "run_started", "run_completed", "run_failed"
 BALANCES_AGREE = "Sheet and Postgres agree on every account"
 
 
@@ -101,6 +104,17 @@ def _record_balance_check(conn: Any, passed: bool, detail: str) -> None:
         logger.warning(f"_record_balance_check: error={type(error).__name__}")
 
 
+def _record_run(conn: Any, key: str, passed: bool, detail: str = "") -> None:
+    """Keep where a run has got to, for the Sync card. Never fails a run."""
+    try:
+        with conn.cursor() as cursor:
+            store.record_check(cursor, key, passed, detail)
+        conn.commit()
+    except Exception as error:
+        conn.rollback()
+        logger.warning(f"_record_run: error={type(error).__name__} key={key}")
+
+
 def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], None] | None = None) -> list[dict[str, str]]:
     """Run every step; return each step's key, name, status and result text."""
     steps = blank_steps()
@@ -120,6 +134,7 @@ def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], Non
     try:
         mark(0, RUNNING)
         conn = sources.connect()
+        _record_run(conn, RUN_STARTED, True)
         sheet = sources.sheet()
         tables = read_tables(sheet)
         mark(0, DONE, pull_text(pull(conn, tables)))
@@ -154,12 +169,14 @@ def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], Non
         index = 5
         mark(5, RUNNING)
         mark(5, DONE, reports(conn, backend, today, now))
+        _record_run(conn, RUN_COMPLETED, True)
     except Exception as error:
         logger.error(f"run_sync: step={steps[index]['key']} passed=false {_failure_log(error)}")
         if conn is not None:
             conn.rollback()
             if isinstance(error, VerifyFailure) and error.what == "the balance":
                 _record_balance_check(conn, False, str(error))
+            _record_run(conn, RUN_FAILED, False, f"Stopped at {steps[index]['name']}")
         mark(index, FAILED, _failure_text(error))
         for later in range(index + 1, len(steps)):
             mark(later, NOT_RUN)

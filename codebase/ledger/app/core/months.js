@@ -5,6 +5,7 @@
 // job names them ("July 2026 (Postgres)"): those are read from Postgres.
 import { state } from './state.js';
 import { el, esc, runMode } from './utils.js';
+import { icon } from './ui.js';
 import { LedgerAPI } from './api.js';
 
 const NARROW = '(max-width:479px)';   // the short label, "Oct 2026", under this width
@@ -55,11 +56,21 @@ export function withOlder(data, local) {
   return { ...data, months: data.months.concat(extra) };
 }
 
+// What the header says when the list of months could not be loaded: the
+// screens then show the server's current month, and this is the way to the
+// others.
+export const MONTHS_FAILED_TEXT = 'Months did not load. Try again';
+
 export function paintMonth() {
   const select = el('monthSelect');
   const m = state.months;
   const show = _wanted && m.status === 'ok';
   select.hidden = !show;
+  const retry = el('monthRetry');
+  if (retry !== null) {
+    retry.hidden = !(_wanted && m.status === 'failed');
+    if (!retry.hidden && retry.innerHTML === '') retry.innerHTML = `${icon('sync')}<span>${esc(MONTHS_FAILED_TEXT)}</span>`;
+  }
   if (!show) return;
   const short = _narrow();
   select.innerHTML = m.data.months.map(option =>
@@ -72,7 +83,14 @@ export function paintMonth() {
 export function showMonth(wanted) {
   _wanted = wanted;
   paintMonth();
-  if (wanted && state.months.status === 'idle') _load();
+  // A list that failed is asked for again with every month screen shown.
+  if (wanted && (state.months.status === 'idle' || state.months.status === 'failed')) _load();
+}
+
+// Pure: view_months' answer can be drawn as it is.
+export function monthsReadable(answer) {
+  return answer !== null && typeof answer === 'object' && typeof answer.current === 'string' && Array.isArray(answer.months)
+    && answer.months.every(option => option !== null && typeof option === 'object' && typeof option.month === 'string' && typeof option.label === 'string' && typeof option.short_label === 'string');
 }
 
 function _load() {
@@ -82,7 +100,7 @@ function _load() {
   _loading = Promise.all([LedgerAPI.viewMonths(), local]).then(([response, held]) => {
     _loading = null;
     const answer = response.ok === true ? response.data : null;
-    const readable = answer !== null && typeof answer === 'object' && Array.isArray(answer.months) && typeof answer.current === 'string';
+    const readable = monthsReadable(answer);
     const data = readable ? withOlder(answer, held) : null;
     // Without the list the picker stays hidden and the screens show this month.
     state.months = readable ? { status: 'ok', data } : { status: 'failed', data: null };
@@ -113,5 +131,6 @@ export function initMonths() {
   el('monthSelect').addEventListener('change', e => _choose(e.target.value));
   el('monthPrev').addEventListener('click', () => { if (state.months.status === 'ok') _choose(monthStep(state.months.data.months, state.month, -1)); });
   el('monthNext').addEventListener('click', () => { if (state.months.status === 'ok') _choose(monthStep(state.months.data.months, state.month, 1)); });
+  if (el('monthRetry') !== null) el('monthRetry').addEventListener('click', () => { if (state.months.status === 'failed') { _load(); paintMonth(); } });
   globalThis.matchMedia?.(NARROW).addEventListener('change', paintMonth);
 }

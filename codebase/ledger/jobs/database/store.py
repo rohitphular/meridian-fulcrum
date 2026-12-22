@@ -13,6 +13,7 @@ from typing import Any
 from psycopg2 import sql
 from psycopg2.extras import Json, execute_values
 
+from core.window import rate_keep_from
 from database.tables import ACCOUNTS, CHECKPOINTS, PAYEE_REFERENCES, RATES, SPLITS, TABLES, TRANSACTIONS, columns
 
 Row = dict[str, Any]
@@ -58,9 +59,23 @@ def repoint_payees(cursor: Any, merges: dict[str, str]) -> int:
     moved = 0
     for table in PAYEE_REFERENCES:
         for merged, kept in merges.items():
-            cursor.execute(sql.SQL("UPDATE {} SET payee_id = %s::uuid WHERE payee_id = %s::uuid").format(sql.Identifier(table)), (kept, merged))
+            # Only rows that are not deleted, as the sheet's merge does (repointPayee_ in
+            # api/payees-core.gs): a deleted row keeps the payee it had on both sides, or a prune's
+            # proof would find the two copies differ.
+            cursor.execute(sql.SQL("UPDATE {} SET payee_id = %s::uuid WHERE payee_id = %s::uuid AND deleted_at IS NULL").format(sql.Identifier(table)), (kept, merged))
             moved += cursor.rowcount
     return moved
+
+
+def record_positions(cursor: Any, table: str, ids: list[str]) -> None:
+    """Keep where each row of a tab sits, top to bottom, replacing what was kept for the tab. `ids` are
+    the tab's rows in the order the sheet holds them."""
+    cursor.execute("DELETE FROM sheet_positions WHERE table_name = %s", (table,))
+    # An id that is in the tab twice (a row copied by hand) keeps its first place: what to make of
+    # such a tab is for Pull and Verify to say, not for this note of the order.
+    first = {row_id: position for position, row_id in reversed(list(enumerate(ids)))}
+    if first:
+        execute_values(cursor, "INSERT INTO sheet_positions (table_name, row_id, position) VALUES %s", [(table, row_id, position) for row_id, position in first.items()], template="(%s, %s::uuid, %s)")
 
 
 def cursors(cursor: Any) -> dict[str, datetime | None]:
@@ -265,15 +280,17 @@ def recurring_uses(cursor: Any) -> list[tuple[str, int]]:
 
 
 def _restore_order(table: str) -> sql.Composable:
-    """The order rows go back into a tab: as they were made. Rows made in the same instant (a seeded
-    list, or the checkpoints of one sync, go down in one write) follow their sort_order when the table
-    has one, then their first column: PostgreSQL has no record of where a row sat in the sheet.
-    Checkpoints are written account by account in the order the accounts were made."""
+    """The order rows go back into a tab: where the last pull found them in the sheet
+    (sheet_positions), since for some tabs the order is what the app shows. A row with no position on
+    record (a database from before positions were kept) follows the others as it was made: rows made in
+    the same instant by their sort_order when the table has one, then their first column. Checkpoints
+    with no position go account by account in the order the accounts were made."""
+    position = sql.SQL("(SELECT p.position FROM sheet_positions p WHERE p.table_name = {} AND p.row_id = t.id) NULLS LAST, ").format(sql.Literal(table))
     if table == CHECKPOINTS:
-        return sql.SQL("t.created_at, (SELECT a.created_at FROM {} a WHERE a.id = t.account_id), t.account_id, t.id").format(sql.Identifier(ACCOUNTS))
+        return position + sql.SQL("t.created_at, (SELECT a.created_at FROM {} a WHERE a.id = t.account_id), t.account_id, t.id").format(sql.Identifier(ACCOUNTS))
     own = list(TABLES[table])
     keys = ["created_at", *(["sort_order"] if "sort_order" in own else []), own[0], "id"]
-    return sql.SQL(", ").join(sql.SQL("t.{}").format(sql.Identifier(key)) for key in keys)
+    return position + sql.SQL(", ").join(sql.SQL("t.{}").format(sql.Identifier(key)) for key in keys)
 
 
 def window_rows(cursor: Any, table: str, cutoff: date | None) -> list[Row]:
@@ -282,7 +299,7 @@ def window_rows(cursor: Any, table: str, cutoff: date | None) -> list[Row]:
 
         transactions               dated on or after the cut-off (or with no date)
         transaction_beneficiaries  the rows of those transactions
-        exchange_rates             from each currency's latest usable rate on or before the cut-off on
+        exchange_rates             from the day each currency keeps its rates from (core.window.rate_keep_from)
         account_checkpoints        the newest row per account at the cut-off; none without a cut-off
         every other table          every row
 
@@ -300,14 +317,17 @@ def window_rows(cursor: Any, table: str, cutoff: date | None) -> list[Row]:
         where = sql.SQL("t.occurred_at IS NULL OR t.occurred_at >= %(cutoff)s")
     elif cutoff is not None and table == SPLITS:
         where = sql.SQL("EXISTS (SELECT 1 FROM {} x WHERE x.id = t.transaction_id AND (x.occurred_at IS NULL OR x.occurred_at >= %(cutoff)s))").format(sql.Identifier(TRANSACTIONS))
-    elif cutoff is not None and table == RATES:
-        where = sql.SQL(
-            "t.rate_on IS NULL OR t.rate_on >= COALESCE((SELECT max(k.rate_on) FROM {} k WHERE k.deleted_at IS NULL AND k.currency_code = t.currency_code"
-            " AND k.rate_on <= %(cutoff)s AND k.rate > 0), '-infinity'::date)"
-        ).format(sql.Identifier(RATES))
     elif table == SPLITS:
         where = sql.SQL("EXISTS (SELECT 1 FROM {} x WHERE x.id = t.transaction_id)").format(sql.Identifier(TRANSACTIONS))
     cursor.execute(
         sql.SQL("SELECT {selected} FROM {table} t WHERE {where} ORDER BY {order}").format(selected=selected, table=sql.Identifier(table), where=where, order=_restore_order(table)), parameters
     )
-    return [dict(zip(names, found, strict=True)) for found in cursor.fetchall()]
+    rows = [dict(zip(names, found, strict=True)) for found in cursor.fetchall()]
+    if cutoff is not None and table == RATES:
+        days: dict[str, set[date]] = {}
+        for row in rows:
+            if row["deleted_at"] is None and row["rate_on"] is not None and row["rate"] is not None and row["rate"] > 0:
+                days.setdefault((row["currency_code"] or "").strip(), set()).add(row["rate_on"])
+        keep_from = rate_keep_from(days, cutoff)
+        rows = [row for row in rows if row["rate_on"] is None or (row["currency_code"] or "").strip() not in keep_from or row["rate_on"] >= keep_from[(row["currency_code"] or "").strip()]]
+    return rows

@@ -120,15 +120,60 @@ function latestValuation_(account, date) {
 // What the account is worth, in its own currency, before the ownership share.
 function valueOf_(account, date) {
   const valuation = latestValuation_(account, date);
-  return valuation === null ? balanceOf_(account) : valuation.value;
+  return valuation === null ? balanceOf_(account) : valuedAt_(account, valuation);
 }
 
-// Your share of the account's value, in the display currency at `date`.
-// Throws `no_rate` when the conversion has no rate, as convert_ does.
+// What a valued account is worth: the valuation, plus what was paid in and
+// less what was taken out on the days after it. Money added since the last
+// valuation is still there; without this it would vanish from net worth
+// until the next valuation is typed.
+// Movements between the valuation and the cut-off have left the sheet; the
+// local job writes their sum in the `valuation-carry` report at every sync.
+// The report says which cut-off it was made for: it stands for every day
+// before that one, and the sheet's own rows are counted from that day on. So
+// the figure stays right while a run is half done (the checkpoint moved, the
+// older rows not yet removed, the report not yet replaced).
+function valuedAt_(account, valuation) {
+  const id = String(account.id);
+  const carry = valuationCarry_(id, valuation.valued_on);
+  let moved = carry.moved;
+  liveRows_(readTransactions_()).forEach(function(row) {
+    const to = String(row.to_account_id) === id, sent = String(row.from_account_id) === id;
+    if (!to && !sent) return;
+    const day = transactionDay_(row);
+    if (day <= valuation.valued_on || (carry.before !== '' && day < carry.before)) return;
+    if (to) moved += Number(row.to_amount) || 0;
+    if (sent) moved -= Number(row.from_amount) || 0;
+  });
+  return roundMoney_(valuation.value + moved);
+}
+
+// What moved on an account after `valuedOn` and before the cut-off the local
+// job's report was made for: { before: that cut-off, moved }. { before: '',
+// moved: 0 } when there is no report, or it is not for this valuation: every
+// row the sheet holds after the valuation then counts.
+function valuationCarry_(accountId, valuedOn) {
+  const none = { before: '', moved: 0 };
+  const report = reportOf_(REPORT_VALUATION_CARRY, REPORT_PERIOD_ALL);
+  if (report === null || !isPlainObject_(report.payload.accounts)) return none;
+  const cutoff = textOf_(report.payload.cutoff);
+  const entry = report.payload.accounts[accountId];
+  if (cleanDay_(cutoff) === '' || !isPlainObject_(entry) || textOf_(entry.valued_on) !== valuedOn) return none;
+  const moved = reportAmount_(entry.moved);
+  return moved === null ? none : { before: cutoff, moved: moved };
+}
+
+// Your share of the account's value, in the display currency at `date`,
+// rounded to the penny before it is added to anything: half of an odd penny,
+// or a converted amount, is not a whole number of pence, and a total of such
+// parts rounds differently depending on the order they are added in. Home,
+// Accounts and the job's net-worth report each add in their own order, and
+// must show one figure. Throws `no_rate` when the conversion has no rate, as
+// convert_ does.
 function netWorthContribution_(account, date, displayCurrency) {
   const display = displayCurrency === undefined ? settingValue_('display_currency') : displayCurrency;
   const share = valueOf_(account, date) * Number(account.ownership_percent) / 100;
-  return convert_(share, textOf_(account.currency_code), display, date);
+  return roundMoney_(convert_(share, textOf_(account.currency_code), display, date));
 }
 
 // ── Mutations ─────────────────────────────────────────────────────────────────
@@ -152,6 +197,10 @@ function hasAnyTerm_(terms) {
 }
 
 function createAccount_(body) {
+  const request = requestIdOf_(body);
+  if (request.ok !== true) return request;
+  const recalled = recalledRequest_('create_account', request.id);
+  if (recalled !== null) return recalled;
   const accounts = readAccounts_();
   const checked = validateAccount_(body, null, accountContext_(accounts));
   if (checked.ok !== true) return checked;
@@ -161,7 +210,8 @@ function createAccount_(body) {
   const withTerms = hasAnyTerm_(checked.terms);
   if (withTerms) appendObject_(termsSheet_(), stampCreate_(Object.assign({ account_id: row.id }, checked.terms)));
   console.log('createAccount_: id=' + row.id + ' terms=' + withTerms);
-  return { ok: true, data: { id: row.id } };
+  rememberRequest_('create_account', request.id, { id: row.id });
+  return { ok: true, data: { id: row.id, message: 'Account added.' } };
 }
 
 function updateAccount_(body) {
@@ -208,6 +258,15 @@ function closeAccount_(body) {
       message: textOf_(row.name) + ' still has a balance of ' + moneyFormatter_()(balance, textOf_(row.currency_code)) + '. Bring it to zero before closing.',
     };
   }
+  // An investment is worth its valuation, not its balance: both are zero
+  // before it can be closed, or its value would leave net worth unrecorded.
+  const value = valueOf_(row, todayText_());
+  if (value !== 0) {
+    return {
+      ok: false, error: 'account_still_valued',
+      message: textOf_(row.name) + ' is still valued at ' + moneyFormatter_()(value, textOf_(row.currency_code)) + '. Add a valuation of 0 dated today before closing it.',
+    };
+  }
   row.is_active = false;
   row.closed_on = todayText_();
   writeObject_(accountsSheet_(), stampUpdate_(row));
@@ -227,6 +286,14 @@ function createValuation_(body) {
   const sameDay = liveRows_(sheetToObjects(sheet)).find(function(row) {
     return String(row.account_id) === checked.valuation.account_id && dayText_(row.valued_on) === checked.valuation.valued_on;
   });
+  // A new valuation dated in frozen history is refused: what moved between
+  // that day and the cut-off has left the sheet, so its value today could
+  // not be worked out. Correcting the amount of one that is there is fine.
+  const cutoff = currentCutoff_();
+  if (sameDay === undefined && cutoff !== '' && checked.valuation.valued_on < cutoff) {
+    return { ok: false, error: 'valuation_frozen',
+      message: 'A new valuation cannot be dated before ' + cutoffLabel_(cutoff) + ': that history has left the sheet. Enter what it is worth on a later day.' };
+  }
   let id;
   if (sameDay === undefined) id = appendObject_(sheet, stampCreate_(checked.valuation)).id;
   else id = writeObject_(sheet, stampUpdate_(Object.assign(sameDay, checked.valuation))).id;
@@ -355,7 +422,7 @@ function viewAccounts_() {
     const share = Number(row.ownership_percent);
     const balance = balanceOf_(row);
     const valuation = latestValuation_(row, today);
-    const value = valuation === null ? balance : valuation.value;
+    const value = valuation === null ? balance : valuedAt_(row, valuation);
     const terms = Object.prototype.hasOwnProperty.call(termsOf, String(row.id)) ? termsOf[String(row.id)] : null;
     const limit = terms === null || textOf_(terms.credit_limit) === '' ? null : Number(terms.credit_limit);
 
@@ -436,7 +503,13 @@ function viewAccounts_() {
       net_worth:        { label: 'Net worth today', amount: amountText_(netWorth), text: money(netWorth, display, 0) },
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' yet, so those accounts are left out of the totals. Fetch today\u2019s rates in Settings.',
       actions:          actions.map(function(action) { return { key: action.key, label: action.label, icon: action.icon }; }),
-      valuation_form:   { date_label: 'Valued on', value_label: 'Worth today' },
+      // The earliest day a new valuation takes: the cut-off once history has
+      // left the sheet, else the app's first day. The date field starts there.
+      valuation_form:   {
+        date_label: 'Valued on', value_label: 'Worth today',
+        earliest_on: currentCutoff_() === '' ? EARLIEST_DAY : currentCutoff_(),
+        hint: currentCutoff_() === '' ? '' : 'On or after ' + cutoffLabel_(currentCutoff_()) + ': earlier history has left the sheet.',
+      },
       groups:           groups.map(function(group) {
         return {
           type_key:    group.type_key,

@@ -70,14 +70,17 @@ function budgetGroups_(categories) {
 function setBudget_(body) {
   if (!isMonth_(body.month)) return { ok: false, error: 'budget_month_invalid' };
   const month = textOf_(body.month);
+  const range = dayOutOfRange_(month + '-01');
+  if (range !== null) return range;
   const key = textOf_(body.subcategory_key);
   const categories = categoryIndex_();
   const category = key !== '' && Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
   if (category === null || !isActive_(category) || textOf_(category.kind_key) !== SPENDING_KIND) return { ok: false, error: 'budget_subcategory_invalid' };
   const removing = textOf_(body.amount) === '';
-  const typed = removing ? null : parseNumber_(body.amount);
-  if (!removing && (typed === null || roundMoney_(typed) < 0)) return { ok: false, error: 'budget_amount_invalid' };
-  const amount = removing ? null : roundMoney_(typed);
+  const typed = removing ? null : moneyField_(body.amount, 'budget_amount_invalid');
+  if (!removing && typed.ok !== true) return typed;
+  if (!removing && typed.value < 0) return { ok: false, error: 'budget_amount_invalid' };
+  const amount = removing ? null : typed.value;
 
   // Every check has passed.
   const display = settingValue_('display_currency');
@@ -99,7 +102,9 @@ function setBudget_(body) {
     else {
       starting.row.amount = amount;
       starting.row.currency_code = display;
-      starting.row.end_month = until === '' ? '' : until + '-01';
+      // The month it already ends in stays: correcting October's amount
+      // must not stretch it over a November that was given no target.
+      if (budgetMonth_(starting.row.end_month) === '') starting.row.end_month = until === '' ? '' : until + '-01';
       stampUpdate_(starting.row);
       action = 'updated';
     }
@@ -153,11 +158,12 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
   budgets.forEach(function(budget) {
     if (!budgetCovers_(budget, month)) return;
     counted++;
-    if (plan.committed[budget.key] === true) {
-      twice.push(Object.prototype.hasOwnProperty.call(categories, budget.key) ? textOf_(categories[budget.key].subcategory_value) : budget.key);
-      return;
-    }
-    targets += inPlan(roundMoney_(Number(budget.row.amount) || 0), textOf_(budget.row.currency_code));
+    // A target covers everything spent in its subcategory, the recurring
+    // transactions included: what is still to count is the rest of it.
+    const target = inPlan(roundMoney_(Number(budget.row.amount) || 0), textOf_(budget.row.currency_code));
+    const committed = Object.prototype.hasOwnProperty.call(plan.committed, budget.key) ? roundMoney_(plan.committed[budget.key]) : 0;
+    if (committed > 0) twice.push(Object.prototype.hasOwnProperty.call(categories, budget.key) ? textOf_(categories[budget.key].subcategory_value) : budget.key);
+    targets += Math.max(0, roundMoney_(target - committed));
   });
   targets = roundMoney_(targets);
   const surplus = roundMoney_(plan.income - plan.commitments - targets);
@@ -167,8 +173,8 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
   readLookup_('currencies').forEach(function(row) { symbols[textOf_(row.currency_code)] = textOf_(row.symbol); });
   const notes = [];
   if (hasFigure && twice.length > 0) {
-    notes.push(twice.length === 1 ? twice[0] + ' has a target and a recurring transaction: it is counted once, as the commitment.'
-      : twice.slice(0, -1).join(', ') + ' and ' + twice[twice.length - 1] + ' each have a target and a recurring transaction: each is counted once, as the commitment.');
+    notes.push(twice.length === 1 ? twice[0] + ' has a target and a recurring transaction: the recurring amount is a commitment, and only the rest of the target is counted as a target.'
+      : twice.slice(0, -1).join(', ') + ' and ' + twice[twice.length - 1] + ' each have a target and a recurring transaction: the recurring amounts are commitments, and only the rest of each target is counted as a target.');
   }
   return {
     show:        counted > 0 || plan.count > 0,
@@ -304,20 +310,26 @@ function viewBudget_(params) {
   const pace = month < thisMonth ? 1 : month > thisMonth ? 0 : Number(today.slice(8, 10)) / daysInMonth;
 
   // One line of the list: a subcategory or a category. `target` null: none.
-  const line = function(key, name, spent, target, badge) {
+  // `against` is the spending the target is measured by: all of it for a
+  // subcategory; for a category only that of the subcategories that have a
+  // target, since its target is the sum of theirs.
+  const line = function(key, name, shown, target, badge, against) {
     const has = target !== null;
+    const spent = against === undefined ? shown : against;
     const over = has && spent > target;
+    // A category with spending outside its targets says what its figure is of.
+    const of = against !== undefined && against !== shown ? ' on its targets' : '';
     return {
       key:         key,
       name:        name,
       badge:       badge,
-      spent:       amountText_(spent),
-      spent_text:  tidy(spent),
+      spent:       amountText_(shown),
+      spent_text:  tidy(shown),
       has_target:  has,
       target:      has ? amountText_(target) : '',
       of_text:     has ? 'of ' + tidy(target) : '',
       left:        has ? amountText_(target - spent) : '',
-      left_text:   !has ? '' : over ? tidy(spent - target) + ' over' : tidy(target - spent) + ' left',
+      left_text:   !has ? '' : (over ? tidy(spent - target) + ' over' : tidy(target - spent) + ' left') + of,
       over:        over,
       // A target of nothing is full the moment anything is spent.
       bar_percent: !has ? '' : (target > 0 ? Math.min(100, spent / target * 100) : spent > 0 ? 100 : 0).toFixed(2),
@@ -336,13 +348,13 @@ function viewBudget_(params) {
     if (textOf_(row.kind_key) !== SPENDING_KIND || (!hasSpending && !hasTarget)) return;
     const categoryKey = textOf_(row.category_key);
     if (!Object.prototype.hasOwnProperty.call(groupOf, categoryKey)) {
-      groupOf[categoryKey] = { key: categoryKey, name: textOf_(row.category_value), spent: 0, target: null, rows: [] };
+      groupOf[categoryKey] = { key: categoryKey, name: textOf_(row.category_value), spent: 0, targeted: 0, target: null, rows: [] };
       groups.push(groupOf[categoryKey]);
     }
     const group = groupOf[categoryKey];
     const spent = roundMoney_(hasSpending ? spentOf[key] : 0);
     group.spent += spent;
-    if (hasTarget) group.target = (group.target === null ? 0 : group.target) + targetOf[key];
+    if (hasTarget) { group.target = (group.target === null ? 0 : group.target) + targetOf[key]; group.targeted += spent; }
     group.rows.push(line(key, textOf_(row.subcategory_value), spent, hasTarget ? targetOf[key] : null,
       textOf_(row.necessity) === BUDGET_DISCRETIONARY ? 'Discretionary' : ''));
     lines++;
@@ -390,7 +402,7 @@ function viewBudget_(params) {
                                        : 'Nothing spent in ' + monthLabel + ', and no target applies to it.',
       empty_icon: BUDGET_EMPTY_ICON,
       groups:     groups.map(function(group) {
-        const sent = line(group.key, group.name, roundMoney_(group.spent), group.target === null ? null : roundMoney_(group.target), '');
+        const sent = line(group.key, group.name, roundMoney_(group.spent), group.target === null ? null : roundMoney_(group.target), '', roundMoney_(group.targeted));
         sent.rows = group.rows;
         return sent;
       }),

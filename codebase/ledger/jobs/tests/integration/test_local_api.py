@@ -195,3 +195,61 @@ def test_a_refused_balance_check_fails_verify_with_the_servers_sentence(connect,
     body = api.call("POST", "/sync", {})[1]
     assert (body["ok"], body["data"]["passed"], body["data"]["message"]) == (True, False, "Sync stopped at Verify. Nothing after it was run.")
     assert [(step["status"], step["text"]) for step in body["data"]["steps"]][1] == ("failed", "The sheet's server refused the balance check: You are no longer signed in. Unlock again.")
+
+
+def test_a_method_the_job_does_not_answer_is_refused_in_the_apps_own_shape(connect, ledger, api_for):
+    """PUT, DELETE and PATCH used to get the HTTP library's HTML error page, which the app cannot read."""
+    api = api_for(_service(connect, lambda: ledger.sheet("base"), lambda token: ledger.balances("base")))
+    for method in ("PUT", "DELETE", "PATCH"):
+        status, body, headers = api.call(method, "/sync", {})
+        assert (status, body) == (405, {"ok": False, "error": "method_not_allowed", "message": "The local job answers GET and POST only."}), method
+        assert headers["Content-Type"].startswith("application/json")
+    # Nothing ran.
+    assert api.call("GET", "/status")[1]["data"]["sync"]["runs"] == 0
+
+
+def test_a_run_that_stopped_is_not_the_last_sync_and_the_card_says_where_it_stopped(connect, ledger, api_for, query):
+    """Last synced used to be the time of the last pull, so a run that pulled and then failed Verify
+    read as a sync that had just happened."""
+    from sheets.backend import BackendError
+
+    state = {"refuse": False}
+
+    def balances(token):
+        if state["refuse"]:
+            raise BackendError("The sheet's server could not be reached.")
+        return ledger.balances("base")
+
+    api = api_for(_service(connect, lambda: ledger.sheet("base"), balances))
+
+    def rows():
+        return {row["label"]: row for row in api.call("GET", "/status")[1]["data"]["rows"]}
+
+    assert api.call("POST", "/sync", {})[1]["data"]["passed"] is True
+    good = rows()
+    assert "Last attempt" not in good and good["Last synced"]["text"] != "Never"
+    completed = query("SELECT checked_at FROM sync_checks WHERE check_key = 'run_completed'")[0][0]
+
+    state["refuse"] = True
+    assert api.call("POST", "/sync", {})[1]["data"]["passed"] is False
+    stopped = rows()
+    assert stopped["Last synced"] == good["Last synced"], "a run that stopped did not sync"
+    assert query("SELECT checked_at FROM sync_checks WHERE check_key = 'run_completed'")[0][0] == completed
+    assert stopped["Last attempt"]["tone"] == "neg"
+    assert stopped["Last attempt"]["text"].startswith("Stopped at Verify, ") and stopped["Last attempt"]["text"].endswith(". Nothing after that step was run.")
+
+    # A run that was cut short (the job closed mid-run) left only its start behind.
+    query("UPDATE sync_checks SET checked_at = now() + interval '1 minute' WHERE check_key = 'run_started'")
+    assert rows()["Last attempt"]["text"].endswith(" and did not finish. Sync again.")
+
+    state["refuse"] = False
+    assert api.call("POST", "/sync", {})[1]["data"]["passed"] is True
+    assert "Last attempt" not in rows()
+
+
+def test_a_database_from_before_runs_were_recorded_shows_its_last_pull_as_the_last_sync(connect, ledger, api_for, query):
+    api = api_for(_service(connect, lambda: ledger.sheet("base"), lambda token: ledger.balances("base")))
+    assert api.call("POST", "/sync", {})[1]["data"]["passed"] is True
+    query("DELETE FROM sync_checks WHERE check_key IN ('run_started', 'run_completed', 'run_failed')")
+    rows = {row["label"]: row["text"] for row in api.call("GET", "/status")[1]["data"]["rows"]}
+    assert rows["Last synced"] != "Never" and "Last attempt" not in rows

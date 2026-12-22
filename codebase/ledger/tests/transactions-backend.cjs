@@ -142,14 +142,16 @@ test('rule 3: the To side is required, eligible, or empty, as the subcategory sa
 
 test('rule 4: an amount of 0, below zero, text, a formula or nothing is refused', () => {
   const { runtime, ids } = setup();
-  for (const amount of ['0', '0.00', '0.004', '-5', '−5', 'abc', '=1+1', '1e3', '']) {
+  for (const amount of ['0', '0.00', '-5', '−5', 'abc', '=1+1', '1e3', '']) {
     refused(runtime, spend(ids, { from_amount: amount }), 'amount_invalid');
     refused(runtime, earn(ids, { to_amount: amount }), 'amount_invalid');
   }
   refused(runtime, tx({ subcategory_key: 'move-money', from_account_id: ids.current, from_amount: '5', to_account_id: ids.savings }), 'amount_invalid');
-  // Money is kept to two places.
-  saved(runtime.post(spend(ids, { from_amount: '19.999' })));
-  assert.equal(stored(runtime)[0].from_amount, 20);
+  // Money is kept to two places: a third is refused, never rounded away.
+  refused(runtime, spend(ids, { from_amount: '19.999' }), 'amount_decimals');
+  refused(runtime, spend(ids, { from_amount: '0.004' }), 'amount_decimals');
+  saved(runtime.post(spend(ids, { from_amount: '19.99' })));
+  assert.equal(stored(runtime)[0].from_amount, 19.99);
 });
 
 test('rules 5 and 6: a transfer needs two different accounts and, in one currency, one amount', () => {

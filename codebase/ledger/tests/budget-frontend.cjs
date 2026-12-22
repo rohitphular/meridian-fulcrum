@@ -89,7 +89,7 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.equal((html.match(/class="primary"/g) || []).length, 1);
   // A category line, then its subcategories indented.
   const words = text(html.split('<div class="two">')[1]);
-  assert.ok(words.startsWith('Food £223.50 of £270 £46.50 left Groceries £180 of £250 £70 left Eating out Discretionary £31.50 Takeaway &amp; delivery Discretionary £12 of £0 £12 over Coffee &amp; snacks Discretionary £0 of £20 £20 left Alcohol &amp; tobacco £18 Alcohol Discretionary £18'), words);
+  assert.ok(words.startsWith('Food £223.50 of £270 £78 left on its targets Groceries £180 of £250 £70 left Eating out Discretionary £31.50 Takeaway &amp; delivery Discretionary £12 of £0 £12 over Coffee &amp; snacks Discretionary £0 of £20 £20 left Alcohol &amp; tobacco £18 Alcohol Discretionary £18'), words);
   assert.equal((html.match(/<div class="bud">/g) || []).length, 2);
   assert.equal((html.match(/<div class="bud sub">/g) || []).length, 5);
   // With a target: the bar from the server's percentage, the pace line at the server's place, then left.
@@ -219,7 +219,7 @@ test('Budget is asked for again after every change and every change of month, an
   const source = read('app/sections/budget.js');
   assert.ok(source.includes("if (state.budget.status === 'idle') { _load(); return; }"));
   assert.ok(source.includes("Promise.all([LedgerAPI.viewBudget(state.month ?? ''), loadOptions()])") && source.includes('if (ticket !== _ticket) return;'));
-  assert.ok(source.includes("if (state.section === 'budget' && _mount !== null) renderBudget(_mount);"));
+  assert.ok(source.includes("if (state.section === 'budget' && _mount !== null) draw('budget', renderBudget, _mount);"));
 });
 
 test('every value from the server is escaped, and the section holds no lists, rules or sums of its own', () => {

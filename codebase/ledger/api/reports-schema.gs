@@ -19,6 +19,9 @@ const REPORT_DEBTS   = 'debt-cost';
 const REPORT_NET_WORTH     = 'net-worth';
 const REPORT_BENEFICIARIES = 'beneficiary-totals';
 const REPORT_RECURRING     = 'recurring-use';
+// Per valued account: what moved between its latest valuation before the
+// cut-off and the cut-off (valuedAt_ in accounts-core.gs). No screen shows it.
+const REPORT_VALUATION_CARRY = 'valuation-carry';
 
 const REPORT_PERIOD_ALL = 'all';
 // A report too long for one cell continues on further rows: `all-2`, `all-3`…

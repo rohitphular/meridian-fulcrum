@@ -27,6 +27,13 @@ function readSettings_() {
     const key = String(row.key).trim();
     if (Object.prototype.hasOwnProperty.call(defs, key) && String(row.value).trim() !== '') values[key] = String(row.value).trim();
   });
+  // A timezone typed into the sheet that is not one: the default home is
+  // used, as the local job does (today_in in jobs/core/window.py), instead of
+  // every screen failing on it.
+  if (!isTimezone_(values.home_timezone)) {
+    console.warn('readSettings_: error=home_timezone_invalid fallback=' + defs.home_timezone.fallback);
+    values.home_timezone = defs.home_timezone.fallback;
+  }
   EXECUTION_.settings = values;
   return values;
 }
@@ -45,6 +52,23 @@ function isTimezone_(zone) {
   catch (error) { return false; }
 }
 
+// A timezone that may be saved as a setting: one isTimezone_ knows, and that
+// Utilities.formatDate reads the same way. The two are different libraries
+// (the script engine's and Apps Script's own), and Apps Script's answers in
+// GMT without a word for a name it does not know: every "today" would then be
+// London's winter clock. Checked at a winter and a summer instant.
+function isUsableTimezone_(zone) {
+  if (!isTimezone_(zone)) return false;
+  try {
+    const format = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    return [Date.UTC(2026, 0, 15, 6, 30), Date.UTC(2026, 6, 15, 6, 30)].every(function(at) {
+      const parts = {};
+      format.formatToParts(new Date(at)).forEach(function(part) { parts[part.type] = part.value; });
+      return Utilities.formatDate(new Date(at), zone, WALL_TIME_PATTERN) === parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute + ':' + parts.second;
+    });
+  } catch (error) { return false; }
+}
+
 function activeCurrencies_() {
   return readLookup_('currencies').filter(isActive_);
 }
@@ -55,7 +79,7 @@ function cleanSetting_(key, value) {
   if (key === 'display_currency') {
     return activeCurrencies_().some(function(row) { return String(row.currency_code).trim() === text; }) ? text : null;
   }
-  if (key === 'home_timezone') return isTimezone_(text) ? text : null;
+  if (key === 'home_timezone') return isUsableTimezone_(text) ? text : null;
   return null;
 }
 

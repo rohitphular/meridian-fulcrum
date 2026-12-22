@@ -1,5 +1,6 @@
 import { state } from '../core/state.js';
-import { LedgerAPI } from '../core/api.js';
+import { draw } from '../core/paint.js';
+import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { loadOptions } from '../core/options.js';
 import { el, esc } from '../core/utils.js';
 import { pageHead, card, chip, message, emptyState, button, showMsg } from '../core/ui.js';
@@ -154,6 +155,13 @@ async function _set() {
     document.dispatchEvent(new CustomEvent('lg:reload'));
     return;
   }
+  // The answer was lost, so nobody knows whether the target was set: what is
+  // typed stays, and the month is asked for again to show what is there.
+  if (LOST_ANSWERS.includes(response.error)) {
+    state.budget.error = response.message;
+    document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
+    return;
+  }
   state.budget.error = response.message;
   _repaint();
 }
@@ -178,5 +186,5 @@ async function _load() {
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
-  if (state.section === 'budget' && _mount !== null) renderBudget(_mount);
+  if (state.section === 'budget' && _mount !== null) draw('budget', renderBudget, _mount);
 }

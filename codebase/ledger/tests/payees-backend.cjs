@@ -71,7 +71,7 @@ test('normalise_: capitals, spaces and punctuation do not make a different payee
   const forms = ["Sainsbury's", 'sainsburys', ' SAINSBURYS '].map(ctx.normalise_);
   assert.deepEqual(forms, ['sainsburys', 'sainsburys', 'sainsburys']);
   assert.equal(ctx.normalise_('Marks & Spencer'), 'marksspencer');
-  assert.equal(ctx.normalise_('Café 21'), 'café21');           // letters of any alphabet, and digits, stay
+  assert.equal(ctx.normalise_('Café 21'), 'cafe21');           // letters of any alphabet, and digits, stay; an accent does not make a different payee
   assert.notEqual(ctx.normalise_('Apple'), ctx.normalise_('Apple Store'));
   assert.deepEqual([ctx.normalise_(''), ctx.normalise_(' - '), ctx.normalise_(null)], ['', '', '']);
 });
@@ -288,8 +288,9 @@ test('merge A (1 transaction) into B (5): B has 6; A has deleted_at and merged_i
   const rows = view(runtime).rows;
   assert.deepEqual(rows.map(row => [row.name, row.used]), [['Apple', 6]]);
   assert.deepEqual(listed(runtime).map(row => row.title), Array(6).fill('Apple'));
-  // The name is free again: typing it adds a new payee.
-  assert.equal(saved(runtime.get({ action: 'match_payee', name: 'apple store' })).is_new, true);
+  // The old name is the payee it was merged into: typing it never makes the duplicate again.
+  const match = saved(runtime.get({ action: 'match_payee', name: 'apple store' }));
+  assert.deepEqual([match.is_new, match.match.id, match.hint.startsWith("Existing payee: Apple (that name was merged into it)")], [false, b, true]);
 });
 
 test('merge A into A, into a retired payee, into a merged one or into none: payee_merge_invalid', () => {

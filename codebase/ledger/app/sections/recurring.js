@@ -1,9 +1,10 @@
 import { state } from '../core/state.js';
-import { LedgerAPI } from '../core/api.js';
-import { el, esc } from '../core/utils.js';
+import { draw, fill } from '../core/paint.js';
+import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
+import { el, esc, maxLength } from '../core/utils.js';
 import { loadOptions } from '../core/options.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
-import { chosenSides, blocked, needsSecond, payeeList, startConfirm } from './add.js';
+import { chosenSides, blocked, needsSecond, payeeList, startConfirm, newRequestId } from './add.js';
 
 // Answers that mean the form on screen is out of date: the screen is loaded again.
 const GONE = ['stale_write', 'recurring_not_found'];
@@ -98,7 +99,7 @@ export function recurringPage(r, options) {
   // Without the category lists there is nothing a recurring transaction could be.
   if (categories.length === 0) return head + card('', emptyState(d.empty_icon, d.form.empty_text));
   return head
-    + (r.form === null ? `<div class="ctl acc-add">${button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' })}</div>` : _form(r, d, addForm, categories))
+    + (r.form === null ? `<div class="ctl acc-add">${button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' })}</div>` : _form(r, d, addForm, categories, options.data.limits))
     + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text) : `<div class="list">${d.rows.map(row => _row(row, r, d)).join('')}</div>`}</div>`
     + (d.all.items.length === 0 ? '' : `<details class="card fold" id="recAll"${r.allOpen ? ' open' : ''}><summary>${esc(d.all.title)} <span class="badge">${esc(d.all.count_text)}</span></summary>`
       + `<div class="list">${d.all.items.map(item => _itemRow(item, r, d)).join('')}</div></details>`);
@@ -163,7 +164,7 @@ function _schedule(info, frequency, draft) {
   }).join('');
 }
 
-function _form(r, d, addForm, categories) {
+function _form(r, d, addForm, categories, limits) {
   const f = r.form;
   const info = d.form;
   const item = f.id === null ? null : _item(d, f.id) ?? null;
@@ -186,18 +187,18 @@ function _form(r, d, addForm, categories) {
     + (f.error === '' ? '' : message('err', f.error))
     + (item === null || item.note === '' ? '' : message('warn', item.note))
     + '<div class="form">'
-    + `<div class="field"><label for="recName">Name</label><input id="recName" data-field="name" autocapitalize="sentences" placeholder="${esc(info.name_placeholder)}" value="${esc(draft.name)}"></div>`
+    + `<div class="field"><label for="recName">Name</label><input id="recName" data-field="name" autocapitalize="sentences"${maxLength(limits, 'name')} placeholder="${esc(info.name_placeholder)}" value="${esc(draft.name)}"></div>`
     + `<div class="field"><label for="recSub">What it is</label><select id="recSub" data-field="subcategory_key">${subs}</select><span class="hint">${esc(category.description)}</span></div>`
     + _side('from', category.from, category.from === null ? [] : category.from.account_ids, chosen.from, category.from === null ? '' : category.from.empty_text, addForm)
     + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : addForm.other_empty_text), addForm)
-    + `<div class="field"><label for="recAmount">${esc(holder === undefined ? info.amount_label : info.amount_label_in.replace('{currency}', holder.currency_code))}</label>`
+    + `<div class="field"><label for="recAmount">${esc(holder === undefined ? info.amount_label : fill(info.amount_label_in, { currency: holder.currency_code }))}</label>`
     + `<input id="recAmount" data-field="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(draft.amount)}"${locked ? ' disabled' : ''}>${locked ? `<span class="hint">${esc(item.locked_reason)}</span>` : ''}</div>`
     + `<div class="field"><label for="recFreq">How often</label><select id="recFreq" data-field="frequency">${_options(info.frequencies, frequency.value)}</select></div>`
     + _schedule(info, frequency, draft)
     + `<div class="field"><label for="recStart">Starts</label><input id="recStart" data-field="start_on" type="date" value="${esc(draft.start_on)}"></div>`
     + `<div class="field"><label for="recEnd">Ends</label><input id="recEnd" data-field="end_on" type="date" value="${esc(draft.end_on)}"><span class="hint">${esc(fromAccount ? info.end_from_account : info.end_hint)}</span></div>`
     + (category.payee ? `<div class="field wide"><label for="recPayee">${esc(category.payee.label)}</label>`
-      + `<input id="recPayee" data-field="payee" list="recPayees" autocomplete="off" autocapitalize="words" placeholder="${esc(category.payee.placeholder)}" value="${esc(draft.payee)}">`
+      + `<input id="recPayee" data-field="payee" list="recPayees" autocomplete="off" autocapitalize="words"${maxLength(limits, 'name')} placeholder="${esc(category.payee.placeholder)}" value="${esc(draft.payee)}">`
       + `<datalist id="recPayees">${payeeList(addForm, category).map(payee => `<option value="${esc(payee.name)}"></option>`).join('')}</datalist>`
       + `<span class="hint">${esc(info.payee_hint)}</span></div>` : '')
     + `<div class="field wide"><div class="ctl">${ends}</div></div>`
@@ -275,8 +276,21 @@ function _refused(response) {
   if (f === null) return;
   f.error = response.message;
   f.stopping = false;
+  // The answer was lost, so nobody knows whether it was saved: the form stays
+  // as it is and the list is asked for again. Saving again is safe: a new
+  // item carries its draft's id, and the server answers with the one it has.
+  if (LOST_ANSWERS.includes(response.error)) { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
   _repaint();
   if (el('recForm') !== null) el('recForm').scrollIntoView({ block: 'start' });
+}
+
+export const RECURRING_CORRECTION_TEXT = 'This was already added the first time, before you changed it. Your changes are still here: press Save changes to apply them.';
+
+// Pure: true when the server answered "already saved" for a new item whose
+// form has been changed since it was first sent.
+export function recurringCorrectionLost(form, data, sentNow) {
+  return data !== null && typeof data === 'object' && data.already_saved === true && typeof data.id === 'string'
+    && typeof form.sent === 'string' && form.sent !== sentNow;
 }
 
 async function _save() {
@@ -287,10 +301,25 @@ async function _save() {
   const category = categories.find(row => row.subcategory_key === f.draft.subcategory_key) ?? categories[0];
   const body = recurringBody(f.draft, category, chosenFrequency(r.data.form, f.draft));
   _sending = true;
+  // A new item's draft has an id of its own: saved twice (the first answer
+  // was lost) it is still one item. What it held the first time is kept, to
+  // tell a plain second press from a correction.
+  const sentNow = JSON.stringify(body);
+  if (f.id === null && (typeof f.requestId !== 'string' || f.requestId === '')) { f.requestId = newRequestId(); f.sent = sentNow; }
   const response = f.id === null
-    ? await LedgerAPI.createRecurring(body)
+    ? await LedgerAPI.createRecurring({ ...body, request_id: f.requestId })
     : await LedgerAPI.updateRecurring({ id: f.id, expected_updated_at: _item(r.data, f.id).updated_at, ...body });
   _sending = false;
+  if (response.ok === true && f.id === null && recurringCorrectionLost(f, response.data, sentNow)) {
+    // The first save went through after all: the form becomes an edit of that
+    // item, with the changes kept, once the list has it.
+    f.id = response.data.id;
+    f.requestId = '';
+    f.sent = null;
+    f.error = RECURRING_CORRECTION_TEXT;
+    document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
+    return;
+  }
   if (response.ok === true) { _saved(response.data.message); return; }
   _refused(response);
 }
@@ -360,6 +389,9 @@ function _attachEvents() {
   root.addEventListener('input', e => {
     const f = state.recurring.form;
     if (f !== null && e.target.dataset.field === 'end_on') f.endTouched = true;
+    // Every keystroke is in the draft at once: whatever redraws the screen, or
+    // locks the app, finds what was typed.
+    if (f !== null && e.target.dataset.field !== undefined) _capture();
   });
 
   root.addEventListener('keydown', e => {
@@ -387,11 +419,12 @@ async function _load() {
     : options.status !== 'ok' ? options.message : !Array.isArray(options.data.add_form?.categories) || !Array.isArray(options.data.add_form?.accounts) ? UNREADABLE : '';
   state.recurring = problem === ''
     ? { ...state.recurring, status: 'ok', data, message: '' }
-    : { ...state.recurring, status: 'failed', data: null, message: problem, form: null };
+    // A form that is open stays in hand: it is shown again when the list is.
+    : { ...state.recurring, status: 'failed', data: null, message: problem };
   _repaint();
 }
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
-  if (state.section === 'recurring' && _mount !== null) renderRecurring(_mount);
+  if (state.section === 'recurring' && _mount !== null) draw('recurring', renderRecurring, _mount);
 }

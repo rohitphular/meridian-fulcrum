@@ -2,6 +2,12 @@ import { el, esc, createStore, dockLayout } from '../../_shared/utils.js';
 
 export { el, esc, dockLayout };
 
+// The maxlength attribute of a text field: the limit the server sent for it
+// (`limits`, from get_options and the Payees and Beneficiaries screens) and
+// enforces itself. No limit is written in the page; without one from the
+// server the field has none.
+export const maxLength = (limits, key) => (Number.isInteger(limits?.[key]) && limits[key] > 0 ? ` maxlength="${limits[key]}"` : '');
+
 // Remembered on this device: lg_theme, lg_section.
 export const store = createStore('lg', globalThis.localStorage);
 

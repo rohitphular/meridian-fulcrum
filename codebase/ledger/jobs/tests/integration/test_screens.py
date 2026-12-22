@@ -1,0 +1,187 @@
+"""What the app shows may not depend on where the rows are.
+
+A larger invented book (tests/stress.py) is read through every screen, and then:
+
+- the first sync moves two months out of the sheet. Every figure the screens showed must be the same
+  afterwards; only what is meant to change may differ (a list of exactly those fields is below);
+- each month that left must show, in the monthly report and in the local API's copy of Home and
+  Transactions, to the penny what the sheet showed while it still had the rows;
+- the sheet is lost and filled again from PostgreSQL. Every screen must be the same, with nothing
+  allowed to differ, and so must the order of every tab's rows.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+import pytest
+
+from api.server import route
+from api.service import SyncService
+from sync.restore import CONFIRM_TEXT, restore
+from tests.stress import ALL_DONE, NOVEMBER, all_views, build_book, diff, ok, statuses, sync
+from tests.support import no_rates
+
+IN_WINDOW = ("2026-08", "2026-09", "2026-10", "2026-11", "2026-12")
+EVERY_MONTH = ("2026-06", "2026-07", *IN_WINDOW)
+
+# What is meant to differ once history has left the sheet. Anything else that differs fails the test.
+MEANT_TO_CHANGE = (
+    r"/view_report",  # the reports exist now
+    r"/view_months",  # older months are listed from the report
+    r"/view_settings/data/sync",  # the Sync card
+    r"/get_options/data/add_form/earliest_at",  # the add form says where history is frozen
+    r"/view_accounts/data/valuation_form/(earliest_on|hint)",  # and so does the valuation form
+    r"/get_options/data/add_form/categories/[^/]+/payee/ids",  # suggestions come from the rows in the sheet
+    r"/view_accounts/data/groups\[\d+\]/accounts\[\d+\]/locked_(fields|reason)",  # the opening balance is fixed once checkpointed
+    r"/view_home:[^/]+/data/(earlier|earlier_months|worth_by_month)",  # cards that show the reports
+    r"/view_budget:[^/]+/data/beneficiaries/all_time",
+    r"/view_debts:[^/]+/data/report",
+    r"/view_debts:[^/]+/data/debts\[\d+\]/(cost_source|more)",  # the same figure, now marked (all time)
+    r"/view_payees/data/(summary|cards_note|report)",
+    r"/view_payees/data/rows/[^/]+/",  # a payee's own row counts the sheet's months; its all-time figures are checked below
+)
+_MEANT = re.compile("|".join(f"(?:{pattern})" for pattern in MEANT_TO_CHANGE))
+
+
+def _keyed(views: dict) -> dict:
+    """The same screens with two lists turned into maps, so that a change of order (most used first)
+    is not read as a change of every row."""
+    views = json.loads(json.dumps(views))
+    form = views["get_options"]["data"]["add_form"]
+    form["categories"] = {entry["subcategory_key"]: entry for entry in form["categories"]}
+    payees = views["view_payees"]["data"]
+    payees["rows"] = {row["id"]: row for row in payees["rows"]}
+    return views
+
+
+@pytest.mark.parametrize("display", ["GBP", "INR"])
+def test_every_figure_is_the_same_after_two_months_leave_the_sheet(live, connect, display):
+    build_book(live)
+    if display != "GBP":
+        ok(live.post(action="update_setting", key="display_currency", value=display))
+    live.clock(NOVEMBER)
+    before = _keyed(all_views(live, IN_WINDOW))
+    assert [key for key, view in before.items() if view["ok"] is not True and not key.startswith("view_report")] == []
+
+    steps = sync(live, connect, rate_source=no_rates)
+    assert statuses(steps) == ALL_DONE
+    assert "removed from the sheet" in {step["key"]: step["text"] for step in steps}["prune"]
+    after = _keyed(all_views(live, IN_WINDOW))
+    assert [key for key, view in after.items() if view["ok"] is not True] == []
+
+    assert [line for line in diff(before, after) if not _MEANT.match(line)] == []
+
+    # Payees: the all-time figures are what the sheet itself showed while it had every row.
+    was, now = before["view_payees"]["data"]["rows"], after["view_payees"]["data"]["rows"]
+    assert set(was) == set(now)
+    for payee, row in was.items():
+        all_time = now[payee].get("all_time") or {"used": now[payee]["used"], "spent": now[payee]["spent"]}
+        assert (str(all_time["used"]), all_time["spent"]) == (str(row["used"]), row["spent"]), row["form"]["name"]
+    assert json.dumps(after["view_payees"]["data"]["cards"]) == json.dumps(before["view_payees"]["data"]["cards"])
+    # Debts: interest and fees so far is the same figure, from the report.
+    for month in IN_WINDOW:
+        debts = {debt["id"]: debt for debt in before[f"view_debts:{month}"]["data"]["debts"]}
+        for debt in after[f"view_debts:{month}"]["data"]["debts"]:
+            assert debt["more"].replace(" (all time)", "") == debts[debt["id"]]["more"]
+
+
+def _local(live, connect, path: str) -> dict:
+    service = SyncService(connect, live.sheet, lambda token: live.backend(), no_rates, now=lambda: live.now)
+    return route(service, "GET", path, b"")[1]
+
+
+# Home as the local API serves an older month: what depends on today (net worth, the reports' cards) and
+# what the sheet alone offers (forms, actions) is not part of a month's figures.
+_NOT_THE_MONTH = ("/net_worth", "/earlier", "/worth_by_month", "/held", "/earliest", "/form", "/actions")
+
+
+@pytest.mark.parametrize("display", ["GBP", "INR"])
+def test_a_month_shows_the_same_figures_after_it_has_left_the_sheet(live, connect, display):
+    build_book(live)
+    if display != "GBP":
+        ok(live.post(action="update_setting", key="display_currency", value=display))
+    months = ("2026-06", "2026-07")
+    before = {month: {"home": ok(live.get(action="view_home", month=month)), "transactions": ok(live.get(action="view_transactions", month=month))} for month in months}
+
+    assert statuses(sync(live, connect, rate_source=no_rates)) == ALL_DONE
+    for moment, gone in ((None, ("2026-06",)), (NOVEMBER, months)):
+        if moment is not None:
+            live.clock(moment)
+            assert statuses(sync(live, connect, rate_source=no_rates)) == ALL_DONE
+        earlier = {row["month"]: {cell["key"]: cell["amount"] for cell in row["cells"]} for row in ok(live.get(action="view_home", month="2026-10"))["earlier_months"]}
+        for month in gone:
+            home = before[month]["home"]
+            tiles = {tile["key"]: tile["amount"] for tile in home["tiles"]}
+            # The report, to the penny.
+            report = ok(live.get(action="view_report", report_key="monthly-summary", period=month))["payload"]
+            shown = {
+                "income": tiles["income"],
+                "spending": tiles["spending"],
+                "debt_repaid": tiles["debt"],
+                "invested": tiles["invest"],
+                "left_over": home["left_over"]["amount"],
+                "essential": home["essential"]["amount"],
+                "discretionary": home["discretionary"]["amount"],
+                "borrowed": home["borrowed"]["amount"],
+                "count": home["count"],
+            }
+            assert {key: report.get(key) for key in shown} == shown, month
+            assert (report["display_currency"], report["missing_rates"]) == (display, [])
+            # The row Home shows for it among the earlier months.
+            assert earlier[month] == {"income": tiles["income"], "spending": tiles["spending"], "debt": tiles["debt"], "invest": tiles["invest"], "left": home["left_over"]["amount"]}
+            # The local API's Home and Transactions for the month, field by field.
+            local = _local(live, connect, f"/view/home?month={month}")
+            assert [line for line in diff(home, local.get("data")) if not line.startswith(_NOT_THE_MONTH)] == []
+            local = _local(live, connect, f"/view/transactions?month={month}")
+            assert [line for line in diff(before[month]["transactions"], local.get("data")) if not line.startswith(_NOT_THE_MONTH)] == []
+
+
+def _rows(tabs: dict, name: str) -> list[str]:
+    """A tab's rows as text, in the order the tab holds them. The reports tab is written by the job,
+    which gives each row a new id: its rows are compared without ids and stamps, in any order."""
+    rows = [row for row in tabs.get(name, []) if any(value not in ("", None) for value in row.values())]
+    if name == "reports":
+        rows = [{key: (json.loads(value) if key == "payload" else value) for key, value in row.items() if key not in ("id", "created_at", "updated_at")} for row in rows]
+        return sorted(json.dumps(row, sort_keys=True, default=str) for row in rows)
+    return [json.dumps(row, sort_keys=True, default=str) for row in rows]
+
+
+@pytest.mark.parametrize(("display", "drop"), [("GBP", False), ("INR", True)])
+def test_every_screen_and_every_tab_is_the_same_after_the_sheet_is_lost_and_restored(live, connect, display, drop):
+    build_book(live)
+    if display != "GBP":
+        ok(live.post(action="update_setting", key="display_currency", value=display))
+    assert statuses(sync(live, connect)) == ALL_DONE
+    live.clock(NOVEMBER)
+    ok(
+        live.post(
+            action="create_transaction",
+            subcategory_key="groceries",
+            from_account_id=live.ids["bank"],
+            from_amount="20.20",
+            occurred_at="2026-11-18T10:00",
+            payee_name="Tesco",
+            beneficiaries=["rohit", "reena", "aryan"],
+        )
+    )
+    assert statuses(sync(live, connect)) == ALL_DONE
+    views, tabs = all_views(live, EVERY_MONTH), live.tabs()
+
+    live.wipe(drop=drop)
+    live.property("LEDGER_RESTORE_ALLOWED", "yes")
+    result = restore(connect, live.backend, "yes", CONFIRM_TEXT)
+    assert result["skipped"] == []
+
+    # Nothing is allowed to differ: every screen, every report, and every tab row by row in its order
+    # (the account groups of the add form and the rates in Settings are listed in the tab's order).
+    assert diff(views, all_views(live, EVERY_MONTH)) == []
+    restored = live.tabs()
+    for name in sorted(set(tabs) | set(restored)):
+        assert _rows(restored, name) == _rows(tabs, name), name
+
+    steps = sync(live, connect)
+    assert statuses(steps) == ALL_DONE
+    assert steps[0]["text"] == "Nothing new to copy"
+    assert diff(views, all_views(live, EVERY_MONTH)) == []

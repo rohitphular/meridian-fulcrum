@@ -77,9 +77,11 @@ function occurrencePeriod_(recurring, date) {
 function matchOccurrence_(recurring, date) {
   const id = String(recurring.id);
   const period = occurrencePeriod_(recurring, date);
+  const subcategory = textOf_(recurring.subcategory_key);
   let found = null, foundAt = '';
   liveRows_(readTransactions_()).forEach(function(row) {
-    if (textOf_(row.recurring_id) !== id) return;
+    // Only a transaction still in the item's own subcategory confirms it.
+    if (textOf_(row.recurring_id) !== id || textOf_(row.subcategory_key) !== subcategory) return;
     const at = wallTimeText_(row.occurred_at);
     const day = at.slice(0, 10);
     if (day < period.from || day > period.to) return;
@@ -150,7 +152,7 @@ function monthPlan_(month, inPlan) {
       count++;
       if (kind === INCOME_KIND) income += inPlan(amount, currency);
       if (kind === SPENDING_KIND || key === RECURRING_DEBT_REPAYMENT) commitments += inPlan(amount, currency);
-      if (kind === SPENDING_KIND) committed[key] = true;
+      if (kind === SPENDING_KIND) committed[key] = (committed[key] || 0) + inPlan(amount, currency);
     });
   });
   return { income: roundMoney_(income), commitments: roundMoney_(commitments), committed: committed, count: count };
@@ -184,12 +186,23 @@ function recurringContext_(currentPayeeId) {
 }
 
 function createRecurring_(body) {
+  // A draft that was already saved is answered with the row it became, and
+  // nothing is written: Save pressed again after its answer was lost.
+  const requestId = textOf_(body.request_id).toLowerCase();
+  if (requestId !== '' && !REQUEST_ID_PATTERN.test(requestId)) return { ok: false, error: 'request_id_invalid' };
+  if (requestId !== '') {
+    const saved = liveRows_(readRecurring_()).find(function(row) { return textOf_(row.request_id).toLowerCase() === requestId; });
+    if (saved !== undefined) {
+      console.log('createRecurring_: already_saved=' + saved.id);
+      return { ok: true, data: { id: String(saved.id), updated_at: isoText_(saved.updated_at), already_saved: true, message: 'Already saved.' } };
+    }
+  }
   const checked = validateRecurring_(body, recurringContext_(''));
   if (checked.ok !== true) return checked;
 
   // Every check has passed: a payee typed for the first time is added now.
   const payee = savePayeeFor_({ payee: checked.payee, transaction: checked.recurring });
-  const row = stampCreate_(Object.assign({ is_active: true, notes: textOf_(body.notes) }, checked.recurring));
+  const row = stampCreate_(Object.assign({ is_active: true, notes: textOf_(body.notes) }, checked.recurring, { request_id: requestId }));
   appendObject_(recurringSheet_(), row);
   console.log('createRecurring_: id=' + row.id);
   return { ok: true, data: { id: row.id, updated_at: row.updated_at, message: 'Added ' + row.name + '.' + payeeSentence_(payee) } };
@@ -226,12 +239,19 @@ function stopRecurring_(body) {
   const today = todayText_();
   const endOn = dayText_(row.end_on);
   // Stopping one that has already ended would bring it back up to today.
-  if (endOn !== '' && endOn <= today) return { ok: false, error: 'recurring_stopped' };
+  const startOn = dayText_(row.start_on);
+  if (endOn !== '' && (endOn <= today || (!isActive_(row) && endOn === startOn))) return { ok: false, error: 'recurring_stopped' };
 
-  row.end_on = today;
+  // One that has not started yet cannot end today: an end before the start
+  // is not a span of days. It ends on its first day and is switched off, so
+  // nothing is expected from it.
+  const notStarted = startOn > today;
+  row.end_on = notStarted ? startOn : today;
+  if (notStarted) row.is_active = false;
   writeObject_(sheet, stampUpdate_(row));
   console.log('stopRecurring_: id=' + row.id);
-  return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, end_on: today, message: textOf_(row.name) + ' ends today. Past months still show it.' } };
+  return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, end_on: row.end_on,
+    message: notStarted ? textOf_(row.name) + ' is stopped before it started. Nothing is expected from it.' : textOf_(row.name) + ' ends today. Past months still show it.' } };
 }
 
 // ── view_recurring ────────────────────────────────────────────────────────────

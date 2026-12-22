@@ -1,10 +1,10 @@
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 
 from database.tables import TABLES, columns
-from sheets.rows import SheetRowError, changed_since, live, parse_boolean, parse_cell, parse_decimal, parse_fixed, parse_tab, parse_utc, parse_wall_time
+from sheets.rows import SheetRowError, live, parse_boolean, parse_cell, parse_decimal, parse_fixed, parse_tab, parse_utc, parse_wall_time
 
 
 def test_typed_and_plain_amounts_become_the_same_exact_decimal():
@@ -31,7 +31,17 @@ def test_a_number_cell_with_a_binary_floats_noise_is_read_as_the_amount_it_shows
     assert parse_fixed(Decimal("1234567.8900000001"), "money") == Decimal("1234567.89")
     assert str(parse_fixed(Decimal("68.420000000000002"), "money")) == "68.42"
     # A number that really has more places is still refused, as a cell or as text; text is never rounded.
-    for value, kind in ((Decimal("68.425"), "money"), (Decimal("68.4200001"), "money"), (Decimal("1.123456789"), "rate"), ("68.420000000000002", "money")):
+    # A number with more digits than a float holds is refused. It used to be cut to 15 digits first, so
+    # 12345678901234.56 was stored as 12345678901234.60 and 1234567890123456.7 as 1234567890123460.
+    for value, kind in (
+        (Decimal("68.425"), "money"),
+        (Decimal("68.4200001"), "money"),
+        (Decimal("1.123456789"), "rate"),
+        ("68.420000000000002", "money"),
+        (Decimal("12345678901234.567"), "money"),
+        (Decimal("123456789.123456789"), "rate"),
+        (Decimal("1E+400"), "money"),
+    ):
         with pytest.raises(ValueError):
             parse_fixed(value, kind)
     with pytest.raises(SheetRowError, match="transactions row 2: from_amount is not an amount with at most 2 decimal places"):
@@ -39,6 +49,9 @@ def test_a_number_cell_with_a_binary_floats_noise_is_read_as_the_amount_it_shows
     assert parse_tab("transactions", [["id", "updated_at", "from_amount"], ["0f8fad5b-d9cb-469f-a165-70867728950e", "2026-11-19T12:00:00.000Z", Decimal("68.420000000000002")]], "UTC")[0][
         "from_amount"
     ] == Decimal("68.42")
+    # Exact, however long: nothing is cut from it.
+    assert parse_fixed(Decimal("12345678901234.56"), "money") == Decimal("12345678901234.56")
+    assert parse_fixed(Decimal("1234567890123456.7"), "money") == Decimal("1234567890123456.70")
 
 
 def test_an_amount_with_more_places_than_its_column_is_refused_not_rounded():
@@ -110,19 +123,13 @@ def _grid(*rows):
     return [["key", "value", "id", "created_at", "updated_at", "deleted_at"], *rows]
 
 
-def test_only_rows_changed_after_the_cursor_are_selected():
+def test_live_rows_are_the_ones_without_deleted_at():
     grid = _grid(
         ["a", "1", "00000000-0000-4000-8000-000000000001", "2026-11-19T12:00:00.000Z", "2026-11-19T12:00:00.000Z", ""],
         ["b", "2", "00000000-0000-4000-8000-000000000002", "2026-11-19T12:00:00.000Z", "2026-11-19T12:00:05.000Z", ""],
         ["c", "3", "00000000-0000-4000-8000-000000000003", "2026-11-19T12:00:00.000Z", "2026-11-19T12:00:05.001Z", "2026-11-19T12:00:05.001Z"],
     )
     rows = parse_tab("settings", grid, "Europe/London")
-    cursor = datetime(2026, 11, 19, 12, 0, 5, tzinfo=UTC)
-    assert [row["key"] for row in changed_since(rows, cursor)] == ["c"]
-    assert [row["key"] for row in changed_since(rows, None)] == ["a", "b", "c"]
-    assert changed_since(rows, datetime(2026, 11, 19, 12, 0, 5, 1000, tzinfo=UTC)) == []
-    # A cursor held in another offset selects the same rows.
-    assert [row["key"] for row in changed_since(rows, cursor.astimezone(timezone(timedelta(hours=5, minutes=30))))] == ["c"]
     assert [row["key"] for row in live(rows)] == ["a", "b"]
 
 

@@ -3,7 +3,7 @@
 // it never throws, so a screen can always show `message` as it is.
 
 const GET_TIMEOUT_MS  = 30000;
-const POST_TIMEOUT_MS = 120000;
+const POST_TIMEOUT_MS = 60000;
 const GEO_TIMEOUT_MS  = 3000;
 
 // Set by core/auth.js: { token, expires_at, meta } or null. Held in memory
@@ -19,7 +19,14 @@ const MESSAGES = {
   connection_error: 'The server could not be reached. Check the connection and try again.',
   invalid_response: 'The server sent an answer the app could not read. Try again.',
   local_unavailable: 'Sync runs only when the app is opened on your machine.',
+  request_cancelled: 'Stopped waiting for the server. The change may still have been saved: check before you try again.',
+  signed_out:        'Your session ended. Unlock again.',
 };
+
+// What a change answers when nobody can say whether it was saved: the request
+// went out and no readable answer came back. A form that gets one of these
+// keeps what was typed and looks at the server again before saying more.
+export const LOST_ANSWERS = ['connection_error', 'request_timeout', 'invalid_response', 'request_cancelled'];
 
 function _fail(error) {
   return { ok: false, error, message: MESSAGES[error] };
@@ -30,26 +37,34 @@ function _scriptUrl() {
   return typeof url === 'string' && url.startsWith('https://') ? url : null;
 }
 
-// Told when a request starts and ends, so the app can show it is working.
-// Set by main.js; this file stays free of anything on screen.
+// Told when a request starts and ends, and whether it is a change ('write':
+// a POST) or a read ('read'), so the app can show it is working. Set by
+// main.js; this file stays free of anything on screen.
 let _busyHooks = null;
 
-async function _busy(work) {
-  if (_busyHooks !== null) _busyHooks.start();
+async function _busy(work, kind) {
+  if (_busyHooks !== null) _busyHooks.start(kind);
   try { return await work(); }
-  finally { if (_busyHooks !== null) _busyHooks.end(); }
+  finally { if (_busyHooks !== null) _busyHooks.end(kind); }
 }
 
 function _request(url, options) {
-  return _busy(() => _requestNow(url, options));
+  return _busy(() => _requestNow(url, options), options.method === 'POST' ? 'write' : 'read');
 }
+
+// The changes that are waiting for an answer, so the user can stop waiting
+// for them (LedgerAPI.cancelWrites). A change that is cancelled may still
+// have been saved: it answers request_cancelled, one of LOST_ANSWERS.
+const _waitingWrites = new Set();
 
 // `noTimeout` is for the one call that has no upper limit (a sync: see
 // localSync). It is not passed on to fetch.
 async function _requestNow(url, { noTimeout = false, ...options }) {
   if (globalThis.navigator?.onLine === false) return _fail('offline');
   const controller = new AbortController();
-  const timer = noTimeout ? null : setTimeout(() => controller.abort(), options.method === 'POST' ? POST_TIMEOUT_MS : GET_TIMEOUT_MS);
+  let timedOut = false;
+  const timer = noTimeout ? null : setTimeout(() => { timedOut = true; controller.abort(); }, options.method === 'POST' ? POST_TIMEOUT_MS : GET_TIMEOUT_MS);
+  if (options.method === 'POST' && !noTimeout) _waitingWrites.add(controller);
   try {
     const response = await fetch(url, { ...options, signal: controller.signal });
     if (!response.ok) return _fail('connection_error');
@@ -58,11 +73,15 @@ async function _requestNow(url, { noTimeout = false, ...options }) {
     catch (_) { return _fail('invalid_response'); }
     if (body === null || typeof body !== 'object' || typeof body.ok !== 'boolean') return _fail('invalid_response');
     if (body.ok === false && (typeof body.message !== 'string' || body.message === '')) body.message = 'Something went wrong. Try again.';
+    if (body.ok === false && typeof body.error !== 'string') body.error = 'request_failed';
+    // A success always has its data, so no screen has to ask whether it is there.
+    if (body.ok === true && (body.data === null || typeof body.data !== 'object')) body.data = {};
     return body;
   } catch (_) {
-    return _fail(controller.signal.aborted ? 'request_timeout' : 'connection_error');
+    return _fail(!controller.signal.aborted ? 'connection_error' : timedOut ? 'request_timeout' : 'request_cancelled');
   } finally {
     clearTimeout(timer);
+    _waitingWrites.delete(controller);
   }
 }
 
@@ -78,7 +97,12 @@ async function _guard(send) {
     if (_authErrorHandler !== null) _authErrorHandler(expired);
     return expired;
   }
+  // The session this request belongs to. If the app is locked (or unlocked
+  // again) before the answer comes, the answer is dropped: nothing from before
+  // the lock reaches a screen after it.
+  const token = _session.token;
   const response = await send();
+  if (_session === null || _session.token !== token) return _fail('signed_out');
   if (response.ok === false && AUTH_ERRORS.includes(response.error) && _authErrorHandler !== null) _authErrorHandler(response);
   return response;
 }
@@ -97,7 +121,8 @@ const _filled = fields => Object.fromEntries(Object.entries(fields).filter(([, v
 // Content-Type text/plain avoids a CORS preflight, which Apps Script cannot
 // answer. A POST that times out may still have been saved. Saving a new
 // transaction again is safe: it carries the draft's request_id, and the server
-// answers a second save of the same draft with the row it already has.
+// answers a second save of the same draft with the row it already has. The
+// same holds for a new recurring item, account and beneficiary.
 function _send(body) {
   const url = _scriptUrl();
   if (url === null) return Promise.resolve(_fail('not_configured'));
@@ -146,7 +171,10 @@ export const LedgerAPI = {
   onAuthError: fn => { _authErrorHandler = typeof fn === 'function' ? fn : null; },
   onBusy:      (start, end) => { _busyHooks = { start, end }; },
 
-  clientMeta:  () => _busy(_clientMeta),
+  // Stops waiting for every change that has not been answered.
+  cancelWrites: () => { for (const controller of [..._waitingWrites]) controller.abort(); },
+
+  clientMeta:  () => _busy(_clientMeta, 'read'),
 
   // Sign-in. The PIN and code go in the request body, never in the address.
   verify:  fields => _send({ action: 'verify', ...fields }),
@@ -175,7 +203,8 @@ export const LedgerAPI = {
 
   // Income and spending (task 06). `month` is yyyy-MM; '' means this month.
   // `filter` (task 08) is { kind, q, subcategory_key, beneficiary }; an empty value is not sent.
-  viewTransactions:  (month, filter = {}) => _get(_filled({ action: 'view_transactions', month, ...filter })),
+  // `quiet` is for the list under the search field: it is asked for as the user types.
+  viewTransactions:  (month, filter = {}, quiet = false) => _get(_filled({ action: 'view_transactions', month, ...filter }), quiet),
   viewMonths:        () => _get({ action: 'view_months' }),
   createTransaction: fields => _post({ action: 'create_transaction', ...fields }),
 
@@ -187,14 +216,14 @@ export const LedgerAPI = {
   // Payees (task 09). `filter` is { q, unset_only }; an empty value is not sent.
   // matchPayee is asked as the user types, so it never raises the loader.
   matchPayee:  name => _get({ action: 'match_payee', name }, true),
-  viewPayees:  (filter = {}) => _get(_filled({ action: 'view_payees', ...filter })),
+  viewPayees:  (filter = {}, quiet = false) => _get(_filled({ action: 'view_payees', ...filter }), quiet),
   updatePayee: fields => _post({ action: 'update_payee', ...fields }),
   mergePayee:  (fromId, intoId, expectedUpdatedAt) => _post({ action: 'merge_payee', from_id: fromId, into_id: intoId, expected_updated_at: expectedUpdatedAt }),
   retirePayee: (id, expectedUpdatedAt) => _post({ action: 'retire_payee', id, expected_updated_at: expectedUpdatedAt }),
 
   // Beneficiaries (task 10). An update sends only the field that changed.
   viewBeneficiaries: () => _get({ action: 'view_beneficiaries' }),
-  createBeneficiary: name => _post({ action: 'create_beneficiary', beneficiary_value: name }),
+  createBeneficiary: (name, requestId = '') => _post({ action: 'create_beneficiary', beneficiary_value: name, ...(requestId === '' ? {} : { request_id: requestId }) }),
   updateBeneficiary: fields => _post({ action: 'update_beneficiary', ...fields }),
   retireBeneficiary: (key, expectedUpdatedAt) => _post({ action: 'retire_beneficiary', beneficiary_key: key, expected_updated_at: expectedUpdatedAt }),
 

@@ -184,15 +184,19 @@ def test_net_worth_at_a_month_end_is_the_balances_then_at_the_rate_then_and_a_la
     reports = _reports(query)
     assert sorted(period for key, period in reports if key == "net-worth") == ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]
 
+    def owned(*parts: Decimal) -> str:
+        """Each account's share to the penny, then added: the sheet's server adds them the same way."""
+        return _pence(sum((Decimal(_pence(part)) for part in parts), Decimal(0)))
+
     # 30 June, at the rate of 2 June. Half the flat is yours; New Saver is not tracked yet.
     bank = Decimal("1000.10") - 10
-    rupees = Decimal("35200") + Decimal("9000000") / 2
+    flat = Decimal("9000000") / 2
     card = Decimal("-463.20") - Decimal("12.34")
     june = reports[("net-worth", "2026-06")]
     assert june["as_of"] == "2026-06-30"
-    assert june["owned"] == _pence(bank + rupees * GBP_JUNE / INR_JUNE)
+    assert june["owned"] == owned(bank, Decimal("35200") * GBP_JUNE / INR_JUNE, flat * GBP_JUNE / INR_JUNE)
     assert june["owed"] == _pence(-card) == "475.54"
-    assert june["net_worth"] == _pence(bank + rupees * GBP_JUNE / INR_JUNE + card)
+    assert june["net_worth"] == _pence(Decimal(june["owned"]) + card)
 
     # 31 August, at the rate of 30 July. The deleted July spend counts for nothing; the flat was
     # valued at 12,500,000 on 1 September, which is after the month's end, so it is still 9,000,000.
@@ -201,11 +205,11 @@ def test_net_worth_at_a_month_end_is_the_balances_then_at_the_rate_then_and_a_la
     card = Decimal("-463.20") - Decimal("12.34") - 31 - 5 + 120 + 200
     august = reports[("net-worth", "2026-08")]
     assert august["as_of"] == "2026-08-31"
-    assert august["owned"] == _pence(bank + (savings + Decimal("9000000") / 2) * GBP_JULY / INR_JULY)
+    assert august["owned"] == owned(bank, savings * GBP_JULY / INR_JULY, flat * GBP_JULY / INR_JULY)
     assert august["owed"] == _pence(-card) == "191.54"
     # 30 September: the valuation now counts, and New Saver has opened with 250.
     september = reports[("net-worth", "2026-09")]
-    assert september["owned"] == _pence(bank + 250 + (savings + Decimal("12500000") / 2) * GBP_JULY / INR_JULY)
+    assert september["owned"] == owned(bank, Decimal(250), savings * GBP_JULY / INR_JULY, Decimal("12500000") / 2 * GBP_JULY / INR_JULY)
     assert september["owned"] != august["owned"]
     # This month is as of today, and is the sheet's own net worth today.
     assert reports[("net-worth", "2026-11")]["as_of"] == "2026-11-19"

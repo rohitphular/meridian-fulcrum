@@ -58,7 +58,12 @@ function createTransaction_(body) {
   if (checked.ok !== true) return checked;
   // Confirming an expected item: the recurring transaction it belongs to must be there.
   const recurringId = textOf_(body.recurring_id);
-  if (recurringId !== '' && findRecurring_(readRecurring_(), recurringId) === undefined) return { ok: false, error: 'recurring_not_found' };
+  const recurring = recurringId === '' ? undefined : findRecurring_(readRecurring_(), recurringId);
+  if (recurringId !== '' && recurring === undefined) return { ok: false, error: 'recurring_not_found' };
+  if (recurring !== undefined) {
+    const refused = confirmationFailure_(recurring, checked.transaction, '');
+    if (refused !== null) return refused;
+  }
 
   // Every check has passed: a payee typed for the first time is added now,
   // with the transaction, never without it.
@@ -178,6 +183,8 @@ function updateTransaction_(body) {
   if (frozen !== null) return frozen;
 
   const accounts = readAccounts_();
+  const closed = closedAccountFailure_(accounts, [row.from_account_id, row.to_account_id, body.from_account_id, body.to_account_id]);
+  if (closed !== null) return closed;
   // The split it has now, as spending: kept when the edit names none.
   const categories = categoryIndex_();
   const beneficiaries = readLookup_('beneficiaries');
@@ -194,6 +201,19 @@ function updateTransaction_(body) {
   });
   if (checked.ok !== true) return checked;
 
+  // It stays the confirmation of a recurring transaction only while it is
+  // still that item's subcategory: moved to another, it is an ordinary
+  // transaction and the item is expected again.
+  if (textOf_(row.recurring_id) !== '' && checked.transaction.subcategory_key !== was) row.recurring_id = '';
+  // Moved to another month (or week), it may not land on an occurrence that
+  // is confirmed already.
+  const item = textOf_(row.recurring_id) === '' ? undefined : findRecurring_(readRecurring_(), row.recurring_id);
+  if (item !== undefined && textOf_(item.subcategory_key) === checked.transaction.subcategory_key
+      && checked.transaction.occurred_at.slice(0, 10) !== wallTimeText_(row.occurred_at).slice(0, 10)) {
+    const refused = confirmationFailure_(item, checked.transaction, String(row.id));
+    if (refused !== null) return refused;
+  }
+
   const payee = savePayeeFor_(checked);
   const before = [row.from_account_id, row.to_account_id].map(function(id) { return findAccount_(accounts, id); });
   // The split rows are replaced as a set, and the transaction's own
@@ -204,6 +224,52 @@ function updateTransaction_(body) {
   console.log('updateTransaction_: id=' + row.id);
   // The accounts it touches now, then any it no longer touches: all have moved.
   return transactionResult_(row, [['from', checked.from], ['to', checked.to], ['before', before[0]], ['before', before[1]]], 'Changes saved.' + payeeSentence_(payee), payee, checked.split);
+}
+
+// Why a transaction may not be the confirmation of a recurring transaction,
+// or null. It has to be in the item's own subcategory, and its occurrence (the
+// month it falls in, or the week for a weekly one) may not be confirmed
+// already: a second confirmation would be paid and never shown. `ownId` is
+// the transaction's own id when it is an edit.
+function confirmationFailure_(recurring, transaction, ownId) {
+  const name = textOf_(recurring.name);
+  if (transaction.subcategory_key !== textOf_(recurring.subcategory_key)) {
+    return { ok: false, error: 'recurring_subcategory_mismatch',
+      message: 'This confirms ' + name + ', so it keeps that category. To record something else, add it as a transaction of its own.' };
+  }
+  const match = matchOccurrence_(recurring, transaction.occurred_at.slice(0, 10));
+  if (match !== null && String(match.id) !== ownId) {
+    return { ok: false, error: 'recurring_already_confirmed',
+      message: name + ' is already confirmed for that ' + (textOf_(recurring.frequency) === RECURRING_WEEKLY ? 'week' : 'month')
+        + '. Edit the transaction that confirmed it, or add this one as a transaction of its own.' };
+  }
+  return null;
+}
+
+// The refusal when any of these accounts is closed, or null. A closed account
+// was closed at zero and stays there: nothing that would move its balance is
+// taken, whether that is a change, a removal or a new row. `ids` may hold
+// empty and unknown ids; those are for the other checks.
+function closedAccountFailure_(accounts, ids) {
+  for (const id of ids) {
+    if (textOf_(id) === '') continue;
+    const account = findAccount_(accounts, id);
+    if (account === undefined || isActive_(account)) continue;
+    return {
+      ok: false, error: 'account_closed',
+      message: textOf_(account.name) + ' is closed, so its transactions can no longer be changed or deleted. A closed account cannot be opened again.',
+    };
+  }
+  return null;
+}
+
+// The sentence a list row carries when one of its accounts is closed, or ''.
+function closedAccountText_(accounts) {
+  for (const account of accounts) {
+    if (account === null || account === undefined || isActive_(account)) continue;
+    return textOf_(account.name) + ' is closed, so this transaction can no longer be changed or deleted.';
+  }
+  return '';
 }
 
 // A soft delete: deleted_at is set and the row stays in the sheet. From then
@@ -218,6 +284,8 @@ function deleteTransaction_(body) {
   if (frozen !== null) return frozen;
 
   const accounts = readAccounts_();
+  const closed = closedAccountFailure_(accounts, [row.from_account_id, row.to_account_id]);
+  if (closed !== null) return closed;
   writeObject_(transactionsSheet_(), softDelete_(row));
   forgetTransactions_();
   console.log('deleteTransaction_: id=' + row.id);
@@ -534,9 +602,14 @@ function viewTransactions_(params) {
       const amount = inDisplay(fromAmount, fromCurrency, day);
       if (amount !== null) { spending += amount; spent = amount; }
     }
-    if (index >= TRANSACTION_LIST_CAP) return;
-
     let group = days.length > 0 ? days[days.length - 1] : null;
+    // Past the cap a row is not listed, but the last day that is listed still
+    // says what the whole day spent, not what the rows above it add up to.
+    if (index >= TRANSACTION_LIST_CAP) {
+      if (group !== null && group.day === day) group.spent += spent;
+      return;
+    }
+
     if (group === null || group.day !== day) {
       group = { day: day, label: dayLabel_(day).split(' ').slice(0, 3).join(' '), spent: 0, rows: [] };
       days.push(group);
@@ -565,6 +638,9 @@ function viewTransactions_(params) {
       amount_text: sign + (hasFrom ? money(fromAmount, fromCurrency) : money(toAmount, toCurrency)),
       small_text:  hasFrom && hasTo && fromCurrency !== toCurrency ? '\u2192 ' + money(toAmount, toCurrency) : '',
       tone:        kind === INCOME_KIND ? 'pos' : '',
+      // Why this row can be neither edited nor deleted, or '' when it can:
+      // the screen offers Edit and Delete only where this is empty.
+      locked_text: closedAccountText_([from, to]),
     });
   });
 
@@ -602,7 +678,8 @@ function viewTransactions_(params) {
         spending: { amount: amountText_(spending), text: money(spending, display, 0) },
       },
       days: days.map(function(group) {
-        return { day: group.day, label: group.label, spent_text: group.spent === 0 ? '' : 'spent ' + money(group.spent, display), rows: group.rows };
+        const spent = roundMoney_(group.spent);
+        return { day: group.day, label: group.label, spent_text: spent === 0 ? '' : 'spent ' + money(spent, display), rows: group.rows };
       }),
     },
   };

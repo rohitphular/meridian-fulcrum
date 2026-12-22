@@ -45,9 +45,9 @@ test('Budget draws planned surplus between the form and the lists: the title, th
   const card = plannedCard(data.planned);
   assert.ok(html.includes(card) && card !== '');
   assert.ok(html.indexOf('bud-set') < html.indexOf('bud-plan') && html.indexOf('bud-plan') < html.indexOf('class="two"'));
-  assert.equal(text(card), 'Planned surplus £5,150 Expected income £6,400 − commitments £1,000 − targets £250. Rent has a target and a recurring transaction: it is counted once, as the commitment.');
+  assert.equal(text(card), 'Planned surplus £4,950 Expected income £6,400 − commitments £1,000 − targets £450. Rent has a target and a recurring transaction: the recurring amount is a commitment, and only the rest of the target is counted as a target.');
   // The figure is in the ink of money: no colour unless the server says the plan is short.
-  assert.match(card, /<span class="eyebrow">Planned surplus<\/span><b class="">£5,150<\/b><small>/);
+  assert.match(card, /<span class="eyebrow">Planned surplus<\/span><b class="">£4,950<\/b><small>/);
   assert.doesNotMatch(card, /neg|pos/);
   const short = plannedCard({ ...data.planned, tone: 'neg', text: '−£350' });
   assert.match(short, /<b class="neg">−£350<\/b>/);
@@ -195,7 +195,7 @@ test('the restore\u2019s words and its two switches are written the same in the 
   for (const code of ['restore_not_confirmed', 'restore_not_allowed', 'restore_invalid', 'restore_not_empty']) assert.match(router, new RegExp(code + ":\\s+'Nothing was written\\."));
 });
 
-test('the page and the backend are both version 0.22', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.22';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.22';/);
+test('the page and the backend are both version 0.23', () => {
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.23';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.23';/);
 });

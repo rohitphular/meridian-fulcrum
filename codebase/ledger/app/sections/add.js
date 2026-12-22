@@ -1,6 +1,7 @@
 import { state } from '../core/state.js';
+import { draw, fill } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
-import { el, esc } from '../core/utils.js';
+import { el, esc, maxLength } from '../core/utils.js';
 import { loadOptions } from '../core/options.js';
 import { searchCategories } from '../core/category-search.js';
 import { nowIn } from '../core/clock.js';
@@ -114,7 +115,7 @@ export function amountLabel(form, category, draft) {
 export function rateLine(form, pair, draft) {
   const rate = impliedRate(draft.amount, draft.amount2);
   if (rate === '') return form.rate_hint;
-  return form.rate_text.replace('{from}', pair.sent.currency_code).replace('{rate}', rate).replace('{to}', pair.received.currency_code);
+  return fill(form.rate_text, { from: pair.sent.currency_code, rate, to: pair.received.currency_code });
 }
 
 // A side that the subcategory needs but no account can fill.
@@ -194,7 +195,7 @@ export function splitHint(whoFor, chips, keys, loaded = null) {
   const shares = whoFor.even_splits[keys.length - 1];
   if (!Array.isArray(shares)) return '';
   const name = key => chips.find(chip => chip.beneficiary_key === key)?.beneficiary_value ?? key;
-  return whoFor.split_text.replace('{split}', keys.map((key, i) => `${name(key)} ${shares[i]}%`).join(', '));
+  return fill(whoFor.split_text, { split: keys.map((key, i) => `${name(key)} ${shares[i]}%`).join(', ') });
 }
 
 // The names the payee field suggests: the ones the server says were used with
@@ -292,13 +293,59 @@ export function endConfirm(add) {
   add.payeeHint = '';
 }
 
+// ── A save whose answer was lost, pressed again with other values ─────────────
+
+// What the form holds, as text: two of these are equal when nothing that is
+// saved was changed between them.
+export function draftText(add) {
+  return JSON.stringify([add.sub, add.draft]);
+}
+
+// Notes what the draft held the first time it was sent under its request id.
+export function rememberSent(add) {
+  const id = draftRequestId(add);
+  if (add.sent === null || add.sent === undefined || add.sent.id !== id) add.sent = { id, text: draftText(add) };
+}
+
+export const CORRECTION_TEXT = 'This entry was already saved the first time, before you changed it. Your changes are still here: press Save changes to apply them to the saved entry.';
+
+// True when the server answered "already saved" for a draft that has been
+// changed since it was first sent: the row it saved is the first version, and
+// the changes on screen have not been saved by anyone.
+export function correctionLost(add, requestId, data) {
+  return data !== null && typeof data === 'object' && data.already_saved === true
+    && add.sent !== null && add.sent !== undefined && add.sent.id === requestId && add.sent.text !== draftText(add)
+    && typeof data.id === 'string' && typeof data.transaction?.updated_at === 'string';
+}
+
+// Turns the form into an edit of the row the first save made, keeping what is
+// typed, so Save changes applies the correction to that row. `data` is the
+// server's answer (the same shape as any save).
+export function correctSaved(add, data) {
+  const d = add.draft;
+  const keep = add.confirming !== null && add.confirming !== undefined
+    ? add.confirming.keep
+    : { sub: add.sub, kind: add.kind, draft: { amount: '', amount2: '', from: d.from, to: d.to, when: '', description: '', payee: '', who: null } };
+  const people = Array.isArray(data.beneficiaries) ? data.beneficiaries.filter(person => person !== null && typeof person === 'object') : [];
+  add.confirming = null;
+  add.editing = {
+    id: data.id, status: 'ok', updated_at: data.transaction.updated_at, note: '', message: '', keep,
+    who: people.length === 0 ? null : { keys: people.map(person => person.beneficiary_key), text: typeof data.who_for === 'string' ? data.who_for : '' },
+    whoExtra: [],
+  };
+  add.requestId = null;
+  add.sent = null;
+  add.flash = null;
+  add.error = CORRECTION_TEXT;
+}
+
 // ── Markup ────────────────────────────────────────────────────────────────────
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
 function _readable(form) {
   return form !== null && typeof form === 'object' && Array.isArray(form.kinds) && Array.isArray(form.categories) && Array.isArray(form.accounts)
-    && form.categories.every(row => (row.from === null || Array.isArray(row.from.account_ids)) && (row.to === null || Array.isArray(row.to.account_ids)));
+    && form.categories.every(row => row !== null && typeof row === 'object' && (row.from === null || Array.isArray(row.from?.account_ids)) && (row.to === null || Array.isArray(row.to?.account_ids)));
 }
 
 function _page() {
@@ -342,7 +389,7 @@ function _payee(form, category, d) {
   // With a name in the field the line is the server's about that name, or nothing until it has answered.
   const hint = d.payee === '' ? form.payee_hint : state.add.payeeHint;
   return `<div class="field wide"><label for="addPayee">${esc(category.payee.label)}</label>`
-    + `<input id="addPayee" data-field="payee" list="addPayees" autocomplete="off" autocapitalize="words" placeholder="${esc(category.payee.placeholder)}" value="${esc(d.payee)}">`
+    + `<input id="addPayee" data-field="payee" list="addPayees" autocomplete="off" autocapitalize="words"${maxLength(state.options.data.limits, 'name')} placeholder="${esc(category.payee.placeholder)}" value="${esc(d.payee)}">`
     + `<datalist id="addPayees">${payeeList(form, category).map(payee => `<option value="${esc(payee.name)}"></option>`).join('')}</datalist>`
     + `<span class="hint" id="addPayeeHint" aria-live="polite">${esc(hint)}</span></div>`;
 }
@@ -396,7 +443,7 @@ function _form(form) {
     + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local"${typeof form.earliest_at === 'string' && form.earliest_at !== '' ? ` min="${esc(form.earliest_at)}"` : ''} value="${esc(d.when === '' ? _now : d.when)}"></div>`
     + (category.payee ? _payee(form, category, d) : '')
     + (hasWho(form, category) ? _who(form, d) : '')
-    + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description" placeholder="Optional" value="${esc(d.description)}"></div>`
+    + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description"${maxLength(state.options.data.limits, 'description')} placeholder="Optional" value="${esc(d.description)}"></div>`
     + `<div class="field wide"><div class="ctl">${save}</div></div>`
     + '</div></form>'
     + (rule === '' ? '' : `<p class="hint add-rule">${esc(rule)}</p>`);
@@ -527,9 +574,19 @@ async function _save() {
   const body = transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form, loaded, confirming === null ? '' : confirming.recurring_id);
   if (a.editing !== null) { _saveEdit(body); return; }
   a.saving = true;
+  rememberSent(a);
   const requestId = draftRequestId(a);
   const response = await LedgerAPI.createTransaction({ ...body, request_id: requestId });
   a.saving = false;
+  // The first save went through after all, and the form has been changed
+  // since: the form becomes an edit of that row, with the changes kept.
+  if (response.ok === true && correctionLost(a, requestId, response.data)) {
+    correctSaved(a, response.data);
+    _repaint();
+    if (el('addForm') !== null) el('addForm').scrollIntoView({ block: 'start' });
+    return;
+  }
+  if (response.ok === true) a.sent = null;
   // Saved: the next entry is a new draft. Anything else keeps the id, so
   // pressing Save again can never make a second transaction of this one.
   if (response.ok === true && a.requestId === requestId) a.requestId = null;
@@ -560,7 +617,9 @@ async function _save() {
     // The next entry is a fresh one: a payee used before may fill it in again.
     a.touched = { sub: false, from: false, to: false };
     a.error = '';
-    a.flash = { text: response.data.message, warn: response.data.warning_text };
+    // An answer that says yes and nothing else still gets a sentence, and never an empty box.
+    const said = response.data.message, warned = response.data.warning_text;
+    a.flash = { text: typeof said === 'string' && said !== '' ? said : 'Saved.', warn: typeof warned === 'string' ? warned : '' };
     window.scrollTo(0, 0);
     document.dispatchEvent(new CustomEvent('lg:reload'));
     return;
@@ -589,7 +648,13 @@ async function _saveEdit(body) {
   a.saving = true;
   const response = await LedgerAPI.updateTransaction({ id: e.id, expected_updated_at: e.updated_at, ...body });
   a.saving = false;
-  if (state.add.editing !== e) return;
+  // The form was left while the save was on its way (by keyboard, or Back):
+  // what happened to it is still said, and a saved change is still shown.
+  if (state.add.editing !== e) {
+    if (response.ok === true) { showMsg(response.data.message); document.dispatchEvent(new CustomEvent('lg:reload')); }
+    else showMsg(response.message, 'warn');
+    return;
+  }
   if (response.ok === true) {
     const warn = response.data.warning_text ?? '';
     showMsg(warn === '' ? response.data.message : `${response.data.message} ${warn}`, warn === '' ? 'success' : 'warn');
@@ -662,6 +727,9 @@ function _attachEvents() {
 
   root.addEventListener('input', e => {
     if (e.target.id === 'addPickQ') { state.add.q = e.target.value; _paintPicks(); return; }
+    // Every keystroke is in the draft at once: whatever redraws the form, or
+    // locks the app, finds what was typed.
+    if (e.target.dataset.field !== undefined) _capture();
     if (e.target.id === 'addPayee') _payeeTyped();
     // The implied rate follows the two amounts as they are typed.
     if (el('addRate') !== null && e.target.closest('.field') !== null && ['amount', 'amount2'].includes(e.target.dataset.field)) {
@@ -709,5 +777,5 @@ function _attachEvents() {
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
-  if (state.section === 'add' && _mount !== null) renderAdd(_mount);
+  if (state.section === 'add' && _mount !== null) draw('add', renderAdd, _mount);
 }

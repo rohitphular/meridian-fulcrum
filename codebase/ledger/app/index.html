@@ -33,10 +33,10 @@
   // same query through an import map, so no import statement names a version.
   // LEDGER_MODULES is every module, relative to this page (a test compares it
   // with the files).
-  var LEDGER_VERSION = '0.22';
+  var LEDGER_VERSION = '0.23';
   var LEDGER_MODULES = [
     'main.js', 'core/api.js', 'core/auth.js', 'core/category-search.js', 'core/clock.js', 'core/header.js',
-    'core/implied-rate.js', 'core/months.js', 'core/nav.js', 'core/options.js', 'core/state.js', 'core/ui.js',
+    'core/implied-rate.js', 'core/months.js', 'core/nav.js', 'core/options.js', 'core/paint.js', 'core/state.js', 'core/ui.js',
     'core/utils.js', 'sections/accounts.js', 'sections/add.js', 'sections/budget.js',
     'sections/categories.js', 'sections/debts.js', 'sections/home.js', 'sections/payees.js',
     'sections/recurring.js', 'sections/sections.js', 'sections/settings.js', 'sections/transactions.js',
@@ -78,6 +78,7 @@
         <select id="monthSelect" autocomplete="off" hidden></select>
         <button type="button" id="monthNext" aria-label="Next month"></button>
       </div>
+      <button type="button" id="monthRetry" class="month-retry" hidden></button>
       <span class="hint" id="ratesNote" hidden></span>
       <span class="badge rate" id="ccyBadge" title="Where the app is running, and the display currency" hidden></span>
       <button type="button" id="themeToggle" class="icb" aria-label="Switch colour theme"></button>
@@ -93,17 +94,22 @@
           <button type="submit" class="primary" id="pinSubmit"><span id="pinSubmitIco"></span>Unlock</button>
         </form>
       </section>
-      <main id="view"></main>
+      <main id="view" tabindex="-1"></main>
     </div>
   </div>
   <nav class="dock" id="dock" aria-label="Sections"></nav>
-  <div class="sheet" id="moreSheet" hidden><div class="sheet-in"><div class="sheet-grid" id="moreGrid"></div></div></div>
+  <div class="sheet" id="moreSheet" role="dialog" aria-modal="true" aria-label="More sections" hidden><div class="sheet-in"><div class="sheet-grid" id="moreGrid"></div></div></div>
 </div>
 
 <div class="msg toast hidden" id="msgBanner" role="status">
   <span id="msgIco"></span>
   <div id="msgText"></div>
   <button type="button" id="msgClose" aria-label="Dismiss"></button>
+</div>
+
+<div class="msg version hidden" id="versionBanner" role="status">
+  <div>A new version of Ledger is ready.</div>
+  <button type="button" class="primary" id="versionReload">Reload</button>
 </div>
 
 <script>
@@ -116,6 +122,9 @@
   // minutes), and with it the version of every file. So the page asks for
   // itself afresh once, and loads again when a newer version is out. At most
   // once per version: a page that cannot be refreshed is never loaded in a loop.
+  // It loads again by itself only while nothing can be lost by it: nobody is
+  // signed in and nothing is typed on the sign-in screen. Otherwise a banner
+  // says a new version is ready, and Reload is the user's to press.
   (function () {
     if (location.protocol === 'file:' || typeof fetch !== 'function') return;
     fetch(location.pathname, { cache: 'no-store' }).then(function (response) {
@@ -124,8 +133,14 @@
       var found = /var LEDGER_VERSION = '([^']+)'/.exec(text);
       if (found === null || found[1] === LEDGER_VERSION) return;
       if (sessionStorage.getItem('lg_page_version') === found[1]) return;
-      sessionStorage.setItem('lg_page_version', found[1]);
-      location.reload();
+      var reload = function () {
+        sessionStorage.setItem('lg_page_version', found[1]);
+        location.reload();
+      };
+      var typed = ['pinInput', 'totpInput'].some(function (id) { var field = document.getElementById(id); return field !== null && field.value !== ''; });
+      if (sessionStorage.getItem('lg_session') === null && !typed) { reload(); return; }
+      document.getElementById('versionReload').addEventListener('click', reload);
+      document.getElementById('versionBanner').classList.remove('hidden');
     }).catch(function () { /* offline, or storage unavailable: the page stays as it is */ });
   })();
 </script>

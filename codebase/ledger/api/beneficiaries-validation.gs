@@ -110,6 +110,8 @@ function validateBeneficiary_(body, row, context) {
   if (sent('beneficiary_value')) {
     const name = textOf_(body.beneficiary_value);
     if (beneficiaryKeyOf_(name) === '') return fail('beneficiary_name_required');
+    const long = textTooLong_(name, TEXT_LIMITS.name, 'The name');
+    if (long !== null) return long;
     const clash = context.beneficiaries.some(function(other) {
       return textOf_(other.beneficiary_key) !== textOf_(row.beneficiary_key) && textOf_(other.beneficiary_value).toLowerCase() === name.toLowerCase();
     });
@@ -140,6 +142,10 @@ function validateBeneficiary_(body, row, context) {
     changes.birth_year = text === '' ? '' : Number(text);
   }
 
-  if (sent('notes')) changes.notes = textOf_(body.notes);
+  if (sent('notes')) {
+    const long = textTooLong_(body.notes, TEXT_LIMITS.notes, 'The notes');
+    if (long !== null) return long;
+    changes.notes = textOf_(body.notes);
+  }
   return { ok: true, changes: changes };
 }

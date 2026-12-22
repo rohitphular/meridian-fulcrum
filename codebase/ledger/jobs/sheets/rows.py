@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, date, datetime, timedelta
-from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -21,9 +21,8 @@ Row = dict[str, Any]
 # Day 0 of a Sheets date serial number.
 _SERIAL_EPOCH = datetime(1899, 12, 30)
 _PLACES = {"money": Decimal("0.01"), "rate": Decimal("0.00000001")}
-# A sheet number is a binary float: 68.42 may arrive as 68.420000000000002. A float carries 15
-# significant digits it can be trusted for, so a cell is read to that many before its places are counted.
-_FLOAT_DIGITS = 15
+# Four steps of a binary float, as a share of the number: what a sum or a formula in the sheet can be out by.
+_FLOAT_NOISE = Decimal(2) ** -50
 _NUMBER_TEXT = re.compile(r"-?\d+(\.\d+)?")
 # What a column of each kind must hold, for the message when a cell does not.
 _EXPECTED = {
@@ -69,28 +68,28 @@ def parse_decimal(value: Any) -> Decimal | None:
         raise ValueError("not_a_number") from error
 
 
-def _without_float_noise(number: Decimal) -> Decimal:
-    """A number with more digits than a float can hold, rounded to the digits it can: 68.420000000000002
-    is 68.42, and 0.30000000000000004 is 0.3. A number with fewer digits is returned as it is."""
-    digits = number.as_tuple().digits
-    if len(digits) <= _FLOAT_DIGITS or not number.is_finite():
-        return number
-    return number.quantize(Decimal(1).scaleb(number.adjusted() - _FLOAT_DIGITS + 1), rounding=ROUND_HALF_EVEN)
-
-
 def parse_fixed(value: Any, kind: str) -> Decimal | None:
-    """Money to 2 places, a rate to 8. A value that really has more places than that is refused, not
-    rounded; the noise in the last digits of a binary float is not more places."""
+    """Money to 2 places, a rate to 8. A value that really has more places than that is refused, never
+    rounded.
+
+    A sheet number is a binary float: the cell that shows 68.42 may arrive as 68.420000000000002, and
+    0.1 + 0.2 as 0.30000000000000004. That noise, a few steps of the float either side of the
+    amount, is not more places, and the amount is read. A number so large that the noise is as big as
+    half its last place (money from about five million million) has no last place to trust: it is taken
+    only when it is exact, and is never altered to fit. Typed text is exact and is taken as it is."""
     number = parse_decimal(value)
     if number is None:
         return None
-    if not isinstance(value, str):
-        # A number cell. Typed text is exact and is taken as it is.
-        number = _without_float_noise(number)
-    fixed = number.quantize(_PLACES[kind])
-    if fixed != number:
-        raise ValueError("too_many_decimal_places")
-    return fixed
+    try:
+        fixed = number.quantize(_PLACES[kind])
+    except InvalidOperation as error:
+        raise ValueError("not_a_number") from error
+    if fixed == number:
+        return fixed
+    noise = abs(fixed) * _FLOAT_NOISE
+    if not isinstance(value, str) and number.is_finite() and noise < _PLACES[kind] / 2 and abs(number - fixed) <= noise:
+        return fixed
+    raise ValueError("too_many_decimal_places")
 
 
 def parse_boolean(value: Any) -> bool | None:
@@ -152,12 +151,41 @@ def parse_uuid(value: Any) -> str | None:
     return None if is_blank(value) else str(UUID(str(value).strip()))
 
 
+def js_number_text(value: Any) -> str:
+    """A number as JavaScript's String() writes it, which is how the sheet's server reads a number cell
+    in a text column: 100000 (never 1E+5), 7 (never 7.0), 0 for -0, 1e+21, 1.5e-7."""
+    number = float(value)
+    if number == 0:
+        return "0"
+    if number != number or number in (float("inf"), float("-inf")):
+        return "NaN" if number != number else "Infinity" if number > 0 else "-Infinity"
+    sign, digits, exponent = Decimal(repr(number)).as_tuple()
+    text = "".join(map(str, digits)).rstrip("0") or "0"
+    exponent = int(exponent) + len(digits) - len(text)
+    # The value is 0.<text> x 10^point.
+    count, point = len(text), len(text) + exponent
+    if count <= point <= 21:
+        body = text + "0" * (point - count)
+    elif 0 < point <= 21:
+        body = text[:point] + "." + text[point:]
+    elif -6 < point <= 0:
+        body = "0." + "0" * -point + text
+    else:
+        power = point - 1
+        body = text[0] + ("." + text[1:] if count > 1 else "") + "e" + ("+" if power >= 0 else "-") + str(abs(power))
+    return ("-" if sign else "") + body
+
+
 def parse_text(value: Any) -> str | None:
-    """Text as stored. Sheets hands back a typed number or TRUE as a number or a boolean."""
+    """Text as stored. Sheets hands back a typed number or TRUE as a number or a boolean; each is kept
+    as the text the sheet's server makes of it (String(value) in JavaScript), so the two copies of a
+    row compare equal."""
     if is_blank(value):
         return None
     if isinstance(value, bool):
         return "true" if value else "false"
+    if _is_number(value):
+        return js_number_text(value)
     return str(value)
 
 
@@ -211,11 +239,6 @@ def parse_tab(table: str, values: list[list[Any]], timezone: str) -> list[Row]:
         seen.add(row["id"])
         rows.append(row)
     return rows
-
-
-def changed_since(rows: list[Row], cursor: datetime | None) -> list[Row]:
-    """The rows written after the last successful pull; every row when there has been none."""
-    return [row for row in rows if cursor is None or row["updated_at"] > cursor]
 
 
 def live(rows: list[Row]) -> list[Row]:

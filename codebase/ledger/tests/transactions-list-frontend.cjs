@@ -60,7 +60,7 @@ test('the list sends kind, search and subcategory to the server and filters noth
   assert.deepEqual(listFilter({ kind: 'transfer', q: '  coffee ', sub: '' }), { kind: 'transfer', q: 'coffee', subcategory_key: '', beneficiary: '' });
   assert.deepEqual(listFilter({ kind: '', q: '', sub: 'groceries' }), { kind: '', q: '', subcategory_key: 'groceries', beneficiary: '' });
   const source = read('app/sections/transactions.js');
-  assert.ok(source.includes("LedgerAPI.viewTransactions(state.month ?? '', listFilter(t))"));
+  assert.ok(source.includes("LedgerAPI.viewTransactions(state.month ?? '', listFilter(t), quiet)"));
   // No narrowing here: nothing is filtered, searched or matched over the rows.
   assert.equal(/\.filter\(|\.includes\(q|toLowerCase|category-search|searchCategories/.test(source.replace('GONE.includes(response.error)', '')), false);
   // Typing waits before asking; the kind asks at once; both go through the one request function.

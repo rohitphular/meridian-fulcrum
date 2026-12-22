@@ -214,8 +214,10 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
     missing: dict[str, bool] = {}
 
     def in_display(amount: float, currency: str, day: date) -> float | None:
+        # To the penny before it is added to anything, as the sheet's server does (inDisplay in
+        # viewTransactions_): without it a month's total can differ from the sheet's by a penny.
         try:
-            return book.convert(amount, currency, display, day)
+            return round_money(book.convert(amount, currency, display, day))
         except NoRate:
             missing[currency] = True
             return None
@@ -250,7 +252,10 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
             if amount is not None:
                 spending += amount
                 spent = amount
+        # Past the cap a row is not listed, but the last day that is listed still says what the whole day spent.
         if index >= LIST_CAP:
+            if days and days[-1]["day"] == day.isoformat():
+                days[-1]["spent"] += spent
             continue
 
         if not days or days[-1]["day"] != day.isoformat():
@@ -265,6 +270,7 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
         accounts_text = " \u2192 ".join(text_of(account["name"]) for account in (source, target) if account is not None)
         for_whom = who_for(split)
         line = ["" if payee_name == "" and description == "" else subcategory, accounts_text, "" if payee_name == "" else description, "" if for_whom == "" else "for " + for_whom]
+        closed = next((account for account in (source, target) if account is not None and account["is_active"] is not True), None)
         group["rows"].append(
             {
                 "id": row["id"],
@@ -278,6 +284,8 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
                 "amount_text": sign + (book.money(from_amount, from_currency) if has_from else book.money(to_amount, to_currency)),
                 "small_text": "\u2192 " + book.money(to_amount, to_currency) if has_from and has_to and from_currency != to_currency else "",
                 "tone": "pos" if kind == INCOME else "",
+                # Why the row can be neither edited nor deleted: one of its accounts is closed.
+                "locked_text": "" if closed is None else text_of(closed["name"]) + " is closed, so this transaction can no longer be changed or deleted.",
             }
         )
 
@@ -306,6 +314,9 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
         "truncated": truncated,
         "truncated_text": f"Showing the newest {LIST_CAP} of {count}. Narrow the list to see the rest." if truncated else "",
         "totals": {"income": {"amount": amount_text(income), "text": book.money(income, display, 0)}, "spending": {"amount": amount_text(spending), "text": book.money(spending, display, 0)}},
-        "days": [{"day": group["day"], "label": group["label"], "spent_text": "" if group["spent"] == 0 else "spent " + book.money(group["spent"], display), "rows": group["rows"]} for group in days],
+        "days": [
+            {"day": group["day"], "label": group["label"], "spent_text": "" if round_money(group["spent"]) == 0 else "spent " + book.money(round_money(group["spent"]), display), "rows": group["rows"]}
+            for group in days
+        ],
         "held": _held(),
     }

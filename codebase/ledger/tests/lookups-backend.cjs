@@ -172,7 +172,7 @@ test('get_options returns active rows in sort order, every subtype and category 
   const { hasIcon } = await import(path.resolve(__dirname, '../_shared/icons.js'));
   const runtime = seeded();
   const data = runtime.get({ action: 'get_options' }).data;
-  assert.deepEqual(Object.keys(data).sort(), ['account_form', 'account_scopes', 'account_types', 'accounts', 'add_form', 'beneficiaries', 'budget_form', 'categories', 'currencies', 'kinds', 'payees', 'relationships']);
+  assert.deepEqual(Object.keys(data).sort(), ['account_form', 'account_scopes', 'account_types', 'accounts', 'add_form', 'beneficiaries', 'budget_form', 'categories', 'currencies', 'kinds', 'limits', 'payees', 'relationships']);
   assert.equal(data.account_types.length, 12);
   assert.equal(data.categories.length, 66);
   assert.deepEqual(data.account_types.map(row => row.subtype_key).slice(0, 4), ['current', 'savings', 'cash', 'stocks-shares']);

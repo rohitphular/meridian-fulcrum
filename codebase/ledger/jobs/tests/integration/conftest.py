@@ -7,6 +7,7 @@ template that has this module's migrations applied. Tests are skipped when the b
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import json
 import os
@@ -81,9 +82,9 @@ def postgres_cluster() -> Iterator[dict[str, Any]]:
                 subprocess.run([pg_ctl, "-D", str(root / "data"), "-m", "immediate", "-w", "stop"], check=True, capture_output=True, text=True, env=command_env)
 
 
-@pytest.fixture
-def connect(postgres_cluster: dict[str, Any]) -> Iterator[Callable[[], Any]]:
-    """Opens a new connection to this test's own, empty, migrated database."""
+@contextlib.contextmanager
+def database(postgres_cluster: dict[str, Any]) -> Iterator[Callable[[], Any]]:
+    """An empty, migrated database of its own, dropped afterwards. Gives what opens a connection to it."""
     name = f"ledger_test_{uuid4().hex}"
     admin = psycopg2.connect(**postgres_cluster, dbname="postgres")
     admin.autocommit = True
@@ -104,6 +105,13 @@ def connect(postgres_cluster: dict[str, Any]) -> Iterator[Callable[[], Any]]:
         with admin.cursor() as cursor:
             cursor.execute(pg_sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(pg_sql.Identifier(name)))
         admin.close()
+
+
+@pytest.fixture
+def connect(postgres_cluster: dict[str, Any]) -> Iterator[Callable[[], Any]]:
+    """Opens a new connection to this test's own, empty, migrated database."""
+    with database(postgres_cluster) as open_connection:
+        yield open_connection
 
 
 @pytest.fixture
@@ -213,9 +221,9 @@ class LiveLedger:
         return Sources(connect=connect, sheet=self.sheet, backend=self.backend, rates=rates, now=lambda: self.now)
 
 
-@pytest.fixture
-def live() -> Iterator[LiveLedger]:
-    """A fresh stand-in sheet and server for one test. Skipped when node is not installed."""
+@contextlib.contextmanager
+def stand_in() -> Iterator[LiveLedger]:
+    """A fresh stand-in sheet and its server, stopped afterwards."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
@@ -227,3 +235,10 @@ def live() -> Iterator[LiveLedger]:
     finally:
         process.kill()
         process.wait(timeout=10)
+
+
+@pytest.fixture
+def live() -> Iterator[LiveLedger]:
+    """A fresh stand-in sheet and server for one test. Skipped when node is not installed."""
+    with stand_in() as ledger_sheet:
+        yield ledger_sheet

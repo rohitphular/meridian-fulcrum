@@ -235,6 +235,38 @@ function deleteSheetRows_(sheet, rowNumbers) {
 // removed its transaction and stopped before it. For each currency the latest
 // rate on or before the cut-off stays, with everything after it, so the first
 // days of the window still find a rate.
+// For each currency, the first day its rates stay in the sheet when
+// everything before `cutoff` leaves. An amount is converted with both
+// currencies' rates from one day: the latest day on or before its own on which
+// both have a rate (ratePair_). So a currency keeps its rates from the earliest
+// of: its own latest rate on or before the cut-off, and the latest day on or
+// before the cut-off that it shares with each other currency. Every
+// conversion dated in the window then finds exactly the rates it found before.
+// The local job works out the same days (rate_keep_from in jobs/core/window.py).
+function rateKeepFrom_(rates, cutoff) {
+  const days = {};
+  liveRows_(rates).forEach(function(row) {
+    const day = dayText_(row.rate_on), code = textOf_(row.currency_code);
+    if (day === '' || day > cutoff || !(Number(row.rate) > 0)) return;
+    if (!Object.prototype.hasOwnProperty.call(days, code)) days[code] = {};
+    days[code][day] = true;
+  });
+  const keepFrom = {};
+  const codes = Object.keys(days);
+  codes.forEach(function(code) {
+    const own = Object.keys(days[code]).sort();
+    let keep = own[own.length - 1];
+    codes.forEach(function(other) {
+      if (other === code) return;
+      for (let i = own.length - 1; i >= 0; i--) {
+        if (days[other][own[i]] === true) { if (own[i] < keep) keep = own[i]; break; }
+      }
+    });
+    keepFrom[code] = keep;
+  });
+  return keepFrom;
+}
+
 function pruneCandidates_(cutoff) {
   const every = sheetToObjects(transactionsSheet_());
   const transactions = every.filter(function(row) {
@@ -249,12 +281,7 @@ function pruneCandidates_(cutoff) {
     return Object.prototype.hasOwnProperty.call(gone, id) || !Object.prototype.hasOwnProperty.call(present, id);
   });
   const rates = sheetToObjects(ratesSheet_());
-  const keepFrom = {};
-  liveRows_(rates).forEach(function(row) {
-    const day = dayText_(row.rate_on), code = textOf_(row.currency_code);
-    if (day === '' || day > cutoff || !(Number(row.rate) > 0)) return;
-    if (!Object.prototype.hasOwnProperty.call(keepFrom, code) || day > keepFrom[code]) keepFrom[code] = day;
-  });
+  const keepFrom = rateKeepFrom_(rates, cutoff);
   const oldRates = rates.filter(function(row) {
     const day = dayText_(row.rate_on), code = textOf_(row.currency_code);
     return day !== '' && Object.prototype.hasOwnProperty.call(keepFrom, code) && day < keepFrom[code];

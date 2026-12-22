@@ -1,6 +1,8 @@
 import { state } from '../core/state.js';
-import { LedgerAPI } from '../core/api.js';
-import { el, esc } from '../core/utils.js';
+import { draw } from '../core/paint.js';
+import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
+import { el, esc, maxLength } from '../core/utils.js';
+import { newRequestId } from './add.js';
 import { loadOptions } from '../core/options.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
@@ -55,6 +57,9 @@ function _page() {
     return pageHead('Accounts') + card('', message('err', a.message) + button('Try again', { id: 'accRetry', iconName: 'sync', variant: 'primary' }));
   }
   if (a.status !== 'ok') return pageHead('Accounts') + card('', '<p class="mut" role="status">Loading accounts…</p>');
+  // A form kept across a reload (after sign-in) whose account has gone is put away.
+  if (a.form !== null && a.form.id !== null && _account(a.form.id) === undefined) a.form = null;
+  if (a.valuing !== null && _account(a.valuing.id) === undefined) a.valuing = null;
   const d = a.data;
   return pageHead('Accounts', d.count === 0 ? '' : 'Tap an account to edit it.')
     + (d.note === '' ? '' : message('warn', d.note))
@@ -90,9 +95,10 @@ function _valuation() {
   const v = state.accounts.valuing;
   const labels = state.accounts.data.valuation_form;
   return (v.error === '' ? '' : message('err', v.error))
-    + `<input id="valOn" type="date" value="${esc(v.valued_on)}" max="${esc(state.accounts.data.today)}" aria-label="${esc(labels.date_label)}">`
+    + `<input id="valOn" type="date" value="${esc(v.valued_on)}"${typeof labels.earliest_on === 'string' && labels.earliest_on !== '' ? ` min="${esc(labels.earliest_on)}"` : ''} max="${esc(state.accounts.data.today)}" aria-label="${esc(labels.date_label)}">`
     + `<input id="valValue" inputmode="decimal" autocomplete="off" value="${esc(v.value)}" placeholder="${esc(labels.value_label)}" aria-label="${esc(labels.value_label)}">`
-    + button('Save', { id: 'valSave', iconName: 'check', variant: 'primary' }) + button('Cancel', { id: 'valCancel', iconName: 'x' });
+    + button('Save', { id: 'valSave', iconName: 'check', variant: 'primary' }) + button('Cancel', { id: 'valCancel', iconName: 'x' })
+    + (typeof labels.hint === 'string' && labels.hint !== '' ? `<span class="hint val-hint">${esc(labels.hint)}</span>` : '');
 }
 
 // A list of { value, label } as options. A stored value the list no longer
@@ -132,8 +138,8 @@ function _form() {
   return `<form class="card acc-form" id="accForm" novalidate autocomplete="off"><h3>${f.id === null ? 'Add account' : `Edit ${esc(row.name)}`}</h3>`
     + (f.error === '' ? '' : message('err', f.error))
     + '<div class="form">'
-    + `<div class="field"><label for="aName">Name</label><input id="aName" data-field="name" value="${esc(d.name)}"></div>`
-    + `<div class="field"><label for="aInst">Institution</label><input id="aInst" data-field="institution" value="${esc(d.institution)}" placeholder="Who holds it, or who you owe"></div>`
+    + `<div class="field"><label for="aName">Name</label><input id="aName" data-field="name"${maxLength(state.options.data.limits, 'name')} value="${esc(d.name)}"></div>`
+    + `<div class="field"><label for="aInst">Institution</label><input id="aInst" data-field="institution"${maxLength(state.options.data.limits, 'institution')} value="${esc(d.institution)}" placeholder="Who holds it, or who you owe"></div>`
     + `<div class="field"><label for="aSub">Type</label><select id="aSub" data-field="subtype_key"${lock('subtype_key')}>${types}</select>${reason('subtype_key')}</div>`
     + `<div class="field"><label for="aCcy">Currency</label><select id="aCcy" data-field="currency_code"${lock('currency_code')}>${_options(o.currencies, d.currency_code, d.currency_code)}</select>${reason('currency_code')}</div>`
     + `<div class="field"><label for="aFrom">Tracking from</label><input id="aFrom" data-field="tracking_from" type="date" max="${esc(state.accounts.data.today)}" value="${esc(d.tracking_from)}"><span class="hint">${esc(o.tracking_hint)}</span></div>`
@@ -168,7 +174,9 @@ function _openForm(id) {
   const draft = row === null
     ? { name: '', institution: '', tracking_from: a.data.today, ..._formOptions().defaults, terms: {} }
     : { ...row.form, terms: { ...row.form.terms } };
-  a.form = { id, draft, error: '', closing: false };
+  // A new account's draft has an id of its own, sent with the save: the same
+  // draft saved twice (its first answer was lost) is one account.
+  a.form = { id, draft, error: '', closing: false, requestId: id === null ? newRequestId() : '' };
   a.valuing = null;
   _repaint();
   el('accForm').scrollIntoView({ block: 'start' });
@@ -194,7 +202,29 @@ function _saved(text) {
 
 function _refused(target, response) {
   target.error = response.message;
+  if (LOST_ANSWERS.includes(response.error)) { _lost(target); return; }
+  // Changed in another tab or on another device: the list here is old, and
+  // saving again from it would be refused for ever. The form keeps what was
+  // typed and the list is asked for again, so the next save starts from the
+  // account as it is now.
+  if (response.error === 'stale_write') { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
   _repaint();
+}
+
+// Pure: true when the list now has an account with the name the new-account
+// form holds, so a save whose answer was lost did go through.
+export function accountExists(data, name) {
+  const wanted = String(name ?? '').trim().toLowerCase();
+  return wanted !== '' && data.groups.some(group => group.accounts.some(row => String(row.name).trim().toLowerCase() === wanted));
+}
+
+// The answer to a change was lost, so nobody knows whether it was saved. The
+// form stays as it is and everything is asked for again; when the list is
+// back (_load), a new account that is now in it is reported as saved instead
+// of being refused for its name on the next try.
+function _lost(target) {
+  target.recheck = true;
+  document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
 }
 
 async function _save() {
@@ -204,10 +234,10 @@ async function _save() {
   const body = accountBody(f.draft, subtype === null ? [] : subtype.term_fields);
   _sending = true;
   const response = f.id === null
-    ? await LedgerAPI.createAccount(body)
+    ? await LedgerAPI.createAccount({ ...body, request_id: f.requestId })
     : await LedgerAPI.updateAccount({ id: f.id, updated_at: _account(f.id).updated_at, ...body });
   _sending = false;
-  if (response.ok === true) { _saved(f.id === null ? 'Account added.' : 'Changes saved.'); return; }
+  if (response.ok === true) { _saved(response.data.already_saved === true ? response.data.message : f.id === null ? 'Account added.' : 'Changes saved.'); return; }
   _refused(f, response);
   if (el('accForm') !== null) el('accForm').scrollIntoView({ block: 'start' });
 }
@@ -272,6 +302,10 @@ function _attachEvents() {
     _save();
   });
 
+  // Every keystroke is in the draft at once: whatever redraws the screen, or
+  // locks the app, finds what was typed.
+  root.addEventListener('input', () => { if (state.accounts.status === 'ok') _capture(); });
+
   // A change of type redraws the Terms group and the opening-balance hint.
   root.addEventListener('change', e => {
     if (e.target.id !== 'aSub') return;
@@ -303,15 +337,21 @@ async function _load() {
   const data = response.ok === true ? response.data : null;
   const readable = data !== null && typeof data === 'object' && Array.isArray(data.groups) && Array.isArray(data.actions)
     && data.net_worth !== null && typeof data.net_worth === 'object' && typeof data.count === 'number'
-    && data.groups.every(group => Array.isArray(group.accounts));
+    && data.groups.every(group => Array.isArray(group?.accounts) && group.accounts.every(row => row !== null && typeof row === 'object'));
   const problem = response.ok !== true ? response.message : !readable ? UNREADABLE : options.status !== 'ok' ? options.message : '';
+  const form = state.accounts.form;
+  if (problem === '' && form !== null && form.recheck === true) {
+    form.recheck = false;
+    if (form.id === null && accountExists(data, form.draft.name)) { state.accounts.form = null; showMsg('Account added.'); }
+  }
   state.accounts = problem === ''
     ? { ...state.accounts, status: 'ok', data, message: '' }
-    : { ...state.accounts, status: 'failed', data: null, message: problem, form: null, valuing: null };
+    // A form that is open stays in hand: it is shown again when the list is.
+    : { ...state.accounts, status: 'failed', data: null, message: problem };
   _repaint();
 }
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
-  if (state.section === 'accounts' && _mount !== null) renderAccounts(_mount);
+  if (state.section === 'accounts' && _mount !== null) draw('accounts', renderAccounts, _mount);
 }

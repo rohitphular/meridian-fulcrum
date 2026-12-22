@@ -37,7 +37,14 @@ _WRITE_TIMEOUT_SECONDS = 360
 
 
 class BackendError(RuntimeError):
-    """The sheet's server could not be asked, or refused. The message is safe to show."""
+    """The sheet's server could not be asked, or refused. The message is safe to show.
+
+    `refused` is True when the server answered and said no: nothing was done. When it is False the
+    request may or may not have been carried out: no answer came back, or not one that could be read."""
+
+    def __init__(self, message: str, refused: bool = False) -> None:
+        super().__init__(message)
+        self.refused = refused
 
 
 def totp(secret: str, at: float | None = None) -> str:
@@ -61,7 +68,7 @@ def _call(request: urllib.request.Request, what: str = "the balance check", time
         raise BackendError("The sheet's server sent an answer that could not be read.")
     if body["ok"] is not True:
         logger.warning(f"_call: refused={body.get('error')}")
-        raise BackendError(f"The sheet's server refused {what}: {body.get('message') or body.get('error')}")
+        raise BackendError(f"The sheet's server refused {what}: {body.get('message') or body.get('error')}", refused=True)
     return body.get("data") or {}
 
 
@@ -172,10 +179,13 @@ class SheetBackend:
         logger.info(f"write_reports: sent={len(body)} written={written}")
         return written
 
-    def reset_data(self, confirm: str) -> dict[str, int]:
+    def reset_data(self, confirm: str, reset_id: str = "") -> dict[str, int]:
         """Clear the sheet's data tabs and put its lists back to the seed (sync/reset.py). The server
-        refuses unless its own switch is on. Returns the rows removed per tab."""
-        data = self._write("reset_data", {"confirm": confirm}, "the reset")
+        refuses unless its own switch is on. Returns the rows removed per tab.
+
+        `reset_id` names this reset: asked again with the same id after it was done, the server answers
+        that it was (no rows, nothing touched) instead of refusing."""
+        data = self._write("reset_data", {"confirm": confirm, "reset_id": reset_id}, "the reset")
         try:
             emptied = {str(tab): int(count) for tab, count in data["emptied"].items()}
         except (KeyError, TypeError, ValueError, AttributeError) as error:

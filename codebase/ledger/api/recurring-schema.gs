@@ -5,7 +5,10 @@
 // =============================================================================
 
 const RECURRING_COLUMNS = ['name', 'subcategory_key', 'from_account_id', 'to_account_id', 'amount', 'frequency',
-  'day_of_month', 'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes'];
+  'day_of_month', 'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'request_id'];
+// request_id is the id the form gave the draft an item was created from, so a
+// save whose answer was lost is not made twice (as on transactions). It is the
+// last column: a tab made before it gets it added at the end, no cell moved.
 // A tab named `recurring_transactions` without these belongs to the old app (see getOrCreateSheet).
 const RECURRING_KEY_COLUMNS = ['subcategory_key', 'frequency', 'start_on'];
 

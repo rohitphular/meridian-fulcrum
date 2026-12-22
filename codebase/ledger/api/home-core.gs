@@ -23,7 +23,10 @@ function viewHome_(params) {
   const display = settingValue_('display_currency');
   const month = isMonth_(params.month) ? textOf_(params.month) : currentMonth_();
   const today = todayText_();
-  return { ok: true, data: cachedView_('view_home:' + month + ':' + display + ':' + today, function() { return buildHomeView_(month, display, today); }) };
+  // Not cached: every figure depends on the transactions, the rates and
+  // today, and a cell changed by hand in the sheet moves none of the things a
+  // cache could be keyed by.
+  return { ok: true, data: buildHomeView_(month, display, today) };
 }
 
 // A share of a whole as text with two places, '0.00' when there is no whole.

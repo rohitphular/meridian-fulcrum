@@ -56,7 +56,8 @@ function ratesSheet_() {
 // Live rate rows as { rate_on, currency_code, rate, source }, usable ones only.
 function readRates_() {
   return liveRows_(sheetToObjects(ratesSheet_())).map(function(row) {
-    return { rate_on: dayText_(row.rate_on), currency_code: String(row.currency_code).trim(), rate: Number(row.rate), source: String(row.source).trim() };
+    return { rate_on: dayText_(row.rate_on), currency_code: String(row.currency_code).trim(), rate: Number(row.rate), source: String(row.source).trim(),
+      created_at: isoText_(row.created_at), id: textOf_(row.id).toLowerCase() };
   }).filter(function(row) {
     return row.rate_on !== '' && row.currency_code !== '' && Number.isFinite(row.rate) && row.rate > 0;
   });
@@ -74,7 +75,13 @@ function rateIndex_() {
     byCurrency[row.currency_code].push(row);
   });
   Object.keys(byCurrency).forEach(function(code) {
-    byCurrency[code].sort(function(a, b) { return a.rate_on < b.rate_on ? -1 : a.rate_on > b.rate_on ? 1 : 0; });
+    // Two rows for one day and currency: the one made last is the rate, and
+    // of two made in the same instant the one with the greater id. The copy
+    // in Postgres orders them the same way (jobs/views/figures.py).
+    byCurrency[code].sort(function(a, b) {
+      return a.rate_on < b.rate_on ? -1 : a.rate_on > b.rate_on ? 1
+        : a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
   });
   RATE_INDEX_ = { version: version, byCurrency: byCurrency };
   return byCurrency;
@@ -95,8 +102,32 @@ function rateOn_(currency, date) {
   throw new Error('no_rate');
 }
 
+// The two rates an amount is converted with: both from the same day, the
+// latest day on or before `date` on which BOTH currencies have a rate. A rate
+// from Friday is never crossed with one from Monday: each is the price of
+// gold that day, and gold moved in between. Gold itself is always 1, so with
+// gold on one side it is the other currency's latest rate.
+// Throws `no_rate` when there is no such day.
+function ratePair_(from, to, date) {
+  if (from === GOLD_CODE) return { from: 1, to: rateOn_(to, date) };
+  if (to === GOLD_CODE) return { from: rateOn_(from, date), to: 1 };
+  const day = dayText_(date);
+  const index = rateIndex_();
+  const a = index[from], b = index[to];
+  if (a === undefined || b === undefined || day === '') throw new Error('no_rate');
+  let i = a.length - 1, j = b.length - 1;
+  while (i >= 0 && a[i].rate_on > day) i--;
+  while (j >= 0 && b[j].rate_on > day) j--;
+  while (i >= 0 && j >= 0) {
+    if (a[i].rate_on === b[j].rate_on) return { from: a[i].rate, to: b[j].rate };
+    if (a[i].rate_on > b[j].rate_on) i--; else j--;
+  }
+  throw new Error('no_rate');
+}
+
 // The only place an amount changes currency.
 function convert_(amount, from, to, date) {
   if (from === to) return amount;
-  return amount * rateOn_(to, date) / rateOn_(from, date);
+  const pair = ratePair_(from, to, date);
+  return amount * pair.to / pair.from;
 }

@@ -1,4 +1,5 @@
 import { state } from '../core/state.js';
+import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { searchCategories } from '../core/category-search.js';
@@ -173,5 +174,5 @@ async function _seed() {
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
-  if (state.section === 'categories' && _mount !== null) renderCategories(_mount);
+  if (state.section === 'categories' && _mount !== null) draw('categories', renderCategories, _mount);
 }

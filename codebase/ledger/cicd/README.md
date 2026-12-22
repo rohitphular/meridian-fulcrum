@@ -117,14 +117,21 @@ sheet. It cannot run unless Pull and Verify passed in the same run and the
 checkpoints were written and read back. The backend refuses it unless every
 checkpoint carries exactly that cut-off, every row to be removed is named by
 the job with the `updated_at` and the values Postgres holds for it, those are
-the values the sheet has at that moment, and no balance would change. For each
-currency the latest rate on or before the cut-off stays in the sheet. Nothing is
-ever deleted from Postgres.
+the values the sheet has at that moment, and no balance would change. Each
+currency keeps its rates from the latest day on or before the cut-off that it
+shares with every other currency (an amount is converted with both currencies'
+rates from one day), so a little more than one day of rates can stay. Nothing
+is ever deleted from Postgres.
 
-**Editing a row by hand in the sheet.** Sync finds what changed by `updated_at`,
-so a cell changed by hand is not copied to Postgres unless that row's
-`updated_at` changes too. After any hand edit, set the row's `updated_at` to
-the time now, in the form the other rows have (`2026-12-22T09:30:00.000Z`).
+**Editing a row by hand in the sheet.** Sync copies every row whose
+`updated_at` is not the one Postgres holds for it, so a cell changed by hand is
+not copied unless that row's `updated_at` changes too. After any hand edit, set
+the row's `updated_at` to the time now **in UTC**, in exactly the form the
+other rows have (`2026-12-22T09:30:00.000Z`: the `T`, three decimals, the `Z`).
+UTC is London time in winter and one hour behind it in summer. A time typed a
+little wrong (your own clock's hour, say) still gets the row copied, because
+it differs from the one before; a value that cannot be read as a time stops
+the sync at Pull, which names the tab, the row and the column.
 If you forget, nothing is lost: Prune compares every column of every row it is
 about to remove with Postgres, and stops with *The row … of the … tab is not
 the same in the sheet and in Postgres*, naming the tab, the row's id and the
@@ -150,6 +157,10 @@ itself. The three writes go through the Apps Script backend (`write_rates`,
 
 ### If it goes wrong
 
+- The Sync card's **Last synced** is the last run in which every step passed.
+  A run that stopped adds a red **Last attempt** row saying at which step and
+  when (or that it started and did not finish, when the job was closed or the
+  computer slept mid-run). The row goes when a run next completes.
 - A failed step leaves the sheet as it was at that point; press **Sync now**
   again. If Prune failed after Checkpoint succeeded, balances are still right
   (the checkpoints and the old rows agree) and the next sync finishes the prune.
@@ -199,6 +210,14 @@ to the sheet on every sync. This is the sixth step:
 | `beneficiary-totals` | `all` | per beneficiary: relationship, spent in total and by year |
 | `debt-cost` | `all` | per debt: borrowed, repaid, interest and fees so far, in the debt's own currency |
 
+One more key is written with them and shown on no screen: `valuation-carry`
+(`all`, and only once history has left the sheet). An investment that has a
+valuation is worth the valuation plus what was paid in or taken out on the days
+after it. When some of those days have left the sheet, the sheet's server reads
+from this row what moved between the valuation and the cut-off. Because of it,
+a **new** valuation cannot be dated before the cut-off (the amount of one that
+is already there can still be corrected).
+
 Each row is `report_key`, `period`, `generated_at`, `payload` (JSON, amounts as
 decimal text with their currency code, and the display currency the report was
 made in). Every row of one sync carries the same `generated_at`. A new report
@@ -212,6 +231,12 @@ the sheet has taken them. The write goes through the Apps Script backend
 (`write_reports`), which needs a session and `LEDGER_JOB_SECRET` like the other
 job writes; the service account stays a Viewer. The table is made by the
 migration that `make serve` and `make sync` apply when they start.
+
+Migration `0005` adds `sheet_positions`: where each row sat in its tab at the
+last pull. A restore puts every row back in that order, because for two tabs
+the order is what the app shows (the account groups of the add form, the rates
+listed in Settings). It is applied the same way, on the next `make serve` or
+`make sync`; rows pulled before it existed get their position at that sync.
 
 What reads them: Home lists the months that have left the sheet (*Earlier
 months*, on a phone); Payees shows each payee's all-time figure under its

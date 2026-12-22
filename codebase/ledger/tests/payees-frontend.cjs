@@ -228,7 +228,7 @@ test('the Payees screen escapes server text, holds no list of its own and filter
   }
   assert.ok(source.includes('_options(d.types, f.payee_type_key)') && source.includes('_options(d.channels, f.channel)'));
   // Search and the filter go to the server; nothing is narrowed, sorted or added up here.
-  assert.ok(source.includes('LedgerAPI.viewPayees(payeeFilter(state.payees))'));
+  assert.ok(source.includes('LedgerAPI.viewPayees(payeeFilter(state.payees), quiet)'));
   assert.equal(/toLowerCase|\.sort\(|\.reduce\(|toFixed|Number\(|category-search/.test(source), false);
   assert.ok(/addEventListener\('input'[\s\S]*?clearTimeout\(_typing\);\s*_typing = setTimeout\(_refresh, SEARCH_PAUSE_MS\)/.test(source));
   assert.ok(source.includes("if (b !== null && b.id === 'payUnset') { p.unset = !p.unset; _refresh(); return; }"));

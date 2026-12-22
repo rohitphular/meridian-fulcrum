@@ -137,7 +137,7 @@ test('Debts is asked for again after every change and every change of month', ()
   const source = read('app/sections/debts.js');
   assert.ok(source.includes("if (state.debts.status === 'idle') _load();"));
   assert.ok(source.includes("LedgerAPI.viewDebts(state.month ?? '')") && source.includes('if (ticket !== _ticket) return;'));
-  assert.ok(source.includes("if (state.section === 'debts' && _mount !== null) renderDebts(_mount);"));
+  assert.ok(source.includes("if (state.section === 'debts' && _mount !== null) draw('debts', renderDebts, _mount);"));
 });
 
 test('every value from the server is escaped, and the section holds no lists, rules or sums of its own', () => {

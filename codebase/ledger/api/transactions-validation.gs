@@ -54,9 +54,11 @@ function validateTransaction_(body, context) {
   // 4. An amount for each account, greater than zero.
   for (const side of ['from', 'to']) {
     if (sides[side] === null) continue;
-    const amount = sides[side].amountText === '' ? null : parseNumber_(sides[side].amountText);
-    if (amount === null || roundMoney_(amount) <= 0) return fail('amount_invalid');
-    sides[side].amount = roundMoney_(amount);
+    if (sides[side].amountText === '') return fail('amount_invalid');
+    const amount = moneyField_(sides[side].amountText, 'amount_invalid');
+    if (amount.ok !== true) return amount;
+    if (amount.value <= 0) return fail('amount_invalid');
+    sides[side].amount = amount.value;
   }
 
   if (sides.from !== null && sides.to !== null) {
@@ -72,6 +74,8 @@ function validateTransaction_(body, context) {
   if (!isTimezone_(timezone)) return fail('occurred_at_invalid');
   const occurredAt = textOf_(body.occurred_at) === '' ? '' : cleanTrackingFrom_(body.occurred_at);
   if (occurredAt === '') return fail('occurred_at_invalid');
+  const range = dayOutOfRange_(occurredAt);
+  if (range !== null) return range;
   if (occurredAt > wallTimeIn_(new Date(context.now.getTime() + FUTURE_ALLOWANCE_MS), timezone)) return fail('occurred_at_invalid');
 
   // 7. Not in frozen history: before the cut-off a sync has set, nothing can
@@ -84,6 +88,11 @@ function validateTransaction_(body, context) {
     const trackingFrom = wallTimeText_(sides[side].account.tracking_from);
     if (trackingFrom !== '' && occurredAt < trackingFrom) return fail('before_tracking');
   }
+
+  // Free text has a length: nothing is cut off, a longer one is refused.
+  const long = textTooLong_(body.description, TEXT_LIMITS.description, 'The description') || textTooLong_(body.area, TEXT_LIMITS.area, 'The area')
+    || textTooLong_(body.city, TEXT_LIMITS.city, 'The city') || textTooLong_(body.country, TEXT_LIMITS.country, 'The country');
+  if (long !== null) return long;
 
   // 8. A payee on income and spending only; never on a transfer or adjustment.
   const payee = resolvePayee_(body, textOf_(category.kind_key), context);

@@ -1,6 +1,8 @@
 import { state } from '../core/state.js';
-import { LedgerAPI } from '../core/api.js';
-import { el, esc, runMode } from '../core/utils.js';
+import { draw } from '../core/paint.js';
+import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
+import { el, esc, runMode, maxLength } from '../core/utils.js';
+import { newRequestId } from './add.js';
 import { readSession, lockNow } from '../core/auth.js';
 import { pageHead, card, chip, message, emptyState, button, facts, icon, showMsg, hideMsg } from '../core/ui.js';
 import { loadSettings } from '../core/header.js';
@@ -79,9 +81,11 @@ function _shown(row) {
 
 // The field for one setting; its choices come from the server.
 function _editor(row) {
+  // What has been typed or chosen so far (kept through a redraw), else the stored value.
+  const value = typeof state.settings.draft === 'string' ? state.settings.draft : row.value;
   const field = row.input === 'choice'
-    ? `<select id="setValue" aria-label="${esc(row.label)}">${row.options.map(o => `<option value="${esc(o.value)}"${o.value === row.value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
-    : `<input id="setValue" inputmode="decimal" autocomplete="off" aria-label="${esc(row.label)}" value="${esc(row.value)}">`;
+    ? `<select id="setValue" aria-label="${esc(row.label)}">${row.options.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
+    : `<input id="setValue" inputmode="decimal" autocomplete="off" aria-label="${esc(row.label)}" value="${esc(value)}">`;
   return `<div class="ctl">${field}${button('Save', { id: 'setSave', iconName: 'check', variant: 'primary', data: { key: row.key } })}${button('Cancel', { id: 'setCancel', iconName: 'x' })}</div>`
     + (typeof row.hint === 'string' && row.hint !== '' ? `<p class="hint">${esc(row.hint)}</p>` : '');
 }
@@ -115,14 +119,22 @@ function _attachEvents() {
   el('setRoot').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b === null) return;
-    if (b.dataset.edit !== undefined) { state.settings.editing = b.dataset.edit; _repaint(); el('setValue').focus(); return; }
-    if (b.id === 'setCancel') { state.settings.editing = null; _repaint(); return; }
+    if (b.dataset.edit !== undefined) { state.settings.editing = b.dataset.edit; state.settings.draft = null; _repaint(); el('setValue').focus(); return; }
+    if (b.id === 'setCancel') { state.settings.editing = null; state.settings.draft = null; _repaint(); return; }
     if (b.id === 'setSave') { _save(b.dataset.key); return; }
     if (b.id === 'settingsRetry') { state.settings.status = 'idle'; _repaint(); return; }
     if (b.id === 'ratesFetch') { _run(LedgerAPI.fetchRatesToday, data => (data.added > 0 ? 'Today\u2019s rates are in.' : 'Today\u2019s rates were already there.')); return; }
     if (b.id === 'ratesDaily') { _run(LedgerAPI.installTriggers, () => 'The daily fetch is on.'); return; }
     if (b.id === 'syncRetry') { _loadSync(); return; }
     if (b.id === 'syncNow') _syncNow();
+  });
+  // What is typed in the setting's field is kept as it is typed; Enter saves
+  // it (Escape closes it: see nav.js).
+  const typed = e => { if (e.target.id === 'setValue') state.settings.draft = e.target.value; };
+  el('setRoot').addEventListener('input', typed);
+  el('setRoot').addEventListener('change', typed);
+  el('setRoot').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'setValue' && e.target.tagName === 'INPUT' && state.settings.editing !== null) { e.preventDefault(); _save(state.settings.editing); }
   });
 }
 
@@ -239,6 +251,9 @@ function _syncEnd(outcome) {
   _syncPoll = null;
   state.sync = { ...state.sync, running: false, steps: outcome.steps };
   showMsg(outcome.message, outcome.passed ? 'success' : 'warn');
+  // The sync ended while another screen is in front: what is open and half
+  // typed there stays, and the fresh figures arrive around it.
+  if (state.section !== 'settings') { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
   document.dispatchEvent(new CustomEvent('lg:reload'));
 }
 
@@ -344,7 +359,7 @@ export function beneficiariesCard(b) {
   return card(title, `<p class="hint ben-sub">${esc(d.summary)}</p>`
     + (d.rows.length === 0 ? emptyState('users', d.empty_text) : d.rows.map(row => _benRow(b, row)).join(''))
     + `<form class="ben-add" id="benAdd" novalidate autocomplete="off">${b.addError === '' ? '' : message('err', b.addError)}`
-    + `<div class="ctl"><input id="benName" aria-label="${esc(d.add.label)}" autocapitalize="words" placeholder="${esc(d.add.label)}" value="${esc(b.name)}">`
+    + `<div class="ctl"><input id="benName" aria-label="${esc(d.add.label)}" autocapitalize="words"${maxLength(d.limits, 'name')} placeholder="${esc(d.add.label)}" value="${esc(b.name)}">`
     + `<button type="submit" id="benAddSave">${icon('plus')}${esc(d.add.button)}</button></div></form>`);
 }
 
@@ -367,7 +382,7 @@ function _benEdit(b, row) {
       ? `<div class="row-acts"><span class="tx-ask">${esc(row.retire.ask)}</span>${button(row.retire.yes, { iconName: 'check', variant: 'danger', data: { benact: 'retire-yes' } })}${button('Keep', { iconName: 'x', data: { benact: 'keep' } })}</div>`
       : `<div class="row-acts">${button(row.retire.label, { iconName: 'stop', data: { benact: 'retire' } })}</div>`;
   return `<div class="pay-edit ben-edit" id="benEdit">${b.error === '' ? '' : message('err', b.error)}<div class="form">`
-    + `<div class="field"><label for="benValue">Name</label><input id="benValue" data-ben-field="beneficiary_value" autocapitalize="words" autocomplete="off" value="${esc(f.beneficiary_value)}"></div>`
+    + `<div class="field"><label for="benValue">Name</label><input id="benValue" data-ben-field="beneficiary_value" autocapitalize="words" autocomplete="off"${maxLength(d.limits, 'name')} value="${esc(f.beneficiary_value)}"></div>`
     + (row.is_self
       ? `<div class="field"><span class="eyebrow">Relationship</span><p class="ben-fixed">${esc(row.relationship_text)}</p></div>`
       : pick('benRelationship', 'relationship_key', 'Relationship', d.relationships, ''))
@@ -412,13 +427,19 @@ async function _benSend(call) {
   const response = await call(row);
   _benSending = false;
   if (response.ok === true) {
-    if (response.data.retired === true) state.beneficiaries.open = null;
+    if (response.data.retired === true) { state.beneficiaries.open = null; state.beneficiaries.draft = null; state.beneficiaries.retiring = false; }
     showMsg(response.data.message);
-    document.dispatchEvent(new CustomEvent('lg:reload'));
+    // One value was saved; the row is still being worked on. What is typed in
+    // its other fields, a question that is open in it ("Retire?") and a name
+    // being typed in the add field all stay through the reload.
+    document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
     return;
   }
   // Changed somewhere else: show what is there now.
   if (response.error === 'stale_write') { showMsg(response.message, 'warn'); document.dispatchEvent(new CustomEvent('lg:reload')); return; }
+  // The answer was lost, so nobody knows whether it was saved: the row stays
+  // as it is typed and everything is asked for again.
+  if (LOST_ANSWERS.includes(response.error)) { showMsg(response.message, 'warn'); state.beneficiaries.draft = draft; document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
   // The last "Saved." must not sit beside a refusal.
   hideMsg();
   state.beneficiaries.draft = draft;
@@ -431,13 +452,27 @@ async function _benAdd() {
   const b = state.beneficiaries;
   if (_benSending || el('benName') === null) return;
   b.name = el('benName').value.trim();
+  const name = b.name;
+  // The name being added has an id of its own, sent with it: added twice (the
+  // first answer was lost) it is still one person. Another name is another id.
+  if (b.request === null || b.request === undefined || b.request.name !== name) b.request = { id: newRequestId(), name };
   _benSending = true;
-  const response = await LedgerAPI.createBeneficiary(b.name);
+  const response = await LedgerAPI.createBeneficiary(name, b.request.id);
   _benSending = false;
   if (response.ok === true) {
-    state.beneficiaries.name = '';
+    // Typed on while it was saved: only the name that was sent is cleared.
+    if (state.beneficiaries.name.trim() === name) state.beneficiaries.name = '';
+    state.beneficiaries.request = null;
     showMsg(response.data.message);
-    document.dispatchEvent(new CustomEvent('lg:reload'));
+    document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
+    return;
+  }
+  // The answer was lost: the name stays in the field, and the list is asked
+  // for again. If the person is in it by then, that is said (_loadBeneficiaries).
+  if (LOST_ANSWERS.includes(response.error)) {
+    showMsg(response.message, 'warn');
+    state.beneficiaries.recheck = name;
+    document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
     return;
   }
   hideMsg();
@@ -449,7 +484,7 @@ async function _benAdd() {
 function _benReadable(data) {
   return data !== null && typeof data === 'object' && Array.isArray(data.rows) && Array.isArray(data.relationships) && Array.isArray(data.yes_no)
     && data.hints !== null && typeof data.hints === 'object' && data.add !== null && typeof data.add === 'object'
-    && data.rows.every(row => Array.isArray(row.flags) && row.form !== null && typeof row.form === 'object');
+    && data.rows.every(row => Array.isArray(row?.flags) && row.form !== null && typeof row.form === 'object');
 }
 
 async function _loadBeneficiaries() {
@@ -457,6 +492,15 @@ async function _loadBeneficiaries() {
   const response = await LedgerAPI.viewBeneficiaries();
   const data = response.ok === true ? response.data : null;
   const now = state.beneficiaries;
+  if (_benReadable(data) && typeof now.recheck === 'string') {
+    const wanted = now.recheck.toLowerCase();
+    if (data.rows.some(row => String(row.name).trim().toLowerCase() === wanted)) {
+      if (now.name.trim().toLowerCase() === wanted) now.name = '';
+      now.request = null;
+      showMsg(now.recheck + ' was added.');
+    }
+    now.recheck = null;
+  }
   state.beneficiaries = _benReadable(data)
     ? { ...now, status: 'ok', data, message: '', open: data.rows.some(row => row.beneficiary_key === now.open) ? now.open : null }
     : { ...now, status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message };
@@ -481,6 +525,12 @@ function _attachBeneficiaryEvents(root) {
     if (b !== null) return;
     const row = e.target.closest('.row.tap');
     if (row !== null && row.dataset.ben !== undefined) _benToggle(row.dataset.ben);
+  });
+  // Every keystroke is in the state at once: whatever redraws the card, or
+  // locks the app, finds what was typed.
+  root.addEventListener('input', e => {
+    if (e.target.id === 'benName') { state.beneficiaries.name = e.target.value; return; }
+    if (e.target.dataset.benField !== undefined && el('benEdit') !== null) state.beneficiaries.draft = _benCapture();
   });
   // A field changed: that one value is saved.
   root.addEventListener('change', e => {
@@ -515,5 +565,5 @@ async function _checkConnection() {
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
-  if (state.section === 'settings' && _mount !== null) renderSettings(_mount);
+  if (state.section === 'settings' && _mount !== null) draw('settings', renderSettings, _mount);
 }

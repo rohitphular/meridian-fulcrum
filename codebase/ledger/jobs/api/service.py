@@ -22,7 +22,7 @@ from database.tables import TABLES, TRANSACTIONS
 from sheets.client import read_tables
 from sync.pull import count_text, waiting
 from sync.rates import RateSource
-from sync.run import BALANCE_CHECK, DONE, Sources, run_sync, summary
+from sync.run import BALANCE_CHECK, DONE, RUN_COMPLETED, RUN_FAILED, RUN_STARTED, Sources, run_sync, summary
 from views.figures import MONTH_NAMES, load
 from views.screens import home_view, transactions_view
 
@@ -49,6 +49,16 @@ def waiting_text(counts: dict[str, int]) -> str:
 def moment_text(moment: datetime | None) -> str:
     """A time on this machine's clock: 'Tue 22 Dec 2026, 10:04'."""
     return "Never" if moment is None else f"{moment.astimezone():%a} {moment.astimezone().day} {moment.astimezone():%b %Y, %H:%M}"
+
+
+def last_attempt_text(started: dict[str, Any] | None, completed: dict[str, Any] | None, failed: dict[str, Any] | None) -> str:
+    """What to say about the last run when it did not finish: where it stopped and when, or that it was
+    cut short (the job was closed, or the machine slept). "" when the last run finished, or none began."""
+    if started is None or (completed is not None and completed["checked_at"] >= started["checked_at"]):
+        return ""
+    if failed is not None and failed["checked_at"] >= started["checked_at"]:
+        return f"{failed['detail']}, {moment_text(failed['checked_at'])}. Nothing after that step was run."
+    return f"Started {moment_text(started['checked_at'])} and did not finish. Sync again."
 
 
 _MONTH = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -91,6 +101,7 @@ class SyncService:
                 with conn.cursor() as cursor:
                     counts, live_counts, state, cursors = store.row_counts(cursor), store.row_counts(cursor, live_only=True), store.sync_state(cursor), store.cursors(cursor)
                     check = store.last_check(cursor, BALANCE_CHECK)
+                    started, completed, failed = (store.last_check(cursor, key) for key in (RUN_STARTED, RUN_COMPLETED, RUN_FAILED))
             finally:
                 conn.rollback()
                 conn.close()
@@ -98,11 +109,26 @@ class SyncService:
             logger.error(f"status: error={type(error).__name__} source=postgres")
             return fail("database_unavailable", "Postgres could not be reached. Start it, check its settings, then try again.")
         try:
-            pending = waiting(read_tables(self._sheet()), cursors)
+            sheet_tables = read_tables(self._sheet())
         except Exception as error:
             logger.error(f"status: error={type(error).__name__} source=sheet")
             return fail("sheet_unavailable", "The sheet could not be read with the service account. Check its key and that the sheet is shared with it, then try again.")
+        try:
+            conn = self._connect()
+            try:
+                with conn.cursor() as cursor:
+                    pending = waiting(cursor, sheet_tables)
+            finally:
+                conn.rollback()
+                conn.close()
+        except Exception as error:
+            logger.error(f"status: error={type(error).__name__} source=postgres")
+            return fail("database_unavailable", "Postgres could not be reached. Start it, check its settings, then try again.")
         runs = [entry["last_run_at"] for entry in state.values() if entry["last_run_at"] is not None]
+        # A run that began is not a sync: "Last synced" is the last run that finished every step. A
+        # database from before runs were recorded has only the time of its last pull to go by.
+        recorded = started is not None or completed is not None
+        synced_at = completed["checked_at"] if completed is not None else None if recorded else max(runs) if runs else None
         tables = [
             {
                 "table_name": table,
@@ -115,8 +141,11 @@ class SyncService:
         rows = [
             {"label": "In Postgres", "text": f"{live_counts[TRANSACTIONS]:,}"},
             {"label": "Waiting to sync", "text": waiting_text(pending)},
-            {"label": "Last synced", "text": moment_text(max(runs) if runs else None)},
+            {"label": "Last synced", "text": moment_text(synced_at)},
         ]
+        attempt = last_attempt_text(started, completed, failed)
+        if attempt != "":
+            rows.append({"label": "Last attempt", "text": attempt, "tone": "neg"})
         if check is not None:
             # The last comparison of every account's balance in the sheet with PostgreSQL's.
             rows.append({"label": "Balance check", "text": check["detail"], "tone": "pos" if check["passed"] else "neg"})

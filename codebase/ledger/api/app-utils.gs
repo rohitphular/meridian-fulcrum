@@ -259,3 +259,47 @@ function authorize() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   console.log('authorize: ok=true sheets=' + ss.getSheets().length);
 }
+
+// ── A create whose answer was lost ────────────────────────────────────────────
+// The forms give each new draft an id (request_id). Transactions and recurring
+// items store it on the row. An account and a beneficiary are found by their
+// name instead, so the id is only remembered here, for as long as a session
+// lasts: the same create sent again is answered "Already saved." with what the
+// first one answered, instead of being refused because its name is now taken.
+// A cache failure never fails the request: the create is then simply checked
+// as any other, and its name is what stops a second row.
+
+const REQUEST_MEMORY_SECONDS = 21600;
+
+// { ok: true, id } with the id in lower case ('' when none was sent), or the refusal.
+function requestIdOf_(body) {
+  const id = textOf_(body.request_id).toLowerCase();
+  if (id !== '' && !REQUEST_ID_PATTERN.test(id)) return { ok: false, error: 'request_id_invalid' };
+  return { ok: true, id: id };
+}
+
+// What the create with this id answered, with already_saved set, or null.
+function recalledRequest_(action, requestId) {
+  if (requestId === '') return null;
+  let data = null;
+  try {
+    const hit = CacheService.getScriptCache().get('lg:req:' + action + ':' + requestId);
+    if (hit === null || hit === undefined) return null;
+    data = JSON.parse(hit);
+  } catch (_) {
+    console.warn('recalledRequest_: cache_read_failed action=' + action);
+    return null;
+  }
+  if (data === null || typeof data !== 'object') return null;
+  console.log('recalledRequest_: already_saved action=' + action);
+  return { ok: true, data: Object.assign({}, data, { already_saved: true, message: 'Already saved.' }) };
+}
+
+function rememberRequest_(action, requestId, data) {
+  if (requestId === '') return;
+  try {
+    CacheService.getScriptCache().put('lg:req:' + action + ':' + requestId, JSON.stringify(data), REQUEST_MEMORY_SECONDS);
+  } catch (_) {
+    console.warn('rememberRequest_: cache_write_failed action=' + action);
+  }
+}

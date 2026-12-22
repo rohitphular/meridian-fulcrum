@@ -79,19 +79,20 @@ test('planned surplus is expected income less commitments less the targets of ev
   assert.equal(Number(planned.amount), Number(figures.left) - 330);
 });
 
-test('a subcategory that is both a commitment and a target is counted once: the recurring amount wins', () => {
+test('a subcategory that is both a commitment and a target counts the recurring amount as the commitment and only the rest of the target', () => {
   const p = plan();
   p.salary(); p.rent();
   p.target('rent', '1200'); p.target('groceries', '250');
   const planned = p.planned();
-  // Rent counts as the 1,000 that recurs, never the 1,200 target as well: 6,400 − 1,000 − 250.
-  assert.deepEqual([planned.amount, planned.commitments, planned.targets], ['5150.00', '1000.00', '250.00']);
-  assert.equal(planned.note, 'Rent has a target and a recurring transaction: it is counted once, as the commitment.');
+  // Rent counts as the 1,000 that recurs and the 200 of its 1,200 target that is left: 6,400 − 1,000 − (200 + 250).
+  assert.deepEqual([planned.amount, planned.commitments, planned.targets], ['4950.00', '1000.00', '450.00']);
+  assert.equal(planned.note, 'Rent has a target and a recurring transaction: the recurring amount is a commitment, and only the rest of the target is counted as a target.');
   // A second one: the sentence names both.
   p.recurring({ name: 'Shop', subcategory_key: 'groceries', from_account_id: p.ids.bank, amount: '200', day_of_month: '5' });
   const both = p.planned();
-  assert.deepEqual([both.amount, both.commitments, both.targets], ['5200.00', '1200.00', '0.00']);
-  assert.equal(both.note, 'Rent and Groceries each have a target and a recurring transaction: each is counted once, as the commitment.');
+  // Groceries: 200 recurs, 50 of its 250 target is left. 6,400 − 1,200 − (200 + 50).
+  assert.deepEqual([both.amount, both.commitments, both.targets], ['4950.00', '1200.00', '250.00']);
+  assert.equal(both.note, 'Rent and Groceries each have a target and a recurring transaction: the recurring amounts are commitments, and only the rest of each target is counted as a target.');
 });
 
 test('with income expected and no target yet the figure is income less commitments, and the line says no target applies', () => {
@@ -789,5 +790,5 @@ test('the restore\u2019s tabs are every tab the job copies, in an order where a 
   assert.match(config, /const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';/);
   assert.match(config, /const RESTORE_ALLOWED_VALUE {4}= 'yes';/);
   assert.match(config, /const RESTORE_CONFIRM_TEXT {5}= 'RESTORE LEDGER SHEET';/);
-  assert.match(config, /const APP_VERSION {5}= '0\.22';/);
+  assert.match(config, /const APP_VERSION {5}= '0\.23';/);
 });

@@ -1,4 +1,5 @@
 import { state } from '../core/state.js';
+import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc, runMode } from '../core/utils.js';
 import { pageHead, card, chip, message, button, icon } from '../core/ui.js';
@@ -130,5 +131,5 @@ async function _load() {
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
-  if (state.section === 'home' && _mount !== null) renderHome(_mount);
+  if (state.section === 'home' && _mount !== null) draw('home', renderHome, _mount);
 }

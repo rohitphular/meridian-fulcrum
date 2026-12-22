@@ -23,6 +23,8 @@ function validateRecurring_(body, context) {
 
   const name = textOf_(body.name);
   if (name === '') return fail('recurring_name_required');
+  const long = textTooLong_(name, TEXT_LIMITS.name, 'The name') || textTooLong_(body.notes, TEXT_LIMITS.notes, 'The notes');
+  if (long !== null) return long;
 
   // Any subcategory in use except an adjustment.
   const subcategoryKey = textOf_(body.subcategory_key);
@@ -35,8 +37,11 @@ function validateRecurring_(body, context) {
   const sides = checked.sides;
   if (sides.from !== null && sides.to !== null && String(sides.from.account.id) === String(sides.to.account.id)) return fail('same_account');
 
-  const amount = textOf_(body.amount) === '' ? null : parseNumber_(body.amount);
-  if (amount === null || roundMoney_(amount) <= 0) return fail('recurring_amount_invalid');
+  if (textOf_(body.amount) === '') return fail('recurring_amount_invalid');
+  const typed = moneyField_(body.amount, 'recurring_amount_invalid');
+  if (typed.ok !== true) return typed;
+  const amount = typed.value;
+  if (amount <= 0) return fail('recurring_amount_invalid');
 
   // The schedule: the frequency, and the day, weekday and month it needs.
   // A field the frequency does not use is stored empty.
@@ -53,6 +58,8 @@ function validateRecurring_(body, context) {
   const startOn = cleanDay_(body.start_on);
   const endOn = textOf_(body.end_on) === '' ? '' : cleanDay_(body.end_on);
   if (startOn === '' || (textOf_(body.end_on) !== '' && endOn === '') || (endOn !== '' && endOn < startOn)) return fail('recurring_dates_invalid');
+  const range = dayOutOfRange_(startOn) || dayOutOfRange_(endOn);
+  if (range !== null) return range;
 
   // A payee on income and spending only; never on a transfer.
   const payee = resolvePayee_(body, textOf_(category.kind_key), context);
@@ -66,7 +73,7 @@ function validateRecurring_(body, context) {
       subcategory_key: subcategoryKey,
       from_account_id: sides.from === null ? '' : String(sides.from.account.id),
       to_account_id: sides.to === null ? '' : String(sides.to.account.id),
-      amount: roundMoney_(amount),
+      amount: amount,
       frequency: frequency.value,
       day_of_month: schedule.day_of_month,
       day_of_week: schedule.day_of_week,

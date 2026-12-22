@@ -11,6 +11,7 @@ from database.tables import TABLES
 from sheets.backend import BackendError
 from sync.reset import CONFIRM_TEXT, EMPTIED, ResetRefused, reset
 from sync.run import run_sync
+from tests.stress import FlakyBackend
 from tests.support import no_rates
 
 ALLOWED = "LEDGER_RESET_ALLOWED"
@@ -72,7 +73,9 @@ def test_a_reset_whose_request_never_arrives_leaves_postgres_exactly_as_it_was(l
     live.fail("reset_data")
     with pytest.raises(BackendError, match="could not be reached"):
         reset(connect, live.backend, "yes", CONFIRM_TEXT)
-    assert _counts(query) == before
+    # Every row is still there; the one thing added is the note of the reset that is not finished.
+    assert _counts(query) == {**before, "sync_checks": before["sync_checks"] + 1}
+    assert query("SELECT count(*) FROM sync_checks WHERE check_key = 'reset_pending'") == [(1,)]
     assert live.property(ALLOWED) == "yes"
 
 
@@ -138,3 +141,65 @@ def test_the_lists_after_a_reset_are_the_seed_whatever_testing_did_to_them(live,
     live.property(ALLOWED, "yes")
     reset(connect, live.backend, "yes", CONFIRM_TEXT)
     assert {tab: _stamps(live.tabs()[tab]) for tab in LOOKUPS} == seed
+
+
+def test_a_reset_whose_answer_is_lost_is_finished_by_running_the_same_command_again(live, connect, query):
+    """The sheet's server cleared the sheet and switched itself off, and its answer never arrived.
+    PostgreSQL was rolled back, so it still held every row while the sheet held none, and the same
+    command was refused for good (the switch is off). The reset now carries an id the server remembers."""
+    before = _synced(live, connect, query)
+    live.property(ALLOWED, "yes")
+
+    def lost():
+        return FlakyBackend(live.backend(), "reset_data", 1, "after")
+
+    with pytest.raises(BackendError, match="may have been cleared all the same. Run the same command again"):
+        reset(connect, lost, "yes", CONFIRM_TEXT)
+    # The sheet is cleared and the switch is off; PostgreSQL still has everything, and a note of the reset.
+    cleared = live.tabs()
+    assert all(tab not in cleared or cleared[tab] == [] for tab in SHEET_EMPTIED)
+    assert live.property(ALLOWED) is None
+    assert _counts(query) == {**before, "sync_checks": before["sync_checks"] + 1}
+    reset_id = query("SELECT detail FROM sync_checks WHERE check_key = 'reset_pending'")[0][0]
+    assert live.property("LEDGER_LAST_RESET") == reset_id
+
+    # The same command again: the server says that reset is done, and PostgreSQL is cleared to match.
+    removed = reset(connect, live.backend, "yes", CONFIRM_TEXT)
+    assert removed["postgres"] == before
+    assert removed["sheet"] == {}
+    assert _counts(query) == dict.fromkeys(EMPTIED, 0)
+    assert live.tabs() == cleared, "the second run changed nothing in the sheet"
+    # It is over: a third run is a new reset, refused because the switch is off, and leaves no note behind.
+    with pytest.raises(BackendError):
+        reset(connect, live.backend, "yes", CONFIRM_TEXT)
+    assert _counts(query) == dict.fromkeys(EMPTIED, 0)
+    # And the two sides agree again: the first sync copies the lists back and passes.
+    assert _sync(live, connect) == ALL_DONE
+
+
+def test_a_reset_whose_request_never_arrived_is_carried_out_by_the_same_command_run_again(live, connect, query):
+    before = _synced(live, connect, query)
+    sheet = live.tabs()
+    live.property(ALLOWED, "yes")
+
+    def unreachable():
+        return FlakyBackend(live.backend(), "reset_data", 1, "before")
+
+    with pytest.raises(BackendError, match="Run the same command again"):
+        reset(connect, unreachable, "yes", CONFIRM_TEXT)
+    assert live.tabs() == sheet and live.property(ALLOWED) == "yes"
+    reset_id = query("SELECT detail FROM sync_checks WHERE check_key = 'reset_pending'")[0][0]
+
+    removed = reset(connect, live.backend, "yes", CONFIRM_TEXT)
+    assert removed["postgres"] == before
+    assert removed["sheet"]["transactions"] == len(sheet["transactions"])
+    assert _counts(query) == dict.fromkeys(EMPTIED, 0)
+    assert live.property("LEDGER_LAST_RESET") == reset_id
+
+
+def test_a_reset_the_server_refuses_leaves_no_note_so_the_next_one_is_a_new_reset(live, connect, query):
+    before = _synced(live, connect, query)
+    with pytest.raises(BackendError):
+        reset(connect, live.backend, "yes", CONFIRM_TEXT)  # the switch is off
+    assert _counts(query) == before
+    assert query("SELECT count(*) FROM sync_checks WHERE check_key = 'reset_pending'") == [(0,)]

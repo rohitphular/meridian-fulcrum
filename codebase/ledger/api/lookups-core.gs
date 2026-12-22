@@ -137,6 +137,8 @@ function buildOptions_() {
     account_scopes: scopes,
     accounts: accounts,
     add_form: addFormOptions_(categories, scopes, accounts, payees),
+    // The longest each text field may be: the forms' maxlength values.
+    limits: textLimits_(),
     // Active payees by name. The add form's own copy says which lead per subcategory.
     payees: payees.list,
     account_form: accountFormOptions_(bySortOrder_(active(data.account_types)), active(data.currencies), accounts),

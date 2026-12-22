@@ -35,6 +35,8 @@ RateSource = Callable[[date, date, list[str]], dict[date, dict[str, Decimal]]]
 # The longest run of days in a row the markets can be closed for: a weekend with a holiday on each
 # side of it (Good Friday to Easter Monday). A longer run without a set is a gap worth asking for.
 MAX_CLOSED_DAYS = 4
+# The most days sent to the sheet's server in one request.
+WRITE_DAYS = 200
 
 
 def missing_days(first: date | None, today: date, have: set[date]) -> list[date]:
@@ -105,7 +107,13 @@ def backfill_rates(conn: Any, sheet: Any, backend: Any, source: RateSource, toda
         logger.info(f"backfill_rates: spans={len(spans)} asked_days={len(wanted)} fetched_days=0 unread_days={unread}")
         # The days still without a set are ones the source has nothing for: weekends and holidays.
         return "Nothing missing." + warning if warning else "Nothing missing"
-    added = backend.write_rates(sets)
+    # A first sync of a long history can have thousands of days to write: they go a stretch at a time,
+    # oldest first, so that no one request is too large for the sheet's server. A day is written once,
+    # so a run cut short between two stretches is finished by the next one.
+    days = sorted(sets)
+    added: list[date] = []
+    for start in range(0, len(days), WRITE_DAYS):
+        added.extend(backend.write_rates({day: sets[day] for day in days[start : start + WRITE_DAYS]}))
     # PostgreSQL takes the rows the sheet now has, stamped by the sheet.
     pull_table(conn, sheet, RATES)
     logger.info(f"backfill_rates: spans={len(spans)} asked_days={len(wanted)} fetched_days={len(sets)} added_days={len(added)} unread_days={unread}")

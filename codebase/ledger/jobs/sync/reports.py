@@ -16,7 +16,7 @@ from typing import Any
 from py_logging import get_logger
 
 import database.store as store
-from reports.build import PAYLOAD_LIMIT, REPORTS, payload_size
+from reports.build import CARRIED, PAYLOAD_LIMIT, REPORTS, payload_size
 from sync.checkpoint import StepFailure
 from sync.pull import count_text
 from views.figures import DISPLAY_FALLBACK
@@ -32,7 +32,7 @@ def build_reports(conn: Any, today: date) -> list[tuple[str, str, dict[str, Any]
     finally:
         conn.rollback()
     rows = []
-    for key, build in REPORTS.items():
+    for key, build in {**REPORTS, **CARRIED}.items():
         for period, payload in build(conn, today, display):
             if payload_size(payload) > PAYLOAD_LIMIT:
                 logger.error(f"build_reports: passed=false report_key={key} period={period} reason=payload_too_large")

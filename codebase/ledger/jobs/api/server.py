@@ -105,6 +105,15 @@ def make_server(service: SyncService, origins: tuple[str, ...], host: str, port:
         def do_OPTIONS(self) -> None:  # noqa: N802
             self._handle("OPTIONS")
 
+        def _refuse_method(self) -> None:
+            # Any other method is answered in the API's own shape, not with http.server's HTML page.
+            origin = self.headers.get("Origin")
+            known = allowed(origin, self.headers.get("Host"), origins, self.server.server_address[1])
+            logger.warning(f"_refuse_method: refused=method method={self.command}")
+            self._answer(405, fail("method_not_allowed", "The local job answers GET and POST only."), origin if known else None)
+
+        do_PUT = do_DELETE = do_PATCH = do_HEAD = do_TRACE = do_CONNECT = _refuse_method  # noqa: N815
+
         def log_message(self, format: str, *args: Any) -> None:
             # Requests are logged above, without their address line: a session may be in a body, never in a log.
             return

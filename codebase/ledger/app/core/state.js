@@ -2,6 +2,7 @@
 // no totals, rules or lists are worked out in the browser.
 export const state = {
   section:  null,     // key of the section on screen
+  locked:   true,     // the sign-in gate is showing: nothing is drawn (core/paint.js)
   moreOpen: false,    // the phone dock's More sheet
 
   // Settings → Connection. status: idle | loading | ok | failed
@@ -63,10 +64,12 @@ export const state = {
   //   keep: the sub, kind and draft of the new entry the form held before,
   //   who: null or { keys, text } the split it was loaded with,
   //   whoExtra: the people it has who are no longer offered }.
+  // `sent` is null or { id, text }: what the draft held when it was first sent
+  // under its request id (see correctionLost in sections/add.js).
   // `confirming` is null, or the expected item (Recurring → Confirm) this
   // entry will record: { recurring_id, note, back_label,
   //   keep: the sub, kind, draft and touched of the new entry the form held }.
-  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false }, error: '', flash: null, saving: false, requestId: null, editing: null, confirming: null },
+  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false }, error: '', flash: null, saving: false, requestId: null, sent: null, editing: null, confirming: null },
 
   // Recurring for `month` (view_recurring). `open` is the key of the row
   // showing its actions; `allOpen` is the list of everything set up being
@@ -98,5 +101,8 @@ export const state = {
   // its values are saved one by one. `draft` holds that row's values after a
   // refused save, `error` the refusal; `retiring` is the row asking "Retire?".
   // `name` is what is typed in the add field, `addError` its refusal.
+  // Two more are added when they are first needed: `request`, { id, name },
+  // the id sent with the name being added; and `recheck`, a name whose add got
+  // no answer, looked for in the next list.
   beneficiaries: { status: 'idle', data: null, message: '', open: null, draft: null, error: '', retiring: false, name: '', addError: '' },
 };

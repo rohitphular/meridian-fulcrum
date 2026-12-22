@@ -190,7 +190,9 @@ test('one version in index.html names every stylesheet, config.js and every modu
   assert.equal(html.match(/LEDGER_VERSION = '\d/g).length, 1, 'the version is written once');
   // The page asks for itself afresh and loads again when a newer version is out, at most once per version.
   assert.match(html, /fetch\(location\.pathname, \{ cache: 'no-store' \}\)/);
-  assert.match(html, /if \(found === null \|\| found\[1\] === LEDGER_VERSION\) return;\n\s+if \(sessionStorage\.getItem\('lg_page_version'\) === found\[1\]\) return;\n\s+sessionStorage\.setItem\('lg_page_version', found\[1\]\);\n\s+location\.reload\(\);/);
+  assert.match(html, /if \(found === null \|\| found\[1\] === LEDGER_VERSION\) return;\n\s+if \(sessionStorage\.getItem\('lg_page_version'\) === found\[1\]\) return;\n\s+var reload = function \(\) \{\n\s+sessionStorage\.setItem\('lg_page_version', found\[1\]\);\n\s+location\.reload\(\);\n\s+\};/);
+  // By itself only while nobody is signed in and nothing is typed; otherwise the banner's Reload button does it (version 0.23).
+  assert.match(html, /if \(sessionStorage\.getItem\('lg_session'\) === null && !typed\) \{ reload\(\); return; \}\n\s+document\.getElementById\('versionReload'\)\.addEventListener\('click', reload\);\n\s+document\.getElementById\('versionBanner'\)\.classList\.remove\('hidden'\);/);
 
   // Every module file is listed, and nothing else: a new file cannot be forgotten.
   const files = dir => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap(entry => (entry.isDirectory() ? files(dir + '/' + entry.name) : entry.name.endsWith('.js') ? [dir + '/' + entry.name] : []));

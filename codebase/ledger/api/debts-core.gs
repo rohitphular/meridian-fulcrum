@@ -104,7 +104,9 @@ function viewDebts_(params) {
     const paidIn = currencyOf(row.from_account_id);
     schedulesOf[debtId].push({
       amount: amount, currency: paidIn === '' ? currencyOf(debtId) : paidIn, endOn: endOn,
-      monthly: textOf_(row.frequency) === RECURRING_MONTHLY, left: paymentsLeft_(row, today),
+      // One that starts later is not being paid yet: its payments are still
+      // to come, but it is no part of what goes out each month today.
+      monthly: textOf_(row.frequency) === RECURRING_MONTHLY && dayText_(row.start_on) <= today, left: paymentsLeft_(row, today),
     });
   });
   income = roundMoney_(income);
@@ -173,7 +175,8 @@ function viewDebts_(params) {
     const hasEnd = schedules.length > 0 && schedules.every(function(s) { return s.endOn !== ''; });
     let monthly = 0, left = 0, toPay = 0, endOn = '';
     schedules.forEach(function(s) {
-      if (s.monthly) monthly += exchange(s.amount, s.currency, paidIn, today);
+      s.inPaid = s.monthly ? exchange(s.amount, s.currency, paidIn, today) : 0;
+      monthly += s.inPaid;
       if (!hasEnd) return;
       left += s.left;
       toPay += exchange(roundMoney_(s.left * s.amount), s.currency, paidIn, today);
@@ -190,6 +193,23 @@ function viewDebts_(params) {
     totalOwed += owedDisplay;
     totalMonthly += monthlyDisplay;
     if (hasEnd) totalToPay += exchange(toPay, paidIn, display, today);
+
+    // What each end date frees: a debt with two schedules frees each at its
+    // own end, not both at the later one. The last end takes what rounding
+    // left, so the steps add up to the debt's monthly figure exactly.
+    const ends = [];
+    if (hasEnd) {
+      schedules.slice().sort(function(a, b) { return a.endOn < b.endOn ? -1 : a.endOn > b.endOn ? 1 : 0; }).forEach(function(s) {
+        const frees = exchange(s.inPaid, paidIn, display, today);
+        if (ends.length > 0 && ends[ends.length - 1].endOn === s.endOn) ends[ends.length - 1].frees += frees;
+        else ends.push({ endOn: s.endOn, frees: frees });
+      });
+      let before = 0;
+      ends.forEach(function(end, i) {
+        end.frees = i === ends.length - 1 ? roundMoney_(monthlyDisplay - before) : roundMoney_(end.frees);
+        before += end.frees;
+      });
+    }
 
     const flags = [];
     if (share < 100) flags.push({ key: 'joint', label: fieldText_(share) + '% yours', tone: '' });
@@ -237,7 +257,7 @@ function viewDebts_(params) {
         cost > 0 ? 'Interest and fees so far ' + tidy(cost, currency) + costSource : '',
       ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       // Not sent on: what the order and the timeline are worked out from.
-      _rate: rate, _hasEnd: hasEnd, _endOn: endOn, _frees: monthlyDisplay,
+      _rate: rate, _hasEnd: hasEnd, _endOn: endOn, _ends: ends,
     };
   }).sort(function(a, b) {
     if ((a._rate === null) !== (b._rate === null)) return a._rate === null ? 1 : -1;
@@ -247,7 +267,11 @@ function viewDebts_(params) {
 
   // The timeline: soonest end first, the monthly total stepping down as each ends.
   const horizon = (Number(today.slice(0, 4)) + DEBT_TIMELINE_YEARS) + today.slice(4);
-  const ending = debts.filter(function(debt) { return debt._hasEnd; }).sort(function(a, b) {
+  const ending = [];
+  debts.filter(function(debt) { return debt._hasEnd; }).forEach(function(debt) {
+    debt._ends.forEach(function(end) { ending.push({ id: debt.id, name: debt.name, _endOn: end.endOn, _frees: end.frees }); });
+  });
+  ending.sort(function(a, b) {
     return a._endOn < b._endOn ? -1 : a._endOn > b._endOn ? 1 : a.name.toLowerCase().localeCompare(b.name.toLowerCase());
   });
   let edge = '';

@@ -25,6 +25,7 @@ import database.store as store
 from views.figures import BORROWING, DEBT_REPAYMENT, INCOME, INVESTMENT_TYPE, SELF_RELATIONSHIP, SPENDING, Book, NoRate, amount_text, js_round, load, month_figures, number, round_money, text_of
 
 MONTHLY, NET_WORTH, PAYEES, BENEFICIARIES, DEBTS, RECURRING = "monthly-summary", "net-worth", "payee-totals", "beneficiary-totals", "debt-cost", "recurring-use"
+VALUATION_CARRY = "valuation-carry"
 PERIOD_ALL = "all"
 LIABILITY_TYPE = "liability"
 DEBT_COST_CATEGORY = "cost-of-debt"
@@ -154,7 +155,8 @@ def net_worth(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]
 
     An account counts from its tracking day until it is closed. Its value on the day is its balance
     then (opening balance + received − sent up to and including the day), or for an investment the
-    latest valuation on or before the day; your share of it is converted at that day's rate.
+    latest valuation on or before the day plus what moved on the days after that valuation; your share
+    of it is converted at that day's rate.
     """
     book = _book(conn, today, display)
     moves = sorted((row for row in book.transactions if row["occurred_at"] is not None), key=lambda row: row["occurred_at"])
@@ -184,13 +186,13 @@ def net_worth(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]
                 continue
             value = float(balances[account["id"]])
             if type_key == INVESTMENT_TYPE:
-                for valued_on, valued in reversed(book.valuations.get(account["id"], [])):
-                    if valued_on <= as_of:
-                        value = valued
-                        break
+                valued = book.valued(account["id"], as_of)
+                value = value if valued is None else valued
             share = _in(book, value * number(account["ownership_percent"]) / 100, account["id"], display, as_of, missing)
             if share is None:
                 continue
+            # To the penny before it is added, as the sheet's server adds it (netWorthContribution_).
+            share = round_money(share)
             if type_key == LIABILITY_TYPE:
                 owed -= share
             else:
@@ -207,7 +209,7 @@ def net_worth(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]
                     "as_of": as_of.isoformat(),
                     "owned": amount_text(owned),
                     "owed": amount_text(owed),
-                    "net_worth": amount_text(owned - owed),
+                    "net_worth": amount_text(round_money(owned - owed)),
                     "missing_rates": sorted(missing),
                 },
             )
@@ -305,11 +307,19 @@ def payee_totals(conn: Any, today: date, display: str) -> list[tuple[str, Payloa
 def beneficiary_parts(amount: float, split: list[dict[str, Any]]) -> list[int]:
     """Each beneficiary's part of an amount in pence, in the split's order: the parts add up to the
     amount exactly, and a penny lost or gained in rounding goes to the first (beneficiaryAmounts_ in
-    api/beneficiaries-core.gs). £10.00 at 34, 33, 33 is 340, 330, 330."""
+    api/beneficiaries-core.gs). £10.00 at 34, 33, 33 is 340, 330, 330. No part is less than nothing:
+    when rounding gave out more pennies than the first has, the rest come off the next in turn."""
     whole = js_round(round_money(amount) * 100)
     parts = [js_round(whole * part["share_percent"] / 100) for part in split]
-    if parts:
-        parts[0] += whole - sum(parts)
+    over = sum(parts) - whole
+    if parts and over < 0:
+        parts[0] -= over
+    for index in range(len(parts)):
+        if over <= 0:
+            break
+        taken = min(over, max(parts[index], 0))
+        parts[index] -= taken
+        over -= taken
     return parts
 
 
@@ -413,4 +423,32 @@ def recurring_use(conn: Any, today: date, display: str) -> list[tuple[str, Paylo
 
 
 # report_key → its function. Reports are made in this order.
+def valuation_carry(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]:
+    """For each valued account, what moved between its latest valuation before the cut-off and the
+    cut-off. The sheet no longer holds those transactions, and an account's value is its valuation plus
+    what moved after it (valuedAt_ in api/accounts-core.gs), so the sheet reads this figure.
+
+    One row, `all`; no row while nothing has left the sheet or no account has such a valuation.
+    """
+    cutoff = _cutoff(conn)
+    if cutoff is None:
+        return []
+    book = _book(conn, today, display)
+    accounts: dict[str, dict[str, str]] = {}
+    for account in book.accounts:
+        if book.subtype_types.get(text_of(account["subtype_key"]), "") != INVESTMENT_TYPE:
+            continue
+        before = [valued_on for valued_on, _ in book.valuations.get(account["id"], []) if valued_on < cutoff]
+        if not before:
+            continue
+        valued_on = before[-1]
+        accounts[account["id"]] = {"valued_on": valued_on.isoformat(), "moved": amount_text(book.moved(account["id"], valued_on, cutoff - timedelta(days=1)))}
+    if not accounts:
+        return []
+    return [(PERIOD_ALL, {"display_currency": display, "cutoff": cutoff.isoformat(), "accounts": accounts})]
+
+
 REPORTS: dict[str, Report] = {MONTHLY: monthly_summary, NET_WORTH: net_worth, PAYEES: payee_totals, BENEFICIARIES: beneficiary_totals, DEBTS: debt_cost, RECURRING: recurring_use}
+# Figures the sheet's server needs from the full history and no screen shows as a report. They travel
+# with the reports, in the same tab, and are replaced with them.
+CARRIED: dict[str, Report] = {VALUATION_CARRY: valuation_carry}

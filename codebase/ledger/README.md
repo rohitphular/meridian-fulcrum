@@ -85,7 +85,7 @@ written in this repository; these are the names.
 | `LEDGER_JOB_SECRET` | Proves a request comes from the local job; the same text as in the environment file |
 | `LEDGER_RESET_ALLOWED` | Set to `yes` only to arm one reset (see *Going live*); the reset removes it |
 | `LEDGER_RESTORE_ALLOWED` | Set to `yes` only to arm one restore of the sheet from Postgres (see *Recovery*); the restore removes it |
-| `DATA_VERSION`, `RATES_TRIGGER_INSTALLED` | Written by the backend itself. Do not set them by hand |
+| `DATA_VERSION`, `RATES_TRIGGER_INSTALLED`, `LEDGER_LAST_RESET` | Written by the backend itself. Do not set them by hand |
 
 **Environment variables** of the job (`infrastructure/.env.prod`, read by `jobs/cicd/start-up.sh`):
 
@@ -111,7 +111,9 @@ Categories shows **Set up the lists** when they are missing.
 ### A sync failed halfway
 
 Read the step the Sync card stopped at, fix what it names, and press **Sync now**
-again. Every step can be run again safely.
+again. Every step can be run again safely. Until a run completes, the card keeps
+**Last synced** at the last run that passed every step and shows a red
+**Last attempt** row with the step the newer run stopped at.
 
 - Pull, Verify, Rates and Reports change nothing that a second run does not put right.
 - Checkpoint replaces every checkpoint row in one write, then reads them back.
@@ -198,9 +200,12 @@ If it goes wrong:
   `make ledger-sync` to see which account, and compare that account's rows.
 - You gave up before a run succeeded: delete `LEDGER_RESTORE_ALLOWED` yourself.
 
-Two things are not the same as before, and neither matters to the app or to a sync:
-rows that were written in the same instant (a seeded list, one day's rates) may sit in
-a different order within their tab, and the rows of `reports` get new ids.
+Every tab's rows come back in the order they had at the last sync (the job keeps each
+row's position, table `sheet_positions`). One thing is not the same as before, and it
+matters neither to the app nor to a sync: the rows of `reports` get new ids. A database
+last synced before version 0.23 has no positions yet: sync once before relying on the
+order, or rows written in the same instant (a seeded list, one day's rates) may sit in
+a different order within their tab.
 
 The command is covered by the automated tests (a sync, a prune, the sheet emptied,
 the restore, then a sync that finds nothing to copy) on a stand-in sheet and a
@@ -224,7 +229,8 @@ and every screen then ignores it. There is no button to bring one back.
 1. Open the sheet and find the row in its tab (`transactions`, `accounts`, `payees`,
    `recurring_transactions`, `budgets`, …).
 2. Clear its `deleted_at` cell.
-3. Set its `updated_at` to the time now, in the form the other rows have
+3. Set its `updated_at` to the time now in UTC (London time in winter, one hour
+   behind it in summer), in exactly the form the other rows have
    (`2026-12-22T09:30:00.000Z`). Without this the next sync does not copy the change
    to Postgres.
 4. A transaction's rows in `transaction_beneficiaries` need nothing: deleting a
@@ -285,11 +291,17 @@ For the owner, in this order. Until step 6 the sheet holds only test data.
    `recurring_transactions`, `budgets`, `account_checkpoints` and `reports` (header
    rows stay), puts the five lookup tabs back to the seed, and keeps
    `exchange_rates`, `settings` and `audit_access`. In Postgres it empties every
-   Ledger table, `sync_state`, `sync_checks` and `reports` in one transaction (the
+   Ledger table, `sync_state`, `sync_checks`, `reports` and `sheet_positions` in one transaction (the
    schema and the migration history stay), and only if the sheet side succeeded;
    the next sync copies the lists, rates and settings back. On success the backend
    removes `LEDGER_RESET_ALLOWED` itself, so a second run is refused. There is no
    button for this in the app.
+
+   If the command ends with *could not be reached* the sheet may have been cleared
+   although no answer came back. Run the same command again, without arming anything
+   again: the backend recognises the reset it already carried out and says so, and
+   Postgres is cleared then. If the sheet had not been cleared, the second run clears
+   both.
    4. Check: every data tab has only its header row; Categories lists the categories
       (if it shows **Set up the lists**, tap it); Settings shows today's rates; the
       Triggers page still shows one daily trigger. Then **Sync now** once more: every

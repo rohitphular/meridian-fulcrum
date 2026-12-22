@@ -20,6 +20,28 @@ function payeeNames_() {
   return names;
 }
 
+// The payee in use that a merged-away payee of this name ended up as, or
+// undefined. `key` is normalise_ of the name typed; `payees` are the rows in
+// use. A merged payee is a deleted row with `merged_into_id`; a chain of
+// merges is followed to its end, and the most recent merge wins when two
+// merged payees had the same name.
+function mergedPayeeFor_(key, payees) {
+  const every = sheetToObjects(payeesSheet_());
+  const mergedInto = {};
+  every.forEach(function(row) { if (textOf_(row.merged_into_id) !== '') mergedInto[String(row.id)] = textOf_(row.merged_into_id); });
+  let found = undefined, foundAt = '';
+  every.forEach(function(row) {
+    if (textOf_(row.merged_into_id) === '' || isoText_(row.deleted_at) === '' || normalise_(row.name) !== key) return;
+    const seen = {};
+    let current = String(row.id);
+    while (Object.prototype.hasOwnProperty.call(mergedInto, current) && seen[current] !== true) { seen[current] = true; current = mergedInto[current]; }
+    const kept = payees.find(function(payee) { return String(payee.id) === current; });
+    const at = isoText_(row.deleted_at);
+    if (kept !== undefined && (found === undefined || at > foundAt)) { found = kept; foundAt = at; }
+  });
+  return found;
+}
+
 function labelOf_(list, value) {
   const entry = list.find(function(item) { return item.value === value; });
   return entry === undefined ? value : entry.label;
@@ -101,13 +123,16 @@ function matchPayee_(params) {
     return { ok: true, data: { name: name, match: match, is_new: isNew, last: last, hint: hint } };
   };
   if (key === '') return answer(null, false, null, PAYEE_HINT);
-  const row = readPayees_().find(function(payee) { return normalise_(payee.name) === key; });
+  const payees = readPayees_();
+  const live = payees.find(function(payee) { return normalise_(payee.name) === key; });
+  // A name that was merged away is the payee it was merged into.
+  const row = live !== undefined ? live : mergedPayeeFor_(key, payees);
   if (row === undefined) return answer(null, true, null, 'New payee. Saving will add \u201c' + name + '\u201d.');
 
   const active = isActive_(row);
   const usage = payeeUsage_()[String(row.id)];
   let last = null;
-  let hint = 'Existing payee: ' + textOf_(row.name);
+  let hint = 'Existing payee: ' + textOf_(row.name) + (live !== undefined ? '' : ' (that name was merged into it)');
   if (usage !== undefined) {
     const used = usage.last;
     const categories = categoryIndex_();
@@ -602,6 +627,7 @@ function viewPayees_(params) {
       filtered:     filtered,
       filter:       { q: search, unset_only: unsetOnly },
       search_label: 'Search payees',
+      limits:       textLimits_(),
       unset:        { label: 'No type set (' + unsetCount + ')', count: unsetCount },
       empty_text:   filtered ? 'No payee matches.' : 'No payees yet. Type a name in the Payee field when you add a transaction.',
       // The edit form's lists, each starting with "Not set".

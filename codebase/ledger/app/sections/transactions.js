@@ -1,5 +1,6 @@
 import { state } from '../core/state.js';
-import { LedgerAPI } from '../core/api.js';
+import { draw } from '../core/paint.js';
+import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
@@ -44,7 +45,8 @@ function _page() {
 }
 
 // Draws everything under the controls, leaving the search box alone so typing
-// is never interrupted.
+// is never interrupted. (A list that cannot be drawn throws; main.js turns
+// that into the failed screen.)
 function _paint() {
   const d = state.transactions.data;
   const held = heldText(d);
@@ -88,6 +90,9 @@ function _actions(row) {
   // Frozen history: the whole line can be read, and nothing can be changed.
   const held = heldText(state.transactions.data);
   if (held !== '') return `<span class="tx-ask">${esc(held)}</span>`;
+  // A row the server will not change (one of its accounts is closed) says why
+  // in the server's words, in place of Edit and Delete.
+  if (typeof row.locked_text === 'string' && row.locked_text !== '') return `<span class="tx-ask">${esc(row.locked_text)}</span>`;
   const data = { id: row.id };
   if (state.transactions.deleting === row.id) {
     return '<span class="tx-ask">Delete this transaction?</span>'
@@ -137,8 +142,9 @@ async function _delete(id) {
     return;
   }
   showMsg(response.message, 'warn');
-  // Changed or deleted somewhere else: show what is there now.
-  if (GONE.includes(response.error)) document.dispatchEvent(new CustomEvent('lg:reload'));
+  // Changed or deleted somewhere else, or the answer was lost and nobody
+  // knows whether it went: show what is there now.
+  if (GONE.includes(response.error) || LOST_ANSWERS.includes(response.error)) document.dispatchEvent(new CustomEvent('lg:reload'));
 }
 
 function _attachEvents() {
@@ -181,18 +187,18 @@ function _attachEvents() {
 
 function _readable(data) {
   return data !== null && typeof data === 'object' && Array.isArray(data.days) && typeof data.count === 'number'
-    && typeof data.summary === 'string' && data.days.every(day => Array.isArray(day.rows))
+    && typeof data.summary === 'string' && data.days.every(day => day !== null && typeof day === 'object' && Array.isArray(day.rows))
     && Array.isArray(data.kinds) && data.filter !== null && typeof data.filter === 'object';
 }
 
 // Asks the server for the month with the filter as it stands. Returns false
 // when a newer request has taken over.
-async function _ask() {
+async function _ask(quiet = false) {
   const ticket = ++_ticket;
   clearTimeout(_typing);
   const t = state.transactions;
   // A month the sheet no longer holds is read from Postgres by the local job.
-  const response = isOlder() ? await LedgerAPI.localTransactions(state.month, listFilter(t)) : await LedgerAPI.viewTransactions(state.month ?? '', listFilter(t));
+  const response = isOlder() ? await LedgerAPI.localTransactions(state.month, listFilter(t)) : await LedgerAPI.viewTransactions(state.month ?? '', listFilter(t), quiet);
   // The month or the filter was changed while this was on its way: the newer request draws the screen.
   if (ticket !== _ticket) return false;
   const data = response.ok === true ? response.data : null;
@@ -210,15 +216,16 @@ async function _load() {
 }
 
 // The filter changed: the list is asked for again while the controls stay as
-// they are, so the search box keeps the keyboard.
+// they are, so the search box keeps the keyboard. Asked quietly: nothing
+// covers the field that is being typed in.
 async function _refresh() {
-  if (!await _ask()) return;
+  if (!await _ask(true)) return;
   if (state.section !== 'transactions' || _mount === null) return;
   if (state.transactions.status === 'ok' && el('txList') !== null) _paint();
-  else renderTransactions(_mount);
+  else _repaint();
 }
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
-  if (state.section === 'transactions' && _mount !== null) renderTransactions(_mount);
+  if (state.section === 'transactions' && _mount !== null) draw('transactions', renderTransactions, _mount);
 }

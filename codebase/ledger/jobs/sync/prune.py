@@ -21,7 +21,7 @@ from typing import Any
 from py_logging import get_logger
 
 import database.store as store
-from core.window import day_text
+from core.window import day_text, rate_keep_from
 from database.tables import PRUNED, RATES, SPLITS, TABLES, TRANSACTIONS
 from sheets.rows import Row, live, parse_tab
 from sync.checkpoint import StepFailure
@@ -65,18 +65,16 @@ def proof_values(table: str, row: Row) -> dict[str, str]:
 def candidates(tables: dict[str, list[Row]], cutoff: date) -> dict[str, list[Row]]:
     """The rows a prune to `cutoff` removes, deleted ones included: the same rule as pruneCandidates_ on
     the server. A beneficiary row whose transaction is not in the sheet at all goes too: an earlier
-    prune removed the transaction and stopped before it. For each currency the latest rate on or before
-    the cut-off stays, so the first days of the window still find a rate."""
+    prune removed the transaction and stopped before it. Each currency keeps its rates from the day
+    rate_keep_from gives, so every conversion dated in the window finds the rates it found before."""
     old = [row for row in tables[TRANSACTIONS] if row["occurred_at"] is not None and row["occurred_at"].date() < cutoff]
     gone = {row["id"] for row in old}
     present = {row["id"] for row in tables[TRANSACTIONS]}
-    keep_from: dict[str, date] = {}
+    days: dict[str, set[date]] = {}
     for row in live(tables[RATES]):
-        day, code = row["rate_on"], (row["currency_code"] or "").strip()
-        if day is None or day > cutoff or row["rate"] is None or row["rate"] <= 0:
-            continue
-        if code not in keep_from or day > keep_from[code]:
-            keep_from[code] = day
+        if row["rate_on"] is not None and row["rate"] is not None and row["rate"] > 0:
+            days.setdefault((row["currency_code"] or "").strip(), set()).add(row["rate_on"])
+    keep_from = rate_keep_from(days, cutoff)
     rates = [row for row in tables[RATES] if row["rate_on"] is not None and (row["currency_code"] or "").strip() in keep_from and row["rate_on"] < keep_from[(row["currency_code"] or "").strip()]]
     return {TRANSACTIONS: old, SPLITS: [row for row in tables[SPLITS] if row["transaction_id"] in gone or row["transaction_id"] not in present], RATES: rates}
 

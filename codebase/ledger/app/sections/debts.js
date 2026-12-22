@@ -1,4 +1,5 @@
 import { state } from '../core/state.js';
+import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { pageHead, card, chip, message, emptyState, button } from '../core/ui.js';
@@ -101,5 +102,5 @@ async function _load() {
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
-  if (state.section === 'debts' && _mount !== null) renderDebts(_mount);
+  if (state.section === 'debts' && _mount !== null) draw('debts', renderDebts, _mount);
 }

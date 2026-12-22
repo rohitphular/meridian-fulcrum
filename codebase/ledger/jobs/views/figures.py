@@ -119,10 +119,58 @@ class Book:
                 return rate
         raise NoRate(currency)
 
+    def rate_pair(self, source: str, target: str, day: date) -> tuple[float, float]:
+        """The two rates an amount is converted with, both from the same day: the latest day on or before
+        `day` on which both currencies have a rate (ratePair_ in api/rates-utils.gs). Gold is always 1."""
+        if source == GOLD_CODE:
+            return 1.0, self.rate_on(target, day)
+        if target == GOLD_CODE:
+            return self.rate_on(source, day), 1.0
+        a, b = self.rates.get(source, []), self.rates.get(target, [])
+        i, j = len(a) - 1, len(b) - 1
+        while i >= 0 and a[i][0] > day:
+            i -= 1
+        while j >= 0 and b[j][0] > day:
+            j -= 1
+        while i >= 0 and j >= 0:
+            if a[i][0] == b[j][0]:
+                return a[i][1], b[j][1]
+            if a[i][0] > b[j][0]:
+                i -= 1
+            else:
+                j -= 1
+        raise NoRate(source if i < 0 else target)
+
     def convert(self, amount: float, source: str, target: str, day: date) -> float:
         if source == target:
             return amount
-        return amount * self.rate_on(target, day) / self.rate_on(source, day)
+        rate_from, rate_to = self.rate_pair(source, target, day)
+        return amount * rate_to / rate_from
+
+    def moved(self, account_id: str, after: date, upto: date | None = None) -> float:
+        """What was paid into an account less what was taken out, on the days after `after` (and up to
+        and including `upto` when given)."""
+        total = 0.0
+        for row in self.transactions:
+            if row["occurred_at"] is None:
+                continue
+            day = row["occurred_at"].date()
+            if day <= after or (upto is not None and day > upto):
+                continue
+            if row["to_account_id"] == account_id:
+                total += number(row["to_amount"])
+            if row["from_account_id"] == account_id:
+                total -= number(row["from_amount"])
+        return total
+
+    def valued(self, account_id: str, as_of: date) -> float | None:
+        """What a valued account is worth on a day: its latest valuation on or before the day plus what
+        moved on the days after the valuation (valuedAt_ in api/accounts-core.gs). None when it has no
+        valuation by then."""
+        for valued_on, value in reversed(self.valuations.get(account_id, [])):
+            if valued_on <= as_of:
+                return round_money(value + self.moved(account_id, valued_on, None if as_of == self.today else as_of))
+        return None
 
     def net_worth(self, missing: dict[str, bool]) -> float:
         """Your share of every active account's value today, in the display currency."""
@@ -133,12 +181,11 @@ class Book:
                 continue
             value = self.balances.get(account["id"], 0.0)
             if type_key == INVESTMENT_TYPE:
-                for valued_on, valued in reversed(self.valuations.get(account["id"], [])):
-                    if valued_on <= self.today:
-                        value = valued
-                        break
+                valued = self.valued(account["id"], self.today)
+                value = value if valued is None else valued
             try:
-                total += self.convert(value * number(account["ownership_percent"]) / 100, text_of(account["currency_code"]), self.display, self.today)
+                # Each account's share to the penny before it is added (netWorthContribution_ in api/accounts-core.gs).
+                total += round_money(self.convert(value * number(account["ownership_percent"]) / 100, text_of(account["currency_code"]), self.display, self.today))
             except NoRate:
                 missing[text_of(account["currency_code"])] = True
         return round_money(total)
@@ -171,7 +218,7 @@ def load(cursor: Any, today: date, display: str | None = None) -> Book:
     book.balances = {account: float(balance) for account, balance in store.balances(cursor).items()}
     for row in _rows(cursor, "account_valuations", ["account_id", "valued_on", "value"], "deleted_at IS NULL AND valued_on IS NOT NULL AND value IS NOT NULL", "valued_on, created_at, id"):
         book.valuations.setdefault(str(row["account_id"]), []).append((row["valued_on"], float(row["value"])))
-    for row in _rows(cursor, "exchange_rates", ["currency_code", "rate_on", "rate"], "deleted_at IS NULL AND rate_on IS NOT NULL AND rate > 0", "rate_on, created_at, id"):
+    for row in _rows(cursor, "exchange_rates", ["currency_code", "rate_on", "rate"], "deleted_at IS NULL AND rate_on IS NOT NULL AND rate > 0", "rate_on, created_at NULLS FIRST, id"):
         book.rates.setdefault(text_of(row["currency_code"]), []).append((row["rate_on"], float(row["rate"])))
     # A payee that was merged away shows as the payee it was merged into: a pruned transaction still
     # carries the old id, because the sheet could no longer re-point it.

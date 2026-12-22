@@ -9,6 +9,7 @@ export const { start: startAuth, readSession, lock, lockNow } = createAuthModule
   metaFn:      () => LedgerAPI.clientMeta(),
   onSession:   session => LedgerAPI.setSession(session),
   reloadEvent: 'lg:reload',
+  lockEvent:   'lg:lock',
 });
 
 // Any call answered `auth` or `locked` brings the gate back with the reason.

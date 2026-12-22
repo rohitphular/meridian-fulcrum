@@ -3,20 +3,34 @@ import { el, esc, store, dockLayout } from './utils.js';
 import { icon, pageHead, card, button } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
 import { showMonth, isOlder, chooseCurrent } from './months.js';
+import { draw, onDraw, keepFocus, viewMount, failSection } from './paint.js';
 
 const _byKey = key => SECTIONS.find(s => s.key === key);
 
-export function showSection(key) {
+// The one mount every section draws on (see paint.js), made on first use.
+let _view = null;
+const _mount = () => { if (_view === null) _view = viewMount(el('view')); return _view; };
+
+// `push` is false when the browser's own Back or Forward brought the section:
+// the history already has its entry.
+export function showSection(key, { push = true } = {}) {
   const section = _byKey(key) ?? SECTIONS[0];
+  const changed = state.section !== section.key;
   // A section that is being left may have something to put away.
   if (state.section !== null && state.section !== section.key) document.dispatchEvent(new CustomEvent('lg:leave', { detail: { section: state.section } }));
+  const first = state.section === null;
   state.section = section.key;
-  state.moreOpen = false;
+  _setMore(false);
   store.set('section', section.key);
+  // The entry of something that was open (the More sheet a section was chosen
+  // from) becomes this section's entry; otherwise a new section is a new entry.
+  const reuse = _layerEntry && push && changed;
+  if (reuse) _layerEntry = false;
+  _remember(section.key, first || reuse ? 'replace' : changed && push ? 'push' : 'none');
   drawNav();
   showMonth(section.month === true);
-  if (section.sheetOnly === true && isOlder() && heldReadable(state.settings.data)) { _renderHeld(section, el('view')); return; }
-  section.render(el('view'));
+  if (section.sheetOnly === true && isOlder() && heldReadable(state.settings.data)) { draw(section.key, mount => _renderHeld(section, mount), _mount()); return; }
+  draw(section.key, section.render, _mount());
 }
 
 export function heldReadable(settings) {
@@ -30,10 +44,37 @@ export function heldCard(section, month, words) {
   return pageHead(section.label, month) + card('', `<p class="held-text">${esc(words.held_text)}</p><p class="mut held-hint">${esc(words.held_hint)}</p><div class="ctl">${button(words.back_label, { id: 'heldBack', iconName: 'left', variant: 'primary' })}</div>`);
 }
 
+// The month's name as the list gives it. While the list is being asked for
+// again (after a reload) the month itself stands in for its name.
+export function heldLabel(months, month) {
+  const list = months.status === 'ok' && Array.isArray(months.data?.months) ? months.data.months : [];
+  const option = list.find(entry => entry !== null && typeof entry === 'object' && entry.month === month);
+  return option !== undefined && typeof option.label === 'string' ? option.label : String(month ?? '');
+}
+
 function _renderHeld(section, mount) {
-  const option = state.months.data.months.find(entry => entry.month === state.month);
-  mount.innerHTML = `<div id="heldRoot" class="narrow">${heldCard(section, option.label, state.settings.data.sync.window.older)}</div>`;
+  mount.innerHTML = `<div id="heldRoot" class="narrow">${heldCard(section, heldLabel(state.months, state.month), state.settings.data.sync.window.older)}</div>`;
   el('heldBack').addEventListener('click', chooseCurrent);
+}
+
+// ── The More sheet ────────────────────────────────────────────────────────────
+
+// While it is open it is the only thing the keyboard and a screen reader can
+// reach: the page behind it is inert.
+function _setMore(open) {
+  const was = state.moreOpen;
+  state.moreOpen = open;
+  if (was === open) return;
+  for (const node of document.querySelectorAll('#appShell > .side, #appShell > .main')) node.inert = open;
+}
+
+function _toggleMore(open) {
+  _setMore(open);
+  drawNav();
+  _syncLayer();
+  // Into the sheet when it opens; back to the button that opened it when it closes.
+  const target = open ? el('moreGrid').querySelector('button') : el('moreToggle');
+  if (target !== null) target.focus({ preventScroll: true });
 }
 
 // Sidebar / rail, phone dock and the More sheet are all drawn from SECTIONS.
@@ -45,22 +86,154 @@ export function drawNav() {
     const label = dock && section.dockLabel ? section.dockLabel : section.label;
     return `<button type="button" data-section="${esc(section.key)}" aria-current="${current(section.key)}" title="${esc(section.label)}"${fab ? ' class="fab"' : ''}>${fab ? `<i>${icon('plus')}</i>` : icon(section.icon)}<span>${esc(label)}</span></button>`;
   };
-  el('tabNav').innerHTML = SECTIONS.map(s => button(s, false)).join('');
-  el('dock').innerHTML = main.map(key => button(_byKey(key), true)).join('')
-    + (rest.length > 0 ? `<button type="button" id="moreToggle" aria-expanded="${state.moreOpen}" aria-current="${rest.includes(state.section) ? 'page' : 'false'}">${icon('more')}<span>More</span></button>` : '');
-  el('moreGrid').innerHTML = rest.map(key => button(_byKey(key), false)).join('');
-  el('moreSheet').hidden = !state.moreOpen;
+  // The buttons are made again; the one that was pressed keeps the focus.
+  keepFocus(el('appShell'), () => {
+    el('tabNav').innerHTML = SECTIONS.map(s => button(s, false)).join('');
+    el('dock').innerHTML = main.map(key => button(_byKey(key), true)).join('')
+      + (rest.length > 0 ? `<button type="button" id="moreToggle" aria-haspopup="dialog" aria-expanded="${state.moreOpen}" aria-current="${rest.includes(state.section) ? 'page' : 'false'}">${icon('more')}<span>More</span></button>` : '');
+    el('moreGrid').innerHTML = rest.map(key => button(_byKey(key), false)).join('');
+    el('moreSheet').hidden = !state.moreOpen;
+  });
+}
+
+// ── What Escape and the Back button close first ───────────────────────────────
+
+// Each entry answers true when it had something open and has put it away.
+// A question ("Delete?", "Stop?", "Close this account?") goes before the form
+// it was asked in.
+const _LAYERS = {
+  transactions: s => (s.transactions.deleting !== null ? (s.transactions.deleting = null, true) : false),
+  accounts: s => {
+    const a = s.accounts;
+    if (a.valuing !== null) { a.valuing = null; return true; }
+    if (a.form !== null && a.form.closing === true) { a.form.closing = false; return true; }
+    if (a.form !== null) { a.form = null; return true; }
+    return false;
+  },
+  recurring: s => {
+    const r = s.recurring;
+    if (r.form !== null && r.form.stopping === true) { r.form.stopping = false; return true; }
+    if (r.form !== null) { r.form = null; return true; }
+    return false;
+  },
+  payees: s => (s.payees.mode !== null ? (s.payees.mode = null, s.payees.draft = null, s.payees.error = '', true) : false),
+  settings: s => {
+    if (s.settings.editing !== null) { s.settings.editing = null; return true; }
+    if (s.beneficiaries.retiring === true) { s.beneficiaries.retiring = false; return true; }
+    return false;
+  },
+  add: s => (s.add.pick === true ? (s.add.pick = false, s.add.q = '', true) : false),
+};
+
+// Pure: closes the topmost thing that is open in `s`, and says what it was:
+// 'more', 'section' (something in the section on screen) or null.
+export function closeLayer(s) {
+  if (s.moreOpen === true) { s.moreOpen = false; return 'more'; }
+  const close = _LAYERS[s.section];
+  return close !== undefined && close(s) === true ? 'section' : null;
+}
+
+// Pure: true while a form or the More sheet is open, the things that get a
+// history entry of their own. (A question inside a list row does not: Back
+// still closes it, see _onPop.)
+export function layerOpen(s) {
+  if (s.moreOpen === true) return true;
+  if (s.section === 'accounts') return s.accounts.form !== null || s.accounts.valuing !== null;
+  if (s.section === 'recurring') return s.recurring.form !== null;
+  if (s.section === 'payees') return s.payees.mode !== null;
+  if (s.section === 'settings') return s.settings.editing !== null;
+  return false;
+}
+
+function _closeTop() {
+  if (state.locked === true) return false;
+  const wasMore = state.moreOpen;
+  const closed = closeLayer(state);
+  if (closed === 'more') { state.moreOpen = wasMore; _toggleMore(false); return true; }
+  if (closed === 'section') { const section = _byKey(state.section); draw(section.key, section.render, _mount()); return true; }
+  return false;
+}
+
+// ── The browser's history ─────────────────────────────────────────────────────
+
+// One entry per section, so Back goes to the screen before this one instead
+// of out of the app. The address never changes: only the entry's state does.
+function _remember(key, how, layer = false) {
+  const history = globalThis.history;
+  if (how === 'none' || typeof history?.pushState !== 'function') return;
+  const entry = layer ? { lg: key, layer: true } : { lg: key };
+  try {
+    if (how === 'replace') history.replaceState(entry, '');
+    else history.pushState(entry, '');
+  } catch (_) { /* a page that may not touch its history still works */ }
+}
+
+// True while the newest history entry stands for something open, not a section.
+let _layerEntry = false;
+// How many popstate events are our own doing (see _syncLayer) and mean nothing.
+let _ownPops = 0;
+
+// Called after every draw: a form or the More sheet that has just opened gets
+// a history entry, so Back closes it; one that was closed on screen takes its
+// entry away again.
+function _syncLayer() {
+  const history = globalThis.history;
+  if (state.locked === true || state.section === null || typeof history?.pushState !== 'function') return;
+  const open = layerOpen(state);
+  if (open && !_layerEntry) { _layerEntry = true; _remember(state.section, 'push', true); return; }
+  if (!open && _layerEntry) {
+    _layerEntry = false;
+    _ownPops++;
+    setTimeout(() => { _ownPops = 0; }, 1000);
+    try { history.back(); } catch (_) { _ownPops = 0; }
+  }
+}
+
+function _onPop(e) {
+  if (_ownPops > 0) { _ownPops--; return; }
+  if (state.locked === true || state.section === null) return;
+  // Back was pressed with a form or the More sheet open: its entry has gone,
+  // and so does everything that was open.
+  if (_layerEntry) {
+    _layerEntry = false;
+    const wasMore = state.moreOpen;
+    let closed = false;
+    while (closeLayer(state) !== null) closed = true;
+    if (wasMore) { state.moreOpen = true; _setMore(false); }
+    if (closed) { const section = _byKey(state.section); drawNav(); draw(section.key, section.render, _mount()); }
+    if (wasMore && el('moreToggle') !== null) el('moreToggle').focus({ preventScroll: true });
+    return;
+  }
+  // A question in a row is open (it has no entry of its own): Back closes it
+  // and the screen stays. The entry Back just left is put back.
+  if (_closeTop()) { _remember(state.section, 'push'); return; }
+  const key = e.state !== null && typeof e.state === 'object' && typeof e.state.lg === 'string' ? e.state.lg : null;
+  if (key === null || _byKey(key) === undefined) return;
+  showSection(key, { push: false });
+  globalThis.scrollTo?.(0, 0);
+}
+
+// Puts the failed screen in place of the section on screen (main.js, for a
+// throw that no draw caught).
+export function failCurrent() {
+  if (state.locked === true || state.section === null) return;
+  failSection(state.section, _mount());
 }
 
 export function initNav() {
   // One listener for sidebar, dock and More sheet: they are redrawn on every change.
   el('appShell').addEventListener('click', e => {
     const button = e.target.closest('button');
-    if (button !== null && button.id === 'moreToggle') { state.moreOpen = !state.moreOpen; drawNav(); return; }
+    if (button !== null && button.id === 'moreToggle') { _toggleMore(!state.moreOpen); return; }
     if (button !== null && button.dataset.section !== undefined) { showSection(button.dataset.section); window.scrollTo(0, 0); return; }
-    if (state.moreOpen) { state.moreOpen = false; drawNav(); }
+    if (state.moreOpen) _toggleMore(false);
   });
+  // Escape closes what is open, one thing at a time. A section that has
+  // already dealt with the key (its own picker) has said so.
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && state.moreOpen) { state.moreOpen = false; drawNav(); }
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (_closeTop()) e.preventDefault();
   });
+  globalThis.addEventListener?.('popstate', _onPop);
+  onDraw(_syncLayer);
 }

@@ -138,7 +138,7 @@ test('create_recurring stores a template row and never a transaction', () => {
   assert.ok(row.id === data.id && row.created_at === row.updated_at);
   // The tab has every column of the specification, then the sync columns.
   assert.deepEqual([...tab(runtime, 'recurring_transactions').rows[0]], ['name', 'subcategory_key', 'from_account_id', 'to_account_id', 'amount', 'frequency', 'day_of_month',
-    'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'id', 'created_at', 'updated_at', 'deleted_at']);
+    'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'request_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
   // Nothing was posted: no transaction, and the balance has not moved.
   assert.equal(objects(runtime, 'transactions').length, 0);
   assert.equal(runtime.ctx.balanceOf_(runtime.ctx.readAccounts_().find(a => a.id === ids.bank)), 5000);
@@ -233,9 +233,9 @@ test('an occurrence with a matching transaction is done and shows the actual amo
   assert.equal(objects(runtime, 'transactions')[0].recurring_id, id);
   row = rowOf(view(runtime), 'Rent - OakHill');
   assert.deepEqual([row.status, row.badge, row.amount_text, row.small_text, row.confirm], ['done', { label: 'done', tone: 'done' }, '−£1,000.00', 'actual £1,012.50', null]);
-  assert.equal(runtime.ctx.matchOccurrence_({ id, frequency: 'monthly' }, '2026-12-01').id, tx.id);
+  assert.equal(runtime.ctx.matchOccurrence_({ id, frequency: 'monthly', subcategory_key: 'rent' }, '2026-12-01').id, tx.id);
   // Another month is not this one.
-  assert.equal(runtime.ctx.matchOccurrence_({ id, frequency: 'monthly' }, '2026-11-01'), null);
+  assert.equal(runtime.ctx.matchOccurrence_({ id, frequency: 'monthly', subcategory_key: 'rent' }, '2026-11-01'), null);
   assert.equal(rowOf(view(runtime, '2026-11'), 'Rent - OakHill').status, 'due');
 
   // Editing the confirmed transaction keeps the link.
@@ -246,7 +246,7 @@ test('an occurrence with a matching transaction is done and shows the actual amo
   saved(post({ action: 'delete_transaction', id: tx.id, expected_updated_at: edited.transaction.updated_at }));
   row = rowOf(view(runtime), 'Rent - OakHill');
   assert.deepEqual([row.status, row.small_text, row.confirm === null], ['due', 'expected', false]);
-  assert.equal(runtime.ctx.matchOccurrence_({ id, frequency: 'monthly' }, '2026-12-01'), null);
+  assert.equal(runtime.ctx.matchOccurrence_({ id, frequency: 'monthly', subcategory_key: 'rent' }, '2026-12-01'), null);
 });
 
 test('an occurrence dated tomorrow is upcoming, today is due, and next month everything is upcoming', () => {

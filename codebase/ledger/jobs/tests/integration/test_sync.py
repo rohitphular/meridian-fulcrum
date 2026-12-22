@@ -44,7 +44,8 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
     found: dict[str, dict[str, str]] = {}
     for table, column, data_type in query("SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public'"):
         found.setdefault(table, {})[column] = data_type
-    assert set(found) == set(TABLES) | {"sync_state", "sync_checks", "reports"}
+    assert set(found) == set(TABLES) | {"sync_state", "sync_checks", "reports", "sheet_positions"}
+    assert found["sheet_positions"] == {"table_name": "text", "row_id": "uuid", "position": "integer"}
     assert found["reports"] == {"report_key": "text", "period": "text", "generated_at": "timestamp with time zone", "payload": "jsonb"}
     assert set(found["sync_checks"]) == {"check_key", "passed", "detail", "checked_at"}
     for table in TABLES:
@@ -331,3 +332,27 @@ def test_a_reference_postgres_refuses_is_reported_by_its_rule_not_its_values(con
     steps = run_sync(plain_sources(connect, lambda: sheet, dict))
     assert steps[0] == {"key": "pull", "name": "Pull", "status": "failed", "text": "Postgres refused a row in transactions: it breaks the rule fk_transactions_subcategory. Nothing was copied."}
     assert "no-such-category" not in steps[0]["text"]
+
+
+def test_each_pull_keeps_where_every_row_sits_in_its_tab(live, connect, query):
+    """A restore puts rows back in this order: for account_scopes and exchange_rates the order of the
+    tab is the order the app lists them in."""
+    from tests.stress import ALL_DONE, statuses, sync
+
+    def held(table: str, tabs: dict) -> list[str]:
+        # Rows that left the sheet in the same run (old rates) keep the place they had; they are not restored.
+        there = {row["id"] for row in tabs[table]}
+        return [row_id for (row_id,) in query("SELECT row_id::text FROM sheet_positions WHERE table_name = %s ORDER BY position", (table,)) if row_id in there]
+
+    assert statuses(sync(live, connect)) == ALL_DONE
+    tabs = live.tabs()
+    for table in ("account_scopes", "exchange_rates", "transactions", "categories"):
+        assert held(table, tabs) == [row["id"] for row in tabs[table]], table
+        assert len(tabs[table]) > 1, table
+    # A row added: the next pull has it, last.
+    made = live.post(action="create_transaction", subcategory_key="groceries", from_account_id=live.ids["bank"], from_amount="1", occurred_at="2026-10-20T10:00")
+    assert made["ok"] is True
+    assert statuses(sync(live, connect)) == ALL_DONE
+    tabs = live.tabs()
+    assert held("transactions", tabs) == [row["id"] for row in tabs["transactions"]]
+    assert held("transactions", tabs)[-1] == made["data"]["id"]

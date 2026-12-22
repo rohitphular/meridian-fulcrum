@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.22';
+const APP_VERSION     = '0.23';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -64,6 +64,11 @@ const RATES_TRIGGER_PROPERTY = 'RATES_TRIGGER_INSTALLED';
 const RESET_ALLOWED_PROPERTY = 'LEDGER_RESET_ALLOWED';
 const RESET_ALLOWED_VALUE    = 'yes';
 const RESET_CONFIRM_TEXT     = 'CLEAR ALL LEDGER DATA';
+// The id the local job gave the last reset that finished, written by
+// reset_data itself. The same id sent again is answered as done, with nothing
+// touched: the job asks again when the answer to its first request was lost,
+// and must know whether to clear Postgres. Never set by hand.
+const RESET_LAST_PROPERTY   = 'LEDGER_LAST_RESET';
 
 // Writing the sheet's tabs again from Postgres (restore_data in
 // restore-core.gs), for a sheet that was lost or damaged. Armed the same way
