@@ -305,7 +305,7 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .pay-filter button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--canvas)}
 .pay-edit{display:flex;flex-direction:column;gap:12px;padding:2px 2px 14px}
 .pay-edit .msg{margin:0}
-.pay-filter #payNew{margin-left:auto}
+.pay-act{margin-bottom:14px;justify-content:flex-end}
 .pay-new{scroll-margin-top:calc(70px + var(--sat))}
 .pay-new>.hint{display:block;margin:0 2px 12px}
 .pay-new .pay-edit{padding-bottom:2px}

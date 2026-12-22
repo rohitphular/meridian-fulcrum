@@ -80,12 +80,15 @@ function _page() {
   if (p.status !== 'ok') return pageHead('Payees') + card('', '<p class="mut" role="status">Loading payees…</p>');
   const d = p.data;
   const add = canAdd(d) ? button(d.add.label, { id: 'payNew', iconName: 'plus', variant: 'primary' }) : '';
-  if (d.count === 0) return pageHead('Payees') + (add === '' ? '' : `<div class="ctl pay-filter">${add}</div>`) + '<div id="payAdd"></div>' + card('', emptyState('store', d.empty_text));
+  // The button and its form come first, above the summaries, so adding a
+  // payee never needs a scroll.
+  const top = (add === '' ? '' : `<div class="ctl pay-act">${add}</div>`) + '<div id="payAdd"></div>';
+  if (d.count === 0) return pageHead('Payees') + top + card('', emptyState('store', d.empty_text));
   return pageHead('Payees', ' ')
+    + top
     + '<div id="payTop"></div>'
     + `<div class="ctl pay-filter"><div class="search">${icon('search')}<input id="payQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(p.q)}"></div>`
-    + `<button type="button" id="payUnset" aria-pressed="${d.filter.unset_only === true}">${esc(d.unset.label)}</button>${add}</div>`
-    + '<div id="payAdd"></div>'
+    + `<button type="button" id="payUnset" aria-pressed="${d.filter.unset_only === true}">${esc(d.unset.label)}</button></div>`
     + '<div id="payList"></div>';
 }
 
