@@ -143,7 +143,7 @@ test('the month decides: a target or a recurring transaction that does not reach
   assert.deepEqual([december.income, december.commitments], [p.figures('2026-12').income, p.figures('2026-12').commitments]);
 });
 
-test('rupees are converted at the latest rate on or before today, exactly as Recurring has them, whatever the planning rate setting says', () => {
+test('rupees are converted at the latest rate on or before today, exactly as Recurring has them, and no fixed rate can be set', () => {
   const p = plan();
   p.salary();
   p.recurring({ name: 'India rent', subcategory_key: 'rent', from_account_id: p.ids.rupees, amount: '23000' });
@@ -152,8 +152,8 @@ test('rupees are converted at the latest rate on or before today, exactly as Rec
   assert.equal(before.commitments, (Math.round(today * 100) / 100).toFixed(2));
   assert.equal(before.commitments, p.figures().commitments);
   assert.equal(before.note, '');
-  // A planning rate in Settings changes nothing: no fixed rate is used anywhere.
-  p.post({ action: 'update_setting', key: 'planning_rate_GBP_INR', value: '115' });
+  // No fixed rate is used anywhere: the old planning rate setting is refused.
+  assert.equal(p.runtime.post({ action: 'update_setting', key: 'planning_rate_GBP_INR', value: '115' }).error, 'setting_unknown');
   const after = p.planned();
   assert.deepEqual([after.commitments, after.amount, after.note], [before.commitments, before.amount, '']);
   assert.equal(after.commitments, p.figures().commitments);
@@ -567,7 +567,7 @@ const DATA_TABS = ['account_types', 'account_scopes', 'categories', 'currencies'
 function lost() {
   const p = pruned();
   p.post({ action: 'set_budget', subcategory_key: 'groceries', amount: '250', month: MONTH });
-  p.post({ action: 'update_setting', key: 'planning_rate_GBP_INR', value: '115' });
+  p.post({ action: 'update_setting', key: 'home_timezone', value: 'Europe/London' });
   p.spend('eating-out', '4.50', '2026-11-12T09:00', '=HYPERLINK("https://example.test","x")', { note: '+44 20 7946 0000' });
   p.prune();
   p.write([p.totals(), p.uses(), worth('2026-11', '2026-11-19', '1200.00', '400.00'), people()]);
@@ -789,5 +789,5 @@ test('the restore\u2019s tabs are every tab the job copies, in an order where a 
   assert.match(config, /const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';/);
   assert.match(config, /const RESTORE_ALLOWED_VALUE {4}= 'yes';/);
   assert.match(config, /const RESTORE_CONFIRM_TEXT {5}= 'RESTORE LEDGER SHEET';/);
-  assert.match(config, /const APP_VERSION {5}= '0\.21';/);
+  assert.match(config, /const APP_VERSION {5}= '0\.22';/);
 });

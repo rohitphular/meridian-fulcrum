@@ -214,7 +214,7 @@ def test_a_restore_never_writes_over_a_tab_that_holds_rows(live, connect, query,
 
 def test_a_restore_into_a_sheet_in_use_is_refused_whole(live, connect, query):
     _pruned(live, connect)
-    assert live.post(action="update_setting", key="planning_rate_GBP_INR", value="118")["ok"] is True
+    assert live.post(action="update_setting", key="home_timezone", value="Asia/Kolkata")["ok"] is True
     before = _held(live)
     live.property(ALLOWED, "yes")
     with pytest.raises(BackendError, match="A restore only fills empty tabs"):

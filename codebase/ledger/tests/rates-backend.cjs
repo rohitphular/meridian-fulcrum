@@ -206,7 +206,6 @@ test('view_settings before anything is stored gives defaults and no rates', () =
   assert.deepEqual(data.settings.map(s => [s.key, s.value, s.text, s.input]), [
     ['display_currency', 'GBP', 'GBP', 'choice'],
     ['home_timezone', 'Europe/London', 'Europe/London', ''],
-    ['planning_rate_GBP_INR', '', 'Not set', 'number'],
   ]);
   assert.deepEqual(data.settings[0].options.map(o => o.value), ['GBP', 'INR', 'XAU']);
   assert.deepEqual(data.header, { display_currency: 'GBP', note: '' });
@@ -242,10 +241,6 @@ test('update_setting saves, updates in place and reaches the header', () => {
   assert.equal(rows[0].value, 'GBP');
   assert.equal(rows[0].id, first.id);
   assert.ok(rows[0].updated_at > first.updated_at);
-  runtime.post({ action: 'update_setting', key: 'planning_rate_GBP_INR', value: ' 115 ' });
-  assert.equal(runtime.get({ action: 'view_settings' }).data.settings[2].text, '₹115 = £1');
-  runtime.post({ action: 'update_setting', key: 'planning_rate_GBP_INR', value: '' });
-  assert.equal(runtime.get({ action: 'view_settings' }).data.settings[2].text, 'Not set');
   assert.equal(runtime.post({ action: 'update_setting', key: 'home_timezone', value: 'Asia/Kolkata' }).ok, true);
 });
 
@@ -261,10 +256,7 @@ test('update_setting refuses a bad key or value and saves nothing', () => {
     ['display_currency', '', 'setting_invalid'],
     ['home_timezone', 'Mars/Olympus', 'setting_invalid'],
     ['home_timezone', '', 'setting_invalid'],
-    ['planning_rate_GBP_INR', '-5', 'setting_invalid'],
-    ['planning_rate_GBP_INR', '0', 'setting_invalid'],
-    ['planning_rate_GBP_INR', '=1+1', 'setting_invalid'],
-    ['planning_rate_GBP_INR', 'abc', 'setting_invalid'],
+    ['planning_rate_GBP_INR', '115', 'setting_unknown'],   // there is no fixed rate setting
     ['nope', '1', 'setting_unknown'],
     ['constructor', '1', 'setting_unknown'],
     [undefined, '1', 'setting_unknown'],

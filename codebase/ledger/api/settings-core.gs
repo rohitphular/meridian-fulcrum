@@ -2,13 +2,12 @@
 // LEDGER — Settings: key and value rows, and the Settings screen's payload.
 // =============================================================================
 
-// Every setting the app knows. `planning_rate_GBP_INR` is rupees per pound for
-// a monthly plan; it is a display setting, never a stored rate.
+// Every setting the app knows. There is no fixed exchange rate among them:
+// every figure is converted at the rate of its day (rateOn_).
 function settingDefs_() {
   return {
-    display_currency:      { label: 'Display currency', fallback: 'GBP', input: 'choice' },
-    home_timezone:         { label: 'Home timezone', fallback: 'Europe/London', input: '' },
-    planning_rate_GBP_INR: { label: 'Planning rate', fallback: '', input: 'number' },
+    display_currency: { label: 'Display currency', fallback: 'GBP', input: 'choice' },
+    home_timezone:    { label: 'Home timezone', fallback: 'Europe/London', input: '' },
   };
 }
 
@@ -57,11 +56,6 @@ function cleanSetting_(key, value) {
     return activeCurrencies_().some(function(row) { return String(row.currency_code).trim() === text; }) ? text : null;
   }
   if (key === 'home_timezone') return isTimezone_(text) ? text : null;
-  if (key === 'planning_rate_GBP_INR') {
-    if (text === '') return '';
-    const n = Number(text);
-    return /^\d+(\.\d+)?$/.test(text) && Number.isFinite(n) && n > 0 ? String(n) : null;
-  }
   return null;
 }
 
@@ -140,16 +134,13 @@ function viewSettings_() {
   const base = newest.find(function(row) { return row.currency_code === 'GBP'; });
   const sources = newest.map(function(row) { return row.source; }).filter(function(s, i, all) { return s !== '' && all.indexOf(s) === i; });
 
-  const planning = settings.planning_rate_GBP_INR;
   const text = {
     display_currency: settings.display_currency,
     home_timezone: settings.home_timezone,
-    planning_rate_GBP_INR: planning === '' ? 'Not set' : (symbolOf.INR || '') + planning + ' = ' + (symbolOf.GBP || '') + '1',
   };
   const rows = Object.keys(defs).map(function(key) {
     const row = { key: key, label: defs[key].label, value: settings[key], text: text[key], input: defs[key].input };
     if (key === 'display_currency') row.options = currencies.map(function(c) { return { value: String(c.currency_code).trim(), label: String(c.currency_code).trim() + ' · ' + String(c.currency_value) }; });
-    if (key === 'planning_rate_GBP_INR') row.hint = 'Rupees per pound, for planning. Leave empty to clear.';
     return row;
   });
 

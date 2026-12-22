@@ -29,7 +29,7 @@ const rates = runtime.ctx.ratesSheet_();
   runtime.ctx.appendObject_(rates, runtime.ctx.stampCreate_({ rate_on, currency_code, rate, source: 'script' }));
 });
 runtime.ctx.bumpDataVersion_();
-post({ action: 'update_setting', key: 'planning_rate_GBP_INR', value: '105.5' });
+post({ action: 'update_setting', key: 'home_timezone', value: 'Europe/London' });
 
 const account = fields => post({ action: 'create_account', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).id;
 const ids = {
