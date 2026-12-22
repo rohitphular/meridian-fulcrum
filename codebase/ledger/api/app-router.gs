@@ -26,6 +26,7 @@ function getActions_() {
     view_home: viewHome_,
     view_recurring: viewRecurring_,
     view_debts: viewDebts_,
+    view_budget: viewBudget_,
   };
 }
 
@@ -51,6 +52,7 @@ function postActions_() {
     create_recurring: createRecurring_,
     update_recurring: updateRecurring_,
     stop_recurring: stopRecurring_,
+    set_budget: setBudget_,
   };
 }
 
@@ -206,6 +208,9 @@ function errorMessage_(code) {
     recurring_amount_locked:    'This one has already been confirmed, so its amount stays as it was. Stop it from today and add a new one with the new amount.',
     recurring_not_found:        'That recurring transaction is no longer there. Reload and try again.',
     recurring_stopped:          'This one has already ended.',
+    budget_subcategory_invalid: 'Choose a spending subcategory that is in use.',
+    budget_amount_invalid:      'A target is a number, zero or more. Leave it empty to remove the target.',
+    budget_month_invalid:       'Choose the month the target starts in.',
     account_not_found:          'That account is no longer there. Reload and try again.',
     account_closed:             'That account is closed.',
     account_not_settled:        'The account still has a balance. Bring it to zero before closing.',

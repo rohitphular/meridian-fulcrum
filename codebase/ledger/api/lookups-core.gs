@@ -140,6 +140,8 @@ function buildOptions_() {
     // Active payees by name. The add form's own copy says which lead per subcategory.
     payees: payees.list,
     account_form: accountFormOptions_(bySortOrder_(active(data.account_types)), active(data.currencies), accounts),
+    // The subcategories a budget target can be set on, grouped by category.
+    budget_form: { groups: budgetGroups_(categories) },
     kinds: kinds,
     categories: categories.map(function(row) {
       return pick_(row, ['kind_key', 'kind_value', 'category_key', 'category_value', 'subcategory_key', 'subcategory_value',
@@ -198,8 +200,8 @@ function buildCategoriesView_() {
       is_active:         isActive_(row),
       actions:           actions.filter(function(action) { return action.kinds.indexOf(String(row.kind_key)) !== -1; }).map(function(action) { return action.key; }),
       // `add` is never offered on a retired row (nor on a kind the add form does not record);
-      // nor is `recurring`.
-      actions_later:     (ADD_FORM_KINDS.indexOf(String(row.kind_key)) === -1 || !isActive_(row) ? ['add'] : []).concat(isActive_(row) ? [] : ['recurring']),
+      // nor are `recurring` and `budget`.
+      actions_later:     (ADD_FORM_KINDS.indexOf(String(row.kind_key)) === -1 || !isActive_(row) ? ['add'] : []).concat(isActive_(row) ? [] : ['recurring', 'budget']),
     };
   });
 

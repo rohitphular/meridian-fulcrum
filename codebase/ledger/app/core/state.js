@@ -72,6 +72,13 @@ export const state = {
   // Debts as of today, with the cost of debt for `month` (view_debts).
   debts: { status: 'idle', data: null, message: '' },
 
+  // Budget for `month` (view_budget). `sub` is the subcategory chosen in the
+  // set-target row ('' until one is chosen: the first in the list), `amount`
+  // what is typed there; both survive a reload. `error` is the refusal shown
+  // above the row; `focus` asks for the amount field once the screen is drawn
+  // (Categories → Budget target).
+  budget: { status: 'idle', data: null, message: '', sub: '', amount: '', error: '', focus: false },
+
   // Payees. `q` and `unset` (only payees with no type) narrow the list; they
   // are sent to the server and survive a reload. `open` is the id of the row
   // showing its actions; `mode` is what that row is doing: null (its actions),

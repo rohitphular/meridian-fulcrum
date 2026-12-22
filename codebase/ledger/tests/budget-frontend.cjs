@@ -1,0 +1,253 @@
+// Task 14, browser side: Budget draws what view_budget sends and works
+// nothing out. It is a month screen between Accounts and Debts, its
+// set-target list comes from get_options, and Categories opens it on a
+// subcategory with the amount ready to type.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { test } = require('node:test');
+const { gasRuntime } = require('./support/gas-runtime.cjs');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const load = file => import(path.join(ROOT, file));
+
+// A seeded server on 19 November 2026 with a bank account and (unless empty)
+// three targets and some spending, one of it over its target.
+function server({ empty = false, targets = true } = {}) {
+  const clock = { now: Date.parse('2026-11-19T12:00:00Z') };
+  const runtime = gasRuntime({ clock });
+  runtime.post({ action: 'seed_lookups' });
+  const post = body => { clock.now += 1000; const response = runtime.post(body); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
+  const bank = post({ action: 'create_account', name: 'Lloyds', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '5000' }).id;
+  const spend = (key, amount, fields = {}) => post({ action: 'create_transaction', subcategory_key: key, from_account_id: bank, from_amount: amount, occurred_at: '2026-11-10T12:00', ...fields });
+  if (!empty) {
+    if (targets) {
+      post({ action: 'set_budget', subcategory_key: 'groceries', amount: '250', month: '2026-11' });
+      post({ action: 'set_budget', subcategory_key: 'takeaway-delivery', amount: '0', month: '2026-11' });
+      post({ action: 'set_budget', subcategory_key: 'coffee-snacks', amount: '20', month: '2026-11' });
+    }
+    spend('groceries', '180', { beneficiaries: ['rohit', 'reena', 'aryan'] });
+    spend('takeaway-delivery', '12');
+    spend('eating-out', '31.50', { beneficiaries: ['reena'] });
+    spend('alcohol', '18');
+  }
+  return { runtime, post, view: (month = '2026-11') => runtime.get({ action: 'view_budget', month }).data, options: () => ({ status: 'ok', data: runtime.get({ action: 'get_options' }).data, message: '' }) };
+}
+const text = html => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const screen = (data, more = {}) => ({ status: 'ok', data, message: '', sub: '', amount: '', error: '', focus: false, ...more });
+
+test('the api has viewBudget, a GET carrying the month, and setBudget, a POST with the subcategory, the amount as typed and the month', async () => {
+  const { LedgerAPI } = await load('app/core/api.js');
+  const realFetch = globalThis.fetch;
+  const seen = [];
+  try {
+    globalThis.CONFIG = { SCRIPT_URL: 'https://script.example/exec' };
+    LedgerAPI.setSession({ token: 'tok', expires_at: new Date(Date.now() + 60000).toISOString() });
+    globalThis.fetch = async (url, options) => { seen.push({ url, options }); return { ok: true, json: async () => ({ ok: true, data: {} }) }; };
+    const query = () => Object.fromEntries(new URL(seen.at(-1).url).searchParams);
+    await LedgerAPI.viewBudget('2026-10');
+    assert.deepEqual([seen.at(-1).options.method, query()], ['GET', { action: 'view_budget', month: '2026-10', token: 'tok' }]);
+    await LedgerAPI.viewBudget('');
+    assert.deepEqual(query(), { action: 'view_budget', token: 'tok' });
+    await LedgerAPI.setBudget('groceries', '', '2026-12');
+    assert.equal(seen.at(-1).options.method, 'POST');
+    assert.deepEqual(JSON.parse(seen.at(-1).options.body), { action: 'set_budget', subcategory_key: 'groceries', amount: '', month: '2026-12', token: 'tok' });
+  } finally {
+    globalThis.fetch = realFetch;
+    LedgerAPI.setSession(null);
+  }
+});
+
+test('Budget is a section between Accounts and Debts, a month screen under More on a phone, with an icon that exists', async () => {
+  const { hasIcon } = await load('_shared/icons.js');
+  const { dockLayout } = await load('_shared/utils.js');
+  const { SECTIONS } = await load('app/sections/sections.js');
+  const keys = SECTIONS.map(section => section.key);
+  assert.deepEqual(keys, ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'payees', 'categories', 'settings']);
+  const entry = SECTIONS.find(section => section.key === 'budget');
+  assert.deepEqual([entry.label, entry.month, entry.icon, hasIcon(entry.icon), typeof entry.render], ['Budget', true, 'target', true, 'function']);
+  const dock = dockLayout(keys);
+  assert.deepEqual(dock.main, ['home', 'transactions', 'add', 'accounts']);
+  assert.ok(dock.rest.includes('budget'));
+});
+
+test('the page from a real answer: the title and its line, the set-target row, categories with their subcategories, bars with the pace line, and By beneficiary', async () => {
+  const { budgetPage, budgetReadable, budgetGroupsReadable } = await load('app/sections/budget.js');
+  const s = server();
+  const data = s.view(), options = s.options();
+  assert.equal(budgetReadable(data), true);
+  assert.equal(budgetGroupsReadable(options), true);
+  const html = budgetPage(screen(data), options);
+  assert.ok(html.startsWith('<div class="ph"><h2>Budget</h2><p class="sub">The line on each bar is how far through the month you are.</p></div>'));
+  // The set-target row: the server's list grouped by category, the amount on the decimal keypad, one primary button, the hint.
+  assert.ok(html.includes('<div class="ctl bud-set"><select id="budSub" aria-label="Subcategory"><optgroup label="'));
+  assert.ok(html.includes('<optgroup label="Food"><option value="groceries">Groceries</option><option value="eating-out">Eating out</option>'));
+  assert.equal(html.includes('monthly-pay'), false);
+  assert.ok(html.includes('<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="Monthly target in GBP" placeholder="Monthly target in GBP" value="">'));
+  assert.ok(/<button type="button" id="budSet" class="primary"><svg[\s\S]*?<\/svg>Set target<\/button><span class="hint">Applies from November 2026\. Leave the amount empty to remove a target\.<\/span><\/div>/.test(html));
+  assert.equal((html.match(/class="primary"/g) || []).length, 1);
+  // A category line, then its subcategories indented.
+  const words = text(html.split('<div class="two">')[1]);
+  assert.ok(words.startsWith('Food £223.50 of £270 £46.50 left Groceries £180 of £250 £70 left Eating out Discretionary £31.50 Takeaway &amp; delivery Discretionary £12 of £0 £12 over Coffee &amp; snacks Discretionary £0 of £20 £20 left Alcohol &amp; tobacco £18 Alcohol Discretionary £18'), words);
+  assert.equal((html.match(/<div class="bud">/g) || []).length, 2);
+  assert.equal((html.match(/<div class="bud sub">/g) || []).length, 5);
+  // With a target: the bar from the server's percentage, the pace line at the server's place, then left.
+  assert.ok(html.includes('<div class="bud sub"><div class="bud-top"><span class="bud-n">Groceries</span><span class="bud-v"><b>£180</b> of £250</span></div>'
+    + '<div class="bar" role="img" aria-label="Share of the target spent; the line is how much of the month has gone"><i style="width:72.00%"></i><u style="left:63.33%"></u></div><div class="bud-left">£70 left</div></div>'));
+  // Over: the bar and the line under it are red, and nothing else is.
+  assert.ok(html.includes('<i class="over" style="width:100.00%"></i><u style="left:63.33%"></u></div><div class="bud-left neg">£12 over</div>'));
+  assert.equal((html.match(/class="over"/g) || []).length, 1);
+  assert.equal((html.match(/\bneg\b/g) || []).length, 1);
+  // Without a target: spending only, no bar, no line under it.
+  assert.ok(html.includes('<div class="bud sub"><div class="bud-top"><span class="bud-n">Eating out <span class="badge">Discretionary</span></span><span class="bud-v"><b>£31.50</b></span></div></div>'));
+  // By beneficiary: a two-line row each, largest first, then the note with the two totals.
+  const people = html.split('<div class="card bud-people">')[1];
+  assert.ok(people.startsWith('<h3>By beneficiary</h3><div class="list"><div class="row"><span class="chip ">'));
+  assert.deepEqual(data.beneficiaries.rows.map(row => [row.name, row.text, row.percent_text]), [['Rohit', '£91.20', '38%'], ['Reena', '£90.90', '38%'], ['Aryan', '£59.40', '25%']]);
+  assert.ok(text(people).includes('Rohit Self £91.20 38% Reena Relationship not set £90.90 38% Aryan Relationship not set £59.40 25% From the beneficiary split on each spending transaction. Essential £180 · discretionary £61.50.'));
+  // Money is ink: nothing is tinted but the one line that is over.
+  assert.equal(/class="[^"]*\bpos\b/.test(html), false);
+});
+
+test('what was chosen and typed is drawn back in, and a refusal shows above the row', async () => {
+  const { budgetPage } = await load('app/sections/budget.js');
+  const s = server();
+  const html = budgetPage(screen(s.view(), { sub: 'coffee-snacks', amount: '-5 <x>', error: 'A target is a number, <zero> or more.' }), s.options());
+  assert.ok(html.includes('<option value="coffee-snacks" selected>Coffee &amp; snacks</option>'));
+  assert.equal((html.match(/ selected>/g) || []).length, 1);
+  assert.ok(html.includes('value="-5 &lt;x&gt;"'));
+  assert.ok(html.includes('A target is a number, &lt;zero&gt; or more.'));
+  assert.ok(html.indexOf('class="msg err" role="alert"') < html.indexOf('id="budSub"'));
+  // Nothing chosen: no option is marked, so the first in the list shows.
+  assert.equal(budgetPage(screen(s.view()), s.options()).includes(' selected>'), false);
+});
+
+test('with no targets the list still shows the spending, with the server\u2019s invitation and no line about bars', async () => {
+  const { budgetPage, budgetReadable } = await load('app/sections/budget.js');
+  const s = server({ targets: false });
+  const data = s.view();
+  assert.equal(budgetReadable(data), true);
+  const html = budgetPage(screen(data), s.options());
+  assert.ok(html.startsWith('<div class="ph"><h2>Budget</h2></div>'));
+  assert.ok(html.includes('<p class="mut bud-invite">No targets yet. Choose a subcategory above and set the first one to see how the month is going.</p><div class="list"><div class="bud">'));
+  assert.equal(html.includes('class="bar"'), false);
+  assert.equal(html.includes('bud-left'), false);
+  assert.ok(text(html).includes('Food £223.50 Groceries £180 Eating out Discretionary £31.50'));
+});
+
+test('with nothing spent and no targets there is a sentence with an icon in the list, and one in By beneficiary; the set-target row is still there', async () => {
+  const { budgetPage, budgetReadable } = await load('app/sections/budget.js');
+  const s = server({ empty: true });
+  const data = s.view();
+  assert.equal(budgetReadable(data), true);
+  const html = budgetPage(screen(data), s.options());
+  assert.ok(html.includes('<div class="card"><div class="empty">') && text(html).includes('Nothing spent in November 2026 and no targets yet. Choose a subcategory above and set the first one.'));
+  assert.ok(html.includes('<p class="mut bud-none">No spending in November 2026 yet.</p>'));
+  assert.ok(html.includes('id="budSet"'));
+  assert.equal(html.includes('class="bud'), false);
+});
+
+test('loading, a failure with Try again, a note about a missing rate, and answers that cannot be read', async () => {
+  const { budgetPage, budgetReadable, budgetGroupsReadable } = await load('app/sections/budget.js');
+  const s = server();
+  const data = s.view(), options = s.options();
+  assert.ok(text(budgetPage({ status: 'loading', data: null, message: '' }, options)).includes('Loading the budget'));
+  // The view has arrived and the lists have not: still loading, nothing half drawn.
+  assert.ok(text(budgetPage(screen(data), { status: 'loading', data: null, message: '' })).includes('Loading the budget'));
+  const failed = budgetPage({ status: 'failed', data: null, message: 'Something <went> wrong.' }, options);
+  assert.ok(failed.includes('Something &lt;went&gt; wrong.') && failed.includes('id="budRetry" class="primary"'));
+  const noted = budgetPage(screen({ ...data, note: 'No rate for <INR>.' }), options);
+  assert.ok(noted.includes('<div class="msg warn" role="status">') && noted.includes('No rate for &lt;INR&gt;.'));
+  for (const broken of [null, {}, { ...data, groups: null }, { ...data, groups: [{}] }, { ...data, beneficiaries: null }, { ...data, beneficiaries: {} }, { ...data, form: null }, { ...data, sub: undefined },
+    { ...data, pace_percent: 63.3 }, { ...data, month: undefined }, { ...data, invite: undefined }]) assert.equal(budgetReadable(broken), false);
+  for (const broken of [null, {}, { data: {} }, { data: { budget_form: {} } }, { data: { budget_form: { groups: [{}] } } }]) assert.equal(budgetGroupsReadable(broken), false);
+});
+
+test('Set target sends what is chosen and typed for the month on screen; then the server\u2019s message and lg:reload, never a loader of its own', () => {
+  const source = read('app/sections/budget.js');
+  const set = source.split('async function _set()')[1].split('\n}')[0];
+  assert.ok(set.includes("const sub = el('budSub').value;"));
+  assert.ok(set.includes('LedgerAPI.setBudget(sub, state.budget.amount, state.budget.data.month)'));
+  assert.ok(/if \(response\.ok === true\) \{\s*state\.budget = \{ \.\.\.state\.budget, sub, amount: '', error: '' \};\s*showMsg\(response\.data\.message\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\);\s*return;/.test(set));
+  // A refusal shows the server's sentence and keeps what was typed.
+  assert.ok(/state\.budget\.error = response\.message;\s*_repaint\(\);/.test(set));
+  assert.equal(/_load\(\)|amount: ''[^}]*\}[^;]*;\s*_repaint/.test(set.split('return;')[1]), false);
+  // The amount is not judged here: empty, zero and a wrong one all go to the server.
+  assert.equal(/trim\(\)|=== ''|Number\(|isNaN|parse/.test(set), false);
+  // Typing and choosing are remembered without drawing the screen again; Enter in the amount sets.
+  assert.ok(source.includes("root.addEventListener('change', e => { if (e.target.id === 'budSub') state.budget.sub = e.target.value; });"));
+  assert.ok(source.includes("root.addEventListener('input', e => { if (e.target.id === 'budAmount') state.budget.amount = e.target.value; });"));
+  assert.ok(source.includes("if (e.key === 'Enter' && e.target.id === 'budAmount') { e.preventDefault(); _set(); }"));
+});
+
+test('the round trip: a target set through the api\u2019s body is on the next view, and the message names it and its month', async () => {
+  const { budgetPage } = await load('app/sections/budget.js');
+  const s = server();
+  const data = s.post({ action: 'set_budget', subcategory_key: 'eating-out', amount: '60', month: s.view('2026-12').month });
+  assert.equal(data.message, 'Target for Eating out is £60 a month from December 2026.');
+  // This month is unchanged; next month has it.
+  assert.equal(text(budgetPage(screen(s.view()), s.options())).includes('Eating out Discretionary £31.50 Takeaway'), true);
+  assert.ok(text(budgetPage(screen(s.view('2026-12')), s.options())).includes('Eating out Discretionary £0 of £60 £60 left'));
+  // Removing a target on a subcategory with no spending takes its line away.
+  assert.ok(text(budgetPage(screen(s.view()), s.options())).includes('Coffee &amp; snacks'));
+  s.post({ action: 'set_budget', subcategory_key: 'coffee-snacks', amount: '', month: '2026-11' });
+  assert.equal(text(budgetPage(screen(s.view()), s.options())).includes('Coffee &amp; snacks Discretionary £0'), false);
+});
+
+test('Categories opens Budget on that subcategory with the amount ready to type', () => {
+  const source = read('app/sections/categories.js');
+  const handler = source.split('  budget: key => {')[1].split('\n  },')[0];
+  assert.ok(handler.includes("state.budget = { ...state.budget, sub: key, amount: '', error: '', focus: true };"));
+  assert.ok(handler.includes("new CustomEvent('lg:open', { detail: { section: 'budget' } })"));
+  // The amount takes the keyboard once, when the screen has been drawn with its form.
+  const section = read('app/sections/budget.js');
+  assert.ok(/if \(state\.budget\.focus && el\('budAmount'\) !== null\) \{\s*state\.budget\.focus = false;\s*el\('budAmount'\)\.focus\(\);\s*\}/.test(section));
+  // The server says which rows carry the action and which do not offer it.
+  const s = server();
+  const view = s.runtime.get({ action: 'view_categories' }).data;
+  assert.ok(view.actions.some(action => action.key === 'budget' && action.label === 'Budget target'));
+  for (const row of view.rows) assert.equal(row.actions.includes('budget'), row.kind_key === 'spending', row.subcategory_key);
+  assert.ok(view.rows.every(row => !row.actions_later.includes('budget')));
+});
+
+test('Budget is asked for again after every change and every change of month, and keeps what is chosen and typed', () => {
+  const main = read('app/main.js');
+  const body = event => main.split(`addEventListener('${event}'`)[1].split('});')[0];
+  for (const event of ['lg:reload', 'lg:month']) assert.ok(body(event).includes("state.budget = { ...state.budget, status: 'idle', data: null, message: '' };"), event);
+  assert.ok(read('app/core/state.js').includes("budget: { status: 'idle', data: null, message: '', sub: '', amount: '', error: '', focus: false },"));
+  const source = read('app/sections/budget.js');
+  assert.ok(source.includes("if (state.budget.status === 'idle') { _load(); return; }"));
+  assert.ok(source.includes("Promise.all([LedgerAPI.viewBudget(state.month ?? ''), loadOptions()])") && source.includes('if (ticket !== _ticket) return;'));
+  assert.ok(source.includes("if (state.section === 'budget' && _mount !== null) renderBudget(_mount);"));
+});
+
+test('every value from the server is escaped, and the section holds no lists, rules or sums of its own', () => {
+  const source = read('app/sections/budget.js');
+  for (const field of ['group.label', 'option.value', 'option.label', 'form.subcategory_label', 'form.amount_label', 'form.hint', 'b.amount', 'd.invite', 'line.name', 'line.badge', 'line.spent_text', 'line.of_text',
+    'd.pace_label', 'line.bar_percent', 'd.pace_percent', 'line.left_text', 'person.name', 'person.relationship_text', 'person.text', 'person.percent_text', 'people.title', 'people.empty_text', 'people.note', 'people.split_text']) {
+    const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];
+    assert.ok(uses.length > 0, field);
+    for (const match of uses) assert.ok(match[1].includes('esc(') || /===/.test(match[1]), `${field}: ${match[0]}`);
+  }
+  // The shared pieces escape what they are given.
+  for (const use of ['pageHead(d.title, d.sub)', "message('warn', d.note)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })"])
+    assert.ok(source.includes(use), use);
+  // The words that are rules or lists are the server's.
+  const code = source.replace(/^\s*\/\/.*$/gm, '');
+  for (const word of ['Set target', 'Monthly target', 'left', ' over', ' of ', 'Discretionary', 'discretionary', 'essential', 'Essential', 'spending', 'By beneficiary', 'Relationship', 'not set', 'No targets',
+    'Applies from', 'groceries', 'GBP', '£'])
+    assert.equal(code.replace(/style="left:|bud-left|left_text/g, '').includes(word), false, word);
+  // No arithmetic, formatting, ordering or dates worked out, no request built here.
+  assert.equal(/toFixed|toLocaleString|parseFloat|parseInt|Number\(|Intl\.|Math\.|new Date|\.sort\(|\.reduce\(|\.filter\(| [*\/] | [<>]=? /.test(code), false);
+  assert.equal(/fetch\(|getElementById|loadAll/.test(source), false);
+  // innerHTML first, events after; listeners on the root.
+  assert.ok(/mount\.innerHTML = `<div id="budRoot">\$\{budgetPage\(state\.budget, state\.options\)\}<\/div>`;\s*_attachEvents\(\);/.test(source));
+});
+
+test('the styles Budget uses exist', () => {
+  const css = read('app/style/ledger.css');
+  for (const rule of ['.bud{', '.bud-top{', '.bud-n{', '.bud-v{', '.bud-v b{', '.bud .bar{', '.bud-left{', '.bud-left.neg{', '.bud.sub{', '.bar u{', '.bar i.over{', '.two{', '.bud-set{', '.bud-set>select{', '.bud-set>input{',
+    '.bud-set .hint{', '.bud-invite{', '.bud-note{', '.bud-people{'])
+    assert.ok(css.includes(rule), rule);
+});

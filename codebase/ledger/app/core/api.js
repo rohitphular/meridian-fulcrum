@@ -190,6 +190,11 @@ export const LedgerAPI = {
 
   // Debts (task 13). `month` is yyyy-MM; '' means this month.
   viewDebts: month => _get(_filled({ action: 'view_debts', month })),
+
+  // Budget (task 14). `month` is yyyy-MM; '' means this month. An empty
+  // amount removes the target from `month` on.
+  viewBudget: month => _get(_filled({ action: 'view_budget', month })),
+  setBudget:  (subcategoryKey, amount, month) => _post({ action: 'set_budget', subcategory_key: subcategoryKey, amount, month }),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.

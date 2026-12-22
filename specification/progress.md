@@ -21,7 +21,7 @@ A task is `done` only when its automated tests pass, its manual checks have been
 | 11 | [Home](tasks/11-home/task.md) | [mock](tasks/11-home/mock.html) | built, waiting on user | 2026-12-22 | Deployed and pushed. 324 automated tests pass, with the brief's figures (income 6,721.74, left over 4,651.74). Home looked at on the local stand-in backend at 1280 and 375 wide (the build also checked 320, 882, dark, a short month and a month with only moves). Not done on the real backend: manual checks 1–7. |
 | 12 | [Recurring transactions](tasks/12-recurring/task.md) | [mock](tasks/12-recurring/mock.html) | built, waiting on user | 2026-12-22 | Deployed and pushed. 365 automated tests pass. Recurring looked at on the local stand-in backend at 375 wide (the build also checked 1280, dark, the form, Confirm, edit and Stop). Not done on the real backend: the brief's manual checks. |
 | 13 | [Debts](tasks/13-debts/task.md) | [mock](tasks/13-debts/mock.html) | built, waiting on user | 2026-12-22 | Deployed and pushed. 398 automated tests pass. Debts looked at on the local stand-in backend at 1280 and 375 wide (the build also checked 320, 882, dark, the empty state and a failed load). Not done on the real backend: manual checks 1–4. |
-| 14 | [Budget](tasks/14-budget/task.md) | [mock](tasks/14-budget/mock.html) | not started | | |
+| 14 | [Budget](tasks/14-budget/task.md) | [mock](tasks/14-budget/mock.html) | built, waiting on user | 2026-12-22 | Deployed and pushed. 439 automated tests pass. Budget looked at on the local stand-in backend at 1280 and 375 wide (the build also checked 320, 882, 1024, the empty states, a refusal and a failed load). Not done on the real backend: manual checks 1–7. |
 | 15 | [Postgres and Sync now](tasks/15-postgres-and-sync/task.md) | [mock](tasks/15-postgres-and-sync/mock.html) | not started | | |
 | 16 | [Three-month window](tasks/16-window-and-frozen-history/task.md) | [mock](tasks/16-window-and-frozen-history/mock.html) | not started | | |
 | 17 | [Reports](tasks/17-reports/task.md) | [mock](tasks/17-reports/mock.html) | not started | | |
@@ -33,6 +33,7 @@ Add one line per working session, newest first: date, task, what was done, what 
 
 | Date | Task | What happened |
 |---|---|---|
+| 2026-12-22 | 14 | Built budget: `api/budgets-schema.gs`, `-core.gs` (`view_budget`, `set_budget`) and `app/sections/budget.js`. A monthly target per subcategory, bars with the pace line, over-target lines in red, spending by beneficiary from the splits, and the Categories **Budget target** action. |
 | 2026-12-22 | 13 | Built debts: `api/debts-core.gs` (`view_debts`, `paymentsLeft_`) and `app/sections/debts.js`. Four tiles (total owed, monthly repayments, still to pay, cost of debt), a card per debt costliest first with rate, limit bar, schedule, still to pay and interest and fees so far, and the pay-off timeline. A payee can now be linked to a debt on its edit form. |
 | 2026-12-22 | 12 | Built recurring: `api/recurring-schema.gs`, `-validation.gs`, `-core.gs` (`view_recurring`, `create_recurring`, `update_recurring`, `stop_recurring`) and `app/sections/recurring.js`. The month's expected items with Done, due and Upcoming; **Confirm** opens the Add form prefilled and links the entry by `recurring_id`; the Categories **Recurring** action opens the form. Nothing runs on a schedule, so no trigger or new permission is needed. |
 | 2026-12-22 | 11 | Built Home: `api/home-core.gs` (`view_home`) and `app/sections/home.js`. Left over with its pill, net worth, the four-part bar, four tiles, the borrowing band, and Where it went with shares of income. Home is the first section and follows the header month. |
@@ -59,6 +60,9 @@ Anything that differs from a task brief, and why. Newest first.
 
 | Date | Task | Decision |
 |---|---|---|
+| 2026-12-22 | 14 | A target runs from its month until the month before the next later target for that subcategory, else has no end; setting an earlier month keeps a later month's own target and the message says so. Leaving the amount empty removes it. |
+| 2026-12-22 | 14 | A target is stored in the display currency at the time it is set. Budget shows pennies only when an amount is not whole, so a small overspend is visible. Spending, essential and discretionary equal Home's for the same month (tested). |
+| 2026-12-22 | 14 | By beneficiary uses shares and is a two-line list, not the mock's table. A retired subcategory keeps its line while it has spending or a target and cannot get a new one. Planned surplus is not built (in the specification's table, not in the build table or mock). `view_months` offers next month once a budget exists. |
 | 2026-12-22 | 13 | A payee is linked to a debt on the Payees edit form (**Interest and fees belong to**), because manual check 2 needs it and nothing else could set it. A payee keeps a debt that was later closed; a new link to a closed debt is refused. |
 | 2026-12-22 | 13 | A schedule counts while it is on and its end is after today, at any frequency; Monthly repayments adds the monthly ones only. A debt with any open-ended schedule has no end, payments left or still to pay. Monthly and still to pay are in the paying account's currency; owed and interest in the debt's own. |
 | 2026-12-22 | 13 | A joint debt's card shows the whole amount with its share badge; Total owed takes your share, to match Accounts and net worth. No repayment recorded means never. Interest and fees are counted once: to the debt the money left, else to the payee's linked debt. |
@@ -135,5 +139,6 @@ Steps marked **Needs you** in a task that are not yet done.
 | 11 | Do manual checks 1–7. Say whether net worth should show the change since last month (in the specification's table, not in the build table), and whether the spending part of the bar should stay ember |
 | 12 | Set up your real recurring items (rent, salary, loan repayments) and do the brief's manual checks. Say whether upcoming rows should also offer Confirm, and whether Left after commitments should use the actual amount once an item is confirmed |
 | 13 | Do manual checks 1–4 with your real debts. Say whether Total owed should be your share (built) or the whole balance, whether No repayment recorded should mean ever (built) or this month, and whether the debt field on a payee is wanted |
+| 14 | Set a few real targets and do manual checks 1–7. Say whether Planned surplus belongs on Budget, whether setting an earlier month should overwrite a later month's own target (today it is kept), and whether By beneficiary as a list is fine |
 | 15 | A `ledger` database on the prod Postgres; a service account with access to the sheet, key path in the environment file |
 | 18 | Agreement to clear the test data; the go-ahead to commit and push |

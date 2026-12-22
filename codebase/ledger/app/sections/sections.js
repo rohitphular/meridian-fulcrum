@@ -7,6 +7,7 @@
 //   month  — true for a screen about one month: the header shows the month picker
 import { renderAccounts } from './accounts.js';
 import { renderAdd } from './add.js';
+import { renderBudget } from './budget.js';
 import { renderCategories } from './categories.js';
 import { renderDebts } from './debts.js';
 import { renderHome } from './home.js';
@@ -20,6 +21,7 @@ export const SECTIONS = [
   { key: 'transactions', label: 'Transactions', icon: 'list', render: renderTransactions, month: true },
   { key: 'add', label: 'Add transaction', dockLabel: 'Add', icon: 'plus', render: renderAdd },
   { key: 'accounts', label: 'Accounts', icon: 'wallet', render: renderAccounts },
+  { key: 'budget', label: 'Budget', icon: 'target', render: renderBudget, month: true },
   { key: 'debts', label: 'Debts', icon: 'down', render: renderDebts, month: true },
   { key: 'recurring', label: 'Recurring', icon: 'repeat', render: renderRecurring, month: true },
   { key: 'payees', label: 'Payees', icon: 'store', render: renderPayees },

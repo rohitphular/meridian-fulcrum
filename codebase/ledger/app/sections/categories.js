@@ -4,8 +4,8 @@ import { el, esc } from '../core/utils.js';
 import { searchCategories } from '../core/category-search.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
-// Row actions that work. Task 14 adds `budget` here. A row's `actions_later` names the ones the
-// server says are not ready for that row (`add` on kinds the form cannot record).
+// Row actions that work. A row's `actions_later` names the ones the server
+// says are not offered on that row (a retired one).
 const ACTION_HANDLERS = {
   // Opens the add form on this subcategory; what is already typed there stays.
   add: key => {
@@ -17,6 +17,11 @@ const ACTION_HANDLERS = {
   transactions: key => {
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: key };
     document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'transactions' } }));
+  },
+  // Opens Budget with this subcategory chosen and the amount ready to type.
+  budget: key => {
+    state.budget = { ...state.budget, sub: key, amount: '', error: '', focus: true };
+    document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'budget' } }));
   },
   // Opens the new recurring form on this subcategory.
   recurring: key => {
@@ -97,7 +102,7 @@ function _actions(row) {
   const works = action => typeof ACTION_HANDLERS[action.key] === 'function' && !(row.actions_later ?? []).includes(action.key);
   return known.map(action =>
     `<button type="button" data-act="${esc(action.key)}" data-sub="${esc(row.subcategory_key)}"${works(action) ? '' : ' disabled'}>${icon(action.icon)}${esc(action.label)}</button>`).join('')
-    + (known.every(works) ? '' : '<span class="hint acts-note">Greyed actions arrive with later tasks.</span>');
+    + (known.every(works) ? '' : '<span class="hint acts-note">Greyed actions are not offered on a retired category.</span>');
 }
 
 function _toggle(key) {

@@ -1,0 +1,313 @@
+// =============================================================================
+// LEDGER — Budgets: set, change or remove a monthly target (set_budget), and
+// the Budget screen's payload (view_budget): spending against target for one
+// month, how much of the month has gone, and spending by beneficiary.
+// =============================================================================
+
+function budgetsSheet_() {
+  return getOrCreateSheet(BUDGETS_SHEET, BUDGET_COLUMNS, { keyColumns: BUDGET_KEY_COLUMNS });
+}
+
+// 'yyyy-MM' of a start_month or end_month cell, '' when it is empty. Sheets
+// may hand the cell back as a Date; a month typed as 2026-10 is read as well.
+function budgetMonth_(value) {
+  if (Object.prototype.toString.call(value) !== '[object Date]' && isMonth_(value)) return textOf_(value);
+  return dayText_(value).slice(0, 7);
+}
+
+// Live budget rows with their months read: { row, key, start, end }.
+function readBudgets_(sheet) {
+  return liveRows_(sheetToObjects(sheet)).map(function(row) {
+    return { row: row, key: textOf_(row.subcategory_key), start: budgetMonth_(row.start_month), end: budgetMonth_(row.end_month) };
+  }).filter(function(budget) { return budget.key !== '' && budget.start !== ''; });
+}
+
+// Whether a budget applies to `month`.
+function budgetCovers_(budget, month) {
+  return budget.start <= month && (budget.end === '' || budget.end >= month);
+}
+
+// The month before 'yyyy-MM'.
+function previousMonth_(month) {
+  const year = Number(month.slice(0, 4)), number = Number(month.slice(5, 7));
+  return number === 1 ? (year - 1) + '-12' : year + '-' + twoDigits_(number - 1);
+}
+
+// A whole amount without pennies, any other with them: '£250', '£12.40'.
+function budgetMoney_(money, amount, currency) {
+  return money(amount, currency, Number.isInteger(roundMoney_(amount)) ? 0 : MONEY_DECIMALS);
+}
+
+// The active spending subcategories a target can be set on, grouped by
+// category in list order: [{ label, options: [{ value, label }] }].
+// `categories` are the active category rows in sort order (get_options).
+function budgetGroups_(categories) {
+  const groups = [];
+  const byKey = {};
+  categories.forEach(function(row) {
+    if (textOf_(row.kind_key) !== SPENDING_KIND) return;
+    const key = textOf_(row.category_key);
+    if (!Object.prototype.hasOwnProperty.call(byKey, key)) {
+      byKey[key] = { label: textOf_(row.category_value), options: [] };
+      groups.push(byKey[key]);
+    }
+    byKey[key].options.push({ value: textOf_(row.subcategory_key), label: textOf_(row.subcategory_value) });
+  });
+  return groups;
+}
+
+// ── set_budget ────────────────────────────────────────────────────────────────
+
+// Sets the target of one subcategory from `month` on; an empty amount removes
+// it from that month on. Earlier months keep the target they had:
+//   1. a row that starts in `month` is updated (or marked deleted);
+//   2. otherwise the row in force is ended the month before, and a new row
+//      starts in `month` (unless the amount is empty).
+// A target set for a later month stays as it is: the new or changed row ends
+// the month before that one starts (else it has no end), so the periods never
+// overlap.
+// The amount is in the display currency of the moment it is set.
+function setBudget_(body) {
+  if (!isMonth_(body.month)) return { ok: false, error: 'budget_month_invalid' };
+  const month = textOf_(body.month);
+  const key = textOf_(body.subcategory_key);
+  const categories = categoryIndex_();
+  const category = key !== '' && Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
+  if (category === null || !isActive_(category) || textOf_(category.kind_key) !== SPENDING_KIND) return { ok: false, error: 'budget_subcategory_invalid' };
+  const removing = textOf_(body.amount) === '';
+  const typed = removing ? null : parseNumber_(body.amount);
+  if (!removing && (typed === null || roundMoney_(typed) < 0)) return { ok: false, error: 'budget_amount_invalid' };
+  const amount = removing ? null : roundMoney_(typed);
+
+  // Every check has passed.
+  const display = settingValue_('display_currency');
+  const sheet = budgetsSheet_();
+  const own = readBudgets_(sheet).filter(function(budget) { return budget.key === key; });
+  const starting = own.find(function(budget) { return budget.start === month; });
+  const inForce = own.find(function(budget) { return budgetCovers_(budget, month); });
+  // The next target already set for a later month, if any.
+  let next = '';
+  own.forEach(function(budget) { if (budget.start > month && (next === '' || budget.start < next)) next = budget.start; });
+
+  // A new or changed target runs until the month before the next one starts.
+  const until = next === '' ? '' : previousMonth_(next);
+  const name = textOf_(category.subcategory_value);
+  const monthLabel = monthOption_(month).label;
+  let action = 'none';
+  if (starting !== undefined) {
+    if (removing) { softDelete_(starting.row); action = 'removed'; }
+    else {
+      starting.row.amount = amount;
+      starting.row.currency_code = display;
+      starting.row.end_month = until === '' ? '' : until + '-01';
+      stampUpdate_(starting.row);
+      action = 'updated';
+    }
+    writeObject_(sheet, starting.row);
+  } else {
+    if (inForce !== undefined) {
+      inForce.row.end_month = previousMonth_(month) + '-01';
+      writeObject_(sheet, stampUpdate_(inForce.row));
+      action = 'removed';
+    }
+    if (!removing) {
+      appendObject_(sheet, stampCreate_({ subcategory_key: key, amount: amount, currency_code: display,
+        start_month: month + '-01', end_month: until === '' ? '' : until + '-01' }));
+      action = 'added';
+    }
+  }
+  console.log('setBudget_: action=' + action + ' month=' + month);
+
+  const money = moneyFormatter_();
+  const message = action === 'none' ? name + ' had no target in ' + monthLabel + '.'
+    : removing ? 'Target removed for ' + name + ' from ' + monthLabel + '.'
+    : 'Target for ' + name + ' is ' + budgetMoney_(money, amount, display) + ' a month from ' + monthLabel
+      + (until === '' ? '.' : (until === month ? ' only' : ' to ' + monthOption_(until).label) + ': ' + monthOption_(next).label + ' already has its own.');
+  return { ok: true, data: { subcategory_key: key, month: month, amount: removing ? '' : amountText_(amount), message: message } };
+}
+
+// ── view_budget ───────────────────────────────────────────────────────────────
+
+// Spending against target for one month, in the display currency.
+//   spent   — spending in the subcategory, each transaction converted at the
+//             rate on its own day and rounded to the penny, as on Home
+//   target  — the row in force for the month, converted at today's rate
+//   left    — target − spent; over when spent > target
+//   pace    — the share of the month gone: 1 for a past month, 0 for a future
+//             one, day ÷ days in the month for this one (home timezone)
+//   shown   — subcategories with spending in the month or a target in force
+//   by beneficiary — each spending transaction's amount × each share
+// A category adds up its subcategories; its target is the sum of theirs and
+// is empty only when none has one.
+// Not cached: it depends on today and on the rates.
+function viewBudget_(params) {
+  const display = settingValue_('display_currency');
+  const month = isMonth_(params.month) ? textOf_(params.month) : currentMonth_();
+  const today = todayText_();
+  const money = moneyFormatter_();
+  const tidy = function(amount) { return budgetMoney_(money, amount, display); };
+  const categories = categoryIndex_();
+  const accountOf = {};
+  readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
+
+  const noRate = {};
+  // An amount in the display currency at the rate on `day`, to the penny;
+  // null (and the currency remembered for the note) when there is no rate.
+  const exchange = function(amount, currency, day) {
+    try { return roundMoney_(convert_(Number(amount) || 0, currency, display, day)); }
+    catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return null; }
+  };
+
+  // The month's spending: per subcategory, per beneficiary, and by necessity.
+  const beneficiaries = readLookup_('beneficiaries');
+  const selfKey = selfKey_(beneficiaries);
+  const spentOf = {}, spentBy = {};
+  let spending = 0, essential = 0, discretionary = 0;
+  liveRows_(readTransactions_()).forEach(function(row) {
+    const at = wallTimeText_(row.occurred_at);
+    if (at.slice(0, 7) !== month) return;
+    const key = textOf_(row.subcategory_key);
+    const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
+    if (category === null || textOf_(category.kind_key) !== SPENDING_KIND) return;
+    const account = Object.prototype.hasOwnProperty.call(accountOf, String(row.from_account_id)) ? accountOf[String(row.from_account_id)] : null;
+    const amount = account === null ? 0 : (exchange(row.from_amount, textOf_(account.currency_code), at.slice(0, 10)) || 0);
+    spentOf[key] = (spentOf[key] || 0) + amount;
+    spending += amount;
+    if (textOf_(category.necessity) === BUDGET_ESSENTIAL) essential += amount;
+    if (textOf_(category.necessity) === BUDGET_DISCRETIONARY) discretionary += amount;
+    const split = splitOf_(row, SPENDING_KIND, selfKey);
+    beneficiaryAmounts_(amount, split).forEach(function(part, i) {
+      const who = split[i].beneficiary_key;
+      spentBy[who] = (spentBy[who] || 0) + part;
+    });
+  });
+  spending = roundMoney_(spending); essential = roundMoney_(essential); discretionary = roundMoney_(discretionary);
+
+  // The targets in force this month, at today's rate.
+  const budgets = readBudgets_(budgetsSheet_());
+  const targetOf = {};
+  budgets.forEach(function(budget) {
+    if (!budgetCovers_(budget, month)) return;
+    const target = exchange(roundMoney_(Number(budget.row.amount) || 0), textOf_(budget.row.currency_code), today);
+    if (target !== null) targetOf[budget.key] = target;
+  });
+
+  // Share of the month gone.
+  const thisMonth = today.slice(0, 7);
+  const daysInMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const pace = month < thisMonth ? 1 : month > thisMonth ? 0 : Number(today.slice(8, 10)) / daysInMonth;
+
+  // One line of the list: a subcategory or a category. `target` null: none.
+  const line = function(key, name, spent, target, badge) {
+    const has = target !== null;
+    const over = has && spent > target;
+    return {
+      key:         key,
+      name:        name,
+      badge:       badge,
+      spent:       amountText_(spent),
+      spent_text:  tidy(spent),
+      has_target:  has,
+      target:      has ? amountText_(target) : '',
+      of_text:     has ? 'of ' + tidy(target) : '',
+      left:        has ? amountText_(target - spent) : '',
+      left_text:   !has ? '' : over ? tidy(spent - target) + ' over' : tidy(target - spent) + ' left',
+      over:        over,
+      // A target of nothing is full the moment anything is spent.
+      bar_percent: !has ? '' : (target > 0 ? Math.min(100, spent / target * 100) : spent > 0 ? 100 : 0).toFixed(2),
+    };
+  };
+
+  // Categories in list order, each with the subcategories that have spending
+  // or a target; retired subcategories included, since history is history.
+  const groups = [];
+  const groupOf = {};
+  let lines = 0;
+  bySortOrder_(Object.keys(categories).map(function(key) { return categories[key]; })).forEach(function(row) {
+    const key = textOf_(row.subcategory_key);
+    const hasSpending = Object.prototype.hasOwnProperty.call(spentOf, key);
+    const hasTarget = Object.prototype.hasOwnProperty.call(targetOf, key);
+    if (textOf_(row.kind_key) !== SPENDING_KIND || (!hasSpending && !hasTarget)) return;
+    const categoryKey = textOf_(row.category_key);
+    if (!Object.prototype.hasOwnProperty.call(groupOf, categoryKey)) {
+      groupOf[categoryKey] = { key: categoryKey, name: textOf_(row.category_value), spent: 0, target: null, rows: [] };
+      groups.push(groupOf[categoryKey]);
+    }
+    const group = groupOf[categoryKey];
+    const spent = roundMoney_(hasSpending ? spentOf[key] : 0);
+    group.spent += spent;
+    if (hasTarget) group.target = (group.target === null ? 0 : group.target) + targetOf[key];
+    group.rows.push(line(key, textOf_(row.subcategory_value), spent, hasTarget ? targetOf[key] : null,
+      textOf_(row.necessity) === BUDGET_DISCRETIONARY ? 'Discretionary' : ''));
+    lines++;
+  });
+
+  // By beneficiary: largest first, with the share of all spending.
+  const names = beneficiaryNames_(beneficiaries);
+  const relationOf = {};
+  beneficiaries.forEach(function(row) { relationOf[textOf_(row.beneficiary_key)] = textOf_(row.relationship_key); });
+  const people = Object.keys(spentBy).map(function(key) {
+    return { key: key, name: Object.prototype.hasOwnProperty.call(names, key) ? names[key] : key, amount: roundMoney_(spentBy[key]),
+      relationship: Object.prototype.hasOwnProperty.call(relationOf, key) ? relationOf[key] : '' };
+  }).filter(function(person) { return person.amount > 0; })
+    .sort(function(a, b) { return b.amount - a.amount || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+
+  const missing = Object.keys(noRate);
+  const monthLabel = monthOption_(month).label;
+  const anyTarget = Object.keys(targetOf).length > 0;
+  return {
+    ok: true,
+    data: {
+      month:            month,
+      month_label:      monthLabel,
+      today:            today,
+      display_currency: display,
+      title:            'Budget',
+      sub:              anyTarget ? 'The line on each bar is how far through the month you are.' : '',
+      note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.',
+      pace:             pace.toFixed(4),
+      pace_percent:     (pace * 100).toFixed(2),
+      pace_label:       'Share of the target spent; the line is how much of the month has gone',
+      form: {
+        subcategory_label: 'Subcategory',
+        amount_label:      'Monthly target in ' + display,
+        button:            'Set target',
+        hint:              'Applies from ' + monthLabel + '. Leave the amount empty to remove a target.',
+      },
+      spending:   { amount: amountText_(spending), text: tidy(spending) },
+      count:      lines,
+      // No target anywhere yet: the list still shows the spending, with this above it.
+      invite:     budgets.length === 0 && lines > 0 ? 'No targets yet. Choose a subcategory above and set the first one to see how the month is going.' : '',
+      empty_text: budgets.length === 0 ? 'Nothing spent in ' + monthLabel + ' and no targets yet. Choose a subcategory above and set the first one.'
+                                       : 'Nothing spent in ' + monthLabel + ', and no target applies to it.',
+      empty_icon: BUDGET_EMPTY_ICON,
+      groups:     groups.map(function(group) {
+        const sent = line(group.key, group.name, roundMoney_(group.spent), group.target === null ? null : roundMoney_(group.target), '');
+        sent.rows = group.rows;
+        return sent;
+      }),
+      beneficiaries: {
+        title:      'By beneficiary',
+        empty_text: 'No spending in ' + monthLabel + ' yet.',
+        note:       'From the beneficiary split on each spending transaction.',
+        rows:       people.map(function(person) {
+          const share = spending > 0 ? person.amount / spending * 100 : 0;
+          return {
+            key:               person.key,
+            name:              person.name,
+            icon:              BUDGET_BENEFICIARY_ICON,
+            relationship:      person.relationship,
+            relationship_text: person.relationship === '' ? 'Relationship not set' : relationshipLabel_(person.relationship),
+            amount:            amountText_(person.amount),
+            text:              tidy(person.amount),
+            percent:           share.toFixed(2),
+            percent_text:      (share > 0 && share < 1 ? '<1' : String(Math.round(share))) + '%',
+          };
+        }),
+        essential:     { label: 'Essential', amount: amountText_(essential), text: tidy(essential) },
+        discretionary: { label: 'Discretionary', amount: amountText_(discretionary), text: tidy(discretionary) },
+        split_text:    spending > 0 ? 'Essential ' + tidy(essential) + ' \u00b7 discretionary ' + tidy(discretionary) + '.' : '',
+      },
+    },
+  };
+}
