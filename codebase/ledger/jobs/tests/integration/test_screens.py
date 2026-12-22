@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+from decimal import Decimal
 
 import pytest
 
@@ -120,6 +121,7 @@ def test_a_month_shows_the_same_figures_after_it_has_left_the_sheet(live, connec
                 "income": tiles["income"],
                 "spending": tiles["spending"],
                 "debt_repaid": tiles["debt"],
+                "paid_to_cards": home["cards_paid"]["amount"],
                 "invested": tiles["invest"],
                 "left_over": home["left_over"]["amount"],
                 "essential": home["essential"]["amount"],
@@ -128,6 +130,9 @@ def test_a_month_shows_the_same_figures_after_it_has_left_the_sheet(live, connec
                 "count": home["count"],
             }
             assert {key: report.get(key) for key in shown} == shown, month
+            # The month has a repayment to a card (counted once, as the spending it paid for) and one to a loan.
+            assert shown["paid_to_cards"] != "0.00" and shown["debt_repaid"] != "0.00" and home["cards_paid"]["show"] is True
+            assert Decimal(shown["left_over"]) == Decimal(shown["income"]) - Decimal(shown["spending"]) - Decimal(shown["debt_repaid"]) - Decimal(shown["invested"])
             assert (report["display_currency"], report["missing_rates"]) == (display, [])
             # The row Home shows for it among the earlier months.
             assert earlier[month] == {"income": tiles["income"], "spending": tiles["spending"], "debt": tiles["debt"], "invest": tiles["invest"], "left": home["left_over"]["amount"]}

@@ -164,7 +164,9 @@ def test_a_pruned_month_reads_from_postgres_exactly_as_the_sheet_showed_it(live,
     assert body["data"].pop("worth_by_month") == {"show": False, "title": "Net worth by month", "sub": "", "label": "", "old": False, "old_text": "", "note": "", "rows": []}
     assert body["data"] == home
     # Not a trivial match: the month has income, spending in two currencies, a repayment and a net worth.
-    assert (home["tiles"][0]["text"], home["tiles"][1]["amount"], home["tiles"][2]["amount"]) == ("\u00a32,100", "96.10", "120.00")
+    # The 120.00 went to the card, so it is not debt repaid: the sentence under the tiles says where it went.
+    assert (home["tiles"][0]["text"], home["tiles"][1]["amount"], home["tiles"][2]["amount"]) == ("\u00a32,100", "96.10", "0.00")
+    assert home["cards_paid"] == {"amount": "120.00", "text": "\u00a3120", "show": True, "note": "\u00a3120 paid to cards is not counted here: what was bought on them is already in Spending."}
     assert home["net_worth"]["amount"] != "0.00"
 
     body = route(service, "GET", "/view/transactions?month=2026-07", b"")[1]

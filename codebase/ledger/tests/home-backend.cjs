@@ -64,7 +64,8 @@ function fixture() {
   saved(post(spend(ids, 'groceries', '250', '06')));
   saved(post(spend(ids, 'takeaway-delivery', '120', '07')));
   saved(post(spend(ids, 'rent', '1000', '02')));
-  saved(post(move('debt-repayment', ids.bank, ids.card, '500', '10')));
+  // To the loan: a repayment to a card is not Debt repaid since version 0.24 (count-once-backend.cjs).
+  saved(post(move('debt-repayment', ids.bank, ids.loan, '500', '10')));
   saved(post(move('invest', ids.bank, ids.shares, '300', '11')));
   saved(post(move('investment-withdrawal', ids.shares, ids.bank, '100', '12')));
   saved(post(move('borrowing', ids.loan, ids.bank, '600', '13')));
@@ -134,9 +135,9 @@ test('net worth is every active account today, as the Accounts screen adds it up
   const accounts = saved(runtime.get({ action: 'view_accounts' }));
   const d = home(runtime);
   assert.deepEqual([d.net_worth.amount, d.net_worth.text, d.net_worth.label], [accounts.net_worth.amount, accounts.net_worth.text, 'Net worth']);
-  // By hand: bank 5000+6400−250−120−1000−500−300+100+600−1000−50 = 8880; savings 1250; card −183;
-  // loan −2194; shares 5200; ₹37,000 at today's rate is £321.74.
-  assert.equal(d.net_worth.amount, (8880 + 1250 - 183 - 2194 + 5200 + 321.74).toFixed(2));
+  // By hand: bank 5000+6400−250−120−1000−500−300+100+600−1000−50 = 8880; savings 1250; card −683;
+  // loan −1694; shares 5200; ₹37,000 at today's rate is £321.74.
+  assert.equal(d.net_worth.amount, (8880 + 1250 - 683 - 1694 + 5200 + 321.74).toFixed(2));
   assert.equal(home(runtime, '2026-10').net_worth.amount, d.net_worth.amount);
   // A closed account is not in it.
   const savings = accounts.groups.flatMap(group => group.accounts).find(account => account.id === ids.savings);
@@ -150,7 +151,7 @@ test('net worth is every active account today, as the Accounts screen adds it up
 test('a month with no income: shares are empty, never NaN or Infinity, and the month is short', () => {
   const { runtime, ids, post } = setup();
   saved(post(spend(ids, 'groceries', '80', '03')));
-  saved(post(move('debt-repayment', ids.bank, ids.card, '20', '04')));
+  saved(post(move('debt-repayment', ids.bank, ids.loan, '20', '04')));
   const d = home(runtime);
   assert.deepEqual(d.where.rows.map(row => [row.label, row.share_text, row.bar]), [['Food', '', '100.00'], ['Debt repaid', '', '25.00']]);
   assert.equal(/NaN|Infinity|null/.test(JSON.stringify(d)), false);

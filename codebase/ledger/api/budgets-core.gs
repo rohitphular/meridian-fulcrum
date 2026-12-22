@@ -135,7 +135,8 @@ function setBudget_(body) {
 
 // Planned surplus for `month`: expected income − commitments − the targets
 // of everything that is not already a commitment.
-//   expected income, commitments — what Recurring expects in that month
+//   expected income, commitments — what Recurring expects in that month; a
+//             repayment to a card is not one, and the note says so
 //   targets — the targets in force in that month; a subcategory that also has
 //             a recurring transaction in the month is counted once, as the
 //             commitment
@@ -176,6 +177,8 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
     notes.push(twice.length === 1 ? twice[0] + ' has a target and a recurring transaction: the recurring amount is a commitment, and only the rest of the target is counted as a target.'
       : twice.slice(0, -1).join(', ') + ' and ' + twice[twice.length - 1] + ' each have a target and a recurring transaction: the recurring amounts are commitments, and only the rest of each target is counted as a target.');
   }
+  // A repayment to a card is not a commitment (monthPlan_): say where it went.
+  if (hasFigure && plan.cards > 0) notes.push(tidy(plan.cards) + ' of repayments to cards is not a commitment here: what is bought on the cards is already counted as bills and targets.');
   return {
     show:        counted > 0 || plan.count > 0,
     title:       'Planned surplus',
@@ -186,6 +189,8 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
     tone:        hasFigure && surplus < 0 ? 'neg' : '',
     income:      amountText_(plan.income),
     commitments: amountText_(plan.commitments),
+    // Expected repayments to cards: in no figure here; the note says so.
+    cards:       amountText_(plan.cards),
     targets:     amountText_(targets),
     // How it was worked out, or why there is no figure.
     line:        !hasFigure ? 'No income is expected in ' + monthLabel + ', so there is no planned surplus yet. Add your pay on Recurring.'

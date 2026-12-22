@@ -50,7 +50,7 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
     figures = month_figures(book, month)
     display, missing = book.display, figures["missing"]
     income, spending, repaid, invested, left = figures["income"], figures["spending"], figures["repaid"], figures["invested"], figures["left"]
-    essential, discretionary, borrowed, count = figures["essential"], figures["discretionary"], figures["borrowed"], figures["count"]
+    essential, discretionary, borrowed, count, cards = figures["essential"], figures["discretionary"], figures["borrowed"], figures["count"], figures["cards"]
     net_worth = book.net_worth(missing)
 
     def total(amount: float) -> str:
@@ -115,6 +115,12 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
             "warning": borrowed > 0,
             "title": total(borrowed) + " was borrowed this month." if borrowed > 0 else "",
             "detail": "Borrowed money is a transfer from a debt account, not income, so it is not counted in what is left over." if borrowed > 0 else "",
+        },
+        "cards_paid": {
+            "amount": amount_text(cards),
+            "text": total(cards),
+            "show": cards > 0,
+            "note": total(cards) + " paid to cards is not counted here: what was bought on them is already in Spending." if cards > 0 else "",
         },
         "where": {
             "title": "Where it went",

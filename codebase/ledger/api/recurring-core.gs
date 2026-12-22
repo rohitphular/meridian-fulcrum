@@ -128,7 +128,10 @@ function recurringLocked_(row) {
 
 // What `month` expects from the recurring transactions, as the Recurring
 // screen counts it: income, commitments (spending and debt repayments), and
-// the spending subcategories that have a commitment (`committed`). Each
+// the spending subcategories that have a commitment (`committed`). A
+// repayment to a debt that spending can be paid from (a card:
+// spendableDebtSubtypes_) is not a commitment, because what is bought on it is
+// already one or is inside a target; those are added up as `cards`. Each
 // occurrence counts at its expected amount; one that was switched off counts
 // only where it was confirmed. `inPlan(amount, currency)` gives the amount in
 // the currency of the plan, to the penny.
@@ -137,7 +140,8 @@ function monthPlan_(month, inPlan) {
   const accountOf = {};
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
   const display = settingValue_('display_currency');
-  let income = 0, commitments = 0, count = 0;
+  const cardLike = spendableDebtSubtypes_();
+  let income = 0, commitments = 0, cards = 0, count = 0;
   const committed = {};
   readRecurring_().forEach(function(row) {
     const key = textOf_(row.subcategory_key);
@@ -151,11 +155,12 @@ function monthPlan_(month, inPlan) {
       if (!isActive_(row) && matchOccurrence_(row, date) === null) return;
       count++;
       if (kind === INCOME_KIND) income += inPlan(amount, currency);
-      if (kind === SPENDING_KIND || key === RECURRING_DEBT_REPAYMENT) commitments += inPlan(amount, currency);
+      if (key === RECURRING_DEBT_REPAYMENT && isSpendableDebt_(to, cardLike)) cards += inPlan(amount, currency);
+      else if (kind === SPENDING_KIND || key === RECURRING_DEBT_REPAYMENT) commitments += inPlan(amount, currency);
       if (kind === SPENDING_KIND) committed[key] = (committed[key] || 0) + inPlan(amount, currency);
     });
   });
-  return { income: roundMoney_(income), commitments: roundMoney_(commitments), committed: committed, count: count };
+  return { income: roundMoney_(income), commitments: roundMoney_(commitments), cards: roundMoney_(cards), committed: committed, count: count };
 }
 
 // ── Words ─────────────────────────────────────────────────────────────────────
@@ -262,6 +267,7 @@ function stopRecurring_(body) {
 // month (same week for a weekly one), else *due* when its day is today or
 // earlier, else *upcoming*. The figures are of what is expected, in the
 // display currency at the latest rate: they are a plan, not a record.
+// Commitments leave out a repayment to a card (see monthPlan_), and say so.
 // Not cached: it depends on today and on the rates.
 function viewRecurring_(params) {
   const display = settingValue_('display_currency');
@@ -276,6 +282,8 @@ function viewRecurring_(params) {
   const frequencies = recurringFrequencies_();
   const monthOption = monthOption_(month);
   const monthShort = monthOption.short_label.slice(0, 3);
+
+  const cardLike = spendableDebtSubtypes_();
 
   const noRate = {};
   // An amount in the display currency at the latest rate, to the penny; 0
@@ -303,6 +311,8 @@ function viewRecurring_(params) {
       && (!hasFrom || (from !== null && isActive_(from))) && (!hasTo || (to !== null && isActive_(to)));
     const sign = hasFrom && hasTo ? '' : hasFrom ? '\u2212' : '+';
     return {
+      // A repayment to a card is expected like any other, and is not a commitment.
+      toCard: key === RECURRING_DEBT_REPAYMENT && isSpendableDebt_(to, cardLike),
       row: row, id: String(row.id), name: textOf_(row.name), key: key, kind: kind, category: category,
       currency: currency, amount: amount, endOn: endOn, usable: usable,
       subcategory: category === null ? key : textOf_(category.subcategory_value),
@@ -314,7 +324,7 @@ function viewRecurring_(params) {
     };
   };
 
-  let income = 0, commitments = 0;
+  let income = 0, commitments = 0, cards = 0;
   const rows = [];
   const all = readRecurring_().map(describe);
   all.forEach(function(item) {
@@ -325,7 +335,8 @@ function viewRecurring_(params) {
       if (match === null && !isActive_(row)) return;
       const status = match !== null ? 'done' : date <= today ? 'due' : 'upcoming';
       if (item.kind === INCOME_KIND) income += inDisplay(item.amount, item.currency);
-      if (item.kind === SPENDING_KIND || item.key === RECURRING_DEBT_REPAYMENT) commitments += inDisplay(item.amount, item.currency);
+      if (item.toCard) cards += inDisplay(item.amount, item.currency);
+      else if (item.kind === SPENDING_KIND || item.key === RECURRING_DEBT_REPAYMENT) commitments += inDisplay(item.amount, item.currency);
 
       let actualText = '';
       if (match !== null) {
@@ -372,7 +383,7 @@ function viewRecurring_(params) {
     });
   });
   rows.sort(function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
-  income = roundMoney_(income); commitments = roundMoney_(commitments);
+  income = roundMoney_(income); commitments = roundMoney_(commitments); cards = roundMoney_(cards);
   const left = roundMoney_(income - commitments);
 
   // Everything that is set up, running ones first, so one that does not fall
@@ -444,7 +455,7 @@ function viewRecurring_(params) {
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       figures: [
         figure('income', 'Expected income', income, 'pos', ''),
-        figure('commitments', 'Commitments', commitments, '', 'bills and debt repayments'),
+        figure('commitments', 'Commitments', commitments, '', 'bills and debt repayments' + (cards > 0 ? '; ' + money(cards, display, 0) + ' to cards is not counted' : '')),
         // Red only when what is expected does not cover what is committed.
         figure('left', 'Left after commitments', left, left < 0 ? 'neg' : '', ''),
       ],

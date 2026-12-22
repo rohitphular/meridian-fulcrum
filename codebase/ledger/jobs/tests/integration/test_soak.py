@@ -6,7 +6,9 @@ Fixed seeds, so a failure can be run again. After every sync:
 - every step passed (Verify among them: each account's balance agrees to the penny);
 - the sheet's balances are PostgreSQL's, compared here as well and not only by Verify;
 - every screen answers for the months around today;
-- net worth is one figure: Home's, Accounts', and the one the job works out from the whole history.
+- net worth is one figure: Home's, Accounts', and the one the job works out from the whole history;
+- a month's figures are one set: the sheet's Home and the monthly report the job writes from PostgreSQL,
+  to the penny, repayments to cards (counted once, as the spending they paid for) and to loans included.
 
 No operation may be answered with a failure of the server itself (request_failed), synced or not.
 """
@@ -45,6 +47,9 @@ class _Life:
         self.answers: dict[str, int] = {}
         self.refusals: dict[str, int] = {}
         self.display = "GBP"
+        # Whether some month, at some sync, had a repayment to a card and one to another debt.
+        self.paid_cards = self.repaid_debt = False
+        self.loan = ""
 
     # ── What the sheet has now ───────────────────────────────────────────────
     def form(self) -> dict:
@@ -136,8 +141,8 @@ class _Life:
             self.post("delete_transaction", action="delete_transaction", id=row["id"], expected_updated_at=row["updated_at"])
 
     def add_account(self) -> None:
-        subtype = self.rnd.choice(["current", "savings", "cash", "credit-card", "personal-loan", "stocks-shares", "property", "pension"])
-        debt = subtype in ("credit-card", "personal-loan")
+        subtype = self.rnd.choice(["current", "savings", "cash", "credit-card", "bnpl", "personal-loan", "stocks-shares", "property", "pension"])
+        debt = subtype in ("credit-card", "bnpl", "personal-loan")
         opening = self.rnd.choice(["0", "250.75", "1,000", "12,345.67"])
         self.post(
             "create_account",
@@ -228,6 +233,43 @@ class _Life:
                 body["occurred_at"] = fill["occurred_at"] or self.live.now.strftime("%Y-%m-%dT%H:%M")
                 self.post("confirm_recurring", action="create_transaction", **body)
 
+    def repay_debts(self) -> None:
+        """Not random: before each sync, pay the card and pay the loan, so that every month that is
+        compared has a repayment that is counted once (the card's) and one that is debt repaid."""
+        ids, now = self.live.ids, self.live.now.strftime("%Y-%m-%dT%H:%M")
+        if self.loan == "":
+            answer = self.live.post(
+                action="create_account",
+                name="Soak Loan",
+                institution="",
+                subtype_key="personal-loan",
+                currency_code="INR",
+                ownership_percent="100",
+                tracking_from="2026-06-01",
+                opening_balance="-900000",
+            )
+            self.loan = ok(answer)["id"]
+        self.post(
+            "create_transaction",
+            action="create_transaction",
+            subcategory_key="debt-repayment",
+            occurred_at=now,
+            from_account_id=ids["bank"],
+            from_amount="61.17",
+            to_account_id=ids["card"],
+            to_amount="61.17",
+        )
+        self.post(
+            "create_transaction",
+            action="create_transaction",
+            subcategory_key="debt-repayment",
+            occurred_at=now,
+            from_account_id=ids["bank"],
+            from_amount="43.21",
+            to_account_id=self.loan,
+            to_amount="4990.75",
+        )
+
     def change_people(self) -> None:
         self.post("create_beneficiary", action="create_beneficiary", beneficiary_value=f"Person {self.rnd.randrange(10000)}")
 
@@ -280,6 +322,25 @@ def _check(life: _Life, connect, query, steps) -> None:
     period, payload = max(query("SELECT period, payload FROM reports WHERE report_key = 'net-worth' AND period <> 'all'"))
     assert (period, payload["display_currency"]) == (live.now.strftime("%Y-%m"), life.display)
     assert payload["net_worth"] == home["net_worth"]["amount"], f"the job says {payload['net_worth']}, the sheet {home['net_worth']['amount']}"
+    # A month still in the sheet: Home there and the report from PostgreSQL say the same, and add up.
+    for month in months[:2]:
+        found = query("SELECT payload FROM reports WHERE report_key = 'monthly-summary' AND period = %s", (month,))
+        if not found:
+            continue
+        report, shown = found[0][0], ok(live.get(action="view_home", month=month))
+        tiles = {tile["key"]: tile["amount"] for tile in shown["tiles"]}
+        sheet = {
+            "income": tiles["income"],
+            "spending": tiles["spending"],
+            "debt_repaid": tiles["debt"],
+            "paid_to_cards": shown["cards_paid"]["amount"],
+            "invested": tiles["invest"],
+            "left_over": shown["left_over"]["amount"],
+        }
+        assert {key: report[key] for key in sheet} == sheet, month
+        assert Decimal(sheet["left_over"]) == Decimal(sheet["income"]) - Decimal(sheet["spending"]) - Decimal(sheet["debt_repaid"]) - Decimal(sheet["invested"]), month
+        life.paid_cards = life.paid_cards or Decimal(sheet["paid_to_cards"]) > 0
+        life.repaid_debt = life.repaid_debt or Decimal(sheet["debt_repaid"]) > 0
     # The groups on Accounts add up to the headline (each is shown to the penny, so to within a penny each).
     total = sum(Decimal(group["total"]) for group in accounts["groups"])
     assert abs(total - Decimal(accounts["net_worth"]["amount"])) <= Decimal("0.01") * len(accounts["groups"])
@@ -294,6 +355,7 @@ def test_a_few_hundred_random_operations_with_syncs_and_prunes_between_them(live
     for count in range(1, OPERATIONS + 1):
         life.step()
         if count % SYNC_EVERY == 0:
+            life.repay_debts()
             steps = sync(live, connect, rate_source=source)
             _check(life, connect, query, steps)
             cutoffs.add(life.form()["earliest_at"])
@@ -323,3 +385,4 @@ def test_a_few_hundred_random_operations_with_syncs_and_prunes_between_them(live
     assert done.get("merge_payee", 0) + done.get("update_payee", 0) + done.get("retire_payee", 0) > 0
     assert sum(done.values()) > OPERATIONS * 0.6, (done, life.refusals)
     assert len(cutoffs) >= 4, cutoffs
+    assert life.paid_cards and life.repaid_debt, "the life had a repayment to a card and one to a loan"

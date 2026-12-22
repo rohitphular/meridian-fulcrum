@@ -27,10 +27,19 @@ export function homePage(h) {
     + (d.note === '' ? '' : message('warn', d.note))
     + _hero(d)
     + `<div class="grid home-tiles">${d.tiles.map(_tile).join('')}</div>`
+    + cardsNote(d.cards_paid)
     + (d.borrowed.warning ? `<div class="msg warn" role="status">${icon('info')}<div><b>${esc(d.borrowed.title)}</b> ${esc(d.borrowed.detail)}</div></div>` : '')
     + _where(d.where)
     + worthCard(d.worth_by_month)
     + earlierCard(d, runMode());
+}
+
+// Under the tiles, the server's sentence about what was paid to cards: it is in
+// no figure, because what was bought on them is already Spending. Nothing is
+// drawn when nothing was paid, or from a server that does not send it.
+export function cardsNote(paid) {
+  if (paid === null || typeof paid !== 'object' || paid.show !== true || typeof paid.note !== 'string' || paid.note === '') return '';
+  return `<p class="sub home-cards">${esc(paid.note)}</p>`;
 }
 
 // Net worth at each month end, newest first, as the report has it: the month,

@@ -18,6 +18,11 @@ It answers six questions:
 | 5 | When does each debt end, and what does that free up? | Debts |
 | 6 | Am I on track this month? | Budget |
 
+On Home, `Left over = Income − Spending − Debt repaid − Invested`. A repayment to a
+card or to buy now pay later is counted once: what was bought on it is already in
+Spending, so the repayment is not in Debt repaid (Home says how much was paid to cards
+in a sentence under the tiles). Repayments to loans and mortgages are Debt repaid.
+
 There is one environment, `prod`: one sheet, one Apps Script deployment, one database.
 
 | Folder | What it is |

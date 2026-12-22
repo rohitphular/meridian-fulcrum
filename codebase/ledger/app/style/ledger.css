@@ -320,6 +320,8 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .bar i.b-transfer{background:var(--slate)}
 .home-none{margin:0}
 .home-split{margin-bottom:8px}
+/* what was paid to cards: a quiet sentence under the tiles, as wide as they are */
+.home-cards{margin:-4px 2px 14px;max-width:none;overflow-wrap:anywhere}
 .home-split b{color:var(--ink);font-weight:600}
 /* where it went: every bar gets the same room, so their lengths compare; a name and its badge may wrap */
 .home-where .amt{flex:none;min-width:104px}

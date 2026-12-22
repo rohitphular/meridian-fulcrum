@@ -1,5 +1,5 @@
 // A second opinion on every figure. A month of random transactions of every
-// kind (two currencies, a card, a loan, an investment; some deleted, some
+// kind (two currencies, two cards, buy now pay later, a loan, an investment; some deleted, some
 // edited, some split between people), recurring items and targets, is written
 // through the real actions. An independent model, in whole pence and exact
 // integer arithmetic, with none of the server's code, works out what each
@@ -62,9 +62,11 @@ function world(seed) {
   const ok = response => { assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
   const get = params => ok(runtime.get(params));
 
-  const opening = { bank: 5000000, sav: 0, inr: 90000000, card: 0, loan: -900000, sh: 0 };
-  const currency = { bank: 'GBP', sav: 'GBP', inr: 'INR', card: 'GBP', loan: 'GBP', sh: 'GBP' };
-  const subtype = { bank: 'current', sav: 'savings', inr: 'savings', card: 'credit-card', loan: 'personal-loan', sh: 'stocks-shares' };
+  const opening = { bank: 5000000, sav: 0, inr: 90000000, card: 0, rcard: 0, later: 0, loan: -900000, sh: 0 };
+  const currency = { bank: 'GBP', sav: 'GBP', inr: 'INR', card: 'GBP', rcard: 'INR', later: 'GBP', loan: 'GBP', sh: 'GBP' };
+  const subtype = { bank: 'current', sav: 'savings', inr: 'savings', card: 'credit-card', rcard: 'credit-card', later: 'bnpl', loan: 'personal-loan', sh: 'stocks-shares' };
+  // The debts things are bought on: paying one off is counted nowhere, because what was bought already is.
+  const CARDS = ['card', 'rcard', 'later'];
   const id = {};
   for (const key of Object.keys(opening)) {
     id[key] = ok(post({ action: 'create_account', name: key, institution: '', subtype_key: subtype[key], currency_code: currency[key], ownership_percent: '100', tracking_from: '2026-01-01', opening_balance: text(opening[key]) })).id;
@@ -84,15 +86,15 @@ function world(seed) {
     const other = (first, second) => currency[first] === currency[second] ? null : amount(currency[second]);
     if (kind === 'income') { entry.to = pick(['bank', 'inr']); entry.toAmount = amount(currency[entry.to]); entry.key = 'monthly-pay'; entry.bucket = 'income'; }
     if (kind === 'spend') {
-      entry.from = pick(['bank', 'inr', 'card']); entry.fromAmount = amount(currency[entry.from]); entry.key = pick(['groceries', 'takeaway-delivery', 'rent', 'coffee-snacks']); entry.bucket = 'spending';
+      entry.from = pick(['bank', 'inr', 'card', 'rcard', 'later']); entry.fromAmount = amount(currency[entry.from]); entry.key = pick(['groceries', 'takeaway-delivery', 'rent', 'coffee-snacks']); entry.bucket = 'spending';
       if (rnd() < 0.5) entry.people = people.filter(() => rnd() < 0.6);
     }
-    if (kind === 'repay') { entry.from = pick(['bank', 'inr']); entry.to = pick(['card', 'loan']); entry.fromAmount = amount(currency[entry.from]); entry.toAmount = other(entry.from, entry.to) ?? entry.fromAmount; entry.key = 'debt-repayment'; entry.bucket = 'repaid'; }
+    if (kind === 'repay') { entry.from = pick(['bank', 'inr']); entry.to = pick(['card', 'rcard', 'later', 'loan', 'loan']); entry.fromAmount = amount(currency[entry.from]); entry.toAmount = other(entry.from, entry.to) ?? entry.fromAmount; entry.key = 'debt-repayment'; entry.bucket = CARDS.includes(entry.to) ? 'cards' : 'repaid'; }
     if (kind === 'invest') { entry.from = pick(['bank', 'inr']); entry.to = 'sh'; entry.fromAmount = amount(currency[entry.from]); entry.toAmount = other(entry.from, entry.to) ?? entry.fromAmount; entry.key = 'invest'; entry.bucket = 'invested'; }
     if (kind === 'withdraw') { entry.from = 'sh'; entry.to = pick(['bank', 'inr']); entry.toAmount = amount(currency[entry.to]); entry.fromAmount = other(entry.to, entry.from) ?? entry.toAmount; entry.key = 'investment-withdrawal'; entry.bucket = 'withdrawn'; }
     if (kind === 'borrow') { entry.from = 'loan'; entry.to = 'bank'; entry.fromAmount = entry.toAmount = amount('GBP'); entry.key = 'borrowing'; entry.bucket = 'borrowed'; }
     if (kind === 'move') { entry.from = 'bank'; entry.to = pick(['sav', 'inr']); entry.fromAmount = amount('GBP'); entry.toAmount = other(entry.from, entry.to) ?? entry.fromAmount; entry.key = 'move-money'; }
-    if (kind === 'adjust') { entry.to = pick(['bank', 'inr', 'card']); entry.toAmount = amount(currency[entry.to]); entry.key = 'balance-increase'; }
+    if (kind === 'adjust') { entry.to = pick(['bank', 'inr', 'card', 'rcard']); entry.toAmount = amount(currency[entry.to]); entry.key = 'balance-increase'; }
     return entry;
   }
   const body = entry => ({
@@ -125,9 +127,9 @@ function world(seed) {
 
   // Recurring items and targets for the plan of December (today's month), all monthly.
   const plan = [];
-  const recurring = (name, key, side, account, amountPence, day) => {
-    ok(post({ action: 'create_recurring', name, subcategory_key: key, [side + '_account_id']: id[account], ...(key === 'debt-repayment' ? { to_account_id: id.loan } : {}), amount: text(amountPence), frequency: 'monthly', day_of_month: String(day), start_on: '2026-11-01' }));
-    plan.push({ key, account, amount: amountPence });
+  const recurring = (name, key, side, account, amountPence, day, debt = 'loan') => {
+    ok(post({ action: 'create_recurring', name, subcategory_key: key, [side + '_account_id']: id[account], ...(key === 'debt-repayment' ? { to_account_id: id[debt] } : {}), amount: text(amountPence), frequency: 'monthly', day_of_month: String(day), start_on: '2026-11-01' }));
+    plan.push({ key, account, amount: amountPence, toCard: key === 'debt-repayment' && CARDS.includes(debt) });
   };
   recurring('Pay', 'monthly-pay', 'to', 'bank', 200000 + Math.floor(rnd() * 300000), 25);
   recurring('Rupee pay', 'monthly-pay', 'to', 'inr', 3000000 + Math.floor(rnd() * 9000000), 28);
@@ -135,6 +137,9 @@ function world(seed) {
   recurring('Veg box', 'groceries', 'from', 'bank', 1000 + Math.floor(rnd() * 9000), 5);
   recurring('Tiffin', 'groceries', 'from', 'inr', 100000 + Math.floor(rnd() * 400000), 12);
   recurring('Loan', 'debt-repayment', 'from', 'bank', 10000 + Math.floor(rnd() * 30000), 15);
+  recurring('Card', 'debt-repayment', 'from', 'bank', 10000 + Math.floor(rnd() * 30000), 16, 'card');
+  recurring('Rupee card', 'debt-repayment', 'from', 'inr', 100000 + Math.floor(rnd() * 400000), 17, 'rcard');
+  recurring('Pay later', 'debt-repayment', 'from', 'bank', 1000 + Math.floor(rnd() * 9000), 18, 'later');
   const targets = { groceries: 5000 + Math.floor(rnd() * 40000), rent: 40000 + Math.floor(rnd() * 120000), 'coffee-snacks': 500 + Math.floor(rnd() * 5000) };
   for (const [key, target] of Object.entries(targets)) ok(post({ action: 'set_budget', subcategory_key: key, amount: text(target), month: '2026-11' }));
 
@@ -153,7 +158,7 @@ for (const seed of SEEDS) {
     for (const display of ['GBP', 'INR']) {
       w.ok(w.post({ action: 'update_setting', key: 'display_currency', value: display }));
       // Each amount is converted at the rates of its own day and rounded to the penny, then added.
-      const sum = { income: 0, spending: 0, repaid: 0, invested: 0, withdrawn: 0, borrowed: 0 };
+      const sum = { income: 0, spending: 0, repaid: 0, cards: 0, invested: 0, withdrawn: 0, borrowed: 0 };
       const byKey = {}, byDay = {};
       for (const entry of w.standing.values()) {
         if (entry.bucket === null) continue;
@@ -169,6 +174,12 @@ for (const seed of SEEDS) {
       same(display + ' Home income', tile('income'), sum.income);
       same(display + ' Home spending', tile('spending'), sum.spending);
       same(display + ' Home debt repaid', tile('debt'), sum.repaid);
+      // Paid to cards: beside the figures, in none of them.
+      same(display + ' Home paid to cards', home.cards_paid.amount, sum.cards);
+      assert.equal(home.cards_paid.show, sum.cards > 0);
+      assert.ok(sum.cards > 0 && sum.repaid > 0, 'the month has both kinds of repayment');
+      same(display + ' Home where it went, debt', home.where.rows.find(row => row.key === 'debt-repayment').amount, sum.repaid);
+      same(display + ' Home bar, debt', home.bar.parts.find(part => part.key === 'debt').amount, sum.repaid);
       same(display + ' Home invested', tile('invest'), invested);
       same(display + ' Home borrowed', home.borrowed.amount, sum.borrowed);
       same(display + ' Home left over', home.left_over.amount, sum.income - sum.spending - sum.repaid - invested);
@@ -201,10 +212,12 @@ for (const seed of SEEDS) {
       }
 
       // December's plan: each occurrence at today's rate, to the penny; a target counts only for what its commitments leave.
-      const expected = { income: 0, commitments: 0, committed: {} };
+      const expected = { income: 0, commitments: 0, cards: 0, committed: {} };
       for (const item of w.plan) {
         const value = w.inDisplay(item.amount, w.currency[item.account], display, TODAY);
         if (item.key === 'monthly-pay') expected.income += value;
+        // A repayment to a card is expected, and is not a commitment.
+        else if (item.toCard) expected.cards += value;
         else { expected.commitments += value; if (item.key !== 'debt-repayment') expected.committed[item.key] = (expected.committed[item.key] || 0) + value; }
       }
       const rest = Object.entries(w.targets).reduce((total, [key, target]) => total + Math.max(0, w.inDisplay(target, 'GBP', display, TODAY) - (expected.committed[key] || 0)), 0);
@@ -213,11 +226,14 @@ for (const seed of SEEDS) {
       same(display + ' planned commitments', planned.commitments, expected.commitments);
       same(display + ' planned targets', planned.targets, rest);
       same(display + ' planned surplus', planned.amount, expected.income - expected.commitments - rest);
+      same(display + ' planned repayments to cards', planned.cards, expected.cards);
+      assert.ok(expected.cards > 0 && planned.note.includes(' of repayments to cards is not a commitment here'), display + ' planned note: ' + planned.note);
       const recurring = w.get({ action: 'view_recurring', month: '2026-12' });
       const figure = key => recurring.figures.find(entry => entry.key === key).amount;
       same(display + ' Recurring income', figure('income'), expected.income);
       same(display + ' Recurring commitments', figure('commitments'), expected.commitments);
       same(display + ' Recurring left', figure('left'), expected.income - expected.commitments);
+      assert.ok(recurring.figures.find(entry => entry.key === 'commitments').note.endsWith('; ' + money(expected.cards / 100, display, 0) + ' to cards is not counted'));
       assert.equal(recurring.rows.length, w.plan.length);
 
       // Net worth today: each account at the latest rates, to the penny, then added.
@@ -231,9 +247,9 @@ for (const seed of SEEDS) {
         same(display + ' Accounts ' + key, row.balance, w.balance[key]);
       }
       const debts = w.get({ action: 'view_debts' });
-      const owed = ['card', 'loan'].reduce((total, key) => total - w.inDisplay(w.balance[key], w.currency[key], display, TODAY), 0);
+      const owed = ['card', 'rcard', 'later', 'loan'].reduce((total, key) => total - w.inDisplay(w.balance[key], w.currency[key], display, TODAY), 0);
       same(display + ' Debts total owed', debts.figures[0].amount, owed);
-      same(display + ' Debts monthly repayments', debts.figures.find(entry => entry.key === 'monthly').amount, w.inDisplay(w.plan.find(item => item.key === 'debt-repayment').amount, 'GBP', display, TODAY));
+      same(display + ' Debts monthly repayments', debts.figures.find(entry => entry.key === 'monthly').amount, w.plan.filter(item => item.key === 'debt-repayment').reduce((total, item) => total + w.inDisplay(item.amount, w.currency[item.account], display, TODAY), 0));
     }
   });
 }

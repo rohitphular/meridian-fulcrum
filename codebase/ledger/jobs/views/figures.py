@@ -24,6 +24,8 @@ GOLD_CODE = "XAU"
 INDIAN_GROUPING = ("INR",)
 INCOME, SPENDING, TRANSFER = "income", "spending", "transfer"
 INVESTMENT_TYPE = "investment"
+LIABILITY_TYPE = "liability"
+DEBT_COST_CATEGORY = "cost-of-debt"
 SELF_RELATIONSHIP = "self"
 DEBT_REPAYMENT, INVEST, WITHDRAW, BORROWING = "debt-repayment", "invest", "investment-withdrawal", "borrowing"
 ESSENTIAL, DISCRETIONARY = "essential", "discretionary"
@@ -88,6 +90,8 @@ class Book:
     symbols: dict[str, str] = field(default_factory=dict)
     categories: dict[str, dict[str, Any]] = field(default_factory=dict)
     subtype_types: dict[str, str] = field(default_factory=dict)
+    # Subtype keys by scope_key: the account groups a category may be paid from or into.
+    scopes: dict[str, list[str]] = field(default_factory=dict)
     accounts: list[dict[str, Any]] = field(default_factory=list)
     balances: dict[str, float] = field(default_factory=dict)
     valuations: dict[str, list[tuple[date, float]]] = field(default_factory=dict)
@@ -102,6 +106,21 @@ class Book:
 
     def __post_init__(self) -> None:
         self.account_of: dict[str, dict[str, Any]] = {account["id"]: account for account in self.accounts}
+
+    def spendable_debts(self) -> set[str]:
+        """The subtypes of the debts spending can be paid from (a credit card, buy now pay later): a
+        liability subtype in an account group some spending category names as where it is paid from
+        (spendableDebtSubtypes_ in api/accounts-core.gs). The cost of a debt itself, which any debt can
+        add to itself, decides nothing. What is bought on such a debt is Spending when it is bought, so
+        paying it off is not counted a second time."""
+        found: set[str] = set()
+        for category in self.categories.values():
+            if text_of(category["kind_key"]) != SPENDING or text_of(category["category_key"]) == DEBT_COST_CATEGORY:
+                continue
+            for subtype in self.scopes.get(text_of(category["from_scope_key"]), []):
+                if self.subtype_types.get(subtype) == LIABILITY_TYPE:
+                    found.add(subtype)
+        return found
 
     def money(self, amount: float, code: str, places: int = 2) -> str:
         """'£127.91', '−£1,510.00', '₹1,25,00,000', as the sheet's server writes money."""
@@ -210,9 +229,11 @@ def load(cursor: Any, today: date, display: str | None = None) -> Book:
     book.symbols = {text_of(row["currency_code"]): text_of(row["symbol"]) for row in _rows(cursor, "currencies", ["currency_code", "symbol"])}
     book.categories = {
         text_of(row["subcategory_key"]): row
-        for row in _rows(cursor, "categories", ["kind_key", "kind_value", "category_key", "category_value", "subcategory_key", "subcategory_value", "necessity", "icon"])
+        for row in _rows(cursor, "categories", ["kind_key", "kind_value", "category_key", "category_value", "subcategory_key", "subcategory_value", "from_scope_key", "necessity", "icon"])
     }
     book.subtype_types = {text_of(row["subtype_key"]): text_of(row["type_key"]) for row in _rows(cursor, "account_types", ["subtype_key", "type_key"])}
+    for row in _rows(cursor, "account_scopes", ["scope_key", "subtype_key"]):
+        book.scopes.setdefault(text_of(row["scope_key"]), []).append(text_of(row["subtype_key"]))
     book.accounts = _text_ids(_rows(cursor, "accounts", ["id", "name", "subtype_key", "currency_code", "ownership_percent", "is_active", "opening_balance", "tracking_from", "closed_on"]), "id")
     book.account_of = {account["id"]: account for account in book.accounts}
     book.balances = {account: float(balance) for account, balance in store.balances(cursor).items()}
@@ -253,6 +274,10 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
     """What a month's money did, in the display currency: income, spending (and by category, essential,
     discretionary), debt repaid, invested, borrowed, left over, and how many transactions it has.
 
+    A repayment to a debt that spending can be paid from (a card: `Book.spendable_debts`) is not debt
+    repaid and is not taken off what is left over: what was bought on it was spending when it was
+    bought. Those are added up on their own, as `cards`.
+
     `missing` lists the currencies that had no rate on some day; those amounts count as nothing.
     """
     missing: dict[str, bool] = {}
@@ -268,7 +293,8 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
             missing[currency] = True
             return 0.0
 
-    income = spending = essential = discretionary = repaid = invested = borrowed = 0.0
+    income = spending = essential = discretionary = repaid = cards = invested = borrowed = 0.0
+    card_like = book.spendable_debts()
     count = 0
     by_category: dict[str, dict[str, Any]] = {}
     for row in book.transactions:
@@ -297,7 +323,12 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
             entry["amount"] += amount
             continue
         if key == DEBT_REPAYMENT:
-            repaid += in_display(row["from_amount"], row["from_account_id"], day)
+            amount = in_display(row["from_amount"], row["from_account_id"], day)
+            to = book.account_of.get(row["to_account_id"] or "")
+            if to is not None and text_of(to["subtype_key"]) in card_like:
+                cards += amount
+            else:
+                repaid += amount
         if key == INVEST:
             invested += in_display(row["from_amount"], row["from_account_id"], day)
         if key == WITHDRAW:
@@ -306,7 +337,7 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
             borrowed += in_display(row["to_amount"], row["to_account_id"], day)
 
     income, spending, essential, discretionary = round_money(income), round_money(spending), round_money(essential), round_money(discretionary)
-    repaid, invested, borrowed = round_money(repaid), round_money(invested), round_money(borrowed)
+    repaid, cards, invested, borrowed = round_money(repaid), round_money(cards), round_money(invested), round_money(borrowed)
     return {
         "month": month,
         "count": count,
@@ -315,6 +346,8 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
         "essential": essential,
         "discretionary": discretionary,
         "repaid": repaid,
+        # Paid to cards: in no other figure here.
+        "cards": cards,
         "invested": invested,
         "borrowed": borrowed,
         # Borrowed money is not income: it is not added here or taken off anywhere.

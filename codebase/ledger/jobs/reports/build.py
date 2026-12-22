@@ -22,13 +22,29 @@ from decimal import Decimal
 from typing import Any
 
 import database.store as store
-from views.figures import BORROWING, DEBT_REPAYMENT, INCOME, INVESTMENT_TYPE, SELF_RELATIONSHIP, SPENDING, Book, NoRate, amount_text, js_round, load, month_figures, number, round_money, text_of
+from views.figures import (
+    BORROWING,
+    DEBT_COST_CATEGORY,
+    DEBT_REPAYMENT,
+    INCOME,
+    INVESTMENT_TYPE,
+    LIABILITY_TYPE,
+    SELF_RELATIONSHIP,
+    SPENDING,
+    Book,
+    NoRate,
+    amount_text,
+    js_round,
+    load,
+    month_figures,
+    number,
+    round_money,
+    text_of,
+)
 
 MONTHLY, NET_WORTH, PAYEES, BENEFICIARIES, DEBTS, RECURRING = "monthly-summary", "net-worth", "payee-totals", "beneficiary-totals", "debt-cost", "recurring-use"
 VALUATION_CARRY = "valuation-carry"
 PERIOD_ALL = "all"
-LIABILITY_TYPE = "liability"
-DEBT_COST_CATEGORY = "cost-of-debt"
 # payee-totals names every payee that was ever used. The three `_before` columns cover only the
 # transactions dated before the cut-off: what the sheet no longer holds.
 PAYEE_COLUMNS = ("id", "name", "used", "spent", "received", "first_on", "last_on", "used_before", "spent_before", "received_before")
@@ -131,6 +147,8 @@ def monthly_summary(conn: Any, today: date, display: str) -> list[tuple[str, Pay
                     "essential": amount_text(figures["essential"]),
                     "discretionary": amount_text(figures["discretionary"]),
                     "debt_repaid": amount_text(figures["repaid"]),
+                    # Paid to cards: not in debt_repaid, and not taken off left_over.
+                    "paid_to_cards": amount_text(figures["cards"]),
                     "invested": amount_text(figures["invested"]),
                     "borrowed": amount_text(figures["borrowed"]),
                     "left_over": amount_text(figures["left"]),

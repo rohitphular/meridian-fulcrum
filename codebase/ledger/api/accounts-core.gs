@@ -46,6 +46,37 @@ function accountTypeKey_(account) {
   return subtype === undefined ? '' : textOf_(subtype.type_key);
 }
 
+// The debts spending can be paid from (a credit card, buy now pay later), as
+// { subtype_key: true }: a liability subtype that is in an account group some
+// spending category names as where it is paid from. Read from the lookups, as
+// the Add form's "Paid from" is, so a subtype added to such a group in the
+// sheet is one of them. The cost of a debt itself (interest and fees, which
+// any debt can add to itself) is not something bought with it and decides
+// nothing. What is bought on such a debt is Spending on the day it is bought,
+// so paying it off is not counted a second time (Home, Recurring, planned
+// surplus).
+function spendableDebtSubtypes_() {
+  const has = function(object, key) { return Object.prototype.hasOwnProperty.call(object, key); };
+  const members = scopeMembers_();
+  const subtypes = subtypeIndex_();
+  const categories = categoryIndex_();
+  const found = {};
+  Object.keys(categories).forEach(function(key) {
+    if (textOf_(categories[key].kind_key) !== SPENDING_KIND || textOf_(categories[key].category_key) === DEBT_COST_CATEGORY) return;
+    const scope = textOf_(categories[key].from_scope_key);
+    (has(members, scope) ? members[scope] : []).forEach(function(subtype) {
+      if (has(subtypes, subtype) && textOf_(subtypes[subtype].type_key) === LIABILITY_TYPE) found[subtype] = true;
+    });
+  });
+  return found;
+}
+
+// Whether `account` (a row, or null) is one of them. `spendable` is
+// spendableDebtSubtypes_().
+function isSpendableDebt_(account, spendable) {
+  return account !== null && account !== undefined && Object.prototype.hasOwnProperty.call(spendable, textOf_(account.subtype_key));
+}
+
 // ── Balance, value, net worth ─────────────────────────────────────────────────
 
 // Every row of the transactions tab, deleted ones included (callers pass them

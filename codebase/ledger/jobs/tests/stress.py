@@ -327,4 +327,36 @@ def build_book(live: Any, seed: int = 7, count: int = 140, end: datetime = datet
                 ok(live.post(action="create_transaction", occurred_at=f"2026-{month:02d}-{day:02d}T09:00", **body), f"month {month} day {day}")
     for key, amount, month in (("groceries", "300", "2026-06"), ("eating-out", "120.50", "2026-07"), ("groceries", "350", "2026-09"), ("rent", "950", "2026-06")):
         ok(live.post(action="set_budget", subcategory_key=key, amount=amount, month=month), "budget")
+
+    # Debts things are bought on, and paying them off every month: a card, a card in rupees and buy now
+    # pay later. What is bought is spending; paying it off is counted nowhere a second time. (Made last,
+    # so that the random part of the book above is what it always was.)
+    ids["later"] = account(name="Pay Later", subtype_key="bnpl")
+    ids["card_inr"] = account(name="Rupee Card", subtype_key="credit-card", currency_code="INR", terms={"credit_limit": "200000"})
+    ids["recurring"]["Card"] = ok(
+        live.post(
+            action="create_recurring",
+            name="Card",
+            subcategory_key="debt-repayment",
+            from_account_id=ids["bank"],
+            to_account_id=ids["card"],
+            amount="75.25",
+            frequency="monthly",
+            day_of_month="20",
+            start_on="2026-06-01",
+        ),
+        "Card",
+    )["id"]
+    for month in range(6, end.month + 1):
+        entries = (
+            (5, dict(subcategory_key="clothing", from_account_id=ids["later"], from_amount=f"{30 + month}.99")),
+            (6, dict(subcategory_key="groceries", from_account_id=ids["card_inr"], from_amount=f"{2000 + month}.45")),
+            (20, dict(recurring_id=ids["recurring"]["Card"], subcategory_key="debt-repayment", from_account_id=ids["bank"], from_amount="75.25", to_account_id=ids["card"], to_amount="75.25")),
+            (21, dict(subcategory_key="debt-repayment", from_account_id=ids["bank"], from_amount=f"{30 + month}.99", to_account_id=ids["later"], to_amount=f"{30 + month}.99")),
+            (22, dict(subcategory_key="debt-repayment", from_account_id=ids["bank"], from_amount=f"{17 + month}.07", to_account_id=ids["card_inr"], to_amount=f"{2000 + month}.45")),
+            (23, dict(subcategory_key="debt-repayment", from_account_id=ids["cash_inr"], from_amount="1150.50", to_account_id=ids["card"], to_amount="10")),
+        )
+        for day, body in entries:
+            if datetime(2026, month, day, 9, 0) <= end:
+                ok(live.post(action="create_transaction", occurred_at=f"2026-{month:02d}-{day:02d}T09:00", **body), f"month {month} day {day}")
     return ids

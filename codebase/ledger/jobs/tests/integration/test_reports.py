@@ -72,6 +72,7 @@ def _same_as_home(report: dict, home: dict) -> None:
     assert report["income"] == tiles["income"]
     assert report["spending"] == tiles["spending"]
     assert report["debt_repaid"] == tiles["debt"]
+    assert report["paid_to_cards"] == home["cards_paid"]["amount"]
     assert report["invested"] == tiles["invest"]
     assert report["left_over"] == home["left_over"]["amount"]
     assert report["borrowed"] == home["borrowed"]["amount"]
@@ -139,11 +140,10 @@ def test_monthly_summary_is_home_field_by_field_for_a_month_in_the_sheet_and_for
         status, body = route(service, "GET", f"/view/home?month={month}", b"")
         assert (status, body["ok"]) == (200, True)
         _same_as_home(reports[("monthly-summary", month)], body["data"])
-    assert (reports[("monthly-summary", "2026-07")]["income"], reports[("monthly-summary", "2026-07")]["spending"], reports[("monthly-summary", "2026-07")]["debt_repaid"]) == (
-        "2100.10",
-        "106.60",
-        "120.00",
-    )
+    # July's 120.00 went to the card: what was bought on it is in spending, so it is not debt repaid.
+    july_report = reports[("monthly-summary", "2026-07")]
+    assert (july_report["income"], july_report["spending"], july_report["debt_repaid"], july_report["paid_to_cards"]) == ("2100.10", "106.60", "0.00", "120.00")
+    assert Decimal(july_report["left_over"]) == Decimal(july_report["income"]) - Decimal(july_report["spending"]) - Decimal(july_report["debt_repaid"]) - Decimal(july_report["invested"])
     assert reports[("monthly-summary", "2026-06")]["spending"] == "22.34"
     # Months still in the sheet: the sheet's own Home, now.
     for month in ("2026-08", "2026-10"):
@@ -153,7 +153,7 @@ def test_monthly_summary_is_home_field_by_field_for_a_month_in_the_sheet_and_for
     # Home lists only the months before the cut-off, newest first, in the report's figures.
     home = live.get(action="view_home", month="2026-10")["data"]
     assert [row["month"] for row in home["earlier_months"]] == ["2026-07", "2026-06"]
-    assert [cell["amount"] for cell in home["earlier_months"][0]["cells"]] == ["2100.10", "106.60", "120.00", "0.00", july["left_over"]["amount"]]
+    assert [cell["amount"] for cell in home["earlier_months"][0]["cells"]] == ["2100.10", "106.60", "0.00", "0.00", july["left_over"]["amount"]]
     assert [cell["text"] for cell in home["earlier_months"][0]["cells"]][:3] == [tile["text"] for tile in july["tiles"]][:3]
     assert home["earlier"]["sub"] == "No longer in the sheet. These figures come from the report generated 19 Nov 2026, 12:00."
     # The month's own figures did not move.

@@ -157,12 +157,17 @@ function netWorthMonths_(display, today) {
 // its own day and rounded to the penny before it is added, so the figures add
 // up exactly: categories to Spending, and Income − Spending − Debt repaid −
 // Invested to Left over. Net worth is at today's rate.
+// A repayment to a debt that spending can be paid from (a card, buy now pay
+// later: spendableDebtSubtypes_) is not Debt repaid and is not taken off Left
+// over: what was bought on it was Spending when it was bought. It is added up
+// on its own (`cards_paid`) so the screen can say where it went.
 function buildHomeView_(month, display, today) {
   const money = moneyFormatter_();
   const categories = categoryIndex_();
   const accountOf = {};
   const accounts = readAccounts_();
   accounts.forEach(function(row) { accountOf[String(row.id)] = row; });
+  const cardLike = spendableDebtSubtypes_();
 
   const noRate = {};
   // An amount in the display currency at the rate on `day`, to the penny; 0
@@ -175,7 +180,7 @@ function buildHomeView_(month, display, today) {
     catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return 0; }
   };
 
-  let income = 0, spending = 0, essential = 0, discretionary = 0, repaid = 0, invested = 0, borrowed = 0, count = 0;
+  let income = 0, spending = 0, essential = 0, discretionary = 0, repaid = 0, cards = 0, invested = 0, borrowed = 0, count = 0;
   const byCategory = {};
   liveRows_(readTransactions_()).forEach(function(row) {
     const at = wallTimeText_(row.occurred_at);
@@ -201,14 +206,18 @@ function buildHomeView_(month, display, today) {
     }
     // Money that left the bank for a debt or an investment, and money that
     // came back into the bank from an investment or a lender.
-    if (key === HOME_DEBT_REPAYMENT) repaid += inDisplay(row.from_amount, row.from_account_id, day);
+    if (key === HOME_DEBT_REPAYMENT) {
+      const amount = inDisplay(row.from_amount, row.from_account_id, day);
+      const to = Object.prototype.hasOwnProperty.call(accountOf, String(row.to_account_id)) ? accountOf[String(row.to_account_id)] : null;
+      if (isSpendableDebt_(to, cardLike)) cards += amount; else repaid += amount;
+    }
     if (key === HOME_INVEST) invested += inDisplay(row.from_amount, row.from_account_id, day);
     if (key === HOME_WITHDRAW) invested -= inDisplay(row.to_amount, row.to_account_id, day);
     if (key === HOME_BORROWING) borrowed += inDisplay(row.to_amount, row.to_account_id, day);
   });
 
   income = roundMoney_(income); spending = roundMoney_(spending); essential = roundMoney_(essential); discretionary = roundMoney_(discretionary);
-  repaid = roundMoney_(repaid); invested = roundMoney_(invested); borrowed = roundMoney_(borrowed);
+  repaid = roundMoney_(repaid); cards = roundMoney_(cards); invested = roundMoney_(invested); borrowed = roundMoney_(borrowed);
   // Borrowed money is not income: it is not added here or taken off anywhere.
   const left = roundMoney_(income - spending - repaid - invested);
 
@@ -291,6 +300,13 @@ function buildHomeView_(month, display, today) {
       warning: borrowed > 0,
       title:   borrowed > 0 ? money(borrowed, display, 0) + ' was borrowed this month.' : '',
       detail:  borrowed > 0 ? 'Borrowed money is a transfer from a debt account, not income, so it is not counted in what is left over.' : '',
+    },
+    // Paid to cards: in no figure above. Empty text when nothing was.
+    cards_paid: {
+      amount: amountText_(cards),
+      text:   money(cards, display, 0),
+      show:   cards > 0,
+      note:   cards > 0 ? money(cards, display, 0) + ' paid to cards is not counted here: what was bought on them is already in Spending.' : '',
     },
     where: {
       title: 'Where it went',

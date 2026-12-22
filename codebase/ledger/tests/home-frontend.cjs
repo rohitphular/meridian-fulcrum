@@ -24,7 +24,8 @@ function server({ empty = false } = {}) {
     post({ subcategory_key: 'monthly-pay', to_account_id: ids.bank, to_amount: '2000' });
     post({ subcategory_key: 'rent', from_account_id: ids.bank, from_amount: '900' });
     post({ subcategory_key: 'takeaway-delivery', from_account_id: ids.bank, from_amount: '100', description: '<b>x</b>' });
-    post({ subcategory_key: 'debt-repayment', from_account_id: ids.bank, from_amount: '250', to_account_id: ids.card, to_amount: '250' });
+    // To the loan: a repayment to a card is not Debt repaid since version 0.24 (count-once-frontend.cjs).
+    post({ subcategory_key: 'debt-repayment', from_account_id: ids.bank, from_amount: '250', to_account_id: ids.loan, to_amount: '250' });
     post({ subcategory_key: 'borrowing', from_account_id: ids.loan, from_amount: '600', to_account_id: ids.bank, to_amount: '600' });
   }
   return { runtime, ids, post, home: () => runtime.get({ action: 'view_home', month: '2026-12' }).data };
