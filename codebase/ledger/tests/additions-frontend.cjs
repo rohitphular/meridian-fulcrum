@@ -195,7 +195,7 @@ test('the restore\u2019s words and its two switches are written the same in the 
   for (const code of ['restore_not_confirmed', 'restore_not_allowed', 'restore_invalid', 'restore_not_empty']) assert.match(router, new RegExp(code + ":\\s+'Nothing was written\\."));
 });
 
-test('the page and the backend are both version 0.20', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.20';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.20';/);
+test('the page and the backend are both version 0.21', () => {
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.21';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.21';/);
 });

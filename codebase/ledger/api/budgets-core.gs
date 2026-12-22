@@ -128,32 +128,23 @@ function setBudget_(body) {
 
 // ── Planned surplus ───────────────────────────────────────────────────────────
 
-// Rupees per pound for a monthly plan, or null when the setting is empty.
-function planningRate_() {
-  const rate = parseNumber_(settingValue_('planning_rate_GBP_INR'));
-  return rate !== null && rate > 0 ? rate : null;
-}
-
 // Planned surplus for `month`: expected income − commitments − the targets
 // of everything that is not already a commitment.
 //   expected income, commitments — what Recurring expects in that month
 //   targets — the targets in force in that month; a subcategory that also has
 //             a recurring transaction in the month is counted once, as the
 //             commitment
-// A plan is not a record, so nothing is converted at a past day's rate:
-// pounds and rupees meet at the planning rate when one is set, and anything
-// else at the latest rate. With no expected income there is no figure, only a
-// sentence; with nothing planned at all the card is not shown.
+// Every amount is converted as everywhere else in the app: at the rate of the
+// day, and when that day has none, the latest one before it (rateOn_). For a
+// plan the day is today, so its income and commitments equal Recurring's.
+// With no expected income there is no figure, only a sentence; with nothing
+// planned at all the card is not shown.
 // `budgets` are the rows of readBudgets_; `noRate` collects currencies
 // that have no rate.
 function plannedSurplus_(month, monthLabel, budgets, categories, display, today, money, noRate) {
-  const planning = planningRate_();
-  let planned = false;
   const inPlan = function(amount, currency) {
     try {
-      const converted = planConvert_(amount, currency, display, today, planning);
-      if (converted.planned) planned = true;
-      return roundMoney_(converted.amount);
+      return roundMoney_(convert_(amount, currency, display, today));
     } catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return 0; }
   };
   const plan = monthPlan_(month, inPlan);
@@ -179,7 +170,6 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
     notes.push(twice.length === 1 ? twice[0] + ' has a target and a recurring transaction: it is counted once, as the commitment.'
       : twice.slice(0, -1).join(', ') + ' and ' + twice[twice.length - 1] + ' each have a target and a recurring transaction: each is counted once, as the commitment.');
   }
-  if (hasFigure && planned) notes.push('Rupees and pounds meet at your planning rate, ' + (symbols.INR || '') + settingValue_('planning_rate_GBP_INR') + ' = ' + (symbols.GBP || '') + '1.');
   return {
     show:        counted > 0 || plan.count > 0,
     title:       'Planned surplus',

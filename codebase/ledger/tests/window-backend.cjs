@@ -499,7 +499,7 @@ test('a row changed by hand in the sheet, its updated_at left alone, refuses the
     const undo = change(name, id, column, value);
     const response = refusedUnchanged(world, () => job({ action: 'prune_before', cutoff: CUTOFF, rows: good }), 'prune_row_differs');
     assert.match(response.message, new RegExp('The row ' + id + ' of the ' + name + ' tab is not the same in the sheet and in Postgres \\(' + column + '\\)'));
-    assert.equal(response.message.includes(String(value)), false, 'the message carries a value');
+    assert.equal(response.message.split(id).join('').includes(String(value)), false, 'the message carries a value');   // the id is random: it may hold the same digits
     assert.equal(JSON.stringify(runtime.logs).includes('Secret dinner'), false, 'a log line carries a value');
     undo();
   }

@@ -143,25 +143,20 @@ test('the month decides: a target or a recurring transaction that does not reach
   assert.deepEqual([december.income, december.commitments], [p.figures('2026-12').income, p.figures('2026-12').commitments]);
 });
 
-test('rupees meet pounds at the planning rate when one is set, and at the latest rate when none is', () => {
+test('rupees are converted at the latest rate on or before today, exactly as Recurring has them, whatever the planning rate setting says', () => {
   const p = plan();
   p.salary();
   p.recurring({ name: 'India rent', subcategory_key: 'rent', from_account_id: p.ids.rupees, amount: '23000' });
-  // No planning rate: 23,000 rupees at today's rate, exactly as Recurring has it.
   const before = p.planned();
   const today = (23000 * GBP / INR);
   assert.equal(before.commitments, (Math.round(today * 100) / 100).toFixed(2));
   assert.equal(before.commitments, p.figures().commitments);
   assert.equal(before.note, '');
-  // ₹115 = £1: 23,000 rupees are 200 pounds, whatever the rate of the day.
+  // A planning rate in Settings changes nothing: no fixed rate is used anywhere.
   p.post({ action: 'update_setting', key: 'planning_rate_GBP_INR', value: '115' });
   const after = p.planned();
-  assert.deepEqual([after.commitments, after.amount], ['200.00', '6200.00']);
-  assert.equal(after.note, 'Rupees and pounds meet at your planning rate, ₹115 = £1.');
-  // Shown in rupees, the same rate the other way: 6,400 pounds are 736,000 rupees.
-  p.post({ action: 'update_setting', key: 'display_currency', value: 'INR' });
-  const rupees = p.planned();
-  assert.deepEqual([rupees.income, rupees.commitments, rupees.amount], ['736000.00', '23000.00', '713000.00']);
+  assert.deepEqual([after.commitments, after.amount, after.note], [before.commitments, before.amount, '']);
+  assert.equal(after.commitments, p.figures().commitments);
 });
 
 test('a currency with no rate is left out and named in the screen\u2019s note, as everywhere else on Budget', () => {
@@ -794,5 +789,5 @@ test('the restore\u2019s tabs are every tab the job copies, in an order where a 
   assert.match(config, /const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';/);
   assert.match(config, /const RESTORE_ALLOWED_VALUE {4}= 'yes';/);
   assert.match(config, /const RESTORE_CONFIRM_TEXT {5}= 'RESTORE LEDGER SHEET';/);
-  assert.match(config, /const APP_VERSION {5}= '0\.20';/);
+  assert.match(config, /const APP_VERSION {5}= '0\.21';/);
 });
