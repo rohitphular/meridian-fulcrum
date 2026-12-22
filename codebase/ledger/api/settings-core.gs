@@ -71,6 +71,29 @@ function updateSetting_(body) {
   return { ok: true, data: { key: key, value: value } };
 }
 
+// ── Sync card ─────────────────────────────────────────────────────────────────
+
+// The words and the sheet's own figure for Settings → Sync. The app knows only
+// where it was opened from (Phone or Local) and picks that mode's words; the
+// Postgres figures and the steps come from the local job, in Local only.
+function syncCard_() {
+  const count = liveRows_(readTransactions_()).length;
+  return {
+    title: 'Sync',
+    mode_label: 'Running as',
+    modes: {
+      phone: { label: 'Phone', icon: 'phone', text: 'Opened from GitHub Pages. Reads and writes the sheet only.', note: 'Sync runs from your machine: open the app there and press Sync now.' },
+      local: { label: 'Local', icon: 'db', text: 'Opened on your machine. Entries still go to the sheet; Sync now copies them to Postgres and checks the copy.', note: '' },
+    },
+    rows: [{ label: 'Transactions in the sheet', text: formatNumber_(count, 0) }],
+    button: 'Sync now',
+    running_text: 'Syncing\u2026',
+    checking_text: 'Looking for the local job\u2026',
+    unavailable_text: 'Sync is unavailable: the local job is not answering. Start it with make serve in codebase/ledger/jobs, then try again.',
+    retry: 'Try again',
+  };
+}
+
 // ── view_settings ─────────────────────────────────────────────────────────────
 
 function formatNumber_(n, decimals) {
@@ -136,6 +159,7 @@ function viewSettings_() {
         }),
       },
       daily_fetch: PropertiesService.getScriptProperties().getProperty(RATES_TRIGGER_PROPERTY) === 'true',
+      sync: syncCard_(),
     },
   };
 }

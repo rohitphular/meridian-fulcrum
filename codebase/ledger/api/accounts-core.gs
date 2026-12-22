@@ -446,3 +446,19 @@ function viewAccounts_() {
     },
   };
 }
+
+// ── check_balances ────────────────────────────────────────────────────────────
+
+// Every account's balance as the sheet works it out, as exact decimal text.
+// The local sync job compares these with the balances it computes in Postgres
+// (Verify). Closed accounts are included; deleted ones are not.
+function checkBalances_() {
+  return {
+    ok: true,
+    data: {
+      balances: readAccounts_().map(function(account) {
+        return { account_id: textOf_(account.id), balance: amountText_(balanceOf_(account)) };
+      }),
+    },
+  };
+}

@@ -1,0 +1,9 @@
+[databases.postgres]
+host              = "${LEDGER_DB_HOST}"
+port              = "${LEDGER_DB_PORT}"
+user              = "${LEDGER_DB_USER}"
+password          = "${LEDGER_DB_PASSWORD}"
+connect_database  = "${LEDGER_DB_NAME}"
+migrations_path   = "migrations"
+schema            = "public"
+tracking_table    = "schema_migrations_ledger"

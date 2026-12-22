@@ -1,0 +1,139 @@
+"""The synced tables: one per sheet tab, same name, same columns.
+
+`TABLES` is in pull order (a table comes after every table it refers to). A column's kind says how its
+sheet cell is read and what it is in PostgreSQL:
+
+    uuid     uuid
+    text     text
+    money    numeric(18,2)
+    rate     numeric(20,8)
+    number   numeric                      a count, a percentage, a sort order
+    date     date                         a calendar day
+    utc      timestamptz                  an instant, written by the server in UTC
+    wall     timestamp without time zone  a local date-time that travels with its own timezone column
+    boolean  boolean
+
+Every table also carries the four sync columns. The migration spells the same columns out as SQL; a test
+compares the two, and another compares this file with the headers the Apps Script backend writes.
+"""
+
+from __future__ import annotations
+
+SYNC_COLUMNS: dict[str, str] = {"id": "uuid", "created_at": "utc", "updated_at": "utc", "deleted_at": "utc"}
+
+TABLES: dict[str, dict[str, str]] = {
+    "account_types": {"type_key": "text", "type_value": "text", "subtype_key": "text", "subtype_value": "text", "sort_order": "number", "is_active": "boolean", "icon": "text"},
+    "account_scopes": {"scope_key": "text", "scope_value": "text", "subtype_key": "text"},
+    "categories": {
+        "kind_key": "text",
+        "kind_value": "text",
+        "category_key": "text",
+        "category_value": "text",
+        "subcategory_key": "text",
+        "subcategory_value": "text",
+        "from_scope_key": "text",
+        "to_scope_key": "text",
+        "necessity": "text",
+        "description": "text",
+        "sort_order": "number",
+        "is_active": "boolean",
+        "icon": "text",
+    },
+    "currencies": {"currency_code": "text", "currency_value": "text", "symbol": "text", "decimals": "number", "is_active": "boolean"},
+    "beneficiaries": {
+        "beneficiary_key": "text",
+        "beneficiary_value": "text",
+        "relationship_key": "text",
+        "is_dependent": "boolean",
+        "is_household": "boolean",
+        "birth_year": "number",
+        "sort_order": "number",
+        "is_active": "boolean",
+        "notes": "text",
+    },
+    "exchange_rates": {"rate_on": "date", "currency_code": "text", "rate": "rate", "source": "text"},
+    "settings": {"key": "text", "value": "text"},
+    "accounts": {
+        "name": "text",
+        "institution": "text",
+        "subtype_key": "text",
+        "currency_code": "text",
+        "ownership_percent": "number",
+        "opened_on": "date",
+        "closed_on": "date",
+        "tracking_from": "wall",
+        "opening_balance": "money",
+        "is_active": "boolean",
+        "notes": "text",
+    },
+    "account_terms": {
+        "account_id": "uuid",
+        "interest_rate": "number",
+        "rate_type": "text",
+        "credit_limit": "money",
+        "statement_day": "number",
+        "original_principal": "money",
+        "term_months": "number",
+        "end_on": "date",
+        "linked_account_id": "uuid",
+    },
+    "account_valuations": {"account_id": "uuid", "valued_on": "date", "value": "money", "note": "text"},
+    "payees": {
+        "name": "text",
+        "payee_type_key": "text",
+        "channel": "text",
+        "area": "text",
+        "city": "text",
+        "country": "text",
+        "linked_account_id": "uuid",
+        "beneficiary_key": "text",
+        "is_active": "boolean",
+        "merged_into_id": "uuid",
+        "notes": "text",
+    },
+    "recurring_transactions": {
+        "name": "text",
+        "subcategory_key": "text",
+        "from_account_id": "uuid",
+        "to_account_id": "uuid",
+        "amount": "money",
+        "frequency": "text",
+        "day_of_month": "number",
+        "day_of_week": "number",
+        "month_of_year": "number",
+        "start_on": "date",
+        "end_on": "date",
+        "payee_id": "uuid",
+        "is_active": "boolean",
+        "notes": "text",
+    },
+    "budgets": {"subcategory_key": "text", "amount": "money", "currency_code": "text", "start_month": "date", "end_month": "date"},
+    "transactions": {
+        "occurred_at": "wall",
+        "timezone": "text",
+        "subcategory_key": "text",
+        "from_account_id": "uuid",
+        "from_amount": "money",
+        "to_account_id": "uuid",
+        "to_amount": "money",
+        "payee_id": "uuid",
+        "description": "text",
+        "area": "text",
+        "city": "text",
+        "country": "text",
+        "recurring_id": "uuid",
+    },
+    "transaction_beneficiaries": {"transaction_id": "uuid", "beneficiary_key": "text", "share_percent": "number"},
+}
+
+TRANSACTIONS = "transactions"
+SPLITS = "transaction_beneficiaries"
+PAYEES = "payees"
+ACCOUNTS = "accounts"
+# The tables whose rows name a payee: a merged payee is repointed in each.
+PAYEE_REFERENCES = ("transactions", "recurring_transactions")
+
+
+def columns(table: str) -> dict[str, str]:
+    """Every column of a table with its kind: its own, then the sync columns."""
+    return {**TABLES[table], **SYNC_COLUMNS}

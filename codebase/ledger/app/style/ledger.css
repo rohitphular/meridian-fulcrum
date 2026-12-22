@@ -340,3 +340,16 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .bud .bar u{border-radius:1px}
 @media(max-width:479px){.bud-set>select,.bud-set>input{flex:1 1 100%;max-width:none}.bud-set>button{flex:1 1 100%}}
 .bud-people{align-self:start}
+
+/* sync card: where the app runs, the figures, Sync now and the steps of a run */
+.sync-sub{margin:0 0 6px}
+.sync-mode{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.sync-mode svg{width:16px;height:16px}
+.sync-note{margin:12px 0 0}
+.sync-go{margin-top:12px}
+.sync-steps{margin-top:12px;border-top:1px solid var(--hair)}
+.sync-res{display:flex;align-items:flex-start;gap:6px}
+.sync-res svg{flex:none;width:16px;height:16px;margin-top:3px}
+.sync-res span{min-width:0;overflow-wrap:anywhere}
+.sync-res.pos span{color:var(--ink)}
+#syncCard .msg{margin:12px 0}

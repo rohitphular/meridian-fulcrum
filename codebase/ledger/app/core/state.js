@@ -11,6 +11,13 @@ export const state = {
   // `editing` is the key of the setting being changed.
   settings: { status: 'idle', data: null, message: '', editing: null },
 
+  // Settings → Sync, the local job's side (Local only). status: idle |
+  // checking | ok | unavailable (the job did not answer) | failed (it answered
+  // with a refusal, kept in `message`). `data` is its /status answer.
+  // `running` is a sync in hand; `steps` are that run's steps as the job
+  // sends them, kept after it ends and across a reload.
+  sync: { status: 'idle', data: null, message: '', running: false, steps: [] },
+
   // Categories. `q` and `kind` narrow the loaded rows; `open` is the
   // subcategory_key of the row showing its actions.
   categories: { status: 'idle', data: null, message: '', q: '', kind: '', open: null },

@@ -1,21 +1,24 @@
 import { state } from '../core/state.js';
 import { LedgerAPI } from '../core/api.js';
-import { el, esc } from '../core/utils.js';
+import { el, esc, runMode } from '../core/utils.js';
 import { readSession, lockNow } from '../core/auth.js';
 import { pageHead, card, chip, message, emptyState, button, facts, icon, showMsg, hideMsg } from '../core/ui.js';
 import { loadSettings } from '../core/header.js';
 
 let _mount = null;
 let _benSending = false;
+let _syncPoll = null;
+const SYNC_POLL_MS = 1000;
 
 export function renderSettings(mount) {
   _mount = mount;
-  mount.innerHTML = pageHead('Settings') + `<div class="narrow" id="setRoot">${_connectionCard()}${_ratesCard()}<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div></div>`;
+  mount.innerHTML = pageHead('Settings') + `<div class="narrow" id="setRoot">${_connectionCard()}<div id="syncCard">${syncCard(state.settings, state.sync, runMode())}</div>${_ratesCard()}<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div></div>`;
   _attachEvents();
   _attachBeneficiaryEvents(el('setRoot'));
   if (state.connection.status === 'idle') _checkConnection();
   if (state.settings.status === 'idle' || state.settings.status === 'loading') loadSettings().then(_repaint);
   if (state.beneficiaries.status === 'idle') _loadBeneficiaries();
+  if (runMode() === 'local' && state.sync.status === 'idle') _loadSync();
 }
 
 function _connectionCard() {
@@ -106,8 +109,105 @@ function _attachEvents() {
     if (b.id === 'setSave') { _save(b.dataset.key); return; }
     if (b.id === 'settingsRetry') { state.settings.status = 'idle'; _repaint(); return; }
     if (b.id === 'ratesFetch') { _run(LedgerAPI.fetchRatesToday, data => (data.added > 0 ? 'Today\u2019s rates are in.' : 'Today\u2019s rates were already there.')); return; }
-    if (b.id === 'ratesDaily') _run(LedgerAPI.installTriggers, () => 'The daily fetch is on.');
+    if (b.id === 'ratesDaily') { _run(LedgerAPI.installTriggers, () => 'The daily fetch is on.'); return; }
+    if (b.id === 'syncRetry') { _loadSync(); return; }
+    if (b.id === 'syncNow') _syncNow();
   });
+}
+
+// ── Sync ──────────────────────────────────────────────────────────────────────
+
+// How a step's status is drawn. The statuses, names and sentences are the
+// local job's; an unknown status is drawn muted.
+const STEP_TONES = { done: { tone: 'pos', icon: 'check' }, failed: { tone: 'neg', icon: 'alert' }, running: { tone: 'mut', icon: 'sync' } };
+
+export function syncReadable(card) {
+  const mode = m => m !== null && typeof m === 'object' && typeof m.label === 'string' && typeof m.icon === 'string' && typeof m.text === 'string';
+  return card !== null && typeof card === 'object' && card.modes !== null && typeof card.modes === 'object'
+    && mode(card.modes.phone) && mode(card.modes.local) && Array.isArray(card.rows);
+}
+
+export function localStatusReadable(data) {
+  return data !== null && typeof data === 'object' && Array.isArray(data.rows)
+    && data.sync !== null && typeof data.sync === 'object' && Array.isArray(data.sync.steps);
+}
+
+function _syncSteps(steps) {
+  if (steps.length === 0) return '';
+  return `<div class="scroll sync-steps"><table class="kvt"><tbody>${steps.map(step => {
+    const look = STEP_TONES[step.status] ?? { tone: 'mut', icon: '' };
+    return `<tr data-step="${esc(step.status)}"><td>${esc(step.name)}</td><td><div class="sync-res ${look.tone}">${look.icon === '' ? '' : icon(look.icon)}<span>${esc(step.text)}</span></div></td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+
+// Where the app is running, what the sheet and Postgres hold, and Sync now.
+// `s` is state.settings (the server's words and the sheet's figure), `y` is
+// state.sync (the local job's figures and steps), `mode` is phone or local.
+// On a phone there is no local job: the sheet's figure and one sentence.
+export function syncCard(s, y, mode) {
+  if (s.status !== 'ok' || !syncReadable(s.data.sync)) return '';
+  const c = s.data.sync;
+  const m = c.modes[mode];
+  const local = mode === 'local';
+  const rows = [[c.mode_label, `<span class="sync-mode">${icon(m.icon)}${esc(m.label)}</span>`]]
+    .concat(c.rows.map(row => [row.label, esc(row.text)]))
+    .concat(local && y.status === 'ok' ? y.data.rows.map(row => [row.label, esc(row.text)]) : []);
+  let foot = '';
+  if (!local) foot = `<p class="mut sync-note">${esc(m.note)}</p>`;
+  else if (y.status === 'unavailable') foot = message('warn', c.unavailable_text) + button(c.retry, { id: 'syncRetry', iconName: 'sync' });
+  else if (y.status === 'failed') foot = message('err', y.message) + button(c.retry, { id: 'syncRetry', iconName: 'sync' });
+  else if (y.status !== 'ok') foot = `<p class="mut sync-note" role="status">${esc(c.checking_text)}</p>`;
+  else foot = `<div class="ctl sync-go"><button type="button" class="primary" id="syncNow"${y.running ? ' disabled' : ''}>${icon('sync')}${esc(y.running ? c.running_text : c.button)}</button></div>`;
+  return card(c.title, `<p class="hint sync-sub">${esc(m.text)}</p>` + facts(rows) + foot + (local ? _syncSteps(y.steps) : ''));
+}
+
+function _syncPaint() {
+  if (state.section === 'settings' && el('syncCard') !== null) el('syncCard').innerHTML = syncCard(state.settings, state.sync, runMode());
+}
+
+// Asks the local job for its figures. No answer at all means it is not
+// running; an answer that is a refusal (Postgres or the sheet could not be
+// reached) is shown as the job worded it.
+async function _loadSync() {
+  state.sync = { ...state.sync, status: 'checking', data: null, message: '' };
+  _syncPaint();
+  const response = await LedgerAPI.localStatus();
+  const now = state.sync;
+  if (response.ok === true && localStatusReadable(response.data)) {
+    // A run in hand (started here, or still going after a reload) keeps its own steps.
+    const steps = now.running || response.data.sync.steps.length === 0 ? now.steps : response.data.sync.steps;
+    state.sync = { ...now, status: 'ok', data: response.data, message: '', steps };
+  } else if (response.ok === false && response.error !== 'connection_error' && response.error !== 'request_timeout' && response.error !== 'offline') {
+    state.sync = { ...now, status: 'failed', data: null, message: response.message };
+  } else {
+    state.sync = { ...now, status: 'unavailable', data: null, message: '' };
+  }
+  _syncPaint();
+}
+
+// One press, one run. While it runs the button is off and the steps are
+// drawn as the job reports them; its last answer is the final word.
+async function _syncNow() {
+  if (state.sync.running || state.sync.status !== 'ok') return;
+  state.sync = { ...state.sync, running: true, steps: [] };
+  hideMsg();
+  _syncPaint();
+  clearInterval(_syncPoll);
+  _syncPoll = setInterval(async () => {
+    const progress = await LedgerAPI.localStatus();
+    if (!state.sync.running || progress.ok !== true || !localStatusReadable(progress.data) || progress.data.sync.running !== true) return;
+    state.sync = { ...state.sync, steps: progress.data.sync.steps };
+    _syncPaint();
+  }, SYNC_POLL_MS);
+  const response = await LedgerAPI.localSync();
+  clearInterval(_syncPoll);
+  _syncPoll = null;
+  const done = response.ok === true && response.data !== null && typeof response.data === 'object' && Array.isArray(response.data.steps);
+  state.sync = { ...state.sync, running: false, steps: done ? response.data.steps : state.sync.steps };
+  if (done) showMsg(response.data.message, response.data.passed === true ? 'success' : 'warn');
+  else showMsg(response.ok === true ? 'The local job sent an answer the app could not read. Try again.' : response.message, 'warn');
+  // The figures have moved: what is in Postgres, what is waiting, when it last ran.
+  _loadSync();
 }
 
 // ── Beneficiaries ─────────────────────────────────────────────────────────────

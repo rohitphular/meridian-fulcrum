@@ -27,6 +27,7 @@ function getActions_() {
     view_recurring: viewRecurring_,
     view_debts: viewDebts_,
     view_budget: viewBudget_,
+    check_balances: checkBalances_,
   };
 }
 

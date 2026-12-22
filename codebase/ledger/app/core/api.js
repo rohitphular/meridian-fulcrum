@@ -18,6 +18,7 @@ const MESSAGES = {
   request_timeout:  'The server took too long to answer. Try again.',
   connection_error: 'The server could not be reached. Check the connection and try again.',
   invalid_response: 'The server sent an answer the app could not read. Try again.',
+  local_unavailable: 'Sync runs only when the app is opened on your machine.',
 };
 
 function _fail(error) {
@@ -101,6 +102,21 @@ function _send(body) {
 
 function _post(body) {
   return _guard(() => _send(_signed(body)));
+}
+
+// The local job behind Sync now. Its address is set only when the page itself
+// is opened on this computer (config.js), so the page on GitHub Pages never
+// calls it. These calls never raise the loader: the sync card shows its own
+// progress, and the rest of the screen stays usable while it works.
+function _localUrl() {
+  const url = globalThis.CONFIG?.IS_LOCAL === true ? globalThis.CONFIG?.LOCAL_API_URL : '';
+  return typeof url === 'string' && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url) ? url : null;
+}
+
+function _local(path, options) {
+  const url = _localUrl();
+  if (url === null) return Promise.resolve(_fail('local_unavailable'));
+  return _requestNow(url + path, options);
 }
 
 // This device's public address and rough location, for the server's audit log
@@ -195,6 +211,13 @@ export const LedgerAPI = {
   // amount removes the target from `month` on.
   viewBudget: month => _get(_filled({ action: 'view_budget', month })),
   setBudget:  (subcategoryKey, amount, month) => _post({ action: 'set_budget', subcategory_key: subcategoryKey, amount, month }),
+
+  // Sync (task 15): the local job, in Local only. localSync sends this
+  // session so the job can ask the sheet's server for its balances; it goes
+  // to this computer and nowhere else. text/plain avoids a preflight.
+  localStatus: () => _local('/status', { method: 'GET' }),
+  localMonths: () => _local('/months', { method: 'GET' }),
+  localSync:   () => _guard(() => _local('/sync', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ token: _session.token }) })),
 };
 
 // Used by later tasks; kept here so no other file ever builds a request.

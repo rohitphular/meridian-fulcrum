@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# Starts a Ledger local job: serve (the local API behind Sync now) or sync (one
+# run from the terminal). One environment: prod. Secrets come from
+# infrastructure/.env.prod and are never printed; the sheet id and the backend
+# address come from codebase/ledger/cicd/envs.json.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+JOB_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+ENVS_FILE="$ROOT/codebase/ledger/cicd/envs.json"
+ENV_FILE="$ROOT/infrastructure/.env.prod"
+
+MODE="${1:-}"
+case "$MODE" in
+  serve|sync) ;;
+  *) echo "Usage: ./cicd/start-up.sh serve|sync"; exit 1 ;;
+esac
+
+cd "$JOB_DIR"
+
+# ── Step 1: Non-secrets from envs.json ────────────────────────────────────────
+
+read_setting() {
+  python3 - "$ENVS_FILE" "$1" <<'PYTHON'
+import json
+import sys
+with open(sys.argv[1]) as config_file:
+    print(json.load(config_file)["prod"].get(sys.argv[2], "TODO"))
+PYTHON
+}
+LEDGER_SPREADSHEET_ID="$(read_setting spreadsheet_id)"
+LEDGER_SCRIPT_URL="$(read_setting script_url)"
+for name in LEDGER_SPREADSHEET_ID LEDGER_SCRIPT_URL; do
+  if [[ -z "${!name}" || "${!name}" == "TODO" ]]; then
+    echo "ERROR: $name is not configured in codebase/ledger/cicd/envs.json."
+    exit 1
+  fi
+done
+
+# ── Step 2: Secrets from the environment file ─────────────────────────────────
+
+if [[ ! -f "$ENV_FILE" ]]; then
+  echo "ERROR: env file not found: $ENV_FILE"
+  exit 1
+fi
+set -a; source "$ENV_FILE"; set +a
+export LEDGER_SPREADSHEET_ID LEDGER_SCRIPT_URL
+# The local API uses the session the app sends; only a run from the terminal signs in.
+if [[ "$MODE" == "serve" ]]; then unset MERIDIAN_FULCRUM_PIN MERIDIAN_FULCRUM_SECRET; fi
+
+# Names only: a missing value is reported, never a value.
+REQUIRED=(LEDGER_DB_HOST LEDGER_DB_PORT LEDGER_DB_USER LEDGER_DB_PASSWORD LEDGER_DB_NAME LEDGER_SERVICE_ACCOUNT_FILE MERIDIAN_LOG_ROOT)
+if [[ "$MODE" == "sync" ]]; then REQUIRED+=(MERIDIAN_FULCRUM_PIN MERIDIAN_FULCRUM_SECRET); fi
+for name in "${REQUIRED[@]}"; do
+  if [[ -z "${!name:-}" ]]; then
+    echo "ERROR: $name is not set in infrastructure/.env.prod."
+    exit 1
+  fi
+done
+if [[ ! -f "$LEDGER_SERVICE_ACCOUNT_FILE" ]]; then
+  echo "ERROR: LEDGER_SERVICE_ACCOUNT_FILE does not point at a file."
+  exit 1
+fi
+# One log folder per module: py-logging names its folders after the top-level
+# package (core, database, ...), which every module shares.
+export MERIDIAN_LOG_ROOT="$MERIDIAN_LOG_ROOT/ledger-jobs"
+
+# ── Step 3: Install dependencies, run migrations, start ───────────────────────
+
+echo "[prod] Installing dependencies..."
+uv sync --locked --quiet
+
+echo "[prod] Running migrations..."
+uv run --locked py-db-migrate run --db postgres
+
+echo "[prod] Starting ledger jobs ($MODE)..."
+# exec: a signal sent to this launcher (Ctrl-C, kill) reaches the job itself.
+exec uv run --locked python -m core.runner --mode "$MODE"

@@ -98,6 +98,18 @@ ledger-stop: ## Stop the Ledger local HTTP server
 ledger-test: ## Run the Ledger automated tests
 	@node --test codebase/ledger/tests/*.cjs
 
+.PHONY: ledger-jobs-test
+ledger-jobs-test: ## Run the Ledger Python job tests (unit, and integration on a disposable PostgreSQL)
+	@$(MAKE) -C codebase/ledger/jobs test
+
+.PHONY: ledger-serve
+ledger-serve: ## Start the Ledger local API behind Sync now → http://127.0.0.1:8003
+	@$(MAKE) -C codebase/ledger/jobs serve
+
+.PHONY: ledger-sync
+ledger-sync: ## Run one Ledger sync from the terminal (Pull, then Verify)
+	@$(MAKE) -C codebase/ledger/jobs sync
+
 .PHONY: ledger-deploy
 ledger-deploy: ## Deploy the Ledger GAS backend to prod (asks for a description; DESC="..." skips it)
 	@bash codebase/ledger/cicd/deploy.sh prod $(if $(DESC),"$(DESC)")

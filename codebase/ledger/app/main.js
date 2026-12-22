@@ -69,6 +69,9 @@ function init() {
     state.connection = { status: 'idle', data: null, message: '' };
     state.categories = { ...state.categories, status: 'idle', data: null, message: '', open: null };
     state.settings = { status: 'idle', data: null, message: '', editing: null };
+    // The local job is asked again (what is waiting has changed); the steps
+    // of the last run, and a run in hand, stay.
+    state.sync = { ...state.sync, status: 'idle', data: null, message: '' };
     state.options = { status: 'idle', data: null, message: '' };
     state.accounts = { status: 'idle', data: null, message: '', open: null, form: null, valuing: null };
     state.months = { status: 'idle', data: null };
