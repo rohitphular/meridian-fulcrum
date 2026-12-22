@@ -92,6 +92,8 @@ function syncCard_(today) {
       { label: 'Sheet holds from', text: info.cutoff === '' ? 'The start: nothing has left it yet' : info.cutoff_text },
       { label: 'Transactions in the sheet', text: formatNumber_(count, 0) },
       { label: 'Frozen', text: info.cutoff === '' ? 'Nothing yet' : 'Anything before ' + info.cutoff_text + ' cannot be added, edited or deleted' },
+      // When the all-time figures were last worked out (reports-core.gs).
+      reportsRow_(today),
     ],
     // What the next sync will do to the window; '' when it will not move.
     due_text: info.due_text,

@@ -124,7 +124,7 @@ test('with no checkpoint yet nothing is frozen: a fresh sheet takes old dates, e
   const months = runtime.get({ action: 'view_months' }).data.months.map(option => option.month);
   assert.deepEqual(months, ['2026-11', '2026-08', '2026-07', '2026-06']);
   const sync = runtime.get({ action: 'view_settings' }).data.sync;
-  assert.deepEqual(sync.rows.map(entry => [entry.label, entry.text]), [['Sheet holds from', 'The start: nothing has left it yet'], ['Transactions in the sheet', '8'], ['Frozen', 'Nothing yet']]);
+  assert.deepEqual(sync.rows.map(entry => [entry.label, entry.text]), [['Sheet holds from', 'The start: nothing has left it yet'], ['Transactions in the sheet', '8'], ['Frozen', 'Nothing yet'], ['Reports', 'None yet. All-time figures appear after the first sync.']]);
   assert.match(sync.due_text, /^The first sync that finds history before 1 Aug 2026 moves it out of the sheet/);
   assert.equal(runtime.get({ action: 'get_options' }).data.add_form.earliest_at, '');
   // The account's start can still be corrected.
@@ -417,7 +417,7 @@ test('view_months offers only months on or after the cut-off; Settings and the a
   assert.deepEqual(months(), ['2026-11', '2026-08']);
   const data = runtime.get({ action: 'view_settings' }).data;
   assert.deepEqual(data.sync.rows.map(entry => [entry.label, entry.text]), [
-    ['Sheet holds from', '1 Aug 2026'], ['Transactions in the sheet', '8'], ['Frozen', 'Anything before 1 Aug 2026 cannot be added, edited or deleted']]);
+    ['Sheet holds from', '1 Aug 2026'], ['Transactions in the sheet', '8'], ['Frozen', 'Anything before 1 Aug 2026 cannot be added, edited or deleted'], ['Reports', 'None yet. All-time figures appear after the first sync.']]);
   assert.equal(data.sync.due_text, '');
   assert.deepEqual([data.sync.window.cutoff, data.sync.window.next_cutoff, data.sync.window.due], [CUTOFF, CUTOFF, false]);
   assert.equal(data.sync.window.older.held_text, 'This month is no longer in the sheet. It is held in Postgres, read-only.');

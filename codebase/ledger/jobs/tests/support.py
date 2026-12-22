@@ -31,6 +31,10 @@ class FakeBackend:
         self.calls.append(("prune_before", cutoff))
         return {}
 
+    def write_reports(self, generated_at: datetime, rows: list[tuple[str, str, dict[str, Any]]]) -> int:
+        self.calls.append(("write_reports", (generated_at, rows)))
+        return len(rows)
+
 
 def no_rates(first: date, last: date, codes: list[str]) -> dict[date, dict[str, Decimal]]:
     """A rates source that has nothing: no test reaches the internet."""

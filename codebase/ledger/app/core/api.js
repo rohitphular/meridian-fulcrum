@@ -207,6 +207,10 @@ export const LedgerAPI = {
   // Debts (task 13). `month` is yyyy-MM; '' means this month.
   viewDebts: month => _get(_filled({ action: 'view_debts', month })),
 
+  // Reports (task 17). `period` is yyyy-MM or 'all'; '' means the report's
+  // own default. The answer is the report as the last sync wrote it.
+  viewReport: (reportKey, period) => _get(_filled({ action: 'view_report', report_key: reportKey, period })),
+
   // Budget (task 14). `month` is yyyy-MM; '' means this month. An empty
   // amount removes the target from `month` on.
   viewBudget: month => _get(_filled({ action: 'view_budget', month })),

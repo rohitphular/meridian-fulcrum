@@ -26,7 +26,7 @@ from tests.support import FakeRates
 NOVEMBER = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
 AUGUST = date(2026, 8, 1)
 _SET = {"GBP": Decimal("69.12345678"), "INR": Decimal("8001.5")}
-ALL_DONE = ["done"] * 5
+ALL_DONE = ["done"] * 6
 
 
 def _rates() -> FakeRates:
@@ -174,7 +174,7 @@ def test_a_prune_that_fails_after_the_checkpoints_are_written_leaves_the_sheet_w
     before = live.balances()
     live.fail("prune_before")
     steps = _sync(live, connect)
-    assert _statuses(steps) == ["done", "done", "done", "done", "failed"]
+    assert _statuses(steps) == ["done", "done", "done", "done", "failed", "not_run"]
     assert steps[4]["text"] == "The sheet's server could not be reached for the prune."
     # The checkpoints are in, nothing was removed, and every balance is what it was.
     tabs = live.tabs()
@@ -195,7 +195,7 @@ def test_verify_failing_stops_the_run_before_anything_is_written_to_the_sheet(li
     live.cell("transactions", live.ids["tx"]["julyCard"], "from_amount", 32)
     snapshot = live.tabs()
     steps = _sync(live, connect)
-    assert _statuses(steps) == ["done", "failed", "not_run", "not_run", "not_run"]
+    assert _statuses(steps) == ["done", "failed", "not_run", "not_run", "not_run", "not_run"]
     assert steps[1]["text"] == f"Blue Card (accounts {live.ids['card']}): the balance is -175.20 in the sheet and -174.20 in Postgres"
     assert live.tabs() == snapshot
 
@@ -205,7 +205,7 @@ def test_a_checkpoint_the_server_will_not_take_stops_the_run_and_nothing_is_prun
     snapshot = live.tabs()
     live.fail("write_checkpoints")
     steps = _sync(live, connect)
-    assert _statuses(steps) == ["done", "done", "done", "failed", "not_run"]
+    assert _statuses(steps) == ["done", "done", "done", "failed", "not_run", "not_run"]
     assert steps[3]["text"] == "The sheet's server could not be reached for the checkpoints."
     assert live.tabs() == snapshot
 
@@ -213,7 +213,7 @@ def test_a_checkpoint_the_server_will_not_take_stops_the_run_and_nothing_is_prun
 def test_prune_removes_nothing_when_one_row_is_not_in_postgres_as_the_sheet_has_it(live, connect):
     _to_november(live, connect)
     live.fail("prune_before")
-    assert _statuses(_sync(live, connect)) == ["done", "done", "done", "done", "failed"]
+    assert _statuses(_sync(live, connect)) == ["done", "done", "done", "done", "failed", "not_run"]
     # After Pull and Verify, a July row changes in the sheet: PostgreSQL holds it as it was.
     row_id = live.ids["tx"]["julyCard"]
     live.cell("transactions", row_id, "updated_at", "2026-11-19T12:30:00.000Z")
@@ -260,7 +260,7 @@ def test_a_rates_source_that_cannot_be_read_stops_the_run_and_a_part_set_is_neve
 
     snapshot = live.tabs()
     steps = run_sync(live.sources(connect, unreachable))
-    assert _statuses(steps) == ["done", "done", "failed", "not_run", "not_run"]
+    assert _statuses(steps) == ["done", "done", "failed", "not_run", "not_run", "not_run"]
     assert steps[2]["text"] == "The rates source (Yahoo Finance) could not be read. Nothing was written; sync again later."
     assert live.tabs() == snapshot
 

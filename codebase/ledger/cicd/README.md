@@ -96,8 +96,9 @@ the path, and are skipped without them); they never touch the database above.
 ## The three-month window (task 16)
 
 The sheet keeps the current month and the three before it. Everything older
-lives in Postgres only. A sync now has five steps, and a step that fails stops
-the run with the steps after it not run:
+lives in Postgres only. A sync has six steps (the sixth, Reports, is described
+in the next section), and a step that fails stops the run with the steps after
+it not run:
 
 | Step | What it does | What it writes |
 |---|---|---|
@@ -151,6 +152,66 @@ itself. The three writes go through the Apps Script backend (`write_rates`,
   version you restore is from before the first prune; after that, Postgres is
   the only place older months live and must not be emptied.
 - To stop any pruning without restoring: delete the `LEDGER_JOB_SECRET` Script
-  Property. Pull and Verify still run; Rates, Checkpoint and Prune are refused.
+  Property. Pull and Verify still run; Rates is refused, so Checkpoint, Prune
+  and Reports are not run.
 - Postgres keeps every row that ever left the sheet, so a pruned month is never
   lost: open the app locally and pick it in the month picker (*… (Postgres)*).
+
+## Reports (task 17)
+
+The sheet holds only its window, so figures that need more history than that
+are worked out by the local job from the full history in Postgres and written
+to the sheet on every sync. This is the sixth step:
+
+| Step | What it does | What it writes |
+|---|---|---|
+| Reports | Runs only when every earlier step passed (so always after the rates backfill). Recomputes every report from the full history. | `reports` in Postgres (every row replaced), and the `reports` tab in the sheet (every row replaced in one write) |
+
+| Report | Period | What it holds |
+|---|---|---|
+| `monthly-summary` | one row per month that has a transaction | income, spending (essential, discretionary), debt repaid, invested, borrowed, left over, spending by category: exactly Home's figures for that month |
+| `net-worth` | one row per month since tracking began | owned, owed and net worth at the month's end (today, for this month) |
+| `payee-totals` | `all` | per payee: times used, spent, received, first and last day; the 200 most spent, then one `other` line |
+| `beneficiary-totals` | `all` | per beneficiary: relationship, spent in total and by year |
+| `debt-cost` | `all` | per debt: borrowed, repaid, interest and fees so far, in the debt's own currency |
+
+Each row is `report_key`, `period`, `generated_at`, `payload` (JSON, amounts as
+decimal text with their currency code, and the display currency the report was
+made in). Every row of one sync carries the same `generated_at`. A new report
+is a new function in `jobs/reports/build.py` and a new key; no column or table
+changes.
+
+The `reports` tab is the job's own output. It is **not** pulled back into
+Postgres and Verify does not count it: the job writes the same rows to its own
+`reports` table (migration `0003`) in the same step, and commits them only once
+the sheet has taken them. The write goes through the Apps Script backend
+(`write_reports`), which needs a session and `LEDGER_JOB_SECRET` like the other
+job writes; the service account stays a Viewer. The table is made by the
+migration that `make serve` and `make sync` apply when they start.
+
+What reads them: Home lists the months that have left the sheet (*Earlier
+months*, on a phone); Payees shows each payee's all-time figure under its
+total in the sheet; Debts shows interest and fees so far over the whole
+history; Settings says when the reports were generated. `view_report` returns
+any report as written. A report more than 7 days old is marked as old, and a
+report made in another display currency says so and is shown in its own
+currency until the next sync makes it again.
+
+### What the first real sync adds to the sheet
+
+- A new `reports` tab: one `monthly-summary` row per month that has a
+  transaction, one `net-worth` row per month since the earliest *Tracking from*,
+  and one row each for `payee-totals`, `beneficiary-totals` and `debt-cost`.
+  No other tab is touched by this step.
+- Until then, and whenever the tab is missing or empty, every screen is as it
+  was: no Earlier months card, and Payees and Debts show the sheet's own totals.
+
+### If it goes wrong
+
+- Reports failing changes nothing: Postgres keeps the reports of the last good
+  sync and so does the sheet. Press **Sync now** again.
+- The tab can be deleted by hand at any time; the screens fall back to the
+  sheet's own figures and the next sync writes it again. Do not edit it by
+  hand: a row that cannot be read is ignored.
+- The all-time figures are as of the last sync. An entry made since then shows
+  in the sheet's own totals at once and in the all-time figure after the next sync.

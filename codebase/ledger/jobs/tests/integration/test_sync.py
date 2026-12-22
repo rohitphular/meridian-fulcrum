@@ -44,7 +44,8 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
     found: dict[str, dict[str, str]] = {}
     for table, column, data_type in query("SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public'"):
         found.setdefault(table, {})[column] = data_type
-    assert set(found) == set(TABLES) | {"sync_state", "sync_checks"}
+    assert set(found) == set(TABLES) | {"sync_state", "sync_checks", "reports"}
+    assert found["reports"] == {"report_key": "text", "period": "text", "generated_at": "timestamp with time zone", "payload": "jsonb"}
     assert set(found["sync_checks"]) == {"check_key", "passed", "detail", "checked_at"}
     for table in TABLES:
         assert found[table] == {column: kinds[kind] for column, kind in columns(table).items()}, table
@@ -292,9 +293,9 @@ def test_verify_fails_on_a_missing_transaction_a_wrong_count_and_a_wrong_balance
 def test_a_whole_run_pulls_then_verifies_and_a_second_run_finds_nothing(connect, query, ledger):
     sources = plain_sources(connect, lambda: ledger.sheet("merged"), lambda: ledger.balances("merged"))
     first = run_sync(sources)
-    assert [(step["name"], step["status"]) for step in first] == [("Pull", "done"), ("Verify", "done"), ("Rates", "done"), ("Checkpoint", "done"), ("Prune", "done")]
+    assert [(step["name"], step["status"]) for step in first] == [("Pull", "done"), ("Verify", "done"), ("Rates", "done"), ("Checkpoint", "done"), ("Prune", "done"), ("Reports", "done")]
     # Nothing is before the cut-off yet, so nothing is frozen and nothing leaves the sheet.
-    assert [step["text"] for step in first[3:]] == ["No account has history before 1 Jul 2026: nothing to move out of the sheet", "Nothing to remove"]
+    assert [step["text"] for step in first[3:5]] == ["No account has history before 1 Jul 2026: nothing to move out of the sheet", "Nothing to remove"]
     assert first[0]["text"].endswith("changed rows copied to Postgres (7 transactions)")
     assert first[1]["text"] == "7 sheet transactions all present in Postgres; row counts and 4 account balances agree"
     second = run_sync(sources)
@@ -307,7 +308,7 @@ def test_a_whole_run_pulls_then_verifies_and_a_second_run_finds_nothing(connect,
 def test_a_run_whose_verify_fails_keeps_the_pull_and_says_what_differs(connect, query, ledger):
     wrong = {**ledger.balances("base"), ledger.ids["card"]: Decimal("-300.00")}
     steps = run_sync(plain_sources(connect, lambda: ledger.sheet("base"), lambda: wrong))
-    assert [step["status"] for step in steps] == ["done", "failed", "not_run", "not_run", "not_run"]
+    assert [step["status"] for step in steps] == ["done", "failed", "not_run", "not_run", "not_run", "not_run"]
     assert steps[1]["text"] == f"Blue Card (accounts {ledger.ids['card']}): the balance is -300.00 in the sheet and -317.30 in Postgres"
     assert query("SELECT passed, detail FROM sync_checks WHERE check_key = 'balances'") == [(False, steps[1]["text"])]
     # A failure stops the run without undoing earlier steps.
@@ -319,7 +320,7 @@ def test_a_sheet_row_that_cannot_be_read_fails_pull_before_anything_is_written(c
     headers = sheet.grids["transactions"][0]
     sheet.grids["transactions"][3][headers.index("from_amount")] = "twenty"
     steps = run_sync(plain_sources(connect, lambda: sheet, dict))
-    assert [(step["status"], step["text"]) for step in steps] == [("failed", "transactions row 4: from_amount is not an amount with at most 2 decimal places")] + [("not_run", "Not run")] * 4
+    assert [(step["status"], step["text"]) for step in steps] == [("failed", "transactions row 4: from_amount is not an amount with at most 2 decimal places")] + [("not_run", "Not run")] * 5
     assert query("SELECT count(*) FROM account_types") == [(0,)]
 
 

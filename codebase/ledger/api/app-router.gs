@@ -28,6 +28,7 @@ function getActions_() {
     view_debts: viewDebts_,
     view_budget: viewBudget_,
     check_balances: checkBalances_,
+    view_report: viewReport_,
   };
 }
 
@@ -54,10 +55,11 @@ function postActions_() {
     update_recurring: updateRecurring_,
     stop_recurring: stopRecurring_,
     set_budget: setBudget_,
-    // The local job only (window-core.gs): each also needs the job's secret.
+    // The local job only (window-core.gs, reports-core.gs): each also needs the job's secret.
     write_rates: writeRates_,
     write_checkpoints: writeCheckpoints_,
     prune_before: pruneBefore_,
+    write_reports: writeReports_,
   };
 }
 
@@ -183,6 +185,8 @@ function errorMessage_(code) {
     prune_not_verified:         'A row before the cut-off is not in Postgres exactly as the sheet has it, so nothing was removed. Sync again.',
     prune_would_change_balance: 'Removing that history would change a balance, so nothing was removed.',
     rates_invalid:              'The rates sent were not valid, so nothing was written.',
+    reports_invalid:            'The reports sent were not valid, so nothing was written.',
+    report_missing:             'That report has not been made yet. Reports are made by a sync from your machine.',
     account_tracking_in_use:    'Tracking cannot start after the account\'s first transaction. Choose that day or an earlier one.',
     subcategory_invalid:        'Choose a category from the list.',
     from_account_required:      'Choose the account the money left.',

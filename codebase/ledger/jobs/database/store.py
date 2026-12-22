@@ -11,7 +11,7 @@ from decimal import Decimal
 from typing import Any
 
 from psycopg2 import sql
-from psycopg2.extras import execute_values
+from psycopg2.extras import Json, execute_values
 
 from database.tables import ACCOUNTS, CHECKPOINTS, PAYEE_REFERENCES, RATES, SPLITS, TABLES, TRANSACTIONS, columns
 
@@ -222,3 +222,17 @@ def last_check(cursor: Any, key: str) -> dict[str, Any] | None:
 def account_names(cursor: Any) -> dict[str, str]:
     cursor.execute(sql.SQL("SELECT id::text, name FROM {} WHERE name IS NOT NULL").format(sql.Identifier(ACCOUNTS)))
     return dict(cursor.fetchall())
+
+
+def replace_reports(cursor: Any, generated_at: datetime, rows: list[tuple[str, str, dict[str, Any]]]) -> None:
+    """The reports table becomes exactly `rows` (report_key, period, payload), all stamped `generated_at`:
+    a row for a period that is no longer reported is removed, the rest are replaced."""
+    cursor.execute("DELETE FROM reports")
+    if rows:
+        execute_values(cursor, "INSERT INTO reports (report_key, period, generated_at, payload) VALUES %s", [(key, period, generated_at, Json(payload)) for key, period, payload in rows])
+
+
+def reports(cursor: Any) -> list[tuple[str, str, datetime, dict[str, Any]]]:
+    """Every report row: report_key, period, generated_at, payload."""
+    cursor.execute("SELECT report_key, period, generated_at, payload FROM reports ORDER BY report_key, period")
+    return list(cursor.fetchall())

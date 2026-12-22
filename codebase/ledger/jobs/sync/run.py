@@ -5,17 +5,19 @@
     3 Rates       fetch every day that has no rate set, into both sides
     4 Checkpoint  when a new month has moved the cut-off, write each account's balance at it
     5 Prune       remove from the sheet what is before the cut-off
+    6 Reports     work the reports out from the full history and replace them in the sheet
 
 Prune is the only step that removes anything. It can run only after Pull and Verify have passed in the
 same run and after the checkpoints are written and verified: the order below is the guard, and a step
-that raises ends the run.
+that raises ends the run. Reports come last for the same reason: they are made only when every earlier
+step passed, so always after the rates backfill.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from py_logging import get_logger
@@ -31,12 +33,13 @@ from sync.checkpoint import StepFailure, checkpoint
 from sync.prune import prune
 from sync.pull import pull, pull_text
 from sync.rates import RateSource, backfill_rates
+from sync.reports import reports
 from sync.verify import VerifyFailure, verify
 
 logger = get_logger(__name__)
 
-# key, the name shown. Task 17 adds Reports after these.
-STEPS = (("pull", "Pull"), ("verify", "Verify"), ("rates", "Rates"), ("checkpoint", "Checkpoint"), ("prune", "Prune"))
+# key, the name shown.
+STEPS = (("pull", "Pull"), ("verify", "Verify"), ("rates", "Rates"), ("checkpoint", "Checkpoint"), ("prune", "Prune"), ("reports", "Reports"))
 
 WAITING, RUNNING, DONE, FAILED, NOT_RUN = "waiting", "running", "done", "failed", "not_run"
 _STATUS_TEXT = {WAITING: "Waiting", RUNNING: "Running\u2026", NOT_RUN: "Not run"}
@@ -129,9 +132,12 @@ def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], Non
 
         index = 2
         mark(2, RUNNING)
+        # One clock reading for the run: today in the home timezone, and the instant every report carries.
+        now = datetime.now(UTC) if sources.now is None else sources.now()
+        now = now.replace(microsecond=now.microsecond // 1000 * 1000)
         try:
             with conn.cursor() as cursor:
-                today = today_in(store.setting(cursor, "home_timezone"), None if sources.now is None else sources.now())
+                today = today_in(store.setting(cursor, "home_timezone"), now)
         finally:
             conn.rollback()
         mark(2, DONE, backfill_rates(conn, sheet, backend, sources.rates, today))
@@ -144,6 +150,10 @@ def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], Non
         index = 4
         mark(4, RUNNING)
         mark(4, DONE, prune(conn, sheet, backend, cutoff))
+
+        index = 5
+        mark(5, RUNNING)
+        mark(5, DONE, reports(conn, backend, today, now))
     except Exception as error:
         logger.error(f"run_sync: step={steps[index]['key']} passed=false {_failure_log(error)}")
         if conn is not None:

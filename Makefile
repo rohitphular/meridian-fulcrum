@@ -107,7 +107,7 @@ ledger-serve: ## Start the Ledger local API behind Sync now → http://127.0.0.1
 	@$(MAKE) -C codebase/ledger/jobs serve
 
 .PHONY: ledger-sync
-ledger-sync: ## Run one Ledger sync from the terminal (Pull, Verify, Rates, Checkpoint, Prune)
+ledger-sync: ## Run one Ledger sync from the terminal (Pull, Verify, Rates, Checkpoint, Prune, Reports)
 	@$(MAKE) -C codebase/ledger/jobs sync
 
 .PHONY: ledger-deploy

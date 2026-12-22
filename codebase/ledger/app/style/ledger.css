@@ -363,3 +363,8 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 @media(max-width:399px){.top:has(#monthSelect:not([hidden]) option[data-older]:checked) .brand{display:none}}
 /* With the month picker and the Phone badge side by side, a 375px header had 6px too little for "Dec 2026". */
 @media(max-width:399px){.top:has(.monthbox select:not([hidden])){gap:6px}}
+/* reports (task 17): the months that have left the sheet, and the line saying where an all-time figure comes from */
+.home-earlier .sub{margin-bottom:10px}
+.home-earlier th[scope=row]{color:var(--ink);font:inherit;font-weight:500;border-bottom:1px solid var(--hair);padding:10px}
+.home-earlier tr:last-child th{border-bottom:0}
+.report-note{margin:10px 2px}

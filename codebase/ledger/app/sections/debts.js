@@ -38,7 +38,14 @@ export function debtsPage(s) {
     + (d.debts.length === 0
       ? `<div class="card">${emptyState(d.empty_icon, d.empty_text)}</div>`
       : `<div class="debts">${d.debts.map(_debt).join('')}</div>`)
-    + _timeline(d.timeline);
+    + _timeline(d.timeline)
+    + _source(d.report);
+}
+
+// Where interest and fees so far comes from, once the sheet is a window.
+function _source(report) {
+  if (report === null || typeof report !== 'object' || typeof report.note !== 'string' || report.note === '') return '';
+  return report.old === true ? message('warn', report.note) : `<p class="hint report-note">${esc(report.note)}</p>`;
 }
 
 function _figure(figure) {

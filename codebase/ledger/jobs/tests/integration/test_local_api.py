@@ -91,6 +91,7 @@ def test_status_then_sync_then_status_then_a_second_sync_that_finds_nothing(conn
         ("rates", "Rates", "done"),
         ("checkpoint", "Checkpoint", "done"),
         ("prune", "Prune", "done"),
+        ("reports", "Reports", "done"),
     ]
     assert body["data"]["steps"][0]["text"] == "156 changed rows copied to Postgres (7 transactions)"
     assert tokens == ["the-apps-session"]
@@ -98,7 +99,7 @@ def test_status_then_sync_then_status_then_a_second_sync_that_finds_nothing(conn
     _, body, _ = api.call("GET", "/status")
     rows = {row["label"]: row["text"] for row in body["data"]["rows"]}
     assert (rows["In Postgres"], rows["Waiting to sync"]) == ("7", "Nothing") and rows["Last synced"] != "Never"
-    assert [step["status"] for step in body["data"]["sync"]["steps"]] == ["done"] * 5 and body["data"]["sync"]["message"] == "Sync finished. Every step succeeded."
+    assert [step["status"] for step in body["data"]["sync"]["steps"]] == ["done"] * 6 and body["data"]["sync"]["message"] == "Sync finished. Every step succeeded."
     # The checkpoints tab is empty until a cut-off is set, so it alone has no last pull.
     assert all(entry["waiting"] == 0 and (entry["last_pulled_at"] is not None or entry["table_name"] == "account_checkpoints") for entry in body["data"]["tables"])
 
@@ -143,7 +144,7 @@ def test_a_second_sync_while_one_runs_is_answered_sync_running(connect, ledger, 
         _, body, _ = api.call("GET", "/status")
         assert body["data"]["sync"]["running"] is True and body["data"]["rows"] == []
         assert [(step["name"], step["status"], step["text"]) for step in body["data"]["sync"]["steps"]] == [("Pull", "running", "Running\u2026")] + [
-            (name, "waiting", "Waiting") for name in ("Verify", "Rates", "Checkpoint", "Prune")
+            (name, "waiting", "Waiting") for name in ("Verify", "Rates", "Checkpoint", "Prune", "Reports")
         ]
     finally:
         release.set()

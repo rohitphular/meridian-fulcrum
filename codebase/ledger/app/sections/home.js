@@ -1,6 +1,6 @@
 import { state } from '../core/state.js';
 import { LedgerAPI } from '../core/api.js';
-import { el, esc } from '../core/utils.js';
+import { el, esc, runMode } from '../core/utils.js';
 import { pageHead, card, chip, message, button, icon } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
 
@@ -27,7 +27,23 @@ export function homePage(h) {
     + _hero(d)
     + `<div class="grid home-tiles">${d.tiles.map(_tile).join('')}</div>`
     + (d.borrowed.warning ? `<div class="msg warn" role="status">${icon('info')}<div><b>${esc(d.borrowed.title)}</b> ${esc(d.borrowed.detail)}</div></div>` : '')
-    + _where(d.where);
+    + _where(d.where)
+    + earlierCard(d, runMode());
+}
+
+// The months that have left the sheet, as the report has them. Drawn only on
+// a phone: in Local any month can be opened from Postgres with the month
+// picker. Nothing is drawn until the server sends a month.
+export function earlierCard(d, mode) {
+  const rows = Array.isArray(d.earlier_months) ? d.earlier_months : [];
+  const words = d.earlier;
+  if (mode === 'local' || rows.length === 0 || words === null || typeof words !== 'object') return '';
+  const head = words.columns.map((label, i) => `<th${i === 0 ? '' : ' class="n"'} scope="col">${esc(label)}</th>`).join('');
+  const body = rows.map(row => `<tr><th scope="row">${esc(row.label)}</th>${row.cells.map(cell => `<td class="n ${esc(cell.tone)}">${esc(cell.text)}</td>`).join('')}</tr>`).join('');
+  return `<div class="card home-earlier"><h3>${esc(words.title)}</h3><p class="sub">${esc(words.sub)}</p>`
+    + (words.old ? message('warn', words.old_text) : '')
+    + (words.note === '' ? '' : message('warn', words.note))
+    + `<div class="scroll" tabindex="0" role="region" aria-label="${esc(words.title)}"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 
 // Left over leads, net worth beside it; under them the bar with its legend,

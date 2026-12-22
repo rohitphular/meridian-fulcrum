@@ -56,14 +56,14 @@ def test_a_step_that_fails_stops_the_run_and_the_next_step_is_not_run():
         raise ConnectionError("password=hunter2 host=10.0.0.1")
 
     steps = run_sync(Sources(connect=refuse, sheet=lambda: None, backend=lambda: None, rates=no_rates), seen.append)
-    assert [step["name"] for step in steps] == ["Pull", "Verify", "Rates", "Checkpoint", "Prune"] == [name for _, name in STEPS]
-    assert [step["status"] for step in steps] == ["failed"] + ["not_run"] * 4
+    assert [step["name"] for step in steps] == ["Pull", "Verify", "Rates", "Checkpoint", "Prune", "Reports"] == [name for _, name in STEPS]
+    assert [step["status"] for step in steps] == ["failed"] + ["not_run"] * 5
     # What went wrong inside is never shown: an error's own text can hold anything.
     assert steps[0]["text"] == "It could not be completed, and nothing was changed. The job's log has the reason." and steps[1]["text"] == "Not run"
-    assert [[step["status"] for step in snapshot] for snapshot in seen][:2] == [["running"] + ["waiting"] * 4, ["failed"] + ["waiting"] * 4]
-    assert [step["status"] for step in seen[-1]] == ["failed"] + ["not_run"] * 4
+    assert [[step["status"] for step in snapshot] for snapshot in seen][:2] == [["running"] + ["waiting"] * 5, ["failed"] + ["waiting"] * 5]
+    assert [step["status"] for step in seen[-1]] == ["failed"] + ["not_run"] * 5
     assert summary(steps) == "Sync stopped at Pull. Nothing after it was run."
-    assert [step["status"] for step in blank_steps()] == ["waiting"] * 5
+    assert [step["status"] for step in blank_steps()] == ["waiting"] * 6
 
 
 def test_only_the_local_app_addressing_this_machine_is_answered():

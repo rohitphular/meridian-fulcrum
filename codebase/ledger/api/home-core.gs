@@ -39,6 +39,58 @@ function homeShare_(amount, income) {
   return (percent < 1 ? '<1' : String(percent)) + '% of income';
 }
 
+// The months that have left the sheet, newest first, as the monthly-summary
+// report has them: { rows, card }. `rows` is empty, and the card has only its
+// title, until a sync has moved a month out and written its report. Each figure is shown in
+// the currency the report was made in; nothing is added up or converted here.
+function earlierMonths_(display, today) {
+  const cutoff = currentCutoff_();
+  const byKey = readReports_().byKey;
+  const found = Object.prototype.hasOwnProperty.call(byKey, REPORT_MONTHLY) ? byKey[REPORT_MONTHLY] : {};
+  const first = cutoff.slice(0, 7);
+  const months = cutoff === '' ? [] : Object.keys(found).filter(function(period) { return isMonth_(period) && period < first; }).sort().reverse();
+  const card = { title: 'Earlier months', sub: '', columns: ['Month', 'Income', 'Spending', 'Debt repaid', 'Invested', 'Left over'], generated_at: '', old: false, old_text: '', currency_mismatch: false, note: '' };
+  if (months.length === 0) return { rows: [], card: card };
+
+  const money = moneyFormatter_();
+  const rows = months.map(function(month) {
+    const payload = found[month].payload;
+    const code = reportCurrency_(payload, display).code;
+    const cell = function(key, value, tone) {
+      const amount = reportAmount_(value);
+      return { key: key, amount: amount === null ? '' : amountText_(amount), text: amount === null ? '\u2013' : money(amount, code, 0), tone: amount === null ? '' : tone(amount) };
+    };
+    const plain = function() { return ''; };
+    return {
+      month: month,
+      label: monthOption_(month).label,
+      currency_code: code,
+      cells: [
+        cell('income', payload.income, function(amount) { return amount > 0 ? 'pos' : ''; }),
+        cell('spending', payload.spending, plain),
+        cell('debt', payload.debt_repaid, plain),
+        cell('invest', payload.invested, plain),
+        // Red only when the month was short.
+        cell('left', payload.left_over, function(amount) { return amount < 0 ? 'neg' : amount > 0 ? 'pos' : ''; }),
+      ],
+    };
+  });
+  const newest = found[months[0]];
+  const age = reportAge_(newest.generated_at, today);
+  const currency = reportCurrency_(newest.payload, display);
+  return {
+    rows: rows,
+    card: Object.assign(card, {
+      sub:      'No longer in the sheet. These figures come from the report generated ' + age.generated_text + '.',
+      generated_at: age.generated_at,
+      old:      age.old,
+      old_text: age.old_text,
+      currency_mismatch: currency.mismatch,
+      note:     currency.text,
+    }),
+  };
+}
+
 // A month is decided by occurred_at as it was written, in its own timezone,
 // as on the Transactions screen. Each transaction is converted at the rate on
 // its own day and rounded to the penny before it is added, so the figures add
@@ -134,6 +186,7 @@ function buildHomeView_(month, display, today) {
 
   const missing = Object.keys(noRate);
   const monthLabel = monthOption_(month).label;
+  const earlier = earlierMonths_(display, today);
   return {
     month:            month,
     title:            monthLabel,
@@ -202,5 +255,8 @@ function buildHomeView_(month, display, today) {
         };
       }),
     },
+    // The months before the cut-off, from the report; [] until there are any.
+    earlier_months: earlier.rows,
+    earlier:        earlier.card,
   };
 }

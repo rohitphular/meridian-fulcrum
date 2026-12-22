@@ -17,6 +17,17 @@ LIST_CAP = 250
 FORM_KINDS = (SPENDING, INCOME, TRANSFER, "adjustment")
 HELD_TEXT = "Read-only: frozen history, held in Postgres only."
 _DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+# The sheet's Home lists the months that have left it; a month read from here is one of them and lists none.
+_NO_EARLIER = {
+    "title": "Earlier months",
+    "sub": "",
+    "columns": ["Month", "Income", "Spending", "Debt repaid", "Invested", "Left over"],
+    "generated_at": "",
+    "old": False,
+    "old_text": "",
+    "currency_mismatch": False,
+    "note": "",
+}
 
 
 def _percent(part: float, whole: float) -> str:
@@ -130,6 +141,8 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
                 for row in rows
             ],
         },
+        "earlier_months": [],
+        "earlier": dict(_NO_EARLIER),
         "held": _held(),
     }
 

@@ -93,6 +93,9 @@ class Book:
     valuations: dict[str, list[tuple[date, float]]] = field(default_factory=dict)
     rates: dict[str, list[tuple[date, float]]] = field(default_factory=dict)
     payees: dict[str, str] = field(default_factory=dict)
+    # Each payee id as the id it ends up as after merges, and the debt a payee's interest and fees belong to.
+    payee_ids: dict[str, str] = field(default_factory=dict)
+    payee_debts: dict[str, str] = field(default_factory=dict)
     beneficiaries: list[dict[str, Any]] = field(default_factory=list)
     splits: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     transactions: list[dict[str, Any]] = field(default_factory=list)
@@ -153,16 +156,17 @@ def _text_ids(rows: list[dict[str, Any]], *columns: str) -> list[dict[str, Any]]
     return rows
 
 
-def load(cursor: Any, today: date) -> Book:
-    """Read the book. Rows come in the order they were created, which is the order the sheet holds them."""
-    book = Book(display=store.setting(cursor, "display_currency") or DISPLAY_FALLBACK, today=today)
+def load(cursor: Any, today: date, display: str | None = None) -> Book:
+    """Read the book. Rows come in the order they were created, which is the order the sheet holds them.
+    `display` is the currency to work in; left out, it is the display currency setting."""
+    book = Book(display=display or store.setting(cursor, "display_currency") or DISPLAY_FALLBACK, today=today)
     book.symbols = {text_of(row["currency_code"]): text_of(row["symbol"]) for row in _rows(cursor, "currencies", ["currency_code", "symbol"])}
     book.categories = {
         text_of(row["subcategory_key"]): row
         for row in _rows(cursor, "categories", ["kind_key", "kind_value", "category_key", "category_value", "subcategory_key", "subcategory_value", "necessity", "icon"])
     }
     book.subtype_types = {text_of(row["subtype_key"]): text_of(row["type_key"]) for row in _rows(cursor, "account_types", ["subtype_key", "type_key"])}
-    book.accounts = _text_ids(_rows(cursor, "accounts", ["id", "name", "subtype_key", "currency_code", "ownership_percent", "is_active"]), "id")
+    book.accounts = _text_ids(_rows(cursor, "accounts", ["id", "name", "subtype_key", "currency_code", "ownership_percent", "is_active", "opening_balance", "tracking_from", "closed_on"]), "id")
     book.account_of = {account["id"]: account for account in book.accounts}
     book.balances = {account: float(balance) for account, balance in store.balances(cursor).items()}
     for row in _rows(cursor, "account_valuations", ["account_id", "valued_on", "value"], "deleted_at IS NULL AND valued_on IS NOT NULL AND value IS NOT NULL", "valued_on, created_at, id"):
@@ -171,13 +175,17 @@ def load(cursor: Any, today: date) -> Book:
         book.rates.setdefault(text_of(row["currency_code"]), []).append((row["rate_on"], float(row["rate"])))
     # A payee that was merged away shows as the payee it was merged into: a pruned transaction still
     # carries the old id, because the sheet could no longer re-point it.
-    payees = {str(row["id"]): row for row in _rows(cursor, "payees", ["id", "name", "merged_into_id"], "TRUE")}
+    payees = {str(row["id"]): row for row in _rows(cursor, "payees", ["id", "name", "merged_into_id", "linked_account_id", "deleted_at"], "TRUE")}
     for payee_id in payees:
         seen, current = set(), payee_id
         while payees[current]["merged_into_id"] is not None and str(payees[current]["merged_into_id"]) in payees and current not in seen:
             seen.add(current)
             current = str(payees[current]["merged_into_id"])
         book.payees[payee_id] = text_of(payees[current]["name"])
+        book.payee_ids[payee_id] = current
+        # Only a payee that is still there links to a debt, as on the sheet's Debts screen.
+        if payees[current]["deleted_at"] is None and payees[current]["linked_account_id"] is not None:
+            book.payee_debts[payee_id] = str(payees[current]["linked_account_id"])
     book.beneficiaries = _rows(cursor, "beneficiaries", ["beneficiary_key", "beneficiary_value", "relationship_key", "is_active"])
     # In the order written (the sheet stamps a split's rows a millisecond apart): the first part takes the rounding penny.
     for row in _rows(cursor, "transaction_beneficiaries", ["transaction_id", "beneficiary_key", "share_percent"]):

@@ -59,6 +59,21 @@ function _page() {
     + '<div id="payList"></div>';
 }
 
+// What the server says about the all-time figures: a quiet line, or a warning
+// when the report is old or in another currency.
+export function reportNote(report) {
+  if (report === null || typeof report !== 'object' || typeof report.note !== 'string' || report.note === '') return '';
+  return report.exists === true ? message('warn', report.note) : `<p class="hint report-note">${esc(report.note)}</p>`;
+}
+
+// A payee's total in the sheet and, under it, the same payee over the whole
+// history when the report has it.
+export function payeeAmount(row) {
+  const all = row.all_time !== null && typeof row.all_time === 'object' ? row.all_time.amount_text : '';
+  if (row.amount_text === '' && all === '') return '';
+  return `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}${all === '' ? '' : `<small class="pay-all">${esc(all)}</small>`}</div>`;
+}
+
 function _card(entry) {
   const rows = entry.rows.map(row =>
     `<tr><td${row.unset ? ' class="mut"' : ''}>${esc(row.label)}</td><td class="n">${esc(row.amount_text)}</td><td class="n mut">${esc(row.share_text)}</td></tr>`).join('');
@@ -70,7 +85,7 @@ function _paint() {
   const d = state.payees.data;
   if (el('payList') === null) return;
   el('payRoot').querySelector('.ph .sub').textContent = d.summary;
-  el('payTop').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + `<div class="grid pay-cards">${d.cards.map(_card).join('')}</div>`;
+  el('payTop').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report) + `<div class="grid pay-cards">${d.cards.map(_card).join('')}</div>`;
   const unset = el('payUnset');
   unset.setAttribute('aria-pressed', String(d.filter.unset_only === true));
   unset.textContent = d.unset.label;
@@ -84,7 +99,7 @@ function _row(row) {
   return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
     + chip(row.icon)
     + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
-    + (row.amount_text === '' ? '' : `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div>`)
+    + payeeAmount(row)
     + '</div>'
     + (!open ? '' : p.mode === 'edit' ? _edit(row) : p.mode === 'merge' ? _merge(row) : `<div class="row-acts">${p.mode === 'retire' ? _retire(row) : _actions(row)}</div>`);
 }

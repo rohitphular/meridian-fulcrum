@@ -15,7 +15,7 @@ MODES = ("serve", "sync")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Ledger local jobs: copy the sheet to PostgreSQL, verify the copy, fill missing rates and keep the sheet to its window")
+    parser = argparse.ArgumentParser(description="Ledger local jobs: copy the sheet to PostgreSQL, verify the copy, fill missing rates, keep the sheet to its window and make the reports")
     parser.add_argument("--mode", required=True, choices=MODES, help="serve: the local API the app calls for Sync now; sync: run the steps once, here")
     args = parser.parse_args()
     # Before anything else is loaded: a missing variable is named and nothing has started.

@@ -140,6 +140,18 @@ function viewDebts_(params) {
   });
   monthCost = roundMoney_(monthCost);
 
+  // Once older months have left the sheet it holds only its window, so
+  // interest and fees over the whole history come per debt from the debt-cost
+  // report; without one the figure is the sheet's own, and says so. Until a
+  // month has left, the sheet's own figure is the all-time one and is used.
+  const cutoff = currentCutoff_();
+  const report = cutoff === '' ? null : reportOf_(REPORT_DEBTS, REPORT_PERIOD_ALL);
+  const reported = {};
+  (report !== null && Array.isArray(report.payload.rows) ? report.payload.rows : []).forEach(function(entry) {
+    if (isPlainObject_(entry) && reportAmount_(entry.interest_and_fees) !== null) reported[textOf_(entry.id)] = entry;
+  });
+  const reportAge = reportAge_(report === null ? '' : report.generated_at, today);
+
   const short = function(day) { return monthOption_(day.slice(0, 7)).short_label; };
   // Whole amounts without pennies: '£500', not '£500.00'.
   const tidy = function(amount, currency) { return money(amount, currency, Number.isInteger(amount) ? 0 : MONEY_DECIMALS); };
@@ -168,7 +180,10 @@ function viewDebts_(params) {
       if (s.endOn > endOn) endOn = s.endOn;
     });
     monthly = roundMoney_(monthly); toPay = roundMoney_(toPay);
-    const cost = roundMoney_(costOf[id] || 0);
+    // The report's figure is in the debt's own currency; one made in another is not used.
+    const allTime = Object.prototype.hasOwnProperty.call(reported, id) && textOf_(reported[id].currency) === currency;
+    const cost = allTime ? reportAmount_(reported[id].interest_and_fees) : roundMoney_(costOf[id] || 0);
+    const costSource = allTime ? ' (all time)' : cutoff !== '' ? ' (months in the sheet)' : '';
 
     const owedDisplay = exchange(roundMoney_(owed * share / 100), currency, display, today);
     const monthlyDisplay = exchange(monthly, paidIn, display, today);
@@ -211,6 +226,7 @@ function viewDebts_(params) {
       payments_left: hasEnd ? String(left) : '',
       still_to_pay:  hasEnd ? amountText_(toPay) : '',
       cost:          amountText_(cost),
+      cost_source:   allTime ? 'report' : 'sheet',
       line:          [
         monthly > 0 ? tidy(monthly, paidIn) + ' a month' : '',
         hasEnd ? countText_(left, 'payment', 'payments') + ' left' : '',
@@ -218,7 +234,7 @@ function viewDebts_(params) {
       ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       more:          [
         hasEnd ? 'Still to pay ' + tidy(toPay, paidIn) : '',
-        cost > 0 ? 'Interest and fees so far ' + tidy(cost, currency) : '',
+        cost > 0 ? 'Interest and fees so far ' + tidy(cost, currency) + costSource : '',
       ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       // Not sent on: what the order and the timeline are worked out from.
       _rate: rate, _hasEnd: hasEnd, _endOn: endOn, _frees: monthlyDisplay,
@@ -283,6 +299,14 @@ function viewDebts_(params) {
         figure('cost', 'Cost of debt', monthCost, monthLabel),
       ],
       count:      debts.length,
+      // Where interest and fees so far comes from; '' while the sheet still holds everything.
+      report: {
+        exists:   reportAge.exists,
+        old:      reportAge.old,
+        note:     debts.length === 0 ? ''
+          : reportAge.exists ? 'Interest and fees so far is the all-time figure from the report generated ' + reportAge.generated_text + '.' + (reportAge.old ? ' ' + reportAge.old_text : '')
+          : cutoff !== '' ? 'Interest and fees so far covers the months in the sheet. All-time figures appear after the next sync.' : '',
+      },
       empty_text: 'No debts. Nothing is owed.',
       empty_icon: DEBT_EMPTY_ICON,
       debts:      debts.map(function(debt) {

@@ -1,8 +1,9 @@
-"""The sheet's own server (the Apps Script web app): the balances it computes, for Verify, and the three
-things only this job may ask of it: add missing rates, replace the checkpoints, prune the sheet.
+"""The sheet's own server (the Apps Script web app): the balances it computes, for Verify, and the four
+things only this job may ask of it: add missing rates, replace the checkpoints, prune the sheet, replace
+the reports.
 
 The job needs a session to ask. The app passes its own when Sync now is pressed; a run from the
-terminal signs in with the PIN and the authenticator secret from the environment. The three writes
+terminal signs in with the PIN and the authenticator secret from the environment. The four writes
 also carry the job's own secret, which the app never has. Neither a token, a PIN nor a secret is ever
 logged, and each travels only in a request body, never in an address, except the session on a read,
 exactly as the app sends it.
@@ -20,7 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
-from datetime import UTC, date
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from uuid import UUID
@@ -153,3 +154,15 @@ class SheetBackend:
             raise BackendError("The sheet's server sent an answer that could not be read.") from error
         logger.info(f"prune_before: cutoff={cutoff.isoformat()} " + " ".join(f"{tab}={count}" for tab, count in removed.items()))
         return removed
+
+    def write_reports(self, generated_at: datetime, rows: list[tuple[str, str, dict[str, Any]]]) -> int:
+        """Replace every report row with `rows` (report_key, period, payload), all stamped `generated_at`.
+        Returns how many rows the sheet now holds."""
+        body = [{"report_key": key, "period": period, "payload": payload} for key, period, payload in rows]
+        data = self._write("write_reports", {"generated_at": stamp_text(generated_at), "reports": body}, "the reports")
+        try:
+            written = int(data["written"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise BackendError("The sheet's server sent an answer that could not be read.") from error
+        logger.info(f"write_reports: sent={len(body)} written={written}")
+        return written

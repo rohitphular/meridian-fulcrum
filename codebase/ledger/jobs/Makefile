@@ -14,7 +14,7 @@ serve: ## Start the local API behind Sync now → http://127.0.0.1:8003 (applies
 	bash cicd/start-up.sh serve
 
 .PHONY: sync
-sync: ## Run one sync from the terminal: Pull, Verify, Rates, Checkpoint, Prune (applies pending migrations first)
+sync: ## Run one sync from the terminal: Pull, Verify, Rates, Checkpoint, Prune, Reports (applies pending migrations first)
 	bash cicd/start-up.sh sync
 
 ##@ Dev

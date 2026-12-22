@@ -249,7 +249,9 @@ function retirePayee_(body) {
   const stale = checkFresh_(row, body.expected_updated_at);
   if (stale !== null) return stale;
 
-  const removed = payeeUses_(String(row.id)) === 0;
+  // A payee the report has seen used is retired, not removed: its transactions
+  // may all have left the sheet.
+  const removed = payeeUses_(String(row.id)) === 0 && !Object.prototype.hasOwnProperty.call(payeeAllTime_().byId, String(row.id));
   if (removed) softDelete_(row);
   else { row.is_active = false; stampUpdate_(row); }
   writeObject_(sheet, row);
@@ -257,6 +259,31 @@ function retirePayee_(body) {
   const name = textOf_(row.name);
   return { ok: true, data: { id: String(row.id), removed: removed,
     message: removed ? name + ' removed.' : name + ' retired. Its history stays.' } };
+}
+
+// ── All-time figures ──────────────────────────────────────────────────────────
+
+// Each payee's figures over the whole history, from the payee-totals report:
+// { inUse, byId: { id: { used, spent, received, first_on, last_on } }, age,
+// currency }. In use only once older months have left the sheet and a sync has
+// written the report; until then the sheet's own totals are the all-time ones.
+// The report names its 200 most-spent payees; the rest are one `other` line
+// there and have no all-time figure here.
+function payeeAllTime_() {
+  const none = { inUse: false, byId: {}, generated_at: '', payload: null };
+  const report = currentCutoff_() === '' ? null : reportOf_(REPORT_PAYEES, REPORT_PERIOD_ALL);
+  if (report === null) return none;
+  const columns = Array.isArray(report.payload.columns) ? report.payload.columns : [];
+  const at = function(name) { return columns.indexOf(name); };
+  const byId = {};
+  (Array.isArray(report.payload.rows) ? report.payload.rows : []).forEach(function(values) {
+    if (!Array.isArray(values)) return;
+    const id = textOf_(values[at('id')]), used = Number(values[at('used')]);
+    const spent = reportAmount_(values[at('spent')]), received = reportAmount_(values[at('received')]);
+    if (id === '' || !(used > 0) || spent === null || received === null) return;
+    byId[id] = { used: used, spent: spent, received: received, first_on: dayText_(values[at('first_on')]), last_on: dayText_(values[at('last_on')]) };
+  });
+  return { inUse: true, byId: byId, generated_at: report.generated_at, payload: report.payload };
 }
 
 // ── view_payees ───────────────────────────────────────────────────────────────
@@ -357,6 +384,11 @@ function viewPayees_(params) {
     const id = textOf_(row.payee_id);
     if (id !== '') recurringUses[id] = (recurringUses[id] || 0) + 1;
   });
+  // All-time figures beside the sheet's own, once the sheet is a window.
+  const allTime = payeeAllTime_();
+  const reportAge = reportAge_(allTime.generated_at, todayText_());
+  const reportCurrency = allTime.inUse ? reportCurrency_(allTime.payload, display) : { code: display, mismatch: false, text: '' };
+  const cutoff = currentCutoff_();
   const statOf = function(row) {
     const id = String(row.id);
     return Object.prototype.hasOwnProperty.call(stats, id) ? stats[id] : { used: 0, spent: 0, received: 0, lastDay: '' };
@@ -398,7 +430,10 @@ function viewPayees_(params) {
     const account = textOf_(row.linked_account_id) === '' ? undefined : accountOf[textOf_(row.linked_account_id)];
     const uses = countText_(stat.used, 'transaction', 'transactions');
     const expected = recurringUses[String(row.id)] || 0;
-    const unused = stat.used === 0 && expected === 0;
+    const all = Object.prototype.hasOwnProperty.call(allTime.byId, String(row.id)) ? allTime.byId[String(row.id)] : null;
+    const unused = stat.used === 0 && expected === 0 && all === null;
+    // Said only when the whole history differs from what the sheet holds.
+    const more = all !== null && (reportCurrency.mismatch || all.used !== stat.used || all.spent !== spent || all.received !== received);
     const actions = [{ key: 'edit', label: 'Edit', icon: 'pencil' }];
     if (targets.some(function(target) { return target.id !== String(row.id); })) actions.push({ key: 'merge', label: 'Merge into\u2026', icon: 'merge' });
     if (unused) actions.push({ key: 'retire', label: 'Remove', icon: 'trash' });
@@ -412,8 +447,9 @@ function viewPayees_(params) {
       flags:       active ? [] : [{ label: 'Retired', tone: '' }],
       // Type, channel, place, times used, last used: the muted line.
       line:        [typeKey === '' ? 'No type' : labelOf_(types, typeKey), channel === '' ? '' : labelOf_(channels, channel), area,
-        stat.used === 0 ? 'not used' : 'used ' + (stat.used === 1 ? 'once' : stat.used + ' times'),
+        stat.used === 0 ? (all === null ? 'not used' : 'nothing in the sheet') : 'used ' + (stat.used === 1 ? 'once' : stat.used + ' times'),
         stat.lastDay === '' ? '' : 'last ' + shortDay_(stat.lastDay),
+        !more ? '' : 'all time: used ' + (all.used === 1 ? 'once' : all.used + ' times') + (all.first_on === '' ? '' : ', first ' + shortDay_(all.first_on)),
         expected === 0 ? '' : 'on ' + countText_(expected, 'recurring transaction', 'recurring transactions'),
         account === undefined ? '' : 'debt: ' + textOf_(account.name),
         // Paid directly to a beneficiary: the payee is one of the people you spend on.
@@ -426,6 +462,18 @@ function viewPayees_(params) {
       amount_text: spent > 0 ? money(spent, display) : received > 0 ? '+' + money(received, display) : '',
       small_text:  spent > 0 && received > 0 ? '+' + money(received, display) + ' received' : spent > 0 ? '' : received > 0 ? 'received' : '',
       tone:        spent > 0 || received === 0 ? '' : 'pos',
+      // The same payee over the whole history, from the report; null when the
+      // report has no line for it. `amount_text` is spent, or what was
+      // received when nothing was spent, in the report's currency; '' when
+      // it would only repeat the sheet's own total.
+      all_time:    all === null ? null : {
+        used:        all.used,
+        spent:       amountText_(all.spent),
+        received:    amountText_(all.received),
+        first_on:    all.first_on,
+        last_on:     all.last_on,
+        amount_text: !more ? '' : 'all time ' + (all.spent > 0 || all.received === 0 ? money(all.spent, reportCurrency.code) : '+' + money(all.received, reportCurrency.code)),
+      },
       form:        { name: name, payee_type_key: typeKey, channel: channel, area: area, beneficiary_key: person, linked_account_id: account === undefined ? '' : String(account.id) },
       actions:     actions,
       merge:       { label: 'Merge ' + uses, note: uses + ' will move to the payee you choose, and ' + name + ' is removed. This cannot be undone.' },
@@ -441,7 +489,20 @@ function viewPayees_(params) {
     data: {
       display_currency: display,
       count:       payees.length,
-      summary:     payees.length === 0 ? '' : countText_(payees.length, 'payee', 'payees') + '. Totals cover everything recorded.',
+      summary:     payees.length === 0 ? '' : countText_(payees.length, 'payee', 'payees') + '. '
+        + (cutoff === '' ? 'Totals cover everything recorded.'
+          : allTime.inUse ? 'Totals cover the months in the sheet; all-time totals come from the report generated ' + reportAge.generated_day_text + '.'
+          : 'Totals cover the months in the sheet.'),
+      // What to know about the all-time figures: where they are when there are
+      // none yet, that the report is old, or that it is in another currency.
+      report: {
+        exists: allTime.inUse,
+        old:    allTime.inUse && reportAge.old,
+        note:   payees.length === 0 ? ''
+          : allTime.inUse ? [reportAge.old_text, reportCurrency.text].filter(function(part) { return part !== ''; }).join(' ')
+          : cutoff !== '' ? 'All-time totals appear after the next sync.'
+          : readReports_().count === 0 ? 'All-time figures appear after the first sync.' : '',
+      },
       note:        missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some dates, so those amounts are left out of the totals.',
       cards: [
         payeeCard_('type', 'Spending by payee type', byType, total, money, display),
