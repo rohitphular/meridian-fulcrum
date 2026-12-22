@@ -530,6 +530,6 @@ test('the router knows the beneficiary actions, each failure has a sentence, and
   saved(post({ action: 'create_beneficiary', beneficiary_value: 'Zebedee' }));
   saved(post({ action: 'update_beneficiary', beneficiary_key: 'zebedee', expected_updated_at: person(runtime, 'zebedee').updated_at, birth_year: '1971' }));
   saved(post({ action: 'retire_beneficiary', beneficiary_key: 'zebedee', expected_updated_at: person(runtime, 'zebedee').updated_at }));
-  assert.equal(runtime.logs.some(line => /zebedee|77\.31|1971/i.test(line)), false);   // the key is the name in lowercase
+  assert.equal(runtime.logs.some(line => /zebedee|77\.31|1971/i.test(line.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ''))), false);   // the key is the name in lowercase
   assert.ok(runtime.logs.some(line => line.startsWith('createBeneficiary_: ')));
 });

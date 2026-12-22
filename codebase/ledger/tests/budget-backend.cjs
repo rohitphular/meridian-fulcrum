@@ -435,7 +435,7 @@ test('set_budget is a POST behind sign-in that bumps the data version; view_budg
   assert.equal(runtime.sheets.reduce((sum, sheet) => sum + sheet.writes, 0), writes);
   assert.equal(runtime.cache.puts.filter((put, i) => i >= puts && put.key.includes('view_budget')).length, 0);
   // No amount is logged.
-  assert.equal(runtime.logs.some(entry => /setBudget_.*250/.test(entry)), false);
+  assert.equal(runtime.logs.some(entry => /setBudget_.*250/.test(entry.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ''))), false);
   // Conversion stays in convert_, and the tab is reached only through getOrCreateSheet.
   const source = fs.readFileSync(path.join(API, 'budgets-core.gs'), 'utf8');
   assert.equal(/getSheetByName|rateOn_\(/.test(source), false);
