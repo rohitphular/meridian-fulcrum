@@ -152,6 +152,75 @@ function netWorthMonths_(display, today) {
   };
 }
 
+// Home's figures for each month in `wanted` ({ 'yyyy-MM': true }), from the
+// transactions the sheet holds, in one pass: { month: { count, income,
+// spending, essential, discretionary, repaid, cards, invested, borrowed, left,
+// cardKinds, byCategory } }. Every month asked for is answered, with zeros
+// when nothing was recorded in it. This is the one place these figures are
+// worked out: Home shows one month of it and Insights several, so the two
+// cannot differ. `accountOf` is the accounts by id, `cardLike`
+// spendableDebtSubtypes_(); a currency with no rate is remembered in `noRate`
+// and its amount left out.
+function monthSums_(wanted, display, categories, accountOf, cardLike, noRate) {
+  // An amount in the display currency at the rate on `day`, to the penny; 0
+  // (and the currency remembered for the note) when there is no rate.
+  const inDisplay = function(amount, accountId, day) {
+    const account = Object.prototype.hasOwnProperty.call(accountOf, String(accountId)) ? accountOf[String(accountId)] : null;
+    if (account === null) return 0;
+    const currency = textOf_(account.currency_code);
+    try { return roundMoney_(convert_(Number(amount) || 0, currency, display, day)); }
+    catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return 0; }
+  };
+
+  const sums = {};
+  Object.keys(wanted).forEach(function(month) {
+    // cardKinds: the kinds of account the card repayments went to (the sentence names them).
+    sums[month] = { count: 0, income: 0, spending: 0, essential: 0, discretionary: 0, repaid: 0, cards: 0, invested: 0, borrowed: 0, left: 0, cardKinds: {}, byCategory: {} };
+  });
+  liveRows_(readTransactions_()).forEach(function(row) {
+    const at = wallTimeText_(row.occurred_at);
+    if (!Object.prototype.hasOwnProperty.call(sums, at.slice(0, 7))) return;
+    const sum = sums[at.slice(0, 7)];
+    sum.count++;
+    const key = textOf_(row.subcategory_key);
+    const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
+    if (category === null) return;
+    const kind = textOf_(category.kind_key);
+    const day = at.slice(0, 10);
+    if (kind === INCOME_KIND) { sum.income += inDisplay(row.to_amount, row.to_account_id, day); return; }
+    if (kind === SPENDING_KIND) {
+      const amount = inDisplay(row.from_amount, row.from_account_id, day);
+      sum.spending += amount;
+      if (textOf_(category.necessity) === HOME_ESSENTIAL) sum.essential += amount;
+      if (textOf_(category.necessity) === HOME_DISCRETIONARY) sum.discretionary += amount;
+      const categoryKey = textOf_(category.category_key);
+      if (!Object.prototype.hasOwnProperty.call(sum.byCategory, categoryKey)) {
+        sum.byCategory[categoryKey] = { key: categoryKey, label: textOf_(category.category_value), icon: textOf_(category.icon), tone: SPENDING_KIND, badge: '', amount: 0 };
+      }
+      sum.byCategory[categoryKey].amount += amount;
+      return;
+    }
+    // Money that left the bank for a debt or an investment, and money that
+    // came back into the bank from an investment or a lender.
+    if (key === HOME_DEBT_REPAYMENT) {
+      const amount = inDisplay(row.from_amount, row.from_account_id, day);
+      const to = Object.prototype.hasOwnProperty.call(accountOf, String(row.to_account_id)) ? accountOf[String(row.to_account_id)] : null;
+      if (isSpendableDebt_(to, cardLike)) { sum.cards += amount; sum.cardKinds[textOf_(to.subtype_key)] = true; } else sum.repaid += amount;
+    }
+    if (key === HOME_INVEST) sum.invested += inDisplay(row.from_amount, row.from_account_id, day);
+    if (key === HOME_WITHDRAW) sum.invested -= inDisplay(row.to_amount, row.to_account_id, day);
+    if (key === HOME_BORROWING) sum.borrowed += inDisplay(row.to_amount, row.to_account_id, day);
+  });
+
+  Object.keys(sums).forEach(function(month) {
+    const sum = sums[month];
+    ['income', 'spending', 'essential', 'discretionary', 'repaid', 'cards', 'invested', 'borrowed'].forEach(function(name) { sum[name] = roundMoney_(sum[name]); });
+    // Borrowed money is not income: it is not added here or taken off anywhere.
+    sum.left = roundMoney_(sum.income - sum.spending - sum.repaid - sum.invested);
+  });
+  return sums;
+}
+
 // A month is decided by occurred_at as it was written, in its own timezone,
 // as on the Transactions screen. Each transaction is converted at the rate on
 // its own day and rounded to the penny before it is added, so the figures add
@@ -167,61 +236,14 @@ function buildHomeView_(month, display, today) {
   const accountOf = {};
   const accounts = readAccounts_();
   accounts.forEach(function(row) { accountOf[String(row.id)] = row; });
-  const cardLike = spendableDebtSubtypes_();
 
   const noRate = {};
-  // An amount in the display currency at the rate on `day`, to the penny; 0
-  // (and the currency remembered for the note) when there is no rate.
-  const inDisplay = function(amount, accountId, day) {
-    const account = Object.prototype.hasOwnProperty.call(accountOf, String(accountId)) ? accountOf[String(accountId)] : null;
-    if (account === null) return 0;
-    const currency = textOf_(account.currency_code);
-    try { return roundMoney_(convert_(Number(amount) || 0, currency, display, day)); }
-    catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return 0; }
-  };
-
-  let income = 0, spending = 0, essential = 0, discretionary = 0, repaid = 0, cards = 0, invested = 0, borrowed = 0, count = 0;
-  // The kinds of account those repayments went to: the sentence names them.
-  const cardKinds = {};
-  const byCategory = {};
-  liveRows_(readTransactions_()).forEach(function(row) {
-    const at = wallTimeText_(row.occurred_at);
-    if (at.slice(0, 7) !== month) return;
-    count++;
-    const key = textOf_(row.subcategory_key);
-    const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
-    if (category === null) return;
-    const kind = textOf_(category.kind_key);
-    const day = at.slice(0, 10);
-    if (kind === INCOME_KIND) { income += inDisplay(row.to_amount, row.to_account_id, day); return; }
-    if (kind === SPENDING_KIND) {
-      const amount = inDisplay(row.from_amount, row.from_account_id, day);
-      spending += amount;
-      if (textOf_(category.necessity) === HOME_ESSENTIAL) essential += amount;
-      if (textOf_(category.necessity) === HOME_DISCRETIONARY) discretionary += amount;
-      const categoryKey = textOf_(category.category_key);
-      if (!Object.prototype.hasOwnProperty.call(byCategory, categoryKey)) {
-        byCategory[categoryKey] = { key: categoryKey, label: textOf_(category.category_value), icon: textOf_(category.icon), tone: SPENDING_KIND, badge: '', amount: 0 };
-      }
-      byCategory[categoryKey].amount += amount;
-      return;
-    }
-    // Money that left the bank for a debt or an investment, and money that
-    // came back into the bank from an investment or a lender.
-    if (key === HOME_DEBT_REPAYMENT) {
-      const amount = inDisplay(row.from_amount, row.from_account_id, day);
-      const to = Object.prototype.hasOwnProperty.call(accountOf, String(row.to_account_id)) ? accountOf[String(row.to_account_id)] : null;
-      if (isSpendableDebt_(to, cardLike)) { cards += amount; cardKinds[textOf_(to.subtype_key)] = true; } else repaid += amount;
-    }
-    if (key === HOME_INVEST) invested += inDisplay(row.from_amount, row.from_account_id, day);
-    if (key === HOME_WITHDRAW) invested -= inDisplay(row.to_amount, row.to_account_id, day);
-    if (key === HOME_BORROWING) borrowed += inDisplay(row.to_amount, row.to_account_id, day);
-  });
-
-  income = roundMoney_(income); spending = roundMoney_(spending); essential = roundMoney_(essential); discretionary = roundMoney_(discretionary);
-  repaid = roundMoney_(repaid); cards = roundMoney_(cards); invested = roundMoney_(invested); borrowed = roundMoney_(borrowed);
-  // Borrowed money is not income: it is not added here or taken off anywhere.
-  const left = roundMoney_(income - spending - repaid - invested);
+  const wanted = {};
+  wanted[month] = true;
+  const sums = monthSums_(wanted, display, categories, accountOf, spendableDebtSubtypes_(categories), noRate)[month];
+  const income = sums.income, spending = sums.spending, essential = sums.essential, discretionary = sums.discretionary;
+  const repaid = sums.repaid, cards = sums.cards, invested = sums.invested, borrowed = sums.borrowed, count = sums.count;
+  const cardKinds = sums.cardKinds, byCategory = sums.byCategory, left = sums.left;
 
   // Net worth today: the accounts the Accounts screen adds up.
   let netWorth = 0;

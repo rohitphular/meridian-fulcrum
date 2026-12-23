@@ -55,10 +55,10 @@ test('Home is the first section and the default, a month screen, with an icon th
   const { hasIcon } = await load('_shared/icons.js');
   const { dockLayout } = await load('_shared/utils.js');
   const { SECTIONS } = await load('app/sections/sections.js');
-  assert.deepEqual(SECTIONS.map(section => section.key), ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'payees', 'categories', 'settings']);
+  assert.deepEqual(SECTIONS.map(section => section.key), ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'insights', 'payees', 'categories', 'settings']);
   const first = SECTIONS[0];
   assert.deepEqual([first.label, first.month, hasIcon(first.icon), typeof first.render], ['Home', true, true, 'function']);
-  assert.deepEqual(dockLayout(SECTIONS.map(section => section.key)), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['budget', 'debts', 'recurring', 'payees', 'categories', 'settings'], raised: true });
+  assert.deepEqual(dockLayout(SECTIONS.map(section => section.key)), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['budget', 'debts', 'recurring', 'insights', 'payees', 'categories', 'settings'], raised: true });
   // With nothing remembered, or a section that no longer exists, the app opens on the first one.
   assert.ok(read('app/core/nav.js').includes('const section = _byKey(key) ?? SECTIONS[0];'));
 });

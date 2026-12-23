@@ -18,6 +18,10 @@ It answers six questions:
 | 5 | When does each debt end, and what does that free up? | Debts |
 | 6 | Am I on track this month? | Budget |
 
+Those are about this month. **Insights** (since 0.31) is about the months together:
+whether spending stays under income, where the money goes, what changed this month,
+who gets it, whether net worth is growing, and what the debt costs.
+
 On Home, `Left over = Income − Spending − Debt repaid − Invested`. A repayment to a
 card or to buy now pay later is counted once: what was bought on it is already in
 Spending, so the repayment is not in Debt repaid (Home says how much was paid to those
@@ -142,6 +146,47 @@ is answered or refused there and then. The add form needs the lists it draws fro
 offline it has them if any form was opened since sign-in, and otherwise says it
 could not reach the server. To clear the outbox by hand, discard each entry in the
 list, or remove `lg_outbox` in the browser's storage for the site.
+
+### Insights: the months together
+
+Since 0.31 the Insights screen (side navigation; under More on a phone) shows trends
+over a period the server offers: the last 6 months (the default), the last 12, or
+this year. It is one GET, `view_insights` with `span`, and it is drawn exactly as
+sent: every figure, sentence, colour name and bar position is worked out in
+`api/insights-core.gs`; `app/sections/insights.js` adds nothing up.
+
+| Card | What it shows |
+|---|---|
+| Am I spending less than I earn? | Income, Spending and Left over for each month as bars, with Home's own definitions (a repayment to a card is counted once), and the savings rate, `(Income − Spending) ÷ Income`, per month and for the period. |
+| Where is the money going? | Spending by category (the top-level one) for each month: the five largest by name, the rest as Everything else, with the period's total and share of each. |
+| What changed this month? | This month so far against the average of the earlier months, per category, as sentences. It needs two earlier months with figures. |
+| Who gets the money? | The largest payees and the people the spending was for, with amount and share. |
+| Is my net worth growing? | Net worth at each month end, the change over the period, and how much of it came from saving (Income − Spending) and how much from everything else. |
+| Debt | What was owed at each month end and the interest and fees in each month. |
+
+**Where a month's figures come from.** A month still in the sheet is worked out from
+the sheet, by the same code as Home (`monthSums_` in `api/home-core.gs`), so the
+latest month equals Home to the penny; each amount is converted at the rate of its
+own day. A month that a sync has moved out of the sheet is read from the
+`monthly-summary` and `net-worth` reports. A month in neither (or whose report is in
+another display currency) is drawn as a marked gap, with one sentence above the
+cards, and is never drawn as zero; totals and averages then say they cover "the N
+months with figures". Months before the first record are not drawn. Before the first
+sync nothing has left the sheet and no report is needed.
+
+**What is left out, and said on the screen.** Payees and people are only kept month
+by month while a month is in the sheet (the payee and beneficiary reports are
+all-time), so those two lists cover the months still in the sheet and say so. The
+split of the change in net worth is left out when a month in between has no figures
+or an exchange rate is missing, because the two parts would not add up. The latest
+month is the month so far.
+
+**Charts.** Each chart says every column again in words for a screen reader and on
+hover, and has its figures as a table under "Show the figures"; nothing is told by
+colour alone. A chart wider than its card scrolls inside the card. `view_insights`
+reads each tab once and, like `view_home`, is never kept in the server's cache (a
+cell changed in the sheet shows at the next request); the app remembers the last
+answer per period as it does for every screen.
 
 There is one environment, `prod`: one sheet, one Apps Script deployment, one database.
 

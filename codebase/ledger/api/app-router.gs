@@ -30,6 +30,7 @@ function getActions_() {
     check_balances: checkBalances_,
     view_report: viewReport_,
     view_import: viewImport_,
+    view_insights: viewInsights_,
   };
 }
 

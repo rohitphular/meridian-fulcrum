@@ -55,11 +55,12 @@ function accountTypeKey_(account) {
 // nothing. What is bought on such a debt is Spending on the day it is bought,
 // so paying it off is not counted a second time (Home, Recurring, planned
 // surplus).
-function spendableDebtSubtypes_() {
+function spendableDebtSubtypes_(categoryRows) {
   const has = function(object, key) { return Object.prototype.hasOwnProperty.call(object, key); };
   const members = scopeMembers_();
   const subtypes = subtypeIndex_();
-  const categories = categoryIndex_();
+  // A caller that has read the categories already (categoryIndex_) hands them over.
+  const categories = categoryRows === undefined ? categoryIndex_() : categoryRows;
   const found = {};
   Object.keys(categories).forEach(function(key) {
     if (textOf_(categories[key].kind_key) !== SPENDING_KIND || textOf_(categories[key].category_key) === DEBT_COST_CATEGORY) return;

@@ -10,6 +10,7 @@ export const ICONS = {
   wallet: '<path d="M4 7a2 2 0 0 1 2-2h11v3"/><path d="M4 7v10a2 2 0 0 0 2 2h14V8H6a2 2 0 0 1-2-1z"/><path d="M16 13.5h.01"/>',
   down: '<path d="M3 7l6 6 4-4 8 8"/><path d="M21 11v6h-6"/>',
   repeat: '<path d="M17 3l3 3-3 3"/><path d="M4 11V9a3 3 0 0 1 3-3h13"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v2a3 3 0 0 1-3 3H4"/>',
+  bars: '<path d="M4 20h16"/><path d="M7.5 20v-6M12 20V6M16.5 20v-9"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12h.01"/>',
   store: '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9"/><path d="M5.5 12v8h13v-8M10 20v-4h4v4"/>',
   tag: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><path d="M8 9h.01"/>',

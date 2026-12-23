@@ -458,3 +458,36 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .ob-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .ob-ask{flex:1 1 180px;min-width:0;overflow-wrap:anywhere;color:var(--muted)}
 @media(max-width:399px){dialog.outbox{padding:14px}}
+/* insights (0.31): one card per question. Columns and stacked bars are drawn from the server's percents; a tone is one of the tokens below */
+.ins-spans{margin-bottom:14px}
+.ins-note{margin:-4px 2px 12px;overflow-wrap:anywhere}
+.ins-add{justify-content:center;margin-top:4px}
+.ins .sub{margin-bottom:10px;max-width:none}
+.ins-line,.ins-needs,.ins-none{margin:0 0 8px;overflow-wrap:anywhere}
+.ins-legend{margin:6px 0 12px}
+.ins-h{font:600 13.5px/1.4 var(--grotesk);margin:16px 0 8px}
+.ins-t-teal{background:var(--teal)}.ins-t-ember{background:var(--ember)}.ins-t-slate{background:var(--slate)}.ins-t-amber{background:var(--amber)}.ins-t-ink{background:var(--ink)}.ins-t-muted{background:var(--muted)}.ins-t-neg{background:var(--neg)}
+.ins-scroll{padding:2px 2px 6px}
+.ins-chart{display:flex;gap:4px;align-items:stretch;min-width:max-content}
+.ins-col{flex:1 0 max(38px,calc(var(--n,1)*12px + 2px));display:flex;flex-direction:column;gap:4px;min-width:0}
+.ins-plot{position:relative;height:140px;display:flex;gap:2px;align-items:stretch;justify-content:center}
+.ins-slot{position:relative;flex:1 1 0;max-width:22px}
+.ins-bar{position:absolute;left:0;right:0;border-radius:2px}
+.ins-plot u{position:absolute;left:0;right:0;height:1px;background:var(--hair-strong)}
+.ins-col.gap .ins-plot,.ins-srow.gap .ins-sbar{border:1px dashed var(--hair-strong);border-radius:6px;align-items:center}
+.ins-gap{font-size:11.5px;color:var(--muted)}
+.ins-col .ins-gap{writing-mode:vertical-rl}
+.ins-x{font:500 12px/1.3 var(--grotesk);color:var(--muted);text-align:center;min-height:31px}
+.ins-x small{display:block;font-size:11px}
+.ins-stack{display:flex;flex-direction:column;gap:9px;margin:6px 0 4px}
+.ins-srow{display:grid;grid-template-columns:66px minmax(0,1fr) minmax(58px,auto);gap:10px;align-items:center}
+.ins-sl{font-size:13px;color:var(--muted);white-space:nowrap}
+.ins-sbar .alloc{height:14px;background:none;min-width:3px}
+.ins-srow.gap .ins-sbar{padding:1px 8px}
+.ins-sv{font:600 14px var(--grotesk);font-variant-numeric:tabular-nums;text-align:right}
+.ins .row .t{white-space:normal;font-weight:500;overflow-wrap:anywhere}
+.ins .row .amt{flex:none}
+.ins-fig{margin-top:12px;border-top:1px solid var(--hair)}
+.ins-fig summary{cursor:pointer;font-weight:600;padding:10px 0;line-height:24px}
+.ins-fig th[scope=row]{color:var(--ink);font:inherit;font-weight:500;border-bottom:1px solid var(--hair);padding:10px;white-space:nowrap}
+.ins-fig tr:last-child th{border-bottom:0}

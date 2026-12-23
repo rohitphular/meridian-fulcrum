@@ -65,7 +65,7 @@ function clearFormErrors(s) {
 
 // The screens that are a list or a view of the data. The header, the form
 // lists and the month list are not among them.
-const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'transactions', 'payees', 'beneficiaries', 'import'];
+const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'payees', 'beneficiaries', 'import'];
 
 // Each of them goes back to "not asked for yet", so it asks again the next
 // time it is drawn. Everything else about it stays: the form that is open,
@@ -222,6 +222,8 @@ function init() {
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null };
     state.debts = { status: 'idle', data: null, message: '' };
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
+    // The same period stays chosen.
+    state.insights = { ...state.insights, status: 'idle', data: null, message: '' };
     // The list comes back on the same month and filter.
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
     // The list comes back on the same search and filter.

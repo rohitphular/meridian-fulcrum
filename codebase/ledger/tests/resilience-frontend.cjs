@@ -109,6 +109,7 @@ const SCREENS = {
   budget: ['view_budget', 'get_options'],
   debts: ['view_debts'],
   recurring: ['view_recurring', 'get_options'],
+  insights: ['view_insights'],
   payees: ['view_payees'],
   categories: ['view_categories'],
   settings: ['view_settings', 'view_beneficiaries'],

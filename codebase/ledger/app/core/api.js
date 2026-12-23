@@ -331,6 +331,10 @@ export const LedgerAPI = {
   // Debts (task 13). `month` is yyyy-MM; '' means this month.
   viewDebts: month => _get(_filled({ action: 'view_debts', month })),
 
+  // Insights, since 0.31: trends over a span of months. `span` is one of the
+  // values the server offers; '' means the server's own default.
+  viewInsights: span => _get(_filled({ action: 'view_insights', span })),
+
   // Reports (task 17). `period` is yyyy-MM or 'all'; '' means the report's
   // own default. The answer is the report as the last sync wrote it.
   viewReport: (reportKey, period) => _get(_filled({ action: 'view_report', report_key: reportKey, period })),

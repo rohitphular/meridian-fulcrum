@@ -82,6 +82,10 @@ export const state = {
   // Debts as of today, with the cost of debt for `month` (view_debts).
   debts: { status: 'idle', data: null, message: '' },
 
+  // Insights (view_insights). `span` is the period chosen from the server's
+  // list ('' until one is chosen: the server's default); it survives a reload.
+  insights: { status: 'idle', data: null, message: '', span: '' },
+
   // Budget for `month` (view_budget). `sub` is the subcategory chosen in the
   // set-target row ('' until one is chosen: the first in the list), `amount`
   // what is typed there; both survive a reload. `error` is the refusal shown
