@@ -52,6 +52,7 @@ async function screen(s) {
     load('app/sections/sections.js'), load('app/sections/payees.js'), load('_shared/ui.js')]);
   LedgerAPI.onBusy(() => {}, () => {});
   LedgerAPI.setSession({ token: 'tok', expires_at: new Date(Date.now() + 3600000).toISOString(), meta: {} });
+  LedgerAPI.forget();   // each test is a new server: nothing an earlier one answered is remembered (0.30)
   paint.nameSections(SECTIONS);
   Object.assign(state, { locked: false, moreOpen: false, section: 'payees' });
   state.payees = { status: 'idle', data: null, message: '', q: '', unset: false, open: null, mode: null, draft: null, into: '', error: '' };
@@ -60,6 +61,7 @@ async function screen(s) {
   // What main.js does on lg:reload, for this screen: the data goes, and the forms come back when asked to.
   const reload = async (keepForms = false) => {
     const open = main.openForms(state);
+    LedgerAPI.forget();
     state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' };
     if (keepForms) main.restoreForms(state, open);
     await show();

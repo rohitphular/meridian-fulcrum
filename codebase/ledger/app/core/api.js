@@ -107,13 +107,92 @@ async function _guard(send) {
   return response;
 }
 
+// ── The last answers ──────────────────────────────────────────────────────────
+
+// What the server last answered to each screen's question (a view, or the
+// lists every form draws from), so a screen that was seen before is drawn at
+// once and looked up again behind what is on screen. In memory only: nothing
+// here is ever written to the device, and it is gone with the session (forget).
+//   key   — the question: the action and everything sent with it but the session
+//   entry — { token, response, at (when it arrived), checked, asking }
+// An entry that is `checked` has been asked for since the last recheck() and
+// is answered as it is. One that is not is answered as it is too, and asked
+// for again behind it; main.js is told how that went (onRemembered):
+//   'changed'   — the server now says something else: the screen is drawn again
+//   'same'      — it says the same: nothing to do
+//   'unreached' — the server could not be reached: what is on screen stays,
+//                 with the time it was loaded
+const UNREACHED = ['offline', 'connection_error', 'request_timeout'];
+const _memory = new Map();
+let _visit = 0;        // raised by recheck(): an answer about an earlier screen says nothing about this one
+let _forgotten = 0;    // raised by forget(): an answer asked for before it is not remembered after it
+let _rememberedHook = null;
+
+const _remembers = params => params.action === 'get_options' || String(params.action).startsWith('view_');
+const _memoryKey = params => JSON.stringify(Object.keys(params).sort().map(name => [name, String(params[name])]));
+const _signedIn = () => _session !== null && Date.now() < Date.parse(_session.expires_at);
+
+function _forget() {
+  _forgotten++;
+  _memory.clear();
+}
+
+function _tell(outcome, at) {
+  if (_rememberedHook !== null) _rememberedHook(outcome, at);
+}
+
+// Asks again for an answer that is being shown from memory.
+function _recheck(key, kept, ask) {
+  kept.asking = true;
+  const visit = _visit;
+  ask().then(response => {
+    if (_memory.get(key) !== kept) return;   // forgotten while this was on its way
+    kept.asking = false;
+    // Another screen has been opened since: this answer is kept for the next
+    // time its own screen is, and says nothing about the one in front.
+    const current = visit === _visit;
+    if (response.ok === true) {
+      const changed = JSON.stringify(response.data) !== JSON.stringify(kept.response.data);
+      _memory.set(key, { token: kept.token, response, at: Date.now(), checked: current, asking: false });
+      if (current) _tell(changed ? 'changed' : 'same');
+    } else if (UNREACHED.includes(response.error)) {
+      if (current) _tell('unreached', kept.at);
+    } else {
+      // The server refused: the screen asks for itself again and shows why.
+      _memory.delete(key);
+      if (current) _tell('changed');
+    }
+  });
+}
+
 // `quiet` is for a lookup made while the user types: it does not raise the
 // loader, which would cover the field being typed in.
 function _get(params, quiet = false) {
   const url = _scriptUrl();
   if (url === null) return Promise.resolve(_fail('not_configured'));
-  const send = quiet ? _requestNow : _request;
-  return _guard(() => send(`${url}?${new URLSearchParams(_signed(params)).toString()}`, { method: 'GET' }));
+  const ask = send => _guard(() => send(`${url}?${new URLSearchParams(_signed(params)).toString()}`, { method: 'GET' }));
+  const first = quiet ? _requestNow : _request;
+  if (!_remembers(params) || !_signedIn()) return ask(first);
+  const key = _memoryKey(params);
+  const kept = _memory.get(key);
+  // Only ever this session's: forget() runs when the session changes, and the token is looked at as well.
+  if (kept !== undefined && kept.token === _session.token) {
+    // Looked up again with the thin bar showing, so it is seen to be refreshing.
+    if (!kept.checked && !kept.asking) _recheck(key, kept, () => ask(_request));
+    return Promise.resolve(kept.response);
+  }
+  const token = _session.token;
+  const forgotten = _forgotten;
+  return ask(first).then(response => {
+    if (response.ok !== true || forgotten !== _forgotten) return response;
+    const entry = { token, response, at: Date.now(), checked: true, asking: false };
+    _memory.set(key, entry);
+    // Asked with no month (the server's current one) and answered with the
+    // month it is for: it is the answer to the question that names that month
+    // too, which is how the screen asks once the month list has arrived.
+    if (!('month' in params) && /^\d{4}-\d{2}$/.test(response.data.month)) _memory.set(_memoryKey({ ...params, month: response.data.month }), entry);
+    return response;
+  });
 }
 
 const _filled = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== '' && value !== undefined && value !== null));
@@ -123,14 +202,15 @@ const _filled = fields => Object.fromEntries(Object.entries(fields).filter(([, v
 // transaction again is safe: it carries the draft's request_id, and the server
 // answers a second save of the same draft with the row it already has. The
 // same holds for a new recurring item, account, beneficiary and payee.
-function _send(body) {
+// `quiet` is for a change sent behind the screen (the outbox): nothing covers the page.
+function _send(body, quiet = false) {
   const url = _scriptUrl();
   if (url === null) return Promise.resolve(_fail('not_configured'));
-  return _request(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
+  return (quiet ? _requestNow : _request)(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
 }
 
-function _post(body) {
-  return _guard(() => _send(_signed(body)));
+function _post(body, quiet = false) {
+  return _guard(() => _send(_signed(body), quiet));
 }
 
 // The local job behind Sync now. Its address is set only when the page itself
@@ -167,12 +247,20 @@ async function _clientMeta() {
 }
 
 export const LedgerAPI = {
-  setSession:  session => { _session = session; },
+  // Another session (or none) never sees what this one was answered.
+  setSession:  session => { if ((session?.token ?? null) !== (_session?.token ?? null)) _forget(); _session = session; },
   onAuthError: fn => { _authErrorHandler = typeof fn === 'function' ? fn : null; },
   onBusy:      (start, end) => { _busyHooks = { start, end }; },
 
   // Stops waiting for every change that has not been answered.
   cancelWrites: () => { for (const controller of [..._waitingWrites]) controller.abort(); },
+
+  // The last answers (see above). recheck: a screen is being opened, so what
+  // is remembered is shown and asked for again. forget: after a change, a
+  // lock or a sign-out nothing remembered is shown again.
+  recheck:      () => { _visit++; for (const kept of _memory.values()) kept.checked = false; },
+  forget:       _forget,
+  onRemembered: fn => { _rememberedHook = typeof fn === 'function' ? fn : null; },
 
   clientMeta:  () => _busy(_clientMeta, 'read'),
 
@@ -206,7 +294,8 @@ export const LedgerAPI = {
   // `quiet` is for the list under the search field: it is asked for as the user types.
   viewTransactions:  (month, filter = {}, quiet = false) => _get(_filled({ action: 'view_transactions', month, ...filter }), quiet),
   viewMonths:        () => _get({ action: 'view_months' }),
-  createTransaction: fields => _post({ action: 'create_transaction', ...fields }),
+  // `quiet` is the outbox sending an entry that waited on this device (core/outbox.js).
+  createTransaction: (fields, quiet = false) => _post({ action: 'create_transaction', ...fields }, quiet),
 
   // Transactions list (task 08). An update or delete sends the updated_at it last saw.
   getTransaction:    id => _get({ action: 'get_transaction', id }),

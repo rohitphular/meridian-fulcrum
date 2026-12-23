@@ -1,12 +1,14 @@
 import { state } from './core/state.js';
 import { el, store } from './core/utils.js';
-import { icon, hideMsg, showLoading, hideLoading, onLoadingCancel } from './core/ui.js';
+import { icon, hideMsg, showMsg, showLoading, hideLoading, onLoadingCancel } from './core/ui.js';
 import { LedgerAPI } from './core/api.js';
-import { initNav, showSection, failCurrent } from './core/nav.js';
+import { initNav, showSection, failCurrent, onOpen, redrawSection } from './core/nav.js';
 import { nameSections } from './core/paint.js';
 import { startAuth } from './core/auth.js';
 import { loadSettings, paintHeader } from './core/header.js';
 import { initMonths } from './core/months.js';
+import { sendWaiting } from './core/outbox.js';
+import { initOffline, paintGate, paintNotice, paintPill, closeList, sentText } from './core/offline.js';
 import { endEdit, endConfirm } from './sections/add.js';
 import { SECTIONS } from './sections/sections.js';
 import { FORMS } from './sections/forms.js';
@@ -37,8 +39,10 @@ export function restoreForms(s, open) {
 }
 
 // Everything the server sent is forgotten, on every screen: the figures, the
-// lists, the header. What the user typed and has not saved stays where it is.
+// lists, the header, and the last answers the app remembers (core/api.js).
+// What the user typed and has not saved stays where it is.
 export function forgetData(s) {
+  LedgerAPI.forget();
   for (const slice of Object.values(s)) {
     if (slice === null || typeof slice !== 'object' || !('data' in slice)) continue;
     slice.data = null;
@@ -57,6 +61,43 @@ function clearFormErrors(s) {
   s.payees.error = '';
   s.budget.error = '';
   s.import.error = '';
+}
+
+// The screens that are a list or a view of the data. The header, the form
+// lists and the month list are not among them.
+const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'transactions', 'payees', 'beneficiaries', 'import'];
+
+// Each of them goes back to "not asked for yet", so it asks again the next
+// time it is drawn. Everything else about it stays: the form that is open,
+// what is typed in it, the filter. This is for a screen that is drawn again
+// from the answer the app remembers (core/api.js), not because something was
+// saved (that is lg:reload, below).
+export function refreshViews(s) {
+  for (const key of VIEWS) s[key] = { ...s[key], status: 'idle', data: null, message: '' };
+}
+
+// A screen that was seen before is drawn again where it is, from the answer
+// the app remembers: no "Loading…" is seen, the keyboard stays where it was
+// (core/paint.js) and so does the place the page was scrolled to.
+function redrawRemembered() {
+  if (state.locked || state.section === null) return;
+  const y = globalThis.scrollY;
+  refreshViews(state);
+  redrawSection();
+  // The draw passes through a short page, which pulls the scroll up; it is put
+  // back once the draw is over (it ends within this turn), before the next frame.
+  let done = false;
+  const back = () => { if (!done && typeof y === 'number' && globalThis.scrollY !== y) globalThis.scrollTo(0, y); done = true; };
+  setTimeout(back, 0);
+  if (typeof globalThis.requestAnimationFrame === 'function') globalThis.requestAnimationFrame(back);
+}
+
+// What is waiting on this device is sent (core/outbox.js), and it is said
+// when something was. Answers how many were sent.
+async function sendOutbox() {
+  const result = await sendWaiting();
+  if (result.sent > 0) showMsg(sentText(result.sent));
+  return result.sent;
 }
 
 function init() {
@@ -88,12 +129,38 @@ function init() {
   nameSections([...SECTIONS, ...FORMS]);
   initNav();
   initMonths();
+  initOffline();
+
+  // Another section is opened: what it showed last is drawn at once, and the
+  // server is asked again behind it (a thin bar shows that it is).
+  onOpen(() => { paintNotice(null); LedgerAPI.recheck(); refreshViews(state); });
+  // How that went: a newer answer is drawn in place; one that could not be
+  // fetched leaves the screen as it is, with the time it was loaded.
+  LedgerAPI.onRemembered((outcome, at) => {
+    if (outcome === 'unreached') { paintNotice(at); return; }
+    paintNotice(null);
+    if (outcome === 'changed') redrawRemembered();
+  });
+  // Back online: what waited on this device is sent. When nothing was, the
+  // screen in front is looked up again (a send draws every screen again itself).
+  globalThis.addEventListener('online', async () => {
+    paintGate();
+    if (state.locked) return;
+    if (await sendOutbox() > 0 || state.locked) return;
+    LedgerAPI.recheck();
+    redrawRemembered();
+  });
+  globalThis.addEventListener('offline', paintGate);
+  // The app is in front again (a phone woken up): the same as being opened.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !state.locked) sendOutbox(); });
 
   // A section asks for another one (Categories → the add form; a field with
   // no account → Accounts) without importing the navigation.
   document.addEventListener('lg:open', e => { showSection(e.detail.section); window.scrollTo(0, 0); });
   // The header's month changed: the month screens are drawn again for it.
   document.addEventListener('lg:month', () => {
+    paintNotice(null);
+    LedgerAPI.recheck();
     state.home = { status: 'idle', data: null, message: '' };
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
     // A form that is open stays open: its lists do not depend on the month.
@@ -121,6 +188,11 @@ function init() {
     forgetData(state);
     hideMsg();
     paintHeader();
+    // Neither the notice nor what is waiting to be sent is shown at the gate.
+    paintNotice(null);
+    closeList();
+    paintPill();
+    paintGate();
   });
 
   // Dispatched after sign-in and after every successful change: the screen is
@@ -134,6 +206,9 @@ function init() {
     if (signedIn) { state.locked = false; clearFormErrors(state); }
     if (state.locked) return;
     const open = openForms(state);
+    // Nothing remembered from before the change is shown as current.
+    LedgerAPI.forget();
+    paintNotice(null);
     state.connection = { status: 'idle', data: null, message: '' };
     state.categories = { ...state.categories, status: 'idle', data: null, message: '', open: null };
     state.settings = { status: 'idle', data: null, message: '', editing: null };
@@ -158,8 +233,11 @@ function init() {
     // state.add is kept: the form stays on its subcategory for the next entry.
     if (keepForms) restoreForms(state, open);
     paintHeader();
+    paintPill();
     loadSettings();
     showSection(state.section ?? store.get('section'));
+    // Signed in again: what waited on this device is sent.
+    if (signedIn) sendOutbox();
   });
 
   // The last line of defence: something threw where no draw could catch it (a
@@ -169,7 +247,7 @@ function init() {
   globalThis.addEventListener('unhandledrejection', e => { if (e.reason instanceof Error) failCurrent(); });
 
   // Nothing is drawn or requested until there is a session.
-  if (startAuth()) { state.locked = false; loadSettings(); showSection(store.get('section')); }
+  if (startAuth()) { state.locked = false; paintPill(); loadSettings(); showSection(store.get('section')); sendOutbox(); }
 }
 
 if (globalThis.document !== undefined) {

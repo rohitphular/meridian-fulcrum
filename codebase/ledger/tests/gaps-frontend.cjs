@@ -196,7 +196,7 @@ test('one version in index.html names every stylesheet, config.js and every modu
 
   // Every module file is listed, and nothing else: a new file cannot be forgotten.
   const files = dir => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap(entry => (entry.isDirectory() ? files(dir + '/' + entry.name) : entry.name.endsWith('.js') ? [dir + '/' + entry.name] : []));
-  const expected = files('app').filter(file => file !== 'app/config.js').map(file => file.slice(4)).concat(files('_shared').map(file => '../' + file));
+  const expected = files('app').filter(file => file !== 'app/config.js' && file !== 'app/sw.js').map(file => file.slice(4)).concat(files('_shared').map(file => '../' + file));
   assert.deepEqual(Array.from(context.LEDGER_MODULES).sort(), expected.sort());
 
   // The import map sends each module, wherever it is imported from, to its versioned address.

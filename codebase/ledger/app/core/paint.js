@@ -78,6 +78,18 @@ function _matches(root, signature) {
   return [...root.querySelectorAll(tag)].filter(node => _signature(node) === signature);
 }
 
+// The focus a write could not give back because its control was not in what
+// was written, kept until this turn of the event loop is over. A screen drawn
+// again from an answer the app remembers passes through "Loading…" and
+// arrives at the same screen within one turn: the second write finds the
+// control again and gives it the focus, with its caret.
+let _lost = null;
+
+function _keepLost(root, want) {
+  _lost = { root, want };
+  setTimeout(() => { if (_lost !== null && _lost.want === want) _lost = null; }, 0);
+}
+
 // Runs `write` (which replaces what is inside `root`) and gives the focus back
 // to the same control afterwards. A text field keeps its caret, and what was
 // typed in it when the new field differs only by the spaces around it. When
@@ -87,23 +99,33 @@ function _matches(root, signature) {
 export function keepFocus(root, write) {
   const doc = globalThis.document;
   const active = doc?.activeElement ?? null;
-  if (active === null || active === doc.body || typeof root.contains !== 'function' || !root.contains(active) || active === root) { write(); return; }
-  const signature = _signature(active);
-  const index = _matches(root, signature).indexOf(active);
-  const isText = (active.tagName === 'INPUT' && _TEXT_TYPES.includes((active.getAttribute('type') ?? '').toLowerCase())) || active.tagName === 'TEXTAREA';
-  let caret = null;
-  if (isText) { try { caret = { value: active.value, start: active.selectionStart, end: active.selectionEnd }; } catch (_) { caret = null; } }
+  const inside = active !== null && active !== doc.body && typeof root.contains === 'function' && root.contains(active) && active !== root;
+  // Nothing inside has the focus now, but a write a moment ago took it from a control here.
+  const held = !inside && _lost !== null && _lost.root === root && (active === null || active === doc.body || active === root) ? _lost.want : null;
+  if (!inside && held === null) { write(); return; }
+  let want = held;
+  if (want === null) {
+    const signature = _signature(active);
+    const isText = (active.tagName === 'INPUT' && _TEXT_TYPES.includes((active.getAttribute('type') ?? '').toLowerCase())) || active.tagName === 'TEXTAREA';
+    let caret = null;
+    if (isText) { try { caret = { value: active.value, start: active.selectionStart, end: active.selectionEnd }; } catch (_) { caret = null; } }
+    want = { signature, index: _matches(root, signature).indexOf(active), caret };
+  }
 
   write();
 
   const now = doc.activeElement;
-  if (now !== null && now !== doc.body && root.contains(now)) return;   // the draw placed the focus itself
-  const target = _matches(root, signature)[Math.max(0, index)] ?? null;
+  if (held === null && now !== null && now !== doc.body && root.contains(now)) return;   // the draw placed the focus itself
+  if (held !== null && now !== null && now !== doc.body && now !== root && root.contains(now)) { _lost = null; return; }
+  const target = _matches(root, want.signature)[Math.max(0, want.index)] ?? null;
   if (target === null || target.disabled === true) {
-    if (root.hasAttribute('tabindex')) root.focus({ preventScroll: true });
+    _keepLost(root, want);
+    if (held === null && root.hasAttribute('tabindex')) root.focus({ preventScroll: true });
     return;
   }
+  _lost = null;
   target.focus({ preventScroll: true });
+  const caret = want.caret;
   if (caret === null || typeof target.value !== 'string') return;
   if (target.value !== caret.value && target.value.trim() === caret.value.trim()) target.value = caret.value;
   if (target.value !== caret.value) return;

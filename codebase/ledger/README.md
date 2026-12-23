@@ -85,6 +85,64 @@ backend the first time it opens the tab) and of the `transactions` table in Post
 like any other column, so a restored sheet still knows what was imported. An
 imported row's `request_id` is the id of the import it came in with.
 
+### Offline, and screens that open at once
+
+Since 0.30 the app opens with no connection, shows a screen it has shown before
+without waiting, and keeps a new transaction that could not be sent.
+
+**The offline shell.** `app/sw.js` is a service worker, registered by `index.html` by
+a relative address, so its scope is the app's folder wherever it is served from. It
+keeps the app's own files (`app/` and `_shared/`) in Cache Storage under
+`ledger-shell-<version>` and nothing else: a request to the Apps Script endpoint, to
+the local job on `127.0.0.1:8003` or to any other origin is never answered or kept
+by it, so nothing a person entered and nothing the server answered is ever in Cache
+Storage. It asks the network first and gives the kept copy only when the network
+fails or has not answered in three seconds, so the files always come from one
+release while the network is there. The page tells the worker which files make up
+its version and the worker fetches the ones it has not kept, so the app opens
+offline after one visit. A release changes `VERSION` in `sw.js` (a test keeps it
+equal to `LEDGER_VERSION`): the new worker takes over at once and deletes the caches
+of earlier versions. The page's own check for a new version asks for itself with
+`cache: 'no-store'`, which the worker leaves alone, so that check and the
+**Reload** banner work exactly as before. The web fonts are not kept: offline the
+page falls back to the device's own.
+
+Signing in needs the server. A locked app that is offline says so on the sign-in
+screen. This sentence, the notice below and the words of the outbox are the only
+ones the page owns (the server cannot send them); they are all in `WORDS` in
+`app/core/offline.js`.
+
+**The last answers.** `app/core/api.js` remembers, in memory only, what the server
+last answered to each screen's question (every `view_*` action and `get_options`),
+keyed by the action and everything sent with it, so each month and each filter has
+its own. When a section is opened again, or the month is changed back, the screen is
+drawn from that answer at once and the server is asked again behind it, with the
+thin bar showing; if the new answer differs the screen is drawn again in place,
+keeping the focus, the caret, what is typed and the scroll position, and if it is
+the same nothing is redrawn. If the server cannot be reached the screen stays, under
+the notice "Showing what was loaded at HH:MM. You are offline.". Nothing remembered
+is written to `localStorage`, `sessionStorage`, IndexedDB or Cache Storage. It is
+all dropped after every saved change (`lg:reload`), when the app is locked, and when
+the session changes, so nothing from before a change is shown as current.
+
+**The outbox.** If saving a new transaction fails because the server was not reached
+or its answer was lost (not because the server refused it), the transaction is kept
+on the device and the form says "Saved on this device. It will be sent when you are
+back online." This is the one place the app stores anything a person entered:
+`localStorage` key `lg_outbox`, holding exactly what `create_transaction` would have
+been sent, without the session. Each entry carries its `request_id`, so sending it
+again is safe: the server saves an id once and answers a repeat with the row it has.
+The entries are sent one at a time, in order, only while signed in: when the browser
+says it is back online, after sign-in, when the app is opened and when it comes back
+to the front. An entry the server refuses stays, with the server's sentence, and
+does not hold up the rest. A pill in the header ("2 waiting to send") opens the
+list, where each entry has **Send now** and **Discard** (which asks first). Only a
+new transaction waits like this; an edit, a delete, an import and every other change
+is answered or refused there and then. The add form needs the lists it draws from;
+offline it has them if any form was opened since sign-in, and otherwise says it
+could not reach the server. To clear the outbox by hand, discard each entry in the
+list, or remove `lg_outbox` in the browser's storage for the site.
+
 There is one environment, `prod`: one sheet, one Apps Script deployment, one database.
 
 | Folder | What it is |

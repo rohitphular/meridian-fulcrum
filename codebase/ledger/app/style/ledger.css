@@ -435,3 +435,26 @@ h2,h3,.msg>div,.toast>div,.acc-ask,.tx-ask,.hint,.sub,.bud-n,.held-text,.empty p
 .msg.version{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 10px);z-index:45;width:max-content;max-width:min(520px,calc(100vw - 24px));margin:0;align-items:center;background:var(--panel);border-color:var(--hair-strong);color:var(--ink);box-shadow:var(--shadow)}
 .msg.version>div{flex:1 1 auto}
 .msg.version button{flex:none}
+/* offline (0.30): the line on the gate and the notice over a remembered screen are plain .msg.warn; the pill of what is waiting to be sent, and its list */
+#staleNote{margin-bottom:14px}
+.outbox-pill{flex:0 1 auto;min-width:0;min-height:44px;padding:6px 12px;border-radius:99px;font-size:13px;font-weight:600;background:var(--amber-soft);border-color:var(--amber-soft)}
+.outbox-pill span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.outbox-pill .ic{width:16px;height:16px;flex:none}
+.app.locked .outbox-pill{display:none}
+@media(max-width:479px){.top:has(.outbox-pill:not([hidden])) #ratesNote,.top:has(.outbox-pill:not([hidden])) .brand h1{display:none}}
+@media(max-width:479px){.top:has(.monthbox select:not([hidden])) .outbox-pill span{display:none}.top:has(.monthbox select:not([hidden])) .outbox-pill{flex:none}}
+@media(max-width:399px){.top:has(.outbox-pill:not([hidden])) .brand{display:none}.outbox-pill{padding:6px 10px;font-size:12px}.top:has(.monthbox select:not([hidden])):has(.outbox-pill:not([hidden])) #ccyBadge{display:none}}
+dialog.outbox{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 48px);margin:auto;padding:18px;border:1px solid var(--hair);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);overflow:auto}
+dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
+.ob-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ob-head h2{font-size:20px;margin:0}
+.outbox .sub{margin:4px 0 12px}
+.ob-row{padding:12px 0;border-top:1px solid var(--hair);min-width:0}
+.ob-what{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ob-what b{font:600 16px var(--grotesk);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0}
+.ob-what span{color:var(--muted);font-size:13px}
+.ob-text{margin:2px 0 10px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.ob-row .msg{margin-bottom:10px}
+.ob-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.ob-ask{flex:1 1 180px;min-width:0;overflow-wrap:anywhere;color:var(--muted)}
+@media(max-width:399px){dialog.outbox{padding:14px}}

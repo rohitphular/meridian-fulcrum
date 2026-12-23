@@ -127,7 +127,7 @@ test('only core/api.js calls the network, and sections never use getElementById 
   for (const file of files) {
     const source = fs.readFileSync(file, 'utf8');
     const name = path.relative(ROOT, file);
-    if (name !== path.join('app', 'core', 'api.js')) assert.equal(/\bfetch\(|XMLHttpRequest|sendBeacon/.test(source), false, name + ' calls the network');
+    if (name !== path.join('app', 'core', 'api.js') && name !== path.join('app', 'sw.js')) assert.equal(/\bfetch\(|XMLHttpRequest|sendBeacon/.test(source), false, name + ' calls the network');
     if (name.startsWith(path.join('app', 'sections'))) assert.equal(source.includes('getElementById'), false, name);
   }
 });

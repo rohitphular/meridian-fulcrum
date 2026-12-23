@@ -28,10 +28,29 @@ export function showSection(key, { push = true } = {}) {
   const reuse = _layerEntry && push && changed;
   if (reuse) _layerEntry = false;
   _remember(section.key, first || reuse ? 'replace' : changed && push ? 'push' : 'none');
+  // Another section is being opened: what it showed last is shown at once and
+  // asked for again behind it (main.js).
+  if (changed && !first && _beforeOpen !== null) _beforeOpen();
   drawNav();
   showMonth(section.month === true);
+  _drawSection(section);
+}
+
+// Told just before another section is opened.
+let _beforeOpen = null;
+export function onOpen(fn) { _beforeOpen = typeof fn === 'function' ? fn : null; }
+
+function _drawSection(section) {
   if (section.sheetOnly === true && isOlder() && heldReadable(state.settings.data)) { draw(section.key, mount => _renderHeld(section, mount), _mount()); return; }
   draw(section.key, section.render, _mount());
+}
+
+// Draws the section on screen again where it is: nothing is closed, and the
+// navigation and the history are left alone (main.js, when a newer answer
+// has arrived for it).
+export function redrawSection() {
+  if (state.locked === true || state.section === null) return;
+  _drawSection(_byKey(state.section) ?? SECTIONS[0]);
 }
 
 export function heldReadable(settings) {

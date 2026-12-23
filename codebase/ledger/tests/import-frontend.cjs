@@ -58,6 +58,7 @@ async function screen(s) {
     load('app/sections/sections.js'), load('app/sections/forms.js'), load('app/sections/import.js'), load('_shared/ui.js')]);
   LedgerAPI.onBusy(() => {}, () => {});
   LedgerAPI.setSession({ token: 'tok', expires_at: new Date(Date.now() + 3600000).toISOString(), meta: {} });
+  LedgerAPI.forget();   // each test is a new server: nothing an earlier one answered is remembered (0.30)
   paint.nameSections([...SECTIONS, ...FORMS]);
   Object.assign(state, { locked: false, moreOpen: false, section: 'import' });
   state.import = { status: 'idle', data: null, message: '', account: '', fileName: '', text: '', preview: null, mapping: null, choices: {}, open: null, mapOpen: false, error: '', busy: false, requestId: null, done: '' };
@@ -65,7 +66,7 @@ async function screen(s) {
   dom.document.addEventListener('lg:open', event => opened.push(event.detail.section));
   const show = async () => { paint.draw('import', imp.renderImport, dom.mount); await settle(); };
   // What main.js does on lg:reload, for this screen: the server's lists go, everything chosen stays.
-  const reload = async () => { state.import = { ...state.import, status: 'idle', data: null, message: '' }; await show(); };
+  const reload = async () => { LedgerAPI.forget(); state.import = { ...state.import, status: 'idle', data: null, message: '' }; await show(); };
   const fire = async (type, event) => { for (const fn of dom.document.getElementById('impRoot').listeners[type] ?? []) fn(event); await settle(); };
   const press = fields => fire('click', { target: { closest: selector => (selector === 'button' ? { id: '', dataset: {}, ...fields } : null) } });
   const tap = n => fire('click', { target: { closest: selector => (selector === '[data-open]' ? { dataset: { open: String(n) } } : null) } });

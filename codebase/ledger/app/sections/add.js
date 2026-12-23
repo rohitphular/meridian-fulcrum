@@ -7,6 +7,8 @@ import { searchCategories } from '../core/category-search.js';
 import { nowIn } from '../core/clock.js';
 import { impliedRate } from '../core/implied-rate.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { keep, WAITS } from '../core/outbox.js';
+import { WORDS } from '../core/offline.js';
 
 const PAYEE_PAUSE_MS = 350;   // typing stops this long before the server is asked about the name
 
@@ -601,6 +603,24 @@ async function _save() {
       state.section = 'recurring';
     }
     document.dispatchEvent(new CustomEvent('lg:reload'));
+    return;
+  }
+  // The server was not reached, or its answer was lost: the entry is kept on
+  // this device and sent later under the same request id (core/outbox.js), and
+  // the form is ready for the next one, as after a save. Nothing reached the
+  // server, so no screen is asked for again. When the device cannot keep the
+  // entry, the form keeps it instead, as it always did.
+  if (response.ok !== true && WAITS.includes(response.error) && keep({ ...body, request_id: requestId })) {
+    a.sent = null;
+    if (a.requestId === requestId) a.requestId = null;
+    // An expected item being confirmed: the form goes back to the entry it held.
+    if (confirming !== null) { if (a.confirming === confirming) endConfirm(a); }
+    else Object.assign(a, { draft: { ...a.draft, amount: '', amount2: '', description: '', when: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false } });
+    a.error = '';
+    // `waiting` marks the line as one about the outbox: it goes when the entry has been sent (core/outbox.js).
+    a.flash = { text: WORDS.kept, warn: '', waiting: true };
+    window.scrollTo(0, 0);
+    _repaint();
     return;
   }
   if (response.ok === true) {
