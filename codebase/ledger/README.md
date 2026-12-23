@@ -102,6 +102,7 @@ written in this repository; these are the names.
 | `MERIDIAN_FULCRUM_SECRET` | The authenticator secret (the old name `TOTP_SECRET` is still read) |
 | `TOTP_ENABLED` | `true` makes the authenticator code required |
 | `LEDGER_JOB_SECRET` | Proves a request comes from the local job; the same text as in the environment file |
+| `LEDGER_DEV_KEY` | Optional. The developer's read-only key: lets `make ledger-dev-read` read from the backend without a sign-in. It reaches no action that writes. Made by `make ledger-dev-key` (kept in `codebase/ledger/.dev-key`, which git ignores). Delete the property to switch it off |
 | `LEDGER_RESET_ALLOWED` | Set to `yes` only to arm one reset (see *Going live*); the reset removes it |
 | `LEDGER_RESTORE_ALLOWED` | Set to `yes` only to arm one restore of the sheet from Postgres (see *Recovery*); the restore removes it |
 | `DATA_VERSION`, `RATES_TRIGGER_INSTALLED`, `LEDGER_LAST_RESET` | Written by the backend itself. Do not set them by hand |

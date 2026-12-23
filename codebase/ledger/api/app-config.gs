@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.27';
+const APP_VERSION     = '0.28';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -114,3 +114,7 @@ const SESSION_TTL_SECONDS = 21600;
 // this limit cannot.
 const VERIFY_MAX_FAILURES    = 5;
 const VERIFY_WINDOW_SECONDS  = 900;
+
+// The developer's read-only key (app-router.gs, devRead_). Off while the property is missing.
+const DEV_KEY_PROPERTY   = 'LEDGER_DEV_KEY';
+const DEV_KEY_MIN_LENGTH = 32;

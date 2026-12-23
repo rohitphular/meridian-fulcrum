@@ -36,3 +36,6 @@ codebase/data-synchronization/consolidated-pipeline/config/pipeline.*.json
 # Consolidated pipeline run reports (read by output/index.html)
 codebase/data-synchronization/consolidated-pipeline/output/data/
 .ledger-server.pid
+
+# Ledger developer key (make ledger-dev-key) — never commit
+codebase/ledger/.dev-key

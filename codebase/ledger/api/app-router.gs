@@ -93,6 +93,8 @@ function doPost(e) {
     const meta = extractMeta(body);
     if (body.action === 'verify') return underLock_(function() { return verify_(body, meta); }, false);
 
+    if (body.action === 'dev_read') return underLock_(function() { return devRead_(body, meta); }, false);
+
     const refused = refuseUnlessSignedIn_(meta, body.token);
     if (refused !== null) return fail_(refused);
     if (body.action === 'sign_out') { endSession_(body.token); return json({ ok: true }); }
@@ -111,6 +113,39 @@ function refuseUnlessSignedIn_(meta, token) {
   if (checkLocked(meta.ip)) return 'locked';
   if (!checkSession_(token)) return 'auth';
   return null;
+}
+
+// The developer's key: reads, and only reads, without a session. Off unless
+// the owner has set the Script Property LEDGER_DEV_KEY (32 characters or
+// more); deleting the property switches it off. The key travels in the body
+// of a POST, never in an address, and is never logged. A locked address is
+// refused first, and a wrong key counts towards the lock like a wrong PIN.
+// `read` names one of the GET actions; `params` are its parameters, as text.
+function devRead_(body, meta) {
+  if (checkLocked(meta.ip)) return { ok: false, error: 'locked' };
+  const stored = PropertiesService.getScriptProperties().getProperty(DEV_KEY_PROPERTY);
+  if (stored === null || String(stored).length < DEV_KEY_MIN_LENGTH) {
+    console.warn('devRead_: error=dev_key_off');
+    return { ok: false, error: 'dev_key_off' };
+  }
+  if (typeof body.dev_key !== 'string' || !_constantTimeEqual(body.dev_key, String(stored))) {
+    console.warn('devRead_: error=auth ip=' + meta.ip);
+    noteVerifyFailure_();
+    recordAccess(meta, false);
+    return { ok: false, error: 'auth' };
+  }
+  const params = body.params === undefined ? {} : body.params;
+  if (params === null || typeof params !== 'object' || Array.isArray(params)) return { ok: false, error: 'invalid_request' };
+  const text = {};
+  for (const key of Object.keys(params)) {
+    if (typeof params[key] !== 'string') return { ok: false, error: 'invalid_request' };
+    text[key] = params[key];
+  }
+  const handler = lookupAction_(getActions_(), body.read);
+  if (handler === null) return { ok: false, error: 'unknown_action' };
+  console.log('devRead_: read=' + body.read);
+  text.action = body.read;
+  return handler(text);
 }
 
 // One write at a time: two phones cannot interleave writes to a tab.
@@ -184,6 +219,7 @@ function errorMessage_(code) {
     account_opening_sign:       'A debt\'s opening balance is zero or negative. Any other account\'s is zero or more.',
     account_in_use:             'The type and currency cannot change once the account has transactions.',
     history_frozen:             'That date is in frozen history, which has left the sheet. Record an adjustment dated today instead, with the reason in its description.',
+    dev_key_off:                'The developer key is switched off on the server (Script Property LEDGER_DEV_KEY).',
     job_not_setup:              'The local job\'s secret has not been set on the server yet (Script Property LEDGER_JOB_SECRET).',
     job_only:                   'Only the local sync job can do that.',
     checkpoint_invalid:         'The checkpoints sent were not valid, so nothing was written.',

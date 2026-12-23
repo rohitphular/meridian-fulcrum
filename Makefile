@@ -98,6 +98,14 @@ ledger-stop: ## Stop the Ledger local HTTP server
 ledger-test: ## Run the Ledger automated tests
 	@node codebase/ledger/tests/support/run-all.cjs
 
+.PHONY: ledger-dev-key
+ledger-dev-key: ## Make the Ledger developer key file (never printed); paste it into Script Property LEDGER_DEV_KEY
+	@bash codebase/ledger/cicd/dev-key.sh
+
+.PHONY: ledger-dev-read
+ledger-dev-read: ## Read from the real Ledger backend with the developer key: make ledger-dev-read READ=view_home PARAMS='month=2026-12'
+	@bash codebase/ledger/cicd/dev-read.sh $(READ) $(PARAMS)
+
 .PHONY: ledger-jobs-test
 ledger-jobs-test: ## Run the Ledger Python job tests (unit, and integration on a disposable PostgreSQL)
 	@$(MAKE) -C codebase/ledger/jobs test
