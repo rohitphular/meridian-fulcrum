@@ -126,7 +126,7 @@ function devRead_(body, meta) {
   const stored = PropertiesService.getScriptProperties().getProperty(DEV_KEY_PROPERTY);
   if (stored === null || String(stored).length < DEV_KEY_MIN_LENGTH) {
     console.warn('devRead_: error=dev_key_off');
-    return { ok: false, error: 'dev_key_off' };
+    return devKeyOff_(stored);
   }
   if (typeof body.dev_key !== 'string' || !_constantTimeEqual(body.dev_key, String(stored))) {
     console.warn('devRead_: error=auth ip=' + meta.ip);
@@ -146,6 +146,18 @@ function devRead_(body, meta) {
   console.log('devRead_: read=' + body.read);
   text.action = body.read;
   return handler(text);
+}
+
+// Says why the key is off (names and lengths, never a value), so it can be
+// fixed without guessing.
+function devKeyOff_(stored) {
+  const keys = PropertiesService.getScriptProperties().getKeys();
+  const near = keys.filter(function(key) { return key !== DEV_KEY_PROPERTY && key.trim().toUpperCase() === DEV_KEY_PROPERTY; });
+  const why = stored !== null ? ' The property exists but its value has ' + String(stored).length + ' characters; it needs ' + DEV_KEY_MIN_LENGTH + ' or more.'
+    : near.length > 0 ? ' A property with almost that name exists: check for a space or different capitals.'
+    : keys.length === 0 ? ' This Apps Script project has no Script Properties at all: check they were saved, and on this project.'
+    : ' This project has ' + keys.length + ' other Script Properties, and none has that name.';
+  return { ok: false, error: 'dev_key_off', message: 'The developer key is switched off on the server (Script Property ' + DEV_KEY_PROPERTY + ').' + why };
 }
 
 // One write at a time: two phones cannot interleave writes to a tab.

@@ -19,6 +19,13 @@ test('off unless the property is set, and long enough', () => {
     assert.deepEqual([answer.ok, answer.error], [false, 'dev_key_off']);
     assert.match(answer.message, /LEDGER_DEV_KEY/);
   }
+  // The answer says why, by name and length, never by value.
+  const why = properties => read(world(properties), { dev_key: '', read: 'ping' }).message;
+  assert.match(why({}), /no Script Properties at all/);
+  assert.match(why({ PIN: 'x' }), /1 other Script Properties, and none has that name/);
+  assert.match(why({ 'ledger_dev_key ': KEY }), /almost that name/);
+  assert.match(why({ LEDGER_DEV_KEY: 'short-key' }), /has 9 characters; it needs 32 or more/);
+  assert.equal(why({ LEDGER_DEV_KEY: 'short-key' }).includes('short-key'), false);
 });
 
 test('the right key reads what a signed-in GET reads', () => {
