@@ -1,0 +1,54 @@
+# Runs Ledger's tests on every push and pull request that touches it.
+# The Python job needs the private shared libraries: it runs only once the
+# repository secret COMMON_LIBS_DEPLOY_KEY (a read-only deploy key for
+# meridian-common-libs) is set, and is skipped until then.
+name: Ledger tests
+
+on:
+  push:
+    paths: ['codebase/ledger/**', 'Makefile', '.github/workflows/ledger-tests.yml']
+  pull_request:
+    paths: ['codebase/ledger/**', 'Makefile', '.github/workflows/ledger-tests.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App and backend (Node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: make ledger-test
+
+  jobs:
+    name: Sync job (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HAS_KEY: ${{ secrets.COMMON_LIBS_DEPLOY_KEY != '' }}
+    steps:
+      - name: Skipped until the deploy key is set
+        if: env.HAS_KEY != 'true'
+        run: echo "COMMON_LIBS_DEPLOY_KEY is not set, so the Python tests were not run."
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+      - uses: webfactory/ssh-agent@v0.9.0
+        if: env.HAS_KEY == 'true'
+        with:
+          ssh-private-key: ${{ secrets.COMMON_LIBS_DEPLOY_KEY }}
+      - uses: astral-sh/setup-uv@v5
+        if: env.HAS_KEY == 'true'
+      - name: Put the PostgreSQL server binaries on the path
+        if: env.HAS_KEY == 'true'
+        run: echo "$(ls -d /usr/lib/postgresql/*/bin | tail -1)" >> "$GITHUB_PATH"
+      - name: Lint
+        if: env.HAS_KEY == 'true'
+        run: make -C codebase/ledger/jobs lint
+      - name: Tests
+        if: env.HAS_KEY == 'true'
+        run: make ledger-jobs-test
