@@ -134,6 +134,33 @@ function spreadsheet(sheets) {
   };
 }
 
+// Utilities.parseCsv: rows of cells; a cell in double quotes may hold the
+// delimiter, line breaks and "" for a quote. As the real one does, it throws
+// on text it cannot read (here: a quote that is never closed).
+function parseCsv(text, delimiter = ',') {
+  const rows = [];
+  let row = [], cell = '', quoted = false, i = 0;
+  const source = String(text);
+  while (i < source.length) {
+    const char = source[i];
+    if (quoted) {
+      if (char === '"' && source[i + 1] === '"') { cell += '"'; i += 2; continue; }
+      if (char === '"') { quoted = false; i++; continue; }
+      cell += char; i++; continue;
+    }
+    if (char === '"' && cell === '') { quoted = true; i++; continue; }
+    if (char === delimiter) { row.push(cell); cell = ''; i++; continue; }
+    if (char === '\r' || char === '\n') {
+      if (char === '\r' && source[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = ''; i++; continue;
+    }
+    cell += char; i++;
+  }
+  if (quoted) throw new Error('Could not parse text.');
+  if (cell !== '' || row.length > 0) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
 // Loads api files (default: all .gs) into one context.
 // `signedIn` (default true) gives get/post a valid session token; `anon` never does.
 function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock = null, signedIn = true } = {}) {
@@ -158,6 +185,11 @@ function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock =
         }
         return date.toISOString();
       },
+      parseCsv,
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      Charset: { UTF_8: 'utf8' },
+      // GAS returns signed bytes (-128..127).
+      computeDigest: (algorithm, value, charset) => Array.from(crypto.createHash(algorithm).update(Buffer.from(String(value), charset)).digest(), byte => (byte > 127 ? byte - 256 : byte)),
       MacAlgorithm: { HMAC_SHA_1: 'sha1' },
       // GAS returns signed bytes (-128..127).
       computeHmacSignature: (algorithm, message, key) => Array.from(crypto.createHmac(algorithm, Buffer.from(key)).update(Buffer.from(message)).digest(), byte => (byte > 127 ? byte - 256 : byte)),
@@ -179,4 +211,4 @@ function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock =
   return { ctx, props, cache, logs, lock, sheets, Sheet, get, post, anon, token };
 }
 
-module.exports = { API, Sheet, gasRuntime, memoryCache, memoryProperties, typedValue };
+module.exports = { API, Sheet, gasRuntime, memoryCache, memoryProperties, parseCsv, typedValue };

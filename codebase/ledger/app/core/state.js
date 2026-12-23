@@ -98,6 +98,17 @@ export const state = {
   // also holds the request_id its save is sent with.
   payees: { status: 'idle', data: null, message: '', q: '', unset: false, open: null, mode: null, draft: null, kept: null, into: '', error: '' },
 
+  // Import statement (view_import in `data`). `account` is the account chosen,
+  // `fileName` and `text` the file as it was read. `preview` is what
+  // preview_import answered (null until then), `mapping` the columns as the
+  // server read them or as the user corrected them, `choices` what is ticked
+  // and chosen per row: { n: { selected, subcategory_key, payee_name,
+  // other_account_id } }. `open` is the row showing its fields, `mapOpen`
+  // whether the columns are showing, `error` the
+  // refusal shown above the form, `requestId` the id the import is sent with,
+  // `done` the server's sentence after an import.
+  import: { status: 'idle', data: null, message: '', account: '', fileName: '', text: '', preview: null, mapping: null, choices: {}, open: null, mapOpen: false, error: '', busy: false, requestId: null, done: '' },
+
   // Settings → Beneficiaries (view_beneficiaries). `open` is the key of the
   // row showing its fields and survives a reload, so a row stays open while
   // its values are saved one by one. `draft` holds that row's values after a

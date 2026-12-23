@@ -9,6 +9,7 @@ import { loadSettings, paintHeader } from './core/header.js';
 import { initMonths } from './core/months.js';
 import { endEdit, endConfirm } from './sections/add.js';
 import { SECTIONS } from './sections/sections.js';
+import { FORMS } from './sections/forms.js';
 
 const THEME_COLORS = { light: '#EEF1F5', dark: '#0D1117' };
 
@@ -55,6 +56,7 @@ function clearFormErrors(s) {
   if (s.recurring.form !== null) s.recurring.form.error = '';
   s.payees.error = '';
   s.budget.error = '';
+  s.import.error = '';
 }
 
 function init() {
@@ -83,7 +85,7 @@ function init() {
   LedgerAPI.onBusy(showLoading, hideLoading);
   onLoadingCancel(() => LedgerAPI.cancelWrites());
 
-  nameSections(SECTIONS);
+  nameSections([...SECTIONS, ...FORMS]);
   initNav();
   initMonths();
 
@@ -151,6 +153,8 @@ function init() {
     state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' };
     // The row that was open stays open: its values are saved one at a time.
     state.beneficiaries = { ...state.beneficiaries, status: 'idle', data: null, message: '', draft: null, error: '', retiring: false, addError: '' };
+    // The import keeps its file and what was chosen; its lists are asked for again.
+    state.import = { ...state.import, status: 'idle', data: null, message: '' };
     // state.add is kept: the form stays on its subcategory for the next entry.
     if (keepForms) restoreForms(state, open);
     paintHeader();

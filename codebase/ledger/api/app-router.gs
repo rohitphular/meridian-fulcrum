@@ -29,6 +29,7 @@ function getActions_() {
     view_budget: viewBudget_,
     check_balances: checkBalances_,
     view_report: viewReport_,
+    view_import: viewImport_,
   };
 }
 
@@ -56,6 +57,7 @@ function postActions_() {
     update_recurring: updateRecurring_,
     stop_recurring: stopRecurring_,
     set_budget: setBudget_,
+    commit_import: commitImport_,
     // The local job only (window-core.gs, reports-core.gs): each also needs the job's secret.
     write_rates: writeRates_,
     write_checkpoints: writeCheckpoints_,
@@ -65,6 +67,14 @@ function postActions_() {
     reset_data: resetData_,
     // Fills an empty sheet from Postgres (restore-core.gs). The local job only, and off unless the owner has switched it on.
     restore_data: restoreData_,
+  };
+}
+
+// Actions that are sent as a POST because of what they carry (a whole file)
+// and change nothing: answered without the lock, and the data version stays.
+function postReads_() {
+  return {
+    preview_import: previewImport_,
   };
 }
 
@@ -98,6 +108,9 @@ function doPost(e) {
     const refused = refuseUnlessSignedIn_(meta, body.token);
     if (refused !== null) return fail_(refused);
     if (body.action === 'sign_out') { endSession_(body.token); return json({ ok: true }); }
+
+    const reader = lookupAction_(postReads_(), body.action);
+    if (reader !== null) return json(withMessage_(reader(body)));
 
     const handler = lookupAction_(postActions_(), body.action);
     if (handler === null) return fail_('unknown_action');
@@ -305,6 +318,16 @@ function errorMessage_(code) {
     account_still_valued:       'The account still has a value. Add a valuation of 0 dated today before closing it.',
     valuation_frozen:           'A new valuation cannot be dated in frozen history. Enter what it is worth on a later day.',
     terms_invalid:              'One of the terms is not valid. Check the numbers, the statement day (1 to 31), the rate type and the end date.',
+    import_account_invalid:     'Choose an open account from the list to import into.',
+    import_file_empty:          'Choose a statement file first: a CSV file from your bank with at least one row.',
+    import_too_large:           'That file is larger than ' + importSizeText_() + '. Split it into smaller files, for example one per month, and import them one at a time.',
+    import_too_many_rows:       'That file has more than ' + IMPORT_MAX_ROWS + ' rows. Split it into smaller files, for example one per month, and import them one at a time.',
+    import_unreadable:          'That file could not be read as a CSV statement. Download it again from your bank as CSV, then choose it again.',
+    import_mapping_invalid:     'Choose the date column, the description column, and either one amount column or the money out and money in columns. No column can be used twice.',
+    import_preview_stale:       'The file or its columns changed since the preview. Preview it again, then import.',
+    import_choices_invalid:     'The rows chosen could not be read. Preview the file again, then import.',
+    import_nothing_chosen:      'Tick at least one row that has a category, then import.',
+    import_row_invalid:         'One of the rows chosen cannot be imported, so nothing was imported.',
     valuation_invalid:          'Enter what it is worth, zero or more, on a day that is not in the future. Only investments are valued.',
   };
   if (Object.prototype.hasOwnProperty.call(known, code)) return known[code];

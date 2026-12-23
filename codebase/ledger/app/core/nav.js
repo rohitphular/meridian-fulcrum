@@ -2,10 +2,11 @@ import { state } from './state.js';
 import { el, esc, store, dockLayout } from './utils.js';
 import { icon, pageHead, card, button } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
+import { FORMS } from '../sections/forms.js';
 import { showMonth, isOlder, chooseCurrent } from './months.js';
 import { draw, onDraw, keepFocus, viewMount, failSection } from './paint.js';
 
-const _byKey = key => SECTIONS.find(s => s.key === key);
+const _byKey = key => SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key);
 
 // The one mount every section draws on (see paint.js), made on first use.
 let _view = null;
@@ -21,7 +22,7 @@ export function showSection(key, { push = true } = {}) {
   const first = state.section === null;
   state.section = section.key;
   _setMore(false);
-  store.set('section', section.key);
+  store.set('section', section.parent ?? section.key);
   // The entry of something that was open (the More sheet a section was chosen
   // from) becomes this section's entry; otherwise a new section is a new entry.
   const reuse = _layerEntry && push && changed;
@@ -80,7 +81,9 @@ function _toggleMore(open) {
 // Sidebar / rail, phone dock and the More sheet are all drawn from SECTIONS.
 export function drawNav() {
   const { main, rest, raised } = dockLayout(SECTIONS.map(s => s.key));
-  const current = key => (key === state.section ? 'page' : 'false');
+  // A screen opened from a section (sections.js, FORMS) shows that section as current.
+  const shown = _byKey(state.section)?.parent ?? state.section;
+  const current = key => (key === shown ? 'page' : 'false');
   const button = (section, dock) => {
     const fab = dock && raised && section.key === 'add';
     const label = dock && section.dockLabel ? section.dockLabel : section.label;
@@ -90,7 +93,7 @@ export function drawNav() {
   keepFocus(el('appShell'), () => {
     el('tabNav').innerHTML = SECTIONS.map(s => button(s, false)).join('');
     el('dock').innerHTML = main.map(key => button(_byKey(key), true)).join('')
-      + (rest.length > 0 ? `<button type="button" id="moreToggle" aria-haspopup="dialog" aria-expanded="${state.moreOpen}" aria-current="${rest.includes(state.section) ? 'page' : 'false'}">${icon('more')}<span>More</span></button>` : '');
+      + (rest.length > 0 ? `<button type="button" id="moreToggle" aria-haspopup="dialog" aria-expanded="${state.moreOpen}" aria-current="${rest.includes(shown) ? 'page' : 'false'}">${icon('more')}<span>More</span></button>` : '');
     el('moreGrid').innerHTML = rest.map(key => button(_byKey(key), false)).join('');
     el('moreSheet').hidden = !state.moreOpen;
   });

@@ -37,7 +37,7 @@ function prunedColumnKinds_() {
     transactions: {
       occurred_at: 'wall', timezone: 'text', subcategory_key: 'text', from_account_id: 'uuid', from_amount: 'money',
       to_account_id: 'uuid', to_amount: 'money', payee_id: 'uuid', description: 'text', area: 'text', city: 'text',
-      country: 'text', recurring_id: 'uuid', request_id: 'uuid',
+      country: 'text', recurring_id: 'uuid', request_id: 'uuid', import_ref: 'text',
     },
     transaction_beneficiaries: { transaction_id: 'uuid', beneficiary_key: 'text', share_percent: 'number' },
     exchange_rates: { rate_on: 'date', currency_code: 'text', rate: 'rate', source: 'text' },

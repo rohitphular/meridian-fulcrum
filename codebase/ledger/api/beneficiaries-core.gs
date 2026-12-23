@@ -111,15 +111,22 @@ function saveSplit_(transactionId, split) {
   // Each row is stamped a millisecond after the one before it. The copy in
   // Postgres cannot know the order of rows in the sheet, and the order matters:
   // it is the order shown, and the first part takes the rounding penny.
+  splitRows_(id, split).forEach(function(row) { appendObject_(sheet, row); });
+  forgetSplits_();
+}
+
+// The rows a new split is stored as, stamped and in order: the first a
+// millisecond before the second, and so on. Shared with the statement import,
+// which writes the splits of every row it brings in as one write.
+function splitRows_(transactionId, split) {
   let base = null;
-  split.forEach(function(part, i) {
-    const row = stampCreate_({ transaction_id: id, beneficiary_key: part.beneficiary_key, share_percent: part.share_percent });
+  return split.map(function(part, i) {
+    const row = stampCreate_({ transaction_id: textOf_(transactionId), beneficiary_key: part.beneficiary_key, share_percent: part.share_percent });
     if (base === null) base = new Date(row.created_at).getTime();
     row.created_at = new Date(base + i).toISOString();
     row.updated_at = row.created_at;
-    appendObject_(sheet, row);
+    return row;
   });
-  forgetSplits_();
 }
 
 // ── get_options: the Who for row ──────────────────────────────────────────────

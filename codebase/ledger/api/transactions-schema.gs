@@ -7,9 +7,12 @@
 // transaction an entry confirms; empty on every other. request_id is the id
 // the Add form gave the draft this row was saved from: a second save of the
 // same draft (the first answer was lost on the way back) finds the row by it
-// and adds nothing. Empty on a row that was not saved from a form.
+// and adds nothing. Empty on a row that was not saved from a form. A row
+// brought in from a bank statement carries the id of that import there, and in
+// import_ref what marks its line of the statement (import-core.gs): the same
+// line imported again is found by it and adds nothing. Empty on every other.
 const TRANSACTION_COLUMNS = ['occurred_at', 'timezone', 'subcategory_key', 'from_account_id', 'from_amount',
-  'to_account_id', 'to_amount', 'payee_id', 'description', 'area', 'city', 'country', 'recurring_id', 'request_id'];
+  'to_account_id', 'to_amount', 'payee_id', 'description', 'area', 'city', 'country', 'recurring_id', 'request_id', 'import_ref'];
 // What a request_id looks like: a UUID, as crypto.randomUUID() makes one.
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // A tab named `transactions` without these belongs to the old app (see getOrCreateSheet).

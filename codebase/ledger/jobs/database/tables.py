@@ -127,8 +127,12 @@ TABLES: dict[str, dict[str, str]] = {
         "city": "text",
         "country": "text",
         "recurring_id": "uuid",
-        # The id the Add form gave the draft a row was saved from (migration 0004).
+        # The id the Add form gave the draft a row was saved from (migration 0004). On a row brought in
+        # from a bank statement, the id of that import.
         "request_id": "uuid",
+        # What marks the statement line an imported row came from, so the same line is never imported
+        # twice (migration 0007). Empty on every row that was not imported.
+        "import_ref": "text",
     },
     "transaction_beneficiaries": {"transaction_id": "uuid", "beneficiary_key": "text", "share_percent": "number"},
 }

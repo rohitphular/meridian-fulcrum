@@ -306,6 +306,28 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .pay-edit{display:flex;flex-direction:column;gap:12px;padding:2px 2px 14px}
 .pay-edit .msg{margin:0}
 .pay-act{margin-bottom:14px;justify-content:flex-end}
+.tx-act{margin-bottom:12px;justify-content:flex-end}
+/* import: the setup form, then the statement's rows as a list, each with a 44px tick and its fields under it */
+.imp .msg{margin-bottom:12px}
+.imp .hint{margin:0}
+.imp>.hint{margin:0 0 12px}
+.imp-map>.hint{margin:0 0 12px}
+@media(max-width:520px){.imp-bar>button{flex:1 1 100%}}
+.imp-wrap{overflow-wrap:anywhere}
+.imp-mid{justify-content:center}
+.imp-end{flex-direction:row;justify-content:space-between}
+.imp-bar{justify-content:space-between;margin:0 0 14px}
+.imp-bar.end{margin:14px 0 0}
+.imp-check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.imp-list{padding-top:4px;padding-bottom:4px}
+.imp-row{display:flex;align-items:center;gap:2px;border-top:1px solid var(--hair);min-width:0}
+.imp-list>.imp-row:first-child{border-top:0}
+.imp-row .row{flex:1;border-top:0}
+.imp-row.off .t,.imp-row.off .amt{color:var(--muted);font-weight:500}
+.imp-tick{flex:0 0 44px;min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.imp-edit{padding:2px 2px 16px 46px;display:flex;flex-direction:column;gap:10px}
+.imp-edit .hint{margin:0}
+@media(max-width:520px){.imp-edit{padding-left:2px}}
 .pay-new{scroll-margin-top:calc(70px + var(--sat))}
 .pay-new>.hint{display:block;margin:0 2px 12px}
 .pay-new .pay-edit{padding-bottom:2px}

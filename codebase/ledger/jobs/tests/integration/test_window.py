@@ -172,9 +172,13 @@ def test_a_pruned_month_reads_from_postgres_exactly_as_the_sheet_showed_it(live,
 
     body = route(service, "GET", "/view/transactions?month=2026-07", b"")[1]
     assert body["data"].pop("held")["read_only"] is True
+    # What can be started from the list (Import statement, 0.29) is the sheet's: a month read from
+    # Postgres is read-only and offers nothing.
+    assert listed.pop("actions") == [{"key": "import", "label": "Import statement", "icon": "doc", "section": "import"}]
     assert body["data"] == listed
     body = route(service, "GET", "/view/transactions?month=2026-07&q=corner&kind=spending&beneficiary=reena", b"")[1]
     del body["data"]["held"]
+    del narrowed["actions"]
     assert body["data"] == narrowed
 
     # The month picker's older months: July only, marked as held in Postgres.

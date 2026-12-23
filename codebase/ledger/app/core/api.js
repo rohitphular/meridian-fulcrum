@@ -251,6 +251,13 @@ export const LedgerAPI = {
   viewBudget: month => _get(_filled({ action: 'view_budget', month })),
   setBudget:  (subcategoryKey, amount, month) => _post({ action: 'set_budget', subcategory_key: subcategoryKey, amount, month }),
 
+  // Bank statements, since 0.29. `fields` is { account_id, text (the file as it
+  // was read, never parsed here), mapping? }; a commit adds preview_id, the
+  // rows chosen and the import's request_id. The preview changes nothing.
+  viewImport:    () => _get({ action: 'view_import' }),
+  previewImport: fields => _post({ action: 'preview_import', ...fields }),
+  commitImport:  fields => _post({ action: 'commit_import', ...fields }),
+
   // Sync (task 15): the local job, in Local only. localSync sends this
   // session so the job can ask the sheet's server for its balances; it goes
   // to this computer and nowhere else. text/plain avoids a preflight.

@@ -68,12 +68,20 @@ function createTransaction_(body) {
   // Every check has passed: a payee typed for the first time is added now,
   // with the transaction, never without it.
   const payee = savePayeeFor_(checked);
-  const row = stampCreate_(Object.assign({ payee_id: '' }, checked.transaction, { recurring_id: recurringId, request_id: requestId }));
+  const row = transactionRow_(checked, { recurring_id: recurringId, request_id: requestId });
   appendObject_(transactionsSheet_(), row);
   saveSplit_(row.id, checked.split);
   forgetTransactions_();
   console.log('createTransaction_: id=' + row.id);
   return transactionResult_(row, [['from', checked.from], ['to', checked.to]], 'Saved.' + payeeSentence_(payee), payee, checked.split);
+}
+
+// The row a checked transaction is stored as, stamped and not yet written.
+// `checked` is what validateTransaction_ returned, after savePayeeFor_ has put
+// the payee on it; `extra` is what the row carries besides (recurring_id,
+// request_id, import_ref). Shared with the statement import (import-core.gs).
+function transactionRow_(checked, extra) {
+  return stampCreate_(Object.assign({ payee_id: '' }, checked.transaction, extra));
 }
 
 // The answer to a save whose draft is already a row: the same shape as the
@@ -671,6 +679,8 @@ function viewTransactions_(params) {
       },
       kinds:            kinds,
       search_label:     'Search payee, description, subcategory',
+      // What can be started from this screen: each opens a section of the app.
+      actions:          [{ key: 'import', label: IMPORT_TITLE, icon: 'doc', section: 'import' }],
       truncated:        truncated,
       truncated_text:   truncated ? 'Showing the newest ' + TRANSACTION_LIST_CAP + ' of ' + count + '. Narrow the list to see the rest.' : '',
       totals: {

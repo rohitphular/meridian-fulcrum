@@ -37,6 +37,54 @@ it became is named; the name of a retired payee brings that payee back as it was
 Payees is also where a payee is edited, merged into another, retired, or removed if
 it was never used.
 
+### Importing a bank statement
+
+**Import statement** on the Transactions screen brings a bank's CSV file into one
+account:
+
+1. Download the statement from the bank as CSV. Choose the account and the file, then
+   **Preview**. Nothing is saved by a preview.
+2. The server finds the header row (lines the bank puts above it are skipped), the
+   date, description and amount columns (one signed amount, or money out and money
+   in), and how dates are written: day first unless the dates themselves say
+   otherwise. If the rows look wrong, open **Columns and date format**, correct it,
+   and the preview is made again. For a card statement that shows spending without a
+   minus sign, tick **Spending is shown as positive**.
+3. Every row is shown as it would be saved. A row is ticked when it is new and has a
+   category; the category and payee are suggested from what the same description, or
+   the payee it names, was recorded as before. Tap a row to choose its category and
+   payee; **Use this category for every row with this description** does the rest.
+   A row without a category cannot be ticked and is left out.
+4. **Import** saves the ticked rows in one go and says what it did. If any ticked row
+   cannot be saved, nothing is saved and the row is named.
+
+Importing the same file again is safe. Each imported transaction keeps a reference
+made from its account, date, amount, description and its place among identical lines
+of the file, so the same line is never imported twice, while two identical purchases
+on one day both come in. A line that matches a transaction recorded by hand (same
+account, date and amount) is shown as a duplicate and left unticked; tick it if it
+really is another one. A row imported before and deleted since stays unticked too.
+
+Money moved between two of your own accounts is not detected: give that row the
+Transfer (or Debt repayment) category and choose the other account, and import it
+from one statement only. The other statement then shows it as a duplicate. Both
+accounts must be in the same currency; otherwise add it by hand.
+
+Limits, set by the server (`IMPORT_MAX_CHARS`, `IMPORT_MAX_ROWS` in
+`api/import-schema.gs`): 1 MB of text and 500 rows per import. A larger file is
+refused with a sentence that says to split it, for example one file per month.
+Amounts are read by the app's own strict rule, after thousands separators, currency
+signs, brackets, a trailing minus and `DR`/`CR` are taken away; a decimal comma
+(`1.234,56`) is refused, not guessed. Dates follow the rules of any transaction: not
+before the account was tracked, not in frozen history, not more than a day ahead.
+
+The reference is the `import_ref` column of the `transactions` tab (added by the
+backend the first time it opens the tab) and of the `transactions` table in Postgres
+(migration `0007_add_transaction_import_ref.py`, applied by the next
+`make ledger-serve` or `make ledger-sync`). Sync, verify, prune and restore carry it
+like any other column, so a restored sheet still knows what was imported. An
+imported row's `request_id` is the id of the import it came in with.
+
 There is one environment, `prod`: one sheet, one Apps Script deployment, one database.
 
 | Folder | What it is |

@@ -28,6 +28,27 @@ function accountSides_(category, body, context) {
   return { ok: true, sides: sides };
 }
 
+// Why a transaction may not have happened at `occurredAt` (a wall time in
+// `timezone`), or null: a day outside the bounds the app takes; more than a
+// day ahead of `now`; in frozen history, before the cut-off a sync has set
+// (window-core.gs); or before one of its accounts started being tracked.
+// `accounts` are the account rows it touches; a null among them is skipped.
+// Shared by validateTransaction_ and the statement import, which shows the
+// same refusal on a row before any category is chosen for it.
+function occurredAtFailure_(occurredAt, timezone, accounts, now) {
+  const range = dayOutOfRange_(occurredAt);
+  if (range !== null) return range;
+  if (occurredAt > wallTimeIn_(new Date(now.getTime() + FUTURE_ALLOWANCE_MS), timezone)) return { ok: false, error: 'occurred_at_invalid' };
+  const frozen = frozenFailure_(occurredAt);
+  if (frozen !== null) return frozen;
+  for (const account of accounts) {
+    if (account === null || account === undefined) continue;
+    const trackingFrom = wallTimeText_(account.tracking_from);
+    if (trackingFrom !== '' && occurredAt < trackingFrom) return { ok: false, error: 'before_tracking' };
+  }
+  return null;
+}
+
 // `context`: { categories (live rows by subcategory_key), scopes (subtype keys
 // by scope_key), accounts (live rows), homeTimezone, now (a Date), payees (live
 // rows), currentPayeeId (the payee an edited row has; '' for a new one),
@@ -74,20 +95,10 @@ function validateTransaction_(body, context) {
   if (!isTimezone_(timezone)) return fail('occurred_at_invalid');
   const occurredAt = textOf_(body.occurred_at) === '' ? '' : cleanTrackingFrom_(body.occurred_at);
   if (occurredAt === '') return fail('occurred_at_invalid');
-  const range = dayOutOfRange_(occurredAt);
-  if (range !== null) return range;
-  if (occurredAt > wallTimeIn_(new Date(context.now.getTime() + FUTURE_ALLOWANCE_MS), timezone)) return fail('occurred_at_invalid');
-
-  // 7. Not in frozen history: before the cut-off a sync has set, nothing can
-  // be added or changed (window-core.gs). And not before either account
-  // started being tracked.
-  const frozen = frozenFailure_(occurredAt);
-  if (frozen !== null) return frozen;
-  for (const side of ['from', 'to']) {
-    if (sides[side] === null) continue;
-    const trackingFrom = wallTimeText_(sides[side].account.tracking_from);
-    if (trackingFrom !== '' && occurredAt < trackingFrom) return fail('before_tracking');
-  }
+  // 7. Not out of range, not more than a day ahead, not in frozen history and
+  // not before either account started being tracked (occurredAtFailure_).
+  const when = occurredAtFailure_(occurredAt, timezone, [sides.from, sides.to].map(function(side) { return side === null ? null : side.account; }), context.now);
+  if (when !== null) return when;
 
   // Free text has a length: nothing is cut off, a longer one is refused.
   const long = textTooLong_(body.description, TEXT_LIMITS.description, 'The description') || textTooLong_(body.area, TEXT_LIMITS.area, 'The area')

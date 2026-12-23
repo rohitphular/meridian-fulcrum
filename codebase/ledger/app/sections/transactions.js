@@ -39,9 +39,17 @@ function _page() {
   if (t.status !== 'ok') return pageHead('Transactions') + card('', '<p class="mut" role="status">Loading transactions…</p>');
   const d = t.data;
   return pageHead('Transactions', ' ')
+    + screenActions(d)
     + `<div class="ctl tx-filter"><select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>`
     + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div></div>`
     + '<div id="txList"></div>';
+}
+
+// What can be started from this screen, as the server lists it: each button
+// opens the section its action names. A month read from Postgres has none.
+export function screenActions(data) {
+  const actions = Array.isArray(data?.actions) ? data.actions : [];
+  return actions.length === 0 ? '' : `<div class="ctl tx-act">${actions.map(action => button(action.label, { iconName: action.icon, data: { go: action.section } })).join('')}</div>`;
 }
 
 // Draws everything under the controls, leaving the search box alone so typing
@@ -152,6 +160,7 @@ function _attachEvents() {
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b !== null && b.id === 'txRetry') { _load(); return; }
+    if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (b !== null && b.id === 'txAdd') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } })); return; }
     if (b !== null && b.id === 'txSubClear') { state.transactions.sub = ''; _refresh(); return; }
     if (b !== null && b.id === 'txWhoClear') { state.transactions.who = ''; _refresh(); return; }

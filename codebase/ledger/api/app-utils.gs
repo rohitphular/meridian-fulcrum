@@ -133,6 +133,13 @@ function appendObject_(sheet, obj) {
   return obj;
 }
 
+// Appends many objects as rows in one write, by header name.
+function appendObjects_(sheet, objects) {
+  if (objects.length === 0) return;
+  const headers = sheetHeaders_(sheet);
+  sheet.getRange(sheet.getLastRow() + 1, 1, objects.length, headers.length).setValues(objects.map(function(obj) { return rowValues_(headers, obj); }));
+}
+
 // Rewrites the row an object was read from (`_row`), by header name.
 function writeObject_(sheet, obj) {
   const headers = sheetHeaders_(sheet);
