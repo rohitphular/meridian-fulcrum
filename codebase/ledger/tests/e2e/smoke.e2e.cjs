@@ -29,7 +29,7 @@ function bodyWidth() {
   const room = wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   const main = document.querySelector('#appShell > .main').getBoundingClientRect();
   const side = document.querySelector('#appShell > .side').getBoundingClientRect();
-  if (Math.abs(main.width - (innerWidth - side.width)) > 1) wrong.push(`the content area is ${Math.round(main.width)}px of the ${Math.round(innerWidth - side.width)}px beside the navigation`);
+  if (Math.abs(main.width - (document.documentElement.clientWidth - side.width)) > 1) wrong.push(`the content area is ${Math.round(main.width)}px of the ${Math.round(document.documentElement.clientWidth - side.width)}px beside the navigation`);
   const whole = main.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   if (style.maxWidth !== 'none' || Math.abs(view.getBoundingClientRect().width - room) > 1 || Math.abs(room - whole) > 1) wrong.push(`the body is ${Math.round(view.getBoundingClientRect().width)}px of ${Math.round(whole)}px`);
   if (parseFloat(style.paddingLeft) > 32 || parseFloat(style.paddingRight) > 32) wrong.push('the body has more than the page padding beside it');
