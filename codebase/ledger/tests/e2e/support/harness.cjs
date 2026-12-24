@@ -1,0 +1,210 @@
+// What every end-to-end test file starts with: its own stand-in backend, its
+// own Chrome and a signed-out tab, all on a fixed "today"; the things the
+// tests do over and over (sign in, open a section, look the page over); and
+// what is saved when a test fails.
+//
+//   const { start, attempt } = require('./support/harness.cjs');
+//   let app;
+//   before(async () => { app = await start(); });
+//   after(() => app.stop());
+//   test('…', attempt(() => app, async () => { await app.signIn(); … }));
+'use strict';
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { launch, until } = require('./browser.cjs');
+const { startStandIn, PIN, CODE } = require('../../support/stand-in-server.cjs');
+
+// The day every test runs on, on both sides: the backend's clock and the page's.
+const TODAY = '2026-12-15';
+const START = Date.parse(`${TODAY}T10:00:00Z`);
+const ARTIFACTS = path.resolve(__dirname, '../artifacts');
+
+const PHONE = { width: 375, height: 812 };
+const DESKTOP = { width: 1280, height: 800 };
+
+// Hosts the page asks for that are not part of the app, and are refused here
+// like every other host: the fonts and the address lookup at sign-in. The app
+// has to work without them; any other outside host fails the test.
+const EXPECTED_OUTSIDE = ['fonts.googleapis.com', 'fonts.gstatic.com', 'ipapi.co'];
+
+// True in the page while no request is on its way and no screen says "Loading…".
+const IDLE = `() => ['busyBar', 'loadingOverlay'].every(id => { const n = document.getElementById(id); return n === null || n.classList.contains('hidden'); })
+  && ![...document.querySelectorAll('#view p.mut[role="status"]')].some(p => p.textContent.trim().startsWith('Loading'))`;
+
+async function start({ width = DESKTOP.width, height = DESKTOP.height } = {}) {
+  const offset = START - Date.now();
+  const clock = { get now() { return Date.now() + offset; } };
+  const standIn = await startStandIn({ clock });
+  const downloads = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-e2e-downloads-'));
+  let browser;
+  try { browser = await launch({ clockOffset: offset }); }
+  catch (error) { await standIn.close(); throw error; }
+  const app = {
+    standIn, browser, downloads,
+    page: null,
+    pages: [],
+
+    async newPage(size = { width, height }) {
+      const page = await browser.newPage({ ...size, downloads });
+      if (process.env.LEDGER_E2E_TRACE === '1') trace(page);
+      page.calm = () => app.idle(page);
+      app.pages.push(page);
+      return page;
+    },
+
+    // Opens the app in `page` and unlocks it with the stand-in's own PIN and
+    // code, typed on the keyboard. Ends on the section the app opens with.
+    async signIn(page = app.page) {
+      await page.goto(standIn.pageUrl);
+      await app.unlock(page);
+    },
+
+    async unlock(page = app.page) {
+      await page.fill('#pinInput', PIN);
+      await page.fill('#totpInput', CODE);
+      await page.press('Enter');
+      await app.settled(page);
+    },
+
+    // Nothing is being fetched and nothing still says "Loading…": the thin
+    // bar and the overlay are gone, so what is on screen is not about to change.
+    idle: (page = app.page) => page.waitFor(`(${IDLE})()`, { message: 'the app to stop loading' }),
+
+    // The section is on screen with its heading, and the app is idle.
+    settled: (page = app.page) => page.waitFor(`(() => {
+      const view = document.getElementById('view');
+      return view !== null && !view.classList.contains('hidden') && view.querySelector('h1') !== null && (${IDLE})();
+    })()`, { message: 'the section to be drawn' }),
+
+    // Opens a section through the navigation that is on screen: the side bar
+    // on a wide window, the dock (and its More sheet) on a phone.
+    async open(key, page = app.page) {
+      const shown = sel => page.eval(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); if (!n) return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`);
+      if (await shown(`#tabNav [data-section="${key}"]`)) await page.click(`#tabNav [data-section="${key}"]`);
+      else if (await shown(`#dock [data-section="${key}"]`)) await page.click(`#dock [data-section="${key}"]`);
+      else { await page.click('#moreToggle'); await page.click(`#moreGrid [data-section="${key}"]`); }
+      await page.waitFor(`document.querySelector('[data-section="${key}"][aria-current="page"]') !== null`, { message: `${key} to be the current section` });
+      await app.settled(page);
+    },
+
+    // What a part of the page says, as one line.
+    text: (selector = '#view', page = app.page) => page.eval(`(document.querySelector(${JSON.stringify(selector)})?.innerText ?? '').replace(/\\s+/g, ' ').trim()`),
+
+    // Waits until that part of the page says `words`, and answers all it says.
+    says: (selector, words, page = app.page) => page.waitFor(
+      `(() => { const n = document.querySelector(${JSON.stringify(selector)}); if (n === null || n.getBoundingClientRect().height === 0) return null; const t = n.innerText.replace(/\\s+/g, ' ').trim(); return t.includes(${JSON.stringify(words)}) ? t : null; })()`,
+      { message: `${selector} to say "${words}"` }),
+
+    // Waits for the toast at the foot of the page to say `words`.
+    toast: (words, page = app.page) => app.says('#msgBanner', words, page),
+
+    // Takes the network away, or gives it back. The stand-in drops every
+    // connection, so nothing gets an answer whoever asks (the page or its
+    // service worker), and the browser is told it is offline. The connection
+    // goes first and comes back first, so the app never hears "online" while
+    // nothing can be reached.
+    async setOffline(offline, page = app.page) {
+      standIn.serve.down = offline;
+      await page.setOffline(offline);
+    },
+
+    // The calls the backend has had for `action` (stand-in-server.cjs).
+    calls: action => standIn.calls.filter(call => call.action === action),
+
+    async stop() {
+      await browser.close().catch(() => {});
+      await standIn.close().catch(() => {});
+      fs.rmSync(downloads, { recursive: true, force: true });
+    },
+  };
+  try { app.page = await app.newPage(); }
+  catch (error) { await app.stop(); throw error; }
+  return app;
+}
+
+// LEDGER_E2E_TRACE=1 prints every step a test takes in the page and how long it took.
+function trace(page) {
+  for (const name of ['goto', 'reload', 'click', 'fill', 'type', 'press', 'choose', 'setFiles', 'setViewport', 'setOffline', 'waitFor']) {
+    const real = page[name].bind(page);
+    let depth = 0;
+    page[name] = async (...args) => {
+      const began = Date.now();
+      depth++;
+      try { return await real(...args); }
+      finally { if (--depth === 0) console.error(`  ${String(Date.now() - began).padStart(5)} ms  ${name}(${args.map(arg => (typeof arg === 'object' ? JSON.stringify(arg) : String(arg).replace(/\s+/g, ' ').slice(0, 90))).join(', ')})`); }
+    };
+  }
+}
+
+// What must hold on any screen of the app. Answers a list of what is wrong
+// (empty when nothing is). Runs in the page.
+function lookOver(heading = true) {
+  const wrong = [];
+  const seen = node => {
+    const r = node.getBoundingClientRect();
+    const s = getComputedStyle(node);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && node.closest('[hidden], [inert]') === null;
+  };
+  const named = node => `${node.tagName.toLowerCase()}${node.id ? '#' + node.id : ''}${typeof node.className === 'string' && node.className ? '.' + node.className.trim().split(/\s+/).join('.') : ''} "${(node.getAttribute('aria-label') || node.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30)}"`;
+
+  const headings = [...document.querySelectorAll('h1')].filter(seen);
+  if (heading && headings.length !== 1) wrong.push(`${headings.length} visible h1 (${headings.map(h => h.textContent.trim()).join(' | ')})`);
+
+  const overflow = document.documentElement.scrollWidth - innerWidth;
+  if (overflow > 0) wrong.push(`the page is ${overflow}px wider than the window`);
+
+  // Every control is at least 44px each way. Exempt: a link inside a sentence,
+  // the skip link (off screen until it has the focus), and a tick box or radio
+  // button whose label is the 44px target.
+  for (const node of document.querySelectorAll('button, a[href], select, input, textarea, summary, [role="button"]')) {
+    if (!seen(node) || node.disabled || node.type === 'hidden') continue;
+    if (node.id === 'skipLink') continue;
+    if (node.tagName === 'A' && getComputedStyle(node).display === 'inline') continue;
+    let box = node.getBoundingClientRect();
+    if (node.type === 'checkbox' || node.type === 'radio') {
+      const label = node.closest('label') ?? (node.id ? document.querySelector(`label[for="${node.id}"]`) : null);
+      if (label !== null) box = label.getBoundingClientRect();
+    }
+    if (box.width < 43.5 || box.height < 43.5) wrong.push(`control under 44px: ${named(node)} is ${Math.round(box.width)}x${Math.round(box.height)}`);
+  }
+
+  const text = document.body.innerText;
+  for (const bad of ['undefined', 'NaN', '[object']) if (text.includes(bad)) wrong.push(`"${bad}" is on screen: …${text.slice(Math.max(0, text.indexOf(bad) - 40), text.indexOf(bad) + 40).replace(/\s+/g, ' ')}…`);
+  return [...new Set(wrong)];
+}
+
+// Fails the test with everything that is wrong on the screen in front, the
+// errors the page has logged, and any host it should not have asked for.
+// `heading` false is for a sheet over the page: the page behind it, and its h1, cannot be reached.
+async function assertSound(page, label, { heading = true } = {}) {
+  const wrong = await page.call(lookOver, heading);
+  wrong.push(...page.errors);
+  const strangers = [...new Set(page.outside)].filter(host => !EXPECTED_OUTSIDE.includes(host));
+  if (strangers.length > 0) wrong.push(`the page asked for outside hosts: ${strangers.join(', ')}`);
+  if (wrong.length > 0) throw new Error(`${label}:\n  - ${wrong.join('\n  - ')}`);
+}
+
+// Wraps a test: when it fails, a screenshot of every tab and what each tab's
+// console said are saved under tests/e2e/artifacts/, and the path is printed.
+function attempt(getApp, body) {
+  return async t => {
+    try { await body(t); }
+    catch (error) {
+      const app = getApp();
+      if (app !== undefined && app !== null) {
+        const stem = path.join(ARTIFACTS, `${path.basename(require.main?.filename ?? 'test', '.cjs')}--${t.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 80)}`);
+        fs.mkdirSync(ARTIFACTS, { recursive: true });
+        for (const [index, page] of app.pages.entries()) {
+          const base = app.pages.length === 1 ? stem : `${stem}--tab${index + 1}`;
+          await page.screenshot(`${base}.png`).catch(() => {});
+          fs.writeFileSync(`${base}.log`, [`${error.stack ?? error}`, '', '--- console ---', ...page.console.map(line => `[${line.type}] ${line.text}`), '', '--- backend calls ---', ...app.standIn.calls.map(call => `${call.method} ${call.action}`)].join('\n'));
+        }
+        console.error(`\nSaved a screenshot and the console of the failed test: ${stem}.png / .log`);
+      }
+      throw error;
+    }
+  };
+}
+
+module.exports = { start, attempt, assertSound, lookOver, until, TODAY, PHONE, DESKTOP, PIN, CODE, ARTIFACTS, EXPECTED_OUTSIDE };

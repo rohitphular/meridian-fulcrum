@@ -1,4 +1,6 @@
 # Runs Ledger's tests on every push and pull request that touches it.
+# The end-to-end job drives the runner's own Chrome against a local stand-in:
+# it needs no secret and reaches no outside host.
 # The Python job needs the private shared libraries: it runs only once the
 # repository secret COMMON_LIBS_DEPLOY_KEY (a read-only deploy key for
 # meridian-common-libs) is set, and is skipped until then.
@@ -24,6 +26,36 @@ jobs:
         with:
           node-version: 24
       - run: make ledger-test
+
+  e2e:
+    name: End to end (Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # A missing browser, or a skipped test, fails the job instead of passing it.
+      LEDGER_E2E_REQUIRED: '1'
+      # The runner's Chrome cannot start its sandbox (unprivileged user namespaces are restricted there).
+      LEDGER_E2E_NO_SANDBOX: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Find Chrome
+        run: |
+          CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$CHROME" ]; then echo "No Chrome on this runner."; exit 1; fi
+          "$CHROME" --version
+          echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
+      - run: make ledger-e2e
+      - name: Keep the screenshots and console logs of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ledger-e2e-artifacts
+          path: codebase/ledger/tests/e2e/artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
 
   jobs:
     name: Sync job (Python)

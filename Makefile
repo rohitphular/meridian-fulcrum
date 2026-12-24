@@ -10,7 +10,7 @@ MAKEFLAGS    += --no-print-directory
 .PHONY: help
 help:
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage: make \033[36m<target>\033[0m\n"} \
-	  /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2 } \
+	  /^[a-zA-Z0-9_-]+:.*?##/ { printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2 } \
 	  /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0,5) }' $(MAKEFILE_LIST)
 
 ##@ Infrastructure
@@ -97,6 +97,14 @@ ledger-stop: ## Stop the Ledger local HTTP server
 .PHONY: ledger-test
 ledger-test: ## Run the Ledger automated tests
 	@node codebase/ledger/tests/support/run-all.cjs
+
+.PHONY: ledger-e2e
+ledger-e2e: ## Run the Ledger end-to-end tests in a real Chrome against a local stand-in (skipped when no Chrome is installed; FILES=smoke runs some)
+	@node codebase/ledger/tests/e2e/support/run-e2e.cjs $(FILES)
+
+.PHONY: ledger-stand-in
+ledger-stand-in: ## Serve Ledger on invented data, no real backend → http://127.0.0.1:8002/codebase/ledger/app/ (PORT=9000 for another port)
+	@node codebase/ledger/tests/support/stand-in-server.cjs $(PORT)
 
 .PHONY: ledger-dev-key
 ledger-dev-key: ## Make the Ledger developer key file (never printed); paste it into Script Property LEDGER_DEV_KEY

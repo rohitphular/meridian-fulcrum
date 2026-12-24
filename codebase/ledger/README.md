@@ -425,7 +425,8 @@ Since 0.35 every screen and state is held to WCAG 2.2 AA, and two tests keep it 
   tab's title names the section (`Budget · Ledger`), and a polite line (`#announcer`)
   says the section's name when it changes and the bell's count when that changes.
 - **Keyboard.** Everything that can be pressed is a button or says it is one and is in
-  the tab order. Escape closes the top thing. When what was open closes, the focus
+  the tab order. Escape closes the top thing. While the More sheet is open, the page
+  behind it and (since 0.36) the skip link, whose target is that page, cannot be reached. When what was open closes, the focus
   goes back to the control that opened it (`keepFocus` in `core/paint.js` remembers
   the last three); it is never left on the page's body.
 - **Forms.** The line under a field is tied to it (`aria-describedby`) by `tieHints`,
@@ -440,8 +441,9 @@ Since 0.35 every screen and state is held to WCAG 2.2 AA, and two tests keep it 
   server answers, and checks the markup rule by rule (names, ids that are pointed at,
   one `h1` and no skipped level, pictures named or hidden, roles and tab order, lists,
   alerts, hints tied to fields, landmarks). `tests/contrast-frontend.cjs` works out
-  every text and non-text colour pair from the tokens. Focus order, focus return,
-  reflow at 320px and the themes as drawn are checked on screen.
+  every text and non-text colour pair from the tokens. Focus order, focus return
+  and the themes as drawn are checked in a real browser by `make ledger-e2e`
+  (`keyboard.e2e.cjs`, `smoke.e2e.cjs`); reflow at 320px is checked on screen.
 
 ### Insights: the months together
 
@@ -508,16 +510,98 @@ All commands are run from the repository root.
 | `make ledger-serve` | Start the local job's API on `http://127.0.0.1:8003` (second terminal). The page opened on this computer then shows **Sync now** in Settings and can read any month from Postgres |
 | `make ledger-sync` | Run one sync from the terminal, without the page |
 | `make ledger-restore` | Fill an empty sheet from Postgres. Refused unless armed in two places; see *Recovery* |
+| `make ledger-stand-in` | Serve the page on **invented data with no real backend** at http://127.0.0.1:8002/codebase/ledger/app/ (`PORT=9000` for another port). For looking at a change before it ships; see *The stand-in* under *Tests* |
 
-The page opened locally talks to the same real backend and sheet as the phone.
+The page opened with `make ledger-start` talks to the same real backend and sheet as
+the phone. The page opened with `make ledger-stand-in` talks to nothing real.
 
 ## Tests
 
 | Command | What it runs |
 |---|---|
-| `make ledger-test` | The Node tests of the page and the backend, on a stand-in for Apps Script. No network, no sheet |
+| `make ledger-test` | The Node tests of the page and the backend, on a stand-in for Apps Script. No network, no sheet, no browser; a few seconds |
+| `make ledger-e2e` | The end-to-end tests: the real page in a real Chrome, clicked and typed through, against the stand-in. About ten seconds. Skipped (and says so) on a computer with no Chrome |
 | `make ledger-jobs-test` | The Python tests. The integration tests start their own PostgreSQL in a temporary folder (they need `initdb` and `pg_ctl` on the path and are skipped without them); they never touch the real database |
 | `cd codebase/ledger/jobs && make lint` | `ruff check` and `ruff format --check` on the job |
+
+`make ledger-test` and `make ledger-e2e` run on every push that touches Ledger (`.github/workflows/ledger-tests.yml`); the Python tests join them once their deploy key is set.
+
+### The stand-in
+
+`tests/support/stand-in-server.cjs` is Ledger with nothing real behind it. It serves
+the page's own files from this repository (`app/` and `_shared/`, nothing else) and
+answers the backend's address itself, by running the real `api/*.gs` files on the
+test runtime (`gas-runtime.cjs`) over a sheet in memory filled by
+`stand-in-seed.cjs`. Every name and amount in that seed is made up, and it is dated
+from the backend's own "today", so it reads the same on any day.
+
+- `make ledger-stand-in` starts it on port 8002 and prints the address. Unlock with
+  PIN `1234` and code `123456`: they are the stand-in's own, are checked by it and
+  open nothing else. Every start is a fresh sheet; Ctrl-C stops it. Use it to look at
+  a change on screen without touching the real sheet.
+- It listens on `127.0.0.1` only.
+- The page refuses a backend whose address is not `https://`. So the stand-in gives
+  the page its own `config.js` in place of `app/config.js` (which it never touches):
+  that config names an address that cannot exist (`https://ledger-stand-in.invalid/exec`)
+  and sends requests for it to `/exec` on the stand-in. It also says the page is not
+  local, so the job behind Sync now (port 8003) is never called. Nothing else differs
+  from the page as published, and no line of the app knows about the stand-in.
+- `tests/stand-in-backend.cjs` (part of `make ledger-test`) keeps it honest: the seed
+  is taken whole by the backend, only its own PIN and code sign in, the real backend's
+  address is not in what it serves, and nothing outside the page's two folders is served.
+
+### End-to-end tests
+
+`make ledger-e2e` opens the real page in a real, headless Chrome and uses it as a
+person does: real clicks, real key presses, a real file on the file field, a real
+download, a real service worker. There is nothing to install: `tests/e2e/support/browser.cjs`
+drives Chrome over its DevTools protocol with Node's own modules (no Playwright, no
+Puppeteer, no `package.json`).
+
+Each file in `tests/e2e/` starts its own stand-in on a free port and its own Chrome
+on a temporary profile, and stops both when it ends, pass or fail.
+
+- **Nothing real, nothing outside.** Chrome is started so that no host name resolves:
+  only `127.0.0.1` can be reached, whatever the page asks for. The two outside things
+  the page asks for (Google Fonts, and the address lookup at sign-in) are refused like
+  any other, and the tests check the app works without them. A request to any other
+  outside host fails the test that made it.
+- **A fixed day.** The backend and the page are both told it is 15 December 2026, so
+  the figures in the assertions never change. Chrome's timezone is set to Europe/London.
+- **No sleeps.** Every step waits for what it needs to be on screen, with a time limit,
+  and no click or key press is sent while the app is still loading.
+- **Offline is real.** The stand-in drops every connection (so neither the page nor
+  its service worker gets an answer) and Chrome is told it is offline, in that order;
+  coming back, the connection returns first.
+
+| File | What it covers |
+|---|---|
+| `smoke.e2e.cjs` | Every section and every form screen, at 375×812 and 1280×800, light and dark: one visible `h1`, nothing wider than the window, no control under 44px, no `undefined` / `NaN` / `[object` on screen, no console error or uncaught exception, the tab's title names the section. The lock screen and a refused PIN. Reduced motion. That the checks themselves catch a broken screen |
+| `transactions.e2e.cjs` | Add through the form (amount typed key by key, category from the picker) → the list and Home's figures → edit → delete → Undo from the toast → delete → Recently deleted → Restore, at both sizes. Two rows given another category at once. Export: the downloaded file's name, byte order mark and first line. Import: a real CSV, a category "for every row like it", the import, and the same file again shown as already recorded |
+| `money.e2e.cjs` | Reconcile: a statement that disagrees, one that agrees, and what the Accounts row says after. A new goal reaching Home's cards, the bell's count and the list under it |
+| `offline.e2e.cjs` | With the network gone: the page still opens from the service worker and the lock screen says it needs a connection; signed in, a seen screen is shown with the offline notice and an unseen one says why it cannot be; a new transaction waits in the outbox (the pill says 1) and is sent on reconnecting. Cache Storage holds the app's own files only, never an answer of the backend |
+| `session.e2e.cjs` | Lock now leaves no figure anywhere in the page and ends the session on the server. A second tab has no session; locking one tab leaves the other. A newer version: the banner while signed in, the quiet reload at the lock screen, and no loop. An error thrown in the page reaches the server scrubbed and is listed under Settings → App problems after a reload |
+| `keyboard.e2e.cjs` | Keys only: Tab reaches the skip link first and it goes to the main region; a transaction is added and saved without the mouse; Escape closes the picker, the bell's list, a form and the More sheet, and the focus goes back to what opened each |
+
+**Not covered here** (and why): the real Apps Script backend, Google Sheets and real
+sign-in (never used by a test); Sync now and the local job (the stand-in is not
+"local"); Safari and Firefox (only Chrome is driven); installing the app to a home
+screen; colour contrast (worked out from the tokens in `contrast-frontend.cjs`).
+
+**Running part of it.** `make ledger-e2e FILES=offline` runs the files whose name
+contains the word; `node codebase/ledger/tests/e2e/offline.e2e.cjs` runs one file
+with the full report. `CHROME_BIN=/path/to/chrome` chooses the browser; without it
+the usual macOS and Linux places are tried. With no browser the suite is skipped and
+exits well, unless `LEDGER_E2E_REQUIRED=1` (set in CI), which makes a missing browser
+or a skipped test a failure.
+
+**When a test fails** it prints a line naming two files under
+`tests/e2e/artifacts/` (git-ignored; CI uploads the folder): a `.png` of the screen
+at the moment it failed and a `.log` with the error, everything the page's console
+said and every call the backend had. To see how it got there, run the file with
+`LEDGER_E2E_TRACE=1`: every click, key press and wait is printed with how long it
+took. To look at the same screen yourself, `make ledger-stand-in` serves the same
+data (on today's date instead of the fixed one).
 
 ## Deploy
 

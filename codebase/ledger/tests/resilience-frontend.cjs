@@ -440,7 +440,9 @@ test('the More sheet is a dialog, the page behind it is inert, and the focus goe
   const html = read('app/index.html'), nav = read('app/core/nav.js');
   assert.match(html, /<div class="sheet" id="moreSheet" role="dialog" aria-modal="true" aria-label="More sections" hidden>/);
   assert.match(html, /<main id="view" tabindex="-1"><\/main>/);
-  assert.match(nav, /for \(const node of document\.querySelectorAll\('#appShell > \.side, #appShell > \.main'\)\) node\.inert = open;/);
+  // The skip link too, since 0.36: its target is the page behind the sheet.
+  assert.match(nav, /for \(const node of document\.querySelectorAll\('#appShell > \.skip, #appShell > \.side, #appShell > \.main'\)\) node\.inert = open;/);
+  assert.match(read('app/main.js'), /for \(const node of document\.querySelectorAll\('#appShell > \.skip, #appShell > \.side, #appShell > \.main'\)\) node\.inert = false;/);
   assert.match(nav, /const target = open \? el\('moreGrid'\)\.querySelector\('button'\) : el\('moreToggle'\);\n\s+if \(target !== null\) target\.focus\(\{ preventScroll: true \}\);/);
   assert.match(nav, /keepFocus\(el\('appShell'\), \(\) => \{/);
   assert.match(nav, /aria-haspopup="dialog" aria-expanded=/);

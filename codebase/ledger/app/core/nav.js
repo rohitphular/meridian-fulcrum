@@ -85,13 +85,14 @@ function _renderHeld(section, mount) {
 
 // ── The More sheet ────────────────────────────────────────────────────────────
 
-// While it is open it is the only thing the keyboard and a screen reader can
-// reach: the page behind it is inert.
+// While it is open, it and the dock under it are all the keyboard and a
+// screen reader can reach: the page behind it is inert, and so is the skip
+// link (0.36), whose target is that page.
 function _setMore(open) {
   const was = state.moreOpen;
   state.moreOpen = open;
   if (was === open) return;
-  for (const node of document.querySelectorAll('#appShell > .side, #appShell > .main')) node.inert = open;
+  for (const node of document.querySelectorAll('#appShell > .skip, #appShell > .side, #appShell > .main')) node.inert = open;
 }
 
 function _toggleMore(open) {

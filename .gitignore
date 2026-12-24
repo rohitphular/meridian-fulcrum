@@ -39,3 +39,6 @@ codebase/data-synchronization/consolidated-pipeline/output/data/
 
 # Ledger developer key (make ledger-dev-key) — never commit
 codebase/ledger/.dev-key
+
+# Ledger end-to-end tests: screenshots and console logs of failed tests (make ledger-e2e)
+codebase/ledger/tests/e2e/artifacts/

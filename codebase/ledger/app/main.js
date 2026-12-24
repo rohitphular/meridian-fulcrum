@@ -200,7 +200,7 @@ function init() {
   document.addEventListener('lg:lock', () => {
     state.locked = true;
     state.moreOpen = false;
-    for (const node of document.querySelectorAll('#appShell > .side, #appShell > .main')) node.inert = false;
+    for (const node of document.querySelectorAll('#appShell > .skip, #appShell > .side, #appShell > .main')) node.inert = false;
     el('moreSheet').hidden = true;
     forgetData(state);
     hideMsg();
