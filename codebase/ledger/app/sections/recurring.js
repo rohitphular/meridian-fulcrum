@@ -3,6 +3,7 @@ import { draw, fill } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { loadOptions } from '../core/options.js';
+import { importButton } from './import-table.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 import { chosenSides, blocked, needsSecond, payeeList, startConfirm, newRequestId } from './add.js';
 
@@ -99,7 +100,7 @@ export function recurringPage(r, options) {
   // Without the category lists there is nothing a recurring transaction could be.
   if (categories.length === 0) return head + card('', emptyState(d.empty_icon, d.form.empty_text));
   return head
-    + (r.form === null ? `<div class="ctl acc-add">${button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' })}</div>` : _form(r, d, addForm, categories, options.data.limits))
+    + (r.form === null ? `<div class="ctl acc-add">${button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' })}${importButton(d.import_action)}</div>` : _form(r, d, addForm, categories, options.data.limits))
     + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text) : `<div class="list">${d.rows.map(row => _row(row, r, d)).join('')}</div>`}</div>`
     + (d.all.items.length === 0 ? '' : `<details class="card fold" id="recAll"${r.allOpen ? ' open' : ''}><summary>${esc(d.all.title)} <span class="badge">${esc(d.all.count_text)}</span></summary>`
       + `<div class="list">${d.all.items.map(item => _itemRow(item, r, d)).join('')}</div></details>`);

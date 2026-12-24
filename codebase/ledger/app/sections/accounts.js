@@ -4,6 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { startReconcile } from './reconcile.js';
+import { importButton } from './import-table.js';
 import { loadOptions } from '../core/options.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
@@ -66,7 +67,7 @@ function _page() {
     + (d.note === '' ? '' : message('warn', d.note))
     + `<div class="card hero"><div><span class="eyebrow">${esc(d.net_worth.label)}</span><b class="big">${esc(d.net_worth.text)}</b></div>`
     + `<div class="minis">${d.groups.map(g => `<div class="mini"><div><span class="eyebrow">${esc(g.type_value)}</span><b>${esc(g.total_text)}</b></div></div>`).join('')}</div></div>`
-    + (a.form === null ? `<div class="ctl acc-add">${button('Add account', { id: 'accAdd', iconName: 'plus', variant: 'primary' })}</div>` : _form())
+    + (a.form === null ? `<div class="ctl acc-add">${button('Add account', { id: 'accAdd', iconName: 'plus', variant: 'primary' })}${importButton(a.data.import_action)}</div>` : _form())
     + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text)) : '') : `<div class="cols">${d.groups.map(_group).join('')}</div>`);
 }
 
@@ -287,6 +288,7 @@ function _attachEvents() {
     _capture();
     if (b !== null) {
       if (b.id === 'accAdd') { _openForm(null); return; }
+      if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
       if (b.id === 'accCancel') { a.form = null; _repaint(); return; }
       if (b.id === 'accClose' || b.id === 'accCloseNo') { a.form.closing = b.id === 'accClose'; a.form.error = ''; _repaint(); return; }
       if (b.id === 'accCloseYes') { _close(); return; }

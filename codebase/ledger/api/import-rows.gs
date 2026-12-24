@@ -48,11 +48,19 @@ function importRows_(input, mapping, context) {
 
     // The same line of the same statement always gets the same reference; the
     // second of two identical lines gets another.
-    const line = [String(input.account.id), out.day, (out.direction === 'out' ? '-' : '') + amountText_(out.amount), out.description.toLowerCase()].join('|');
-    seen[line] = (seen[line] || 0) + 1;
-    out.ref = IMPORT_REF_PREFIX + importHex_(line + '|' + seen[line]).slice(0, 32);
+    out.ref = importLineRef_(seen, input.account.id, out);
     return out;
   });
+}
+
+// The reference of one line: its account, day, signed amount and description,
+// and its place among identical lines (`seen` counts them over the file). A
+// file of several accounts (import-table-rows.gs) makes it the same way, so a
+// line is known again whichever kind of file it comes back in.
+function importLineRef_(seen, accountId, row) {
+  const line = [String(accountId), row.day, (row.direction === 'out' ? '-' : '') + amountText_(row.amount), row.description.toLowerCase()].join('|');
+  seen[line] = (seen[line] || 0) + 1;
+  return IMPORT_REF_PREFIX + importHex_(line + '|' + seen[line]).slice(0, 32);
 }
 
 // Marks the rows that are recorded already: `duplicate` is '' or

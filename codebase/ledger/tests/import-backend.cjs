@@ -207,7 +207,7 @@ test('preview_import writes nothing: no tab, no data version, and it is not one 
   assert.equal(runtime.ctx.dataVersion_(), before.version);
   assert.deepEqual(runtime.sheets.map(sheet => sheet.writes), writes);
   assert.equal(Object.keys(runtime.ctx.postActions_()).includes('preview_import'), false);
-  assert.deepEqual(Object.keys(runtime.ctx.postReads_()), ['preview_import', 'preview_reconcile', 'preview_bulk']);
+  assert.deepEqual(Object.keys(runtime.ctx.postReads_()), ['preview_import', 'preview_import_file', 'preview_reconcile', 'preview_bulk']);
   assert.equal(typeof runtime.ctx.postActions_().commit_import, 'function');
   assert.equal(typeof runtime.ctx.getActions_().view_import, 'function');
 });

@@ -22,7 +22,8 @@ function normalise_(name) {
 // spending take a payee. `payee_id` names one in use; `payee_name` is matched
 // by its normalised form, and a name that matches nothing is a payee to
 // create with the transaction.
-// `context`: { payees (live rows), currentPayeeId (the row's own, '' when new) }.
+// `context`: { payees (live rows), currentPayeeId (the row's own, '' when new),
+// everyPayee (optional: every row of the tab, read once by an import) }.
 // Returns { ok: false, error } or { ok: true, payeeId, row, create, revive }:
 //   payeeId — what the transaction stores ('' with `create` set, until saved)
 //   row     — the payee row matched, or null
@@ -54,7 +55,7 @@ function resolvePayee_(body, kindKey, context) {
     // A payee in use by that name; else the payee a merged-away one of that
     // name became, so typing the old name never makes the duplicate again.
     const live = payees.find(function(payee) { return normalise_(payee.name) === key; });
-    const row = live !== undefined ? live : mergedPayeeFor_(key, payees);
+    const row = live !== undefined ? live : mergedPayeeFor_(key, payees, context.everyPayee);
     if (row === undefined) return done('', null, { name: name }, false);
     return done(String(row.id), row, null, !isActive_(row) && String(row.id) !== current);
   }

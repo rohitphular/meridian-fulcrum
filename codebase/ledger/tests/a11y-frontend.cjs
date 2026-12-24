@@ -511,7 +511,7 @@ if (require.main === module) {
     // That is the form a transaction is added and edited in, which is part of Transactions since 0.39 (forms.js), and no section.
     const { SECTIONS } = await load('app/sections/sections.js');
     const { FORMS } = await load('app/sections/forms.js');
-    assert.deepEqual([...SECTIONS, ...FORMS].filter(section => section.headingTitle === true).map(section => section.key), ['add']);
+    assert.deepEqual([...SECTIONS, ...FORMS].filter(section => section.headingTitle === true).map(section => section.key), ['add', 'import']);   // Import's heading names the kind of file since 0.40
     assert.deepEqual(SECTIONS.filter(section => section.headingTitle === true), []);
     // Opened, it is announced as it reads too: "Edit transaction" on an edit.
     assert.ok(nav.includes("el('announcer').textContent = _heading(section) ?? section.label;"));

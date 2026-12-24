@@ -153,6 +153,76 @@ backend the first time it opens the tab) and of the `transactions` table in Post
 like any other column, so a restored sheet still knows what was imported. An
 imported row's `request_id` is the id of the import it came in with.
 
+### Import from CSV: accounts, payees, recurring and transactions
+
+Since 0.40 the Import screen takes five kinds of file, chosen under **What to
+import**. It is opened from Settings → **Import from CSV**, from the **Import**
+button on Accounts, Payees and Recurring (each opens it on its own kind), and from
+**Import statement** on Transactions (the bank statement above, unchanged).
+
+| What to import | One row is | Needed columns | Already there when |
+|---|---|---|---|
+| 1. Accounts, with opening balances | an account | Name, Type, Currency, Tracking from, Opening balance | an open account has that name |
+| 2. Payees | a payee | Name | a payee in use has that name, compared as the Payees screen compares names (a retired one comes back) |
+| 3. Recurring transactions | a recurring transaction | Name, Category, Account, Amount, Frequency, Starts on | one that is set up has the same name, category and accounts (the amount and schedule are not compared: a file never changes what is there) |
+| 4. Transactions, several accounts in one file | a transaction | Date, Account, Category, and Amount (or Money out and Money in) | the same rule as a statement's line, worked out for the row's own account: its reference was imported before, or a transaction with that account, day and amount is recorded |
+| Bank statement, into one account | a line of the statement | (the columns are found, or chosen) | as described above |
+
+**Load them in that order.** A row that names an account that is not there is
+refused; no account is ever made from a payees, recurring or transactions file. A
+payee named in a recurring or transactions file that is not a payee yet *is* added,
+as the Add form adds one, and the preview says how many and which.
+
+How it works, for the four kinds of file with named columns:
+
+1. Choose the kind. The screen lists its columns (name, needed or optional, what goes
+   in it, allowed values, an example), all from the server, and **Download template**
+   saves a file with the column names and two example rows.
+2. Choose the file and press **Preview**. Nothing is written. Every row is shown as
+   **OK**, **Already there** or **Refused**, with the reason beside it; refused rows
+   come first, and the list can be narrowed to one status.
+3. **Import** saves the OK rows together. Rows that are already there and refused
+   rows are left out and counted (the same "import what is good, report the rest"
+   the statement import does). Correct the refused rows in the file and import it
+   again: the rows already imported are then "already there".
+
+Rules worth knowing:
+
+- **The first row holds the column names**, in any order. Extra columns are ignored
+  and named in a note. Comma, semicolon and tab separated files are read.
+- **Things are named, not numbered.** An account, a category, a payee and a person
+  are written as the app shows them. Capitals and spaces do not matter; the spelling
+  does. A name that is not there, or that two things share, refuses the row with a
+  sentence that quotes the value and names the column. Nothing is guessed.
+- **Every row passes the same checks as the form** for that thing, and is stored by
+  the same function, so a rule can never differ between a form and a file.
+- **Amounts are in the account's own currency.** In a transactions file money out of
+  `Account` is negative and money in is positive. A transfer or a repayment is **one
+  row**: `Account`, a negative amount and `Other account` (or the other way round
+  with a positive amount). When the two accounts hold different currencies,
+  `Other amount` says what arrived in the other one; no rate is ever assumed. If the
+  file gives the same transfer from both accounts, the second row is shown as "the
+  other side of row N" and recorded once.
+- **`For`** (spending only) says who a row was for: `Reena`, `Reena, Aryan` (shared
+  evenly) or `Rohit 50%, Reena 50%`.
+- **An opening balance** is stored exactly as the Accounts form stores it: on the
+  account, with its Tracking from date. A debt is zero or negative.
+- **A file exported from Transactions can be imported**: its column names are the
+  same, and its extra columns are ignored.
+- **Limits:** 1 MB and 500 rows per file, as for a statement.
+- **An import is taken only for the preview it was pressed on.** If the book changed
+  in between so that any row would now be something else, nothing is written and the
+  screen asks for the preview again. The same import sent twice adds nothing.
+
+Sample files to try it with, and what each should show, are in
+[`samples/import/`](samples/import/README.md). `make ledger-stand-in SEED=empty`
+serves the app over an empty book to try them on, with nothing real involved.
+
+In the code: `api/import-types.gs` (the kinds, their columns, words and templates),
+`api/import-table.gs` (`preview_import_file`, a read; `commit_import_file`, a change)
+and `api/import-table-rows.gs` (what a row of each kind is, and its save);
+`app/sections/import-table.js` draws them. No new tab or column was needed.
+
 ### Exporting transactions to CSV
 
 **Export** on the Transactions screen (since 0.32, beside Import statement) makes a
@@ -605,6 +675,9 @@ from the backend's own "today", so it reads the same on any day.
   PIN `1234` and code `123456`: they are the stand-in's own, are checked by it and
   open nothing else. Every start is a fresh sheet; Ctrl-C stops it. Use it to look at
   a change on screen without touching the real sheet.
+- `make ledger-stand-in SEED=empty` starts it on an empty book instead
+  (`stand-in-seed-empty.cjs`: the lists and rates of a new sheet, no account), to try
+  a first import on with the files of `samples/import/`.
 - It listens on `127.0.0.1` only.
 - The page refuses a backend whose address is not `https://`. So the stand-in gives
   the page its own `config.js` in place of `app/config.js` (which it never touches):
@@ -647,6 +720,7 @@ on a temporary profile, and stops both when it ends, pass or fail.
 |---|---|
 | `smoke.e2e.cjs` | Every section and every form screen, at 375×812, 1280×800 and 1920×1080, light and dark, and 768×1024 light: one visible `h1`, nothing wider than the window, no control under 44px, no `undefined` / `NaN` / `[object` on screen, no console error or uncaught exception, the tab's title names the section. No form in the navigation. Each section's body as wide as the content area, with something spanning it and no field wider than 760px; each form at most 720px, from the left edge. A dropdown's arrow at 375 and 1280, light and dark (drawn by the stylesheet, centred, 12px in, room kept, a long choice cut short). The lock screen and a refused PIN. Reduced motion. That the checks themselves catch a broken screen, a capped body, a centred or full-width form and a browser-drawn arrow |
 | `transactions.e2e.cjs` | Add through the form, opened by New transaction on a wide window and by the dock's + on a phone (amount typed key by key, category from the picker) → Save shows the list with the row and the keyboard on New transaction → Home's figures → edit → delete → Undo from the toast → delete → Recently deleted → Restore, at both sizes. Two rows given another category at once. Export: the downloaded file's name, byte order mark and first line. Import: a real CSV, a category "for every row like it", the import, and the same file again shown as already recorded. No Add in the side bar or under More; Cancel and Back return to the list and keep the draft; Save and add another keeps the form; a save clears what narrows the list; Repeat opens the same form. On a phone: New transaction on its own line, Select and More in one row, More shows the three folded actions (44px each, the keyboard on the first), Escape puts them away, a wide screen shows all five. A tap whose control is replaced between press and release still counts, in a section and in the navigation |
+| `import.e2e.cjs` | On an empty book (`start({ seed: 'empty' })`): the sample files of `samples/import/` imported in order through the screen (accounts, payees, recurring, transactions of several accounts, then the bank statement), the template downloaded, every balance on Accounts afterwards, the same file again shown as already there, the file of mistakes with each row's own reason and nothing to import, a mixed file narrowed to its refused rows, and the way in from Accounts, Payees, Recurring, Settings and Transactions; each step looked over at 1280 and 375 |
 | `money.e2e.cjs` | Reconcile: a statement that disagrees, one that agrees, and what the Accounts row says after. A new goal reaching Home's cards, the bell's count and the list under it |
 | `offline.e2e.cjs` | With the network gone: the page still opens from the service worker and the lock screen says it needs a connection; signed in, a seen screen is shown with the offline notice and an unseen one says why it cannot be; a new transaction waits in the outbox (the pill says 1) and is sent on reconnecting. Cache Storage holds the app's own files only, never an answer of the backend |
 | `session.e2e.cjs` | Lock now leaves no figure anywhere in the page and ends the session on the server. A second tab has no session; locking one tab leaves the other. A newer version: the banner while signed in, the quiet reload at the lock screen, and no loop. An error thrown in the page reaches the server scrubbed and is listed under Settings → App problems after a reload |

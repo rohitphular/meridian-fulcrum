@@ -18,6 +18,7 @@
 // limits and every word. Not cached: it is small, and the accounts change.
 function viewImport_() {
   const words = importWords_();
+  const table = importTableWords_();
   const subtypes = subtypeIndex_();
   return {
     ok: true,
@@ -35,6 +36,14 @@ function viewImport_() {
       too_large_text: errorMessage_('import_too_large'),
       preview_label: words.preview_label, back_label: words.back_label, reset_label: words.reset_label, again_label: words.again_label,
       back_section: 'transactions', accounts_section: 'accounts',
+      // Since 0.40: what can be imported. The statement of one account is one
+      // kind among five; the other four are files of named columns
+      // (import-types.gs), each with its columns and a template to download.
+      types: importTypeOptions_(),
+      default_type: IMPORT_TYPE_STATEMENT,
+      type_label: table.type_label, order_text: table.order_text,
+      columns_title: table.columns_title, columns_hint: table.columns_hint, column_headings: table.column_headings,
+      template_label: table.template_label, table_file_label: table.file_label, table_file_hint: table.file_hint,
     },
   };
 }
@@ -143,6 +152,42 @@ function previewImport_(body) {
 }
 
 // ── commit_import ─────────────────────────────────────────────────────────────
+
+// Writes rows that have all passed validateTransaction_: the payees typed for
+// the first time, then every transaction in one write, then every split in
+// one write. `accepted` is [{ row (with its `ref`), checked, payeeKey }] in the
+// file's order; `named` is { payeeKey: { checked, saved: null } }, the first
+// row to name each payee. Shared by the statement import and the import of a
+// transactions file. Answers { transactions (the rows written), payeesAdded }.
+function importWrite_(accepted, named, requestId) {
+  // Payees first, so each transaction carries its id.
+  let payeesAdded = 0;
+  const transactions = [], splits = [];
+  let base = null;
+  accepted.forEach(function(entry, i) {
+    if (entry.payeeKey !== '') {
+      const shared = named[entry.payeeKey];
+      if (shared.saved === null) {
+        shared.saved = savePayeeFor_(shared.checked);
+        if (shared.saved !== null && shared.saved.created) payeesAdded++;
+      }
+      if (shared.saved !== null) entry.checked.transaction.payee_id = shared.saved.id;
+    }
+    const made = transactionRow_(entry.checked, { recurring_id: '', request_id: requestId, import_ref: entry.row.ref });
+    // In the file's order, a millisecond apart: rows of one day are listed in
+    // the order the statement has them, here and in the copy in Postgres.
+    if (base === null) base = new Date(made.created_at).getTime();
+    made.created_at = new Date(base + i).toISOString();
+    made.updated_at = made.created_at;
+    transactions.push(made);
+    splitRows_(made.id, entry.checked.split).forEach(function(part) { splits.push(part); });
+  });
+  appendObjects_(transactionsSheet_(), transactions);
+  appendObjects_(splitsSheet_(), splits);
+  forgetTransactions_();
+  forgetSplits_();
+  return { transactions: transactions, payeesAdded: payeesAdded };
+}
 
 // The rows the screen chose, checked: { ok: true, byRow: { n: choice } } or
 // the refusal. A choice is { n, selected (ticked), subcategory_key,
@@ -278,32 +323,9 @@ function commitImport_(body) {
   }
   if (accepted.length === 0 && skipped === 0) return { ok: false, error: 'import_nothing_chosen' };
 
-  // Every check has passed. Payees first, so each transaction carries its id.
-  let payeesAdded = 0;
-  const transactions = [], splits = [];
-  let base = null;
-  accepted.forEach(function(entry, i) {
-    if (entry.payeeKey !== '') {
-      const shared = named[entry.payeeKey];
-      if (shared.saved === null) {
-        shared.saved = savePayeeFor_(shared.checked);
-        if (shared.saved !== null && shared.saved.created) payeesAdded++;
-      }
-      if (shared.saved !== null) entry.checked.transaction.payee_id = shared.saved.id;
-    }
-    const made = transactionRow_(entry.checked, { recurring_id: '', request_id: request.id, import_ref: entry.row.ref });
-    // In the file's order, a millisecond apart: rows of one day are listed in
-    // the order the statement has them, here and in the copy in Postgres.
-    if (base === null) base = new Date(made.created_at).getTime();
-    made.created_at = new Date(base + i).toISOString();
-    made.updated_at = made.created_at;
-    transactions.push(made);
-    splitRows_(made.id, entry.checked.split).forEach(function(part) { splits.push(part); });
-  });
-  appendObjects_(transactionsSheet_(), transactions);
-  appendObjects_(splitsSheet_(), splits);
-  forgetTransactions_();
-  forgetSplits_();
+  // Every check has passed.
+  const written = importWrite_(accepted, named, request.id);
+  const transactions = written.transactions, payeesAdded = written.payeesAdded;
 
   console.log('commitImport_: imported=' + transactions.length + ' duplicate=' + left.duplicate + ' uncategorised=' + left.uncategorised + ' invalid=' + left.invalid
     + ' unticked=' + left.unticked + ' payees_added=' + payeesAdded);

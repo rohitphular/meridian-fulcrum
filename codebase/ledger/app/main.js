@@ -13,6 +13,7 @@ import { initAttention, loadAttention, paintBell } from './core/attention.js';
 import { initReporting } from './core/report.js';
 import { endEdit, endConfirm } from './sections/add.js';
 import { endSelection } from './sections/transactions.js';
+import { openImport } from './sections/import.js';
 import { SECTIONS } from './sections/sections.js';
 import { FORMS } from './sections/forms.js';
 
@@ -168,7 +169,14 @@ function init() {
 
   // A section asks for another one (Categories → the add form; a field with
   // no account → Accounts) without importing the navigation.
-  document.addEventListener('lg:open', e => { showSection(e.detail.section); window.scrollTo(0, 0); });
+  // A screen that takes something to open on is named with it after a colon
+  // ('import:accounts': Import, on a file of accounts); Import alone is the statement.
+  document.addEventListener('lg:open', e => {
+    const [key, ...rest] = String(e.detail.section).split(':');
+    if (key === 'import') openImport(state, rest.join(':'));
+    showSection(key);
+    window.scrollTo(0, 0);
+  });
   // The header's month changed: the month screens are drawn again for it.
   document.addEventListener('lg:month', () => {
     paintNotice(null);

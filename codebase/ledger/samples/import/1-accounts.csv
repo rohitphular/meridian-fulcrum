@@ -1,0 +1,8 @@
+Name,Institution,Type,Group,Currency,Tracking from,Opening balance,Your share (%),Interest rate (% a year),Rate type,Credit limit,Statement day,Original amount,Term (months),Ends on,Secured on,Notes
+Everyday Current,Example Bank,Current,Cash & Bank,GBP,2026-10-01,2450.00,100,,,,,,,,,Pay comes in here and the bills go out
+Rainy Day Saver,Example Bank,Savings,Cash & Bank,GBP,2026-10-01,6000.00,100,3.1,Variable,,,,,,,
+Sample Rewards Card,Example Cards,Credit Card,Liabilities,GBP,2026-10-01,-640.25,100,22.9,,4000,14,,,,,Paid down on the 20th
+Car Loan,Example Lending,Personal Loan,Liabilities,GBP,2026-10-01,-7200.00,100,6.9,Fixed,,,9000,48,2029-09-30,,
+Rupee Savings,Sample Bank India,Savings,Cash & Bank,INR,2026-10-01,185000.00,100,,,,,,,,,
+Index Fund ISA,Example Invest,Stocks & Shares,Investments,GBP,2026-10-01,12500.00,100,,,,,,,,,
+Flat on Example Street,,Property,Investments,GBP,2026-10-01,240000.00,50,,,,,,,,,Owned half and half

@@ -4,6 +4,8 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { pageHead, card, message, emptyState, button, icon } from '../core/ui.js';
+import { saveFile } from './transactions-rows.js';
+import { chosenType, canPreviewTable, tableSetup, tableColumns, tablePreview, tableCommitBody } from './import-table.js';
 
 // A file this many times the server's limit (which counts characters) cannot
 // be under it however it is encoded, so it is not read at all.
@@ -12,6 +14,10 @@ const BYTES_PER_CHAR = 4;
 let _mount = null;
 let _ticket = 0;
 
+// Import (since 0.40): one screen for every kind of file the server lists
+// (view_import's `types`). A file of named columns (accounts, payees,
+// recurring, transactions of several accounts) is drawn by import-table.js;
+// the kind is chosen here, or by the screen that opened this one (openImport).
 // A bank statement into one account, in three steps the server decides
 // everything about: choose the account and the file (view_import); see what
 // each row would become and correct it (preview_import); import the rows
@@ -23,6 +29,13 @@ export function renderImport(mount) {
   mount.innerHTML = `<div id="impRoot">${_page()}</div>`;
   _attachEvents();
   if (state.import.status === 'idle') _load();
+}
+
+// Opens the screen on one kind of file ('' is the server's own choice, the
+// statement). Another kind is another file: what was chosen is put away.
+export function openImport(s, type) {
+  if (s.import.type === type) return;
+  s.import = { ...s.import, type, fileName: '', text: '', preview: null, table: null, filter: '', mapping: null, choices: {}, open: null, mapOpen: false, error: '', requestId: null, done: '' };
 }
 
 // ── Pure pieces (tested without a page) ───────────────────────────────────────
@@ -88,21 +101,38 @@ export function categoryOptions(list, value, placeholder) {
 
 // ── The setup form ────────────────────────────────────────────────────────────
 
+// The list of kinds of file, and the order to load them in.
+function _picker(d, type) {
+  const types = d.types.map(entry => ({ value: entry.key, label: entry.label }));
+  return `<div class="field wide"><label for="impType">${esc(d.type_label)}</label><select id="impType">${_options(types, type.key)}</select><p class="hint">${esc(d.order_text)}</p></div>`;
+}
+
 function _page() {
   const imp = state.import;
-  const title = imp.data?.title ?? imp.preview?.title ?? '';
+  const type = imp.status === 'ok' ? chosenType(imp.data, imp.type) : null;
+  const title = type?.title ?? imp.data?.title ?? '';
   if (imp.status === 'failed') return pageHead(title) + card('', message('err', imp.message) + button('Try again', { id: 'impRetry', iconName: 'sync', variant: 'primary' }));
   if (imp.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status" aria-busy="true">\u2026</p>');
   const d = imp.data;
   const error = imp.error === '' ? '' : message('err', imp.error);
-  const done = imp.done === '' ? '' : card('', message('ok', imp.done) + `<div class="ctl">${button(d.back_label, { iconName: 'left', data: { go: d.back_section } })}</div>`);
-  if (imp.preview !== null) return pageHead(d.title) + `<div class="imp">${error}${_preview(d, imp)}</div>`;
-  if (d.accounts.length === 0) {
-    return pageHead(d.title, d.intro) + done + card('', emptyState('wallet', d.account_empty_text) + `<div class="ctl imp-mid">${button(d.accounts_link, { iconName: 'wallet', variant: 'primary', data: { go: d.accounts_section } })}</div>`);
-  }
+  const back = type === null ? { label: d.back_label, section: d.back_section } : { label: type.back_label, section: type.back_section };
+  const done = imp.done === '' ? '' : card('', message('ok', imp.done) + `<div class="ctl">${button(back.label, { iconName: 'left', data: { go: back.section } })}</div>`);
+  if (imp.preview !== null) return pageHead(title) + `<div class="imp">${error}${_preview(d, imp)}</div>`;
+  if ((imp.table ?? null) !== null) return pageHead(title) + `<div class="imp">${error}${tablePreview(imp)}</div>`;
+  const picker = type === null ? '' : _picker(d, type);
   const chosen = imp.fileName === '' ? '' : `<p class="hint imp-wrap" id="impChosen">${esc(fill(d.file_chosen_text, { name: imp.fileName }))}</p>`;
-  return pageHead(d.title, d.intro) + done
-    + `<div class="card narrow imp">${error}<div class="form">`
+  if (type !== null && type.needs_account !== true) {
+    return pageHead(title, type.intro) + done
+      + `<div class="card narrow imp">${error}<div class="form">${picker}${tableSetup(d, type, imp, chosen)}</div></div>`
+      + tableColumns(d, type);
+  }
+  if (d.accounts.length === 0) {
+    return pageHead(title, d.intro) + done
+      + (picker === '' ? '' : `<div class="card narrow imp"><div class="form">${picker}</div></div>`)
+      + card('', emptyState('wallet', d.account_empty_text) + `<div class="ctl imp-mid">${button(d.accounts_link, { iconName: 'wallet', variant: 'primary', data: { go: d.accounts_section } })}</div>`);
+  }
+  return pageHead(title, d.intro) + done
+    + `<div class="card narrow imp">${error}<div class="form">${picker}`
     + `<div class="field wide"><label for="impAccount">${esc(d.account_label)}</label><select id="impAccount">${_options(d.accounts, imp.account)}</select></div>`
     + `<div class="field wide"><label for="impFile">${esc(d.file_label)}</label><input id="impFile" type="file" accept="${esc(d.accept)}">${chosen}<p class="hint">${esc(d.file_hint)}</p></div>`
     + `<div class="field wide ctl imp-end">${button(d.back_label, { iconName: 'left', data: { go: d.back_section } })}`
@@ -211,10 +241,55 @@ function _read(file) {
   reader.readAsText(file);
 }
 
+// The kind of file the screen is on, when it is a file of named columns; else null.
+function _tableType() {
+  const type = state.import.status === 'ok' ? chosenType(state.import.data, state.import.type) : null;
+  return type !== null && type.needs_account !== true ? type : null;
+}
+
+// Asks what each row of a file of named columns is.
+async function _askTable(type) {
+  const imp = state.import;
+  state.import.busy = true;
+  const response = await LedgerAPI.previewImportFile({ type: type.key, text: imp.text });
+  const now = state.import;
+  now.busy = false;
+  if (response.ok === true && canPreviewTable(response.data)) {
+    state.import = { ...now, table: response.data, filter: '', error: '', done: '', requestId: newRequestId() };
+  } else {
+    now.error = response.ok === true ? UNREADABLE : response.message;
+  }
+  _repaint();
+  window.scrollTo(0, 0);
+}
+
+// Imports the rows of the previewed file that the server marked OK.
+async function _commitTable() {
+  const imp = state.import;
+  const type = _tableType();
+  if (imp.busy || (imp.table ?? null) === null || type === null || imp.table.can_commit !== true) return;
+  state.import.busy = true;
+  const response = await LedgerAPI.commitImportFile(tableCommitBody(imp, type.key));
+  const now = state.import;
+  now.busy = false;
+  if (response.ok === true) {
+    state.import = { ...now, fileName: '', text: '', table: null, filter: '', error: '', requestId: null, done: response.data.message };
+    document.dispatchEvent(new CustomEvent('lg:reload'));
+    return;
+  }
+  now.error = response.message;
+  // The answer was lost: everything stays, and importing again sends the same id.
+  if (LOST_ANSWERS.includes(response.error)) { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
+  _repaint();
+  window.scrollTo(0, 0);
+}
+
 // Asks for the preview: with `corrected`, of the columns as the user set them.
 async function _askPreview(corrected) {
   const imp = state.import;
   if (imp.busy || imp.text === '') return;
+  const type = _tableType();
+  if (type !== null) { _askTable(type); return; }
   state.import.busy = true;
   const response = await LedgerAPI.previewImport({ account_id: imp.account, text: imp.text, ...(corrected ? { mapping: imp.mapping } : {}) });
   const now = state.import;
@@ -254,7 +329,7 @@ async function _commit() {
 // ── Events ────────────────────────────────────────────────────────────────────
 
 function _reset() {
-  state.import = { ...state.import, fileName: '', text: '', preview: null, mapping: null, choices: {}, open: null, error: '', requestId: null, mapOpen: false };
+  state.import = { ...state.import, fileName: '', text: '', preview: null, table: null, filter: '', mapping: null, choices: {}, open: null, error: '', requestId: null, mapOpen: false };
   _repaint();
 }
 
@@ -280,6 +355,9 @@ function _attachEvents() {
       if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
       if (b.dataset.act === 'reset') { _reset(); return; }
       if (b.dataset.act === 'commit') { _commit(); return; }
+      if (b.dataset.act === 'commit-file') { _commitTable(); return; }
+      if (b.dataset.act === 'template') { const type = _tableType(); if (type !== null) saveFile(type.template); return; }
+      if (b.dataset.filter !== undefined) { imp.filter = b.dataset.filter; _repaint(); return; }
       if (b.dataset.all !== undefined) {
         const from = rowOf(b.dataset.all);
         const chosen = imp.choices[from.n];
@@ -320,6 +398,7 @@ function _attachEvents() {
     const imp = state.import;
     const t = e.target;
     if (t.id === 'impAccount') { imp.account = t.value; return; }
+    if (t.id === 'impType') { openImport(state, t.value); _repaint(); el('impType')?.focus({ preventScroll: true }); return; }
     if (t.id === 'impFile') { if (t.files?.[0] !== undefined) _read(t.files[0]); return; }
     if (t.dataset.map !== undefined) {
       imp.mapping[t.dataset.map] = t.type === 'checkbox' ? t.checked : t.value;

@@ -3,6 +3,7 @@ import { draw, tieHints } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
+import { importButton } from './import-table.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
@@ -82,7 +83,7 @@ function _page() {
   const add = canAdd(d) ? button(d.add.label, { id: 'payNew', iconName: 'plus', variant: 'primary' }) : '';
   // The button and its form come first, above the summaries, so adding a
   // payee never needs a scroll.
-  const top = (add === '' ? '' : `<div class="ctl pay-act">${add}</div>`) + '<div id="payAdd"></div>';
+  const top = (add === '' ? '' : `<div class="ctl pay-act">${importButton(d.import_action)}${add}</div>`) + '<div id="payAdd"></div>';
   if (d.count === 0) return pageHead('Payees') + top + card('', emptyState('store', d.empty_text));
   return pageHead('Payees', ' ')
     + top
@@ -327,6 +328,7 @@ function _attachEvents() {
     if (p.status !== 'ok') return;
     if (b !== null && b.id === 'payUnset') { p.unset = !p.unset; _refresh(); return; }
     if (b !== null && b.id === 'payNew') { _openNew(); return; }
+    if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (b !== null && b.dataset.act === 'cancel-new') { _closeNew(); return; }
     if (b !== null && b.dataset.act !== undefined) {
       const id = b.dataset.id;

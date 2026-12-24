@@ -103,8 +103,8 @@ ledger-e2e: ## Run the Ledger end-to-end tests in a real Chrome against a local 
 	@node codebase/ledger/tests/e2e/support/run-e2e.cjs $(FILES)
 
 .PHONY: ledger-stand-in
-ledger-stand-in: ## Serve Ledger on invented data, no real backend → http://127.0.0.1:8002/codebase/ledger/app/ (PORT=9000 for another port)
-	@node codebase/ledger/tests/support/stand-in-server.cjs $(PORT)
+ledger-stand-in: ## Serve Ledger on invented data, no real backend → http://127.0.0.1:8002/codebase/ledger/app/ (PORT=9000 for another port; SEED=empty for an empty book to try an import on)
+	@node codebase/ledger/tests/support/stand-in-server.cjs $(PORT) $(SEED)
 
 .PHONY: ledger-dev-key
 ledger-dev-key: ## Make the Ledger developer key file (never printed); paste it into Script Property LEDGER_DEV_KEY

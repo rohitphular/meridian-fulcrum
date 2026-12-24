@@ -26,8 +26,10 @@ function payeeNames_() {
 // use. A merged payee is a deleted row with `merged_into_id`; a chain of
 // merges is followed to its end, and the most recent merge wins when two
 // merged payees had the same name.
-function mergedPayeeFor_(key, payees) {
-  const every = sheetToObjects(payeesSheet_());
+// `everyRow` is every row of the tab, deleted ones included, when the caller
+// has read them already (a file of many names reads the tab once).
+function mergedPayeeFor_(key, payees, everyRow) {
+  const every = Array.isArray(everyRow) ? everyRow : sheetToObjects(payeesSheet_());
   const mergedInto = {};
   every.forEach(function(row) { if (textOf_(row.merged_into_id) !== '') mergedInto[String(row.id)] = textOf_(row.merged_into_id); });
   let found = undefined, foundAt = '';
@@ -199,6 +201,65 @@ function blankPayee_() {
   return { name: '', payee_type_key: '', channel: '', area: '', beneficiary_key: '', linked_account_id: '' };
 }
 
+// Everything create_payee checks, with nothing written: the refusal, or
+// { ok: true, name, changes (the attributes to store), revive (the retired
+// payee that comes back, or null), merged (true when the name was merged into
+// that payee) }. `context`: { payees (live rows), accounts (live rows),
+// beneficiaries (live lookup rows), everyPayee (optional, as resolvePayee_) }.
+// Shared with the import of a payees file (import-table-rows.gs).
+function newPayeePlan_(body, context) {
+  const payees = context.payees;
+  const name = textOf_(body.name);
+  const key = normalise_(name);
+  if (key === '') return { ok: false, error: 'payee_name_required' };
+  const long = textTooLong_(name, TEXT_LIMITS.name, 'The name');
+  if (long !== null) return long;
+  // Everything but the name, checked as an edit of a payee with nothing set.
+  const rest = Object.assign({}, body);
+  delete rest.name;
+  const checked = validatePayee_(rest, blankPayee_(), { payees: payees, accounts: context.accounts, beneficiaries: context.beneficiaries });
+  if (checked.ok !== true) return checked;
+
+  const live = payees.find(function(payee) { return normalise_(payee.name) === key; });
+  const row = live !== undefined ? live : mergedPayeeFor_(key, payees, context.everyPayee);
+  const quoted = '\u201c' + name + '\u201d';
+  if (row !== undefined && isActive_(row)) {
+    const kept = textOf_(row.name);
+    const which = { payee: { id: String(row.id), name: kept } };
+    if (live !== undefined) return { ok: false, error: 'payee_name_taken', message: quoted + ' matches the existing payee ' + kept + '. Use that one.', data: which };
+    return { ok: false, error: 'payee_name_merged', message: quoted + ' was merged into ' + kept + '. Use ' + kept + '.', data: which };
+  }
+  return { ok: true, name: name, changes: checked.changes, revive: row === undefined ? null : row, merged: row !== undefined && live === undefined };
+}
+
+// The row a new payee is stored as, stamped and not yet written.
+function newPayeeRow_(plan) {
+  return stampCreate_(Object.assign({
+    payee_type_key: '', channel: '', area: '', city: '', country: '',
+    linked_account_id: '', beneficiary_key: '', is_active: true, merged_into_id: '', notes: '',
+  }, plan.changes, { name: plan.name }));
+}
+
+// Writes what newPayeePlan_ decided: the retired payee comes back as it was,
+// or a new one is added. Answers what create_payee answers with.
+function saveNewPayee_(sheet, plan) {
+  const quoted = '\u201c' + plan.name + '\u201d';
+  if (plan.revive !== null) {
+    const row = plan.revive;
+    row.is_active = true;
+    writeObject_(sheet, stampUpdate_(row));
+    console.log('createPayee_: revived=' + row.id);
+    const kept = textOf_(row.name);
+    return { id: String(row.id), name: kept, created: false, revived: true,
+      message: (plan.merged ? quoted + ' was merged into ' + kept + ', which was retired' : kept + ' was retired') + '. '
+        + kept + ' is back in the payee list, as it was.' };
+  }
+  const made = newPayeeRow_(plan);
+  appendObject_(sheet, made);
+  console.log('createPayee_: created=' + made.id);
+  return { id: made.id, name: plan.name, created: true, revived: false, message: 'Added ' + plan.name + '. It is offered when you add a transaction.' };
+}
+
 // A payee added on the Payees screen, before any transaction names it: a name
 // and, when given, the attributes the edit form saves, under the same checks.
 // The name follows the rule a name typed with a transaction follows:
@@ -218,45 +279,9 @@ function createPayee_(body) {
 
   const sheet = payeesSheet_();
   const payees = liveRows_(sheetToObjects(sheet));
-  const name = textOf_(body.name);
-  const key = normalise_(name);
-  if (key === '') return { ok: false, error: 'payee_name_required' };
-  const long = textTooLong_(name, TEXT_LIMITS.name, 'The name');
-  if (long !== null) return long;
-  // Everything but the name, checked as an edit of a payee with nothing set.
-  const rest = Object.assign({}, body);
-  delete rest.name;
-  const checked = validatePayee_(rest, blankPayee_(), { payees: payees, accounts: readAccounts_(), beneficiaries: readLookup_('beneficiaries') });
-  if (checked.ok !== true) return checked;
-
-  const live = payees.find(function(payee) { return normalise_(payee.name) === key; });
-  const row = live !== undefined ? live : mergedPayeeFor_(key, payees);
-  const quoted = '\u201c' + name + '\u201d';
-  if (row !== undefined && isActive_(row)) {
-    const kept = textOf_(row.name);
-    const which = { payee: { id: String(row.id), name: kept } };
-    if (live !== undefined) return { ok: false, error: 'payee_name_taken', message: quoted + ' matches the existing payee ' + kept + '. Use that one.', data: which };
-    return { ok: false, error: 'payee_name_merged', message: quoted + ' was merged into ' + kept + '. Use ' + kept + '.', data: which };
-  }
-
-  let data;
-  if (row !== undefined) {
-    row.is_active = true;
-    writeObject_(sheet, stampUpdate_(row));
-    console.log('createPayee_: revived=' + row.id);
-    const kept = textOf_(row.name);
-    data = { id: String(row.id), name: kept, created: false, revived: true,
-      message: (live !== undefined ? kept + ' was retired' : quoted + ' was merged into ' + kept + ', which was retired') + '. '
-        + kept + ' is back in the payee list, as it was.' };
-  } else {
-    const made = stampCreate_(Object.assign({
-      payee_type_key: '', channel: '', area: '', city: '', country: '',
-      linked_account_id: '', beneficiary_key: '', is_active: true, merged_into_id: '', notes: '',
-    }, checked.changes, { name: name }));
-    appendObject_(sheet, made);
-    console.log('createPayee_: created=' + made.id);
-    data = { id: made.id, name: name, created: true, revived: false, message: 'Added ' + name + '. It is offered when you add a transaction.' };
-  }
+  const plan = newPayeePlan_(body, { payees: payees, accounts: readAccounts_(), beneficiaries: readLookup_('beneficiaries') });
+  if (plan.ok !== true) return plan;
+  const data = saveNewPayee_(sheet, plan);
   rememberRequest_('create_payee', request.id, { id: data.id, name: data.name, created: data.created, revived: data.revived });
   return { ok: true, data: data };
 }

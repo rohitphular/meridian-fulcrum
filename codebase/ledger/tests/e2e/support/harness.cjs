@@ -13,7 +13,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { launch, until } = require('./browser.cjs');
-const { startStandIn, PIN, CODE } = require('../../support/stand-in-server.cjs');
+const { startStandIn, PIN, CODE, SEEDS } = require('../../support/stand-in-server.cjs');
 
 // The day every test runs on, on both sides: the backend's clock and the page's.
 const TODAY = '2026-12-15';
@@ -34,10 +34,12 @@ const EXPECTED_OUTSIDE = ['fonts.googleapis.com', 'fonts.gstatic.com', 'ipapi.co
 const IDLE = `() => ['busyBar', 'loadingOverlay'].every(id => { const n = document.getElementById(id); return n === null || n.classList.contains('hidden'); })
   && ![...document.querySelectorAll('#view p.mut[role="status"]')].some(p => p.textContent.trim().startsWith('Loading'))`;
 
-async function start({ width = DESKTOP.width, height = DESKTOP.height } = {}) {
+// `seed` names the sheet the stand-in starts with: 'sample' (stand-in-seed.cjs),
+// or 'empty' for a book with no account (stand-in-seed-empty.cjs).
+async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 'sample' } = {}) {
   const offset = START - Date.now();
   const clock = { get now() { return Date.now() + offset; } };
-  const standIn = await startStandIn({ clock });
+  const standIn = await startStandIn({ clock, seed: SEEDS[seed] });
   const downloads = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-e2e-downloads-'));
   let browser;
   try { browser = await launch({ clockOffset: offset }); }

@@ -1,0 +1,16 @@
+Name,Type,Channel,Area,City,Country,Paid directly to,Debt account,Notes
+Example Works,Employer,,,Exampleton,United Kingdom,,,
+Example Lettings,Landlord,,,Exampleton,United Kingdom,,,
+Corner Grocer,Merchant,In person,Northfield,Exampleton,United Kingdom,,,
+Market Hall,Merchant,In person,Old Town,Exampleton,United Kingdom,,,
+Bazaar Stores,Merchant,In person,,Sampleville,India,,,
+The Example Kitchen,Merchant,In person,Old Town,Exampleton,United Kingdom,,,
+Bean & Leaf Coffee,Merchant,In person,Northfield,Exampleton,United Kingdom,,,
+City Transit,Merchant,Online,,,,,,Travel card top-ups
+Streamly,Merchant,Online,,,,,,
+Fit Example Gym,Merchant,In person,Northfield,Exampleton,United Kingdom,,,
+Brightside Energy,Utility,Online,,,,,,
+Fibre Example Broadband,Utility,Online,,,,,,
+Pocket Mobile,Utility,Online,,,,,,
+Borough Council,Government,Online,,Exampleton,United Kingdom,,,
+Example Lending,Lender,Online,,,,,Car Loan,Its interest belongs to the car loan

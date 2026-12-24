@@ -251,6 +251,13 @@ function recurringContext_(currentPayeeId) {
   return { categories: categoryIndex_(), scopes: scopeMembers_(), accounts: readAccounts_(), payees: readPayees_(), currentPayeeId: currentPayeeId };
 }
 
+// The row a new recurring transaction is stored as, stamped and not yet
+// written. `checked` is what validateRecurring_ returned, after savePayeeFor_
+// has put the payee on it. Shared with the import of a recurring file.
+function newRecurringRow_(checked, notes, requestId) {
+  return stampCreate_(Object.assign({ is_active: true, notes: textOf_(notes) }, checked.recurring, { request_id: requestId }));
+}
+
 function createRecurring_(body) {
   // A draft that was already saved is answered with the row it became, and
   // nothing is written: Save pressed again after its answer was lost.
@@ -268,7 +275,7 @@ function createRecurring_(body) {
 
   // Every check has passed: a payee typed for the first time is added now.
   const payee = savePayeeFor_({ payee: checked.payee, transaction: checked.recurring });
-  const row = stampCreate_(Object.assign({ is_active: true, notes: textOf_(body.notes) }, checked.recurring, { request_id: requestId }));
+  const row = newRecurringRow_(checked, body.notes, requestId);
   appendObject_(recurringSheet_(), row);
   console.log('createRecurring_: id=' + row.id);
   return { ok: true, data: { id: row.id, updated_at: row.updated_at, message: 'Added ' + row.name + '.' + payeeSentence_(payee) } };

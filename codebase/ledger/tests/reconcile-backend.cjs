@@ -188,7 +188,7 @@ test('preview_reconcile writes nothing: no tab, no cell, no data version; it is 
   saved(w.runtime.get({ action: 'view_accounts' }));
   assert.deepEqual(mark(w.runtime), before);
   assert.equal(w.runtime.sheets.some(sheet => sheet.name === 'reconciliations'), false);
-  assert.deepEqual(Object.keys(w.runtime.ctx.postReads_()), ['preview_import', 'preview_reconcile', 'preview_bulk']);
+  assert.deepEqual(Object.keys(w.runtime.ctx.postReads_()), ['preview_import', 'preview_import_file', 'preview_reconcile', 'preview_bulk']);
   assert.equal('preview_reconcile' in w.runtime.ctx.postActions_(), false);
   assert.equal(typeof w.runtime.ctx.postActions_().save_reconciliation, 'function');
   assert.equal(typeof w.runtime.ctx.getActions_().view_reconcile, 'function');

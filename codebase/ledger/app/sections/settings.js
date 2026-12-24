@@ -21,7 +21,7 @@ let _sending = false;
 
 export function renderSettings(mount) {
   _mount = mount;
-  mount.innerHTML = pageHead('Settings') + `<div class="set-cols" id="setRoot">${_connectionCard()}<div id="syncCard">${syncCard(state.settings, state.sync, runMode())}</div>${_ratesCard()}<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div>${problemsCard(state.settings)}</div>`;
+  mount.innerHTML = pageHead('Settings') + `<div class="set-cols" id="setRoot">${_connectionCard()}<div id="syncCard">${syncCard(state.settings, state.sync, runMode())}</div>${_ratesCard()}<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div>${importCard(state.settings)}${problemsCard(state.settings)}</div>`;
   _attachEvents();
   _attachBeneficiaryEvents(el('setRoot'));
   if (state.connection.status === 'idle') _checkConnection();
@@ -75,6 +75,17 @@ function _ratesCard() {
   return card('Currency and rates', facts(rows)
     + (actions === '' ? '' : `<div class="ctl" style="margin-top:12px">${actions}</div>`)
     + `<h3 style="margin-top:18px">Latest rates</h3>${table}<p class="hint">Rates are stored against one gram of gold; any pair is one division. Source: ${esc(r.source_name)}.</p>`);
+}
+
+// ── The way into Import ───────────────────────────────────────────────────────
+
+// The card that opens Import (0.40). Every word, and the screen its button
+// opens, is the server's; an answer without the card draws nothing.
+export function importCard(s) {
+  const c = s.status === 'ok' ? s.data.import : null;
+  if (c === null || typeof c !== 'object' || typeof c.title !== 'string' || typeof c.hint !== 'string' || c.action === null || typeof c.action !== 'object') return '';
+  return `<div class="card" id="setImport"><h2>${esc(c.title)}</h2><p class="hint">${esc(c.hint)}</p>`
+    + `<div class="ctl" style="margin-top:12px">${button(c.action.label, { iconName: c.action.icon, data: { go: c.action.section } })}</div></div>`;
 }
 
 // ── App problems ──────────────────────────────────────────────────────────────
@@ -159,6 +170,7 @@ function _attachEvents() {
   el('setRoot').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b === null) return;
+    if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (b.dataset.edit !== undefined) { state.settings.editing = b.dataset.edit; state.settings.draft = null; _repaint(); el('setValue').focus(); return; }
     if (b.id === 'setCancel') { state.settings.editing = null; state.settings.draft = null; _repaint(); return; }
     if (b.id === 'setSave') { _save(b.dataset.key); return; }

@@ -67,6 +67,7 @@ function postActions_() {
     stop_recurring: stopRecurring_,
     set_budget: setBudget_,
     commit_import: commitImport_,
+    commit_import_file: commitImportFile_,
     save_reconciliation: saveReconciliation_,
     create_goal: createGoal_,
     update_goal: updateGoal_,
@@ -89,6 +90,7 @@ function postActions_() {
 function postReads_() {
   return {
     preview_import: previewImport_,
+    preview_import_file: previewImportFile_,
     preview_reconcile: previewReconcile_,
     preview_bulk: previewBulk_,
   };
@@ -356,6 +358,12 @@ function errorMessage_(code) {
     import_choices_invalid:     'The rows chosen could not be read. Preview the file again, then import.',
     import_nothing_chosen:      'Tick at least one row that has a category, then import.',
     import_row_invalid:         'One of the rows chosen cannot be imported, so nothing was imported.',
+    import_type_invalid:        'Choose what to import from the list.',
+    import_table_empty:         'Choose a file first: a CSV file with the column names in its first row and at least one row under them.',
+    import_table_unreadable:    'That file could not be read as CSV. Save it again as CSV (comma separated), then choose it again.',
+    import_columns_missing:     'This file does not have the columns this kind of import needs. Download the template to see them.',
+    import_table_stale:         'Something changed since the preview, so nothing was imported. Preview the file again, then import.',
+    import_nothing_new:         'No row of this file can be imported: each is already there or refused.',
     export_nothing:             'There is nothing to export.',
     export_too_many:            'That is more than one file takes: at most ' + EXPORT_MAX_ROWS + ' transactions. Narrow the list, or export one month at a time.',
     reconcile_account_valued:   'That account is known by its valuations, not by a statement balance. Add a valuation on Accounts instead.',

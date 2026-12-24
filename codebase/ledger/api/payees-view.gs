@@ -348,6 +348,8 @@ function viewPayees_(params) {
       limits:       textLimits_(),
       unset:        { label: 'No type set (' + unsetCount + ')', count: unsetCount },
       empty_text:   filtered ? 'No payee matches.' : 'No payees yet. Add one here, or type a name in the Payee field when you add a transaction.',
+      // Opens Import on a file of payees (import-types.gs), since 0.40.
+      import_action: importEntry_('payees'),
       // Adding a payee here (create_payee): the button, and the form it opens.
       // The form is the edit form, empty; its lists of people and debts hold
       // only what is in use now.

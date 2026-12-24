@@ -5,6 +5,8 @@
 //
 //   make ledger-stand-in            → http://127.0.0.1:8002/codebase/ledger/app/
 //   node stand-in-server.cjs 9000   → the same on another port
+//   make ledger-stand-in SEED=empty → an empty book: the lists and rates, no account
+//                                     (stand-in-seed-empty.cjs), to try a first import on
 //
 // It listens on 127.0.0.1 only. It answers three things:
 //   /exec                          the backend (GET and POST, as Apps Script's /exec)
@@ -25,6 +27,10 @@ const http = require('node:http');
 const path = require('node:path');
 const { gasRuntime } = require('./gas-runtime.cjs');
 const seedSample = require('./stand-in-seed.cjs');
+const seedEmpty = require('./stand-in-seed-empty.cjs');
+
+// The sheets the stand-in can start with, by the name SEED= gives.
+const SEEDS = { sample: seedSample, empty: seedEmpty };
 
 const LEDGER = path.resolve(__dirname, '../..');
 const PAGE_PATH = '/codebase/ledger/app/';
@@ -121,12 +127,16 @@ function startStandIn({ port = 0, clock = null, seed = seedSample, quiet = true 
   });
 }
 
-module.exports = { startStandIn, PIN, CODE, STAND_IN_URL, PAGE_PATH };
+module.exports = { startStandIn, PIN, CODE, STAND_IN_URL, PAGE_PATH, SEEDS };
 
 if (require.main === module) {
-  const port = Number(process.argv[2] ?? process.env.LEDGER_STAND_IN_PORT ?? 8002);
-  startStandIn({ port, quiet: false }).then(standIn => {
-    console.log(`Ledger stand-in (invented data, nothing real) → ${standIn.pageUrl}`);
+  // Its arguments, in any order: a port (a number) and the sheet to start with (sample, empty).
+  const args = process.argv.slice(2).filter(arg => arg !== '');
+  const port = Number(args.find(arg => /^\d+$/.test(arg)) ?? process.env.LEDGER_STAND_IN_PORT ?? 8002);
+  const seedName = args.find(arg => !/^\d+$/.test(arg)) ?? process.env.LEDGER_STAND_IN_SEED ?? 'sample';
+  if (!Object.prototype.hasOwnProperty.call(SEEDS, seedName)) { console.error(`No sheet is called "${seedName}". SEED is one of: ${Object.keys(SEEDS).join(', ')}.`); process.exit(1); }
+  startStandIn({ port, seed: SEEDS[seedName], quiet: false }).then(standIn => {
+    console.log(`Ledger stand-in (${seedName === 'empty' ? 'an empty book' : 'invented data'}, nothing real) → ${standIn.pageUrl}`);
     console.log(`Unlock with PIN ${PIN} and code ${CODE}. Ctrl-C stops it; every start is a fresh sheet.`);
   }, error => {
     console.error(error.code === 'EADDRINUSE' ? `Port ${port} is in use. Stop what is on it, or give another: make ledger-stand-in PORT=9000` : String(error));

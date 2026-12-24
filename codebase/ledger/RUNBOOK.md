@@ -76,6 +76,30 @@ project, deployment and sheet already exist.
 9. **Going live** (clearing test data, the acceptance pass):
    [README → Going live](README.md#going-live).
 
+### Loading your data the first time
+
+Everything can be typed in through the forms. To load it from files instead, use
+Settings → **Import from CSV** (README → *Import from CSV*). Try it first with the
+made-up files in [`samples/import/`](samples/import/README.md) on
+`make ledger-stand-in SEED=empty`, which touches nothing real.
+
+- [ ] **Rates first.** Settings → Fetch today's rates, so a second currency can be shown.
+- [ ] **1. Accounts.** Download the accounts template, fill one row per account: name,
+      type, currency, the day you start from (*Tracking from*) and what it held that day
+      (a debt is negative). Preview, read every refused row's reason, Import. Expect
+      Accounts to show each balance as you typed it.
+- [ ] **2. Payees** (optional). One row per payee; only the name is needed.
+- [ ] **3. Recurring** (optional). Pay, rent, bills, repayments. Each names its account.
+- [ ] **4. Transactions.** Either one file for all accounts (each row names its account
+      and category; a transfer is one row), or each bank's own statement into its account
+      with **Bank statement, into one account**. Nothing dated before an account's
+      *Tracking from* day is accepted: move that day back on Accounts if you need to.
+- [ ] **Check.** Accounts: every balance equals the bank's. Reconcile each account
+      against its statement (Accounts → the account → Reconcile).
+
+A file can be imported again after a correction: what is already there is left out.
+Each file holds at most 500 rows and 1 MB; split a longer one, for example by month.
+
 ## 3. Everyday
 
 **Release a change**
@@ -254,8 +278,9 @@ resort: remove `lg_outbox` from the site's local storage in the browser.
 - **The sheet holds the current month and the three before it.** Older months live in
   Postgres only and are read-only, reachable from the month picker only with the page
   opened locally and `make ledger-serve` running. Nothing moves until a sync runs.
-- **Import:** one CSV of at most 500 rows, 60 columns and 1,000,000 characters, into one
-  account. **Export:** at most 5,000 rows. **Bulk change:** at most 200 transactions at
+- **Import:** one CSV of at most 500 rows, 60 columns and 1,000,000 characters at a time
+  (a bank statement into one account; or a file of accounts, payees, recurring
+  transactions, or transactions of several accounts). **Export:** at most 5,000 rows. **Bulk change:** at most 200 transactions at
   once. **Transactions list:** the newest 250 of a month's matches; narrow the search to
   see the rest. **Recently deleted:** 30 days.
 - **A session lasts 6 hours.** App problems keeps 500 rows.
@@ -284,11 +309,12 @@ resort: remove `lg_outbox` from the site's local storage in the browser.
 
 | Folder | What is in it |
 |---|---|
-| `api/` | The backend, one global scope. `app-*.gs` are shared (router, config, auth, money, row helpers). Each area is `<area>-<role>.gs`: `-schema` (columns and lists), `-validation` (checks, no writes), `-core` (the tab, its figures and its changes), `-view` (a screen's payload, reads only). Also `transactions-form.gs` (the add form's lists), `transactions-bulk.gs` and `transactions-restore.gs`, `import-parse.gs` and `import-rows.gs`, `insights-cards.gs`, `lookups-seed.gs` |
-| `app/` | The page. `index.html` (the version and the list of modules), `main.js`, `sw.js` (offline shell), `core/` (the only network code `api.js`, state, navigation, painting, the outbox), `sections/` (one file per screen, listed in `sections.js` and `forms.js`; a big screen has helper files beside it: `add-draft.js`, `add-payee.js`, `add-form.js`, `transactions-selection.js`, `transactions-rows.js`, `settings-sync.js`, `settings-beneficiaries.js`), `style/ledger.css` |
+| `api/` | The backend, one global scope. `app-*.gs` are shared (router, config, auth, money, row helpers). Each area is `<area>-<role>.gs`: `-schema` (columns and lists), `-validation` (checks, no writes), `-core` (the tab, its figures and its changes), `-view` (a screen's payload, reads only). Also `transactions-form.gs` (the add form's lists), `transactions-bulk.gs` and `transactions-restore.gs`, `import-parse.gs` and `import-rows.gs`, `import-types.gs`, `import-table.gs` and `import-table-rows.gs` (files of named columns), `insights-cards.gs`, `lookups-seed.gs` |
+| `app/` | The page. `index.html` (the version and the list of modules), `main.js`, `sw.js` (offline shell), `core/` (the only network code `api.js`, state, navigation, painting, the outbox), `sections/` (one file per screen, listed in `sections.js` and `forms.js`; a big screen has helper files beside it: `add-draft.js`, `add-payee.js`, `add-form.js`, `transactions-selection.js`, `transactions-rows.js`, `settings-sync.js`, `settings-beneficiaries.js`, `import-table.js`), `style/ledger.css` |
 | `_shared/` | Browser helpers used by every Forge app: sign-in screen, components, icons, tokens |
 | `jobs/` | The Python job: `sync/` (one file per step, plus reset and restore), `sheets/`, `database/`, `migrations/` (never edit one that has shipped; add the next number), `reports/`, `views/`, `api/` (the local API), `cicd/start-up.sh` |
 | `tests/` | `*-backend.cjs` and `*-frontend.cjs` (`make ledger-test`), `e2e/` (`make ledger-e2e`), `support/` (the Apps Script stand-in, the stand-in server and its seed, `section-source.cjs` for a section split over several files) |
+| `samples/import/` | Made-up CSV files to try Import with, and what each should show |
 | `cicd/` | `deploy.sh`, `logs.sh`, `dev-key.sh`, `dev-read.sh`, `envs.json`, the icon and seed scripts |
 
 Rules a change must keep (the tests enforce most of them):

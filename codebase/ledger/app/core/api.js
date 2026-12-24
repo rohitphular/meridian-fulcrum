@@ -377,6 +377,11 @@ export const LedgerAPI = {
   viewImport:    () => _get({ action: 'view_import' }),
   previewImport: fields => _post({ action: 'preview_import', ...fields }),
   commitImport:  fields => _post({ action: 'commit_import', ...fields }),
+  // A file of named columns (0.40): `type` says which kind, `text` is the file
+  // as it was read. The preview changes nothing; the import sends the same
+  // two with the preview's id and a request_id.
+  previewImportFile: fields => _post({ action: 'preview_import_file', ...fields }),
+  commitImportFile:  fields => _post({ action: 'commit_import_file', ...fields }),
 
   // Reconcile, since 0.32. `fields` is { account_id, statement_date,
   // statement_balance }; a save adds `replace` and the form's request_id. The

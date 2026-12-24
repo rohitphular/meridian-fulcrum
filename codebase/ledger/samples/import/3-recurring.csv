@@ -1,0 +1,9 @@
+Name,Type,Category group,Category,Account,Other account,Amount,Frequency,Day of month,Weekday,Month,Starts on,Ends on,Payee,Notes
+Salary,Income,Salary,Monthly pay,Everyday Current,,3200.00,Every month,28,,,2026-10-01,,Example Works,
+Rent,Spending,Housing,Rent,Everyday Current,,1150.00,Every month,1,,,2026-10-01,,Example Lettings,
+Council tax,Spending,Housing,Council tax,Everyday Current,,148.00,Every month,5,,,2026-10-01,,Borough Council,
+Broadband,Spending,Bills,Internet,Everyday Current,,32.00,Every month,12,,,2026-10-01,,Fibre Example Broadband,
+Car loan instalment,Transfer,Debt,Debt repayment,Everyday Current,Car Loan,215.00,Every month,3,,,2026-10-01,2029-09-30,,Ends with the loan
+Card payment,Transfer,Debt,Debt repayment,Everyday Current,Sample Rewards Card,150.00,Every month,20,,,2026-10-01,,,
+Swimming lesson,Spending,Entertainment,Sports,Sample Rewards Card,,9.50,Every week,,Saturday,,2026-10-03,,Fit Example Gym,
+TV licence,Spending,Bills,TV licence,Everyday Current,,174.50,Every year,15,,November,2026-10-01,,,

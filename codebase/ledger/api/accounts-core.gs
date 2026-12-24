@@ -251,6 +251,15 @@ function hasAnyTerm_(terms) {
   return Object.keys(terms).some(function(key) { return terms[key] !== ''; });
 }
 
+// The rows a new account is stored as, stamped and not yet written: `account`,
+// and `terms` (null when it has none). `checked` is what validateAccount_
+// returned. Shared by create_account and the import of an accounts file
+// (import-table-rows.gs), so an account is stored one way only.
+function newAccountRows_(checked) {
+  const account = stampCreate_(Object.assign({ opened_on: '', closed_on: '', notes: '', is_active: true }, checked.account));
+  return { account: account, terms: hasAnyTerm_(checked.terms) ? stampCreate_(Object.assign({ account_id: account.id }, checked.terms)) : null };
+}
+
 function createAccount_(body) {
   const request = requestIdOf_(body);
   if (request.ok !== true) return request;
@@ -260,10 +269,11 @@ function createAccount_(body) {
   const checked = validateAccount_(body, null, accountContext_(accounts));
   if (checked.ok !== true) return checked;
 
-  const row = stampCreate_(Object.assign({ opened_on: '', closed_on: '', notes: '', is_active: true }, checked.account));
+  const made = newAccountRows_(checked);
+  const row = made.account;
   appendObject_(accountsSheet_(), row);
-  const withTerms = hasAnyTerm_(checked.terms);
-  if (withTerms) appendObject_(termsSheet_(), stampCreate_(Object.assign({ account_id: row.id }, checked.terms)));
+  const withTerms = made.terms !== null;
+  if (withTerms) appendObject_(termsSheet_(), made.terms);
   console.log('createAccount_: id=' + row.id + ' terms=' + withTerms);
   rememberRequest_('create_account', request.id, { id: row.id });
   return { ok: true, data: { id: row.id, message: 'Account added.' } };

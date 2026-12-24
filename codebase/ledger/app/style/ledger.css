@@ -341,6 +341,20 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .imp-edit{padding:2px 2px 16px 46px;display:flex;flex-direction:column;gap:10px}
 .imp-edit .hint{margin:0}
 @media(max-width:520px){.imp-edit{padding-left:2px}}
+/* import, a file of named columns (0.40): the preview is a table as wide as the page that scrolls inside itself; the columns of a kind fold away */
+.imp-table{font-size:14px}
+.imp-table td,.imp-table th{white-space:nowrap}
+.imp-table td.imp-why,.imp-table td.imp-help{white-space:normal;min-width:260px;max-width:460px}
+.imp-table tr.imp-exists td{color:var(--muted)}
+.imp-tbl{padding-top:6px;padding-bottom:6px}
+.imp-tbl>.mut{margin:12px 0}
+.imp-filter{margin:0 0 14px}
+.imp-cols{margin-top:14px}
+.imp-cols>.hint{margin:0 0 12px}
+.imp-eg{font-variant-numeric:tabular-nums}
+.imp-end>.ctl{flex-wrap:wrap;justify-content:flex-end}
+.imp .field>select+.hint{margin-top:6px}
+@media(max-width:520px){.imp-end>.ctl{flex:1 1 100%}.imp-end>.ctl>button{flex:1 1 auto}}
 .pay-new{scroll-margin-top:calc(70px + var(--sat))}
 .pay-new>.hint{display:block;margin:0 2px 12px}
 .pay-new .pay-edit{padding-bottom:2px}

@@ -49,7 +49,8 @@ test('Transactions is a section, first after Home, and the form a transaction is
   // it works on the sheet, and its heading changes (New transaction, Edit transaction), so its tab follows the heading (0.37).
   const form = FORMS.find(entry => entry.key === 'add');
   assert.deepEqual([form.label, form.dockLabel, form.parent, form.dock, form.sheetOnly, form.headingTitle, hasIcon(form.icon), typeof form.render], ['New transaction', 'New', 'transactions', true, true, true, true, 'function']);
-  assert.deepEqual(FORMS.filter(entry => entry.headingTitle === true || entry.dock === true).map(entry => entry.key), ['add']);
+  assert.deepEqual(FORMS.filter(entry => entry.dock === true).map(entry => entry.key), ['add']);
+  assert.deepEqual(FORMS.filter(entry => entry.headingTitle === true).map(entry => entry.key), ['add', 'import']);   // Import's heading names the kind of file (0.40)
   assert.deepEqual(FORMS.map(entry => [entry.key, entry.parent]), [['add', 'transactions'], ['import', 'transactions'], ['reconcile', 'accounts']]);
   // Eight sections (Payees joined in task 09, Home in task 11, Recurring in task 12): four in the phone dock with Add raised in the middle, the rest under More.
   // The dock's raised button is the shortcut to the form, after Transactions; the side bar and More list the sections alone.

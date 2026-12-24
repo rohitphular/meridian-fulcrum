@@ -132,8 +132,11 @@ export const state = {
   // other_account_id } }. `open` is the row showing its fields, `mapOpen`
   // whether the columns are showing, `error` the
   // refusal shown above the form, `requestId` the id the import is sent with,
-  // `done` the server's sentence after an import.
-  import: { status: 'idle', data: null, message: '', account: '', fileName: '', text: '', preview: null, mapping: null, choices: {}, open: null, mapOpen: false, error: '', busy: false, requestId: null, done: '' },
+  // `done` the server's sentence after an import. Since 0.40 `type` is the kind
+  // of file chosen ('' until one is: the server's own choice), `table` what
+  // preview_import_file answered for a file of named columns (null until
+  // then) and `filter` the status its rows are narrowed to ('' for all).
+  import: { status: 'idle', data: null, message: '', type: '', table: null, filter: '', account: '', fileName: '', text: '', preview: null, mapping: null, choices: {}, open: null, mapOpen: false, error: '', busy: false, requestId: null, done: '' },
 
   // Reconcile (view_reconcile in `data`), opened from an Accounts row.
   // `account` is that account's id. `date` is the statement date typed (null:

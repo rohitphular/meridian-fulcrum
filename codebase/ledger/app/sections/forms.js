@@ -12,7 +12,7 @@ import { renderReconcile } from './reconcile.js';
 // and `headingTitle` are as in sections.js.
 export const FORMS = [
   { key: 'add', label: 'New transaction', dockLabel: 'New', icon: 'plus', render: renderAdd, parent: 'transactions', dock: true, sheetOnly: true, headingTitle: true },
-  { key: 'import', label: 'Import statement', icon: 'doc', render: renderImport, parent: 'transactions' },
+  { key: 'import', label: 'Import statement', icon: 'doc', render: renderImport, parent: 'transactions', headingTitle: true },
   { key: 'reconcile', label: 'Reconcile', icon: 'check', render: renderReconcile, parent: 'accounts' },
 ];
 

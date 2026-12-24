@@ -462,7 +462,7 @@ test('a valuation needs an investment, a value of zero or more and a day that is
 test('view_accounts with no accounts has three empty groups, a zero net worth and the words for the empty screen', () => {
   const runtime = setup();
   const data = view(runtime);
-  assert.deepEqual(Object.keys(data).sort(), ['actions', 'count', 'display_currency', 'empty_text', 'groups', 'net_worth', 'note', 'today', 'valuation_form']);
+  assert.deepEqual(Object.keys(data).sort(), ['actions', 'count', 'display_currency', 'empty_text', 'groups', 'import_action', 'net_worth', 'note', 'today', 'valuation_form']);
   assert.equal(data.count, 0);
   assert.deepEqual(JSON.parse(JSON.stringify(data.net_worth)), { label: 'Net worth today', amount: '0.00', text: '£0' });
   assert.deepEqual(data.groups.map(g => [g.type_value, g.total_text, g.accounts.length, g.empty_text]), [['Cash & Bank', '£0', 0, 'None yet.'], ['Investments', '£0', 0, 'None yet.'], ['Liabilities', '£0', 0, 'None yet.']]);

@@ -122,7 +122,7 @@ test('with no payees the screen still offers the button, in the action colour, w
   await p.show();
   const page = p.dom.mount.innerHTML;
   assert.ok(page.includes('No payees yet. Add one here, or type a name in the Payee field when you add a transaction.'));
-  assert.match(page, /<div class="ctl pay-act"><button type="button" id="payNew" class="primary"><svg[\s\S]*?<\/svg>New payee<\/button><\/div><div id="payAdd"><\/div>/);
+  assert.match(page, /<div class="ctl pay-act"><button type="button" data-go="import:payees"><svg[\s\S]*?<\/svg>Import payees<\/button><button type="button" id="payNew" class="primary"><svg[\s\S]*?<\/svg>New payee<\/button><\/div><div id="payAdd"><\/div>/);
   assert.equal(page.includes('id="payQ"'), false);   // nothing to search yet
   assert.equal(p.form(), '');
   await p.press({ id: 'payNew' });
@@ -149,7 +149,7 @@ test('Save sends create_payee once with what was typed; the toast is the server\
   const p = await screen(s);
   await p.show();
   // First on the page, above the summaries, the search and the filter.
-  assert.match(p.dom.mount.innerHTML, /<\/div><div class="ctl pay-act"><button type="button" id="payNew" class="primary"><svg[\s\S]*?<\/svg>New payee<\/button><\/div><div id="payAdd"><\/div><div id="payTop">/);
+  assert.match(p.dom.mount.innerHTML, /<\/div><div class="ctl pay-act"><button type="button" data-go="import:payees"><svg[\s\S]*?<\/svg>Import payees<\/button><button type="button" id="payNew" class="primary"><svg[\s\S]*?<\/svg>New payee<\/button><\/div><div id="payAdd"><\/div><div id="payTop">/);
   assert.match(p.dom.mount.innerHTML, /id="payUnset" aria-pressed="false">No type set \(1\)<\/button><\/div><div id="payList"><\/div>/);
   await p.press({ id: 'payNew' });
   Object.assign(p.state.payees.draft, { name: 'Corner Shop', payee_type_key: 'merchant', area: 'Leeds' });
