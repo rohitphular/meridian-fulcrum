@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw } from '../core/paint.js';
+import { draw, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
@@ -39,7 +39,7 @@ function _page() {
   if (t.status !== 'ok') return pageHead('Transactions') + card('', '<p class="mut" role="status">Loading transactions…</p>');
   const d = t.data;
   return pageHead('Transactions', ' ')
-    + screenActions(d)
+    + screenActions(d, t.exporting === true)
     + `<div class="ctl tx-filter"><select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>`
     + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div></div>`
     + '<div id="txList"></div>';
@@ -47,9 +47,61 @@ function _page() {
 
 // What can be started from this screen, as the server lists it: each button
 // opens the section its action names. A month read from Postgres has none.
-export function screenActions(data) {
+// An action with `export` (the server's choices of what to export) opens those
+// choices under the buttons instead (`exporting`).
+export function screenActions(data, exporting = false) {
   const actions = Array.isArray(data?.actions) ? data.actions : [];
-  return actions.length === 0 ? '' : `<div class="ctl tx-act">${actions.map(action => button(action.label, { iconName: action.icon, data: { go: action.section } })).join('')}</div>`;
+  if (actions.length === 0) return '';
+  const offer = actions.find(action => _isExport(action));
+  return `<div class="ctl tx-act">${actions.map(action => (_isExport(action)
+    ? `<button type="button" data-export="${esc(action.key)}" aria-expanded="${exporting}">${icon(action.icon)}${esc(action.label)}</button>`
+    : button(action.label, { iconName: action.icon, data: { go: action.section } }))).join('')}</div>`
+    + (exporting && offer !== undefined ? exportChoices(offer.export) : '');
+}
+
+const _isExport = action => action?.export !== null && typeof action?.export === 'object' && Array.isArray(action.export.choices);
+
+// What can be exported, in the server's words: one button per choice.
+export function exportChoices(offer) {
+  return `<div class="card tx-exp" id="txExport"><h3>${esc(offer.title)}</h3><p class="hint">${esc(offer.hint)}</p><div class="ctl">`
+    + offer.choices.map(choice => button(choice.label, { iconName: 'download', variant: 'primary', data: { scope: choice.scope } })).join('')
+    + button(offer.cancel_label, { id: 'txExportCancel', iconName: 'x' }) + '</div></div>';
+}
+
+// What an export asks for: the month and the filter exactly as the server
+// last understood them, which is what the list on screen is showing.
+export function exportQuery(data) {
+  const f = data.filter;
+  return { month: data.month, filter: { kind: f.kind, q: f.q, subcategory_key: f.subcategory_key, beneficiary: f.beneficiary ?? '' } };
+}
+
+// Hands the browser a file to save: the server's text under the server's name.
+// Nothing in it is read or changed here.
+export function saveFile(file) {
+  const url = URL.createObjectURL(new Blob([file.text], { type: file.mime }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.filename;
+  link.hidden = true;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function _export(scope) {
+  const t = state.transactions;
+  if (_sending || t.status !== 'ok') return;
+  const query = exportQuery(t.data);
+  _sending = true;
+  const response = await LedgerAPI.exportTransactions(query.month, query.filter, scope);
+  _sending = false;
+  if (response.ok !== true) { showMsg(response.message, 'warn'); return; }
+  if (typeof response.data.text !== 'string' || typeof response.data.filename !== 'string') { showMsg(UNREADABLE, 'warn'); return; }
+  saveFile(response.data);
+  showMsg(response.data.message);
+  state.transactions.exporting = false;
+  _repaint();
 }
 
 // Draws everything under the controls, leaving the search box alone so typing
@@ -161,6 +213,8 @@ function _attachEvents() {
     const b = e.target.closest('button');
     if (b !== null && b.id === 'txRetry') { _load(); return; }
     if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
+    if (b !== null && (b.dataset.export !== undefined || b.id === 'txExportCancel')) { state.transactions.exporting = b.id === 'txExportCancel' ? false : !state.transactions.exporting; _repaint(); return; }
+    if (b !== null && b.dataset.scope !== undefined) { _export(b.dataset.scope); return; }
     if (b !== null && b.id === 'txAdd') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } })); return; }
     if (b !== null && b.id === 'txSubClear') { state.transactions.sub = ''; _refresh(); return; }
     if (b !== null && b.id === 'txWhoClear') { state.transactions.who = ''; _refresh(); return; }

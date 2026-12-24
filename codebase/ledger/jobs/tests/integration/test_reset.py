@@ -15,7 +15,19 @@ from tests.stress import FlakyBackend
 from tests.support import no_rates
 
 ALLOWED = "LEDGER_RESET_ALLOWED"
-SHEET_EMPTIED = ("accounts", "account_terms", "account_valuations", "payees", "transactions", "transaction_beneficiaries", "recurring_transactions", "budgets", "account_checkpoints", "reports")
+SHEET_EMPTIED = (
+    "accounts",
+    "account_terms",
+    "account_valuations",
+    "payees",
+    "transactions",
+    "transaction_beneficiaries",
+    "recurring_transactions",
+    "budgets",
+    "account_checkpoints",
+    "reconciliations",
+    "reports",
+)
 SHEET_KEPT = ("exchange_rates", "settings")
 LOOKUPS = ("account_types", "account_scopes", "categories", "currencies", "beneficiaries")
 ALL_DONE = ["done"] * 6

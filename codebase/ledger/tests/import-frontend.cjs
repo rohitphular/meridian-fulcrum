@@ -102,7 +102,7 @@ test('Import is a screen opened from Transactions, not an entry in the navigatio
   const [{ SECTIONS }, { FORMS }] = await Promise.all([load('app/sections/sections.js'), load('app/sections/forms.js')]);
   const { hasIcon } = await load('_shared/icons.js');
   assert.equal(SECTIONS.some(section => section.key === 'import'), false);
-  assert.deepEqual(FORMS.map(form => [form.key, form.parent, hasIcon(form.icon), typeof form.render]), [['import', 'transactions', true, 'function']]);
+  assert.deepEqual(FORMS.map(form => [form.key, form.parent, hasIcon(form.icon), typeof form.render]), [['import', 'transactions', true, 'function'], ['reconcile', 'accounts', true, 'function']]);   // Reconcile joined in 0.32
   const nav = read('app/core/nav.js');
   assert.ok(nav.includes('SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key)'));
   assert.ok(nav.includes("store.set('section', section.parent ?? section.key)"));   // reopened, the app is on Transactions
@@ -118,7 +118,7 @@ test('Transactions draws the server\u2019s actions as buttons above the list, an
   assert.ok(html.includes('Import &lt;statement&gt;</button>'));
   assert.deepEqual([screenActions({}), screenActions({ actions: [] }), screenActions(null)], ['', '', '']);
   const source = read('app/sections/transactions.js');
-  assert.ok(source.includes('+ screenActions(d)\n    + `<div class="ctl tx-filter">'));
+  assert.ok(source.includes('+ screenActions(d, t.exporting === true)\n    + `<div class="ctl tx-filter">'));
   assert.ok(source.includes("if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }"));
   assert.equal(/Import statement/.test(source), false);
 });

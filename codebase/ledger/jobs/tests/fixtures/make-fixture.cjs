@@ -78,6 +78,9 @@ const edit = (id, changes) => {
 
 // The checkpoints tab exists from the first sync on; it is made here, empty, so its columns are in the fixture.
 runtime.ctx.checkpointsSheet_();
+// The current account agreed with its statement on 8 November (0.32): one row in `reconciliations`.
+// 1,234.50 + 6,400.00 − 54.20 − 500.00 − 200.00 − 0.07.
+post({ action: 'save_reconciliation', account_id: ids.bank, statement_date: '2026-11-08', statement_balance: '6880.23', request_id: '5b0e6c1a-2f4d-4c8e-9a71-0c2d3e4f5a6b' });
 
 snap('base');
 edit(tx.groceries, { from_amount: '60.00' });

@@ -561,7 +561,7 @@ test('the all-time list says when nothing was spent, when the report is old and 
 const WORDS = 'RESTORE LEDGER SHEET';
 const ALLOWED = 'LEDGER_RESTORE_ALLOWED';
 const DATA_TABS = ['account_types', 'account_scopes', 'categories', 'currencies', 'beneficiaries', 'exchange_rates', 'settings', 'accounts', 'account_terms', 'account_valuations',
-  'account_checkpoints', 'payees', 'recurring_transactions', 'budgets', 'transactions', 'transaction_beneficiaries'];
+  'account_checkpoints', 'reconciliations', 'payees', 'recurring_transactions', 'budgets', 'transactions', 'transaction_beneficiaries'];
 
 // A pruned sheet with reports, and the request the job would send to write it again: every tab as
 // its columns and its rows, each cell as the sheet holds it.
@@ -570,6 +570,8 @@ function lost() {
   p.post({ action: 'set_budget', subcategory_key: 'groceries', amount: '250', month: MONTH });
   p.post({ action: 'update_setting', key: 'home_timezone', value: 'Europe/London' });
   p.spend('eating-out', '4.50', '2026-11-12T09:00', '=HYPERLINK("https://example.test","x")', { note: '+44 20 7946 0000' });
+  // The bank account agreed with its statement that day (0.32): a row in `reconciliations` to lose and get back.
+  assert.equal(p.runtime.post({ action: 'save_reconciliation', account_id: p.ids.bank, statement_date: '2026-11-12', statement_balance: '1929.25' }).ok, true);
   p.prune();
   p.write([p.totals(), p.uses(), worth('2026-11', '2026-11-19', '1200.00', '400.00'), people()]);
   // Every tab exists, as it does in a sheet that has been used.
@@ -790,5 +792,5 @@ test('the restore\u2019s tabs are every tab the job copies, in an order where a 
   assert.match(config, /const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';/);
   assert.match(config, /const RESTORE_ALLOWED_VALUE {4}= 'yes';/);
   assert.match(config, /const RESTORE_CONFIRM_TEXT {5}= 'RESTORE LEDGER SHEET';/);
-  assert.match(config, /const APP_VERSION {5}= '0\.31';/);
+  assert.match(config, /const APP_VERSION {5}= '0\.32';/);
 });

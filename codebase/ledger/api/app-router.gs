@@ -31,6 +31,8 @@ function getActions_() {
     view_report: viewReport_,
     view_import: viewImport_,
     view_insights: viewInsights_,
+    export_transactions: exportTransactions_,
+    view_reconcile: viewReconcile_,
   };
 }
 
@@ -59,6 +61,7 @@ function postActions_() {
     stop_recurring: stopRecurring_,
     set_budget: setBudget_,
     commit_import: commitImport_,
+    save_reconciliation: saveReconciliation_,
     // The local job only (window-core.gs, reports-core.gs): each also needs the job's secret.
     write_rates: writeRates_,
     write_checkpoints: writeCheckpoints_,
@@ -71,11 +74,12 @@ function postActions_() {
   };
 }
 
-// Actions that are sent as a POST because of what they carry (a whole file)
-// and change nothing: answered without the lock, and the data version stays.
+// Actions that are sent as a POST because of what they carry (a whole file,
+// a balance, which never goes in an address) and change nothing: answered without the lock, and the data version stays.
 function postReads_() {
   return {
     preview_import: previewImport_,
+    preview_reconcile: previewReconcile_,
   };
 }
 
@@ -329,6 +333,16 @@ function errorMessage_(code) {
     import_choices_invalid:     'The rows chosen could not be read. Preview the file again, then import.',
     import_nothing_chosen:      'Tick at least one row that has a category, then import.',
     import_row_invalid:         'One of the rows chosen cannot be imported, so nothing was imported.',
+    export_nothing:             'There is nothing to export.',
+    export_too_many:            'That is more than one file takes: at most ' + EXPORT_MAX_ROWS + ' transactions. Narrow the list, or export one month at a time.',
+    reconcile_account_valued:   'That account is known by its valuations, not by a statement balance. Add a valuation on Accounts instead.',
+    reconcile_date_invalid:     'Enter the date the statement closes on.',
+    reconcile_date_future:      'A statement cannot close in the future. Enter a date up to today.',
+    reconcile_before_tracking:  'That is before the account\'s Tracking from date. Enter a later statement date, or move Tracking from back on Accounts.',
+    reconcile_frozen:           'That date is in frozen history, which has left the sheet, so a statement that closes then cannot be compared. Enter a later date.',
+    reconcile_balance_invalid:  'Enter the closing balance the statement shows.',
+    reconcile_before_previous:  'The account is already reconciled to a later date. Enter a later date, or choose to replace the latest reconciliation.',
+    reconcile_not_matching:     'Ledger does not match the statement, so nothing was recorded. Correct the transactions, then compare again.',
     valuation_invalid:          'Enter what it is worth, zero or more, on a day that is not in the future. Only investments are valued.',
   };
   if (Object.prototype.hasOwnProperty.call(known, code)) return known[code];

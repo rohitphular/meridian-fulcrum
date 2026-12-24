@@ -43,8 +43,8 @@ export const state = {
   // line and its actions, `deleting` the id of the row asking "Delete?".
   // `kind`, `q`, `sub` (a subcategory_key) and `who` (a beneficiary_key)
   // narrow the list; they are sent to the server, which does the narrowing,
-  // and survive a reload.
-  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '' },
+  // and survive a reload. `exporting` is the Export choices being open.
+  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', exporting: false },
 
   // The add form. It survives a reload, so several entries can follow each
   // other. `sub` and `kind` are the chosen subcategory and kind (null: the
@@ -112,6 +112,16 @@ export const state = {
   // refusal shown above the form, `requestId` the id the import is sent with,
   // `done` the server's sentence after an import.
   import: { status: 'idle', data: null, message: '', account: '', fileName: '', text: '', preview: null, mapping: null, choices: {}, open: null, mapOpen: false, error: '', busy: false, requestId: null, done: '' },
+
+  // Reconcile (view_reconcile in `data`), opened from an Accounts row.
+  // `account` is that account's id. `date` is the statement date typed (null:
+  // the server's suggestion), `balance` the closing balance typed, `replace`
+  // whether the server's offer to replace the latest reconciliation is ticked.
+  // `preview` is what preview_reconcile answered for them (null until then,
+  // and again once either is changed), `error` the refusal shown above the
+  // form, `requestId` the id the save is sent with, `done` the server's
+  // sentence after a save.
+  reconcile: { status: 'idle', data: null, message: '', account: '', date: null, balance: '', replace: false, preview: null, error: '', busy: false, requestId: null, done: '' },
 
   // Settings → Beneficiaries (view_beneficiaries). `open` is the key of the
   // row showing its fields and survives a reload, so a row stays open while

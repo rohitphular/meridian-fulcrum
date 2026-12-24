@@ -294,6 +294,10 @@ export const LedgerAPI = {
   // `quiet` is for the list under the search field: it is asked for as the user types.
   viewTransactions:  (month, filter = {}, quiet = false) => _get(_filled({ action: 'view_transactions', month, ...filter }), quiet),
   viewMonths:        () => _get({ action: 'view_months' }),
+  // Export to CSV, since 0.32: what the list shows (`month` and `filter` as the
+  // server last understood them), or with `scope` 'all' every month in the
+  // sheet. Answers { filename, mime, text, count, message }. Never remembered.
+  exportTransactions: (month, filter = {}, scope = '') => _get(_filled({ action: 'export_transactions', month, ...filter, scope })),
   // `quiet` is the outbox sending an entry that waited on this device (core/outbox.js).
   createTransaction: (fields, quiet = false) => _post({ action: 'create_transaction', ...fields }, quiet),
 
@@ -350,6 +354,13 @@ export const LedgerAPI = {
   viewImport:    () => _get({ action: 'view_import' }),
   previewImport: fields => _post({ action: 'preview_import', ...fields }),
   commitImport:  fields => _post({ action: 'commit_import', ...fields }),
+
+  // Reconcile, since 0.32. `fields` is { account_id, statement_date,
+  // statement_balance }; a save adds `replace` and the form's request_id. The
+  // comparison is a POST (a balance never goes in an address) and changes nothing.
+  viewReconcile:      accountId => _get({ action: 'view_reconcile', account_id: accountId }),
+  previewReconcile:   fields => _post({ action: 'preview_reconcile', ...fields }),
+  saveReconciliation: fields => _post({ action: 'save_reconciliation', ...fields }),
 
   // Sync (task 15): the local job, in Local only. localSync sends this
   // session so the job can ask the sheet's server for its balances; it goes

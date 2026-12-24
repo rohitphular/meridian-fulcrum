@@ -124,7 +124,11 @@ export function drawNav() {
 // A question ("Delete?", "Stop?", "Close this account?") goes before the form
 // it was asked in.
 const _LAYERS = {
-  transactions: s => (s.transactions.deleting !== null ? (s.transactions.deleting = null, true) : false),
+  transactions: s => {
+    if (s.transactions.deleting !== null) { s.transactions.deleting = null; return true; }
+    if (s.transactions.exporting === true) { s.transactions.exporting = false; return true; }
+    return false;
+  },
   accounts: s => {
     const a = s.accounts;
     if (a.valuing !== null) { a.valuing = null; return true; }

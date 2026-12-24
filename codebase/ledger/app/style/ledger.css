@@ -458,6 +458,27 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .ob-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .ob-ask{flex:1 1 180px;min-width:0;overflow-wrap:anywhere;color:var(--muted)}
 @media(max-width:399px){dialog.outbox{padding:14px}}
+/* export and reconcile (0.32): the export choices under the Transactions buttons; a reconciliation's line on an Accounts row; the Reconcile form, its result and the list to compare */
+.tx-exp{margin-bottom:12px}
+.tx-exp .hint{margin:0 0 12px}
+.tx-exp h3{margin-bottom:6px}
+@media(max-width:520px){.tx-exp .ctl>button{flex:1 1 100%}}
+@media(max-width:359px){.tx-act{gap:6px}.tx-act>button{padding-left:10px;padding-right:10px}}
+.row .m.acc-rec{display:flex;gap:5px;align-items:flex-start;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.acc-rec svg{width:14px;height:14px;flex:none;margin-top:2px}
+.row .m.acc-rec.warn{color:var(--neg)}
+.rec{margin-bottom:14px}
+.rec .msg{margin-bottom:12px}
+.rec>.hint{margin:0 0 12px}
+.rec-end{justify-content:space-between}
+.rec-bar{grid-column:1/-1}
+.rec .scroll{margin-bottom:12px}
+.rec-check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.rec-check input{flex:none}
+.rec-check+.hint{margin:0 0 12px}
+.rec-list .row .m,.rec-list .row .t{white-space:normal;overflow-wrap:anywhere}
+.rec-none{margin:8px 2px}
+@media(max-width:520px){.rec-end>button{flex:1 1 100%}}
 /* insights (0.31): one card per question. Columns and stacked bars are drawn from the server's percents; a tone is one of the tokens below */
 .ins-spans{margin-bottom:14px}
 .ins-note{margin:-4px 2px 12px;overflow-wrap:anywhere}

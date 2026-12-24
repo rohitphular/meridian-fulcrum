@@ -172,9 +172,12 @@ def test_a_pruned_month_reads_from_postgres_exactly_as_the_sheet_showed_it(live,
 
     body = route(service, "GET", "/view/transactions?month=2026-07", b"")[1]
     assert body["data"].pop("held")["read_only"] is True
-    # What can be started from the list (Import statement, 0.29) is the sheet's: a month read from
+    # What can be started from the list (Import statement, 0.29; Export, 0.32) is the sheet's: a month read from
     # Postgres is read-only and offers nothing.
-    assert listed.pop("actions") == [{"key": "import", "label": "Import statement", "icon": "doc", "section": "import"}]
+    # Export joined Import statement in 0.32, and is the sheet's too.
+    actions = listed.pop("actions")
+    assert actions[0] == {"key": "import", "label": "Import statement", "icon": "doc", "section": "import"}
+    assert [action["key"] for action in actions] == ["import", "export"]
     assert body["data"] == listed
     body = route(service, "GET", "/view/transactions?month=2026-07&q=corner&kind=spending&beneficiary=reena", b"")[1]
     del body["data"]["held"]

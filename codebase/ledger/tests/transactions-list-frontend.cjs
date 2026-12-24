@@ -86,10 +86,10 @@ test('the filter survives a reload and a change of month; Categories opens the l
   const main = read('app/main.js');
   for (const event of ['lg:reload', 'lg:month']) {
     const body = main.split(`addEventListener('${event}'`)[1].split('});')[0];
-    assert.ok(body.includes("state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null }"), event);
+    assert.ok(body.includes("state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false }"), event);
     assert.equal(/kind:|q:|sub:/.test(body), false, event);
   }
-  assert.ok(read('app/core/state.js').includes("transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '' }"));
+  assert.ok(read('app/core/state.js').includes("transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', exporting: false }"));
   const categories = read('app/sections/categories.js');
   const handler = categories.split('transactions: key => {')[1].split('},')[0];
   assert.ok(handler.includes("kind: '', q: '', sub: key") && handler.includes("status: 'idle'"));

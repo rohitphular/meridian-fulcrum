@@ -502,6 +502,7 @@ function viewAccounts_() {
       if (inDisplay !== '') line.push(inDisplay);
     }
 
+    const reconcile = reconcileStatus_(row, money);
     const checkpointed = hasCheckpoint_(row);
     const inUse = hasTransactions_(row) || checkpointed;
     const formTerms = {};
@@ -526,6 +527,8 @@ function viewAccounts_() {
       gain:          valuation === null ? '' : amountText_(gain),
       contribution:  contribution === null ? '' : amountText_(contribution),
       flags:         flags,
+      // Its latest reconciliation: null, or { tone, text } (reconcile-core.gs).
+      reconcile:     reconcile === null ? null : { tone: reconcile.tone, text: reconcile.text },
       alert:         flags.some(function(flag) { return flag.key === 'negative' || flag.key === 'over_limit'; }),
       actions:       actions.filter(function(action) { return action.types.indexOf(typeKey) !== -1; }).map(function(action) { return action.key; }),
       locked_fields: checkpointed ? ['subtype_key', 'currency_code', 'tracking_from', 'opening_balance'] : inUse ? ['subtype_key', 'currency_code'] : [],
@@ -556,7 +559,11 @@ function viewAccounts_() {
       empty_text:       'No accounts yet. Add the first one to see what you own and what you owe.',
       net_worth:        { label: 'Net worth today', amount: amountText_(netWorth), text: money(netWorth, display, 0) },
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' yet, so those accounts are left out of the totals. Fetch today\u2019s rates in Settings.',
-      actions:          actions.map(function(action) { return { key: action.key, label: action.label, icon: action.icon }; }),
+      actions:          actions.map(function(action) {
+        const out = { key: action.key, label: action.label, icon: action.icon };
+        if (action.section !== undefined) out.section = action.section;
+        return out;
+      }),
       // The earliest day a new valuation takes: the cut-off once history has
       // left the sheet, else the app's first day. The date field starts there.
       valuation_form:   {

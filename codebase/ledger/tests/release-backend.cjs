@@ -11,7 +11,7 @@ const NOON = Date.parse('2026-12-21T12:00:00Z');
 const CONFIRM = 'CLEAR ALL LEDGER DATA';
 const ALLOWED = 'LEDGER_RESET_ALLOWED';
 const EMPTIED = ['accounts', 'account_terms', 'account_valuations', 'payees', 'transactions', 'transaction_beneficiaries',
-  'recurring_transactions', 'budgets', 'account_checkpoints', 'reports'];
+  'recurring_transactions', 'budgets', 'account_checkpoints', 'reconciliations', 'reports'];
 const KEPT = ['exchange_rates', 'settings', 'audit_access'];
 const LOOKUPS = ['account_types', 'account_scopes', 'categories', 'currencies', 'beneficiaries'];
 
@@ -50,6 +50,8 @@ function world(properties = {}) {
   ok(post({ action: 'create_recurring', name: 'Pay', subcategory_key: 'monthly-pay', to_account_id: bank, amount: '900', frequency: 'monthly', day_of_month: '1', start_on: '2026-08-01' }));
   ok(post({ action: 'set_budget', subcategory_key: 'groceries', amount: '200', month: '2026-12' }));
   ok(post({ action: 'update_setting', key: 'display_currency', value: 'INR' }));
+  // The bank account, found to agree with its statement (0.32).
+  ok(post({ action: 'save_reconciliation', account_id: bank, statement_date: '2026-12-01', statement_balance: '1387.50' }));
   // The lists as testing leaves them: a beneficiary added, a category retired by hand.
   ok(post({ action: 'create_beneficiary', beneficiary_value: 'Test Person' }));
   const categories = tab(runtime, 'categories');
@@ -199,7 +201,7 @@ test('reset_data logs what it did by count only, and the app has no way to send 
   runtime.logs.length = 0;
   ok(post({ action: 'reset_data', confirm: CONFIRM }));
   const line = runtime.logs.find(entry => entry.startsWith('resetData_:'));
-  assert.match(line, /^resetData_: tabs=15 rows=\d+$/);
+  assert.match(line, /^resetData_: tabs=16 rows=\d+$/);
   assert.equal(runtime.logs.some(entry => /Northern|Corner Shop|Acme/.test(entry)), false);
   const app = path.resolve(API, '../app');
   const sources = fs.readdirSync(app, { recursive: true }).filter(file => /\.(js|html)$/.test(String(file))).map(file => fs.readFileSync(path.join(app, String(file)), 'utf8'));

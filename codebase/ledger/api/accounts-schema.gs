@@ -60,10 +60,14 @@ function openingHint_(typeKey) {
     : 'What it held that day. Zero or more.';
 }
 
-// What can be done from an Accounts row. `types` says which rows carry it.
+// What can be done from an Accounts row. `types` says which rows carry it;
+// `section` names the screen it opens, when it opens one.
 function accountActions_() {
   return [
     { key: 'edit',      label: 'Edit',          icon: 'pencil', types: [CASH_BANK_TYPE, INVESTMENT_TYPE, LIABILITY_TYPE] },
     { key: 'valuation', label: 'Add valuation', icon: 'chart',  types: [INVESTMENT_TYPE] },
+    // Opens the Reconcile screen for the row's account (reconcile-core.gs). An
+    // investment is known by its valuations, so it does not carry this.
+    { key: 'reconcile', label: RECONCILE_TITLE, icon: 'check',  types: [CASH_BANK_TYPE, LIABILITY_TYPE], section: 'reconcile' },
   ];
 }

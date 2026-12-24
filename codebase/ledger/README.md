@@ -89,6 +89,99 @@ backend the first time it opens the tab) and of the `transactions` table in Post
 like any other column, so a restored sheet still knows what was imported. An
 imported row's `request_id` is the id of the import it came in with.
 
+### Exporting transactions to CSV
+
+**Export** on the Transactions screen (since 0.32, beside Import statement) makes a
+CSV file of transactions and hands it to the browser to save. It offers two choices:
+
+- **What this list shows**: the month in the header with the filter and search as
+  they stand, so the file has exactly the rows on screen (all of them, not only the
+  first 250 the list draws).
+- **Everything in the sheet**: every month the sheet holds, whatever the list is
+  narrowed to.
+
+The sheet holds a window of history (see [Sync](#sync)). Once a sync has moved older
+months to Postgres they are in neither file, and the sentence shown after an export
+of everything says so, with the date the sheet's history starts. A month read from
+Postgres (older than the window) has no Export button.
+
+One row per transaction, newest first. A transfer is one row: the account the money
+left, a negative amount, and where it went in the last columns. Deleted transactions
+are left out. The columns are fixed, in this order:
+
+| Column | What it holds |
+|---|---|
+| `Date` | The day, `YYYY-MM-DD`. |
+| `Account` | The account the money left; for money in, the account it arrived in. |
+| `Type` | Spending, Income, Transfer, Adjustment: the category's type. |
+| `Category group` | The group, e.g. Food. |
+| `Category` | The subcategory, e.g. Groceries. |
+| `Payee` | The payee's name, or empty. |
+| `Description` | As typed. |
+| `Amount` | Signed, in the account's currency: negative for money out. A plain number with a full stop and two places, no thousands separator, no currency sign. |
+| `Currency` | The account's currency code. |
+| `Amount in display currency` | The same amount in the display currency at that day's rate; empty when there is no rate for the day (the sentence says how many). |
+| `Display currency` | The display currency's code, so the header never changes with the setting. |
+| `For` | Who it was for, with shares: `Rohit 50%, Reena 50%`. |
+| `Other account` | For a row with two accounts, the one the money arrived in. |
+| `Other amount` | What arrived there, positive, in that account's currency. |
+| `Other currency` | That account's currency code. |
+| `Id` | The transaction's id in the sheet. |
+
+The file is UTF-8 with a byte-order mark (so Excel reads the accents and currency
+names), lines end in CRLF, and cells are quoted as RFC 4180 says. A text cell that
+starts with `=`, `+`, `-`, `@`, a tab or a carriage return is written with an
+apostrophe in front, so a spreadsheet shows it as text and never runs it as a
+formula; amounts are exempt, so a negative amount stays a number. One file takes at
+most 5,000 transactions: more is refused with a sentence that says to narrow the
+list or export a month at a time. With nothing to export there is a sentence and no
+file. The server (`api/export-core.gs`, action `export_transactions`) decides all of
+this; the page only saves what it is sent.
+
+### Reconciling an account against its statement
+
+**Reconcile** (since 0.32) is an action on the row of every open bank, cash and debt
+account on Accounts (tap the row). An investment is known by its valuations and has
+no Reconcile; a closed account has no row.
+
+1. Enter the statement's **closing date** (it starts on the last day of last month)
+   and its **closing balance**, in the account's own currency. Nothing is converted.
+   For a debt, enter what you owed as a negative number.
+2. **Compare** shows what Ledger held at the end of that day beside the statement's
+   balance, and says in a sentence whether they match or by how much Ledger is higher
+   or lower. Under it is every transaction of the account since the last
+   reconciliation up to that date, oldest first as a statement lists them, each with
+   the running balance, to check line by line.
+3. When they match, **Record as reconciled** saves it. When they do not, correct the
+   transactions (a missing one, one entered twice, a wrong amount) with Add
+   transaction or Import statement, then compare again. Ledger never adds a
+   balancing adjustment of its own.
+
+The Accounts row then says **Reconciled to 30 Nov 2026**. If a transaction dated on
+or before that day is later added, changed or deleted, the row says so instead:
+**No longer matches its 30 Nov statement: £12.40 out**. This is worked out each time
+Accounts is opened; nothing is blocked. Reconciling again to the same date, once the
+books are right, corrects the record.
+
+The rules, all the server's (`api/reconcile-core.gs`):
+
+- The date must be a real date, not in the future, not before the account's Tracking
+  from date, and not in frozen history (before the sheet's window). Each is refused
+  with its own sentence.
+- A later date is a new reconciliation. The same date as the latest corrects it. An
+  earlier date is refused unless you tick the offer to **replace** the latest one,
+  and it must still be after the one before that.
+- Saving works the balance out again and refuses if it no longer matches. The same
+  save sent twice (a lost answer) is one record.
+
+Reconciliations are the `reconciliations` tab (made by the first save; columns
+`account_id`, `statement_date`, `statement_balance`, `currency_code`, `request_id`
+and the four every tab has) and the `reconciliations` table in Postgres (migration
+`0008_create_reconciliations.py`, applied by the next `make ledger-serve` or
+`make ledger-sync`). Sync, verify, restore and reset carry it like any other data
+tab. Deploy the backend and update the local job together: from 0.32 a restore
+sends, and the backend expects, this tab among the others.
+
 ### Offline, and screens that open at once
 
 Since 0.30 the app opens with no connection, shows a screen it has shown before
@@ -321,7 +414,8 @@ What it writes is what the sheet holds between syncs, not the whole history:
   latest rate before it;
 - `account_checkpoints` at the cut-off, so every balance is right;
 - every other tab whole: the five lists, `settings`, `accounts`, `account_terms`,
-  `account_valuations`, `payees`, `recurring_transactions`, `budgets`;
+  `account_valuations`, `payees`, `recurring_transactions`, `budgets`,
+  `reconciliations`;
 - `reports`, as the last sync made them.
 
 Every row comes back with the `id`, `created_at`, `updated_at` and `deleted_at` it
@@ -459,7 +553,8 @@ For the owner, in this order. Until step 6 the sheet holds only test data.
    `LEDGER_RESET=yes` on the command line, and the confirmation text exactly as
    written. In the sheet it empties `accounts`, `account_terms`,
    `account_valuations`, `payees`, `transactions`, `transaction_beneficiaries`,
-   `recurring_transactions`, `budgets`, `account_checkpoints` and `reports` (header
+   `recurring_transactions`, `budgets`, `account_checkpoints`, `reconciliations` and
+   `reports` (header
    rows stay), puts the five lookup tabs back to the seed, and keeps
    `exchange_rates`, `settings` and `audit_access`. In Postgres it empties every
    Ledger table, `sync_state`, `sync_checks`, `reports` and `sheet_positions` in one transaction (the

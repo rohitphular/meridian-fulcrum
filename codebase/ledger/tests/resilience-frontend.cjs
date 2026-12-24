@@ -59,9 +59,10 @@ async function page(s, hooks = {}) {
     return { ok: true, json: async () => answer };
   };
   const [{ state }, { LedgerAPI }, paint, { SECTIONS }, nav] = await Promise.all([load('app/core/state.js'), load('app/core/api.js'), load('app/core/paint.js'), load('app/sections/sections.js'), load('app/core/nav.js')]);
+  const { FORMS } = await load('app/sections/forms.js');
   LedgerAPI.onBusy(() => {}, () => {});
   LedgerAPI.setSession({ token: 'tok', expires_at: new Date(Date.now() + 3600000).toISOString(), meta: {} });
-  paint.nameSections(SECTIONS);
+  paint.nameSections([...SECTIONS, ...FORMS]);
   const mount = dom.mount;
   const reset = () => {
     main.forgetData(state);
@@ -69,12 +70,15 @@ async function page(s, hooks = {}) {
     Object.assign(state.accounts, { open: null, form: null, valuing: null });
     Object.assign(state.recurring, { open: null, form: null });
     Object.assign(state.payees, { open: null, mode: null, draft: null, error: '' });
-    Object.assign(state.transactions, { open: null, deleting: null, q: '', kind: '', sub: '', who: '' });
+    // The Export choices are open, so they are drawn from every answer too (0.32).
+    Object.assign(state.transactions, { open: null, deleting: null, q: '', kind: '', sub: '', who: '', exporting: true });
+    // Reconcile is open for the bank account, with nothing typed (0.32).
+    Object.assign(state.reconcile, { account: s.bank, date: null, balance: '', replace: false, preview: null, error: '', busy: false, requestId: null, done: '' });
     Object.assign(state.categories, { open: null, q: '', kind: '' });
     Object.assign(state.settings, { editing: null });
     mount.innerHTML = '';
   };
-  const show = async key => { state.section = key; paint.draw(key, SECTIONS.find(section => section.key === key).render, mount); await settle(); };
+  const show = async key => { state.section = key; paint.draw(key, [...SECTIONS, ...FORMS].find(section => section.key === key).render, mount); await settle(); };
   return { main, dom, state, LedgerAPI, paint, SECTIONS, nav, mount, seen, reset, show, hooks };
 }
 
@@ -113,6 +117,9 @@ const SCREENS = {
   payees: ['view_payees'],
   categories: ['view_categories'],
   settings: ['view_settings', 'view_beneficiaries'],
+  // A form screen, opened from an Accounts row (0.32). Its comparison, which is
+  // a POST, is put through the same in reconcile-frontend.cjs.
+  reconcile: ['view_reconcile'],
 };
 // Where the rows a tap opens are, in each screen's own answer.
 const ROWS = {
@@ -140,7 +147,7 @@ test('an answer with one bad element never leaves a screen on Loading: it is dra
       assert.equal(p.mount.innerHTML.includes('failRoot'), false, `${key} draws from a good answer`);
       assert.equal(/role="status">Loading/.test(p.mount.innerHTML), false, `${key} finishes loading`);
       for (const action of actions) {
-        const good = s.runtime.get({ action, month: '2026-12' });
+        const good = s.runtime.get({ action, month: '2026-12', account_id: s.bank });
         assert.equal(good.ok, true, action);
         for (const mutation of mutations(JSON.parse(JSON.stringify(good.data)))) {
           change = { action, mutation };

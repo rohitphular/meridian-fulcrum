@@ -81,6 +81,14 @@ TABLES: dict[str, dict[str, str]] = {
     "account_valuations": {"account_id": "uuid", "valued_on": "date", "value": "money", "note": "text"},
     # The sheet holds one row per account, replaced at each new cut-off; here every row ever written is kept.
     "account_checkpoints": {"account_id": "uuid", "checkpoint_on": "date", "balance": "money"},
+    # One row each time an account was found to agree with its statement (save_reconciliation, 0.32).
+    "reconciliations": {
+        "account_id": "uuid",
+        "statement_date": "date",
+        "statement_balance": "money",
+        "currency_code": "text",
+        "request_id": "uuid",
+    },
     "payees": {
         "name": "text",
         "payee_type_key": "text",

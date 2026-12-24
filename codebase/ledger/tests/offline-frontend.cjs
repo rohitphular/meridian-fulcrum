@@ -430,7 +430,7 @@ test('opening a section draws what it showed last and keeps every open form; a r
   Object.assign(s.settings, { status: 'ok', data: { header: {} } });
   s.add.draft.amount = '9.99';
   main.refreshViews(s);
-  for (const key of ['home', 'transactions', 'accounts', 'payees', 'budget', 'categories', 'recurring', 'debts', 'beneficiaries', 'import']) assert.deepEqual([key, s[key].status, s[key].data, s[key].message], [key, 'idle', null, '']);
+  for (const key of ['home', 'transactions', 'accounts', 'payees', 'budget', 'categories', 'recurring', 'debts', 'beneficiaries', 'import', 'reconcile']) assert.deepEqual([key, s[key].status, s[key].data, s[key].message], [key, 'idle', null, '']);
   assert.deepEqual([s.transactions.q, s.transactions.kind, s.accounts.form.draft.name, s.payees.mode, s.payees.draft.name, s.budget.amount, s.add.draft.amount], ['tesco', 'spending', 'Monzo', 'new', 'Corner', '25', '9.99']);
   // The lists every form draws from and the header are not asked for again: the add form works from them offline.
   assert.deepEqual([s.options.status, s.settings.status], ['ok', 'ok']);

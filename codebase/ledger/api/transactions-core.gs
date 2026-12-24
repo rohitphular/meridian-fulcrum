@@ -512,6 +512,75 @@ function viewMonths_() {
 
 // ── view_transactions ─────────────────────────────────────────────────────────
 
+// What the list and the export (export-core.gs) both read: the lookups a row
+// is named by. Each tab is read once.
+function transactionListContext_() {
+  const categories = categoryIndex_();
+  const accountOf = {};
+  readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
+  const payeeNames = payeeNames_();
+  const beneficiaries = readLookup_('beneficiaries');
+  // The kinds, named as the lookups name them.
+  const kindNames = {};
+  Object.keys(categories).forEach(function(key) { kindNames[textOf_(categories[key].kind_key)] = textOf_(categories[key].kind_value); });
+  return {
+    display: settingValue_('display_currency'),
+    categories: categories, accountOf: accountOf, kindNames: kindNames,
+    beneficiaryNames: beneficiaryNames_(beneficiaries), self: selfKey_(beneficiaries),
+    payeeOf: function(row) {
+      const id = textOf_(row.payee_id);
+      return id !== '' && Object.prototype.hasOwnProperty.call(payeeNames, id) ? payeeNames[id] : '';
+    },
+    categoryOf: function(row) {
+      const key = textOf_(row.subcategory_key);
+      return Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
+    },
+    accountFor: function(id) { return Object.prototype.hasOwnProperty.call(accountOf, String(id)) ? accountOf[String(id)] : null; },
+  };
+}
+
+// What a request narrows the list by, as the server understands it. A filter
+// the server does not know is ignored.
+function transactionFilter_(params, context) {
+  const has = function(object, key) { return Object.prototype.hasOwnProperty.call(object, key); };
+  const filter = {
+    kind: has(context.kindNames, textOf_(params.kind)) ? textOf_(params.kind) : '',
+    sub: has(context.categories, textOf_(params.subcategory_key)) ? textOf_(params.subcategory_key) : '',
+    who: textOf_(params.beneficiary) !== '' && has(context.beneficiaryNames, textOf_(params.beneficiary)) ? textOf_(params.beneficiary) : '',
+    search: textOf_(params.q),
+  };
+  filter.needle = filter.search.toLowerCase();
+  filter.filtered = filter.kind !== '' || filter.sub !== '' || filter.who !== '' || filter.needle !== '';
+  return filter;
+}
+
+// The transactions that are not deleted and match, newest first, each as
+// { row, at (its wall time), category (its row, or null), split }. `month` is
+// yyyy-MM, or '' for every month the sheet holds. The Transactions list and
+// the export both take their rows from here, so they are the same rows.
+function matchingTransactions_(context, filter, month) {
+  return liveRows_(readTransactions_()).map(function(row) {
+    return { row: row, at: wallTimeText_(row.occurred_at), category: context.categoryOf(row) };
+  }).filter(function(entry) {
+    if (month !== '' && entry.at.slice(0, 7) !== month) return false;
+    const category = entry.category;
+    entry.split = splitOf_(entry.row, category === null ? '' : textOf_(category.kind_key), context.self);
+    if (filter.who !== '' && !entry.split.some(function(part) { return part.beneficiary_key === filter.who; })) return false;
+    if (filter.kind !== '' && (category === null || textOf_(category.kind_key) !== filter.kind)) return false;
+    if (filter.sub !== '' && textOf_(entry.row.subcategory_key) !== filter.sub) return false;
+    if (filter.needle === '') return true;
+    const name = category === null ? textOf_(entry.row.subcategory_key) : textOf_(category.subcategory_value);
+    return [context.payeeOf(entry.row), textOf_(entry.row.description), name].some(function(text) { return text.toLowerCase().indexOf(filter.needle) !== -1; });
+  }).sort(function(a, b) {
+    if (a.at !== b.at) return a.at < b.at ? 1 : -1;
+    const x = isoText_(a.row.created_at), y = isoText_(b.row.created_at);
+    if (x !== y) return x < y ? 1 : -1;
+    // Entered in the same instant: by id, so the copy in Postgres lists them in the same order.
+    const i = textOf_(a.row.id), j = textOf_(b.row.id);
+    return i < j ? -1 : i > j ? 1 : 0;
+  });
+}
+
 // One month, newest first, grouped by day, every row ready to render. A month
 // is decided by occurred_at as it was written, in its own timezone: 23:30 on
 // the 31st belongs to that month wherever the server is.
@@ -522,59 +591,25 @@ function viewMonths_() {
 // at most TRANSACTION_LIST_CAP of them are sent, newest first.
 // Not cached: totals depend on the rates and the display currency.
 function viewTransactions_(params) {
-  const display = settingValue_('display_currency');
+  const context = transactionListContext_();
+  const display = context.display;
   const month = isMonth_(params.month) ? textOf_(params.month) : currentMonth_();
   const money = moneyFormatter_();
-  const categories = categoryIndex_();
-  const accountOf = {};
-  readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
-  const payeeNames = payeeNames_();
-  const beneficiaries = readLookup_('beneficiaries');
-  const beneficiaryNames = beneficiaryNames_(beneficiaries);
-  const self = selfKey_(beneficiaries);
-  const payeeOf = function(row) {
-    const id = textOf_(row.payee_id);
-    return id !== '' && Object.prototype.hasOwnProperty.call(payeeNames, id) ? payeeNames[id] : '';
-  };
-  const categoryOf = function(row) {
-    const key = textOf_(row.subcategory_key);
-    return Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
-  };
+  const categories = context.categories;
+  const accountOf = context.accountOf;
+  const beneficiaryNames = context.beneficiaryNames;
+  const self = context.self;
+  const payeeOf = context.payeeOf;
 
-  // The kinds the filter offers, in form order, named as the lookups name them.
-  const kindNames = {};
-  Object.keys(categories).forEach(function(key) { kindNames[textOf_(categories[key].kind_key)] = textOf_(categories[key].kind_value); });
+  // The kinds the filter offers, in form order.
+  const kindNames = context.kindNames;
   const kinds = [{ kind_key: '', kind_value: 'All kinds' }].concat(ADD_FORM_KINDS.filter(function(key) {
     return Object.prototype.hasOwnProperty.call(kindNames, key);
   }).map(function(key) { return { kind_key: key, kind_value: kindNames[key] }; }));
 
-  const kindFilter = Object.prototype.hasOwnProperty.call(kindNames, textOf_(params.kind)) ? textOf_(params.kind) : '';
-  const subFilter = Object.prototype.hasOwnProperty.call(categories, textOf_(params.subcategory_key)) ? textOf_(params.subcategory_key) : '';
-  const whoFilter = textOf_(params.beneficiary) !== '' && Object.prototype.hasOwnProperty.call(beneficiaryNames, textOf_(params.beneficiary)) ? textOf_(params.beneficiary) : '';
-  const search = textOf_(params.q);
-  const needle = search.toLowerCase();
-  const filtered = kindFilter !== '' || subFilter !== '' || whoFilter !== '' || needle !== '';
-
-  const rows = liveRows_(readTransactions_()).map(function(row) {
-    return { row: row, at: wallTimeText_(row.occurred_at), category: categoryOf(row) };
-  }).filter(function(entry) {
-    if (entry.at.slice(0, 7) !== month) return false;
-    const category = entry.category;
-    entry.split = splitOf_(entry.row, category === null ? '' : textOf_(category.kind_key), self);
-    if (whoFilter !== '' && !entry.split.some(function(part) { return part.beneficiary_key === whoFilter; })) return false;
-    if (kindFilter !== '' && (category === null || textOf_(category.kind_key) !== kindFilter)) return false;
-    if (subFilter !== '' && textOf_(entry.row.subcategory_key) !== subFilter) return false;
-    if (needle === '') return true;
-    const name = category === null ? textOf_(entry.row.subcategory_key) : textOf_(category.subcategory_value);
-    return [payeeOf(entry.row), textOf_(entry.row.description), name].some(function(text) { return text.toLowerCase().indexOf(needle) !== -1; });
-  }).sort(function(a, b) {
-    if (a.at !== b.at) return a.at < b.at ? 1 : -1;
-    const x = isoText_(a.row.created_at), y = isoText_(b.row.created_at);
-    if (x !== y) return x < y ? 1 : -1;
-    // Entered in the same instant: by id, so the copy in Postgres lists them in the same order.
-    const i = textOf_(a.row.id), j = textOf_(b.row.id);
-    return i < j ? -1 : i > j ? 1 : 0;
-  });
+  const filter = transactionFilter_(params, context);
+  const kindFilter = filter.kind, subFilter = filter.sub, whoFilter = filter.who, search = filter.search, filtered = filter.filtered;
+  const rows = matchingTransactions_(context, filter, month);
 
   const noRate = {};
   // An amount in the display currency at the rate on its own date, rounded to
@@ -680,7 +715,9 @@ function viewTransactions_(params) {
       kinds:            kinds,
       search_label:     'Search payee, description, subcategory',
       // What can be started from this screen: each opens a section of the app.
-      actions:          [{ key: 'import', label: IMPORT_TITLE, icon: 'doc', section: 'import' }],
+      // `export` instead of a section: the choices of what to export, each
+      // sent back as export_transactions' `scope` (export-core.gs).
+      actions:          [{ key: 'import', label: IMPORT_TITLE, icon: 'doc', section: 'import' }, exportAction_()],
       truncated:        truncated,
       truncated_text:   truncated ? 'Showing the newest ' + TRANSACTION_LIST_CAP + ' of ' + count + '. Narrow the list to see the rest.' : '',
       totals: {

@@ -3,6 +3,7 @@ import { draw } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
+import { startReconcile } from './reconcile.js';
 import { loadOptions } from '../core/options.js';
 import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
@@ -81,9 +82,17 @@ function _row(row) {
   const flags = row.flags.map(flag => `<span class="badge ${esc(flag.tone)}">${esc(flag.label)}</span>`).join('');
   return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
     + chip(row.icon)
-    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
+    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${_reconciled(row)}${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
     + `<div class="amt${row.alert === true ? ' neg' : ''}">${esc(row.value_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div></div>`
     + (open ? `<div class="row-acts">${valuing ? _valuation() : _actions(row)}</div>` : '');
+}
+
+// What the server says about the account's latest reconciliation, in its
+// words and its tone: a line of its own, so a long sentence wraps.
+function _reconciled(row) {
+  const note = row.reconcile;
+  if (note === null || typeof note !== 'object' || typeof note.text !== 'string' || note.text === '') return '';
+  return `<div class="m acc-rec${note.tone === 'warn' ? ' warn' : ''}">${note.tone === 'warn' ? icon('alert') : icon('check')}<span>${esc(note.text)}</span></div>`;
 }
 
 function _actions(row) {
@@ -285,6 +294,13 @@ function _attachEvents() {
       if (b.dataset.act !== undefined) {
         // Each action a row can carry opens its own form; a new one from the server opens nothing until it has one here.
         if (b.dataset.act === 'edit') { _openForm(b.dataset.id); return; }
+        // An action that names a screen of its own opens it for this account.
+        const action = a.data.actions.find(entry => entry.key === b.dataset.act);
+        if (b.dataset.act === 'reconcile' && typeof action?.section === 'string') {
+          startReconcile(state, b.dataset.id);
+          document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: action.section } }));
+          return;
+        }
         if (b.dataset.act === 'valuation') { a.valuing = { id: b.dataset.id, valued_on: a.data.today, value: '', error: '' }; _repaint(); el('valValue').focus(); return; }
       }
       return;

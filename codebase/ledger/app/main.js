@@ -61,11 +61,12 @@ function clearFormErrors(s) {
   s.payees.error = '';
   s.budget.error = '';
   s.import.error = '';
+  s.reconcile.error = '';
 }
 
 // The screens that are a list or a view of the data. The header, the form
 // lists and the month list are not among them.
-const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'payees', 'beneficiaries', 'import'];
+const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'payees', 'beneficiaries', 'import', 'reconcile'];
 
 // Each of them goes back to "not asked for yet", so it asks again the next
 // time it is drawn. Everything else about it stays: the form that is open,
@@ -162,7 +163,7 @@ function init() {
     paintNotice(null);
     LedgerAPI.recheck();
     state.home = { status: 'idle', data: null, message: '' };
-    state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
+    state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false };
     // A form that is open stays open: its lists do not depend on the month.
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null };
     state.debts = { status: 'idle', data: null, message: '' };
@@ -225,13 +226,15 @@ function init() {
     // The same period stays chosen.
     state.insights = { ...state.insights, status: 'idle', data: null, message: '' };
     // The list comes back on the same month and filter.
-    state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null };
+    state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false };
     // The list comes back on the same search and filter.
     state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' };
     // The row that was open stays open: its values are saved one at a time.
     state.beneficiaries = { ...state.beneficiaries, status: 'idle', data: null, message: '', draft: null, error: '', retiring: false, addError: '' };
     // The import keeps its file and what was chosen; its lists are asked for again.
     state.import = { ...state.import, status: 'idle', data: null, message: '' };
+    // What was typed for a reconciliation stays; what the server said about it is asked for again.
+    state.reconcile = { ...state.reconcile, status: 'idle', data: null, message: '', preview: null };
     // state.add is kept: the form stays on its subcategory for the next entry.
     if (keepForms) restoreForms(state, open);
     paintHeader();
