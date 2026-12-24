@@ -115,7 +115,10 @@ function payeeSentence_(saved) {
 
 // The hint under the payee field: whether the typed name is a payee already
 // (after normalising), and what it was last used for. `last` is what a fresh
-// form may start from. Not cached: it is asked for as the user types.
+// form may start from: the category, the accounts and the people of the most
+// recent transaction with that payee. This is the one place the app keeps
+// "what a payee remembers": nothing is stored for it, it is read from the
+// transactions each time. Not cached: it is asked for as the user types.
 function matchPayee_(params) {
   const name = textOf_(params.name);
   const key = normalise_(name);
@@ -140,10 +143,24 @@ function matchPayee_(params) {
     const subName = Object.prototype.hasOwnProperty.call(categories, subKey) ? textOf_(categories[subKey].subcategory_value) : subKey;
     // Where the payee is, when it has a place; else where it was last used.
     const place = textOf_(row.area) !== '' || textOf_(row.city) !== '' || textOf_(row.country) !== '' ? row : used;
+    // Who that spend was for, when it was not just for you and everyone it
+    // names is still in use: the form's Who for row may start from it.
+    const beneficiaries = readLookup_('beneficiaries');
+    const self = selfKey_(beneficiaries);
+    const kind = Object.prototype.hasOwnProperty.call(categories, subKey) ? textOf_(categories[subKey].kind_key) : '';
+    const people = splitOf_(used, kind, self).map(function(part) { return part.beneficiary_key; });
+    const usable = people.length > 0 && !(people.length === 1 && people[0] === self) && people.every(function(key) {
+      return beneficiaries.some(function(entry) { return textOf_(entry.beneficiary_key) === key && isActive_(entry); });
+    });
     last = {
       subcategory_key: subKey, subcategory_value: subName,
       from_account_id: textOf_(used.from_account_id), to_account_id: textOf_(used.to_account_id),
       area: textOf_(place.area), city: textOf_(place.city), country: textOf_(place.country),
+      beneficiaries: usable ? people : [],
+      // What the form says when it has filled anything in from this, and the
+      // button that takes the filling back.
+      fill_text: 'Filled from your last ' + textOf_(row.name) + '.',
+      undo_label: 'Undo',
     };
     hint += ' \u00b7 last used for ' + subName;
   }

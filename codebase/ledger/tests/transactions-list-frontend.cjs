@@ -111,7 +111,8 @@ test('a row shows Edit and Delete; Delete asks in the same line and sends the up
   assert.equal(/confirm\(|alert\(/.test(source), false);   // no browser dialogs
   const remove = source.split('async function _delete(id)')[1].split('\n}')[0];
   assert.ok(remove.includes('LedgerAPI.deleteTransaction(row.id, row.updated_at)'));
-  assert.ok(/response\.ok === true\) \{\s*showMsg\(response\.data\.message\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\)/.test(remove));
+  // Since 0.34 the toast carries the server's Undo offer with the message.
+  assert.ok(/response\.ok === true\) \{[^}]*?showMsg\(response\.data\.message, 'success', undoAction\(response\.data\.undo, _restore\)\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\)/.test(remove));
   // Refused: the server's sentence; changed or gone elsewhere: the list is loaded again.
   assert.ok(remove.includes("showMsg(response.message, 'warn')") && remove.includes('GONE.includes(response.error)'));
   assert.ok(source.includes("const GONE = ['stale_write', 'transaction_not_found']"));

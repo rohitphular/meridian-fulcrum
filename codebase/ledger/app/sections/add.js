@@ -17,6 +17,10 @@ let _payeeTimer = null;
 let _payeeTicket = 0;
 let _payeeAsked = null;   // the name the hint on screen is about
 let _now = '';   // the When value drawn for "now": a field still holding it was not touched
+// The amount takes the keyboard the next time the form for a new entry is
+// drawn: when the section is opened, and after a save, for the next entry.
+let _wantAmount = true;
+let _leaveWired = false;
 
 // The id of the entry being filled in, sent with create_transaction as
 // request_id. The server saves a draft once: if the answer to a save is lost
@@ -49,8 +53,26 @@ export function renderAdd(mount) {
   mount.innerHTML = `<div id="addRoot">${_page()}</div>`;
   if (el('addPicks') !== null) _paintPicks();
   _attachEvents();
+  if (!_leaveWired) {
+    _leaveWired = true;
+    document.addEventListener('lg:leave', e => { if (e.detail?.section === 'add') _wantAmount = true; });
+  }
+  _focusAmount();
   if (state.add.editing !== null && state.add.editing.status === 'idle') { _loadEdit(); return; }
   if (state.options.status === 'idle' || state.options.status === 'loading') loadOptions().then(_repaint);
+}
+
+// Opening the form puts the keyboard in the amount, and so does a save, ready
+// for the next entry. Only for a new entry (an edit is opened to change any
+// one thing), only once per opening, and never while the category picker is open.
+function _focusAmount() {
+  const a = state.add;
+  if (!_wantAmount) return;
+  if (a.editing !== null) { _wantAmount = false; return; }
+  const field = el('addAmount');
+  if (field === null || a.pick) return;
+  _wantAmount = false;
+  field.focus({ preventScroll: true });
 }
 
 // ── Pure pieces (tested without a page) ───────────────────────────────────────
@@ -135,7 +157,10 @@ export function needsSecond(category, draft) {
 // server checks all of it again. `loaded` is the beneficiary keys a
 // transaction being edited came with; null for a new one. `recurringId` is the
 // recurring transaction a confirmed entry belongs to.
-export function transactionBody(draft, category, when, form, loaded = null, recurringId = '') {
+// `split` is the people and shares a repeated transaction came with
+// ({ keys, shares }): while the same people are chosen they are sent with
+// their shares, so the copy is split as the original was.
+export function transactionBody(draft, category, when, form, loaded = null, recurringId = '', split = null) {
   const body = { subcategory_key: category.subcategory_key, occurred_at: when, description: draft.description };
   // Confirming an expected item: the entry says which recurring transaction it is.
   if (recurringId !== '') body.recurring_id = recurringId;
@@ -151,7 +176,8 @@ export function transactionBody(draft, category, when, form, loaded = null, recu
   // so keeps the split it has, whatever its shares.
   if (hasWho(form, category)) {
     const keys = chosenWho(form.who_for, draft);
-    if (loaded === null || !sameKeys(loaded, keys)) body.beneficiaries = keys.map(key => ({ beneficiary_key: key }));
+    if (split !== null && split !== undefined && loaded === null && sameKeys(split.keys, keys)) body.beneficiaries = split.shares.map(share => ({ beneficiary_key: share.beneficiary_key, share_percent: share.share_percent }));
+    else if (loaded === null || !sameKeys(loaded, keys)) body.beneficiaries = keys.map(key => ({ beneficiary_key: key }));
   }
   return body;
 }
@@ -228,6 +254,91 @@ export function payeePrefill(add, form, last) {
   return { sub: category.subcategory_key, kind: category.kind_key, from: draft.from, to: draft.to };
 }
 
+// The people a payee was last used for (`last.beneficiaries`, from
+// match_payee), for a new entry whose people were not chosen by hand and whose
+// category says who it was for. Every one of them must be a chip the form
+// offers. Returns the keys, or null for no change. `category` is the one the
+// form stands on once payeePrefill has been applied.
+export function whoPrefill(add, form, category, last) {
+  if (add.editing !== null || last === null || last === undefined || !Array.isArray(last.beneficiaries) || last.beneficiaries.length === 0) return null;
+  if (category === undefined || !hasWho(form, category) || add.draft.who !== null) return null;
+  const offered = form.who_for.chips.map(chip => chip.beneficiary_key);
+  if (!last.beneficiaries.every(key => typeof key === 'string' && offered.includes(key))) return null;
+  return sameKeys(last.beneficiaries, form.who_for.default_keys) ? null : [...last.beneficiaries];
+}
+
+// Puts what a payee remembers into the form and notes what was there before,
+// so it can be said (the server's `fill_text`) and taken back. Nothing
+// chosen by hand is overwritten (payeePrefill, whoPrefill). Returns true when
+// something was filled in.
+// `fields` is what payeePrefill answered for the same form and `last`.
+export function applyPayeeMemory(add, form, name, last, fields) {
+  // Taken back for this name: it is not filled in again.
+  if (add.filled !== null && add.filled !== undefined && add.filled.undone === true && add.filled.name === name) return false;
+  const before = { sub: add.sub, kind: add.kind, from: add.draft.from, to: add.draft.to, who: add.draft.who };
+  if (fields !== null) {
+    add.sub = fields.sub;
+    add.kind = fields.kind;
+    add.subOf[fields.kind] = fields.sub;
+    add.draft.from = fields.from;
+    add.draft.to = fields.to;
+  }
+  const who = whoPrefill(add, form, _category(form, add.sub), last);
+  if (who !== null) add.draft.who = who;
+  if (fields === null && who === null) return false;
+  // What was there before the first fill for this name is what Undo goes back to.
+  const first = add.filled !== null && add.filled !== undefined && add.filled.name === name && add.filled.undone !== true ? add.filled.before : before;
+  add.filled = typeof last.fill_text === 'string' && last.fill_text !== ''
+    ? { name, text: last.fill_text, undo_label: typeof last.undo_label === 'string' ? last.undo_label : '', before: first, undone: false } : null;
+  return true;
+}
+
+// Undo of the fill: the form is as it was before, and the same name fills in nothing again.
+export function undoPayeeMemory(add) {
+  const filled = add.filled;
+  if (filled === null || filled === undefined || filled.undone === true) return false;
+  const b = filled.before;
+  add.sub = b.sub;
+  add.kind = b.kind;
+  if (b.kind !== null && b.sub !== null) add.subOf[b.kind] = b.sub;
+  add.draft.from = b.from;
+  add.draft.to = b.to;
+  add.draft.who = b.who;
+  add.filled = { name: filled.name, undone: true };
+  return true;
+}
+
+// Repeat (Transactions → a row): a new entry that starts from a transaction
+// there is (`transaction`, from get_transaction) with everything it has but
+// its date (it is dated when it is saved) and with an id of its own. Its people
+// keep their shares while they stay the same people; anyone retired is left out,
+// and then the split is the server's even one. Nothing is saved until Save.
+export function startRepeat(add, transaction) {
+  endEdit(add);
+  endConfirm(add);
+  const from = editDraft(transaction);
+  const people = Array.isArray(transaction.beneficiaries) ? transaction.beneficiaries.filter(person => person !== null && typeof person === 'object') : [];
+  const active = people.filter(person => person.is_active !== false);
+  add.sub = from.sub;
+  add.kind = from.kind;
+  if (typeof from.kind === 'string') add.subOf[from.kind] = from.sub;
+  add.draft = { ...from.draft, when: '', who: active.length === 0 ? null : active.map(person => person.beneficiary_key) };
+  add.split = active.length === 0 || active.length !== people.length ? null
+    : { keys: active.map(person => person.beneficiary_key), shares: active.map(person => ({ beneficiary_key: person.beneficiary_key, share_percent: person.share_percent })), text: transaction.split_text ?? '' };
+  // Everything was chosen for this entry: its payee fills in nothing.
+  add.touched = { sub: true, from: true, to: true };
+  add.requestId = newRequestId();
+  add.sent = null;
+  add.filled = null;
+  add.lastWhen = '';
+  add.pick = false;
+  add.q = '';
+  add.error = '';
+  add.flash = null;
+  add.payeeHint = '';
+  _wantAmount = true;
+}
+
 // What the form holds for a transaction being edited, from get_transaction:
 // the server has already said which amount is which.
 export function editDraft(transaction) {
@@ -272,6 +383,9 @@ export function startConfirm(add, prefill) {
   add.draft = { amount: prefill.amount, amount2: '', from: prefill.from_account_id, to: prefill.to_account_id, when: prefill.occurred_at, description: '', payee: prefill.payee_name ?? '', who: null };
   // Everything was chosen for this entry: a payee used before fills in nothing.
   add.touched = { sub: true, from: true, to: true };
+  add.split = null;
+  add.filled = null;
+  add.lastWhen = '';
   add.pick = false;
   add.q = '';
   add.error = '';
@@ -344,6 +458,7 @@ export function correctSaved(add, data) {
 // ── Markup ────────────────────────────────────────────────────────────────────
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
+const LAST_LABEL = 'Same date and time as the last entry';
 
 function _readable(form) {
   return form !== null && typeof form === 'object' && Array.isArray(form.kinds) && Array.isArray(form.categories) && Array.isArray(form.accounts)
@@ -393,7 +508,15 @@ function _payee(form, category, d) {
   return `<div class="field wide"><label for="addPayee">${esc(category.payee.label)}</label>`
     + `<input id="addPayee" data-field="payee" list="addPayees" autocomplete="off" autocapitalize="words"${maxLength(state.options.data.limits, 'name')} placeholder="${esc(category.payee.placeholder)}" value="${esc(d.payee)}">`
     + `<datalist id="addPayees">${payeeList(form, category).map(payee => `<option value="${esc(payee.name)}"></option>`).join('')}</datalist>`
-    + `<span class="hint" id="addPayeeHint" aria-live="polite">${esc(hint)}</span></div>`;
+    + `<span class="hint" id="addPayeeHint" aria-live="polite">${esc(hint)}</span>${filledLine(state.add)}</div>`;
+}
+
+// What a payee used before filled in, in the server's words, with the way back.
+export function filledLine(add) {
+  const f = add.filled;
+  if (add.editing !== null || f === null || f === undefined || f.undone === true || typeof f.text !== 'string') return '';
+  return `<p class="add-filled" id="addFilled" role="status">${icon('check')}<span>${esc(f.text)}</span>`
+    + (f.undo_label === '' ? '' : `<button type="button" class="link" id="addFillUndo">${icon('undo')}${esc(f.undo_label)}</button>`) + '</p>';
 }
 
 // Who it was for: a chip per person, pressed for the ones chosen, and under
@@ -405,7 +528,15 @@ function _who(form, d) {
   const keys = chosenWho(w, d);
   return `<div class="field wide"><span class="eyebrow" id="addWhoL">${esc(w.label)}</span>`
     + `<div class="chips" id="addWho" role="group" aria-labelledby="addWhoL">${chips.map(chip => `<button type="button" data-who="${esc(chip.beneficiary_key)}" aria-pressed="${keys.includes(chip.beneficiary_key)}">${esc(chip.beneficiary_value)}</button>`).join('')}</div>`
-    + `<span class="hint" id="addWhoHint" aria-live="polite">${esc(splitHint(w, chips, keys, e === null ? null : e.who ?? null))}</span></div>`;
+    + `<span class="hint" id="addWhoHint" aria-live="polite">${esc(splitHint(w, chips, keys, _stored()))}</span></div>`;
+}
+
+// The split the people on screen came with: an edited transaction's, or a
+// repeated one's. null when the split will be the server's even one.
+function _stored() {
+  const a = state.add;
+  if (a.editing !== null) return a.editing.who ?? null;
+  return (a.confirming ?? null) === null ? a.split ?? null : null;
 }
 
 function _form(form) {
@@ -442,13 +573,20 @@ function _form(form) {
     + picker + '</div>'
     + _side('from', category.from, category.from === null ? [] : category.from.account_ids, chosen.from, category.from === null ? '' : category.from.empty_text, form)
     + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : form.other_empty_text), form)
-    + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local"${typeof form.earliest_at === 'string' && form.earliest_at !== '' ? ` min="${esc(form.earliest_at)}"` : ''} value="${esc(d.when === '' ? _now : d.when)}"></div>`
+    + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local"${typeof form.earliest_at === 'string' && form.earliest_at !== '' ? ` min="${esc(form.earliest_at)}"` : ''} value="${esc(d.when === '' ? _now : d.when)}">${lastLine(a)}</div>`
     + (category.payee ? _payee(form, category, d) : '')
     + (hasWho(form, category) ? _who(form, d) : '')
     + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description"${maxLength(state.options.data.limits, 'description')} placeholder="Optional" value="${esc(d.description)}"></div>`
     + `<div class="field wide"><div class="ctl">${save}</div></div>`
     + '</div></form>'
     + (rule === '' ? '' : `<p class="hint add-rule">${esc(rule)}</p>`);
+}
+
+// The entry just saved had a date of its own: the next one starts at now, and
+// that date is one press away under the field.
+export function lastLine(add) {
+  if (add.editing !== null || (add.confirming ?? null) !== null || typeof add.lastWhen !== 'string' || add.lastWhen === '' || add.draft.when !== '') return '';
+  return `<span class="add-kept" id="addKept"><button type="button" class="link" id="addWhenLast">${icon('calendar')}${esc(LAST_LABEL)}</button></span>`;
 }
 
 // Draws the picker's list only, leaving its search box alone so typing is
@@ -489,6 +627,13 @@ function _choose(key, kind) {
 
 // ── Payee ─────────────────────────────────────────────────────────────────────
 
+// Something the payee filled in was changed by hand: the line that offered to take it all back goes.
+function _dropFilled() {
+  state.add.filled = null;
+  const line = el('addFilled');
+  if (line !== null) line.remove();
+}
+
 // The name changed: the hint goes back to the server's standing line when the
 // field is empty, and is asked for again once typing pauses.
 function _payeeTyped() {
@@ -496,6 +641,8 @@ function _payeeTyped() {
   _payeeTicket++;
   const name = el('addPayee').value.trim();
   state.add.draft.payee = name;
+  // Another name: what the last one filled in stays, and is no longer offered back.
+  if ((state.add.filled ?? null) !== null && state.add.filled.name !== name) { state.add.filled = null; const line = el('addFilled'); if (line !== null) line.remove(); }
   if (name !== '') { _payeeTimer = setTimeout(_matchPayee, PAYEE_PAUSE_MS); return; }
   _payeeAsked = null;
   state.add.payeeHint = '';
@@ -518,13 +665,7 @@ async function _matchPayee() {
   el('addPayeeHint').textContent = response.data.hint;
   _capture();
   const a = state.add;
-  const fill = payeePrefill(a, state.options.data.add_form, response.data.last);
-  if (fill === null) return;
-  a.sub = fill.sub;
-  a.kind = fill.kind;
-  a.subOf[fill.kind] = fill.sub;
-  a.draft.from = fill.from;
-  a.draft.to = fill.to;
+  if (!applyPayeeMemory(a, state.options.data.add_form, name, response.data.last, payeePrefill(a, state.options.data.add_form, response.data.last))) return;
   a.pick = false;
   a.q = '';
   // The form is drawn again; the keyboard stays where it was.
@@ -573,7 +714,7 @@ async function _save() {
   const category = _category(form, a.sub);
   const loaded = a.editing === null ? null : (a.editing.who?.keys ?? []);
   const confirming = a.editing === null ? a.confirming ?? null : null;
-  const body = transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form, loaded, confirming === null ? '' : confirming.recurring_id);
+  const body = transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form, loaded, confirming === null ? '' : confirming.recurring_id, a.editing === null && confirming === null ? a.split ?? null : null);
   if (a.editing !== null) { _saveEdit(body); return; }
   a.saving = true;
   rememberSent(a);
@@ -616,6 +757,7 @@ async function _save() {
     // An expected item being confirmed: the form goes back to the entry it held.
     if (confirming !== null) { if (a.confirming === confirming) endConfirm(a); }
     else Object.assign(a, { draft: { ...a.draft, amount: '', amount2: '', description: '', when: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false } });
+    if (confirming === null) { a.split = null; a.filled = null; _wantAmount = true; }
     a.error = '';
     // `waiting` marks the line as one about the outbox: it goes when the entry has been sent (core/outbox.js).
     a.flash = { text: WORDS.kept, warn: '', waiting: true };
@@ -625,12 +767,19 @@ async function _save() {
   }
   if (response.ok === true) {
     // The same subcategory and account stay for the next entry. When goes
-    // back to now, so a date typed for one entry never lands on the next.
+    // back to now, so a date typed for one entry never lands on the next
+    // unseen; a date that was typed is offered again under the field, one
+    // press away (lastLine), for several entries from one day or statement.
     a.draft.amount = '';
     a.draft.amount2 = '';
     a.draft.description = '';
+    a.lastWhen = a.draft.when;
     a.draft.when = '';
     a.draft.payee = '';
+    a.split = null;
+    a.filled = null;
+    // The amount takes the keyboard when the form is drawn for the next entry.
+    _wantAmount = true;
     // The next entry is for you again unless someone is chosen.
     a.draft.who = null;
     a.payeeHint = '';
@@ -711,9 +860,22 @@ function _attachEvents() {
     if (b.dataset.go !== undefined) { _capture(); document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (state.options.status !== 'ok') return;
     const a = state.add;
+    if (b.id === 'addFillUndo') {
+      _capture();
+      if (undoPayeeMemory(a)) { _repaint(); el('addPayee')?.focus({ preventScroll: true }); }
+      return;
+    }
+    if (b.id === 'addWhenLast') {
+      _capture();
+      a.draft.when = a.lastWhen;
+      _repaint();
+      el('addWhen')?.focus({ preventScroll: true });
+      return;
+    }
     if (b.dataset.kind !== undefined) {
       // Back to the subcategory last used for that kind, if there was one.
       a.touched.sub = true;
+      a.filled = null;
       _choose(a.subOf[b.dataset.kind] ?? null, b.dataset.kind);
       const pressed = [...el('addRoot').querySelectorAll('button[data-kind]')].find(k => k.dataset.kind === a.kind);
       if (pressed !== undefined) pressed.focus({ preventScroll: true });
@@ -733,13 +895,16 @@ function _attachEvents() {
       const chips = whoChips(w, a.editing === null ? [] : a.editing.whoExtra ?? []);
       a.draft.who = toggleWho(w, chips, chosenWho(w, a.draft), b.dataset.who);
       el('addWho').querySelectorAll('button[data-who]').forEach(chip => chip.setAttribute('aria-pressed', String(a.draft.who.includes(chip.dataset.who))));
-      el('addWhoHint').textContent = splitHint(w, chips, a.draft.who, a.editing === null ? null : a.editing.who ?? null);
+      el('addWhoHint').textContent = splitHint(w, chips, a.draft.who, _stored());
+      // Chosen by hand: what the payee filled in is no longer one thing to take back.
+      _dropFilled();
       return;
     }
     if (b.dataset.pick !== undefined) {
       const row = _category(state.options.data.add_form, b.dataset.pick);
       if (row === undefined) return;
       a.touched.sub = true;
+      a.filled = null;
       _choose(row.subcategory_key, row.kind_key);
       el('addPick').focus({ preventScroll: true });
     }
@@ -775,6 +940,7 @@ function _attachEvents() {
     if (name === 'payee') { if (e.target.value.trim() !== '' && e.target.value.trim() !== _payeeAsked) { state.add.draft.payee = e.target.value.trim(); _matchPayee(); } return; }
     if (name !== 'from' && name !== 'to') return;
     state.add.touched[name] = true;
+    state.add.filled = null;
     _capture();
     _repaint();
     const field = el('add_' + name);

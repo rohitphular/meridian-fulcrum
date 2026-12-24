@@ -39,6 +39,9 @@ function server() {
   post({ action: 'set_budget', subcategory_key: 'groceries', amount: '200', month: '2026-12' });
   // A goal (0.33). With the rent above, which is overdue, Home has both of its new cards.
   post({ action: 'create_goal', name: 'Card gone', kind: 'pay-off', account_id: card, target_on: '2027-06-30' });
+  // Something deleted, so Recently deleted has a row to draw (0.34).
+  const gone = post({ action: 'create_transaction', subcategory_key: 'eating-out', from_account_id: bank, from_amount: '12', occurred_at: '2026-12-11T13:00', payee_name: 'Cafe' });
+  post({ action: 'delete_transaction', id: gone.id, expected_updated_at: gone.transaction.updated_at });
   return { runtime, post, bank, card };
 }
 
@@ -67,8 +70,11 @@ async function page(s, hooks = {}) {
   LedgerAPI.setSession({ token: 'tok', expires_at: new Date(Date.now() + 3600000).toISOString(), meta: {} });
   paint.nameSections([...SECTIONS, ...FORMS]);
   const mount = dom.mount;
-  const reset = () => {
+  // `variant` (0.34): the Transactions list as a selection with every row ticked, or as Recently deleted.
+  const reset = (variant = '') => {
     main.forgetData(state);
+    state.selection = { on: variant === 'select', ids: variant === 'select' ? s.runtime.get({ action: 'view_transactions', month: '2026-12' }).data.days.flatMap(day => day.rows).map(row => row.id) : [], form: null };
+    state.deleted = { status: 'idle', data: null, message: '', open: variant === 'deleted' };
     Object.assign(state, { locked: false, moreOpen: false, month: null });
     Object.assign(state.accounts, { open: null, form: null, valuing: null });
     Object.assign(state.recurring, { open: null, form: null });
@@ -113,6 +119,11 @@ function apply(data, [trail, value]) {
 const SCREENS = {
   home: ['view_home', 'view_months', 'view_settings', 'view_attention'],
   transactions: ['view_transactions', 'view_months'],
+  // Two more states of the Transactions screen (0.34): a selection with every
+  // row ticked, and Recently deleted. What a selection's actions ask
+  // (preview_bulk, a POST) is put through the same in bulk-frontend.cjs.
+  'transactions:select': ['view_transactions'],
+  'transactions:deleted': ['view_deleted_transactions'],
   add: ['get_options'],
   accounts: ['view_accounts', 'get_options'],
   budget: ['view_budget', 'get_options'],
@@ -147,20 +158,23 @@ test('an answer with one bad element never leaves a screen on Loading: it is dra
   const stuck = [], holes = [], counts = {}, tally = { failed: 0, drawn: 0 };
   try {
     for (const [key, actions] of Object.entries(SCREENS)) {
+      const [section, variant = ''] = key.split(':');
       // The true answers draw the screen: the stand-in page is good enough to draw on.
       change = null;
-      p.reset();
-      await p.show(key);
+      p.reset(variant);
+      await p.show(section);
       assert.equal(p.mount.innerHTML.includes('failRoot'), false, `${key} draws from a good answer`);
       assert.equal(/role="status">Loading/.test(p.mount.innerHTML), false, `${key} finishes loading`);
+      if (variant === 'select') assert.ok(p.mount.innerHTML.includes('id="txSel"') && p.dom.document.getElementById('txList').innerHTML.includes('data-pick='), 'the selection is what is drawn');
+      if (variant === 'deleted') assert.ok(p.mount.innerHTML.includes('id="txDeleted"') && p.mount.innerHTML.includes('data-restore='), 'Recently deleted is what is drawn');
       for (const action of actions) {
         const good = s.runtime.get({ action, month: '2026-12', account_id: s.bank });
         assert.equal(good.ok, true, action);
         for (const mutation of mutations(JSON.parse(JSON.stringify(good.data)))) {
           change = { action, mutation };
-          p.reset();
+          p.reset(variant);
           rejections.length = 0;
-          await p.show(key);
+          await p.show(section);
           // A row is tapped, as a person would: what throws there is caught by the page's last line of defence.
           if (ROWS[key] !== undefined && p.state[key].status === 'ok') {
             const [rootId, ids] = ROWS[key];
@@ -174,7 +188,7 @@ test('an answer with one bad element never leaves a screen on Loading: it is dra
             }
             await settle(4);
           }
-          for (const reason of rejections.splice(0)) { assert.ok(reason instanceof Error); p.paint.failSection(key, p.mount); }
+          for (const reason of rejections.splice(0)) { assert.ok(reason instanceof Error); p.paint.failSection(section, p.mount); }
           const html = p.mount.innerHTML;
           const where = `${key} ${action} ${mutation[0].join('.')} = ${JSON.stringify(mutation[1])}`;
           counts[key] = (counts[key] ?? 0) + 1;

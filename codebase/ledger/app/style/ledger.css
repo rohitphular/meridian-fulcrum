@@ -458,6 +458,46 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .ob-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .ob-ask{flex:1 1 180px;min-width:0;overflow-wrap:anywhere;color:var(--muted)}
 @media(max-width:399px){dialog.outbox{padding:14px}}
+/* bulk edit, undo and faster entry (0.34) */
+/* The toast's own button (Undo): a full 44px target beside the text, before the dismiss button. */
+.toast #msgAction{width:auto;padding:0 12px;margin:-10px 0;color:var(--teal-text);font-weight:600;border-radius:10px}
+.toast #msgAction:hover{background:var(--row-hover)}
+/* The bar over a selection stays in sight under the header while the rows scroll. */
+.tx-sel{position:sticky;top:calc(var(--sat) + 66px);z-index:10;display:flex;flex-direction:column;gap:8px;padding:12px;margin-bottom:12px;border:1px solid var(--hair-strong);border-radius:14px;background:var(--panel);box-shadow:var(--shadow)}
+.tx-sel-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tx-sel-top b{font-variant-numeric:tabular-nums}
+.tx-sel .hint{margin:0}
+.tx-sel-acts>button{flex:1 1 auto}
+.tx-bulk{margin-bottom:12px}
+.tx-bulk h3{margin-bottom:6px;overflow-wrap:anywhere}
+.tx-bulk .hint{margin:0 0 12px}
+.tx-bulk .field{margin-bottom:12px}
+.tx-bulk .ctl>button{flex:1 1 auto}
+/* A row of a selection: one label, so the whole row is the tick's target. */
+.row.tx-pick{cursor:pointer;gap:8px;padding-left:0;border-radius:8px;font:inherit;color:inherit}
+.row.tx-pick:hover{background:var(--row-hover)}
+.row.tx-pick.on{background:color-mix(in srgb,var(--teal) 10%,transparent)}
+.row.tx-pick.off{cursor:default}
+.row.tx-pick.off .t,.row.tx-pick.off .amt{color:var(--muted);font-weight:500}
+.row.tx-pick .body,.row.tx-pick .t,.row.tx-pick .m{display:block}
+.row.tx-pick .t{color:var(--ink);font-size:15px}
+.row.tx-pick .amt{color:var(--ink)}
+.row.tx-pick .amt.pos{color:var(--teal-text)}
+.row .m.tx-why{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.day+.row.tx-pick{border-top:0}
+.tx-del-hint{margin:0 0 12px}
+#txDeleted>.row:first-child{border-top:0}
+#txDeleted .row .m{white-space:normal;overflow-wrap:anywhere}
+/* What a payee filled in, and a date kept from the last entry: said where it happened, with the way back. */
+.add-filled{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 0;font-size:13px;color:var(--teal-text)}
+.add-filled .ic{width:16px;height:16px}
+.add-filled>span{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+.add-filled button.link,.add-kept button.link{min-height:44px;padding:0 10px;font-size:14px}
+.add-kept{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+/* On a phone the bar is kept short, so the rows it is about stay in sight under it. */
+@media(max-width:719px){.tx-sel{padding:10px;gap:6px}.tx-sel .ctl{gap:6px}.tx-sel button{padding:8px 10px;font-size:14px}.tx-sel button .ic{display:none}.tx-sel .hint:not(.warn){display:none}}
+.tx-sel .hint.warn{color:var(--neg)}
+
 /* Goals (0.33): one card per goal; the bar carries the server's tone, and its figures are beside it as text */
 .badge.ok{color:var(--ink);background:var(--teal-soft)}
 .chip.ok{--c:var(--teal);--cb:var(--teal-soft)}

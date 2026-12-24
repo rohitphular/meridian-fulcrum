@@ -410,7 +410,8 @@ test('match_payee: the existing payee and what it was last used for, a new name,
   const id = byName(runtime, "Sainsbury's").id;
   assert.deepEqual(match(' SAINSBURYS '), {
     name: 'SAINSBURYS', match: { id, name: "Sainsbury's", is_active: true }, is_new: false,
-    last: { subcategory_key: 'eating-out', subcategory_value: 'Eating out', from_account_id: ids.bank, to_account_id: '', area: '', city: '', country: '' },
+    last: { subcategory_key: 'eating-out', subcategory_value: 'Eating out', from_account_id: ids.bank, to_account_id: '', area: '', city: '', country: '',
+      beneficiaries: [], fill_text: "Filled from your last Sainsbury's.", undo_label: 'Undo' },   // the people and the words joined it in 0.34
     hint: "Existing payee: Sainsbury's · last used for Eating out",
   });
   assert.deepEqual(match('Fred Bakery'), { name: 'Fred Bakery', match: null, is_new: true, last: null, hint: 'New payee. Saving will add “Fred Bakery”.' });

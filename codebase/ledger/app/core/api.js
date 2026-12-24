@@ -306,6 +306,19 @@ export const LedgerAPI = {
   updateTransaction: fields => _post({ action: 'update_transaction', ...fields }),
   deleteTransaction: (id, expectedUpdatedAt) => _post({ action: 'delete_transaction', id, expected_updated_at: expectedUpdatedAt }),
 
+  // Many at once, and what was deleted, since 0.34. `rows` is [{ id,
+  // expected_updated_at }], each with the updated_at the list last showed.
+  // previewBulk asks what the selection can be changed to (`change` is the key
+  // of the action pressed); it is a POST because of what it carries, and
+  // changes nothing. bulkUpdate sends `change`: { subcategory_key } or
+  // { payee_name }. Both changes carry a request_id, so one sent twice is done once.
+  previewBulk:             (rows, change) => _post({ action: 'preview_bulk', rows, change }),
+  bulkUpdateTransactions:  (rows, change, requestId) => _post({ action: 'bulk_update_transactions', rows, change, request_id: requestId }),
+  bulkDeleteTransactions:  (rows, requestId) => _post({ action: 'bulk_delete_transactions', rows, request_id: requestId }),
+  // Brings back what was deleted: the toast's Undo, and Restore under Recently deleted.
+  restoreTransactions:     ids => _post({ action: 'restore_transactions', ids }),
+  viewDeletedTransactions: () => _get({ action: 'view_deleted_transactions' }),
+
   // Payees (task 09). `filter` is { q, unset_only }; an empty value is not sent.
   // matchPayee is asked as the user types, so it never raises the loader.
   matchPayee:  name => _get({ action: 'match_payee', name }, true),

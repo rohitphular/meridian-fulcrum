@@ -147,6 +147,27 @@ function writeObject_(sheet, obj) {
   return obj;
 }
 
+// Writes the named columns of many rows that were read from a tab (each has
+// its `_row`), in one write per column however many rows there are. Every
+// other cell of those columns is written back as it was read. For a change
+// to many rows at once, after every one of them has been checked.
+function writeColumns_(sheet, rows, columns) {
+  if (rows.length === 0) return;
+  const values = sheet.getDataRange().getValues();
+  if (values.length <= 1) return;
+  const headers = values[0];
+  columns.forEach(function(column) {
+    const at = headers.indexOf(column);
+    if (at === -1) return;
+    const cells = values.slice(1).map(function(line) { return [cellValue_(line[at], column)]; });
+    rows.forEach(function(row) {
+      const value = row[column];
+      cells[row._row - 2] = [value === null || value === undefined ? '' : cellValue_(value, column)];
+    });
+    sheet.getRange(2, at + 1, cells.length, 1).setValues(cells);
+  });
+}
+
 // ── Sync columns ──────────────────────────────────────────────────────────────
 
 function newId_() {

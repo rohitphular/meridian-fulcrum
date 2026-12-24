@@ -178,55 +178,78 @@ function staleTransaction_(row, expectedUpdatedAt) {
   return stale;
 }
 
-// The whole row is replaced in place: same id, same created_at, a new
-// updated_at. The same validation as a new transaction; a refused update
-// leaves the row as it was.
-function updateTransaction_(body) {
-  const row = findTransaction_(body.id);
-  if (row === undefined) return { ok: false, error: 'transaction_not_found' };
+// What every check of a change to a transaction reads, read once however many
+// transactions are checked (one for update_transaction, many for a selection:
+// transactions-bulk.gs).
+function editContext_() {
+  const beneficiaries = readLookup_('beneficiaries');
+  forgetSplits_();
+  return {
+    accounts: readAccounts_(), categories: categoryIndex_(), scopes: scopeMembers_(),
+    beneficiaries: beneficiaries, self: selfKey_(beneficiaries), payees: readPayees_(),
+    homeTimezone: settingValue_('home_timezone'), now: new Date(), recurring: null,
+  };
+}
+
+// Everything update_transaction checks, in its order. Nothing is written and
+// `row` is left as it is. Returns the refusal, or { ok: true, checked (what
+// validateTransaction_ returned), recurringId (what the row carries after) }.
+function updatePlan_(row, body, context) {
   const stale = staleTransaction_(row, body.expected_updated_at);
   if (stale !== null) return stale;
   // A transaction that is already in frozen history cannot be changed at all.
   const frozen = frozenFailure_(wallTimeText_(row.occurred_at));
   if (frozen !== null) return frozen;
 
-  const accounts = readAccounts_();
-  const closed = closedAccountFailure_(accounts, [row.from_account_id, row.to_account_id, body.from_account_id, body.to_account_id]);
+  const closed = closedAccountFailure_(context.accounts, [row.from_account_id, row.to_account_id, body.from_account_id, body.to_account_id]);
   if (closed !== null) return closed;
   // The split it has now, as spending: kept when the edit names none.
-  const categories = categoryIndex_();
-  const beneficiaries = readLookup_('beneficiaries');
+  const categories = context.categories;
   const was = textOf_(row.subcategory_key);
-  forgetSplits_();
-  const currentSplit = splitOf_(row, Object.prototype.hasOwnProperty.call(categories, was) ? textOf_(categories[was].kind_key) : '', selfKey_(beneficiaries));
+  const currentSplit = splitOf_(row, Object.prototype.hasOwnProperty.call(categories, was) ? textOf_(categories[was].kind_key) : '', context.self);
   // A transaction keeps the timezone it was written in unless a new one is sent.
   const input = textOf_(body.timezone) === '' ? Object.assign({}, body, { timezone: textOf_(row.timezone) }) : body;
   const checked = validateTransaction_(input, {
-    categories: categories, scopes: scopeMembers_(), accounts: accounts,
-    homeTimezone: settingValue_('home_timezone'), now: new Date(),
-    payees: readPayees_(), currentPayeeId: textOf_(row.payee_id),
-    beneficiaries: beneficiaries, currentSplit: currentSplit,
+    categories: categories, scopes: context.scopes, accounts: context.accounts,
+    homeTimezone: context.homeTimezone, now: context.now,
+    payees: context.payees, currentPayeeId: textOf_(row.payee_id),
+    beneficiaries: context.beneficiaries, currentSplit: currentSplit,
   });
   if (checked.ok !== true) return checked;
 
   // It stays the confirmation of a recurring transaction only while it is
   // still that item's subcategory: moved to another, it is an ordinary
   // transaction and the item is expected again.
-  if (textOf_(row.recurring_id) !== '' && checked.transaction.subcategory_key !== was) row.recurring_id = '';
+  const recurringId = textOf_(row.recurring_id) !== '' && checked.transaction.subcategory_key !== was ? '' : textOf_(row.recurring_id);
   // Moved to another month (or week), it may not land on an occurrence that
   // is confirmed already.
-  const item = textOf_(row.recurring_id) === '' ? undefined : findRecurring_(readRecurring_(), row.recurring_id);
+  if (recurringId !== '' && context.recurring === null) context.recurring = readRecurring_();
+  const item = recurringId === '' ? undefined : findRecurring_(context.recurring, recurringId);
   if (item !== undefined && textOf_(item.subcategory_key) === checked.transaction.subcategory_key
       && checked.transaction.occurred_at.slice(0, 10) !== wallTimeText_(row.occurred_at).slice(0, 10)) {
     const refused = confirmationFailure_(item, checked.transaction, String(row.id));
     if (refused !== null) return refused;
   }
+  return { ok: true, checked: checked, recurringId: recurringId };
+}
+
+// The whole row is replaced in place: same id, same created_at, a new
+// updated_at. The same validation as a new transaction; a refused update
+// leaves the row as it was.
+function updateTransaction_(body) {
+  const row = findTransaction_(body.id);
+  if (row === undefined) return { ok: false, error: 'transaction_not_found' };
+  const context = editContext_();
+  const plan = updatePlan_(row, body, context);
+  if (plan.ok !== true) return plan;
+  const checked = plan.checked;
+  const accounts = context.accounts;
 
   const payee = savePayeeFor_(checked);
   const before = [row.from_account_id, row.to_account_id].map(function(id) { return findAccount_(accounts, id); });
   // The split rows are replaced as a set, and the transaction's own
   // updated_at moves with them, so sync sees one change.
-  writeObject_(transactionsSheet_(), stampUpdate_(Object.assign(row, checked.transaction)));
+  writeObject_(transactionsSheet_(), stampUpdate_(Object.assign(row, checked.transaction, { recurring_id: plan.recurringId })));
   saveSplit_(row.id, checked.split);
   forgetTransactions_();
   console.log('updateTransaction_: id=' + row.id);
@@ -280,24 +303,34 @@ function closedAccountText_(accounts) {
   return '';
 }
 
-// A soft delete: deleted_at is set and the row stays in the sheet. From then
-// on liveRows_ keeps it out of every balance, total and list. Its split rows
-// are left as they are: they are ignored because the transaction is.
-function deleteTransaction_(body) {
-  const row = findTransaction_(body.id);
-  if (row === undefined) return { ok: false, error: 'transaction_not_found' };
-  const stale = staleTransaction_(row, body.expected_updated_at);
+// Why a transaction may not be deleted, or null: the copy the screen holds is
+// out of date, it is in frozen history, or one of its accounts is closed.
+// Shared by delete_transaction and the delete of a selection.
+function deleteFailure_(row, expectedUpdatedAt, accounts) {
+  const stale = staleTransaction_(row, expectedUpdatedAt);
   if (stale !== null) return stale;
   const frozen = frozenFailure_(wallTimeText_(row.occurred_at));
   if (frozen !== null) return frozen;
+  return closedAccountFailure_(accounts, [row.from_account_id, row.to_account_id]);
+}
 
+// A soft delete: deleted_at is set and the row stays in the sheet. From then
+// on liveRows_ keeps it out of every balance, total and list. Its split rows
+// are left as they are: they are ignored because the transaction is, and
+// count again when it is restored (restore_transactions). The answer carries
+// `undo`: what the toast offers for a few seconds.
+function deleteTransaction_(body) {
+  const row = findTransaction_(body.id);
+  if (row === undefined) return { ok: false, error: 'transaction_not_found' };
   const accounts = readAccounts_();
-  const closed = closedAccountFailure_(accounts, [row.from_account_id, row.to_account_id]);
-  if (closed !== null) return closed;
+  const refused = deleteFailure_(row, body.expected_updated_at, accounts);
+  if (refused !== null) return refused;
   writeObject_(transactionsSheet_(), softDelete_(row));
   forgetTransactions_();
   console.log('deleteTransaction_: id=' + row.id);
-  return transactionResult_(row, [['before', findAccount_(accounts, row.from_account_id)], ['before', findAccount_(accounts, row.to_account_id)]], 'Deleted.');
+  const result = transactionResult_(row, [['before', findAccount_(accounts, row.from_account_id)], ['before', findAccount_(accounts, row.to_account_id)]], 'Deleted.');
+  result.data.undo = undoOffer_([String(row.id)]);
+  return result;
 }
 
 // One transaction as the form takes it: `amount` is the one the form asks for
@@ -581,6 +614,57 @@ function matchingTransactions_(context, filter, month) {
   });
 }
 
+// One transaction as a list row draws it. `entry` is { row, at, category,
+// split } (matchingTransactions_). Shared by the month's list and Recently
+// deleted, so a transaction reads the same in both.
+function listRow_(context, entry, money) {
+  const row = entry.row;
+  const category = entry.category;
+  const kind = category === null ? '' : textOf_(category.kind_key);
+  const from = context.accountFor(row.from_account_id), to = context.accountFor(row.to_account_id);
+  const fromCurrency = from === null ? '' : textOf_(from.currency_code);
+  const toCurrency = to === null ? '' : textOf_(to.currency_code);
+  const fromAmount = Number(row.from_amount) || 0, toAmount = Number(row.to_amount) || 0;
+  const hasFrom = textOf_(row.from_account_id) !== '', hasTo = textOf_(row.to_account_id) !== '';
+  // One account: money in is +, money out is −. Two accounts: no sign.
+  const sign = hasFrom && hasTo ? '' : hasFrom ? '\u2212' : '+';
+  const subcategory = category === null ? textOf_(row.subcategory_key) : textOf_(category.subcategory_value);
+  const description = textOf_(row.description);
+  const payeeName = context.payeeOf(row);
+  const accountsText = [from, to].filter(function(a) { return a !== null; }).map(function(a) { return textOf_(a.name); }).join(' \u2192 ');
+  // Empty when the spend was just for you.
+  const whoFor = whoForText_(entry.split, context.beneficiaryNames, context.self);
+  return {
+    id:          String(row.id),
+    updated_at:  isoText_(row.updated_at),
+    kind_key:    kind,
+    icon:        category === null ? 'dot' : textOf_(category.icon),
+    // Who it was with leads; without a payee, the description; else the subcategory.
+    payee_name:  payeeName,
+    title:       payeeName !== '' ? payeeName : description === '' ? subcategory : description,
+    who_for:     whoFor,
+    line:        [payeeName === '' && description === '' ? '' : subcategory, accountsText, payeeName === '' ? '' : description, whoFor === '' ? '' : 'for ' + whoFor]
+      .filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+    amount_text: sign + (hasFrom ? money(fromAmount, fromCurrency) : money(toAmount, toCurrency)),
+    small_text:  hasFrom && hasTo && fromCurrency !== toCurrency ? '\u2192 ' + money(toAmount, toCurrency) : '',
+    tone:        kind === INCOME_KIND ? 'pos' : '',
+    // Why this row can be neither edited nor deleted, or '' when it can:
+    // the screen offers Edit and Delete, and a tick in a selection, only
+    // where this is empty.
+    locked_text: closedAccountText_([from, to]),
+  };
+}
+
+// What a list row offers besides Edit and Delete. Repeat opens the add form
+// filled in from this transaction, dated now: only where the form can take it
+// (its category is in use, its accounts are open).
+function rowActions_(entry, from, to) {
+  const category = entry.category;
+  if (category === null || !isActive_(category) || ADD_FORM_KINDS.indexOf(textOf_(category.kind_key)) === -1) return [];
+  if ([from, to].some(function(account) { return account !== null && !isActive_(account); })) return [];
+  return [{ key: 'repeat', label: 'Repeat', icon: 'repeat' }];
+}
+
 // One month, newest first, grouped by day, every row ready to render. A month
 // is decided by occurred_at as it was written, in its own timezone: 23:30 on
 // the 31st belongs to that month wherever the server is.
@@ -598,8 +682,6 @@ function viewTransactions_(params) {
   const categories = context.categories;
   const accountOf = context.accountOf;
   const beneficiaryNames = context.beneficiaryNames;
-  const self = context.self;
-  const payeeOf = context.payeeOf;
 
   // The kinds the filter offers, in form order.
   const kindNames = context.kindNames;
@@ -625,7 +707,6 @@ function viewTransactions_(params) {
   rows.forEach(function(entry, index) {
     const row = entry.row;
     const day = entry.at.slice(0, 10);
-    const key = textOf_(row.subcategory_key);
     const category = entry.category;
     const kind = category === null ? '' : textOf_(category.kind_key);
     const from = Object.prototype.hasOwnProperty.call(accountOf, String(row.from_account_id)) ? accountOf[String(row.from_account_id)] : null;
@@ -633,7 +714,6 @@ function viewTransactions_(params) {
     const fromCurrency = from === null ? '' : textOf_(from.currency_code);
     const toCurrency = to === null ? '' : textOf_(to.currency_code);
     const fromAmount = Number(row.from_amount) || 0, toAmount = Number(row.to_amount) || 0;
-    const hasFrom = textOf_(row.from_account_id) !== '', hasTo = textOf_(row.to_account_id) !== '';
 
     // Totals are of every row that matches, shown or not.
     let spent = 0;
@@ -659,32 +739,10 @@ function viewTransactions_(params) {
     }
     group.spent += spent;
 
-    // One account: money in is +, money out is −. Two accounts: no sign.
-    const sign = hasFrom && hasTo ? '' : hasFrom ? '\u2212' : '+';
-    const subcategory = category === null ? key : textOf_(category.subcategory_value);
-    const description = textOf_(row.description);
-    const payeeName = payeeOf(row);
-    const accountsText = [from, to].filter(function(a) { return a !== null; }).map(function(a) { return textOf_(a.name); }).join(' \u2192 ');
-    // Empty when the spend was just for you.
-    const whoFor = whoForText_(entry.split, beneficiaryNames, self);
-    group.rows.push({
-      id:          String(row.id),
-      updated_at:  isoText_(row.updated_at),
-      kind_key:    kind,
-      icon:        category === null ? 'dot' : textOf_(category.icon),
-      // Who it was with leads; without a payee, the description; else the subcategory.
-      payee_name:  payeeName,
-      title:       payeeName !== '' ? payeeName : description === '' ? subcategory : description,
-      who_for:     whoFor,
-      line:        [payeeName === '' && description === '' ? '' : subcategory, accountsText, payeeName === '' ? '' : description, whoFor === '' ? '' : 'for ' + whoFor]
-        .filter(function(part) { return part !== ''; }).join(' \u00b7 '),
-      amount_text: sign + (hasFrom ? money(fromAmount, fromCurrency) : money(toAmount, toCurrency)),
-      small_text:  hasFrom && hasTo && fromCurrency !== toCurrency ? '\u2192 ' + money(toAmount, toCurrency) : '',
-      tone:        kind === INCOME_KIND ? 'pos' : '',
-      // Why this row can be neither edited nor deleted, or '' when it can:
-      // the screen offers Edit and Delete only where this is empty.
-      locked_text: closedAccountText_([from, to]),
-    });
+    group.rows.push(Object.assign(listRow_(context, entry, money), {
+      // What the row offers besides Edit and Delete; none on a row that cannot be changed.
+      actions: rowActions_(entry, from, to),
+    }));
   });
 
   const missing = Object.keys(noRate);
@@ -716,8 +774,15 @@ function viewTransactions_(params) {
       search_label:     'Search payee, description, subcategory',
       // What can be started from this screen: each opens a section of the app.
       // `export` instead of a section: the choices of what to export, each
-      // sent back as export_transactions' `scope` (export-core.gs).
-      actions:          [{ key: 'import', label: IMPORT_TITLE, icon: 'doc', section: 'import' }, exportAction_()],
+      // sent back as export_transactions' `scope` (export-core.gs). `mode`
+      // 'select' turns the list into a selection (`bulk` says what a selection
+      // can do); `view` 'deleted' opens Recently deleted. Neither is offered
+      // on an empty list: there is nothing to tick, and the way to what was
+      // deleted stays.
+      actions:          [{ key: 'import', label: IMPORT_TITLE, icon: 'doc', section: 'import' }, exportAction_()]
+        .concat(count === 0 ? [] : [{ key: 'select', label: 'Select', icon: 'check', mode: 'select' }])
+        .concat([{ key: 'deleted', label: DELETED_TITLE, icon: 'trash', view: 'deleted' }]),
+      bulk:             bulkOffer_(),
       truncated:        truncated,
       truncated_text:   truncated ? 'Showing the newest ' + TRANSACTION_LIST_CAP + ' of ' + count + '. Narrow the list to see the rest.' : '',
       totals: {

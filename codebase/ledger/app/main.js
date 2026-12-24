@@ -11,6 +11,7 @@ import { sendWaiting } from './core/outbox.js';
 import { initOffline, paintGate, paintNotice, paintPill, closeList, sentText } from './core/offline.js';
 import { initAttention, loadAttention, paintBell } from './core/attention.js';
 import { endEdit, endConfirm } from './sections/add.js';
+import { endSelection } from './sections/transactions.js';
 import { SECTIONS } from './sections/sections.js';
 import { FORMS } from './sections/forms.js';
 
@@ -69,7 +70,7 @@ function clearFormErrors(s) {
 
 // The screens that are a list or a view of the data. The header, the form
 // lists and the month list are not among them.
-const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'payees', 'beneficiaries', 'import', 'goals', 'reconcile'];
+const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'deleted', 'payees', 'beneficiaries', 'import', 'goals', 'reconcile'];
 
 // Each of them goes back to "not asked for yet", so it asks again the next
 // time it is drawn. Everything else about it stays: the form that is open,
@@ -168,6 +169,8 @@ function init() {
     LedgerAPI.recheck();
     state.home = { status: 'idle', data: null, message: '' };
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false };
+    // Another month is another list: what was ticked is put away, and so is Recently deleted.
+    endSelection(state);
     // A form that is open stays open: its lists do not depend on the month.
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null };
     state.debts = { status: 'idle', data: null, message: '' };
@@ -183,6 +186,8 @@ function init() {
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endEdit(state.add); });
   // The same for an expected item being confirmed there (Recurring → Confirm).
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endConfirm(state.add); });
+  // Transactions was left with rows ticked, or on Recently deleted: it opens as the month's list again.
+  document.addEventListener('lg:leave', e => { if (e.detail.section === 'transactions') endSelection(state); });
 
   // The app is being locked (Lock now, or the session ran out). Every field
   // has already been copied into its draft as it was typed, so nothing typed
@@ -236,6 +241,9 @@ function init() {
     state.insights = { ...state.insights, status: 'idle', data: null, message: '' };
     // The list comes back on the same month and filter.
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false };
+    // What is ticked stays ticked (the list says which rows are still there);
+    // Recently deleted is asked for again.
+    state.deleted = { ...state.deleted, status: 'idle', data: null, message: '' };
     // The list comes back on the same search and filter.
     state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' };
     // The row that was open stays open: its values are saved one at a time.

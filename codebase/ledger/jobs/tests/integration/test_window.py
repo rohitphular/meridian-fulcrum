@@ -175,13 +175,21 @@ def test_a_pruned_month_reads_from_postgres_exactly_as_the_sheet_showed_it(live,
     # What can be started from the list (Import statement, 0.29; Export, 0.32) is the sheet's: a month read from
     # Postgres is read-only and offers nothing.
     # Export joined Import statement in 0.32, and is the sheet's too.
+    # Select and Recently deleted joined them in 0.34, with what a selection can do (`bulk`) and what each row
+    # offers (its `actions`: Repeat). All of it is the sheet's too.
     actions = listed.pop("actions")
     assert actions[0] == {"key": "import", "label": "Import statement", "icon": "doc", "section": "import"}
-    assert [action["key"] for action in actions] == ["import", "export"]
+    assert [action["key"] for action in actions] == ["import", "export", "select", "deleted"]
+    assert listed.pop("bulk")["limit"] == 200
+    for answer in (listed, narrowed):
+        for day in answer["days"]:
+            for row in day["rows"]:
+                assert [action["key"] for action in row.pop("actions")] == ["repeat"]
     assert body["data"] == listed
     body = route(service, "GET", "/view/transactions?month=2026-07&q=corner&kind=spending&beneficiary=reena", b"")[1]
     del body["data"]["held"]
     del narrowed["actions"]
+    del narrowed["bulk"]
     assert body["data"] == narrowed
 
     # The month picker's older months: July only, marked as held in Postgres.

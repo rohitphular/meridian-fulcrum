@@ -235,6 +235,60 @@ table in Postgres (migration `0009_create_goals.py`, applied by the next
 like any other data tab. Deploy the backend and update the local job together: from
 0.33 a restore sends, and the backend expects, this tab among the others.
 
+### Many at once, undo, and faster entry
+
+Since 0.34 (`api/transactions-bulk.gs`; no new tab and no new column).
+
+**Select** on Transactions turns the list into a selection: every row has a tick (the
+whole row is its target), and a bar that stays in sight says how many are ticked and
+offers *Select all shown*, *Clear*, *Done*, and the actions the server lists:
+**Change category**, **Change payee**, **Delete**. A row on a closed account cannot be
+ticked and says why. Another search or filter clears the ticks; another month, Escape
+or Back leaves the selection. A selection takes at most 200 rows (the server's limit).
+
+- An action first asks the server what this selection can have (`preview_bulk`, a POST
+  that writes nothing): for a category, only the categories every ticked row passes
+  with, so nothing can be chosen that would be refused; a selection that mixes kinds,
+  or a payee for a transfer, gets the reason instead of a field.
+- `bulk_update_transactions` takes `{ rows: [{ id, expected_updated_at }], change:
+  { subcategory_key } | { payee_name }, request_id }` and `bulk_delete_transactions`
+  the rows. Every row is checked exactly as `update_transaction` / `delete_transaction`
+  check one (the same functions) **before anything is written**. One row that fails
+  refuses them all (`bulk_refused`): the sentence names the first three and why, then
+  counts the rest. Passed, each changed column is written in one write. A category
+  change never touches the amounts, accounts, people or split of a row.
+
+**Undo.** After a delete (one row or many) the message carries **Undo** for ten
+seconds. **Recently deleted**, beside Select, lists what was deleted in the last 30
+days that the sheet still holds, each with **Restore**. Both call
+`restore_transactions` with ids, all or nothing. A row comes back only if it could
+still be recorded: its accounts are open, its date is on or after their Tracking from
+and not in frozen history, the same entry or statement line has not been saved or
+imported again since (`restore_duplicate`), and its recurring item has not been
+confirmed again for that month. Its people and split were never removed, so they come
+back with it; a payee merged away since becomes the payee it was merged into, and one
+removed since comes back. Balances, a reconciliation's status, a goal's progress and
+what needs attention are worked out from the live rows, so they follow by themselves.
+Nothing in the app deletes a transaction for good; after 30 days a deleted row is only
+no longer listed.
+
+**Repeat**, on a row between Edit and Delete, opens Add transaction on a copy:
+everything the transaction has (kind, category, accounts, amounts, payee, people with
+their shares, description) but its date, which is now, and with a `request_id` of its
+own. Nothing is saved until you save it.
+
+**A payee remembers.** Typing a payee used before fills in the category, the account
+and the people of its last transaction, each only where you have not chosen one
+yourself, and says so under the field ("Filled from your last Tesco.") with **Undo**,
+which puts the form back as it was. The values and the words come from `match_payee`.
+The people come with an even split, which the line under them shows.
+
+**Several in a row.** Opening Add transaction puts the keyboard in the amount (a
+decimal keypad on a phone), and so does each save. The category and the accounts stay
+for the next entry, as before. The date still goes back to now; when the entry just
+saved had a date of its own, *Same date and time as the last entry* under the field
+brings it back in one press.
+
 ### What needs attention
 
 Since 0.33 one list, worked out by the server each time it is asked

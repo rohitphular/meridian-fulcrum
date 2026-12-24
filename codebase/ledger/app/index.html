@@ -33,7 +33,7 @@
   // same query through an import map, so no import statement names a version.
   // LEDGER_MODULES is every module, relative to this page (a test compares it
   // with the files).
-  var LEDGER_VERSION = '0.33';
+  var LEDGER_VERSION = '0.34';
   var LEDGER_MODULES = [
     'main.js', 'core/api.js', 'core/attention.js', 'core/auth.js', 'core/category-search.js', 'core/clock.js', 'core/header.js',
     'core/implied-rate.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/state.js', 'core/ui.js',
@@ -108,6 +108,7 @@
 <div class="msg toast hidden" id="msgBanner" role="status">
   <span id="msgIco"></span>
   <div id="msgText"></div>
+  <button type="button" id="msgAction" hidden></button>
   <button type="button" id="msgClose" aria-label="Dismiss"></button>
 </div>
 

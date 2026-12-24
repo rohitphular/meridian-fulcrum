@@ -127,6 +127,11 @@ const _LAYERS = {
   transactions: s => {
     if (s.transactions.deleting !== null) { s.transactions.deleting = null; return true; }
     if (s.transactions.exporting === true) { s.transactions.exporting = false; return true; }
+    // A selection (0.34): what one of its actions is asking, then the selection itself.
+    if (s.selection?.on === true && s.selection.form !== null) { s.selection.form = null; return true; }
+    if (s.selection?.on === true) { s.selection.on = false; s.selection.ids = []; return true; }
+    // Recently deleted (0.34) is a list over the month's: closing it shows the month again.
+    if (s.deleted?.open === true) { s.deleted.open = false; return true; }
     return false;
   },
   accounts: s => {
@@ -171,6 +176,8 @@ export function closeLayer(s) {
 export function layerOpen(s) {
   if (s.moreOpen === true) return true;
   if (s.section === 'accounts') return s.accounts.form !== null || s.accounts.valuing !== null;
+  // A selection and Recently deleted take the list's place, so Back leaves them first.
+  if (s.section === 'transactions') return s.selection?.on === true || s.deleted?.open === true;
   if (s.section === 'recurring') return s.recurring.form !== null;
   if (s.section === 'goals') return s.goals.form !== null;
   if (s.section === 'payees') return s.payees.mode !== null;

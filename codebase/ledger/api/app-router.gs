@@ -35,6 +35,7 @@ function getActions_() {
     view_reconcile: viewReconcile_,
     view_goals: viewGoals_,
     view_attention: viewAttention_,
+    view_deleted_transactions: viewDeletedTransactions_,
   };
 }
 
@@ -51,6 +52,9 @@ function postActions_() {
     create_transaction: createTransaction_,
     update_transaction: updateTransaction_,
     delete_transaction: deleteTransaction_,
+    bulk_update_transactions: bulkUpdateTransactions_,
+    bulk_delete_transactions: bulkDeleteTransactions_,
+    restore_transactions: restoreTransactions_,
     create_payee: createPayee_,
     update_payee: updatePayee_,
     merge_payee: mergePayee_,
@@ -85,6 +89,7 @@ function postReads_() {
   return {
     preview_import: previewImport_,
     preview_reconcile: previewReconcile_,
+    preview_bulk: previewBulk_,
   };
 }
 
@@ -360,6 +365,14 @@ function errorMessage_(code) {
     goal_date_past:             'The day to reach it by has to be after today. Enter a later date, or leave it empty.',
     goal_not_found:             'That goal is no longer there. Reload and try again.',
     goal_closed:                'That goal is already closed, so it can no longer be changed.',
+    bulk_rows_invalid:          'The transactions selected could not be read. Reload the app and select them again.',
+    bulk_nothing_chosen:        'Tick at least one transaction first.',
+    bulk_too_many:              'That is more than one change takes: at most ' + BULK_LIMIT + ' transactions. Select fewer, and change the rest after.',
+    bulk_change_invalid:        'Choose what to change them to: a category from the list, or a payee\'s name.',
+    bulk_category_kind:         'That category is for another kind of transaction.',
+    bulk_refused:               'One of the transactions selected cannot be changed, so nothing was changed.',
+    restore_duplicate:          'It has been recorded again since it was deleted.',
+    restore_gone:               'A transaction that is no longer in the sheet cannot be restored.',
     valuation_invalid:          'Enter what it is worth, zero or more, on a day that is not in the future. Only investments are valued.',
   };
   if (Object.prototype.hasOwnProperty.call(known, code)) return known[code];

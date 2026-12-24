@@ -102,22 +102,68 @@ export function hideLoading(kind = 'write') {
   }
 }
 
+const TOAST_MS = 4500;
+// A toast that offers something (Undo) stays this long unless it says otherwise.
+const TOAST_ACTION_MS = 10000;
+
+// What the toast's button does when it is pressed, and how long the toast
+// stays; null while it offers nothing.
+let _toastAction = null;
+
+// The toast's own button and the pause are wired once, the first time a
+// message is shown. While the keyboard or the pointer is on the toast it does
+// not go away: a button that leaves while it is being reached is no button.
+function _wireToast(banner, button) {
+  if (_wireToast.on === button) return;
+  _wireToast.on = button;
+  button.addEventListener('click', () => {
+    const action = _toastAction;
+    hideMsg();
+    if (action !== null) action.run();
+  });
+  const hold = () => clearTimeout(showMsg._t);
+  const release = () => { if (_toastAction !== null) _leaveLater(banner, _toastAction.ms); };
+  for (const type of ['focusin', 'pointerenter']) banner.addEventListener(type, hold);
+  for (const type of ['focusout', 'pointerleave']) banner.addEventListener(type, release);
+}
+
+function _leaveLater(banner, ms) {
+  clearTimeout(showMsg._t);
+  showMsg._t = setTimeout(() => { _toastAction = null; banner.classList.add('hidden'); }, ms);
+}
+
 // type: success | warn. Text is set with textContent, never as HTML.
 // A success goes away by itself. A warning says something went wrong: it is
 // announced at once (role="alert") and stays until it is dismissed or the
 // next message takes its place, so it cannot be missed by looking away.
-export function showMsg(text, type = 'success') {
+// `action` (optional) is { label, run, seconds? }: one button in the toast,
+// for what can be taken back. It is a real button after the text, so it is
+// read out with the message (the toast is a live region), is reached with Tab
+// and is a full 44px target. Such a toast stays `seconds` (ten by default),
+// and for as long as the keyboard or the pointer is on it. The next message
+// takes the button away with the text it belonged to.
+export function showMsg(text, type = 'success', action = null) {
   const warn = type === 'warn';
   const banner = document.getElementById('msgBanner');
+  const button = document.getElementById('msgAction');
+  const offered = button !== null && action !== null && typeof action === 'object' && typeof action.label === 'string' && action.label !== '' && typeof action.run === 'function';
   banner.setAttribute('role', warn ? 'alert' : 'status');
   document.getElementById('msgText').textContent = typeof text === 'string' && text !== '' ? text : warn ? 'Something went wrong. Try again.' : 'Done.';
   document.getElementById('msgIco').innerHTML = icon(warn ? 'alert' : 'check');
   banner.className = `msg toast ${warn ? 'err' : 'ok'}`;
   clearTimeout(showMsg._t);
-  if (!warn) showMsg._t = setTimeout(() => banner.classList.add('hidden'), 4500);
+  _toastAction = offered ? { run: action.run, ms: Number.isFinite(action.seconds) && action.seconds > 0 ? action.seconds * 1000 : TOAST_ACTION_MS } : null;
+  if (button !== null) {
+    button.textContent = offered ? action.label : '';
+    button.hidden = !offered;
+    if (offered) _wireToast(banner, button);
+  }
+  if (offered) _leaveLater(banner, _toastAction.ms);
+  else if (!warn) showMsg._t = setTimeout(() => banner.classList.add('hidden'), TOAST_MS);
 }
 
 export function hideMsg() {
   clearTimeout(showMsg._t);
+  _toastAction = null;
   document.getElementById('msgBanner').classList.add('hidden');
 }

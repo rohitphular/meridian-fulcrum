@@ -46,6 +46,18 @@ export const state = {
   // and survive a reload. `exporting` is the Export choices being open.
   transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', exporting: false },
 
+  // Transactions → Select (since 0.34). `on` is the list being a selection,
+  // `ids` the rows ticked, in the order they were ticked. `form` is null, or
+  // what one of the selection's actions is asking before it is sent:
+  // { key (the action), status: loading | ok, data (what preview_bulk
+  // answered), value (what is chosen or typed), error, requestId }.
+  // It survives every redraw of the list; another month or filter clears it.
+  selection: { on: false, ids: [], form: null },
+
+  // Transactions → Recently deleted (view_deleted_transactions), since 0.34.
+  // `open` is that list being on screen in place of the month's.
+  deleted: { status: 'idle', data: null, message: '', open: false },
+
   // The add form. It survives a reload, so several entries can follow each
   // other. `sub` and `kind` are the chosen subcategory and kind (null: the
   // server's default); `subOf` remembers the subcategory last chosen per kind.
@@ -69,6 +81,12 @@ export const state = {
   // `confirming` is null, or the expected item (Recurring → Confirm) this
   // entry will record: { recurring_id, note, back_label,
   //   keep: the sub, kind, draft and touched of the new entry the form held }.
+  // Three more are added when they are first needed (since 0.34): `filled`,
+  // { name, text, undo_label, before, undone }, what a payee used before put
+  // in the form and what was there before it; `split`, { keys, shares,
+  // text }, the people and shares a repeated transaction came with, sent as
+  // they are while the same people are chosen; and `lastWhen`, the date the
+  // entry just saved was given by hand, offered again for the next one.
   add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false }, error: '', flash: null, saving: false, requestId: null, sent: null, editing: null, confirming: null },
 
   // Recurring for `month` (view_recurring). `open` is the key of the row

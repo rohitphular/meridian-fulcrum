@@ -95,7 +95,12 @@ def _local(live, connect, path: str) -> dict:
 
 # Home as the local API serves an older month: what depends on today (net worth, the reports' cards) and
 # what the sheet alone offers (forms, actions) is not part of a month's figures.
-_NOT_THE_MONTH = ("/net_worth", "/earlier", "/worth_by_month", "/held", "/earliest", "/form", "/actions")
+# Since 0.34 that includes what a selection can do (`bulk`) and what each row offers (its `actions`: Repeat).
+_NOT_THE_MONTH = ("/net_worth", "/earlier", "/worth_by_month", "/held", "/earliest", "/form", "/actions", "/bulk")
+
+
+def _of_the_month(line: str) -> bool:
+    return not line.startswith(_NOT_THE_MONTH) and "]/actions: only before" not in line
 
 
 @pytest.mark.parametrize("display", ["GBP", "INR"])
@@ -140,7 +145,7 @@ def test_a_month_shows_the_same_figures_after_it_has_left_the_sheet(live, connec
             local = _local(live, connect, f"/view/home?month={month}")
             assert [line for line in diff(home, local.get("data")) if not line.startswith(_NOT_THE_MONTH)] == []
             local = _local(live, connect, f"/view/transactions?month={month}")
-            assert [line for line in diff(before[month]["transactions"], local.get("data")) if not line.startswith(_NOT_THE_MONTH)] == []
+            assert [line for line in diff(before[month]["transactions"], local.get("data")) if _of_the_month(line)] == []
 
 
 def _rows(tabs: dict, name: str) -> list[str]:
