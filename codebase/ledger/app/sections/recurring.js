@@ -4,7 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { loadOptions } from '../core/options.js';
 import { importButton } from './import-table.js';
-import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { pageHead, statStrip, card, kindChip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 import { chosenSides, blocked, needsSecond, payeeList, startConfirm, newRequestId } from './add.js';
 
 // Answers that mean the form on screen is out of date: the screen is loaded again.
@@ -94,20 +94,20 @@ export function recurringPage(r, options) {
   const d = r.data;
   const addForm = options.data.add_form;
   const categories = recurringCategories(d.form, addForm);
-  const head = pageHead('Recurring', d.sub)
+  // The title with the add button and then Import beside it (gone while the form
+  // is open, or while there is no category a recurring transaction could
+  // have); the three figures in one strip; then what is expected.
+  const offer = r.form === null && categories.length > 0;
+  const head = pageHead('Recurring', d.sub, offer ? button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action) : '')
     + (d.note === '' ? '' : message('warn', d.note))
-    + `<div class="grid rec-figures">${d.figures.map(_figure).join('')}</div>`;
+    + statStrip(d.figures, { className: 'rec-figures' });
   // Without the category lists there is nothing a recurring transaction could be.
   if (categories.length === 0) return head + card('', emptyState(d.empty_icon, d.form.empty_text));
   return head
-    + (r.form === null ? `<div class="ctl acc-add">${button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' })}${importButton(d.import_action)}</div>` : _form(r, d, addForm, categories, options.data.limits))
-    + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text) : `<div class="list">${d.rows.map(row => _row(row, r, d)).join('')}</div>`}</div>`
+    + (r.form === null ? '' : _form(r, d, addForm, categories, options.data.limits))
+    + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text, r.form === null ? button(d.add_label, { iconName: 'plus', data: { add: 'recurring' } }) : '') : `<div class="list">${d.rows.map(row => _row(row, r, d)).join('')}</div>`}</div>`
     + (d.all.items.length === 0 ? '' : `<details class="card fold" id="recAll"${r.allOpen ? ' open' : ''}><summary>${esc(d.all.title)} <span class="badge">${esc(d.all.count_text)}</span></summary>`
       + `<div class="list">${d.all.items.map(item => _itemRow(item, r, d)).join('')}</div></details>`);
-}
-
-function _figure(figure) {
-  return `<div class="stat"><span class="eyebrow">${esc(figure.label)}</span><b class="${esc(figure.tone)}">${esc(figure.text)}</b>${figure.note === '' ? '' : `<small>${esc(figure.note)}</small>`}</div>`;
 }
 
 function _acts(keys, d, id) {
@@ -135,7 +135,7 @@ function _itemRow(item, r, d) {
   const open = r.open === key;
   const flags = item.flags.map(flag => `<span class="badge ${esc(flag.tone)}">${esc(flag.label)}</span>`).join('');
   return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(key)}" role="button" tabindex="0" aria-expanded="${open}">`
-    + chip(item.icon, item.kind_key)
+    + kindChip(item.icon, { key: item.kind_key, label: item.kind_value, icon: item.kind_icon })
     + `<div class="body"><div class="t">${esc(item.name)}</div><div class="m">${esc(item.line)}</div>${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
     + `<div class="amt ${esc(item.tone)}">${esc(item.amount_text)}</div></div>`
     + (open ? `<div class="row-acts">${_acts(item.actions, d, item.id)}</div>` : '');
@@ -349,7 +349,7 @@ function _attachEvents() {
     _capture();
     if (b !== null) {
       if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
-      if (b.id === 'recAdd') { _openForm(null); return; }
+      if (b.id === 'recAdd' || b.dataset.add !== undefined) { _openForm(null); return; }
       if (b.id === 'recCancel') { r.form = null; _repaint(); return; }
       if (b.id === 'recStop' || b.id === 'recStopNo') { r.form.stopping = b.id === 'recStop'; r.form.error = ''; _repaint(); return; }
       if (b.id === 'recStopYes') { _stop(); return; }

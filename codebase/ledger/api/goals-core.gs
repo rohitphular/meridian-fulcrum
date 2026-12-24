@@ -316,6 +316,20 @@ function openGoals_(shared) {
   });
 }
 
+// How many goals are open and how many stand in each state, as the strip
+// under the title shows them. `open` is openGoals_'s list, in its order.
+function goalFigures_(open, closedCount) {
+  if (open.length === 0) return [];
+  const figures = [{ key: 'open', label: 'Open goals', text: String(open.length), tone: '', note: '' }];
+  open.forEach(function(goal) {
+    const found = figures.filter(function(figure) { return figure.key === goal.state; })[0];
+    if (found !== undefined) { found.text = String(Number(found.text) + 1); return; }
+    figures.push({ key: goal.state, label: goal.state_label, text: '1', tone: '', note: '' });
+  });
+  if (closedCount > 0) figures.push({ key: 'closed', label: 'Closed', text: String(closedCount), tone: '', note: '' });
+  return figures;
+}
+
 // A goal without the fields that are only for ordering.
 function goalSent_(goal) {
   const sent = {};
@@ -376,6 +390,10 @@ function viewGoals_() {
       icon:         GOAL_ICON,
       add_label:    words.add_label,
       empty_text:   words.empty_text,
+      // The strip under the title (0.41): how many goals are open, then how
+      // many stand in each state, in the order the cards are in. None while
+      // there is no open goal.
+      figures:      goalFigures_(open, closed.length),
       goals:        open.map(goalSent_),
       closed_title: words.closed_title,
       closed:       closed,

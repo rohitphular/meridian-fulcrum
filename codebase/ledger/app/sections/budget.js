@@ -3,7 +3,7 @@ import { draw } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { loadOptions } from '../core/options.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, card, chip, message, emptyState, button, showMsg } from '../core/ui.js';
+import { pageHead, toolbar, statStrip, card, chip, message, emptyState, button, showMsg } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -64,11 +64,8 @@ export function budgetPage(b, options) {
 // nothing planned, or from a server that does not send it, nothing is drawn.
 export function plannedCard(planned) {
   if (planned === null || typeof planned !== 'object' || planned.show !== true) return '';
-  return `<div class="stat bud-plan"><span class="eyebrow">${esc(planned.title)}</span>`
-    + (planned.has_figure ? `<b class="${esc(planned.tone)}">${esc(planned.text)}</b>` : '')
-    + `<small>${esc(planned.line)}</small>`
-    + (planned.note === '' ? '' : `<small>${esc(planned.note)}</small>`)
-    + '</div>';
+  // One line (0.41): the figure, and beside it how it was reached.
+  return statStrip([{ label: planned.title, text: planned.has_figure ? planned.text : '', tone: planned.tone, note: [planned.line, planned.note] }], { className: 'one bud-plan' });
 }
 
 // Choose a subcategory, type an amount, Set target. What was chosen and typed
@@ -76,10 +73,12 @@ export function plannedCard(planned) {
 function _form(form, groups, b) {
   const choices = groups.map(group => `<optgroup label="${esc(group.label)}">${group.options.map(option =>
     `<option value="${esc(option.value)}"${option.value === b.sub ? ' selected' : ''}>${esc(option.label)}</option>`).join('')}</optgroup>`).join('');
-  return `<div class="ctl bud-set"><select id="budSub" aria-label="${esc(form.subcategory_label)}">${choices}</select>`
+  // The screen's toolbar (0.41): the row is as wide as the page, the
+  // subcategory takes the spare width and the hint ends the same line.
+  return toolbar(`<select id="budSub" aria-label="${esc(form.subcategory_label)}">${choices}</select>`
     + `<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="${esc(form.amount_label)}" aria-describedby="budHint" enterkeyhint="done" placeholder="${esc(form.amount_label)}" value="${esc(b.amount)}">`
     + button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })
-    + `<span class="hint" id="budHint">${esc(form.hint)}</span></div>`;
+    + `<span class="hint" id="budHint">${esc(form.hint)}</span>`, '', { className: 'bud-set' });
 }
 
 // Each category, then its subcategories indented under it.

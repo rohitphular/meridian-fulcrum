@@ -15,6 +15,8 @@ from views.figures import DEBT_REPAYMENT, INCOME, INVEST, SELF_RELATIONSHIP, SPE
 
 LIST_CAP = 250
 FORM_KINDS = (SPENDING, INCOME, TRANSFER, "adjustment")
+# The marker on a row's tile: kindIcons_ in api/transactions-schema.gs.
+KIND_ICONS = {INCOME: "in", SPENDING: "out", TRANSFER: "swap", "adjustment": "adjust"}
 HELD_TEXT = "Read-only: frozen history, held in Postgres only."
 _DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 # The sheet's Home lists the months that have left it; a month read from here is one of them and lists none.
@@ -291,6 +293,8 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
                 "id": row["id"],
                 "updated_at": _stamp(row["updated_at"]),
                 "kind_key": kind,
+                "kind_value": "" if kind not in KIND_ICONS else text_of(category["kind_value"]),
+                "kind_icon": KIND_ICONS.get(kind, ""),
                 "icon": "dot" if category is None else text_of(category["icon"]),
                 "payee_name": payee_name,
                 "title": payee_name if payee_name != "" else subcategory if description == "" else description,

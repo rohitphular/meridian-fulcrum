@@ -15,7 +15,7 @@ const PAYEE_NOT_SET = 'Not set';
 const PAYEE_PLACES_SHOWN = 6;
 const PAYEE_OTHER_PLACES = 'Other places';
 
-const PAYEE_ICON = 'store';
+const PAYEE_ICON = 'question';
 
 // Under the payee field while it is empty.
 const PAYEE_HINT = 'Pick a payee, or type a new name to add it.';
@@ -27,12 +27,12 @@ function payeeTypes_() {
     { value: 'merchant',   label: 'Merchant', icon: 'store' },
     { value: 'employer',   label: 'Employer', icon: 'briefcase' },
     { value: 'landlord',   label: 'Landlord', icon: 'key' },
-    { value: 'tenant',     label: 'Tenant', icon: 'key' },
+    { value: 'tenant',     label: 'Tenant', icon: 'door' },
     { value: 'lender',     label: 'Lender', icon: 'percent' },
     { value: 'utility',    label: 'Utility', icon: 'bolt' },
     { value: 'government', label: 'Government', icon: 'building' },
     { value: 'person',     label: 'Person', icon: 'user' },
-    { value: 'other',      label: 'Other', icon: 'store' },
+    { value: 'other',      label: 'Other', icon: 'box' },
   ];
 }
 

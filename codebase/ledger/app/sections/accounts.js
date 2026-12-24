@@ -6,7 +6,7 @@ import { newRequestId } from './add.js';
 import { startReconcile } from './reconcile.js';
 import { importButton } from './import-table.js';
 import { loadOptions } from '../core/options.js';
-import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
 let _mount = null;
 // A change is on its way: nothing else is sent until it is answered, however
@@ -63,16 +63,20 @@ function _page() {
   if (a.form !== null && a.form.id !== null && _account(a.form.id) === undefined) a.form = null;
   if (a.valuing !== null && _account(a.valuing.id) === undefined) a.valuing = null;
   const d = a.data;
-  return pageHead('Accounts', d.count === 0 ? '' : 'Tap an account to edit it.')
+  // The server names the main button (0.41); an answer kept from before it did has the words it always had.
+  const add = d.add_action !== null && typeof d.add_action === 'object' && typeof d.add_action.label === 'string' ? d.add_action : { label: 'Add account', icon: 'plus' };
+  // The title with the main button and then Import beside it (gone while the form is
+  // open); net worth and the three totals in one strip; then the groups.
+  return pageHead('Accounts', typeof d.sub === 'string' ? d.sub : d.count === 0 ? '' : 'Tap an account to edit it.',
+    a.form === null ? button(add.label, { id: 'accAdd', iconName: add.icon, variant: 'primary' }) + importButton(a.data.import_action) : '')
     + (d.note === '' ? '' : message('warn', d.note))
-    + `<div class="card hero"><div><span class="eyebrow">${esc(d.net_worth.label)}</span><b class="big">${esc(d.net_worth.text)}</b></div>`
-    + `<div class="minis">${d.groups.map(g => `<div class="mini"><div><span class="eyebrow">${esc(g.type_value)}</span><b>${esc(g.total_text)}</b></div></div>`).join('')}</div></div>`
-    + (a.form === null ? `<div class="ctl acc-add">${button('Add account', { id: 'accAdd', iconName: 'plus', variant: 'primary' })}${importButton(a.data.import_action)}</div>` : _form())
-    + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text)) : '') : `<div class="cols">${d.groups.map(_group).join('')}</div>`);
+    + statStrip([{ label: d.net_worth.label, text: d.net_worth.text }, ...d.groups.map(g => ({ label: g.type_value, text: g.total_text, icon: g.type_icon }))], { className: 'acc-strip' })
+    + (a.form === null ? '' : _form())
+    + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text, button(add.label, { iconName: add.icon, data: { add: 'account' } }))) : '') : `<div class="cols">${d.groups.map(_group).join('')}</div>`);
 }
 
 function _group(group) {
-  return `<div class="card"><div class="head"><h2>${esc(group.type_value)}</h2><b>${esc(group.total_text)}</b></div>`
+  return `<div class="card"><div class="head">${typeof group.type_icon === 'string' && group.type_icon !== '' ? icon(group.type_icon) : ''}<h2>${esc(group.type_value)}</h2><b>${esc(group.total_text)}</b></div>`
     + (group.accounts.length === 0 ? `<p class="mut acc-none">${esc(group.empty_text)}</p>` : group.accounts.map(_row).join('')) + '</div>';
 }
 
@@ -287,7 +291,7 @@ function _attachEvents() {
     if (a.status !== 'ok') return;
     _capture();
     if (b !== null) {
-      if (b.id === 'accAdd') { _openForm(null); return; }
+      if (b.id === 'accAdd' || b.dataset.add !== undefined) { _openForm(null); return; }
       if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
       if (b.id === 'accCancel') { a.form = null; _repaint(); return; }
       if (b.id === 'accClose' || b.id === 'accCloseNo') { a.form.closing = b.id === 'accClose'; a.form.error = ''; _repaint(); return; }

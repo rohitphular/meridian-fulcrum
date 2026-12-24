@@ -41,6 +41,16 @@ function kindIcons_() {
   return { income: 'in', spending: 'out', transfer: 'swap', adjustment: 'adjust' };
 }
 
+// What a row says about its kind beside its category's icon (0.41): the
+// kind's name, for a screen reader and the pointer, and the kind's icon. A
+// row whose category has gone has neither, and gets no marker.
+function kindMark_(category) {
+  const kind = category === null || category === undefined ? '' : textOf_(category.kind_key);
+  const icons = kindIcons_();
+  if (kind === '' || !Object.prototype.hasOwnProperty.call(icons, kind)) return { kind_value: '', kind_icon: '' };
+  return { kind_value: textOf_(category.kind_value), kind_icon: icons[kind] };
+}
+
 // The label over each account field, by kind. An adjustment has one account,
 // named by what happens to it.
 function sideLabels_(kindKey) {

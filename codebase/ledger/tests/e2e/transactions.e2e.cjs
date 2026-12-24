@@ -59,7 +59,7 @@ for (const size of [DESKTOP, PHONE]) {
     await app.says('#view h1', 'Transactions');
     await rowSays(name, '\u2212£40.00');
     assert.equal(await page.eval('document.title'), 'Transactions \u00b7 Ledger');
-    await page.waitFor(`document.activeElement?.matches('#txRoot .tx-act > button.primary') === true`, { message: 'New transaction to have the focus' });
+    await page.waitFor(`document.activeElement?.matches('#txRoot .ph-acts > button.primary') === true`, { message: 'New transaction to have the focus' });
     assert.equal(app.calls('create_transaction').at(-1).body.from_amount, '40.00');
     assert.equal(app.calls('create_transaction').filter(call => call.body.description === name).length, 1);
 
@@ -117,12 +117,12 @@ test('New transaction is a button of Transactions, not a section: no Add in the 
   // The navigation lists no form: not the side bar, and not the More sheet of a phone.
   const listed = await page.eval(`[...document.querySelectorAll('#tabNav [data-section], #moreGrid [data-section]')].map(b => [b.dataset.section, b.textContent.trim()])`);
   assert.equal(listed.some(([key, label]) => key === 'add' || /add|new transaction/i.test(label)), false, JSON.stringify(listed));
-  // The first button above the list, and the screen's one primary button.
-  const buttons = await page.eval(`[...document.querySelectorAll('#txRoot .tx-act > button')].filter(b => b.getBoundingClientRect().height > 0).map(b => [b.textContent.trim(), b.classList.contains('primary')])`);
+  // The first button on the screen, beside the title (0.41), and the screen's one primary button; the others are in the toolbar under it.
+  const buttons = await page.eval(`[...document.querySelectorAll('#txRoot .ph-acts > button, #txRoot .tx-act > button')].filter(b => b.getBoundingClientRect().height > 0).map(b => [b.textContent.trim(), b.classList.contains('primary')])`);
   assert.deepEqual(buttons, [['New transaction', true], ['Import statement', false], ['Export', false], ['Select', false], ['Recently deleted', false]]);
 
   // Opened, the form takes the list's place: one h1, the tab says what it is, Transactions stays current.
-  await page.click('#txRoot .tx-act > button.primary');
+  await page.click('#txRoot .ph-acts > button.primary');
   await app.says('#view h1', 'New transaction');
   await app.settled();
   assert.equal(await page.eval('document.getElementById("txRoot")'), null);
@@ -135,7 +135,7 @@ test('New transaction is a button of Transactions, not a section: no Add in the 
   await page.click('#addCancel');
   await app.says('#view h1', 'Transactions');
   await app.settled();
-  await page.waitFor(`document.activeElement?.matches('#txRoot .tx-act > button.primary') === true`, { message: 'New transaction to have the focus after Cancel' });
+  await page.waitFor(`document.activeElement?.matches('#txRoot .ph-acts > button.primary') === true`, { message: 'New transaction to have the focus after Cancel' });
   assert.equal(app.calls('create_transaction').length, created);
   // Enter on it opens the form again, with the draft; the browser's Back closes it.
   await page.press('Enter');
@@ -146,7 +146,7 @@ test('New transaction is a button of Transactions, not a section: no Add in the 
   await app.settled();
 
   // Save and add another keeps the form for the next entry, as every save did before; Save goes back to the list.
-  await page.click('#txRoot .tx-act > button.primary');
+  await page.click('#txRoot .ph-acts > button.primary');
   await page.locate('#addSaveMore');
   await page.fill('#addAmount', '3.10');
   await page.fill('#addDescription', 'E2E first of two');
@@ -302,8 +302,9 @@ test('a statement is imported, and importing it again shows every row as already
 
 // ── 0.38 ──────────────────────────────────────────────────────────────────────
 
-// The buttons above the list that are in sight, as [words, top, height, aria-expanded].
-const actionsInSight = () => app.page.eval(`[...document.querySelectorAll('#txRoot .tx-act > button')].filter(b => b.getBoundingClientRect().height > 0)
+// The buttons above the list that are in sight, as [words, top, height, aria-expanded]: the main one beside
+// the title (0.41), then the toolbar's.
+const actionsInSight = () => app.page.eval(`[...document.querySelectorAll('#txRoot .ph-acts > button, #txRoot .tx-act > button')].filter(b => b.getBoundingClientRect().height > 0)
   .map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(r.top), Math.round(r.height), b.getAttribute('aria-expanded')]; })`);
 const focused = () => app.page.eval('document.activeElement === null ? "" : document.activeElement.textContent.trim()');
 
@@ -355,12 +356,14 @@ test('on a phone the list keeps Select and More in one row under New transaction
   assert.equal(await page.eval('document.activeElement.dataset.scope'), 'list');
   await page.click('#txExportCancel');
 
-  // A wide screen shows all of them in one row and no More: New transaction first, then the four there were.
+  // A wide screen shows all of them and no More: New transaction first, in the title's row (0.41), then the
+  // four there were in one row of their own, the toolbar's.
   await page.setViewport(DESKTOP.width, DESKTOP.height);
   await app.idle();
   seen = await actionsInSight();
   assert.deepEqual(seen.map(b => b[0]), ['New transaction', 'Import statement', 'Export', 'Select', 'Recently deleted']);
-  assert.equal(new Set(seen.map(b => b[1])).size, 1, 'one row');
+  assert.equal(new Set(seen.slice(1).map(b => b[1])).size, 1, 'one row');
+  assert.ok(seen[0][1] < seen[1][1], 'New transaction is above them, beside the title');
 }));
 
 test('a tap that lands while the screen is drawn again is not lost: in a section and in the navigation', attempt(() => app, async () => {

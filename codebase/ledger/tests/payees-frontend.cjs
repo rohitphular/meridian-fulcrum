@@ -222,7 +222,7 @@ test('the Payees screen escapes server text, holds no list of its own and filter
   }
   assert.ok(source.includes('data-open="${esc(row.id)}"') && source.includes('data-id="${esc(row.id)}"'));
   // Buttons and messages escape their own text.
-  for (const use of ['button(action.label,', 'button(row.merge.label,', 'button(row.retire.yes,', "message('warn', d.note)", "message('err', state.payees.error)", "emptyState('store', d.empty_text)", "emptyState('search', d.empty_text)"]) assert.ok(source.includes(use), use);
+  for (const use of ['button(action.label,', 'button(row.merge.label,', 'button(row.retire.yes,', "message('warn', d.note)", "message('err', state.payees.error)", "emptyState('store', d.empty_text, ", "emptyState('search', d.empty_text)"]) assert.ok(source.includes(use), use);
   // The types, the channels and their names are the server's.
   for (const word of ['merchant', 'employer', 'lender', 'in-person', 'online', 'Merchant', 'In person', 'Not set', 'No type', 'Retired', 'Retire', 'Remove', 'Merge into', 'cannot be undone', 'Search payees', '£']) {
     assert.equal(source.includes(word), false, word);
@@ -274,7 +274,7 @@ test('the search and the filter survive a reload; an open row does not', () => {
   assert.ok(body.includes("state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' }"));
   assert.ok(read('app/core/state.js').includes("payees: { status: 'idle', data: null, message: '', q: '', unset: false, open: null, mode: null, draft: null, kept: null, into: '', error: '' }"));
   const css = read('app/style/ledger.css');
-  for (const rule of ['.pay-cards{', '.pay-filter{', '.pay-edit{']) assert.ok(css.includes(rule), rule);
+  for (const rule of ['.pay-cards{', '.pay-filter button[aria-pressed="true"]{', '.pay-split{', '.pay-edit{']) assert.ok(css.includes(rule), rule);
 });
 
 test('Transactions draws the payee as the server wrote it: the title, with the rest in the muted line', () => {

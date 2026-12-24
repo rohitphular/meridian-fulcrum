@@ -60,7 +60,7 @@ function importTypeDef_(key) {
 // app opens the screen before the colon and hands it what follows.
 function importEntry_(key) {
   const type = importTypeDef_(key);
-  return { label: type.entry, icon: 'doc', section: 'import:' + type.key };
+  return { label: type.entry, icon: 'upload', section: 'import:' + type.key };
 }
 
 // Every word of the screen that the statement's own words (importWords_) do
@@ -98,7 +98,7 @@ function importTableWords_() {
 // screen, on the first kind of file.
 function importSettingsCard_() {
   const words = importTableWords_().settings;
-  return { title: words.title, hint: words.hint, action: { label: words.label, icon: 'doc', section: 'import:' + importTypeDefs_()[0].key } };
+  return { title: words.title, hint: words.hint, action: { label: words.label, icon: 'upload', section: 'import:' + importTypeDefs_()[0].key } };
 }
 
 // ── The columns ───────────────────────────────────────────────────────────────

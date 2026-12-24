@@ -83,10 +83,12 @@ test('the page from a real answer: three figures, the rows by date with status, 
   const data = s.view();
   assert.equal(recurringReadable(data), true);
   const html = recurringPage(screen(data), s.options());
-  assert.ok(html.startsWith('<div class="ph"><h1>Recurring</h1><p class="sub">Nothing is posted until you confirm it.</p></div>'));
-  // Three tiles: a label, a figure, at most one short note, no icon. Income is teal.
-  const tiles = [...html.matchAll(/<div class="stat"><span class="eyebrow">([^<]+)<\/span><b class="([a-z]*)">([^<]+)<\/b>(?:<small>([^<]+)<\/small>)?<\/div>/g)].map(m => m.slice(1));
-  assert.deepEqual(tiles, [['Expected income', 'pos', '£6,400', undefined], ['Commitments', '', '£1,240', 'bills and debt repayments'], ['Left after commitments', '', '£5,161', undefined]]);
+  // The title row holds the add button, then Import (0.41).
+  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Recurring</h1><p class="sub">Nothing is posted until you confirm it.</p></div><div class="ph-acts"><button type="button" id="recAdd" class="primary">'));
+  // Three figures in one strip: a label, a figure, at most one short note, no icon. Income is teal.
+  const tiles = [...html.matchAll(/<div class="strip-i(?: lead)?"><div><dt>([^<]+)<\/dt><dd><b(?: class="([a-z]*)")?>([^<]+)<\/b>(?:<small>([^<]+)<\/small>)?<\/dd><\/div><\/div>/g)].map(m => m.slice(1));
+  assert.deepEqual(tiles, [['Expected income', 'pos', '£6,400', undefined], ['Commitments', undefined, '£1,240', 'bills and debt repayments'], ['Left after commitments', undefined, '£5,161', undefined]]);
+  assert.equal(html.split('<dl class="strip rec-figures">').length, 2);
   assert.ok(/<button type="button" id="recAdd" class="primary">[\s\S]*?Add recurring transaction<\/button>/.test(html));
   // Rows: the day chip, the name (escaped), one muted line, the amount with "expected" under it.
   const rows = [...html.matchAll(/<div class="row tap" data-open="([^"]+)" role="button" tabindex="0" aria-expanded="false"><span class="datechip" title="[^"]+"><b>(\d+)<\/b>Dec<\/span><div class="body"><div class="t">([^<]+)<\/div><div class="m">([^<]+)<\/div>(?:<div class="fl"><span class="badge ([a-z]*)">([^<]+)<\/span><\/div>)?<\/div><div class="amt ([a-z]*)">([^<]+)<small>([^<]+)<\/small><\/div><\/div>/g)].map(m => m.slice(2));
@@ -371,7 +373,8 @@ test('Recurring is asked for again after every change and every change of month;
 
 test('every value from the server is escaped, and the section holds no lists, rules or sums of its own', () => {
   const source = read('app/sections/recurring.js');
-  for (const field of ['figure.label', 'figure.text', 'figure.tone', 'figure.note', 'row.key', 'row.day_label', 'row.day', 'row.month_short', 'row.name', 'row.line', 'row.badge.tone', 'row.badge.label',
+  // The three figures are drawn by the shared strip since 0.41, which escapes them (layout-frontend.cjs).
+  for (const field of ['row.key', 'row.day_label', 'row.day', 'row.month_short', 'row.name', 'row.line', 'row.badge.tone', 'row.badge.label',
     'row.tone', 'row.amount_text', 'row.small_text', 'item.name', 'item.line', 'item.tone', 'item.amount_text', 'flag.tone', 'flag.label', 'd.all.title', 'd.all.count_text',
     'item.stop.ask', 'item.locked_reason', 'info.name_placeholder', 'info.day_hint', 'info.payee_hint', 'frequency.month_hint', 'category.description', 'category.payee.label',
     'draft.name', 'draft.amount', 'draft.day_of_month', 'draft.start_on', 'draft.end_on', 'draft.payee', 'side.label', 'side.hint', 'account.label', 'payee.name', 'kind.kind_value', 'o.label', 'o.value']) {
@@ -380,7 +383,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
     for (const match of uses) assert.ok(match[1].includes('esc(') || /===|\?/.test(match[1]), `${field}: ${match[0]}`);
   }
   // The shared pieces escape what they are given.
-  assert.ok(source.includes("pageHead('Recurring', d.sub)") && source.includes("message('warn', d.note)") && source.includes('emptyState(d.empty_icon, d.empty_text)'));
+  assert.ok(source.includes("pageHead('Recurring', d.sub, ") && source.includes("message('warn', d.note)") && source.includes('emptyState(d.empty_icon, d.empty_text, ') && source.includes("statStrip(d.figures, { className: 'rec-figures' })"));
   assert.ok(source.includes('button(row.confirm.label,') && source.includes('button(action.label,') && source.includes('button(item.stop.yes,') && source.includes('button(item.stop.label,'));
   // The words that are rules or lists are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');

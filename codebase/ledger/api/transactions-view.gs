@@ -138,6 +138,9 @@ function listRow_(context, entry, money) {
     id:          String(row.id),
     updated_at:  isoText_(row.updated_at),
     kind_key:    kind,
+    // The kind in words and its icon: the marker on the row's tile (0.41).
+    kind_value:  kindMark_(category).kind_value,
+    kind_icon:   kindMark_(category).kind_icon,
     icon:        category === null ? 'dot' : textOf_(category.icon),
     // Who it was with leads; without a payee, the description; else the subcategory.
     payee_name:  payeeName,
@@ -281,7 +284,7 @@ function viewTransactions_(params) {
       // deleted stays.
       // `primary` marks the screen's main button, in sight at every width: New
       // transaction (0.39) opens the form a transaction is added in.
-      actions:          [{ key: 'new', label: NEW_TRANSACTION_TITLE, icon: 'plus', section: 'add', primary: true }, { key: 'import', label: IMPORT_TITLE, icon: 'doc', section: 'import' }, exportAction_()]
+      actions:          [{ key: 'new', label: NEW_TRANSACTION_TITLE, icon: 'plus', section: 'add', primary: true }, { key: 'import', label: IMPORT_TITLE, icon: 'upload', section: 'import' }, exportAction_()]
         .concat(count === 0 ? [] : [{ key: 'select', label: 'Select', icon: 'check', mode: 'select' }])
         .concat([{ key: 'deleted', label: DELETED_TITLE, icon: 'trash', view: 'deleted' }]),
       // On a narrow screen the page keeps one action in sight and folds the

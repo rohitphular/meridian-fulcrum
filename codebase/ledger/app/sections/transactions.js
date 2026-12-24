@@ -2,17 +2,17 @@ import { state } from '../core/state.js';
 import { draw, fill, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, card, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { pageHead, toolbar, card, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
 import { newRequestId, startRepeat } from './add.js';
 import { bulkOffer, selecting, _rows, _only, chosenRows, stillThere, tickAll, selectionBar, bulkReadable, bulkChange, undoAction, _pickDay } from './transactions-selection.js';
-import { screenActions, exportQuery, saveFile, deletedReadable, _deletedPage, _filterChips, _day } from './transactions-rows.js';
+import { screenActions, primaryAction, exportPanel, exportQuery, saveFile, deletedReadable, _deletedPage, _filterChips, _day } from './transactions-rows.js';
 
 // The list's pieces live beside this file: a selection (transactions-selection.js)
 // and the markup of the rows (transactions-rows.js). Everything they export is
 // still imported from here.
 export { bulkOffer, canTick, chosenRows, stillThere, tickAll, selectionBar, bulkForm, bulkReadable, bulkChange, undoAction, pickRow } from './transactions-selection.js';
-export { screenActions, exportChoices, exportQuery, saveFile, deletedReadable, deletedRow, rowActions } from './transactions-rows.js';
+export { screenActions, primaryAction, exportPanel, exportChoices, exportQuery, saveFile, deletedReadable, deletedRow, rowActions, kindOf } from './transactions-rows.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
 // Answers that mean the row on screen is out of date: the list is loaded again.
@@ -53,7 +53,7 @@ export function renderTransactions(mount) {
   // The form was left (Cancel, or a save): the keyboard is back on the button that opens it.
   if (state.transactions.focusNew === true && state.transactions.status !== 'idle' && state.transactions.status !== 'loading') {
     state.transactions.focusNew = false;
-    const again = el('txRoot').querySelector('.tx-act > button.primary');
+    const again = el('txRoot').querySelector('.ph-acts > button.primary');
     if (again !== null) again.focus({ preventScroll: true });
   }
   if (state.transactions.status === 'idle') _load();
@@ -78,11 +78,14 @@ function _page() {
   }
   if (t.status !== 'ok') return pageHead('Transactions') + card('', '<p class="mut" role="status">Loading transactions…</p>');
   const d = t.data;
-  return pageHead('Transactions', ' ')
+  // The title with New transaction beside it; under it one row: the kind and
+  // the search from the left, everything else the screen can do from the right.
+  return pageHead('Transactions', ' ', primaryAction(d))
     + (selecting(d) ? selectionBar(d, state.selection) : '')
-    + screenActions(d, t.exporting === true, t.more === true)
-    + `<div class="ctl tx-filter"><select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>`
-    + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div></div>`
+    + toolbar(`<select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>`
+      + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div>`,
+      screenActions(d, t.exporting === true, t.more === true), { className: 'tx-filter' })
+    + exportPanel(d, t.exporting === true)
     + '<div id="txList"></div>';
 }
 
@@ -115,7 +118,7 @@ function _paint() {
     + '<div class="card">'
     + (d.count > 0 ? d.days.map(selecting(d) ? _pickDay : _day).join('')
       : d.filtered ? emptyState('search', d.empty_text)
-      : emptyState('list', d.empty_text))
+      : emptyState('list', d.empty_text, held === '' ? primaryAction(d, '') : ''))
     + '</div>'
     + (d.truncated ? `<p class="hint tx-more">${esc(d.truncated_text)}</p>` : '');
   if (selecting(d)) _syncSelection();

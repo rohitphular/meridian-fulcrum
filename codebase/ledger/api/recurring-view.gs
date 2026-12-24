@@ -160,6 +160,8 @@ function viewRecurring_(params) {
       name:        item.name,
       icon:        item.category === null || textOf_(item.category.icon) === '' ? RECURRING_ICON : textOf_(item.category.icon),
       kind_key:    item.kind,
+      kind_value:  kindMark_(item.category).kind_value,
+      kind_icon:   kindMark_(item.category).kind_icon,
       line:        [item.subcategory, item.accountsText, scheduleText_(row), item.endText].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       flags:       ended(item) ? [{ label: 'ended', tone: '' }] : !isActive_(row) ? [{ label: 'off', tone: '' }] : [],
       amount_text: item.amountText,

@@ -3,7 +3,7 @@ import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { searchCategories } from '../core/category-search.js';
-import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { pageHead, toolbar, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
 // Row actions that work. A row's `actions_later` names the ones the server
 // says are not offered on that row (a retired one).
@@ -51,13 +51,13 @@ function _page() {
   }
   if (c.status !== 'ok') return pageHead('Categories') + card('', '<p class="mut" role="status">Loading categories…</p>');
   if (c.data.total === 0) {
-    return pageHead('Categories') + card('', emptyState('tag', 'The category lists have not been set up in the sheet yet.')
-      + `<div class="ctl" style="justify-content:center">${button('Set up the lists', { id: 'catSeed', iconName: 'plus', variant: 'primary' })}</div>`);
+    return pageHead('Categories') + card('', emptyState('tag', 'The category lists have not been set up in the sheet yet.', button('Set up the lists', { id: 'catSeed', iconName: 'plus', variant: 'primary' })));
   }
   const kinds = [{ kind_key: '', kind_value: 'All' }, ...c.data.kinds];
+  // One row (0.41): the search from the left, the kinds from the right.
   return pageHead('Categories', ' ')
-    + `<div class="search full">${icon('search')}<input id="catQ" type="search" autocomplete="off" aria-label="Search categories" placeholder="Search categories" value="${esc(c.q)}"></div>`
-    + `<div class="chips scrollx cat-kinds" id="catKinds">${kinds.map(k => `<button type="button" data-kind="${esc(k.kind_key)}" aria-pressed="false">${esc(k.kind_value)}</button>`).join('')}</div>`
+    + toolbar(`<div class="search">${icon('search')}<input id="catQ" type="search" autocomplete="off" aria-label="Search categories" placeholder="Search categories" value="${esc(c.q)}"></div>`,
+      `<div class="chips cat-kinds" id="catKinds" role="group" aria-label="Kind">${kinds.map(k => `<button type="button" data-kind="${esc(k.kind_key)}" aria-pressed="false">${esc(k.kind_value)}</button>`).join('')}</div>`, { className: 'cat-tools' })
     + '<div class="card" id="catList"></div>'
     + `<details class="card fold"><summary>Account groups</summary><p class="sub">A category names a group; the form then offers only the accounts in it.</p>`
     + `<div class="scroll"><table><thead><tr><th>Group</th><th>Kinds of account</th><th>Your accounts</th></tr></thead><tbody>${c.data.scopes.map(s => `<tr><td>${esc(s.scope_value)}</td><td class="mut">${esc(s.subtypes_text)}</td><td class="mut">${esc(s.accounts_text)}</td></tr>`).join('')}</tbody></table></div></details>`;

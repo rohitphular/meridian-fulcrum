@@ -96,15 +96,17 @@ test('the api asks for the export with a GET carrying the month, the filter and 
 });
 
 test('the buttons are the server\u2019s: Import opens its screen, Export opens the server\u2019s choices, and every word is escaped', async () => {
-  const { screenActions, exportChoices } = await load('app/sections/transactions.js');
+  const { screenActions, exportPanel, exportChoices } = await load('app/sections/transactions.js');
   const actions = [{ key: 'import', label: 'Import statement', icon: 'doc', section: 'import' },
     { key: 'export', label: NASTY, icon: 'download', export: { title: NASTY, hint: NASTY, cancel_label: NASTY, choices: [{ scope: 'li"st', label: NASTY }, { scope: 'all', label: 'Everything' }] } }];
   const closed = screenActions({ actions });
   assert.match(closed, /^<div class="ctl tx-act"><button type="button" data-go="import"><svg/);
   assert.match(closed, /<button type="button" data-export="export" aria-expanded="false"><svg/);
   assert.equal(closed.includes('txExport"'), false);
-  const open = screenActions({ actions }, true);
-  assert.match(open, /aria-expanded="true"/);
+  // The choices open under the toolbar row the buttons are in (0.41).
+  assert.match(screenActions({ actions }, true), /aria-expanded="true"/);
+  assert.equal(exportPanel({ actions }), '');
+  const open = exportPanel({ actions }, true);
   assert.match(open, /<div class="card tx-exp" id="txExport"><h2>&lt;img/);
   assert.match(open, /<button type="button" class="primary" data-scope="li&quot;st"><svg/);
   assert.match(open, /<button type="button" class="primary" data-scope="all"><svg[\s\S]*?<\/svg>Everything<\/button>/);
@@ -113,7 +115,7 @@ test('the buttons are the server\u2019s: Import opens its screen, Export opens t
     assert.equal(html.includes('<img'), false);
     assert.equal(html.replace(/<svg[\s\S]*?<\/svg>/g, '').includes('onerror=alert(1)>'), false);
   }
-  assert.equal(open.split('&lt;img src=x onerror=alert(1)&gt; &amp; &quot;Caf\u00e9&quot;').length - 1, 5);
+  assert.equal((screenActions({ actions }, true) + open).split('&lt;img src=x onerror=alert(1)&gt; &amp; &quot;Caf\u00e9&quot;').length - 1, 5);
   // No Export from the server, no Export on the screen; an export with nothing to choose is not one.
   assert.equal(screenActions({ actions: [actions[0]] }, true).includes('data-export'), false);
   assert.deepEqual([screenActions({}), screenActions({ actions: [] }, true), screenActions(null)], ['', '', '']);
@@ -233,13 +235,13 @@ test('the screen holds no rule about the file: no column, no quoting, no sentenc
   assert.ok(nav.includes('if (s.transactions.exporting === true) { s.transactions.exporting = false; return true; }'));
   // The two buttons sit on one line at any width, and are full height.
   const css = read('app/style/ledger.css');
-  assert.ok(css.includes('.tx-act{margin-bottom:12px;justify-content:flex-end}'));
+  assert.ok(css.includes('.tx-act{justify-content:flex-end}') && css.includes('.tools-r>.ctl{margin:0}'));
   assert.match(css, /\nbutton\{[^}]*min-height:44px/);
   assert.ok(css.includes('@media(max-width:520px){.tx-exp .ctl>button{flex:1 1 100%}}'));
   // The page and its worker are the backend's version, and the worker keeps the new module.
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.40';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.40';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.40';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.41';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.41';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.41';/);
 });
 
 test('the list\u2019s own answer says what an export would ask for: the month and filter as the server understood them', async () => {

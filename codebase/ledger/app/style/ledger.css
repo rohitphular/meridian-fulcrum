@@ -66,7 +66,7 @@ button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cur
 button.primary{background:var(--ember);border-color:var(--ember);color:var(--on-ember);font-weight:600}
 button.danger{color:var(--neg);border-color:var(--neg)}
 button.link{border:0;background:none;color:var(--teal-text);padding:6px 4px;min-height:32px;font-size:13px;gap:4px}
-button.link .ic{width:15px;height:15px}
+button.link .ic{width:16px;height:16px}
 .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ctl>input,.ctl>select{flex:1 1 150px}
 .seg{display:flex;border:1px solid var(--hair-strong);border-radius:10px;overflow:hidden;width:max-content;max-width:100%;overflow-x:auto}
@@ -94,6 +94,13 @@ button.link .ic{width:15px;height:15px}
 .ph{margin-bottom:18px}
 .chip{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;color:var(--c,var(--ink));background:var(--cb,var(--tile))}
 .chip.income{--c:var(--teal);--cb:var(--teal-soft)}.chip.brand{--c:var(--ember);--cb:color-mix(in srgb,var(--ember) 14%,transparent)}.chip.transfer{--c:var(--slate)}.chip.adjustment{--c:var(--amber);--cb:var(--amber-soft)}
+/* A row's kind, on the corner of its tile: a disc with the kind's icon. Spending, most rows, is quiet (ink on the card, never ember or red); income, a transfer and an adjustment are filled in their own colour. */
+.chip.kinded{position:relative}
+.kind-mark{position:absolute;right:-7px;bottom:-7px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--panel);color:var(--ink);box-shadow:0 0 0 2px var(--panel);border:1px solid var(--hair-strong)}
+.kind-mark .ic{width:16px;height:16px}
+.kind-mark.income{background:var(--teal);color:var(--on-teal);border-color:var(--teal)}
+.kind-mark.transfer{background:var(--slate);color:var(--on-slate);border-color:var(--slate)}
+.kind-mark.adjustment{background:var(--amber);color:var(--on-amber);border-color:var(--amber)}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));margin-bottom:14px}
 .stat{background:var(--panel);border:1px solid var(--hair);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;box-shadow:var(--shadow)}
 
@@ -112,9 +119,6 @@ button.link .ic{width:15px;height:15px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted)}
 .legend i{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:6px}
 .legend b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-.minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:10px}
-.mini{display:flex;gap:10px;align-items:center;min-width:0}
-.mini b{display:block;font:700 16px var(--grotesk);font-variant-numeric:tabular-nums}
 .head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 .head h2{margin:0;flex:1}
 .head b{font:700 15px var(--grotesk);font-variant-numeric:tabular-nums}
@@ -143,9 +147,11 @@ button.link .ic{width:15px;height:15px}
 .day+.row{border-top:0}
 .datechip{width:38px;height:38px;border-radius:12px;flex:none;display:grid;place-items:center;align-content:center;background:var(--tile);font:500 10px var(--grotesk);text-transform:uppercase;color:var(--muted);line-height:1.1}
 .datechip b{font:700 15px var(--grotesk);color:var(--ink)}
-.empty{text-align:center;color:var(--muted);padding:26px 12px}
-.empty .ic{width:30px;height:30px;opacity:.6}
-.empty p{margin:8px 0 0}
+/* nothing to list (0.41): one compact line, the icon, the words and what to do about it side by side */
+.empty{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;color:var(--muted);padding:4px 2px;min-height:44px}
+.empty .ic{width:24px;height:24px;flex:none}
+.empty p{margin:0;flex:1 1 220px;min-width:0}
+.empty>button{flex:none}
 .search{position:relative;flex:1 1 200px;max-width:360px}
 .search .ic{position:absolute;left:12px;top:12px;color:var(--muted)}
 .search input{padding-left:40px}
@@ -174,9 +180,6 @@ button.link .ic{width:15px;height:15px}
 .builder .rule{color:var(--ink)}
 
 .search.full{max-width:none;flex:none}
-.chips.scrollx{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px}
-.chips.scrollx button{flex:none}
-.cat-kinds{margin:10px 0 14px}
 .more{color:var(--muted);display:grid;place-items:center;width:28px;flex:none}
 .row[aria-expanded="true"] .t,.row[aria-expanded="true"] .m{white-space:normal}
 .acts-note{flex-basis:100%;text-align:right}
@@ -222,7 +225,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lock .chip{width:52px;height:52px;border-radius:16px;margin:0 auto}
 .lock .sub{margin-left:auto;margin-right:auto}
 .lock .field,.lock .msg{text-align:left}
-.lock .chip .ic{width:26px;height:26px}
+.lock .chip .ic{width:24px;height:24px}
 
 /* widths */
 @media(max-width:1099px){.side{width:76px;padding:18px 10px}.side .brand span,.side nav button span{display:none}.side .brand{justify-content:center;padding:0}.side nav button{justify-content:center;padding:10px 0}}
@@ -258,7 +261,6 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 #pinErrorIco,#pinSubmitIco,#msgIco{display:contents}
 /* accounts */
 .hero .big{margin-bottom:0}
-.acc-add{margin-bottom:14px}
 .acc-none{margin:6px 0 0}
 .acc-form{scroll-margin-top:calc(70px + var(--sat))}
 .acc-form>.msg{margin-top:4px}
@@ -286,9 +288,6 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .picklist button:hover{background:var(--row-hover)}
 .picklist button[aria-pressed="true"]{background:var(--teal-soft)}
 .tx-first{justify-content:center;margin-bottom:8px}
-.tx-filter{margin-bottom:14px}
-.tx-filter>select{flex:0 1 170px}
-@media(max-width:479px){.tx-filter>select{flex:1 1 100%}}
 .tx-sub{margin-bottom:12px}
 .tx-sub button .ic{width:16px;height:16px;color:var(--muted)}
 .tx-ask{flex:1 1 200px;color:var(--muted)}
@@ -308,15 +307,10 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .pay-cards td{padding:7px 4px}
 .pay-cards td:first-child{overflow-wrap:anywhere}
 .pay-none{margin:0}
-.pay-filter{margin-bottom:14px}
 .pay-filter button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--canvas)}
 .pay-edit{display:flex;flex-direction:column;gap:12px;padding:2px 2px 14px}
 .pay-edit .msg{margin:0}
-.pay-act{margin-bottom:14px;justify-content:flex-end}
-.tx-act{margin-bottom:12px;justify-content:flex-end}
-/* New transaction (0.39) leads the row from the left; on a phone it has a line of its own over Select and More */
-.tx-act>.primary{margin-right:auto}
-@media(max-width:479px){.tx-act>.primary{flex:1 1 100%;order:-1}}
+.tx-act{justify-content:flex-end}
 /* a narrow screen keeps one action and More in sight; More shows the rest under them, one to a line (0.38) */
 .tx-more-btn{display:none}
 @media(max-width:719px){.tx-more-btn{display:inline-flex}.tx-act>.tx-sec{display:none}.tx-act.open>.tx-sec{display:inline-flex;order:1;flex:1 1 100%;justify-content:flex-start}}
@@ -388,13 +382,12 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .tl-free{margin:0 0 12px;font-size:12.5px}
 .tl-note{margin:4px 0 0}
 /* budget: the set-target row, the invitation above a list with no targets, and the beneficiary card */
-.bud-set{margin-bottom:14px}
-.bud-set>select{flex:1 1 200px;max-width:280px}
-.bud-set>input{flex:1 1 170px;max-width:240px}
-.bud-set .hint{flex:1 1 100%}
+/* the set-target row (0.41) is the screen's toolbar: the subcategory grows, then the amount, the button, and the hint on the same line while there is room */
+.bud-set .tools-l>select{flex:2 1 240px;max-width:520px;width:auto}
+.bud-set .tools-l>input{flex:1 1 150px;max-width:240px}
+.bud-set .hint{flex:3 1 280px;min-width:0}
 .bud-set~.two .card{margin-bottom:0}
 /* planned surplus: one figure and how it was reached, between the form and the lists */
-.bud-plan{margin-bottom:14px}
 .bud-plan small{overflow-wrap:anywhere}
 /* by beneficiary, all time: a second list under the month's, in the same card */
 .bud-all{border-top:1px solid var(--hair);margin-top:14px;padding-top:14px}
@@ -405,7 +398,7 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .bud-note{margin-top:10px}
 .bud-n .badge{margin-left:4px;vertical-align:1px}
 .bud .bar u{border-radius:1px}
-@media(max-width:479px){.bud-set>select,.bud-set>input{flex:1 1 100%;max-width:none}.bud-set>button{flex:1 1 100%}}
+@media(max-width:479px){.bud-set .tools-l>select,.bud-set .tools-l>input{flex:1 1 100%;max-width:none}.bud-set .tools-l>button{flex:1 1 100%}}
 .bud-people{align-self:start}
 
 /* sync card: where the app runs, the figures, Sync now and the steps of a run */
@@ -542,7 +535,6 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .chip.ok{--c:var(--teal);--cb:var(--teal-soft)}
 .chip.warn{--c:var(--amber);--cb:var(--amber-soft)}
 .bar i.warn{background:var(--amber)}
-.goal-add{margin-bottom:14px}
 .goals{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));margin-bottom:14px;align-items:start}
 .goals .card{margin:0;display:flex;flex-direction:column;gap:10px}
 .goals .row{padding:0;border-top:0;min-height:44px}
@@ -556,7 +548,7 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .att-list li+li{border-top:1px solid var(--hair)}
 .att-row{width:100%;justify-content:flex-start;text-align:left;gap:12px;border:0;background:none;padding:8px 2px;min-height:56px;border-radius:8px;font-size:14.5px;font-weight:500}
 .att-row>span:not(.chip){flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
-.att-row>.ic{flex:none;width:18px;height:18px;color:var(--muted)}
+.att-row>.ic{flex:none;width:16px;height:16px;color:var(--muted)}
 .att-row:hover{background:var(--row-hover)}
 button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-size:14px}
 .home-att h2{margin-bottom:4px}
@@ -583,7 +575,7 @@ button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-siz
 @media(max-width:520px){.tx-exp .ctl>button{flex:1 1 100%}}
 @media(max-width:359px){.tx-act{gap:6px}.tx-act>button{padding-left:10px;padding-right:10px}}
 .row .m.acc-rec{display:flex;gap:5px;align-items:flex-start;white-space:normal;overflow:visible;overflow-wrap:anywhere}
-.acc-rec svg{width:14px;height:14px;flex:none;margin-top:2px}
+.acc-rec svg{width:16px;height:16px;flex:none;margin-top:1px}
 .row .m.acc-rec.warn{color:var(--neg)}
 .rec{margin-bottom:14px}
 .rec .msg{margin-bottom:12px}
@@ -598,9 +590,7 @@ button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-siz
 .rec-none{margin:8px 2px}
 @media(max-width:520px){.rec-end>button{flex:1 1 100%}}
 /* insights (0.31): one card per question. Columns and stacked bars are drawn from the server's percents; a tone is one of the tokens below */
-.ins-spans{margin-bottom:14px}
 .ins-note{margin:-4px 2px 12px;overflow-wrap:anywhere}
-.ins-add{justify-content:center;margin-top:4px}
 .ins .sub{margin-bottom:10px;max-width:none}
 .ins-line,.ins-needs,.ins-none{margin:0 0 8px;overflow-wrap:anywhere}
 .ins-legend{margin:6px 0 12px}
@@ -638,8 +628,6 @@ button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-siz
 .imp-edit{max-width:calc(var(--form) + 46px)}
 /* a subcategory's line in Budget is a row of the list, not a line of prose */
 .bud.sub{max-width:none}
-/* one search field is never as wide as the window */
-#catRoot .search.full{max-width:480px}
 /* tiles gain columns instead of growing: the groups of Accounts, the cards of Settings */
 .cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));align-items:start;margin-bottom:14px}
 .cols>.card{margin:0}
@@ -650,3 +638,43 @@ button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-siz
   #catList{columns:440px;column-gap:36px}#catList .row,#catList .row-acts{break-inside:avoid}#catList .day{break-after:avoid;break-inside:avoid}#catList .row-acts{break-before:avoid}}
 /* on a very wide window a row of Transactions or Payees reads across: its name, then its line, then the amount */
 @media(min-width:1500px){#txList .row .body,#payList .row .body{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);column-gap:24px;align-items:baseline}#payList .row .body>.fl{grid-column:1/-1}}
+
+/* one head on every screen (0.41) */
+/* The title row: the h1 with its line on the left, what the screen can start on the right of the same row (the main button last, at the far right). */
+.ph.ph-row{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-bottom:12px}
+.ph-t{flex:1 1 260px;min-width:0}
+.ph-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;flex:0 1 auto;min-width:0}
+/* The toolbar: one row under the head. What narrows the list from the left (the search takes the spare width, to 520px), what else can be done from the right. */
+.tools{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:12px}
+.tools-l{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1 1 340px;min-width:0}
+.tools-r{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;flex:0 1 auto;min-width:0;margin-left:auto}
+.tools .search{flex:1 1 180px;max-width:520px}
+.tools-l>select{flex:0 1 160px;width:auto;min-width:120px}
+.tools .chips{flex-wrap:nowrap;margin:0}
+.tools-l>.chips{flex-wrap:wrap}
+.tools .hint{margin:0}
+.tools-r>.ctl{margin:0}
+.pay-filter button[aria-pressed],.tools .chips button{flex:none}
+/* The summary strip: the screen's figures in one line, a rule between them, the first a little larger. */
+.strip{display:flex;align-items:stretch;margin:0 0 12px;padding:10px 4px;background:var(--panel);border:1px solid var(--hair);border-radius:14px;box-shadow:var(--shadow);min-height:66px}
+.strip-i{display:flex;align-items:center;gap:10px;flex:1 1 0;min-width:0;padding:0 16px;border-left:1px solid var(--hair)}
+.strip-i:first-child{border-left:0}
+.strip-i>.ic{color:var(--muted)}
+.strip-i>div{min-width:0}
+.strip dt{font:500 12.5px/1.4 var(--grotesk);color:var(--muted)}
+.strip dd{margin:0;display:flex;align-items:baseline;gap:2px 10px;flex-wrap:wrap}
+.strip dd b{font:700 18px/1.3 var(--grotesk);letter-spacing:-.01em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.strip-i.lead dd b{font-size:22px;line-height:1.2}
+.strip dd small{color:var(--muted);font-size:12.5px;line-height:1.35;min-width:0;overflow-wrap:anywhere}
+.strip.one .strip-i{flex:1 1 auto}
+/* A button's icon sits a touch into its padding, so icon and words read as centred together. */
+button:not(.icb):not(.link)>.ic:first-child:not(:only-child){margin-left:-2px}
+/* The icon of a group of accounts, before its name. */
+.head>.ic{color:var(--muted)}
+/* Payees: on a wide window the three summaries stand beside the list instead of over it. */
+.pay-split>#payTop .pay-cards{margin-bottom:14px}
+@media(min-width:1100px){.pay-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:0 14px;align-items:start}.pay-split>#payTop{grid-column:2;grid-row:1}.pay-split>#payList{grid-column:1;grid-row:1}.pay-split .pay-cards{grid-template-columns:minmax(0,1fr)}}
+/* A phone keeps its stacking: the title, then the buttons across, then the controls; the figures two to a row under the first. */
+@media(max-width:719px){.strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 0;padding:12px 4px}.strip-i{border-left:0;flex:none}.strip-i.lead,.strip.one .strip-i{grid-column:1/-1}
+  .tools-r{flex:1 1 100%}.tools-r>.ctl{flex:1 1 100%}.tools .chips{overflow-x:auto;scrollbar-width:none;padding:2px;max-width:100%}.tools-l>.chips{flex-wrap:nowrap}.tools-l>.chips button{flex:none}}
+@media(max-width:479px){.ph-t{flex-basis:100%}.ph-acts{flex:1 1 100%;justify-content:flex-start}.ph-acts>button{flex:1 1 auto}.tools-l>select{flex:0 1 132px;min-width:0}.tools .search{flex:1 1 120px}}

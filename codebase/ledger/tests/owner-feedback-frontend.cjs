@@ -91,19 +91,25 @@ test('the side bar and the More sheet are drawn from the sections only; the dock
 
 test('Transactions draws the server\u2019s primary action as its primary button, first, and holds no button of its own for it', async () => {
   stubDom();
-  const { screenActions } = await load('app/sections/transactions.js');
+  const { screenActions, primaryAction } = await load('app/sections/transactions.js');
   const actions = [{ key: 'new', label: 'New <transaction>', icon: 'plus', section: 'add', primary: true }, { key: 'import', label: 'Import statement', icon: 'doc', section: 'import' },
     { key: 'select', label: 'Select', icon: 'check', mode: 'select' }, { key: 'deleted', label: 'Recently deleted', icon: 'trash', view: 'deleted' }];
   const html = screenActions({ actions, actions_menu: { label: 'More', icon: 'more', keys: ['deleted', 'import'] } });
-  assert.match(html, /^<div class="ctl tx-act"><button type="button" class="primary" data-go="add"><svg[\s\S]*?New &lt;transaction&gt;<\/button><button type="button" class="tx-sec" data-go="import">/);
-  assert.equal(html.match(/class="primary"/g).length, 1);
+  // Since 0.41 the primary button stands in the title row, right after the
+  // heading, and the other actions are the right-hand side of the toolbar.
+  const main = primaryAction({ actions, actions_menu: { label: 'More', icon: 'more', keys: ['deleted', 'import'] } });
+  assert.match(main, /^<button type="button" class="primary" data-go="add"><svg[\s\S]*?New &lt;transaction&gt;<\/button>$/);
+  assert.match(html, /^<div class="ctl tx-act"><button type="button" class="tx-sec" data-go="import">/);
+  assert.equal((main + html).match(/class="primary"/g).length, 1);
   // Without the server's word there is no such button: the page has none of its own.
+  assert.equal(primaryAction({ actions: actions.slice(1) }), '');
   assert.equal(screenActions({ actions: actions.slice(1) }).includes('class="primary"'), false);
   const source = sectionSource('transactions');
   assert.equal(/['"`>](New|Add) transaction|txAdd|txNew/.test(source), false);
-  // On a phone it has a line of its own above the others; on a wide window it stands apart on the left.
-  assert.ok(css.includes('.tx-act>.primary{margin-right:auto}'));
-  assert.ok(css.includes('@media(max-width:479px){.tx-act>.primary{flex:1 1 100%;order:-1}}'));
+  assert.ok(source.includes("pageHead('Transactions', ' ', primaryAction(d))"));
+  // On a wide window it shares the title's row, at the right; on a phone it has a line of its own under the title.
+  assert.ok(css.includes('.ph.ph-row{display:flex;align-items:center;justify-content:space-between;'));
+  assert.ok(css.includes('@media(max-width:479px){.ph-t{flex-basis:100%}.ph-acts{flex:1 1 100%;justify-content:flex-start}.ph-acts>button{flex:1 1 auto}'));
 });
 
 test('the form says what it is, has a way back, and offers the server\u2019s second save for a new entry only', () => {
@@ -136,7 +142,7 @@ test('Save shows the list with the entry in sight and the keyboard on New transa
 
   const list = read('app/sections/transactions.js');
   assert.ok(list.includes("if (state.transactions.focusNew === true && state.transactions.status !== 'idle' && state.transactions.status !== 'loading') {"));
-  assert.ok(list.includes("const again = el('txRoot').querySelector('.tx-act > button.primary');"));
+  assert.ok(list.includes("const again = el('txRoot').querySelector('.ph-acts > button.primary');"));
   assert.ok(list.includes('if (again !== null) again.focus({ preventScroll: true });'));
   stubDom();
   const { state } = await load('app/core/state.js');

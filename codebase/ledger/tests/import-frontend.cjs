@@ -119,7 +119,8 @@ test('Transactions draws the server\u2019s actions as buttons above the list, an
   assert.ok(html.includes('Import &lt;statement&gt;</button>'));
   assert.deepEqual([screenActions({}), screenActions({ actions: [] }), screenActions(null)], ['', '', '']);
   const source = sectionSource('transactions');
-  assert.ok(source.includes('+ screenActions(d, t.exporting === true, t.more === true)\n    + `<div class="ctl tx-filter">'));
+  // Since 0.41 they are the right-hand side of the one toolbar row, after the kind and the search.
+  assert.ok(source.includes("screenActions(d, t.exporting === true, t.more === true), { className: 'tx-filter' })"));
   assert.ok(source.includes("if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }"));
   assert.equal(/Import statement/.test(source), false);
 });

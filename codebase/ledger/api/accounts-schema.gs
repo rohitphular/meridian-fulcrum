@@ -62,6 +62,16 @@ function openingHint_(typeKey) {
 
 // What can be done from an Accounts row. `types` says which rows carry it;
 // `section` names the screen it opens, when it opens one.
+// The icon of each of the three types (0.41): on its group's card and beside
+// its total. A type the lists have since gained gets the wallet.
+function accountTypeIcon_(typeKey) {
+  const icons = {};
+  icons[CASH_BANK_TYPE] = 'wallet';
+  icons[INVESTMENT_TYPE] = 'pie';
+  icons[LIABILITY_TYPE] = 'down';
+  return Object.prototype.hasOwnProperty.call(icons, typeKey) ? icons[typeKey] : 'wallet';
+}
+
 function accountActions_() {
   return [
     { key: 'edit',      label: 'Edit',          icon: 'pencil', types: [CASH_BANK_TYPE, INVESTMENT_TYPE, LIABILITY_TYPE] },

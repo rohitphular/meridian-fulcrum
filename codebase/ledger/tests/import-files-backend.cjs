@@ -76,7 +76,7 @@ test('view_import lists the five kinds of file in loading order, each with its c
   assert.match(column('recurring', 'Frequency').help, /One of: .*Every month/);
   assert.equal(column('transactions', 'Amount').needed, 'Needed, unless the file has Money out and Money in');
   // The screens that open it say so themselves.
-  assert.deepEqual(JSON.parse(JSON.stringify(b.runtime.get({ action: 'view_accounts' }).data.import_action)), { label: 'Import accounts', icon: 'doc', section: 'import:accounts' });
+  assert.deepEqual(JSON.parse(JSON.stringify(b.runtime.get({ action: 'view_accounts' }).data.import_action)), { label: 'Import accounts', icon: 'upload', section: 'import:accounts' });
   assert.equal(b.runtime.get({ action: 'view_payees' }).data.import_action.section, 'import:payees');
   assert.equal(b.runtime.get({ action: 'view_recurring' }).data.import_action.section, 'import:recurring');
   const card = b.runtime.get({ action: 'view_settings' }).data.import;

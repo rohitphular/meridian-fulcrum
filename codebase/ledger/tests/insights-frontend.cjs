@@ -84,8 +84,11 @@ test('the page from a real answer: the title and its line, the periods, and one 
   const html = insightsPage(screen(data));
   assert.ok(html.startsWith('<div class="ph"><h1>Insights</h1><p class="sub">Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec.</p></div>'));
   // The periods are the server's list; the one it used is pressed.
-  assert.ok(html.includes('<div class="chips ins-spans" role="group" aria-label="Period"><button type="button" data-span="6m" aria-pressed="true">Last 6 months</button>'
-    + '<button type="button" data-span="12m" aria-pressed="false">Last 12 months</button><button type="button" data-span="year" aria-pressed="false">This year</button></div>'));
+  assert.ok(html.includes('<div class="tools ins-tools"><div class="tools-l"><div class="chips ins-spans" role="group" aria-label="Period">'
+    + '<button type="button" data-span="7d" aria-pressed="false">Last 7 days</button><button type="button" data-span="last_week" aria-pressed="false">Last week</button>'
+    + '<button type="button" data-span="30d" aria-pressed="false">Last 30 days</button><button type="button" data-span="last_month" aria-pressed="false">Last month</button>'
+    + '<button type="button" data-span="6m" aria-pressed="true">Last 6 months</button>'
+    + '<button type="button" data-span="12m" aria-pressed="false">Last 12 months</button><button type="button" data-span="year" aria-pressed="false">This year</button></div></div></div>'));
   assert.ok(html.includes('<p class="hint ins-note">Records start in September 2026, so 4 months are shown.</p>'));
   assert.deepEqual([...html.matchAll(/<section class="card ins" data-card="(\w+)"><h2>([^<]+)<\/h2>/g)].map(match => [match[1], match[2]]), data.cards.map(card => [card.key, card.title]));
   assert.equal(data.cards.length, 6);
@@ -95,7 +98,7 @@ test('the page from a real answer: the title and its line, the periods, and one 
     if (card.sub !== '') assert.ok(html.includes(`<p class="sub">${card.sub.replace(/&/g, '&amp;').replace(/'/g, '&#39;')}</p>`), card.sub);
   }
   // A period is the only thing to press, and the figures open under each chart.
-  assert.equal(count(html, '<button'), 3);
+  assert.equal(count(html, '<button'), 7);   // the four periods of days joined the three of months in 0.41
   assert.equal(/class="primary"/.test(html), false);
 });
 

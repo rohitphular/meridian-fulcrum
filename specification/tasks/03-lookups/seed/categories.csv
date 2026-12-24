@@ -2,8 +2,8 @@ kind_key,kind_value,category_key,category_value,subcategory_key,subcategory_valu
 income,Income,salary,Salary,monthly-pay,Monthly pay,,bank,,Regular take-home pay from your employer.,100,true,briefcase
 income,Income,salary,Salary,bonus,Bonus,,bank,,"One-off pay on top of salary: bonus, on-call or overtime paid separately.",110,true,briefcase
 income,Income,rental-income,Rental income,rent-received,Rent received,,bank,,Rent paid to you by tenants of a property you own.,120,true,key
-income,Income,investment-income,Investment income,dividends,Dividends,,bank-or-investment,,"Dividends paid by shares or funds, into the bank or the broker account.",130,true,chart
-income,Income,investment-income,Investment income,interest-earned,Interest earned,,bank-or-investment,,Interest paid to you on savings or a fixed deposit.,140,true,chart
+income,Income,investment-income,Investment income,dividends,Dividends,,bank-or-investment,,"Dividends paid by shares or funds, into the bank or the broker account.",130,true,coins
+income,Income,investment-income,Investment income,interest-earned,Interest earned,,bank-or-investment,,Interest paid to you on savings or a fixed deposit.,140,true,coins
 income,Income,refunds,Refunds,purchase-refund,Purchase refund,,payment,,"Money back for something you paid for, returned to the account or card that paid.",150,true,undo
 income,Income,refunds,Refunds,deposit-returned,Deposit returned,,bank,,"A deposit you paid earlier coming back, such as a rent deposit.",160,true,undo
 income,Income,refunds,Refunds,cashback,Cashback,,payment,,Cashback or rewards credited by a card or shop.,170,true,undo
@@ -55,7 +55,7 @@ spending,Spending,travel,Travel,accommodation,Accommodation,payment,,discretiona
 spending,Spending,travel,Travel,activities,Activities,payment,,discretionary,Attractions and activities on a trip or day out.,1320,true,plane
 spending,Spending,cost-of-debt,Cost of debt,interest-charged,Interest charged,bank-or-liability,,essential,"Interest on a debt, either paid from the bank or added to the debt itself.",1400,true,percent
 spending,Spending,cost-of-debt,Cost of debt,debt-fees,Fees & charges,bank-or-liability,,essential,"Fees charged by a lender or card: late fees, foreign-use fees, arrangement fees.",1410,true,percent
-spending,Spending,other,Other,other-spending,Other spending,payment,,discretionary,Spending that fits nowhere else. Keep it rare.,1500,true,dot
+spending,Spending,other,Other,other-spending,Other spending,payment,,discretionary,Spending that fits nowhere else. Keep it rare.,1500,true,box
 transfer,Transfer,own-accounts,Between my accounts,move-money,Move money,bank,bank,,"Move money between your own bank and cash accounts: transfers, currency exchange, cash withdrawals and deposits.",2000,true,swap
 transfer,Transfer,debt,Debt,debt-repayment,Debt repayment,bank,liability,,"Pay towards a card, loan, mortgage or Buy Now Pay Later instalment.",2100,true,card
 transfer,Transfer,debt,Debt,borrowing,Borrowing,liability,bank,,"Money borrowed arriving in your bank: a new loan, a top-up, a cash advance or a loan from family.",2110,true,card

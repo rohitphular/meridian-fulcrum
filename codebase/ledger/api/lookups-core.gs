@@ -10,7 +10,28 @@ function lookupSheet_(name) {
 
 // Live rows of one lookup, in sheet order.
 function readLookup_(name) {
-  return liveRows_(sheetToObjects(lookupSheet_(name)));
+  const rows = liveRows_(sheetToObjects(lookupSheet_(name)));
+  if (name === 'categories') rows.forEach(upgradeCategoryIcon_);
+  return rows;
+}
+
+// Icons the first seed gave two categories that no other category should
+// share (0.41): Investment income had Investing's chart, and Other had the
+// dot every unknown icon falls back to. A sheet seeded before 0.41 still
+// holds the old name; it is read as the new one. Only the old seeded value is
+// replaced, so an icon chosen in the sheet stays. jobs/views/figures.py does
+// the same for the months read from Postgres.
+function categoryIconUpgrades_() {
+  return {
+    'investment-income': { from: 'chart', to: 'coins' },
+    'other':             { from: 'dot',   to: 'box' },
+  };
+}
+
+function upgradeCategoryIcon_(row) {
+  const upgrades = categoryIconUpgrades_();
+  const key = String(row.category_key === null || row.category_key === undefined ? '' : row.category_key).trim();
+  if (Object.prototype.hasOwnProperty.call(upgrades, key) && String(row.icon).trim() === upgrades[key].from) row.icon = upgrades[key].to;
 }
 
 function readLookups_() {

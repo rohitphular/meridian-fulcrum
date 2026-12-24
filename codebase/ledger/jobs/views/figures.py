@@ -235,13 +235,25 @@ def _text_ids(rows: list[dict[str, Any]], *columns: str) -> list[dict[str, Any]]
     return rows
 
 
+# The icons two categories were first seeded with, read as the ones they have since 0.41
+# (upgradeCategoryIcon_ in api/lookups-core.gs does the same for the sheet).
+CATEGORY_ICON_UPGRADES = {"investment-income": ("chart", "coins"), "other": ("dot", "box")}
+
+
+def _upgrade_icon(row: dict[str, Any]) -> dict[str, Any]:
+    upgrade = CATEGORY_ICON_UPGRADES.get(text_of(row["category_key"]))
+    if upgrade is not None and text_of(row["icon"]) == upgrade[0]:
+        return {**row, "icon": upgrade[1]}
+    return row
+
+
 def load(cursor: Any, today: date, display: str | None = None) -> Book:
     """Read the book. Rows come in the order they were created, which is the order the sheet holds them.
     `display` is the currency to work in; left out, it is the display currency setting."""
     book = Book(display=display or store.setting(cursor, "display_currency") or DISPLAY_FALLBACK, today=today)
     book.symbols = {text_of(row["currency_code"]): text_of(row["symbol"]) for row in _rows(cursor, "currencies", ["currency_code", "symbol"])}
     book.categories = {
-        text_of(row["subcategory_key"]): row
+        text_of(row["subcategory_key"]): _upgrade_icon(row)
         for row in _rows(cursor, "categories", ["kind_key", "kind_value", "category_key", "category_value", "subcategory_key", "subcategory_value", "from_scope_key", "necessity", "icon"])
     }
     subtypes = _rows(cursor, "account_types", ["subtype_key", "type_key", "subtype_value", "sort_order"])

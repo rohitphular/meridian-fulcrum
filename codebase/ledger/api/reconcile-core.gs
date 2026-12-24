@@ -377,7 +377,7 @@ function previewReconcile_(body) {
       // What to do about a difference: the transactions are corrected, never the balance.
       links: compared.matches ? [] : [
         { label: words.add_label, icon: 'plus', section: 'add' },
-        { label: words.import_label, icon: 'doc', section: 'import' },
+        { label: words.import_label, icon: 'upload', section: 'import' },
       ],
       list_title: words.list_title,
       start: lines.start,

@@ -222,7 +222,7 @@ test('the Transactions section escapes server text, keeps no list and does no su
     for (const match of uses) assert.ok(match[1].includes('esc(') || /===/.test(match[1]), `${field}: ${match[0]}`);
   }
   assert.ok(source.includes("querySelector('.ph .sub').textContent = d.summary"));   // task 08: the line is redrawn with the list, as text
-  assert.ok(source.includes('emptyState(\'list\', d.empty_text)'));
+  assert.ok(source.includes('emptyState(\'list\', d.empty_text, '));
   for (const word of ['income', 'spending', 'transfer', 'adjustment', 'GBP', '£', 'spent ', 'Nothing recorded']) assert.equal(source.includes(word), false, word);
   assert.equal(/toFixed|toLocaleString|parseFloat|Number\(|Intl\.|\.sort\(|\.reduce\(/.test(source), false);
   assert.equal(/fetch\(|getElementById|loadAll/.test(source), false);

@@ -208,6 +208,9 @@ function viewAccounts_() {
       empty_text:       'No accounts yet. Add the first one to see what you own and what you owe.',
       // Opens Import on a file of accounts (import-types.gs), since 0.40.
       import_action:    importEntry_('accounts'),
+      // The screen's main button, beside its title (0.41).
+      add_action:       { key: 'add', label: 'Add account', icon: 'plus', primary: true },
+      sub:              count === 0 ? '' : 'Tap an account to edit it.',
       net_worth:        { label: 'Net worth today', amount: amountText_(netWorth), text: money(netWorth, display, 0) },
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' yet, so those accounts are left out of the totals. Fetch today\u2019s rates in Settings.',
       actions:          actions.map(function(action) {
@@ -226,6 +229,7 @@ function viewAccounts_() {
         return {
           type_key:    group.type_key,
           type_value:  group.type_value,
+          type_icon:   accountTypeIcon_(group.type_key),
           total:       amountText_(group.sum),
           total_text:  money(group.sum, display, 0),
           empty_text:  group.empty_text,

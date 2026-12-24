@@ -95,7 +95,7 @@ test('view_import sends the open accounts, the limits and every word; view_trans
   for (const key of ['intro', 'account_label', 'file_label', 'preview_label', 'back_label', 'reset_label', 'file_chosen_text', 'file_failed_text', 'accept', 'account_empty_text', 'accounts_link']) assert.ok(data[key].length > 0, key);
   const list = saved(runtime.get({ action: 'view_transactions', month: '2026-12' }));
   assert.deepEqual(list.actions[0], { key: 'new', label: 'New transaction', icon: 'plus', section: 'add', primary: true });   // the screen's main button (0.39)
-  assert.deepEqual(list.actions[1], { key: 'import', label: 'Import statement', icon: 'doc', section: 'import' });
+  assert.deepEqual(list.actions[1], { key: 'import', label: 'Import statement', icon: 'upload', section: 'import' });
   assert.deepEqual(list.actions.map(action => action.key), ['new', 'import', 'export', 'deleted']);   // New transaction leads since 0.39; Export joined it in 0.32, Recently deleted in 0.34 (and Select, once there is a row to tick)
 });
 

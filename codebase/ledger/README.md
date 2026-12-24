@@ -72,7 +72,7 @@ Rules that are settled (the reasons are in `specification/progress.md`, 0.38):
 **Navigation and layout (since 0.39).** The navigation lists sections only: a side bar
 on a wide window, a dock and a **More** sheet on a phone. The form a transaction is
 added or edited in is part of **Transactions**, not a section of its own: **New
-transaction**, the primary button at the top of Transactions, opens it in the list's
+transaction**, the primary button beside the title of Transactions, opens it in the list's
 place (the heading and the tab's title say *New transaction* or *Edit transaction*,
 and Transactions stays the current section). The button is the server's
 (`view_transactions.actions`, the one marked `primary`). On a phone the raised **+** in
@@ -83,6 +83,37 @@ narrowing it, so the saved row is in sight; **Save and add another** (the server
 and *Back to Transactions* return to the list and put the keyboard back on New
 transaction; what was typed for a new entry is kept. An entry kept on this device
 while offline stays in the form, which says so.
+
+**One head on every screen (since 0.41).** Every section starts the same way, built
+from three shared pieces in `_shared/components.js` (`pageHead`, `toolbar`,
+`statStrip`) so that the list below starts as near the top as it can:
+
+| Piece | What it holds |
+|---|---|
+| Title row | The `h1` with its one line, and on the same row, at the right, what the screen can start: its main button first (New transaction, Add account, Add recurring transaction, New goal, New payee), then Import where there is one. The main button is the first thing the keyboard reaches after the title. |
+| Toolbar | One row under the title: what narrows the list from the left (Transactions: kind and search; Payees: search and *No type set*; Categories: search; Budget: the set-target row; Insights: the periods), what else can be done from the right (Transactions: Import statement, Export, Select, Recently deleted; Categories: the kinds). The search takes the spare width, up to 520px. |
+| Summary strip | The screen's figures in one line about 66px tall, a rule between them, the first a little larger: net worth and the three totals on Accounts, the three figures on Recurring, the planned surplus on Budget, how many goals stand in each state on Goals. |
+
+From 1280px up the title row, the toolbar and the strip are each one row. Narrower
+than that they wrap rather than run off the side; on a phone the main button has a
+line of its own under the title, the strip is two figures to a row, and Transactions
+still folds its secondary actions under **More**. An empty list is one line with the
+way to add what is missing beside the words. Debts, Home and Settings have nothing to
+start from their head and keep the plain title. Which button is the main one, and its
+words, are the server's (`primary` on the action; `view_accounts.add_action`).
+
+**Icons (since 0.41).** One set, `_shared/icons.js`: a 24 grid, one stroke width
+(1.75), drawn at 16, 20 or 24px; no emoji, no picture, no second style. The server
+names an icon by key and the page maps the key to the drawing. Every row of
+Transactions and every recurring transaction shows its category's icon in its tile and
+its **kind** on the tile's corner: a small round marker (arrow in for income, arrow
+out for spending, two arrows for a transfer, a slider for an adjustment), named for a
+screen reader (`kind_value`, `kind_icon` on the row). A debt repayment and investing
+are transfers and are told apart by their category's own icon. Each group of accounts
+has an icon (`type_icon`), each account subtype and each payee type its own, and every
+way into Import the same upload icon. A sheet seeded before 0.41 keeps its old icon
+names for two categories (dividends and interest, other spending); they are replaced
+when the lookup is read, so nothing needs re-seeding.
 
 A section's body is as wide as the window lets it be: the page has no width cap and is
 not centred. Lists and tables stretch, and card grids gain columns (account groups,
@@ -584,7 +615,7 @@ Since 0.35 every screen and state is held to WCAG 2.2 AA, and two tests keep it 
 
 Since 0.31 the Insights screen (side navigation; under More on a phone) shows trends
 over a period the server offers: the last 6 months (the default), the last 12, or
-this year. It is one GET, `view_insights` with `span`, and it is drawn exactly as
+this year, and since 0.41 four short ones (see *Periods of days* below). It is one GET, `view_insights` with `span`, and it is drawn exactly as
 sent: every figure, sentence, colour name and bar position is worked out in
 `api/insights-core.gs`; `app/sections/insights.js` adds nothing up.
 
@@ -596,6 +627,34 @@ sent: every figure, sentence, colour name and bar position is worked out in
 | Who gets the money? | The largest payees and the people the spending was for, with amount and share. |
 | Is my net worth growing? | Net worth at each month end, the change over the period, and how much of it came from saving (Income − Spending) and how much from everything else. |
 | Debt | What was owed at each month end and the interest and fees in each month. |
+
+**Periods of days (since 0.41).** Four more periods, listed before the three of
+months; the list, the labels and all the date arithmetic are the server's
+(`insightSpans_`, `api/insights-days.gs`), from today in the book's home timezone.
+
+| Period | Days it covers | Drawn |
+|---|---|---|
+| Last 7 days | The seven days ending today | Day by day |
+| Last week | The calendar week before this one, Monday to Sunday | Day by day |
+| Last 30 days | The thirty days ending today | Week by week, Monday to Sunday; the first and last week are cut to the period |
+| Last month | The calendar month before this one | Week by week, the same way |
+
+What each card does with a short period:
+
+| Card | Over days |
+|---|---|
+| Am I spending less than I earn? | A column per day or week. With no income, spending or left over anywhere in the period it says so in a sentence and draws no chart. |
+| Where is the money going? | A bar per day or week, or a sentence when nothing was spent. |
+| What changed this month? | Compares a month with earlier months, so it says it needs a period of months and draws nothing. |
+| Who gets the money? | Payees and people for exactly the days of the period. |
+| Is my net worth growing? | Net worth at the end of each day or week. The change is measured from the evening before the period began, so the first day's income and spending are part of it. |
+| Debt | What was owed at the end of each day or week; interest and fees per day or week, or a sentence when there were none. |
+
+The sheet holds this month and the three before it, so a short period is always
+worked out from the sheet, each amount at the rate of its own day (or the latest one
+before it); the sync's reports, which are by month, are not used for it, and
+`jobs/views/` has no Insights of its own. The weeks of *Last month* add up to the
+penny to that month in the six-month view.
 
 **Where a month's figures come from.** A month still in the sheet is worked out from
 the sheet, by the same code as Home (`monthSums_` in `api/home-core.gs`), so the

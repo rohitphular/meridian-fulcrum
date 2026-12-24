@@ -168,7 +168,7 @@ function netWorthMonths_(display, today) {
 // what is over the interest and fees added to that debt in that month; the
 // part left out is `costRepaid`. Interest paid from the bank is money that
 // left the bank on its own and changes nothing here.
-function monthSums_(wanted, display, categories, accountOf, cardLike, noRate) {
+function monthSums_(wanted, display, categories, accountOf, cardLike, noRate, keyOf) {
   // An amount in the display currency at the rate on `day`, to the penny; 0
   // (and the currency remembered for the note) when there is no rate.
   const inDisplay = function(amount, accountId, day) {
@@ -186,8 +186,10 @@ function monthSums_(wanted, display, categories, accountOf, cardLike, noRate) {
   });
   liveRows_(readTransactions_()).forEach(function(row) {
     const at = wallTimeText_(row.occurred_at);
-    if (!Object.prototype.hasOwnProperty.call(sums, at.slice(0, 7))) return;
-    const sum = sums[at.slice(0, 7)];
+    // Insights over days asks for other pieces than months (insights-days.gs).
+    const piece = keyOf === undefined ? at.slice(0, 7) : keyOf(at);
+    if (!Object.prototype.hasOwnProperty.call(sums, piece)) return;
+    const sum = sums[piece];
     sum.count++;
     const key = textOf_(row.subcategory_key);
     const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;

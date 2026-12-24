@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, card, chip, message, emptyState, button, icon, facts, showMsg } from '../core/ui.js';
+import { pageHead, statStrip, card, chip, message, emptyState, button, icon, facts, showMsg } from '../core/ui.js';
 import { newRequestId } from './add.js';
 
 // Answers that mean the goal on screen is out of date: the screen is loaded again.
@@ -73,11 +73,14 @@ export function goalsPage(g) {
   }
   if (g.status !== 'ok') return pageHead('Goals') + card('', '<p class="mut" role="status">Loading your goals…</p>');
   const d = g.data;
-  return pageHead(d.title, d.sub)
-    + (g.form !== null && g.form.draft !== null ? _form(g, d)
-      : `<div class="ctl goal-add">${button(d.add_label, { id: 'goalAdd', iconName: 'plus', variant: 'primary' })}</div>`)
+  const forming = g.form !== null && g.form.draft !== null;
+  // The title with New goal beside it (gone while the form is open), the
+  // server's count of goals by state in one strip, then the goals.
+  return pageHead(d.title, d.sub, forming ? '' : button(d.add_label, { id: 'goalAdd', iconName: 'plus', variant: 'primary' }))
+    + statStrip(d.figures, { className: 'goal-strip' })
+    + (forming ? _form(g, d) : '')
     + (d.goals.length === 0
-      ? `<div class="card">${emptyState(d.icon, d.empty_text)}</div>`
+      ? (forming ? '' : `<div class="card">${emptyState(d.icon, d.empty_text, button(d.add_label, { iconName: 'plus', data: { add: 'goal' } }))}</div>`)
       : `<div class="goals">${d.goals.map(goal => goalCard(goal, g, d)).join('')}</div>`)
     + _closed(d);
 }
@@ -275,7 +278,7 @@ function _attachEvents() {
     _capture();
     if (b !== null) {
       if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
-      if (b.id === 'goalAdd') { _openForm(null); return; }
+      if (b.id === 'goalAdd' || b.dataset.add !== undefined) { _openForm(null); return; }
       if (b.id === 'goalCancel') { g.form = null; _repaint(); return; }
       const { act, id } = b.dataset;
       if (act === 'edit') { _openForm(id); return; }

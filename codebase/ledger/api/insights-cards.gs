@@ -9,7 +9,7 @@
 // Income, Spending and Left over for each month, as Home has them, and the
 // savings rate: what was kept of the income, (income − spending) ÷ income.
 // Left over is Home's: what remains after debt repayments and investing too.
-function insightEarning_(months, flows, known, cardKinds, whole) {
+function insightEarning_(months, flows, known, cardKinds, whole, unit) {
   const series = [
     { key: 'income',   label: 'Income',    tone: 'teal' },
     { key: 'spending', label: 'Spending',  tone: 'ember' },
@@ -19,9 +19,20 @@ function insightEarning_(months, flows, known, cardKinds, whole) {
   known.forEach(function(flow) { income += flow.income; spending += flow.spending; left += flow.left; cards += flow.cards; });
   income = roundMoney_(income); spending = roundMoney_(spending); left = roundMoney_(left); cards = roundMoney_(cards);
   const rate = savingsRate_(income, spending);
-  const over = known.length === months.length ? countText_(months.length, 'month', 'months') : 'the ' + countText_(known.length, 'month', 'months') + ' with figures';
-  const kept = roundMoney_(income - spending);
+  const over = known.length === months.length ? countText_(months.length, unit.one, unit.many) : 'the ' + countText_(known.length, unit.one, unit.many) + ' with figures';
   const words = subtypeWords_(cardKinds);
+  const cardsLine = { text: whole(cards) + ' paid to ' + (words === '' ? 'card accounts' : words) + ' is not taken off Left over: what was bought on them is already in Spending.' };
+  // Over a period of days with no income, no spending and nothing left over
+  // in any of its pieces, a chart would be a row of empty columns: the card
+  // says so in words instead.
+  let count = 0;
+  known.forEach(function(flow) { count += flow.count; });
+  if (unit.key !== 'month' && known.every(function(flow) { return flow.income === 0 && flow.spending === 0 && flow.left === 0; })) {
+    return { key: 'earning', title: 'Am I spending less than I earn?', sub: '',
+      needs_text: (count === 0 ? 'Nothing was recorded in ' : 'No income or spending was recorded in ') + insightRange_(months) + '.',
+      lines: cards > 0 ? [cardsLine] : [], legend: [], charts: [], stack: null, lists: [], tables: [] };
+  }
+  const kept = roundMoney_(income - spending);
   return {
     key:   'earning',
     title: 'Am I spending less than I earn?',
@@ -32,15 +43,15 @@ function insightEarning_(months, flows, known, cardKinds, whole) {
       { text: rate === '' ? 'No income was recorded, so there is no savings rate.'
         : kept >= 0 ? 'You kept ' + rate + ' of your income: ' + whole(kept) + ' more came in than was spent.'
         : 'You spent ' + whole(-kept) + ' more than came in: a savings rate of ' + rate + '.' },
-    ].concat(cards > 0 ? [{ text: whole(cards) + ' paid to ' + (words === '' ? 'card accounts' : words) + ' is not taken off Left over: what was bought on them is already in Spending.' }] : []),
+    ].concat(cards > 0 ? [cardsLine] : []),
     legend: series.map(function(entry) { return { key: entry.key, label: entry.label, tone: entry.tone, text: whole(entry.key === 'income' ? income : entry.key === 'spending' ? spending : left), share_text: '' }; }),
-    charts: [insightChart_('', 'Income, spending and what was left over, month by month', series, flows.map(function(flow) {
+    charts: [insightChart_('', 'Income, spending and what was left over, ' + unit.by, series, flows.map(function(flow) {
       return flow.gap ? { month: flow.month, gap: true } : { month: flow.month, gap: false, values: [flow.income, flow.spending, flow.left], texts: [whole(flow.income), whole(flow.spending), whole(flow.left)] };
     }), 'No figures')],
     stack: null,
     lists: [],
-    tables: [insightTable_('Income, spending, left over and savings rate by month', ['Month', 'Income', 'Spending', 'Left over', 'Savings rate'], flows.map(function(flow) {
-      const label = monthOption_(flow.month).short_label;
+    tables: [insightTable_('Income, spending, left over and savings rate by ' + unit.one, [unit.head, 'Income', 'Spending', 'Left over', 'Savings rate'], flows.map(function(flow) {
+      const label = insightPeriod_(flow.month).short_label;
       if (flow.gap) return { label: label, cells: [insightCell_('No figures', 'mut'), insightCell_(''), insightCell_(''), insightCell_('')] };
       const monthRate = savingsRate_(flow.income, flow.spending);
       return { label: label, cells: [insightCell_(whole(flow.income)), insightCell_(whole(flow.spending)), insightCell_(whole(flow.left), flow.left < 0 ? 'neg' : ''), insightCell_(monthRate === '' ? '\u2013' : monthRate)] };
@@ -53,7 +64,7 @@ function insightEarning_(months, flows, known, cardKinds, whole) {
 // Spending by category group: one bar per month, as long as that month's
 // spending against the largest month's, cut into the groups. The groups with
 // the most spending over the span are named; the rest are one last group.
-function insightGroups_(months, flows, known, whole) {
+function insightGroups_(months, flows, known, whole, unit) {
   const totals = {}, labels = {};
   let spending = 0;
   known.forEach(function(flow) {
@@ -87,15 +98,15 @@ function insightGroups_(months, flows, known, whole) {
   return {
     key:   'groups',
     title: 'Where is the money going?',
-    sub:   none ? '' : 'Spending by category. Each bar is one month, as long as its spending against the largest month.',
-    needs_text: none ? 'No spending has been recorded in these months.' : '',
+    sub:   none ? '' : 'Spending by category. Each bar is one ' + unit.one + ', as long as its spending against the largest ' + unit.one + '.',
+    needs_text: none ? 'No spending has been recorded in these ' + unit.many + '.' : '',
     lines: none ? [] : [{ text: whole(spending) + ' spent' + (ranked.length === 0 ? '.' : ', most of it on ' + ranked[0].label + ' (' + insightShare_(ranked[0].amount, spending) + ').') }],
     legend: none ? [] : groups.map(function(group) { return { key: group.key, label: group.label, tone: group.tone, text: whole(group.amount), share_text: insightShare_(group.amount, spending) }; }),
     charts: [],
     stack: none ? null : {
-      label: 'Spending by category, month by month',
+      label: 'Spending by category, ' + unit.by,
       rows: flows.map(function(flow) {
-        const option = monthOption_(flow.month);
+        const option = insightPeriod_(flow.month);
         if (flow.gap) return { month: flow.month, label: option.short_label, gap: true, gap_text: 'No figures', text: option.label + ': No figures', total_text: '', percent: '0.00', segments: [] };
         const parts = groups.map(function(group) { return { group: group, amount: amountIn(flow, group) }; }).filter(function(part) { return part.amount > 0; });
         return {
@@ -110,8 +121,8 @@ function insightGroups_(months, flows, known, whole) {
       }),
     },
     lists: [],
-    tables: none ? [] : [insightTable_('Spending by category and month', ['Month'].concat(groups.map(function(group) { return group.label; })).concat(['Total']), flows.map(function(flow) {
-      const label = monthOption_(flow.month).short_label;
+    tables: none ? [] : [insightTable_('Spending by category and ' + unit.one, [unit.head].concat(groups.map(function(group) { return group.label; })).concat(['Total']), flows.map(function(flow) {
+      const label = insightPeriod_(flow.month).short_label;
       if (flow.gap) return { label: label, cells: [insightCell_('No figures', 'mut')].concat(groups.map(function() { return insightCell_(''); })) };
       return { label: label, cells: groups.map(function(group) { return insightCell_(whole(amountIn(flow, group))); }).concat([insightCell_(whole(flow.spending))]) };
     }).concat([{ label: 'Total', cells: groups.map(function(group) { return insightCell_(whole(group.amount)); }).concat([insightCell_(whole(spending))]) }]))],
@@ -174,7 +185,7 @@ function insightChanges_(flows, current, whole) {
 // The payees most was spent with, and what was spent for each person, over
 // the months of the span the sheet holds. A payee's share is of all spending
 // in those months; spending with no payee is its own row, so the rows add up.
-function insightPeople_(listMonths, months, spentWith, spentFor, noPayee, total, names, whole) {
+function insightPeople_(listMonths, months, spentWith, spentFor, noPayee, total, names, whole, unit) {
   const has = function(object, key) { return Object.prototype.hasOwnProperty.call(object, key); };
   const payeeName = {};
   readPayees_().forEach(function(row) { payeeName[String(row.id)] = textOf_(row.name); });
@@ -207,7 +218,7 @@ function insightPeople_(listMonths, months, spentWith, spentFor, noPayee, total,
     title: 'Who gets the money?',
     sub:   none ? '' : whole(total) + ' spent in ' + insightRange_(listMonths) + '.'
       + (partial ? ' Payees and people are kept month by month only while a month is in the sheet, so earlier months are not in these two lists.' : ''),
-    needs_text: none ? 'No spending has been recorded in ' + (listMonths.length === 0 ? 'these months' : insightRange_(listMonths)) + '.' : '',
+    needs_text: none ? 'No spending has been recorded in ' + (listMonths.length === 0 ? 'these ' + unit.many : insightRange_(listMonths)) + '.' : '',
     lines: [],
     legend: [],
     charts: [],
@@ -230,20 +241,23 @@ function insightPeople_(listMonths, months, spentWith, spentFor, noPayee, total,
 // exchange rates, adjustments, opening balances of accounts added, and the
 // part of a shared account that is not yours). Without those figures the
 // split is left out and the card says why.
-function insightWorth_(months, worths, flows, ratesMissing, today, whole) {
+// Over a period of days `opening` is the net worth the evening before it
+// began, and the change is measured from there, so that the whole period's
+// income and spending are in it; over months it is null.
+function insightWorth_(months, worths, flows, ratesMissing, today, whole, unit, opening) {
   const series = [{ key: 'net', label: 'Net worth', tone: 'teal' }];
   const known = worths.filter(function(worth) { return !worth.gap; });
-  const todayWords = shortDay_(today).split(' ').slice(0, 2).join(' ');
-  const when = function(worth) { return worth.month === today.slice(0, 7) ? 'today, ' + todayWords : 'the end of ' + monthOption_(worth.month).short_label; };
+  const when = function(worth) { return insightWhen_(worth.month, today); };
   const lines = [];
-  if (known.length >= 2) {
-    const first = known[0], last = known[known.length - 1];
+  if (known.length >= (opening === null ? 2 : 1)) {
+    const first = opening === null ? known[0] : opening, last = known[known.length - 1];
+    const firstWhen = opening === null ? when(first) : insightDayWords_(opening.day);
     const change = roundMoney_(last.net - first.net);
-    lines.push({ text: change === 0 ? 'Net worth is the same as at ' + when(first) + ': ' + whole(last.net) + '.'
-      : 'Net worth ' + (change > 0 ? 'rose' : 'fell') + ' by ' + whole(Math.abs(change)) + ' between ' + when(first) + ' and ' + when(last) + ', to ' + whole(last.net) + '.' });
-    const from = months.indexOf(first.month), to = months.indexOf(last.month);
+    lines.push({ text: change === 0 ? 'Net worth is the same as at ' + firstWhen + ': ' + whole(last.net) + '.'
+      : 'Net worth ' + (change > 0 ? 'rose' : 'fell') + ' by ' + whole(Math.abs(change)) + ' between ' + firstWhen + ' and ' + when(last) + ', to ' + whole(last.net) + '.' });
+    const from = opening === null ? months.indexOf(first.month) : -1, to = months.indexOf(last.month);
     const between = flows.slice(from + 1, to + 1);
-    if (between.some(function(flow) { return flow.gap; })) lines.push({ text: 'How much of that came from saving is left out: a month in between has no income and spending figures.' });
+    if (between.some(function(flow) { return flow.gap; })) lines.push({ text: 'How much of that came from saving is left out: a ' + unit.one + ' in between has no income and spending figures.' });
     else if (ratesMissing) lines.push({ text: 'How much of that came from saving is left out: an exchange rate is missing, so the figures would not add up.' });
     else {
       let saved = 0;
@@ -251,26 +265,26 @@ function insightWorth_(months, worths, flows, ratesMissing, today, whole) {
       saved = roundMoney_(saved);
       const rest = roundMoney_(change - saved);
       const signed = function(amount) { return (amount < 0 ? '\u2212' : '+') + whole(Math.abs(amount)); };
-      lines.push({ text: signed(saved) + ' from saving (income minus spending since ' + when(first).replace(/^the end of /, '') + '), and ' + signed(rest)
+      lines.push({ text: signed(saved) + ' from saving (income minus spending since ' + firstWhen.replace(/^the end of /, '') + '), and ' + signed(rest)
         + ' from everything else: what investments are worth, exchange rates, adjustments, accounts added, and the part of a shared account that is not yours.' });
     }
   }
   return {
     key:   'worth',
     title: 'Is my net worth growing?',
-    sub:   'What you owned minus what you owed at each month end, at that day\u2019s exchange rate.',
-    needs_text: known.length === 0 ? 'There is no net worth figure for these months yet.' : known.length === 1 ? 'The change in net worth needs two months. This is the first.' : '',
+    sub:   'What you owned minus what you owed ' + unit.ends + ', at that day\u2019s exchange rate.',
+    needs_text: known.length === 0 ? 'There is no net worth figure for these ' + unit.many + ' yet.' : known.length === 1 && opening === null ? 'The change in net worth needs two ' + unit.many + '. This is the first.' : '',
     lines: lines,
     legend: [],
-    charts: known.length === 0 ? [] : [insightChart_('', 'Net worth at each month end', series, worths.map(function(worth) {
+    charts: known.length === 0 ? [] : [insightChart_('', 'Net worth ' + unit.ends, series, worths.map(function(worth) {
       return worth.gap ? { month: worth.month, gap: true } : { month: worth.month, gap: false, values: [worth.net], texts: [whole(worth.net)] };
     }), 'No figure')],
     stack: null,
     lists: [],
-    tables: known.length === 0 ? [] : [insightTable_('Net worth by month', ['Month', 'Net worth', 'Change'], worths.map(function(worth, i) {
-      const label = monthOption_(worth.month).short_label;
+    tables: known.length === 0 ? [] : [insightTable_('Net worth by ' + unit.one, [unit.head, 'Net worth', 'Change'], worths.map(function(worth, i) {
+      const label = insightPeriod_(worth.month).short_label;
       if (worth.gap) return { label: label, cells: [insightCell_('No figure', 'mut'), insightCell_('')] };
-      const before = i > 0 && !worths[i - 1].gap ? worths[i - 1] : null;
+      const before = i > 0 && !worths[i - 1].gap ? worths[i - 1] : i === 0 && opening !== null ? opening : null;
       const change = before === null ? null : roundMoney_(worth.net - before.net);
       return { label: label, cells: [insightCell_(whole(worth.net), worth.net < 0 ? 'neg' : ''),
         insightCell_(change === null ? '\u2013' : change === 0 ? 'No change' : (change > 0 ? '+' : '\u2212') + whole(Math.abs(change)))] };
@@ -283,7 +297,7 @@ function insightWorth_(months, worths, flows, ratesMissing, today, whole) {
 // What was owed at each month end (Debts' Total owed, for today), and the
 // cost of debt in each month: spending in the cost-of-debt category, interest
 // and fees, as Debts adds it up.
-function insightDebt_(months, worths, flows, whole) {
+function insightDebt_(months, worths, flows, whole, unit, opening) {
   const costOf = function(flow) { return Object.prototype.hasOwnProperty.call(flow.groups, DEBT_COST_CATEGORY) ? flow.groups[DEBT_COST_CATEGORY].amount : 0; };
   const owedKnown = worths.filter(function(worth) { return !worth.gap; });
   const costKnown = flows.filter(function(flow) { return !flow.gap; });
@@ -292,26 +306,29 @@ function insightDebt_(months, worths, flows, whole) {
   cost = roundMoney_(cost);
   owedKnown.forEach(function(worth) { if (worth.owed !== 0) anyOwed = true; });
   const card = { key: 'debt', title: 'Debt', sub: '', needs_text: '', lines: [], legend: [], charts: [], stack: null, lists: [], tables: [] };
-  if (!anyOwed && cost === 0) { card.needs_text = 'No debt in these months: nothing was owed, and no interest or fees were recorded.'; return card; }
-  card.sub = 'What you owed at each month end, and what the debt cost you in interest and fees each month.';
+  if (!anyOwed && cost === 0) { card.needs_text = 'No debt in these ' + unit.many + ': nothing was owed, and no interest or fees were recorded.'; return card; }
+  card.sub = 'What you owed ' + unit.ends + ', and what the debt cost you in interest and fees each ' + unit.one + '.';
   if (owedKnown.length > 0) {
-    const first = owedKnown[0], last = owedKnown[owedKnown.length - 1];
+    // Over a period of days, against the evening before it began.
+    const first = opening === null ? owedKnown[0] : opening, last = owedKnown[owedKnown.length - 1];
+    const asAt = opening === null ? insightAsAt_(first.month) : 'on ' + insightDayWords_(opening.day);
     const change = roundMoney_(last.owed - first.owed);
-    card.lines.push({ text: 'You owe ' + whole(last.owed) + (owedKnown.length < 2 ? '.' : change === 0 ? ', the same as at the end of ' + monthOption_(first.month).short_label + '.'
-      : ', ' + whole(Math.abs(change)) + (change < 0 ? ' less' : ' more') + ' than at the end of ' + monthOption_(first.month).short_label + '.') });
-    card.charts.push(insightChart_('Total owed', 'What was owed at each month end', [{ key: 'owed', label: 'Owed', tone: 'slate' }], worths.map(function(worth) {
+    card.lines.push({ text: 'You owe ' + whole(last.owed) + (owedKnown.length < 2 && opening === null ? '.' : change === 0 ? ', the same as ' + asAt + '.'
+      : ', ' + whole(Math.abs(change)) + (change < 0 ? ' less' : ' more') + ' than ' + asAt + '.') });
+    card.charts.push(insightChart_('Total owed', 'What was owed ' + unit.ends, [{ key: 'owed', label: 'Owed', tone: 'slate' }], worths.map(function(worth) {
       return worth.gap ? { month: worth.month, gap: true } : { month: worth.month, gap: false, values: [worth.owed], texts: [whole(worth.owed)] };
     }), 'No figure'));
   }
   if (costKnown.length > 0) {
-    card.lines.push({ text: cost === 0 ? 'No interest or fees were recorded in these months.'
-      : 'Interest and fees came to ' + whole(cost) + ' over ' + (costKnown.length === flows.length ? '' : 'the ') + countText_(costKnown.length, 'month', 'months') + (costKnown.length === flows.length ? '' : ' with figures') + '.' });
-    card.charts.push(insightChart_('Cost of debt', 'Interest and fees in each month', [{ key: 'cost', label: 'Interest and fees', tone: 'amber' }], flows.map(function(flow) {
+    card.lines.push({ text: cost === 0 ? 'No interest or fees were recorded in these ' + unit.many + '.'
+      : 'Interest and fees came to ' + whole(cost) + ' over ' + (costKnown.length === flows.length ? '' : 'the ') + countText_(costKnown.length, unit.one, unit.many) + (costKnown.length === flows.length ? '' : ' with figures') + '.' });
+    // Over a period of days with no cost at all, the sentence is enough: no chart of empty columns.
+    if (unit.key === 'month' || cost !== 0) card.charts.push(insightChart_('Cost of debt', 'Interest and fees ' + unit.each, [{ key: 'cost', label: 'Interest and fees', tone: 'amber' }], flows.map(function(flow) {
       return flow.gap ? { month: flow.month, gap: true } : { month: flow.month, gap: false, values: [costOf(flow)], texts: [whole(costOf(flow))] };
     }), 'No figures'));
   }
-  card.tables = [insightTable_('What was owed and what the debt cost, by month', ['Month', 'Owed', 'Interest and fees'], months.map(function(month, i) {
-    return { label: monthOption_(month).short_label, cells: [
+  card.tables = [insightTable_('What was owed and what the debt cost, by ' + unit.one, [unit.head, 'Owed', 'Interest and fees'], months.map(function(month, i) {
+    return { label: insightPeriod_(month).short_label, cells: [
       worths[i].gap ? insightCell_('No figure', 'mut') : insightCell_(whole(worths[i].owed)),
       flows[i].gap ? insightCell_('No figures', 'mut') : insightCell_(whole(costOf(flows[i]))),
     ] };

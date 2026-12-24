@@ -122,7 +122,7 @@ test('with no payees the screen still offers the button, in the action colour, w
   await p.show();
   const page = p.dom.mount.innerHTML;
   assert.ok(page.includes('No payees yet. Add one here, or type a name in the Payee field when you add a transaction.'));
-  assert.match(page, /<div class="ctl pay-act"><button type="button" data-go="import:payees"><svg[\s\S]*?<\/svg>Import payees<\/button><button type="button" id="payNew" class="primary"><svg[\s\S]*?<\/svg>New payee<\/button><\/div><div id="payAdd"><\/div>/);
+  assert.match(page, /<div class="ph-acts"><button type="button" id="payNew" class="primary"><svg[\s\S]*?<\/svg>New payee<\/button><button type="button" data-go="import:payees"><svg[\s\S]*?<\/svg>Import payees<\/button><\/div><\/div><div id="payAdd"><\/div>/);   // in the title row since 0.41
   assert.equal(page.includes('id="payQ"'), false);   // nothing to search yet
   assert.equal(p.form(), '');
   await p.press({ id: 'payNew' });
@@ -148,9 +148,9 @@ test('Save sends create_payee once with what was typed; the toast is the server\
   s.spend({ payee_name: 'Tesco' });
   const p = await screen(s);
   await p.show();
-  // First on the page, above the summaries, the search and the filter.
-  assert.match(p.dom.mount.innerHTML, /<\/div><div class="ctl pay-act"><button type="button" data-go="import:payees"><svg[\s\S]*?<\/svg>Import payees<\/button><button type="button" id="payNew" class="primary"><svg[\s\S]*?<\/svg>New payee<\/button><\/div><div id="payAdd"><\/div><div id="payTop">/);
-  assert.match(p.dom.mount.innerHTML, /id="payUnset" aria-pressed="false">No type set \(1\)<\/button><\/div><div id="payList"><\/div>/);
+  // First on the page, in the title row; its form opens above the search, the filter and the summaries.
+  assert.match(p.dom.mount.innerHTML, /<div class="ph-acts"><button type="button" id="payNew" class="primary"><svg[\s\S]*?<\/svg>New payee<\/button><button type="button" data-go="import:payees"><svg[\s\S]*?<\/svg>Import payees<\/button><\/div><\/div><div id="payAdd"><\/div><div class="tools pay-filter">/);
+  assert.match(p.dom.mount.innerHTML, /id="payUnset" aria-pressed="false">No type set \(1\)<\/button><\/div><\/div><div id="payNotes">[\s\S]*?<\/div><div class="pay-split"><div id="payTop">[\s\S]*<\/div><div id="payList">/);
   await p.press({ id: 'payNew' });
   Object.assign(p.state.payees.draft, { name: 'Corner Shop', payee_type_key: 'merchant', area: 'Leeds' });
   const id = p.state.payees.draft.request_id;
@@ -332,7 +332,7 @@ test('the section holds no word, list or limit of its own for the new payee, and
   assert.match(css, /button\{[^}]*min-height:44px/);
   assert.match(css, /button\.primary\{background:var\(--ember\)/);
   assert.match(css, /\.ctl\{display:flex;gap:8px;align-items:center;flex-wrap:wrap\}/);
-  assert.ok(css.includes('.pay-act{margin-bottom:14px;justify-content:flex-end}') && css.includes('.pay-new{'));
+  assert.ok(css.includes('.ph-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;') && css.includes('.pay-new{'));
   assert.equal(/\.pay-new[^{]*\{[^}]*(min-)?width:\s*\d{3,}px/.test(css), false);
 });
 

@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, card, chip, message, emptyState, button } from '../core/ui.js';
+import { pageHead, toolbar, card, chip, message, emptyState, button } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -17,6 +17,7 @@ export function renderInsights(mount) {
   _mount = mount;
   mount.innerHTML = `<div id="insRoot">${insightsPage(state.insights)}</div>`;
   _attachEvents();
+  _showChosen();
   if (state.insights.status === 'idle') _load();
 }
 
@@ -37,14 +38,15 @@ export function insightsPage(s) {
     + _spans(d)
     + d.notes.map(note => (note.tone === 'warn' ? message('warn', note.text) : `<p class="hint ins-note">${esc(note.text)}</p>`)).join('')
     + (d.empty
-      ? `<div class="card">${emptyState(d.empty_icon, d.empty_text)}<div class="ctl ins-add">${button(d.add_label, { id: 'insAdd', iconName: 'plus', variant: 'primary' })}</div></div>`
+      ? `<div class="card">${emptyState(d.empty_icon, d.empty_text, button(d.add_label, { id: 'insAdd', iconName: 'plus', variant: 'primary' }))}</div>`
       : d.cards.map(insightCard).join(''));
 }
 
 // The periods the server offers; the one it used is pressed.
 function _spans(d) {
   const options = d.spans.map(option => `<button type="button" data-span="${esc(option.value)}" aria-pressed="${option.selected === true}">${esc(option.label)}</button>`).join('');
-  return `<div class="chips ins-spans" role="group" aria-label="${esc(d.span_label)}">${options}</div>`;
+  // The screen's toolbar (0.41): the periods, in one row.
+  return toolbar(`<div class="chips ins-spans" role="group" aria-label="${esc(d.span_label)}">${options}</div>`, '', { className: 'ins-tools' });
 }
 
 // One question: its sentences, then whatever the server sent to draw, then
@@ -143,4 +145,14 @@ async function _load() {
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
   if (state.section === 'insights' && _mount !== null) draw('insights', renderInsights, _mount);
+}
+
+// On a narrow screen the periods are one row that scrolls sideways: the one
+// in use is brought into sight, in the middle of the row. Only the row moves,
+// never the page.
+function _showChosen() {
+  const row = el('insRoot')?.querySelector?.('.ins-spans') ?? null;
+  const chosen = row?.querySelector('[aria-pressed="true"]') ?? null;
+  if (chosen === null || typeof row.getBoundingClientRect !== 'function' || !(row.scrollWidth > row.clientWidth)) return;
+  row.scrollLeft += chosen.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - chosen.getBoundingClientRect().width) / 2;
 }

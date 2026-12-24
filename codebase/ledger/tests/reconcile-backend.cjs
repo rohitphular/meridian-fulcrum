@@ -124,7 +124,7 @@ test('the comparison says matches, higher or lower in a sentence, with the three
   assert.deepEqual(higher.facts[2], { label: 'Difference', text: '+\u00a312.40', tone: 'warn' });
   assert.match(higher.hint, /a transaction missing from Ledger, one entered twice, or a wrong amount/);
   // No balancing adjustment is offered: only the ways to correct the transactions.
-  assert.deepEqual(higher.links, [{ label: 'New transaction', icon: 'plus', section: 'add' }, { label: 'Import statement', icon: 'doc', section: 'import' }]);
+  assert.deepEqual(higher.links, [{ label: 'New transaction', icon: 'plus', section: 'add' }, { label: 'Import statement', icon: 'upload', section: 'import' }]);
   assert.equal(/adjust/i.test(JSON.stringify(higher)), false);
 
   const lower = saved(w.preview({ statement_balance: '2,650.00' }));

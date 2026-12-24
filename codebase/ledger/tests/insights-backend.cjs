@@ -185,7 +185,9 @@ test('the server offers the periods and says which one it used: six months unles
   const w = world();
   const data = w.insights();
   assert.equal(data.span, '6m');
-  assert.deepEqual(data.spans, [{ value: '6m', label: 'Last 6 months', selected: true }, { value: '12m', label: 'Last 12 months', selected: false }, { value: 'year', label: 'This year', selected: false }]);
+  // The periods of months, after the four of days that 0.41 added (insights-days-backend.cjs).
+  assert.deepEqual(data.spans.slice(-3), [{ value: '6m', label: 'Last 6 months', selected: true }, { value: '12m', label: 'Last 12 months', selected: false }, { value: 'year', label: 'This year', selected: false }]);
+  assert.equal(data.spans.length, 7);
   assert.equal(data.span_label, 'Period');
   for (const span of ['12m', 'year']) {
     const other = w.insights(span);
@@ -471,7 +473,7 @@ test('a new sheet with no transactions shows the server\u2019s empty state and n
   const data = w.insights();
   assert.deepEqual([data.empty, data.cards, data.notes, data.sub], [true, [], [], '']);
   assert.deepEqual([data.empty_text, data.empty_icon, data.add_label], ['Nothing to show yet. Trends appear here once transactions are recorded.', 'bars', 'New transaction']);
-  assert.equal(data.spans.length, 3);
+  assert.equal(data.spans.length, 7);
 });
 
 test('one month of data shows what it can, and says which cards need more history', () => {
@@ -703,7 +705,7 @@ test('view_insights is a GET behind sign-in that writes nothing, is never cached
   w.runtime.ctx.forgetTransactions_();
   assert.equal(bar(cardOf(w.insights('12m'), 'earning').charts[0], '2026-12', 'income').amount, '2300.00');
   assert.equal(bar(cardOf(first, 'earning').charts[0], '2026-12', 'income').amount, '2200.00');
-  assert.equal(w.runtime.get({ action: 'ping' }).data.version, '0.40');
+  assert.equal(w.runtime.get({ action: 'ping' }).data.version, '0.41');
 });
 
 test('a year of months is answered well inside the time a request has, from a sheet holding its window', () => {

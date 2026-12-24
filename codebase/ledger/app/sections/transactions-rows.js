@@ -1,6 +1,6 @@
 import { state } from '../core/state.js';
 import { esc } from '../core/utils.js';
-import { pageHead, card, chip, message, emptyState, button, icon } from '../core/ui.js';
+import { pageHead, card, kindChip, message, emptyState, button, icon } from '../core/ui.js';
 import { heldText } from '../core/months.js';
 import { selecting, _only } from './transactions-selection.js';
 
@@ -20,22 +20,42 @@ import { selecting, _only } from './transactions-selection.js';
 // stylesheet decides by the width of the screen which are in sight, so a wide
 // screen shows all of them as before. `more` is the folded ones being shown.
 // Since 0.39 the server marks one of them `primary` (New transaction, which
-// opens the form): it is drawn as the screen's main button, at every width.
+// opens the form): it is the screen's main button, at every width. Since 0.41
+// it stands in the title row (primaryAction) and the others are the right-hand
+// side of the toolbar, on the same line as the filter and the search; the
+// export choices open under that line (exportPanel).
 export function screenActions(data, exporting = false, more = false) {
   const actions = Array.isArray(data?.actions) ? data.actions : [];
   // A selection has its own bar in their place.
   if (actions.length === 0 || selecting(data)) return '';
-  const offer = actions.find(action => _isExport(action));
   const menu = _menu(data, actions);
   const folded = action => menu !== null && menu.keys.includes(action.key);
-  return `<div class="ctl tx-act${menu !== null && more ? ' open' : ''}">${actions.map(action => (_isExport(action)
-    ? `<button type="button"${folded(action) ? ' class="tx-sec"' : ''} data-export="${esc(action.key)}" aria-expanded="${exporting}">${icon(action.icon)}${esc(action.label)}</button>`
+  if (actions.every(action => action?.primary === true)) return '';
+  return `<div class="ctl tx-act${menu !== null && more ? ' open' : ''}">${actions.map(action => (action?.primary === true ? ''
+    : _isExport(action) ? `<button type="button"${folded(action) ? ' class="tx-sec"' : ''} data-export="${esc(action.key)}" aria-expanded="${exporting}">${icon(action.icon)}${esc(action.label)}</button>`
     : typeof action?.mode === 'string' ? button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { mode: action.mode } })
     : typeof action?.view === 'string' ? button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { view: action.view } })
-    : button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : action.primary === true ? 'primary' : '', data: { go: action.section } }))).join('')}`
+    : button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { go: action.section } }))).join('')}`
     + (menu === null ? '' : `<button type="button" class="tx-more-btn" data-more="actions" aria-expanded="${more}">${icon(menu.icon)}${esc(menu.label)}</button>`)
-    + '</div>'
-    + (exporting && offer !== undefined ? exportChoices(offer.export) : '');
+    + '</div>';
+}
+
+// The screen's main button, for the title row: the action the server marks
+// `primary`. `variant` '' draws the same action as a plain button (beside the
+// words of an empty list). Nothing while a selection is on, or from a server
+// that marks none.
+export function primaryAction(data, variant = 'primary') {
+  const actions = Array.isArray(data?.actions) ? data.actions : [];
+  const main = actions.find(action => action?.primary === true && typeof action.section === 'string');
+  if (main === undefined || selecting(data)) return '';
+  return button(main.label, { iconName: main.icon, variant, data: { go: main.section } });
+}
+
+// The export choices, under the toolbar, while Export is open.
+export function exportPanel(data, exporting = false) {
+  const actions = Array.isArray(data?.actions) ? data.actions : [];
+  const offer = actions.find(action => _isExport(action));
+  return exporting && offer !== undefined && !selecting(data) ? exportChoices(offer.export) : '';
 }
 
 // What the server folds on a narrow screen, or null: from a server that does
@@ -88,11 +108,12 @@ export function deletedReadable(d) {
 
 export function _deletedPage() {
   const v = state.deleted;
-  const back = label => `<div class="ctl tx-act">${button(label, { id: 'txDeletedBack', iconName: 'left' })}</div>`;
-  if (v.status === 'failed') return pageHead('Transactions') + back(BACK_LABEL) + card('', message('err', v.message) + button('Try again', { id: 'txDeletedRetry', iconName: 'sync', variant: 'primary' }));
-  if (v.status !== 'ok') return pageHead('Transactions') + back(BACK_LABEL) + card('', '<p class="mut" role="status">Loading what was deleted…</p>');
+  // The way back stands in the title row (0.41).
+  const back = label => button(label, { id: 'txDeletedBack', iconName: 'left' });
+  if (v.status === 'failed') return pageHead('Transactions', '', back(BACK_LABEL)) + card('', message('err', v.message) + button('Try again', { id: 'txDeletedRetry', iconName: 'sync', variant: 'primary' }));
+  if (v.status !== 'ok') return pageHead('Transactions', '', back(BACK_LABEL)) + card('', '<p class="mut" role="status">Loading what was deleted…</p>');
   const d = v.data;
-  return pageHead(d.title, d.summary) + back(d.back_label)
+  return pageHead(d.title, d.summary, back(d.back_label))
     + (d.rows.length === 0 ? '' : `<p class="hint tx-del-hint">${esc(d.hint)}</p>`)
     + `<div class="card" id="txDeleted">${d.rows.length === 0 ? emptyState('trash', d.empty_text) : d.rows.map(deletedRow).join('')}</div>`;
 }
@@ -102,7 +123,7 @@ export function _deletedPage() {
 export function deletedRow(row) {
   const locked = typeof row.locked_text === 'string' && row.locked_text !== '';
   return '<div class="row">'
-    + chip(row.icon, row.kind_key)
+    + kindChip(row.icon, kindOf(row))
     + `<div class="body"><div class="t">${esc(row.title)}</div><div class="m">${esc(row.line)}</div><div class="m">${esc(row.deleted_text)}</div></div>`
     + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div></div>`
     + `<div class="row-acts">${locked ? `<span class="tx-ask">${esc(row.locked_text)}</span>` : ''}`
@@ -122,10 +143,14 @@ export function _day(day) {
   return `<div class="day"><span>${esc(day.label)}</span><span>${esc(day.spent_text)}</span></div>${day.rows.map(_row).join('')}`;
 }
 
+// What kind of transaction a row is, as the server names it: the marker on
+// the row's tile (kindChip).
+export const kindOf = row => ({ key: row.kind_key, label: row.kind_value, icon: row.kind_icon });
+
 function _row(row) {
   const open = state.transactions.open === row.id;
   return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
-    + chip(row.icon, row.kind_key)
+    + kindChip(row.icon, kindOf(row))
     + `<div class="body"><div class="t">${esc(row.title)}</div><div class="m">${esc(row.line)}</div></div>`
     + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div></div>`
     + (open ? `<div class="row-acts">${_actions(row)}</div>` : '');

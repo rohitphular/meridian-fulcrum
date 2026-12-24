@@ -1,6 +1,9 @@
 // Line icons: 24 grid, stroke 1.75, drawn with currentColor.
 // One map for the whole app. Category and subtype icons are data: the lookups
 // carry an icon name from this map.
+// One set, one weight: every icon is strokes on the same 24 grid, and is shown
+// at 16, 20 or 24 pixels (the stylesheet's .ic sizes). No emoji, no filled
+// shapes, no pictures from anywhere else.
 
 export const ICONS = {
   logo: '<path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M6 17a2 2 0 0 1 2-2h11M10 8h5M10 11.5h3"/>',
@@ -66,6 +69,18 @@ export const ICONS = {
   stop: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9h6v6H9z"/>',
   flag: '<path d="M6 21V4"/><path d="M6 5h11l-2.5 4 2.5 4H6"/>',
   bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/>',
+  // 0.41: a file going in (Import), where a file coming out is `download`
+  upload: '<path d="M12 16V5"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/>',
+  // investment income: two coins, one behind the other
+  coins: '<circle cx="9" cy="14" r="5.5"/><path d="M12.5 5.2a5.5 5.5 0 1 1 5.6 9.1"/><path d="M9 11.8v4.4"/>',
+  // "other": a plain box
+  box: '<path d="M3.5 8 12 3.5 20.5 8v8L12 20.5 3.5 16z"/><path d="M3.5 8 12 12.5 20.5 8M12 12.5v8"/>',
+  // the Investments group: a pie with a slice lifted out
+  pie: '<path d="M11 4.5a8 8 0 1 0 8.5 8.5H11z"/><path d="M14.5 3.5a6 6 0 0 1 6 6h-6z"/>',
+  // a tenant: a door
+  door: '<path d="M6.5 20.5v-16h11v16"/><path d="M4 20.5h16M14 12.5h.01"/>',
+  // a payee whose type is not set
+  question: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.5-1.2 1-1.2 1.9M12 16.6h.01"/>',
   dot: '<circle cx="12" cy="12" r="2"/>'
 };
 

@@ -11,6 +11,10 @@
 //   - a month that is in neither is a gap: it is marked and named in one
 //     sentence, never drawn as zero.
 //
+// A period of days (the last 7 or 30 days, last week, last month) is cut into
+// days or weeks in place of months, and is always worked out from the sheet:
+// insights-days.gs.
+//
 // This file holds the months, the drawing helpers and view_insights; the six
 // cards it puts together are in insights-cards.gs.
 // =============================================================================
@@ -29,12 +33,18 @@ const INSIGHT_MIN_EARLIER = 2;
 
 const INSIGHT_EMPTY_ICON = 'bars';
 
-// The spans offered. `months` 0 means since January of this year.
+// The spans offered, shortest first. A span of months: `months` 0 means since
+// January of this year. A span of days (`by` says how it is cut up, `days`
+// how many end today; insightDays_ has the two calendar ones).
 function insightSpans_() {
   return [
-    { value: '6m',   label: 'Last 6 months',  months: 6 },
-    { value: '12m',  label: 'Last 12 months', months: 12 },
-    { value: 'year', label: 'This year',      months: 0 },
+    { value: '7d',         label: 'Last 7 days',    months: 0,  days: 7,  by: 'day' },
+    { value: 'last_week',  label: 'Last week',      months: 0,  days: 7,  by: 'day' },
+    { value: '30d',        label: 'Last 30 days',   months: 0,  days: 30, by: 'week' },
+    { value: 'last_month', label: 'Last month',     months: 0,  days: 31, by: 'week' },
+    { value: '6m',         label: 'Last 6 months',  months: 6,  days: 0,  by: 'month' },
+    { value: '12m',        label: 'Last 12 months', months: 12, days: 0,  by: 'month' },
+    { value: 'year',       label: 'This year',      months: 0,  days: 0,  by: 'month' },
   ];
 }
 
@@ -59,9 +69,11 @@ function monthEnd_(month) {
   return new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
 }
 
-// 'Jul 2026 to Dec 2026'; one month is just its name.
+// 'Jul 2026 to Dec 2026'; one month is just its name. Days and weeks are
+// named by their first and last day: '17 Dec to 23 Dec 2026'.
 function insightRange_(months) {
   if (months.length === 0) return '';
+  if (months[0].length !== 7) return insightDayRange_(insightPeriod_(months[0]).from, insightPeriod_(months[months.length - 1]).to);
   const first = monthOption_(months[0]).short_label, last = monthOption_(months[months.length - 1]).short_label;
   return months.length === 1 ? first : first + ' to ' + last;
 }
@@ -109,10 +121,11 @@ function insightChart_(title, label, series, columns, gapText) {
     zero:  zero.toFixed(2),
     series: series.map(function(entry) { return { key: entry.key, label: entry.label, tone: entry.tone }; }),
     columns: columns.map(function(column, i) {
-      const option = monthOption_(column.month);
-      const name = option.short_label.slice(0, 3);
-      // The year is written under the first column and under every January.
-      const year = i === 0 || column.month.slice(5, 7) === '01' ? column.month.slice(0, 4) : '';
+      const option = insightPeriod_(column.month);
+      const name = option.tick;
+      // The year is written under the first column and under every January;
+      // under a day its date, under a week its last day.
+      const year = option.unit !== 'month' ? option.tick_sub : i === 0 || column.month.slice(5, 7) === '01' ? column.month.slice(0, 4) : '';
       if (column.gap) return { month: column.month, label: name, year: year, gap: true, gap_text: gapText, text: option.label + ': ' + gapText, bars: [] };
       return {
         month: column.month, label: name, year: year, gap: false, gap_text: '',
@@ -195,15 +208,19 @@ function buildInsightsView_(spanValue, display, today) {
   if (cutoffMonth === '' || reported.length > 0) {
     start = [firstInSheet].concat(cutoffMonth === '' ? [] : reported.slice(0, 1)).filter(function(month) { return month !== ''; }).sort()[0] || '';
   }
-  const spanMonths = insightMonths_(span, current);
-  const months = spanMonths.filter(function(month) { return start === '' || month >= start || month === current; });
+  // A period of days is cut into days or weeks, all of them drawn.
+  const short = span.days > 0;
+  const unit = insightUnit_(span.by);
+  const spanMonths = short ? insightPieces_(span, today) : insightMonths_(span, current);
+  const months = short ? spanMonths : spanMonths.filter(function(month) { return start === '' || month >= start || month === current; });
   const trimmed = spanMonths.length - months.length;
+  const keyOf = short ? insightKeyOf_(months) : function(at) { return at.slice(0, 7); };
 
   // ── Income, spending and the rest, per month ───────────────────────────────
   const noRate = {};
   const wanted = {};
   months.filter(inSheet).forEach(function(month) { wanted[month] = true; });
-  const sums = monthSums_(wanted, display, categories, accountOf, cardLike, noRate);
+  const sums = monthSums_(wanted, display, categories, accountOf, cardLike, noRate, keyOf);
   let reportAt = '';       // the newest report a figure was taken from
   let reportRates = false; // a report's month had an amount left out for want of a rate
   let wrongCurrency = '';  // the currency a report that could not be used is in
@@ -299,7 +316,7 @@ function buildInsightsView_(spanValue, display, today) {
   };
   const worths = months.map(function(month) {
     if (inSheet(month)) {
-      const day = month === current ? today : monthEnd_(month);
+      const day = short ? insightPeriod_(month).to : month === current ? today : monthEnd_(month);
       const worth = worthOn(day);
       return { month: month, gap: false, net: worth.net, owed: worth.owed };
     }
@@ -311,6 +328,10 @@ function buildInsightsView_(spanValue, display, today) {
     if (Array.isArray(report.payload.missing_rates) && report.payload.missing_rates.length > 0) reportRates = true;
     return { month: month, gap: false, net: net, owed: owed };
   });
+  // Over a period of days the change is measured from the evening before it
+  // began, so the first day's own income and spending are part of it.
+  const eve = short ? insightDayPlus_(insightPeriod_(months[0]).from, -1) : '';
+  const opening = short && inSheet(months[0]) ? Object.assign({ day: eve }, worthOn(eve)) : null;
 
   // ── Payees and people: the months the sheet holds ──────────────────────────
   // The reports keep a payee's and a person's total over all time, not month
@@ -326,7 +347,7 @@ function buildInsightsView_(spanValue, display, today) {
   let listTotal = 0, noPayee = 0;
   transactions.forEach(function(row) {
     const at = wallTimeText_(row.occurred_at);
-    if (!has(listed, at.slice(0, 7))) return;
+    if (!has(listed, keyOf(at))) return;
     const key = textOf_(row.subcategory_key);
     if (!has(categories, key) || textOf_(categories[key].kind_key) !== SPENDING_KIND) return;
     const account = has(accountOf, String(row.from_account_id)) ? accountOf[String(row.from_account_id)] : null;
@@ -351,18 +372,18 @@ function buildInsightsView_(spanValue, display, today) {
   const range = insightRange_(months);
   const todayWords = shortDay_(today).split(' ').slice(0, 2).join(' ');
   const cards = empty ? [] : [
-    insightEarning_(months, flows, known, cardKinds, whole),
-    insightGroups_(months, flows, known, whole),
-    insightChanges_(flows, current, whole),
-    insightPeople_(listMonths, months, spentWith, spentFor, noPayee, listTotal, names, whole),
-    insightWorth_(months, worths, flows, Object.keys(noRate).length > 0 || reportRates, today, whole),
-    insightDebt_(months, worths, flows, whole),
+    insightEarning_(months, flows, known, cardKinds, whole, unit),
+    insightGroups_(months, flows, known, whole, unit),
+    short ? insightChangesShort_(spans) : insightChanges_(flows, current, whole),
+    insightPeople_(listMonths, months, spentWith, spentFor, noPayee, listTotal, names, whole, unit),
+    insightWorth_(months, worths, flows, Object.keys(noRate).length > 0 || reportRates, today, whole, unit, opening),
+    insightDebt_(months, worths, flows, whole, unit, opening),
   ];
 
   // What the reader should know before reading the cards.
   const missing = Object.keys(noRate);
-  const flowGaps = flows.filter(function(flow) { return flow.gap; }).map(function(flow) { return monthOption_(flow.month).short_label; });
-  const worthGaps = worths.filter(function(worth, i) { return worth.gap && !flows[i].gap; }).map(function(worth) { return monthOption_(worth.month).short_label; });
+  const flowGaps = flows.filter(function(flow) { return flow.gap; }).map(function(flow) { return insightPeriod_(flow.month).short_label; });
+  const worthGaps = worths.filter(function(worth, i) { return worth.gap && !flows[i].gap; }).map(function(worth) { return insightPeriod_(worth.month).short_label; });
   const age = reportAge_(reportAt, today);
   const notes = [];
   if (!empty && flowGaps.length > 0) {
@@ -379,7 +400,8 @@ function buildInsightsView_(spanValue, display, today) {
 
   return {
     title:            'Insights',
-    sub:              empty ? '' : range + ', in ' + display + '. ' + monthOption_(current).label.split(' ')[0] + ' is up to today, ' + todayWords + '.',
+    sub:              empty ? '' : short ? range + ', in ' + display + ', ' + unit.by + (unit.key === 'week' ? ' (Monday to Sunday)' : '') + '.' + (insightPeriod_(months[months.length - 1]).to === today ? ' Today, ' + todayWords + ', is not over.' : '')
+      : range + ', in ' + display + '. ' + monthOption_(current).label.split(' ')[0] + ' is up to today, ' + todayWords + '.',
     display_currency: display,
     today:            today,
     span:             span.value,

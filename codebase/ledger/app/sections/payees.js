@@ -4,7 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { importButton } from './import-table.js';
-import { pageHead, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { pageHead, toolbar, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
 // Answers that mean the row on screen is out of date: the list is loaded again.
@@ -80,17 +80,19 @@ function _page() {
   }
   if (p.status !== 'ok') return pageHead('Payees') + card('', '<p class="mut" role="status">Loading payees…</p>');
   const d = p.data;
-  const add = canAdd(d) ? button(d.add.label, { id: 'payNew', iconName: 'plus', variant: 'primary' }) : '';
-  // The button and its form come first, above the summaries, so adding a
-  // payee never needs a scroll.
-  const top = (add === '' ? '' : `<div class="ctl pay-act">${importButton(d.import_action)}${add}</div>`) + '<div id="payAdd"></div>';
-  if (d.count === 0) return pageHead('Payees') + top + card('', emptyState('store', d.empty_text));
-  return pageHead('Payees', ' ')
+  // The title with the server's two buttons beside it (0.41). The new payee's form
+  // opens straight under the title, so adding one never needs a scroll.
+  const acts = canAdd(d) ? button(d.add.label, { id: 'payNew', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action) : '';
+  const top = '<div id="payAdd"></div>';
+  if (d.count === 0) return pageHead('Payees', '', acts) + top + card('', emptyState('store', d.empty_text, canAdd(d) ? button(d.add.label, { iconName: 'plus', data: { add: 'payee' } }) : ''));
+  // One row: the search and the "no type" filter. Then the list, with the
+  // three summaries beside it on a wide window and over it on a narrow one.
+  return pageHead('Payees', ' ', acts)
     + top
-    + '<div id="payTop"></div>'
-    + `<div class="ctl pay-filter"><div class="search">${icon('search')}<input id="payQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(p.q)}"></div>`
-    + `<button type="button" id="payUnset" aria-pressed="${d.filter.unset_only === true}">${esc(d.unset.label)}</button></div>`
-    + '<div id="payList"></div>';
+    + toolbar(`<div class="search">${icon('search')}<input id="payQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(p.q)}"></div>`
+      + `<button type="button" id="payUnset" aria-pressed="${d.filter.unset_only === true}">${esc(d.unset.label)}</button>`, '', { className: 'pay-filter' })
+    + '<div id="payNotes"></div>'
+    + '<div class="pay-split"><div id="payTop"></div><div id="payList"></div></div>';
 }
 
 // What the server says about the all-time figures: a quiet line, or a warning
@@ -126,7 +128,8 @@ function _paint() {
   if (el('payAdd') !== null) el('payAdd').innerHTML = state.payees.mode === 'new' && canAdd(d) ? tieHints(_new()) : '';
   if (el('payList') === null) return;
   el('payRoot').querySelector('.ph .sub').textContent = d.summary;
-  el('payTop').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report) + cardsNote(d.cards_note) + `<div class="grid pay-cards">${d.cards.map(_card).join('')}</div>`;
+  el('payNotes').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report);
+  el('payTop').innerHTML = cardsNote(d.cards_note) + `<div class="grid pay-cards">${d.cards.map(_card).join('')}</div>`;
   const unset = el('payUnset');
   unset.setAttribute('aria-pressed', String(d.filter.unset_only === true));
   unset.textContent = d.unset.label;
@@ -327,7 +330,7 @@ function _attachEvents() {
     if (b !== null && b.id === 'payRetry') { _load(); return; }
     if (p.status !== 'ok') return;
     if (b !== null && b.id === 'payUnset') { p.unset = !p.unset; _refresh(); return; }
-    if (b !== null && b.id === 'payNew') { _openNew(); return; }
+    if (b !== null && (b.id === 'payNew' || b.dataset.add !== undefined)) { _openNew(); return; }
     if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (b !== null && b.dataset.act === 'cancel-new') { _closeNew(); return; }
     if (b !== null && b.dataset.act !== undefined) {

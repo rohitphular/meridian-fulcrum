@@ -82,7 +82,7 @@ test('the page from a real answer: the title and its line, the set-target row, c
   const html = budgetPage(screen(data), options);
   assert.ok(html.startsWith('<div class="ph"><h1>Budget</h1><p class="sub">The line on each bar is how far through the month you are.</p></div>'));
   // The set-target row: the server's list grouped by category, the amount on the decimal keypad, one primary button, the hint.
-  assert.ok(html.includes('<div class="ctl bud-set"><select id="budSub" aria-label="Subcategory"><optgroup label="'));
+  assert.ok(html.includes('<div class="tools bud-set"><div class="tools-l"><select id="budSub" aria-label="Subcategory"><optgroup label="'));
   assert.ok(html.includes('<optgroup label="Food"><option value="groceries">Groceries</option><option value="eating-out">Eating out</option>'));
   assert.equal(html.includes('monthly-pay'), false);
   assert.ok(html.includes('<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="Monthly target in GBP" aria-describedby="budHint" enterkeyhint="done" placeholder="Monthly target in GBP" value="">'));
@@ -248,7 +248,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
 
 test('the styles Budget uses exist', () => {
   const css = read('app/style/ledger.css');
-  for (const rule of ['.bud{', '.bud-top{', '.bud-n{', '.bud-v{', '.bud-v b{', '.bud .bar{', '.bud-left{', '.bud-left.neg{', '.bud.sub{', '.bar u{', '.bar i.over{', '.two{', '.bud-set{', '.bud-set>select{', '.bud-set>input{',
+  for (const rule of ['.bud{', '.bud-top{', '.bud-n{', '.bud-v{', '.bud-v b{', '.bud .bar{', '.bud-left{', '.bud-left.neg{', '.bud.sub{', '.bar u{', '.bar i.over{', '.two{', '.tools{', '.tools-l{', '.bud-set .tools-l>select{', '.bud-set .tools-l>input{',
     '.bud-set .hint{', '.bud-invite{', '.bud-note{', '.bud-people{'])
     assert.ok(css.includes(rule), rule);
 });

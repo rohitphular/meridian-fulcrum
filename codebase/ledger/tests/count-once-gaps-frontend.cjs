@@ -49,7 +49,8 @@ test('Budget draws the planned surplus with the server\'s sentence about repayme
   assert.ok(html.includes('<small>' + budget.planned.note + '</small>'));
   assert.ok(html.includes('>£1,680</b>'));   // 2,000 − (200 + 20 + 30) − (100 − 30)
   assert.equal(recurring.figures.find(entry => entry.key === 'commitments').note, 'bills and debt repayments; £20 to buy now pay later accounts is already counted as bills');
-  assert.ok(read('app/sections/recurring.js').includes('esc(figure.note)') || read('app/sections/recurring.js').includes('esc(f.note)'));
+  // Since 0.41 the three figures are the shared strip, which escapes each note.
+  assert.ok(read('app/sections/recurring.js').includes('statStrip(d.figures,') && read('_shared/components.js').includes('<small>${esc(note)}</small>'));
 });
 
 test('no section works these figures out or holds their words: the new fields are not read in the browser', () => {

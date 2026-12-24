@@ -51,7 +51,7 @@ test('a transaction is added with the keyboard only', attempt(() => app, async (
   await tabTo('#tabNav [data-section="transactions"]');
   await page.press('Enter');
   await app.settled();
-  await tabTo('#txRoot .tx-act > button.primary');
+  await tabTo('#txRoot .ph-acts > button.primary');
   assert.equal(await page.eval('document.activeElement.textContent.trim()'), 'New transaction');
   await page.press('Enter');
   await app.says('#view h1', 'New transaction');

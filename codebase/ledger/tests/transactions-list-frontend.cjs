@@ -121,7 +121,7 @@ test('a row shows Edit and Delete; Delete asks in the same line and sends the up
   assert.equal(source.split('deleteTransaction').length, 2);
   assert.ok(source.includes("if (b.dataset.act === 'yes') _delete(id);"));
   const css = read('app/style/ledger.css');
-  for (const rule of ['.tx-filter{', '.tx-ask{', '.tx-sub{']) assert.ok(css.includes(rule), rule);
+  for (const rule of ['.tools{', '.tools .search{', '.tx-ask{', '.tx-sub{']) assert.ok(css.includes(rule), rule);
 });
 
 test('editDraft fills the form from get_transaction, and what it sends back is saved by the server', async () => {
