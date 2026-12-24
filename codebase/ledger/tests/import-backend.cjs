@@ -486,7 +486,7 @@ test('every new failure has a sentence of its own, and the import module logs co
     'import_choices_invalid', 'import_nothing_chosen', 'import_row_invalid'];
   const fallback = runtime.ctx.errorMessage_('no_such_code_at_all');
   for (const code of codes) assert.notEqual(runtime.ctx.errorMessage_(code), fallback, code);
-  const source = fs.readFileSync(path.join(API, 'import-core.gs'), 'utf8');
+  const source = ['import-core.gs', 'import-parse.gs', 'import-rows.gs'].map(file => fs.readFileSync(path.join(API, file), 'utf8')).join('\n');
   const used = [...source.matchAll(/error: '(import_[a-z_]+)'/g)].map(match => match[1]);
   assert.deepEqual([...new Set(used)].sort(), [...codes].sort());
   // Every log line is a function name and counts: no cell of the file can reach one.

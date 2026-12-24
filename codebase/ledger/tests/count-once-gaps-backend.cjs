@@ -240,7 +240,7 @@ test('the sentences name the kinds of account by the labels in the sheet, in lis
   assert.equal(s.get({ action: 'view_budget', month: '2026-12' }).planned.note, '£80 of repayments to pay in 3 accounts is a commitment: no recurring spending on them covers it.');
   // No file of the server names a kind of account in a sentence about repayments.
   const fs = require('node:fs'), path = require('node:path');
-  for (const file of ['home-core.gs', 'recurring-core.gs', 'budgets-core.gs', 'debts-core.gs']) {
+  for (const file of ['home-core.gs', 'recurring-core.gs', 'recurring-view.gs', 'budgets-core.gs', 'debts-core.gs']) {
     const source = fs.readFileSync(path.join(__dirname, '..', 'api', file), 'utf8').split('\n').filter(line => !line.trim().startsWith('//')).join('\n');
     assert.equal(/'[^'\n]*\b(to|on) (the )?cards\b[^'\n]*'/.test(source), false, file);
     assert.equal(/credit-card|bnpl/.test(source), false, file);

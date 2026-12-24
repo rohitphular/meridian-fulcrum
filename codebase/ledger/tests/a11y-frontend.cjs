@@ -496,6 +496,25 @@ if (require.main === module) {
     assert.equal(p.el('announcer').textContent, '');
   });
 
+  test('the tab is named after the heading on screen: an edit says "Edit transaction", and a screen with no heading keeps its section\u2019s name (0.37)', async () => {
+    const { tabTitle } = await load('app/core/nav.js');
+    assert.equal(tabTitle('Add transaction', 'Edit transaction'), 'Edit transaction \u00b7 Ledger');
+    assert.equal(tabTitle('Add transaction', 'Add transaction'), 'Add transaction \u00b7 Ledger');
+    for (const none of ['', '   ', null, undefined]) assert.equal(tabTitle('Home', none), 'Home \u00b7 Ledger');
+    // The heading is read from the page after every draw, so a section that draws itself again is named again.
+    const nav = read('app/core/nav.js');
+    assert.match(nav, /onDraw\(\(\) => \{ _syncLayer\(\); _syncTitle\(\); \}\);/);
+    const sync = nav.split('function _syncTitle()')[1].split('\n}')[0];
+    assert.ok(sync.includes("el('view')?.querySelector('.ph h1')") && sync.includes('document.title = tabTitle(section.label,'));
+    // Only the section that says its heading changes: Home's heading is the month, and its tab still says Home.
+    assert.ok(sync.includes('if (section === undefined || section.headingTitle !== true) return;'));
+    const { SECTIONS } = await load('app/sections/sections.js');
+    assert.deepEqual(SECTIONS.filter(section => section.headingTitle === true).map(section => section.key), ['add']);
+    assert.ok(sync.includes('if (state.locked === true || state.section === null) return;'), 'never behind the sign-in gate');
+    // The add form's heading is the one thing that differs, and it is still written once.
+    assert.ok(read('app/sections/add-form.js').includes("const title = e === null ? 'Add transaction' : 'Edit transaction';"));
+  });
+
   test('what moves, and what is focused: every transition and animation stands down for reduced motion, and the focus ring is never taken away', () => {
     const css = read('app/style/ledger.css').replace(/\/\*[\s\S]*?\*\//g, ''), tokens = read('_shared/style-tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
     // In ledger.css nothing moves outside a no-preference block.

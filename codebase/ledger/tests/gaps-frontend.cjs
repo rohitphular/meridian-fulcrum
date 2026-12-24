@@ -10,6 +10,7 @@ const { test, mock } = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -47,7 +48,7 @@ test('a draft gets its request id the first time it is saved and keeps it until 
   endEdit(add);
   assert.equal(add.requestId, null);
 
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   // Sent with the create, cleared only by a success, and dropped when another subcategory is chosen.
   assert.match(source, /const requestId = draftRequestId\(a\);\n  const response = await LedgerAPI\.createTransaction\(\{ \.\.\.body, request_id: requestId \}\);/);
   assert.match(source, /if \(response\.ok === true && a\.requestId === requestId\) a\.requestId = null;/);
@@ -67,7 +68,8 @@ test('no form sends a second change while one is on its way, whichever way it is
     'app/sections/transactions.js': [['async function _delete(', '_sending']],
     'app/sections/budget.js': [['async function _set()', 'if (_sending || el(\'budSub\') === null) return;']],
     'app/sections/categories.js': [['async function _seed()', 'if (_sending) return;']],
-    'app/sections/settings.js': [['async function _save(key)', 'if (_sending || el(\'setValue\') === null) return;'], ['async function _run(call, done)', 'if (_sending) return;'], ['async function _benSend(', '_benSending'], ['async function _benAdd()', '_benSending']],
+    'app/sections/settings.js': [['async function _save(key)', 'if (_sending || el(\'setValue\') === null) return;'], ['async function _run(call, done)', 'if (_sending) return;']],
+    'app/sections/settings-beneficiaries.js': [['async function _benSend(', '_benSending'], ['async function _benAdd()', '_benSending']],
   };
   for (const [file, functions] of Object.entries(guarded)) {
     const source = read(file);
@@ -80,7 +82,7 @@ test('no form sends a second change while one is on its way, whichever way it is
       assert.ok(body.indexOf(guard) !== -1 && body.indexOf(guard) < sends, `${file}: ${name} can send while another change is on its way`);
     }
   }
-  assert.equal(read('app/sections/add.js').match(/_saveEdit\(/g).length, 2, '_saveEdit is called from _save alone');
+  assert.equal(sectionSource('add').match(/_saveEdit\(/g).length, 2, '_saveEdit is called from _save alone');
   // And no other function in a screen sends a change: each LedgerAPI call that writes is inside one of the above.
   const writes = /LedgerAPI\.(create|update|delete|close|merge|retire|stop|set|seed|install|fetchRatesToday)\w*\(/g;
   for (const file of fs.readdirSync(path.join(ROOT, 'app/sections'))) {
@@ -154,7 +156,7 @@ test('a sync whose answer was lost is followed to its end: what counts as lost, 
   assert.deepEqual(syncOutcome({}), { steps: [], passed: false, message: 'The sync has stopped. Its steps are below.' });
   assert.equal(syncOutcome(null).passed, false);
 
-  const source = read('app/sections/settings.js');
+  const source = sectionSource('settings');
   // Followed while the job says it is running, with no limit of its own; the page opened mid-run follows too.
   assert.match(source, /if \(readable && status\.data\.sync\.running === true\) \{ _syncFollow\(\); return; \}/);
   assert.match(source, /if \(response\.data\.sync\.running === true && !now\.running\) \{ _syncPaint\(\); _syncFollow\(\); return; \}/);

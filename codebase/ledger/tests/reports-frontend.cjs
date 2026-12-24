@@ -10,6 +10,7 @@ const { gasRuntime } = require('./support/gas-runtime.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionFiles } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 const code = file => read(file).replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
 const text = html => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -155,7 +156,7 @@ test('Debts says where interest and fees so far comes from, under the list, and 
 });
 
 test('the sections work no figure out and name no report: the words and numbers are the server\u2019s', () => {
-  for (const file of ['app/sections/home.js', 'app/sections/payees.js', 'app/sections/debts.js', 'app/sections/settings.js']) {
+  for (const file of ['app/sections/home.js', 'app/sections/payees.js', 'app/sections/debts.js', ...sectionFiles('settings')]) {
     const source = code(file);
     for (const word of ['monthly-summary', 'payee-totals', 'debt-cost', 'all time', 'Earlier months', 'days old', 'generated ']) {
       assert.equal(source.includes(word), false, `${file} has "${word}"`);

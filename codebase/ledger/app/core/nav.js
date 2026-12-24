@@ -40,13 +40,32 @@ export function showSection(key, { push = true } = {}) {
   if (changed && el('announcer') !== null) el('announcer').textContent = section.label;
 }
 
+// What the browser tab says: the heading on screen, or the section's own name
+// when the screen has none.
+export function tabTitle(label, heading) {
+  const text = String(heading ?? '').trim();
+  return `${text === '' ? label : text} \u00b7 Ledger`;
+}
+
+// Called after every draw, for a section whose heading changes with what it
+// is doing (`headingTitle` in sections.js: the add form on a transaction being
+// edited says "Edit transaction"): the tab is named as the page reads.
+function _syncTitle() {
+  if (state.locked === true || state.section === null) return;
+  const section = _byKey(state.section);
+  if (section === undefined || section.headingTitle !== true) return;
+  const heading = el('view')?.querySelector('.ph h1') ?? null;
+  document.title = tabTitle(section.label, heading === null ? '' : heading.textContent);
+}
+
 // Told just before another section is opened.
 let _beforeOpen = null;
 export function onOpen(fn) { _beforeOpen = typeof fn === 'function' ? fn : null; }
 
 function _drawSection(section) {
   // The tab's title says which section is on screen (main.js puts the app's name back at the gate).
-  document.title = `${section.label} \u00b7 Ledger`;
+  // A section whose heading changes is named after its heading once it is drawn (_syncTitle).
+  document.title = tabTitle(section.label, '');
   if (section.sheetOnly === true && isOlder() && heldReadable(state.settings.data)) { draw(section.key, mount => _renderHeld(section, mount), _mount()); return; }
   draw(section.key, section.render, _mount());
 }
@@ -285,5 +304,5 @@ export function initNav() {
     if (_closeTop()) e.preventDefault();
   });
   globalThis.addEventListener?.('popstate', _onPop);
-  onDraw(_syncLayer);
+  onDraw(() => { _syncLayer(); _syncTitle(); });
 }

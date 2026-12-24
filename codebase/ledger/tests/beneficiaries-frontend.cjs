@@ -10,6 +10,7 @@ const { gasRuntime } = require('./support/gas-runtime.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 
 // A seeded server with a bank account and a savings account.
@@ -102,7 +103,7 @@ test('the hint under the chips is exactly what the server stores, for every numb
   // More people than the server sent a split for: no line, never a guess.
   assert.equal(splitHint({ ...f.who_for, even_splits: [[100]] }, chips, ['rohit', 'reena']), '');
   // Nothing is worked out here: the shares are looked up in the server's table.
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   const hint = source.split('export function splitHint(')[1].split('\n}')[0];
   assert.ok(hint.includes('whoFor.even_splits[keys.length - 1]') && hint.includes('whoFor.split_text'));
   assert.equal(/Math\.|\/ |\* |100/.test(hint), false);
@@ -158,7 +159,7 @@ test('editing preselects the transaction\'s beneficiaries; unchanged they are no
 });
 
 test('the Who for row is drawn from the payload, escaped, and a tap changes only the chips and the line under them', () => {
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   const field = source.split('function _who(form, d)')[1].split('\n}')[0];
   for (const use of ['esc(w.label)', 'esc(chip.beneficiary_key)', 'esc(chip.beneficiary_value)', 'esc(splitHint(']) assert.ok(field.includes(use), use);
   assert.ok(field.includes('class="chips"') && field.includes('aria-pressed=') && field.includes('type="button"'));
@@ -231,7 +232,7 @@ test('the Beneficiaries card renders view_beneficiaries: unset values show as No
 });
 
 test('the Settings card hardcodes no relationship or yes-or-no list, saves on change, and stays open across the reload', () => {
-  const source = read('app/sections/settings.js');
+  const source = sectionSource('settings');
   for (const word of ['partner', 'child', 'parent', 'relative', 'friend', 'Not set', '>Yes<', '>No<', "'self'"]) assert.equal(source.includes(word), false, word);
   for (const use of ['esc(d.summary)', 'esc(row.name)', 'esc(row.line)', 'esc(row.note)', 'esc(row.retire.ask)', 'esc(row.relationship_text)', 'esc(d.add.label)', 'esc(d.add.button)',
     'esc(f.beneficiary_value)', 'esc(f.birth_year)', 'esc(d.not_set)', 'esc(o.label)', 'esc(flag.label)', "message('err', b.error)", "message('err', b.addError)"]) assert.ok(source.includes(use), use);
@@ -255,7 +256,7 @@ test('the Settings card hardcodes no relationship or yes-or-no list, saves on ch
 test('Transactions shows who a spend was for in the server\'s line, and a beneficiary filter as a chip that removes itself', async () => {
   const { listFilter } = await load('app/sections/transactions.js');
   assert.deepEqual(listFilter({ kind: '', q: '', sub: '', who: 'reena' }), { kind: '', q: '', subcategory_key: '', beneficiary: 'reena' });
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   assert.ok(source.includes('esc(d.filter.beneficiary_value)') && source.includes('id="txWhoClear"'));
   assert.ok(source.includes("if (b !== null && b.id === 'txWhoClear') { state.transactions.who = ''; _refresh(); return; }"));
   assert.equal(/who_for|for \$\{/.test(source), false);   // the line is the server's; nothing is put together here

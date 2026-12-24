@@ -8,6 +8,7 @@ const { gasRuntime } = require('./support/gas-runtime.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 
 // A seeded server with a bank account, a card and a loan.
@@ -35,13 +36,15 @@ test('Transactions and Add are sections, first after Home, with icons that exist
   const { hasIcon } = await load('_shared/icons.js');
   const { dockLayout } = await load('_shared/utils.js');
   const sections = read('app/sections/sections.js');
-  const entries = [...sections.matchAll(/\{ key: '([a-z]+)', label: '([A-Za-z ]+)',(?: dockLabel: '([A-Za-z]+)',)? icon: '([a-z]+)', render: \w+(, month: true)?(, sheetOnly: true)? \}/g)];
+  const entries = [...sections.matchAll(/\{ key: '([a-z]+)', label: '([A-Za-z ]+)',(?: dockLabel: '([A-Za-z]+)',)? icon: '([a-z]+)', render: \w+(, month: true)?(, sheetOnly: true)?(, headingTitle: true)? \}/g)];
   assert.deepEqual(entries.map(m => m[1]), ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
   for (const m of entries) assert.equal(hasIcon(m[4]), true, m[4]);
   assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['home', 'transactions', 'budget', 'debts', 'recurring']);   // Recurring is a month screen too (task 12), Debts (task 13) and Budget (task 14)
   // The screens that work on the sheet: for a month held in Postgres they show the held card (task 16).
   assert.deepEqual(entries.filter(m => m[6] !== undefined).map(m => m[1]), ['add', 'budget', 'debts', 'recurring']);
   assert.equal(entries[2][3], 'Add');
+  // The one screen whose heading changes (Add transaction, Edit transaction): its tab follows the heading (0.37).
+  assert.deepEqual(entries.filter(m => m[7] !== undefined).map(m => m[1]), ['add']);
   // Eight sections (Payees joined in task 09, Home in task 11, Recurring in task 12): four in the phone dock with Add raised in the middle, the rest under More.
   assert.deepEqual(dockLayout(entries.map(m => m[1])), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings'], raised: true });
 });
@@ -72,7 +75,7 @@ test('the picker lists the chosen kind, and with text searches every kind throug
   assert.deepEqual(found, searchCategories(categories, 'sal'));
   assert.deepEqual(pickList(categories, 'income', 'groc').map(row => [row.subcategory_key, row.kind_key]), [['groceries', 'spending']]);
   assert.deepEqual(pickList(categories, 'spending', 'zzzz'), []);
-  assert.ok(read('app/sections/add.js').includes("from '../core/category-search.js'"));
+  assert.ok(sectionSource('add').includes("from '../core/category-search.js'"));
 });
 
 test('typed values survive a change of category: sal → Monthly pay switches the kind and keeps the amount', async () => {
@@ -175,7 +178,7 @@ test('the month picker steps through the server\'s list and never past its ends'
 });
 
 test('the add form escapes server text and hardcodes no kind, category, account rule or money', () => {
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   const fields = ['kind.kind_key', 'kind.kind_value', 'side.label', 'side.hint', 'side.empty_text', 'form.accounts_link', 'account.id', 'account.label',
     'category.description', 'category.subcategory_value', 'category.category_value', 'row.subcategory_key', 'row.subcategory_value', 'row.category_value', 'row.kind_value',
     'd.amount', 'd.description', 'd.when', 'a.q', 'a.flash.text', 'a.flash.warn', 'a.error', 'form.empty_text'];
@@ -201,7 +204,7 @@ test('the add form escapes server text and hardcodes no kind, category, account 
 });
 
 test('the Transactions section escapes server text, keeps no list and does no sums', () => {
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   for (const field of ['row.id', 'row.title', 'row.line', 'row.amount_text', 'row.small_text', 'row.tone', 'day.label', 'day.spent_text']) {
     const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];
     assert.ok(uses.length > 0, field);

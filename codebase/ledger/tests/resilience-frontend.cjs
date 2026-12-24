@@ -12,6 +12,7 @@ const { stubDom } = require('./support/stub-dom.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionFiles, sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 const settle = async (turns = 12) => { for (let n = 0; n < turns; n++) await new Promise(resolve => setImmediate(resolve)); };
 
@@ -326,7 +327,7 @@ test('an answer that arrives after the app was locked is dropped, a cancelled ch
   const api = read('app/core/api.js');
   assert.match(api, /const POST_TIMEOUT_MS = 60000;/);
   // A saved entry whose answer carried no sentence still says Saved, in one box and not two empty ones.
-  assert.match(read('app/sections/add.js'), /a\.flash = \{ text: typeof said === 'string' && said !== '' \? said : 'Saved\.', warn: typeof warned === 'string' \? warned : '' \};/);
+  assert.match(sectionSource('add'), /a\.flash = \{ text: typeof said === 'string' && said !== '' \? said : 'Saved\.', warn: typeof warned === 'string' \? warned : '' \};/);
 });
 
 test('a save pressed again after its answer was lost, with the form changed, becomes an edit of the saved row with the changes kept', async () => {
@@ -356,7 +357,7 @@ test('a save pressed again after its answer was lost, with the form changed, bec
   assert.equal(s.runtime.get({ action: 'view_transactions', month: '2026-12' }).data.days.flatMap(day => day.rows).filter(row => row.line.includes('lunch') || row.title === 'lunch').length, 1);
   // When the edit ends the form is an empty new entry on the same account, not the corrected one again.
   assert.deepEqual([add.editing.keep.draft.amount, add.editing.keep.draft.from], ['', s.bank]);
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   assert.match(source, /rememberSent\(a\);\n  const requestId = draftRequestId\(a\);/);
   assert.match(source, /if \(response\.ok === true && correctionLost\(a, requestId, response\.data\)\) \{\n\s+correctSaved\(a, response\.data\);/);
 
@@ -368,7 +369,7 @@ test('a save pressed again after its answer was lost, with the form changed, bec
   const recurring = read('app/sections/recurring.js');
   assert.match(recurring, /await LedgerAPI\.createRecurring\(\{ \.\.\.body, request_id: f\.requestId \}\)/);
   assert.match(read('app/sections/accounts.js'), /await LedgerAPI\.createAccount\(\{ \.\.\.body, request_id: f\.requestId \}\)/);
-  assert.match(read('app/sections/settings.js'), /await LedgerAPI\.createBeneficiary\(name, b\.request\.id\)/);
+  assert.match(sectionSource('settings'), /await LedgerAPI\.createBeneficiary\(name, b\.request\.id\)/);
 });
 
 test('after a lost answer every form keeps what was typed and asks for fresh data; an account that is there by then is reported as saved', async () => {
@@ -378,7 +379,7 @@ test('after a lost answer every form keeps what was typed and asks for fresh dat
   assert.deepEqual([accountExists(data, ' lloyds '), accountExists(data, 'Monzo'), accountExists(data, '')], [true, false, false]);
   const keep = "document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));";
   for (const file of ['accounts', 'recurring', 'payees', 'budget', 'settings']) {
-    const source = read(`app/sections/${file}.js`);
+    const source = file === 'settings' ? sectionSource('settings') : read(`app/sections/${file}.js`);
     assert.ok(source.includes('LOST_ANSWERS.includes(response.error)') && source.includes(keep), file);
   }
   // An account changed in another tab: the form stays and the list is asked for again, so the next save is not refused for ever.
@@ -428,7 +429,7 @@ test('Escape and Back close the topmost thing that is open, one at a time; forms
   assert.match(nav, /addEventListener\?\.\('popstate', _onPop\)/);
   assert.match(nav, /history\.pushState\(entry, ''\)/);
   // Enter saves the setting that is being edited.
-  assert.match(read('app/sections/settings.js'), /if \(e\.key === 'Enter' && e\.target\.id === 'setValue' && e\.target\.tagName === 'INPUT' && state\.settings\.editing !== null\) \{ e\.preventDefault\(\); _save\(state\.settings\.editing\); \}/);
+  assert.match(sectionSource('settings'), /if \(e\.key === 'Enter' && e\.target\.id === 'setValue' && e\.target\.tagName === 'INPUT' && state\.settings\.editing !== null\) \{ e\.preventDefault\(\); _save\(state\.settings\.editing\); \}/);
 
   // The held card's month, when the list of months is not there (after a reload) or has a bad entry.
   assert.equal(heldLabel({ status: 'ok', data: { months: [{ month: '2026-07', label: 'July 2026 (Postgres)' }] } }, '2026-07'), 'July 2026 (Postgres)');
@@ -536,7 +537,7 @@ test('a name with a $ in it is only a name, the month list says when it failed, 
   assert.equal(fill('Split equally: {split}', { split: 'A$$AP $& $1 50%, You 50%' }), 'Split equally: A$$AP $& $1 50%, You 50%');
   assert.equal(fill('Implied rate: 1 {from} = {rate} {to}', { from: 'GBP', rate: '106.5000', to: 'INR' }), 'Implied rate: 1 GBP = 106.5000 INR');
   assert.equal(fill('{unknown} stays', {}), '{unknown} stays');
-  for (const file of ['app/sections/add.js', 'app/sections/recurring.js']) assert.equal(/\.replace\('\{/.test(read(file)), false, file);
+  for (const file of [...sectionFiles('add'), 'app/sections/recurring.js']) assert.equal(/\.replace\('\{/.test(read(file)), false, file);
 
   const { monthsReadable, MONTHS_FAILED_TEXT } = await load('app/core/months.js');
   const good = { current: '2026-12', months: [{ month: '2026-12', label: 'December 2026', short_label: 'Dec 2026' }] };
@@ -555,12 +556,12 @@ test('a name with a $ in it is only a name, the month list says when it failed, 
     const source = read('app/sections/' + file).replace('maxlength="4"', '');
     assert.equal(/maxlength="\d/.test(source), false, file);
   }
-  const fields = { 'add.js': ['addPayee', 'addDescription'], 'accounts.js': ['aName', 'aInst'], 'recurring.js': ['recName', 'recPayee'], 'payees.js': ['payName', 'payArea'], 'settings.js': ['benName', 'benValue'] };
+  const fields = { 'add-form.js': ['addPayee', 'addDescription'], 'accounts.js': ['aName', 'aInst'], 'recurring.js': ['recName', 'recPayee'], 'payees.js': ['payName', 'payArea'], 'settings-beneficiaries.js': ['benName', 'benValue'] };
   for (const [file, ids] of Object.entries(fields)) for (const id of ids) assert.match(read('app/sections/' + file), new RegExp(`<input id="${id}"[^>]*\\$\\{maxLength\\(`), id);
 });
 
 test('a row the server will not change shows its sentence in place of Edit and Delete, and the valuation field starts where the server says', () => {
-  const list = read('app/sections/transactions.js'), accounts = read('app/sections/accounts.js');
+  const list = sectionSource('transactions'), accounts = read('app/sections/accounts.js');
   assert.match(list, /if \(typeof row\.locked_text === 'string' && row\.locked_text !== ''\) return `<span class="tx-ask">\$\{esc\(row\.locked_text\)\}<\/span>`;/);
   assert.ok(list.indexOf('row.locked_text') < list.indexOf("button('Edit'"), 'before the buttons are made');
   assert.equal(/closed|is_active/.test(list.split('function _actions(row)')[1].split('\n}')[0].replace(/\/\/[^\n]*/g, '')), false, 'the rule is the server\u2019s');

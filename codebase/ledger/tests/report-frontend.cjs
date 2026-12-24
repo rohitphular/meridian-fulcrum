@@ -11,6 +11,7 @@ const { parse, all, byId, textOf } = require('./support/html-tree.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 const settle = async (turns = 8) => { for (let n = 0; n < turns; n++) await new Promise(resolve => setImmediate(resolve)); };
 
@@ -241,6 +242,6 @@ test('the failed screen is calm: the section\u2019s name, one sentence, Try agai
     assert.equal(problemsCard({ status: 'ok', data: { problems: bad }, clearing: false }), '');
   }
   // The card holds no sentence of its own.
-  const card = /export function problemsCard[\s\S]*?\n}\n/.exec(read('app/sections/settings.js'))[0];
+  const card = /export function problemsCard[\s\S]*?\n}\n/.exec(sectionSource('settings'))[0];
   assert.deepEqual((card.match(/>[A-Z][a-z]+ [a-z ]+</g) ?? []), []);
 });

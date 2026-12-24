@@ -1,0 +1,134 @@
+import { state } from '../core/state.js';
+import { esc } from '../core/utils.js';
+import { pageHead, card, chip, message, emptyState, button, icon } from '../core/ui.js';
+import { heldText } from '../core/months.js';
+import { selecting, _only } from './transactions-selection.js';
+
+// The Transactions list's markup: the buttons over the list and the export
+// choices, a day and its rows with what can be done to one, the chips of the
+// filter, and Recently deleted. Markup only: nothing here sends anything.
+
+// What can be started from this screen, as the server lists it: each button
+// opens the section its action names. A month read from Postgres has none.
+// An action with `export` (the server's choices of what to export) opens those
+// choices under the buttons instead (`exporting`).
+// An action with `mode` turns the list into a selection; one with `view`
+// shows another list in its place (Recently deleted).
+export function screenActions(data, exporting = false) {
+  const actions = Array.isArray(data?.actions) ? data.actions : [];
+  // A selection has its own bar in their place.
+  if (actions.length === 0 || selecting(data)) return '';
+  const offer = actions.find(action => _isExport(action));
+  return `<div class="ctl tx-act">${actions.map(action => (_isExport(action)
+    ? `<button type="button" data-export="${esc(action.key)}" aria-expanded="${exporting}">${icon(action.icon)}${esc(action.label)}</button>`
+    : typeof action?.mode === 'string' ? button(action.label, { iconName: action.icon, data: { mode: action.mode } })
+    : typeof action?.view === 'string' ? button(action.label, { iconName: action.icon, data: { view: action.view } })
+    : button(action.label, { iconName: action.icon, data: { go: action.section } }))).join('')}</div>`
+    + (exporting && offer !== undefined ? exportChoices(offer.export) : '');
+}
+
+const _isExport = action => action?.export !== null && typeof action?.export === 'object' && Array.isArray(action.export.choices);
+
+// What can be exported, in the server's words: one button per choice.
+export function exportChoices(offer) {
+  return `<div class="card tx-exp" id="txExport"><h2>${esc(offer.title)}</h2><p class="hint">${esc(offer.hint)}</p><div class="ctl">`
+    + offer.choices.map(choice => button(choice.label, { iconName: 'download', variant: 'primary', data: { scope: choice.scope } })).join('')
+    + button(offer.cancel_label, { id: 'txExportCancel', iconName: 'x' }) + '</div></div>';
+}
+
+// What an export asks for: the month and the filter exactly as the server
+// last understood them, which is what the list on screen is showing.
+export function exportQuery(data) {
+  const f = data.filter;
+  return { month: data.month, filter: { kind: f.kind, q: f.q, subcategory_key: f.subcategory_key, beneficiary: f.beneficiary ?? '' } };
+}
+
+// Hands the browser a file to save: the server's text under the server's name.
+// Nothing in it is read or changed here.
+export function saveFile(file) {
+  const url = URL.createObjectURL(new Blob([file.text], { type: file.mime }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.filename;
+  link.hidden = true;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const BACK_LABEL = 'Back to Transactions';
+
+export function deletedReadable(d) {
+  return d !== null && typeof d === 'object' && typeof d.title === 'string' && typeof d.summary === 'string' && typeof d.hint === 'string'
+    && typeof d.empty_text === 'string' && typeof d.back_label === 'string' && Array.isArray(d.rows)
+    && d.rows.every(row => row !== null && typeof row === 'object' && typeof row.id === 'string' && Array.isArray(row.actions));
+}
+
+export function _deletedPage() {
+  const v = state.deleted;
+  const back = label => `<div class="ctl tx-act">${button(label, { id: 'txDeletedBack', iconName: 'left' })}</div>`;
+  if (v.status === 'failed') return pageHead('Transactions') + back(BACK_LABEL) + card('', message('err', v.message) + button('Try again', { id: 'txDeletedRetry', iconName: 'sync', variant: 'primary' }));
+  if (v.status !== 'ok') return pageHead('Transactions') + back(BACK_LABEL) + card('', '<p class="mut" role="status">Loading what was deleted…</p>');
+  const d = v.data;
+  return pageHead(d.title, d.summary) + back(d.back_label)
+    + (d.rows.length === 0 ? '' : `<p class="hint tx-del-hint">${esc(d.hint)}</p>`)
+    + `<div class="card" id="txDeleted">${d.rows.length === 0 ? emptyState('trash', d.empty_text) : d.rows.map(deletedRow).join('')}</div>`;
+}
+
+// One deleted transaction: its line as the list showed it, when it was
+// deleted, and Restore, or the server's reason it cannot come back.
+export function deletedRow(row) {
+  const locked = typeof row.locked_text === 'string' && row.locked_text !== '';
+  return '<div class="row">'
+    + chip(row.icon, row.kind_key)
+    + `<div class="body"><div class="t">${esc(row.title)}</div><div class="m">${esc(row.line)}</div><div class="m">${esc(row.deleted_text)}</div></div>`
+    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div></div>`
+    + `<div class="row-acts">${locked ? `<span class="tx-ask">${esc(row.locked_text)}</span>` : ''}`
+    + _only(row.actions, action => action?.key === 'restore').map(action => button(action.label, { iconName: action.icon, data: { restore: row.id } })).join('') + '</div>';
+}
+
+// What the list is narrowed to besides the kind and the search: a
+// subcategory, a person. Each is a chip that removes itself.
+export function _filterChips(d) {
+  const who = d.filter.beneficiary ?? '';
+  const chips = (d.filter.subcategory_key === '' ? '' : `<button type="button" id="txSubClear" aria-pressed="true" title="Remove this filter">${esc(d.filter.subcategory_value)}${icon('x')}</button>`)
+    + (who === '' ? '' : `<button type="button" id="txWhoClear" aria-pressed="true" title="Remove this filter">${esc(d.filter.beneficiary_value)}${icon('x')}</button>`);
+  return chips === '' ? '' : `<div class="chips tx-sub">${chips}</div>`;
+}
+
+export function _day(day) {
+  return `<div class="day"><span>${esc(day.label)}</span><span>${esc(day.spent_text)}</span></div>${day.rows.map(_row).join('')}`;
+}
+
+function _row(row) {
+  const open = state.transactions.open === row.id;
+  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
+    + chip(row.icon, row.kind_key)
+    + `<div class="body"><div class="t">${esc(row.title)}</div><div class="m">${esc(row.line)}</div></div>`
+    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div></div>`
+    + (open ? `<div class="row-acts">${_actions(row)}</div>` : '');
+}
+
+// Delete asks in the same line before anything is sent.
+function _actions(row) {
+  // Frozen history: the whole line can be read, and nothing can be changed.
+  const held = heldText(state.transactions.data);
+  if (held !== '') return `<span class="tx-ask">${esc(held)}</span>`;
+  // A row the server will not change (one of its accounts is closed) says why
+  // in the server's words, in place of Edit and Delete.
+  if (typeof row.locked_text === 'string' && row.locked_text !== '') return `<span class="tx-ask">${esc(row.locked_text)}</span>`;
+  const data = { id: row.id };
+  if (state.transactions.deleting === row.id) {
+    return '<span class="tx-ask">Delete this transaction?</span>'
+      + button('Yes, delete', { iconName: 'trash', variant: 'danger', data: { ...data, act: 'yes' } })
+      + button('Keep', { iconName: 'x', data: { ...data, act: 'keep' } });
+  }
+  return button('Edit', { iconName: 'pencil', data: { ...data, act: 'edit' } }) + rowActions(row) + button('Delete', { iconName: 'trash', data: { ...data, act: 'delete' } });
+}
+
+// What else the server offers on this row (Repeat), between Edit and Delete.
+export function rowActions(row) {
+  return _only(Array.isArray(row.actions) ? row.actions : [], action => action !== null && typeof action === 'object' && typeof action.key === 'string' && typeof action.label === 'string')
+    .map(action => button(action.label, { iconName: action.icon, data: { id: row.id, act: action.key } })).join('');
+}

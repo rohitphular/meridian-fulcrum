@@ -67,10 +67,13 @@ for (const size of [DESKTOP, PHONE]) {
     await app.says('#view h1', 'Edit transaction');
     await page.waitFor('document.getElementById("addAmount")?.value === "40.00"');
     await assertSound(page, 'Edit transaction');
+    // The tab is named as the page reads: an edit is not "Add transaction" (0.37).
+    assert.equal(await page.eval('document.title'), 'Edit transaction \u00b7 Ledger');
     await page.fill('#addAmount', '45.50');
     await page.click('#addSave');
     await app.toast('Changes saved');
     await rowSays(name, '\u2212£45.50');
+    assert.equal(await page.eval('document.title'), 'Transactions \u00b7 Ledger');
 
     // Delete, then Undo from the toast.
     await deleteRow(name);

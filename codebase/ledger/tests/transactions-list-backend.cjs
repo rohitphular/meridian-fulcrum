@@ -369,8 +369,8 @@ test('nothing reads the transactions tab without liveRows_', () => {
     for (const match of source.matchAll(/(.{0,12})\b(readTransactions_\(\)|sheetToObjects\(transactionsSheet_\(\)\))/g)) {
       if (match[1].includes('function ')) continue;                                             // readTransactions_'s own definition
       if (match[2].startsWith('sheetToObjects')) { assert.ok(['accounts-core.gs', 'window-core.gs'].includes(file), file); continue; }   // its one read of the tab, and the prune, which removes deleted rows too
-      if (file === 'import-core.gs' && match[1].endsWith('const all = ')) continue;               // the import's duplicate check, which tells a deleted import apart (0.29)
-      if (file === 'transactions-bulk.gs' && match[1].endsWith(' every = ')) continue;      // a restore and Recently deleted are about the deleted rows (0.34)
+      if (file === 'import-rows.gs' && match[1].endsWith('const all = ')) continue;               // the import's duplicate check, which tells a deleted import apart (0.29)
+      if (['transactions-bulk.gs', 'transactions-restore.gs'].includes(file) && match[1].endsWith(' every = ')) continue;      // a restore and Recently deleted are about the deleted rows (0.34)
       reads++;
       assert.ok(match[1].endsWith('liveRows_('), `${file}: ${match[0]}`);
     }

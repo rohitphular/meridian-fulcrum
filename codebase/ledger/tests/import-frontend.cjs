@@ -11,6 +11,7 @@ const { stubDom } = require('./support/stub-dom.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 const settle = async (turns = 12) => { for (let n = 0; n < turns; n++) await new Promise(resolve => setImmediate(resolve)); };
 
@@ -117,7 +118,7 @@ test('Transactions draws the server\u2019s actions as buttons above the list, an
   assert.match(html, /^<div class="ctl tx-act"><button type="button" data-go="import"><svg/);
   assert.ok(html.includes('Import &lt;statement&gt;</button>'));
   assert.deepEqual([screenActions({}), screenActions({ actions: [] }), screenActions(null)], ['', '', '']);
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   assert.ok(source.includes('+ screenActions(d, t.exporting === true)\n    + `<div class="ctl tx-filter">'));
   assert.ok(source.includes("if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }"));
   assert.equal(/Import statement/.test(source), false);

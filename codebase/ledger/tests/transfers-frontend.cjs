@@ -8,6 +8,7 @@ const { gasRuntime } = require('./support/gas-runtime.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionFiles, sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 
 // A seeded server with two bank accounts in pounds, one in rupees, a card and a loan.
@@ -35,7 +36,7 @@ test('the kind control draws all four kinds from the server, and settle follows 
   assert.deepEqual(settle({ sub: null, kind: 'transfer' }, form), { kind: 'transfer', sub: 'move-money' });
   assert.deepEqual(settle({ sub: 'debt-repayment', kind: 'spending' }, form), { kind: 'transfer', sub: 'debt-repayment' });
   assert.deepEqual(settle({ sub: null, kind: 'adjustment' }, form), { kind: 'adjustment', sub: 'balance-increase' });
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   assert.ok(source.includes('form.kinds.map(kind =>'));
   const { hasIcon } = await load('_shared/icons.js');
   for (const kind of form.kinds) assert.equal(hasIcon(kind.icon), true, kind.icon);
@@ -84,7 +85,7 @@ test('with one account for both sides the form cannot be saved, and says a secon
   assert.ok(form.other_empty_text.length > 0);
   assert.deepEqual([blocked(of(form, 'move-money')), needsSecond(of(form, 'move-money'), draft())], [true, false]);   // no account at all: the earlier message
   assert.equal(needsSecond(of(form, 'balance-decrease'), draft()), false);
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   assert.ok(/blocked\(category\) \|\| needsSecond\(category, d\) \? ' disabled'/.test(source));
   assert.ok(source.includes('form.other_empty_text'));
 });
@@ -149,15 +150,15 @@ test('the implied rate is worked out from the two typed amounts, and only shown'
   assert.equal(rateLine(f, pair, typed), 'Implied rate: 1 GBP = 115.0000 INR');
   assert.equal(rateLine(f, pair, { ...typed, amount2: '' }), f.rate_hint);
   // The division lives in one file; the form holds none, and never sends a rate.
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   assert.ok(source.includes("from '../core/implied-rate.js'"));
   assert.equal(/toFixed|toPrecision|parseFloat|Number\(|Intl\.|[\w)\]]\s[*/]\s[\w(]/.test(source), false);
   assert.equal(/rate/.test(source.split('export function transactionBody')[1].split('\n}')[0]), false);
-  for (const file of ['app/sections/transactions.js', 'app/sections/accounts.js', 'app/sections/categories.js']) assert.equal(read(file).includes('implied-rate'), false, file);
+  for (const file of [...sectionFiles('transactions'), 'app/sections/accounts.js', 'app/sections/categories.js']) assert.equal(read(file).includes('implied-rate'), false, file);
 });
 
 test('the form draws the second amount, the rate, the rule line and both account lists from the payload', () => {
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   for (const field of ['pair.received.received_label', 'd.amount2', 'rateLine(form, pair, d)', 'rule', 'emptyText', 'side.label', 'account.label']) {
     const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*' + field.replace(/[.()]/g, '\\$&') + '[^}]*)\\}', 'g'))];
     assert.ok(uses.length > 0, field);
@@ -180,7 +181,7 @@ test('Transactions draws a transfer row as the server wrote it: From → To and 
   runtime.post({ action: 'create_transaction', subcategory_key: 'move-money', occurred_at: WHEN, from_account_id: ids.bank, from_amount: '500', to_account_id: ids.rupees, to_amount: '57500' });
   const row = runtime.get({ action: 'view_transactions', month: '2026-12' }).data.days[0].rows[0];
   assert.deepEqual([row.title, row.line, row.amount_text, row.small_text], ['Move money', 'Lloyds → HDFC', '£500.00', '→ ₹57,500.00']);
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   assert.ok(source.includes("row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`"));
   assert.equal(source.includes('→') || source.includes('\\u2192'), false);   // the arrow is the server's
 });

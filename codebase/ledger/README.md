@@ -7,6 +7,10 @@ front of a Google Apps Script backend that keeps everything in one Google Sheet.
 small Python job on this computer copies the sheet to Postgres, keeps the sheet to
 the current month and the three before it, and writes the all-time reports.
 
+**Running it day to day:** [`RUNBOOK.md`](RUNBOOK.md) is the owner's short guide: what
+runs where, setup, releasing, syncing, the checks, the keys, and what to do when
+something goes wrong. This page explains how each part works.
+
 It answers six questions:
 
 | # | Question | Screen |
@@ -237,7 +241,7 @@ like any other data tab. Deploy the backend and update the local job together: f
 
 ### Many at once, undo, and faster entry
 
-Since 0.34 (`api/transactions-bulk.gs`; no new tab and no new column).
+Since 0.34 (`api/transactions-bulk.gs` and `api/transactions-restore.gs`; no new tab and no new column).
 
 **Select** on Transactions turns the list into a selection: every row has a tick (the
 whole row is its target), and a bar that stays in sight says how many are ticked and
@@ -497,8 +501,9 @@ There is one environment, `prod`: one sheet, one Apps Script deployment, one dat
 | `tests/` | The automated tests of the page and the backend (Node) |
 | `cicd/` | Deploy script, ids (`envs.json`), icon and seed generators, and the detailed runbook |
 
-The detailed runbook is [`cicd/README.md`](cicd/README.md). This page says what to
-run and where to look; it does not repeat the runbook.
+The detailed deploy and sync notes are [`cicd/README.md`](cicd/README.md) ("the runbook"
+in the sections below); the owner's short guide is [`RUNBOOK.md`](RUNBOOK.md). This page
+says what to run and where to look; it does not repeat them.
 
 ## Run it locally
 

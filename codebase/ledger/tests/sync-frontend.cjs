@@ -11,6 +11,7 @@ const { gasRuntime } = require('./support/gas-runtime.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 const text = html => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -167,7 +168,7 @@ test('everything the servers send is escaped, and nothing is drawn until view_se
 });
 
 test('Settings holds no words, figures or step list of its own, asks the local job only in Local, and keeps a run across a reload', () => {
-  const source = read('app/sections/settings.js');
+  const source = sectionSource('settings');
   // Comments may name them; the code may not.
   const code = source.split('\n').filter(line => !line.trim().startsWith('//')).join('\n');
   for (const word of ['Sync now', 'Running as', 'In Postgres', 'Waiting to sync', 'Last synced', 'Pull', 'Verify', 'GitHub', '8003', 'fetch(']) assert.equal(code.includes(word), false, word);

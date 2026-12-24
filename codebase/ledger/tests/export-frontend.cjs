@@ -11,6 +11,7 @@ const { stubDom } = require('./support/stub-dom.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 const settle = async (turns = 12) => { for (let n = 0; n < turns; n++) await new Promise(resolve => setImmediate(resolve)); };
 
@@ -216,7 +217,7 @@ test('whatever the server sends for the Export action, the screen is drawn or is
 });
 
 test('the screen holds no rule about the file: no column, no quoting, no sentence, no limit; the choices close with Escape like any layer', () => {
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   for (const word of ['Exported', 'Export to CSV', 'Everything in the sheet', 'What this list shows', '\\uFEFF', '\\r\\n', 'text/csv', '.csv', 'Category group', 'Amount in display', '5000']) {
     assert.equal(source.includes(word), false, word);
   }
@@ -236,9 +237,9 @@ test('the screen holds no rule about the file: no column, no quoting, no sentenc
   assert.match(css, /\nbutton\{[^}]*min-height:44px/);
   assert.ok(css.includes('@media(max-width:520px){.tx-exp .ctl>button{flex:1 1 100%}}'));
   // The page and its worker are the backend's version, and the worker keeps the new module.
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.36';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.36';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.36';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.37';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.37';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.37';/);
 });
 
 test('the list\u2019s own answer says what an export would ask for: the month and filter as the server understood them', async () => {

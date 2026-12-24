@@ -11,6 +11,7 @@ const { gasRuntime } = require('./support/gas-runtime.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionFiles, sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 // A file without its comments: what it can put on the screen.
 const code = file => read(file).replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
@@ -75,7 +76,7 @@ test('a month\u2019s answer says for itself that it is read-only: only the local
 });
 
 test('Home and Transactions read an older month from the local job, and Transactions offers no Edit or Delete for it', () => {
-  const home = read('app/sections/home.js'), list = read('app/sections/transactions.js');
+  const home = read('app/sections/home.js'), list = sectionSource('transactions');
   assert.match(home, /isOlder\(\) \? await LedgerAPI\.localHome\(state\.month\) : await LedgerAPI\.viewHome\(state\.month \?\? ''\)/);
   assert.match(list, /isOlder\(\) \? await LedgerAPI\.localTransactions\(state\.month, listFilter\(t\)\) : await LedgerAPI\.viewTransactions\(state\.month \?\? '', listFilter\(t\), quiet\)/);
   // The actions of an open row: the sentence, in place of the two buttons.
@@ -84,7 +85,7 @@ test('Home and Transactions read an older month from the local job, and Transact
   // Neither offers Add transaction for a month that cannot take one.
   assert.match(list, /held === '' \? `<div class="ctl tx-first">/);
   assert.match(home, /\$\{held \? '' : `<div class="ctl">\$\{button\(bar\.add_label/);
-  for (const file of ['app/sections/home.js', 'app/sections/transactions.js']) for (const word of ['Postgres', 'Read-only', 'rozen']) assert.equal(code(file).includes(word), false, word);
+  for (const file of ['app/sections/home.js', ...sectionFiles('transactions')]) for (const word of ['Postgres', 'Read-only', 'rozen']) assert.equal(code(file).includes(word), false, word);
 });
 
 test('a screen that works on the sheet shows the held card for an older month, in the server\u2019s words, with the way back', async () => {
@@ -124,12 +125,12 @@ test('the Sync card says where the sheet starts, what is frozen, what the next s
 });
 
 test('after a sync everything is asked for again, so the header\u2019s note about old rates clears; the add form will not offer a frozen date', () => {
-  const source = read('app/sections/settings.js');
+  const source = sectionSource('settings');
   // Every way a run ends with a known result goes through _syncEnd, which asks for everything again.
   assert.match(source, /function _syncEnd\(outcome\) \{[\s\S]*?document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\);\n\}/);
   assert.equal(source.match(/_syncEnd\(/g).length, 4, 'the definition, the answer itself, and the two ways a lost answer is followed');
-  for (const word of ['Sheet holds from', 'Frozen', 'Balance check', 'cut-off', 'agree']) assert.equal(code('app/sections/settings.js').includes(word), false, word);
-  assert.match(read('app/sections/add.js'), /form\.earliest_at !== '' \? ` min="\$\{esc\(form\.earliest_at\)\}"` : ''/);
+  for (const word of ['Sheet holds from', 'Frozen', 'Balance check', 'cut-off', 'agree']) assert.equal(sectionFiles('settings').map(code).join('\n').includes(word), false, word);
+  assert.match(sectionSource('add'), /form\.earliest_at !== '' \? ` min="\$\{esc\(form\.earliest_at\)\}"` : ''/);
   const css = read('app/style/ledger.css');
   for (const rule of ['.sync-due', '.held-text', '.held-hint', '.held-note']) assert.ok(css.includes(rule), rule);
 });

@@ -7,6 +7,8 @@
 //   month  — true for a screen about one month: the header shows the month picker
 //   sheetOnly — true for a screen that works on the sheet: for a month the
 //               sheet no longer holds it shows the held-in-Postgres card
+//   headingTitle — true for a screen whose heading changes with what it is
+//               doing: the browser tab is named after the heading on screen
 import { renderAccounts } from './accounts.js';
 import { renderAdd } from './add.js';
 import { renderBudget } from './budget.js';
@@ -23,7 +25,7 @@ import { renderTransactions } from './transactions.js';
 export const SECTIONS = [
   { key: 'home', label: 'Home', icon: 'home', render: renderHome, month: true },
   { key: 'transactions', label: 'Transactions', icon: 'list', render: renderTransactions, month: true },
-  { key: 'add', label: 'Add transaction', dockLabel: 'Add', icon: 'plus', render: renderAdd, sheetOnly: true },
+  { key: 'add', label: 'Add transaction', dockLabel: 'Add', icon: 'plus', render: renderAdd, sheetOnly: true, headingTitle: true },
   { key: 'accounts', label: 'Accounts', icon: 'wallet', render: renderAccounts },
   { key: 'budget', label: 'Budget', icon: 'target', render: renderBudget, month: true, sheetOnly: true },
   { key: 'debts', label: 'Debts', icon: 'down', render: renderDebts, month: true, sheetOnly: true },

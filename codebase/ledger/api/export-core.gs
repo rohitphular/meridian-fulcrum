@@ -4,7 +4,7 @@
 //                        `scope`, and answers { filename, text, count, message }.
 //                        Writes nothing.
 // The rows are the ones the Transactions list counts (matchingTransactions_ in
-// transactions-core.gs): deleted rows are never among them. The browser turns
+// transactions-view.gs): deleted rows are never among them. The browser turns
 // `text` into a download and shows `message`; it decides nothing.
 // Nothing of a row (no payee, no description, no amount) is ever logged:
 // counts only.

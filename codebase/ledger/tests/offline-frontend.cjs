@@ -12,6 +12,7 @@ const { stubDom } = require('./support/stub-dom.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionFiles, sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 const settle = async (turns = 12) => { for (let n = 0; n < turns; n++) await new Promise(resolve => setImmediate(resolve)); };
 
@@ -569,7 +570,7 @@ test('a new transaction that cannot be sent is kept on the device, said plainly,
   assert.deepEqual(p.stored()[2], { body: { action: 'create_transaction', subcategory_key: 'groceries', from_amount: '1', request_id: 'r-1' }, refused: '' });
   assert.equal(p.outbox.keep({ subcategory_key: 'groceries', from_amount: '1' }), false);
   // Only a new transaction: the source keeps nothing else, and an edit goes the way it always did.
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   assert.equal(source.split('keep(').length - 1, 1);
   assert.doesNotMatch(source.split('async function _saveEdit')[1].split('// ── Events')[0], /keep\(|WAITS/);
   for (const file of fs.readdirSync(path.join(ROOT, 'app/sections')).filter(name => name !== 'add.js')) assert.doesNotMatch(read('app/sections/' + file), /outbox\.js/, file);
@@ -705,7 +706,7 @@ test('the pill counts what is waiting and the list shows each as it was typed, e
   assert.equal(list.split('class="ob-row"').length - 1, 2);
   assert.ok(list.includes('This device is offline.') && list.includes(`aria-label="${WORDS.close}"`));
   // Every word the page owns is in one place.
-  for (const file of ['app/main.js', 'app/sections/add.js', 'app/core/outbox.js', 'app/core/api.js', 'app/index.html']) assert.doesNotMatch(read(file), /waiting to send|Saved on this device|needs a connection|Showing what was loaded/i, file);
+  for (const file of ['app/main.js', ...sectionFiles('add'), 'app/core/outbox.js', 'app/core/api.js', 'app/index.html']) assert.doesNotMatch(read(file), /waiting to send|Saved on this device|needs a connection|Showing what was loaded/i, file);
 
   // The pill is hidden with nothing waiting and at the gate, and shows the count otherwise.
   const pill = p.dom.document.getElementById('outboxPill');

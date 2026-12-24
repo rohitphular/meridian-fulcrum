@@ -1,5 +1,5 @@
 """Home and Transactions for one month, from PostgreSQL, in the shapes the sheet's server sends
-(`view_home` in api/home-core.gs, `view_transactions` in api/transactions-core.gs).
+(`view_home` in api/home-core.gs, `view_transactions` in api/transactions-view.gs).
 
 The app draws these exactly as it draws the sheet's answers. Each also carries `held`, which says the
 month is read-only and why: the sheet no longer has it, so nothing in it can be edited.

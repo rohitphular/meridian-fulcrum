@@ -8,6 +8,7 @@ const { gasRuntime } = require('./support/gas-runtime.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 
 // A seeded server with a bank account in pounds, one in rupees and a card.
@@ -59,7 +60,7 @@ test('the list sends kind, search and subcategory to the server and filters noth
   const { listFilter } = await load('app/sections/transactions.js');
   assert.deepEqual(listFilter({ kind: 'transfer', q: '  coffee ', sub: '' }), { kind: 'transfer', q: 'coffee', subcategory_key: '', beneficiary: '' });
   assert.deepEqual(listFilter({ kind: '', q: '', sub: 'groceries' }), { kind: '', q: '', subcategory_key: 'groceries', beneficiary: '' });
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   assert.ok(source.includes("LedgerAPI.viewTransactions(state.month ?? '', listFilter(t), quiet)"));
   // No narrowing here: nothing is filtered, searched or matched over the rows.
   assert.equal(/\.filter\(|\.includes\(q|toLowerCase|category-search|searchCategories/.test(source.replace('GONE.includes(response.error)', '')), false);
@@ -103,7 +104,7 @@ test('the filter survives a reload and a change of month; Categories opens the l
 });
 
 test('a row shows Edit and Delete; Delete asks in the same line and sends the updated_at the row carried', () => {
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   const actions = source.split('function _actions(row)')[1].split('\n}')[0];
   assert.ok(actions.includes('Delete this transaction?') && actions.includes("'Yes, delete'") && actions.includes("'Keep'"));
   assert.ok(actions.includes("button('Edit'") && actions.includes("button('Delete'"));
@@ -172,11 +173,11 @@ test('endEdit puts the form back on the new entry it held, and does nothing when
 });
 
 test('Edit opens the add form with an editing id: title, button and Cancel change, and a save returns to the list', () => {
-  const list = read('app/sections/transactions.js');
+  const list = sectionSource('transactions');
   const edit = list.split('function _edit(id)')[1].split('\n}')[0];
   assert.ok(edit.includes("a.editing = { id, status: 'idle'") && edit.includes('keep: { sub: a.sub, kind: a.kind, draft: { ...a.draft } }'));
   assert.ok(edit.includes("new CustomEvent('lg:open', { detail: { section: 'add' } })"));
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   assert.ok(source.includes("const title = e === null ? 'Add transaction' : 'Edit transaction';"));
   assert.ok(source.includes("e === null ? 'Save transaction' : 'Save changes'"));
   assert.ok(source.includes("(e === null ? '' : button('Cancel', { id: 'addCancel', iconName: 'x' }))"));

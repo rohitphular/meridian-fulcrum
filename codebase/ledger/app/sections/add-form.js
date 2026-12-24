@@ -1,0 +1,154 @@
+import { state } from '../core/state.js';
+import { el, esc, maxLength } from '../core/utils.js';
+import { nowIn } from '../core/clock.js';
+import { pageHead, card, chip, message, emptyState, button, icon } from '../core/ui.js';
+import { _category, settle, pickList, chosenSides, twoCurrencies, amountLabel, rateLine, blocked, needsSecond, hasWho, chosenWho, whoChips, splitHint } from './add-draft.js';
+import { payeeList } from './add-payee.js';
+
+// The add form's markup: the page in each of its states, the form and its
+// fields, and the category picker's list. Drawn from state.add and get_options.
+
+export let _now = '';   // the When value drawn for "now": a field still holding it was not touched
+
+export const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
+const LAST_LABEL = 'Same date and time as the last entry';
+
+function _readable(form) {
+  return form !== null && typeof form === 'object' && Array.isArray(form.kinds) && Array.isArray(form.categories) && Array.isArray(form.accounts)
+    && form.categories.every(row => row !== null && typeof row === 'object' && (row.from === null || Array.isArray(row.from?.account_ids)) && (row.to === null || Array.isArray(row.to?.account_ids)));
+}
+
+export function _page() {
+  const o = state.options;
+  const e = state.add.editing;
+  const c = state.add.confirming ?? null;
+  const title = e === null ? 'Add transaction' : 'Edit transaction';
+  const back = e !== null ? button('Back to Transactions', { id: 'addCancel', iconName: 'left' }) : c !== null ? button(c.back_label, { id: 'addBack', iconName: 'left' }) : '';
+  const failed = text => pageHead(title) + card('', message('err', text) + `<div class="ctl">${button('Try again', { id: 'addRetry', iconName: 'sync', variant: 'primary' })}${back}</div>`);
+  if (e !== null && e.status === 'failed') return failed(e.message);
+  if (e !== null && e.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading the transaction…</p>');
+  if (o.status === 'failed') return failed(o.message);
+  if (o.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading the form…</p>');
+  const form = o.data.add_form ?? null;
+  if (!_readable(form)) return failed(UNREADABLE);
+  if (form.categories.length === 0) {
+    return pageHead(title) + card('', emptyState('tag', form.empty_text)
+      + `<div class="ctl tx-first">${button('Open Categories', { iconName: 'tag', variant: 'primary', data: { go: 'categories' } })}</div>`);
+  }
+  Object.assign(state.add, settle(state.add, form));
+  return pageHead(title) + `<div class="addwrap">${_form(form)}</div>`;
+}
+
+// One account field. `ids` are the accounts it may list and `chosen` the one
+// it stands on; `emptyText` says why there is none to list.
+function _side(name, side, ids, chosen, emptyText, form) {
+  if (side === null) return '';
+  const id = 'add_' + name;
+  if (ids.length === 0) {
+    return `<div class="field"><span class="eyebrow">${esc(side.label)}</span><p class="add-none">${esc(emptyText)} <button type="button" class="link" data-go="accounts">${icon('plus')}${esc(form.accounts_link)}</button></p><span class="hint">${esc(side.hint)}</span></div>`;
+  }
+  const options = form.accounts.filter(account => ids.includes(account.id));
+  return `<div class="field"><label for="${esc(id)}">${esc(side.label)}</label>`
+    + `<select id="${esc(id)}" data-field="${esc(name)}">${options.map(account => `<option value="${esc(account.id)}"${account.id === chosen ? ' selected' : ''}>${esc(account.label)}</option>`).join('')}</select>`
+    + `<span class="hint">${esc(side.hint)}</span></div>`;
+}
+
+// The payee: a text field that suggests the payees there are. The line under
+// it is the server's, about the name as typed (match_payee).
+function _payee(form, category, d) {
+  // With a name in the field the line is the server's about that name, or nothing until it has answered.
+  const hint = d.payee === '' ? form.payee_hint : state.add.payeeHint;
+  return `<div class="field wide"><label for="addPayee">${esc(category.payee.label)}</label>`
+    + `<input id="addPayee" data-field="payee" list="addPayees" autocomplete="off" autocapitalize="words"${maxLength(state.options.data.limits, 'name')} placeholder="${esc(category.payee.placeholder)}" value="${esc(d.payee)}">`
+    + `<datalist id="addPayees">${payeeList(form, category).map(payee => `<option value="${esc(payee.name)}"></option>`).join('')}</datalist>`
+    + `<span class="hint" id="addPayeeHint" aria-live="polite">${esc(hint)}</span>${filledLine(state.add)}</div>`;
+}
+
+// What a payee used before filled in, in the server's words, with the way back.
+export function filledLine(add) {
+  const f = add.filled;
+  if (add.editing !== null || f === null || f === undefined || f.undone === true || typeof f.text !== 'string') return '';
+  return `<p class="add-filled" id="addFilled" role="status">${icon('check')}<span>${esc(f.text)}</span>`
+    + (f.undo_label === '' ? '' : `<button type="button" class="link" id="addFillUndo">${icon('undo')}${esc(f.undo_label)}</button>`) + '</p>';
+}
+
+// Who it was for: a chip per person, pressed for the ones chosen, and under
+// them the split that will be stored.
+function _who(form, d) {
+  const w = form.who_for;
+  const e = state.add.editing;
+  const chips = whoChips(w, e === null ? [] : e.whoExtra ?? []);
+  const keys = chosenWho(w, d);
+  return `<div class="field wide"><span class="eyebrow" id="addWhoL">${esc(w.label)}</span>`
+    + `<div class="chips" id="addWho" role="group" aria-labelledby="addWhoL" aria-describedby="addWhoHint">${chips.map(chip => `<button type="button" data-who="${esc(chip.beneficiary_key)}" aria-pressed="${keys.includes(chip.beneficiary_key)}">${esc(chip.beneficiary_value)}</button>`).join('')}</div>`
+    + `<span class="hint" id="addWhoHint" aria-live="polite">${esc(splitHint(w, chips, keys, _stored()))}</span></div>`;
+}
+
+// The split the people on screen came with: an edited transaction's, or a
+// repeated one's. null when the split will be the server's even one.
+export function _stored() {
+  const a = state.add;
+  if (a.editing !== null) return a.editing.who ?? null;
+  return (a.confirming ?? null) === null ? a.split ?? null : null;
+}
+
+function _form(form) {
+  const a = state.add;
+  const d = a.draft;
+  const category = _category(form, a.sub);
+  const chosen = chosenSides(category, d);
+  const pair = twoCurrencies(form, category, d);
+  const rule = category.rule_text ?? '';
+  _now = nowIn(form.timezone);
+  const kinds = form.kinds.map(kind =>
+    `<button type="button" data-kind="${esc(kind.kind_key)}" aria-pressed="${kind.kind_key === a.kind}">${icon(kind.icon)}${esc(kind.kind_value)}</button>`).join('');
+  const picker = a.pick
+    ? `<div class="picker"><div class="search full">${icon('search')}<input id="addPickQ" type="search" autocomplete="off" aria-label="Search categories" placeholder="Search categories" value="${esc(a.q)}"></div><div class="picklist" id="addPicks"></div></div>`
+    : `<span class="hint" id="addPickHint">${esc(category.description)}</span>`;
+
+  const e = a.editing;
+  const c = a.confirming ?? null;
+  const save = `<button type="submit" class="primary" id="addSave"${blocked(category) || needsSecond(category, d) ? ' disabled' : ''}>${icon('check')}${e === null ? 'Save transaction' : 'Save changes'}</button>`
+    + (e === null ? '' : button('Cancel', { id: 'addCancel', iconName: 'x' }))
+    + (c === null ? '' : button(c.back_label, { id: 'addBack', iconName: 'left' }));
+
+  return (a.flash === null || e !== null || c !== null ? '' : `<div id="addFlash">${message('ok', a.flash.text)}${a.flash.warn === '' ? '' : message('warn', a.flash.warn)}</div>`)
+    + '<form class="card add-form" id="addForm" novalidate autocomplete="off">'
+    + (a.error === '' ? '' : message('err', a.error))
+    + (c === null || c.note === '' ? '' : message('warn', c.note))
+    + (e === null || e.note === '' ? '' : message('warn', e.note))
+    + `<div class="field add-kind"><span class="eyebrow" id="addKindL">Kind</span><div class="seg kinds" role="group" aria-labelledby="addKindL">${kinds}</div></div>`
+    + '<div class="form">'
+    + `<div class="field wide amount"><label for="addAmount" id="addAmountL">${esc(amountLabel(form, category, d))}</label><input id="addAmount" data-field="amount" inputmode="decimal" placeholder="0.00" value="${esc(d.amount)}"></div>`
+    + (pair === null ? '' : `<div class="field wide"><label for="addAmount2">${esc(pair.received.received_label)}</label><input id="addAmount2" data-field="amount2" inputmode="decimal" placeholder="0.00" value="${esc(d.amount2)}"><span class="hint" id="addRate" aria-live="polite">${esc(rateLine(form, pair, d))}</span></div>`)
+    + `<div class="field wide"><span class="eyebrow" id="addPickL">Category</span>`
+    + `<button type="button" class="pick" id="addPick" aria-expanded="${a.pick}" aria-labelledby="addPickL addPickT"${a.pick ? '' : ' aria-describedby="addPickHint"'}>${chip(category.icon, category.kind_key)}<span class="body"><span class="t" id="addPickT">${esc(category.subcategory_value)}</span><span class="m">${esc(category.category_value)}</span></span>${icon(a.pick ? 'x' : 'search')}</button>`
+    + picker + '</div>'
+    + _side('from', category.from, category.from === null ? [] : category.from.account_ids, chosen.from, category.from === null ? '' : category.from.empty_text, form)
+    + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : form.other_empty_text), form)
+    + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local"${typeof form.earliest_at === 'string' && form.earliest_at !== '' ? ` min="${esc(form.earliest_at)}"` : ''} value="${esc(d.when === '' ? _now : d.when)}">${lastLine(a)}</div>`
+    + (category.payee ? _payee(form, category, d) : '')
+    + (hasWho(form, category) ? _who(form, d) : '')
+    + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description"${maxLength(state.options.data.limits, 'description')} placeholder="Optional" value="${esc(d.description)}"></div>`
+    + `<div class="field wide"><div class="ctl">${save}</div></div>`
+    + '</div></form>'
+    + (rule === '' ? '' : `<p class="hint add-rule">${esc(rule)}</p>`);
+}
+
+// The entry just saved had a date of its own: the next one starts at now, and
+// that date is one press away under the field.
+export function lastLine(add) {
+  if (add.editing !== null || (add.confirming ?? null) !== null || typeof add.lastWhen !== 'string' || add.lastWhen === '' || add.draft.when !== '') return '';
+  return `<span class="add-kept" id="addKept"><button type="button" class="link" id="addWhenLast">${icon('calendar')}${esc(LAST_LABEL)}</button></span>`;
+}
+
+// Draws the picker's list only, leaving its search box alone so typing is
+// never interrupted.
+export function _paintPicks() {
+  const a = state.add;
+  const rows = pickList(state.options.data.add_form.categories, a.kind, a.q);
+  el('addPicks').innerHTML = rows.length === 0
+    ? `<p class="mut add-none">No category matches “${esc(a.q.trim())}”.</p>`
+    : rows.map(row =>
+      `<button type="button" data-pick="${esc(row.subcategory_key)}" aria-pressed="${row.subcategory_key === a.sub}">${chip(row.icon, row.kind_key)}<span class="body"><span class="t">${esc(row.subcategory_value)}</span><span class="m">${esc(row.category_value)}${row.kind_key === a.kind ? '' : ` · ${esc(row.kind_value)}`}</span></span></button>`).join('');
+}

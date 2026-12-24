@@ -12,6 +12,7 @@ const { stubDom } = require('./support/stub-dom.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 const NASTY = '<b>"x"</b> & $1';
 
@@ -204,7 +205,7 @@ test('a selection is drawn from the server\u2019s offer: its words, its actions,
 });
 
 test('how a selection behaves: only a tick ticks, the limit is the server\u2019s, a filter clears it, Escape and Back leave it, and it survives a redraw', async () => {
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   // The whole row is the label of its tick: the browser ticks it, and a scroll that starts on a row is no click.
   assert.ok(source.includes("if (e.target.dataset.pick !== undefined) { _tick(e.target); return; }"));
   assert.equal(/touchstart|touchend|pointerdown|mousedown/.test(source), false, 'no press handling of its own: a drag never ticks');
@@ -352,7 +353,7 @@ test('a delete offers Undo in its toast for as long as the server says, and Undo
   assert.deepEqual(asked, [[row.id]]);
   assert.equal(s.runtime.post({ action: 'restore_transactions', ids: asked[0] }).data.message, 'Restored 1 transaction.');
   for (const none of [undefined, null, {}, { label: 'Undo', ids: [] }, { label: '', ids: ['a'] }, { label: 'Undo' }, 'undo']) assert.equal(undoAction(none, () => {}), null);
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   const restore = source.split('async function _restore(ids)')[1].split('\n}')[0];
   assert.match(restore, /LedgerAPI\.restoreTransactions\(ids\)[\s\S]*?if \(response\.ok === true\) \{\s*showMsg\(response\.data\.message\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\)/);
   assert.ok(restore.includes("showMsg(response.message, 'warn')"), 'refused: the server\u2019s sentence');
@@ -405,7 +406,7 @@ test('Recently deleted is drawn from its own answer: each row with Restore, or t
     state.deleted = before;
     state.section = section;
   }
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   assert.ok(source.includes("if (b !== null && b.dataset.restore !== undefined) { _restore([b.dataset.restore]); return; }"));
   assert.equal(/permanent|purge|hard.?delete/i.test(source), false, 'nothing here removes a row for good');
 });
@@ -421,7 +422,7 @@ test('a row offers what the server lists between Edit and Delete, and Repeat ope
   assert.equal(rowActions(row(s.made.out.id)), '', 'none on a row the server offers none for');
   for (const bad of [undefined, null, 'x', [null], [{ key: 'repeat' }], [{ label: 'Repeat' }]]) assert.equal(rowActions({ id: 'a', actions: bad }), '');
   clean(rowActions({ id: NASTY, actions: [{ key: NASTY, label: NASTY, icon: NASTY }] }));
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   assert.ok(source.includes("return button('Edit', { iconName: 'pencil', data: { ...data, act: 'edit' } }) + rowActions(row) + button('Delete', { iconName: 'trash', data: { ...data, act: 'delete' } });"));
   const repeat = source.split('async function _repeat(id)')[1].split('\n}')[0];
   assert.ok(repeat.includes('LedgerAPI.getTransaction(id)') && repeat.includes('startRepeat(state.add, data)') && repeat.includes("detail: { section: 'add' }"));
@@ -469,7 +470,7 @@ test('a row offers what the server lists between Edit and Delete, and Repeat ope
   startRepeat(editing, original);
   assert.deepEqual([editing.editing, editing.sub], [null, 'groceries']);
   // An edit and a confirmation never send a repeat's shares.
-  const save = read('app/sections/add.js').split('async function _save()')[1].split('\n}')[0];
+  const save = sectionSource('add').split('async function _save()')[1].split('\n}')[0];
   assert.ok(save.includes('a.editing === null && confirming === null ? a.split ?? null : null'));
   assert.equal(typeof lastLine, 'function');
   assert.equal(state.add.split, undefined, 'the form starts with none');
@@ -542,7 +543,7 @@ test('a payee used before fills in its category, account and people, says so in 
   clean(line);
   assert.ok(line.includes('&lt;b&gt;'));
 
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   assert.equal(/Filled from|your last/.test(source), false, 'the sentence is not written in the browser');
   const asked = source.split('async function _matchPayee()')[1].split('\n}')[0];
   assert.ok(asked.includes('if (!applyPayeeMemory(a, state.options.data.add_form, name, response.data.last, payeePrefill(a, state.options.data.add_form, response.data.last))) return;'));
@@ -554,7 +555,7 @@ test('a payee used before fills in its category, account and people, says so in 
 
 test('entering several in a row: the amount has the keyboard when the form opens and after each save, with a decimal keypad; the date starts at now and the last one is a press away', async () => {
   const { lastLine } = await load('app/sections/add.js');
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   assert.ok(source.includes('<input id="addAmount" data-field="amount" inputmode="decimal" placeholder="0.00"'));
   assert.ok(source.includes('<input id="addAmount2" data-field="amount2" inputmode="decimal" placeholder="0.00"'));
   // Focus: once per opening, only for a new entry, never while the picker is open, and again after a save.
@@ -590,6 +591,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '0\.36';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.36';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.37';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.37';/);
 });

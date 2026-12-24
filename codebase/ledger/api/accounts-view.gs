@@ -1,0 +1,251 @@
+// =============================================================================
+// LEDGER — Accounts: what get_options and view_categories need from accounts,
+// the Accounts screen's payload (view_accounts) and check_balances. Reads only;
+// the figures and the changes are in accounts-core.gs.
+// =============================================================================
+
+// ── get_options, view_categories: what they need from accounts ────────────────
+
+// Active accounts for forms, in account-type order, then by name.
+function accountOptions_() {
+  const subtypes = subtypeIndex_();
+  const order = function(row) {
+    const subtype = subtypes[textOf_(row.subtype_key)];
+    return subtype === undefined ? 9999 : Number(subtype.sort_order);
+  };
+  return readAccounts_().filter(isActive_).sort(function(a, b) {
+    return order(a) - order(b) || textOf_(a.name).toLowerCase().localeCompare(textOf_(b.name).toLowerCase());
+  }).map(function(row) {
+    return { id: String(row.id), name: textOf_(row.name), subtype_key: textOf_(row.subtype_key), currency_code: textOf_(row.currency_code) };
+  });
+}
+
+// Ids of the accounts a scope allows: active, with a subtype in the scope.
+function eligibleAccountIds_(scope, accounts) {
+  return accounts.filter(function(account) { return scope.subtype_keys.indexOf(account.subtype_key) !== -1; })
+    .map(function(account) { return account.id; });
+}
+
+// Everything the account form draws: its lists, which terms each subtype
+// shows, the hints and the values a new account starts with.
+function accountFormOptions_(typeRows, currencyRows, accounts) {
+  const guide = termGuide_();
+  const types = [];
+  typeRows.forEach(function(row) {
+    const typeKey = textOf_(row.type_key);
+    let type = types.find(function(t) { return t.type_key === typeKey; });
+    if (type === undefined) {
+      type = { type_key: typeKey, type_value: textOf_(row.type_value), opening_hint: openingHint_(typeKey), subtypes: [] };
+      types.push(type);
+    }
+    const subtypeKey = textOf_(row.subtype_key);
+    type.subtypes.push({
+      subtype_key: subtypeKey,
+      subtype_value: textOf_(row.subtype_value),
+      term_fields: Object.prototype.hasOwnProperty.call(guide, subtypeKey) ? guide[subtypeKey] : [],
+    });
+  });
+  const currencies = currencyRows.filter(function(row) { return textOf_(row.currency_code) !== GOLD_CODE; }).map(function(row) {
+    return { value: textOf_(row.currency_code), label: textOf_(row.currency_code) + ' \u00b7 ' + textOf_(row.currency_value) };
+  });
+  const display = settingValue_('display_currency');
+  const unset = { value: '', label: 'Not set' };
+  const termFields = termFieldDefs_().map(function(field) {
+    const out = { key: field.key, label: field.label, input: field.input };
+    if (field.key === 'rate_type') {
+      out.options = [unset].concat(RATE_TYPE_VALUES.map(function(v) { return { value: v, label: v.charAt(0).toUpperCase() + v.slice(1) }; }));
+    }
+    if (field.key === 'linked_account_id') {
+      out.options = [unset].concat(accounts.filter(function(a) { return a.subtype_key === PROPERTY_SUBTYPE; })
+        .map(function(a) { return { value: a.id, label: a.name }; }));
+    }
+    return out;
+  });
+  return {
+    types: types,
+    currencies: currencies,
+    term_fields: termFields,
+    terms_hint: 'Optional. The monthly payment is not here: it is set on Recurring.',
+    tracking_hint: 'The day the opening balance was true.',
+    ownership_hint: '100 unless jointly owned or owed.',
+    defaults: {
+      subtype_key: types.length > 0 && types[0].subtypes.length > 0 ? types[0].subtypes[0].subtype_key : '',
+      currency_code: currencies.some(function(c) { return c.value === display; }) ? display : (currencies.length > 0 ? currencies[0].value : ''),
+      ownership_percent: '100',
+      opening_balance: '0',
+    },
+  };
+}
+
+// ── view_accounts ─────────────────────────────────────────────────────────────
+
+// "1 Sep 2026"
+function shortDay_(day) {
+  return dayLabel_(day).split(' ').slice(1).join(' ');
+}
+
+// A stored number as the text a form field holds.
+function fieldText_(value) {
+  return textOf_(value) === '' ? '' : String(Number(value));
+}
+
+// Not cached: it depends on today and on the latest rates.
+function viewAccounts_() {
+  const settings = readSettings_();
+  const display = settings.display_currency;
+  const today = Utilities.formatDate(new Date(), settings.home_timezone, 'yyyy-MM-dd');
+  const money = moneyFormatter_();
+  const subtypes = subtypeIndex_();
+  const typeRows = bySortOrder_(readLookup_('account_types'));
+  const actions = accountActions_();
+
+  const termsOf = {};
+  liveRows_(sheetToObjects(termsSheet_())).forEach(function(row) { termsOf[String(row.account_id)] = row; });
+
+  const groups = [];
+  typeRows.forEach(function(row) {
+    const key = textOf_(row.type_key);
+    if (!groups.some(function(group) { return group.type_key === key; })) {
+      groups.push({ type_key: key, type_value: textOf_(row.type_value), sum: 0, empty_text: 'None yet.', accounts: [] });
+    }
+  });
+
+  const noRate = {};
+  let count = 0;
+  const order = function(row) { const s = subtypes[textOf_(row.subtype_key)]; return s === undefined ? 9999 : Number(s.sort_order); };
+  readAccounts_().filter(isActive_).sort(function(a, b) {
+    return order(a) - order(b) || textOf_(a.name).toLowerCase().localeCompare(textOf_(b.name).toLowerCase());
+  }).forEach(function(row) {
+    const subtype = subtypes[textOf_(row.subtype_key)];
+    const typeKey = accountTypeKey_(row);
+    const group = groups.find(function(g) { return g.type_key === typeKey; });
+    if (subtype === undefined || group === undefined) return;   // its subtype was removed from the sheet
+
+    const currency = textOf_(row.currency_code);
+    const share = Number(row.ownership_percent);
+    const balance = balanceOf_(row);
+    const valuation = latestValuation_(row, today);
+    const value = valuation === null ? balance : valuedAt_(row, valuation);
+    const terms = Object.prototype.hasOwnProperty.call(termsOf, String(row.id)) ? termsOf[String(row.id)] : null;
+    const limit = terms === null || textOf_(terms.credit_limit) === '' ? null : Number(terms.credit_limit);
+
+    let contribution = null;
+    try { contribution = netWorthContribution_(row, today, display); }
+    catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; }
+    if (contribution !== null) group.sum += contribution;
+
+    const flags = [];
+    if (share < 100) flags.push({ key: 'joint', label: fieldText_(share) + '% yours', tone: '' });
+    if (typeKey === LIABILITY_TYPE && balance > 0) flags.push({ key: 'above_zero', label: 'Above zero', tone: 'warn' });
+    if (typeKey === CASH_BANK_TYPE && balance < 0) flags.push({ key: 'negative', label: 'Negative', tone: 'warn' });
+    if (limit !== null && -balance > limit) flags.push({ key: 'over_limit', label: 'Over limit', tone: 'warn' });
+
+    const inDisplay = currency === display && share >= 100 ? ''
+      : contribution === null ? 'no rate for ' + currency + ' yet'
+      : money(contribution, display, 0) + (currency === display ? ' yours' : ' in ' + display);
+    const gain = valuation === null ? 0 : roundMoney_(value - balance);
+    const line = [textOf_(row.institution), textOf_(subtype.subtype_value)];
+    if (valuation !== null) {
+      line.push('valued ' + shortDay_(valuation.valued_on));
+      if (gain !== 0) line.push((gain > 0 ? 'gain ' : 'loss ') + money(Math.abs(gain), currency, 0));
+      if (inDisplay !== '') line.push(inDisplay);
+    }
+
+    const reconcile = reconcileStatus_(row, money);
+    const checkpointed = hasCheckpoint_(row);
+    const inUse = hasTransactions_(row) || checkpointed;
+    const formTerms = {};
+    TERMS_COLUMNS.forEach(function(key) {
+      if (key === 'account_id') return;
+      const stored = terms === null ? '' : terms[key];
+      formTerms[key] = key === 'end_on' ? dayText_(stored) : (key === 'rate_type' || key === 'linked_account_id') ? textOf_(stored) : fieldText_(stored);
+    });
+
+    count++;
+    group.accounts.push({
+      id:            String(row.id),
+      updated_at:    isoText_(row.updated_at),
+      name:          textOf_(row.name),
+      line:          line.filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      icon:          textOf_(subtype.icon),
+      currency_code: currency,
+      balance:       amountText_(balance),
+      value:         amountText_(value),
+      value_text:    money(value, currency),
+      small_text:    valuation !== null ? 'paid in ' + money(balance, currency, 0) : inDisplay,
+      gain:          valuation === null ? '' : amountText_(gain),
+      contribution:  contribution === null ? '' : amountText_(contribution),
+      flags:         flags,
+      // Its latest reconciliation: null, or { tone, text } (reconcile-core.gs).
+      reconcile:     reconcile === null ? null : { tone: reconcile.tone, text: reconcile.text },
+      alert:         flags.some(function(flag) { return flag.key === 'negative' || flag.key === 'over_limit'; }),
+      actions:       actions.filter(function(action) { return action.types.indexOf(typeKey) !== -1; }).map(function(action) { return action.key; }),
+      locked_fields: checkpointed ? ['subtype_key', 'currency_code', 'tracking_from', 'opening_balance'] : inUse ? ['subtype_key', 'currency_code'] : [],
+      locked_reason: checkpointed ? CHECKPOINTED_ACCOUNT_TEXT : inUse ? 'Fixed: this account has transactions.' : '',
+      form: {
+        name:              textOf_(row.name),
+        institution:       textOf_(row.institution),
+        subtype_key:       textOf_(row.subtype_key),
+        subtype_value:     textOf_(subtype.subtype_value),
+        currency_code:     currency,
+        ownership_percent: fieldText_(row.ownership_percent),
+        tracking_from:     dayText_(row.tracking_from),
+        opening_balance:   fieldText_(row.opening_balance),
+        terms:             formTerms,
+      },
+    });
+  });
+
+  let netWorth = 0;
+  groups.forEach(function(group) { netWorth += group.sum; });
+  const missing = Object.keys(noRate);
+  return {
+    ok: true,
+    data: {
+      display_currency: display,
+      today:            today,
+      count:            count,
+      empty_text:       'No accounts yet. Add the first one to see what you own and what you owe.',
+      net_worth:        { label: 'Net worth today', amount: amountText_(netWorth), text: money(netWorth, display, 0) },
+      note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' yet, so those accounts are left out of the totals. Fetch today\u2019s rates in Settings.',
+      actions:          actions.map(function(action) {
+        const out = { key: action.key, label: action.label, icon: action.icon };
+        if (action.section !== undefined) out.section = action.section;
+        return out;
+      }),
+      // The earliest day a new valuation takes: the cut-off once history has
+      // left the sheet, else the app's first day. The date field starts there.
+      valuation_form:   {
+        date_label: 'Valued on', value_label: 'Worth today',
+        earliest_on: currentCutoff_() === '' ? EARLIEST_DAY : currentCutoff_(),
+        hint: currentCutoff_() === '' ? '' : 'On or after ' + cutoffLabel_(currentCutoff_()) + ': earlier history has left the sheet.',
+      },
+      groups:           groups.map(function(group) {
+        return {
+          type_key:    group.type_key,
+          type_value:  group.type_value,
+          total:       amountText_(group.sum),
+          total_text:  money(group.sum, display, 0),
+          empty_text:  group.empty_text,
+          accounts:    group.accounts,
+        };
+      }),
+    },
+  };
+}
+
+// ── check_balances ────────────────────────────────────────────────────────────
+
+// Every account's balance as the sheet works it out, as exact decimal text.
+// The local sync job compares these with the balances it computes in Postgres
+// (Verify). Closed accounts are included; deleted ones are not.
+function checkBalances_() {
+  return {
+    ok: true,
+    data: {
+      balances: readAccounts_().map(function(account) {
+        return { account_id: textOf_(account.id), balance: amountText_(balanceOf_(account)) };
+      }),
+    },
+  };
+}

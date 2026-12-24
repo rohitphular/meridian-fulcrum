@@ -9,6 +9,7 @@ const { gasRuntime } = require('./support/gas-runtime.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 
 // A seeded server with two bank accounts and a card.
@@ -162,7 +163,7 @@ test('an edited transaction carries its payee into the form by name, and saving 
 });
 
 test('the payee field is drawn from the payload, escaped; the hint is the server\'s and is asked for after a pause', () => {
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   const field = source.split('function _payee(form, category, d)')[1].split('\n}')[0];
   for (const use of ['esc(category.payee.label)', 'esc(category.payee.placeholder)', 'esc(d.payee)', 'esc(payee.name)', 'esc(hint)', 'form.payee_hint']) assert.ok(field.includes(use), use);
   assert.ok(field.includes('list="addPayees"') && field.includes('<datalist id="addPayees">') && field.includes('data-field="payee"'));
@@ -277,7 +278,7 @@ test('the search and the filter survive a reload; an open row does not', () => {
 });
 
 test('Transactions draws the payee as the server wrote it: the title, with the rest in the muted line', () => {
-  const source = read('app/sections/transactions.js');
+  const source = sectionSource('transactions');
   assert.ok(source.includes('<div class="t">${esc(row.title)}</div><div class="m">${esc(row.line)}</div>'));
   assert.equal(/payee/i.test(source), false);   // the list needed no change: the server's title and search label carry it
   const { runtime, spend } = server();

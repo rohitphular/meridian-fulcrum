@@ -346,7 +346,7 @@ test('every tone the server can send is a design token with a fill of its own, a
     Object.values(node).forEach(walk);
   };
   walk(data.cards.map(card => [card.legend, card.charts, card.stack]));
-  const backend = read('api/insights-core.gs');
+  const backend = read('api/insights-core.gs') + '\n' + read('api/insights-cards.gs');
   for (const tone of [...backend.matchAll(/tone: '([a-z]+)'/g)].map(match => match[1]).concat(['ember', 'slate', 'amber', 'teal', 'ink', 'neg']).filter(tone => !['warn', 'mut'].includes(tone))) sent.add(tone);
   assert.ok(sent.size >= 6, [...sent].join(' '));
   for (const tone of sent) {

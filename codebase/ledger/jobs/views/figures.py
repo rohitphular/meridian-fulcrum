@@ -1,6 +1,6 @@
 """A month's figures from PostgreSQL: the one implementation the local screens and the reports share.
 
-These are the sheet's own rules (api/home-core.gs, api/transactions-core.gs), carried over step for
+These are the sheet's own rules (api/home-core.gs, api/transactions-view.gs), carried over step for
 step, so a month reads the same here as it did in the sheet before it was pruned: a transaction belongs
 to the month of its occurred_at as written; each amount is converted at the latest rate on or before
 its own day and rounded to the penny before it is added. The sheet's server works in binary floating

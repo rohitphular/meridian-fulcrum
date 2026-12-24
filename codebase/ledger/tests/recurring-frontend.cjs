@@ -9,6 +9,7 @@ const { gasRuntime } = require('./support/gas-runtime.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const { sectionSource } = require('./support/section-source.cjs');
 const load = file => import(path.join(ROOT, file));
 
 // A seeded server on Monday 21 December 2026 with a bank account, one in
@@ -321,7 +322,7 @@ test('Confirm fills the add form from the server\'s prefill and keeps the entry 
 });
 
 test('the add form while confirming: the server\'s note, a way back, and after the save a return to Recurring through lg:reload', () => {
-  const source = read('app/sections/add.js');
+  const source = sectionSource('add');
   assert.ok(source.includes("(c === null || c.note === '' ? '' : message('warn', c.note))"));
   assert.ok(source.includes("button(c.back_label, { id: 'addBack', iconName: 'left' })"));
   assert.ok(/if \(b\.id === 'addBack'\) \{[^}]*new CustomEvent\('lg:open', \{ detail: \{ section: 'recurring' \} \}\)/.test(source));

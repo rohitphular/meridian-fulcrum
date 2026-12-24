@@ -546,11 +546,11 @@ test('the router knows the four actions behind sign-in, each change bumps the da
     const sentence = runtime.ctx.errorMessage_(code);
     assert.ok(!sentence.toLowerCase().startsWith('recurring ') && !sentence.includes('_'), code);
   }
-  for (const file of ['recurring-core.gs', 'recurring-validation.gs', 'recurring-schema.gs']) {
+  for (const file of ['recurring-core.gs', 'recurring-view.gs', 'recurring-validation.gs', 'recurring-schema.gs']) {
     const source = fs.readFileSync(path.join(API, file), 'utf8');
     assert.equal(/rateOn_\(|getSheetByName|UrlFetchApp|ScriptApp/.test(source), false, file);
   }
   // Nothing in these files writes a transaction, and no amount reaches the log.
-  assert.equal(/transactionsSheet_\(|createTransaction_\(/.test(fs.readFileSync(path.join(API, 'recurring-core.gs'), 'utf8')), false);
+  for (const file of ['recurring-core.gs', 'recurring-view.gs']) assert.equal(/transactionsSheet_\(|createTransaction_\(/.test(fs.readFileSync(path.join(API, file), 'utf8')), false, file);
   assert.equal(runtime.logs.some(line => /1000|6400/.test(line.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ''))), false);
 });
