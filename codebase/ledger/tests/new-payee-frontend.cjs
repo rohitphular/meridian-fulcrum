@@ -129,7 +129,7 @@ test('with no payees the screen still offers the button, in the action colour, w
   assert.deepEqual([p.state.payees.mode, p.state.payees.open, p.state.payees.error], ['new', null, '']);
   assert.match(p.state.payees.draft.request_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   const form = p.form();
-  assert.match(form, /^<div class="card pay-new"><h3>New payee<\/h3><p class="hint">Only the name is needed\. The rest can be set now or later\.<\/p><form class="pay-edit" id="payForm" novalidate autocomplete="off">/);
+  assert.match(form, /^<div class="card pay-new"><h2>New payee<\/h2><p class="hint">Only the name is needed\. The rest can be set now or later\.<\/p><form class="pay-edit" id="payForm" novalidate autocomplete="off">/);
   assert.match(form, /<input id="payName" data-field="name" autocapitalize="words" maxlength="80" value="">/);
   assert.match(form, /<input id="payArea" data-field="area" autocapitalize="words" maxlength="80" placeholder="No single place" value="">/);
   // Every list is the server's, each starting on its empty choice.

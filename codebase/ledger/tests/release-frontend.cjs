@@ -37,7 +37,7 @@ test('no text in the dock is set under 11px', () => {
 });
 
 test('beside the month the app\'s name gives way under 540px and its mark under 400px, so the month is never cut', () => {
-  assert.match(css, /@media\(max-width:539px\)\{\.top:has\(\.monthbox select:not\(\[hidden\]\)\) \.brand h1\{display:none\}\}/);
+  assert.match(css, /@media\(max-width:539px\)\{\.top:has\(\.monthbox select:not\(\[hidden\]\)\) \.brand \.brand-name\{display:none\}\}/);
   assert.match(css, /@media\(max-width:399px\)\{\.top:has\(\.monthbox select:not\(\[hidden\]\)\) \.brand\{display:none\}\}/);
 });
 

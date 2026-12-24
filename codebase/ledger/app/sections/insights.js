@@ -50,7 +50,7 @@ function _spans(d) {
 // One question: its sentences, then whatever the server sent to draw, then
 // the same figures as a table.
 export function insightCard(c) {
-  return `<section class="card ins" data-card="${esc(c.key)}"><h3>${esc(c.title)}</h3>`
+  return `<section class="card ins" data-card="${esc(c.key)}"><h2>${esc(c.title)}</h2>`
     + (c.sub === '' ? '' : `<p class="sub">${esc(c.sub)}</p>`)
     + (c.needs_text === '' ? '' : `<p class="mut ins-needs">${esc(c.needs_text)}</p>`)
     + c.lines.map(line => `<p class="ins-line">${esc(line.text)}</p>`).join('')
@@ -80,7 +80,7 @@ export function columnChart(chart) {
       + `<span class="ins-x" aria-hidden="true">${esc(column.label)}<small>${esc(column.year)}</small></span>`
       + `<span class="vh">${esc(column.text)}</span></div>`;
   }).join('');
-  return (chart.title === '' ? '' : `<h4 class="ins-h">${esc(chart.title)}</h4>`)
+  return (chart.title === '' ? '' : `<h3 class="ins-h">${esc(chart.title)}</h3>`)
     + `<div class="scroll ins-scroll" tabindex="0" role="region" aria-label="${esc(chart.label)}"><div class="ins-chart" role="list" style="--n:${chart.series.length}">${columns}</div></div>`;
 }
 
@@ -101,7 +101,7 @@ function _list(list) {
   const rows = list.rows.map(row => `<div class="row">${chip(row.icon, row.tone)}`
     + `<div class="body"><div class="t">${esc(row.text)}</div>${row.percent === '' ? '' : `<div class="bar"><i style="width:${esc(row.percent)}%"></i></div>`}</div>`
     + `<div class="amt">${esc(row.amount_text)}${row.share_text === '' ? '' : `<small>${esc(row.share_text)}</small>`}</div></div>`).join('');
-  return `<h4 class="ins-h">${esc(list.title)}</h4>`
+  return `<h3 class="ins-h">${esc(list.title)}</h3>`
     + (list.rows.length === 0 ? `<p class="mut ins-none">${esc(list.empty_text)}</p>` : `<div class="list ins-list">${rows}</div>`);
 }
 

@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw } from '../core/paint.js';
+import { draw, tieHints } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
@@ -116,20 +116,20 @@ export function cardsNote(text) {
 function _card(entry) {
   const rows = entry.rows.map(row =>
     `<tr><td${row.unset ? ' class="mut"' : ''}>${esc(row.label)}</td><td class="n">${esc(row.amount_text)}</td><td class="n mut">${esc(row.share_text)}</td></tr>`).join('');
-  return `<div class="card"><h3>${esc(entry.title)}</h3>${entry.rows.length === 0 ? `<p class="mut pay-none">${esc(entry.empty_text)}</p>` : `<table><tbody>${rows}</tbody></table>`}</div>`;
+  return `<div class="card"><h2>${esc(entry.title)}</h2>${entry.rows.length === 0 ? `<p class="mut pay-none">${esc(entry.empty_text)}</p>` : `<table><tbody>${rows}</tbody></table>`}</div>`;
 }
 
 // Draws everything but the search box, so typing is never interrupted.
 function _paint() {
   const d = state.payees.data;
-  if (el('payAdd') !== null) el('payAdd').innerHTML = state.payees.mode === 'new' && canAdd(d) ? _new() : '';
+  if (el('payAdd') !== null) el('payAdd').innerHTML = state.payees.mode === 'new' && canAdd(d) ? tieHints(_new()) : '';
   if (el('payList') === null) return;
   el('payRoot').querySelector('.ph .sub').textContent = d.summary;
   el('payTop').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report) + cardsNote(d.cards_note) + `<div class="grid pay-cards">${d.cards.map(_card).join('')}</div>`;
   const unset = el('payUnset');
   unset.setAttribute('aria-pressed', String(d.filter.unset_only === true));
   unset.textContent = d.unset.label;
-  el('payList').innerHTML = `<div class="card">${d.rows.length === 0 ? emptyState('search', d.empty_text) : d.rows.map(_row).join('')}</div>`;
+  el('payList').innerHTML = tieHints(`<div class="card">${d.rows.length === 0 ? emptyState('search', d.empty_text) : d.rows.map(_row).join('')}</div>`);
 }
 
 function _row(row) {
@@ -178,7 +178,7 @@ function _edit(row) {
 // title and hint, then the fields.
 function _new() {
   const words = state.payees.data.add;
-  return `<div class="card pay-new"><h3>${esc(words.title)}</h3><p class="hint">${esc(words.hint)}</p>${_edit(null)}</div>`;
+  return `<div class="card pay-new"><h2>${esc(words.title)}</h2><p class="hint">${esc(words.hint)}</p>${_edit(null)}</div>`;
 }
 
 // The first press opened this; the second, on the button that says how many

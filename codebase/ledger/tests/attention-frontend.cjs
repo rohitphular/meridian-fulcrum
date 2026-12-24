@@ -118,7 +118,7 @@ test('Home\u2019s card: the items the server chose for Home, in its order and wo
   const data = server().view();
   assert.deepEqual([data.count, data.home.items.length, data.home.more_text], [7, 5, 'and 2 more']);
   const html = attentionCard(data);
-  assert.ok(html.startsWith(`<div class="card home-att"><h3>${esc(data.home.title)}</h3><ul class="att-list">`));
+  assert.ok(html.startsWith(`<div class="card home-att"><h2>${esc(data.home.title)}</h2><ul class="att-list">`));
   assert.deepEqual([...strip(html).matchAll(/<button type="button" class="att-row" data-att="home" data-index="(\d)"><span class="chip (\w*)"><\/span><span>([^<]*)<\/span><\/button>/g)].map(match => [match[1], match[2], match[3]]),
     data.home.items.map((item, i) => [String(i), item.tone, esc(item.text)]));
   assert.ok(strip(html).includes(`<button type="button" class="link att-more" id="homeAttMore">${esc(data.home.more_text)}</button>`));
@@ -139,7 +139,7 @@ test('Home\u2019s Goals card: each goal\u2019s name and state, a bar as wide as 
   const data = server().view();
   const html = goalsCard(data);
   const row = data.goals.rows[0];
-  assert.ok(strip(html).startsWith(`<div class="card home-goals"><div class="hg-head"><h3>${esc(data.goals.title)}</h3><button type="button" class="link" id="homeGoals">${esc(data.goals.link_label)}</button></div>`));
+  assert.ok(strip(html).startsWith(`<div class="card home-goals"><div class="hg-head"><h2>${esc(data.goals.title)}</h2><button type="button" class="link" id="homeGoals">${esc(data.goals.link_label)}</button></div>`));
   assert.ok(html.includes(`<div class="t">${esc(row.name)} <span class="badge ${row.tone}">${esc(row.state_label)}</span></div>`));
   assert.ok(html.includes(`<div class="bar" role="img" aria-label="${esc(row.bar_label)}: ${esc(row.percent_text)}"><i class="${row.tone}" style="width:${row.percent}%"></i></div>`));
   assert.ok(html.includes(`<div class="m">${esc(row.progress_text)} \u00b7 ${esc(row.percent_text)}</div><div class="m goal-says">${esc(row.status_text)}</div>`));

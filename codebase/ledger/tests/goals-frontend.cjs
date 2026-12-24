@@ -172,7 +172,7 @@ test('the page from a real answer: every word on it is one the server sent, in t
   const data = server().view();
   assert.equal(goalsReadable(data), true);
   const html = goalsPage(ok(data));
-  assert.ok(html.startsWith(`<div class="ph"><h2>${esc(data.title)}</h2><p class="sub">${esc(data.sub)}</p></div>`));
+  assert.ok(html.startsWith(`<div class="ph"><h1>${esc(data.title)}</h1><p class="sub">${esc(data.sub)}</p></div>`));
   // One card per goal, in the order sent.
   assert.deepEqual([...html.matchAll(/data-open="([^"]+)"/g)].map(match => match[1]), data.goals.map(goal => goal.id));
   assert.equal(data.goals.length, 3);
@@ -260,7 +260,7 @@ test('the form is drawn from the server\u2019s lists: the kinds, the fields and 
   const form = p.state.goals.data.form;
   const [save, payoff] = form.kinds;
   let html = strip(p.html());
-  assert.ok(html.includes(`<h3>${esc(form.new_title)}</h3>`));
+  assert.ok(html.includes(`<h2>${esc(form.new_title)}</h2>`));
   assert.deepEqual(p.state.goals.form.draft, { name: '', kind: save.key, account_id: '', target_amount: '', start_amount: '', target_on: '' });
   assert.ok(html.includes(`<input id="goalName" data-field="name" autocapitalize="sentences" maxlength="${form.name_max}" value="">`));
   assert.ok(html.includes(`<select id="goalKind" data-field="kind"><option value="${save.key}" selected>${esc(save.label)}</option><option value="${payoff.key}">${esc(payoff.label)}</option></select><span class="hint">${esc(save.hint)}</span>`));
@@ -352,7 +352,7 @@ test('editing sends the copy the screen holds; a goal changed elsewhere is said 
   await p.tap(goal.id);
   await p.press({ dataset: { act: 'edit', id: goal.id } });
   const form = p.state.goals.data.form;
-  assert.ok(strip(p.html()).includes(`<h3>${form.edit_title}</h3>`));
+  assert.ok(strip(p.html()).includes(`<h2>${form.edit_title}</h2>`));
   // The form starts from the values the server sent for it, not from the figures on the card.
   assert.deepEqual(p.state.goals.form.draft, goal.values);
   p.type({ name: 'Card to zero' });

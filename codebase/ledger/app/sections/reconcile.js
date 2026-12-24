@@ -86,7 +86,7 @@ function _page() {
 function _preview(r) {
   const p = r.preview;
   const replace = p.replace === null ? ''
-    : `<label class="rec-check"><input type="checkbox" id="recReplace"${r.replace === true ? ' checked' : ''}><span>${esc(p.replace.label)}</span></label><p class="hint">${esc(p.replace.hint)}</p>`;
+    : `<label class="rec-check"><input type="checkbox" id="recReplace" aria-describedby="recReplaceHint"${r.replace === true ? ' checked' : ''}><span>${esc(p.replace.label)}</span></label><p class="hint" id="recReplaceHint">${esc(p.replace.hint)}</p>`;
   const links = p.links.map(link => button(link.label, { iconName: link.icon, data: { go: link.section } })).join('');
   const save = p.can_save === true ? `<button type="button" class="primary" id="recSave"${r.busy ? ' disabled' : ''}>${icon('check')}${esc(p.save_label)}</button>` : '';
   const edge = line => `<div class="day"><span>${esc(line.label)}</span><span>${esc(line.balance_text)}</span></div>`;
@@ -96,7 +96,7 @@ function _preview(r) {
     + replace
     + (links === '' && save === '' ? '' : `<div class="ctl rec-end">${links}${save}</div>`)
     + '</div>'
-    + `<div class="card narrow rec-list"><h3>${esc(p.list_title)}</h3>`
+    + `<div class="card narrow rec-list"><h2>${esc(p.list_title)}</h2>`
     + (_text(p.truncated_text) && p.truncated_text !== '' ? `<p class="hint">${esc(p.truncated_text)}</p>` : '')
     + edge(p.start)
     + (p.rows.length === 0 ? `<p class="mut rec-none">${esc(p.empty_text)}</p>` : p.rows.map(_row).join(''))

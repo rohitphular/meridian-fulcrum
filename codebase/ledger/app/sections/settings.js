@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw } from '../core/paint.js';
+import { draw, tieHints } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, runMode, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
@@ -19,7 +19,7 @@ const SYNC_SILENT_LIMIT = 10;
 
 export function renderSettings(mount) {
   _mount = mount;
-  mount.innerHTML = pageHead('Settings') + `<div class="narrow" id="setRoot">${_connectionCard()}<div id="syncCard">${syncCard(state.settings, state.sync, runMode())}</div>${_ratesCard()}<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div></div>`;
+  mount.innerHTML = pageHead('Settings') + `<div class="narrow" id="setRoot">${_connectionCard()}<div id="syncCard">${syncCard(state.settings, state.sync, runMode())}</div>${_ratesCard()}<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div>${problemsCard(state.settings)}</div>`;
   _attachEvents();
   _attachBeneficiaryEvents(el('setRoot'));
   if (state.connection.status === 'idle') _checkConnection();
@@ -75,19 +75,57 @@ function _ratesCard() {
     + `<h3 style="margin-top:18px">Latest rates</h3>${table}<p class="hint">Rates are stored against one gram of gold; any pair is one division. Source: ${esc(r.source_name)}.</p>`);
 }
 
+// ── App problems ──────────────────────────────────────────────────────────────
+
+export function problemsReadable(p) {
+  return p !== null && typeof p === 'object' && ['title', 'hint', 'list_label', 'empty_text', 'count_text'].every(key => typeof p[key] === 'string') && Number.isInteger(p.count)
+    && Array.isArray(p.rows) && p.rows.every(row => row !== null && typeof row === 'object' && typeof row.message === 'string' && typeof row.meta_text === 'string')
+    && (p.clear === null || (typeof p.clear === 'object' && ['label', 'ask', 'yes_label', 'no_label'].every(key => typeof p.clear[key] === 'string')));
+}
+
+// What went wrong in the app lately, as the server lists it (0.35): how many
+// in the last days, the latest few, and Clear. Every word is the server's; an
+// answer without the card (an older server) draws nothing.
+export function problemsCard(s) {
+  if (s.status !== 'ok' || !problemsReadable(s.data.problems)) return '';
+  const p = s.data.problems;
+  const rows = p.rows.map(row => `<li class="row"><div class="body"><div class="t">${esc(row.message)}</div><div class="m">${esc(row.meta_text)}</div></div></li>`).join('');
+  const clear = p.clear === null ? ''
+    : s.clearing === true
+      ? `<div class="row-acts prob-acts"><span class="tx-ask" id="probAsk">${esc(p.clear.ask)}</span>${button(p.clear.yes_label, { id: 'probYes', iconName: 'trash', variant: 'danger' })}${button(p.clear.no_label, { id: 'probNo', iconName: 'x' })}</div>`
+      : `<div class="row-acts prob-acts">${button(p.clear.label, { id: 'probClear', iconName: 'trash' })}</div>`;
+  return `<div class="card prob" id="probCard"><h2>${esc(p.title)}</h2><p class="hint prob-sub">${esc(p.hint)}</p>`
+    + `<p class="prob-count">${esc(p.rows.length === 0 ? p.empty_text : p.count_text)}</p>`
+    + (rows === '' ? '' : `<ul class="list prob-list" aria-label="${esc(p.list_label)}">${rows}</ul>`)
+    + clear + '</div>';
+}
+
+async function _clearProblems() {
+  if (_sending) return;
+  _sending = true;
+  const response = await LedgerAPI.clearClientErrors();
+  _sending = false;
+  state.settings.clearing = false;
+  if (response.ok !== true) { showMsg(response.message, 'warn'); _repaint(); return; }
+  showMsg(response.data.message);
+  document.dispatchEvent(new CustomEvent('lg:reload'));
+}
+
 function _shown(row) {
-  return `${esc(row.text)}${row.input === '' ? '' : ` <button type="button" class="link" data-edit="${esc(row.key)}">${icon('pencil')}Change</button>`}`;
+  return `${esc(row.text)}${row.input === '' ? '' : ` <button type="button" class="link" data-edit="${esc(row.key)}" aria-label="Change ${esc(row.label)}">${icon('pencil')}Change</button>`}`;
 }
 
 // The field for one setting; its choices come from the server.
 function _editor(row) {
   // What has been typed or chosen so far (kept through a redraw), else the stored value.
   const value = typeof state.settings.draft === 'string' ? state.settings.draft : row.value;
+  const hinted = typeof row.hint === 'string' && row.hint !== '';
+  const tied = hinted ? ' aria-describedby="setHint"' : '';
   const field = row.input === 'choice'
-    ? `<select id="setValue" aria-label="${esc(row.label)}">${row.options.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
-    : `<input id="setValue" inputmode="decimal" autocomplete="off" aria-label="${esc(row.label)}" value="${esc(value)}">`;
+    ? `<select id="setValue" aria-label="${esc(row.label)}"${tied}>${row.options.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
+    : `<input id="setValue" inputmode="decimal" autocomplete="off" aria-label="${esc(row.label)}"${tied} enterkeyhint="done" value="${esc(value)}">`;
   return `<div class="ctl">${field}${button('Save', { id: 'setSave', iconName: 'check', variant: 'primary', data: { key: row.key } })}${button('Cancel', { id: 'setCancel', iconName: 'x' })}</div>`
-    + (typeof row.hint === 'string' && row.hint !== '' ? `<p class="hint">${esc(row.hint)}</p>` : '');
+    + (hinted ? `<p class="hint" id="setHint">${esc(row.hint)}</p>` : '');
 }
 
 async function _save(key) {
@@ -126,6 +164,10 @@ function _attachEvents() {
     if (b.id === 'ratesFetch') { _run(LedgerAPI.fetchRatesToday, data => (data.added > 0 ? 'Today\u2019s rates are in.' : 'Today\u2019s rates were already there.')); return; }
     if (b.id === 'ratesDaily') { _run(LedgerAPI.installTriggers, () => 'The daily fetch is on.'); return; }
     if (b.id === 'syncRetry') { _loadSync(); return; }
+    // App problems: Clear asks first; the answer goes back to the button that asked.
+    if (b.id === 'probClear') { state.settings.clearing = true; _repaint(); el('probNo')?.focus({ preventScroll: true }); return; }
+    if (b.id === 'probNo') { state.settings.clearing = false; _repaint(); el('probClear')?.focus({ preventScroll: true }); return; }
+    if (b.id === 'probYes') { _clearProblems(); return; }
     if (b.id === 'syncNow') _syncNow();
   });
   // What is typed in the setting's field is kept as it is typed; Enter saves
@@ -402,7 +444,7 @@ function _benCapture() {
 }
 
 function _benPaint() {
-  if (state.section === 'settings' && el('benCard') !== null) el('benCard').innerHTML = beneficiariesCard(state.beneficiaries);
+  if (state.section === 'settings' && el('benCard') !== null) el('benCard').innerHTML = tieHints(beneficiariesCard(state.beneficiaries));
 }
 
 function _benToggle(key) {

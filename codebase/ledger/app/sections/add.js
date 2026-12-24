@@ -527,7 +527,7 @@ function _who(form, d) {
   const chips = whoChips(w, e === null ? [] : e.whoExtra ?? []);
   const keys = chosenWho(w, d);
   return `<div class="field wide"><span class="eyebrow" id="addWhoL">${esc(w.label)}</span>`
-    + `<div class="chips" id="addWho" role="group" aria-labelledby="addWhoL">${chips.map(chip => `<button type="button" data-who="${esc(chip.beneficiary_key)}" aria-pressed="${keys.includes(chip.beneficiary_key)}">${esc(chip.beneficiary_value)}</button>`).join('')}</div>`
+    + `<div class="chips" id="addWho" role="group" aria-labelledby="addWhoL" aria-describedby="addWhoHint">${chips.map(chip => `<button type="button" data-who="${esc(chip.beneficiary_key)}" aria-pressed="${keys.includes(chip.beneficiary_key)}">${esc(chip.beneficiary_value)}</button>`).join('')}</div>`
     + `<span class="hint" id="addWhoHint" aria-live="polite">${esc(splitHint(w, chips, keys, _stored()))}</span></div>`;
 }
 
@@ -551,7 +551,7 @@ function _form(form) {
     `<button type="button" data-kind="${esc(kind.kind_key)}" aria-pressed="${kind.kind_key === a.kind}">${icon(kind.icon)}${esc(kind.kind_value)}</button>`).join('');
   const picker = a.pick
     ? `<div class="picker"><div class="search full">${icon('search')}<input id="addPickQ" type="search" autocomplete="off" aria-label="Search categories" placeholder="Search categories" value="${esc(a.q)}"></div><div class="picklist" id="addPicks"></div></div>`
-    : `<span class="hint">${esc(category.description)}</span>`;
+    : `<span class="hint" id="addPickHint">${esc(category.description)}</span>`;
 
   const e = a.editing;
   const c = a.confirming ?? null;
@@ -569,7 +569,7 @@ function _form(form) {
     + `<div class="field wide amount"><label for="addAmount" id="addAmountL">${esc(amountLabel(form, category, d))}</label><input id="addAmount" data-field="amount" inputmode="decimal" placeholder="0.00" value="${esc(d.amount)}"></div>`
     + (pair === null ? '' : `<div class="field wide"><label for="addAmount2">${esc(pair.received.received_label)}</label><input id="addAmount2" data-field="amount2" inputmode="decimal" placeholder="0.00" value="${esc(d.amount2)}"><span class="hint" id="addRate" aria-live="polite">${esc(rateLine(form, pair, d))}</span></div>`)
     + `<div class="field wide"><span class="eyebrow" id="addPickL">Category</span>`
-    + `<button type="button" class="pick" id="addPick" aria-expanded="${a.pick}" aria-labelledby="addPickL addPickT">${chip(category.icon, category.kind_key)}<span class="body"><span class="t" id="addPickT">${esc(category.subcategory_value)}</span><span class="m">${esc(category.category_value)}</span></span>${icon(a.pick ? 'x' : 'search')}</button>`
+    + `<button type="button" class="pick" id="addPick" aria-expanded="${a.pick}" aria-labelledby="addPickL addPickT"${a.pick ? '' : ' aria-describedby="addPickHint"'}>${chip(category.icon, category.kind_key)}<span class="body"><span class="t" id="addPickT">${esc(category.subcategory_value)}</span><span class="m">${esc(category.category_value)}</span></span>${icon(a.pick ? 'x' : 'search')}</button>`
     + picker + '</div>'
     + _side('from', category.from, category.from === null ? [] : category.from.account_ids, chosen.from, category.from === null ? '' : category.from.empty_text, form)
     + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : form.other_empty_text), form)

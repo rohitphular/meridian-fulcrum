@@ -6,9 +6,10 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.5 var(--grotesk);-webkit-tap-highlight-color:transparent;overflow-x:hidden}
 .ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-h1{font-size:18px;margin:0;font-weight:700}
-h2{font-size:26px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
-h3{font-size:15px;margin:0 0 10px;font-weight:600}
+/* The page's title is the one h1; a card's title is an h2 and a heading inside a card an h3, drawn alike. */
+.brand-name{font-size:18px;font-weight:700}
+h1{font-size:26px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+h2,h3{font-size:15px;margin:0 0 10px;font-weight:600}
 .eyebrow,label,th{font:500 12.5px/1.4 var(--grotesk);color:var(--muted)}
 .sub{color:var(--muted);margin:4px 0 0;max-width:62ch;font-size:14px}
 .pos{color:var(--teal-text)}.neg{color:var(--neg)}.mut{color:var(--muted)}
@@ -52,7 +53,7 @@ h3{font-size:15px;margin:0 0 10px;font-weight:600}
 
 /* controls */
 select,input,textarea,button{font:16px var(--grotesk);color:var(--ink)}
-select,input,textarea{background:var(--panel);border:1px solid var(--hair-strong);border-radius:10px;padding:9px 12px;width:100%;min-height:44px}
+select,input,textarea{background:var(--panel);border:1px solid var(--field-edge);border-radius:10px;padding:9px 12px;width:100%;min-height:44px}
 input[type=checkbox]{width:20px;height:20px;min-height:0;padding:0;accent-color:var(--ember)}
 select:focus,input:focus,textarea:focus,button:focus-visible,.tap:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ember);outline-offset:1px}
 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;border-radius:10px;border:1px solid var(--hair-strong);background:var(--panel);padding:9px 14px;min-height:44px;font-size:15px;font-weight:500}
@@ -109,7 +110,7 @@ button.link .ic{width:15px;height:15px}
 .mini{display:flex;gap:10px;align-items:center;min-width:0}
 .mini b{display:block;font:700 16px var(--grotesk);font-variant-numeric:tabular-nums}
 .head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
-.head h3{margin:0;flex:1}
+.head h2{margin:0;flex:1}
 .head b{font:700 15px var(--grotesk);font-variant-numeric:tabular-nums}
 
 /* lists */
@@ -199,7 +200,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bar{height:8px;background:var(--hair);border-radius:4px;position:relative;min-width:90px}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--teal)}
 .bar i.over{background:var(--neg)}
-.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);box-shadow:0 0 0 1px var(--panel)}
 .rule{background:var(--canvas);border:1px dashed var(--hair-strong);border-radius:12px;padding:12px;font-size:12.5px}
 .rule code,code{font:12px var(--mono);background:var(--row-hover);padding:1px 5px;border-radius:4px}
 .msg{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:12px;margin-bottom:12px;border:1px solid}
@@ -220,7 +221,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* widths */
 @media(max-width:1099px){.side{width:76px;padding:18px 10px}.side .brand span,.side nav button span{display:none}.side .brand{justify-content:center;padding:0}.side nav button{justify-content:center;padding:10px 0}}
 @media(max-width:860px){.two{grid-template-columns:1fr}}
-@media(max-width:719px){.side{display:none}.app{grid-template-columns:minmax(0,1fr)}.top .brand{display:flex}.app:not(.locked) .dock{display:grid}.wrap{padding-bottom:calc(var(--dock) + var(--sab) + 40px)}.tl{grid-template-columns:104px 1fr 56px}.card{padding:14px}.big{font-size:34px}h2{font-size:24px}.grid{grid-template-columns:1fr 1fr}.grid>:last-child:nth-child(odd){grid-column:1/-1}}
+@media(max-width:719px){.side{display:none}.app{grid-template-columns:minmax(0,1fr)}.top .brand{display:flex}.app:not(.locked) .dock{display:grid}.wrap{padding-bottom:calc(var(--dock) + var(--sab) + 40px)}.tl{grid-template-columns:104px 1fr 56px}.card{padding:14px}.big{font-size:34px}h1{font-size:24px}.grid{grid-template-columns:1fr 1fr}.grid>:last-child:nth-child(odd){grid-column:1/-1}}
 @media(max-width:399px){.dock button{letter-spacing:-.02em}}
 @media(max-width:359px){.wrap{padding-left:12px;padding-right:12px}.row{gap:10px}.chip,.datechip{width:34px;height:34px}.row-acts.due{padding-left:46px}}
 @media(prefers-reduced-motion:no-preference){button,.row.tap{transition:background-color .15s,color .15s}}
@@ -236,9 +237,9 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .top #ratesNote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* lock screen: one centred card, nothing else. Without the sidebar the page is one column. */
 .app.locked .top .brand{display:flex}
-.app.locked .top .brand h1{display:block}
+.app.locked .top .brand .brand-name{display:block}
 .lock{margin:clamp(20px,9vh,96px) auto 14px;padding:28px 24px 24px;gap:18px;text-align:center}
-.lock h2{font-size:22px}
+.lock h1{font-size:22px}
 .lock .sub{margin:6px auto 0;max-width:30ch}
 .lock .msg{margin:0;text-align:left}
 .lock-form{display:flex;flex-direction:column;gap:14px}
@@ -291,7 +292,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:479px){.top:has(.monthbox select:not([hidden])) #ratesNote{display:none}}
 select:disabled,input:disabled{opacity:.55;cursor:default}
 /* The month and its two 44px arrows are never cut short: beside them the app's name goes first (under 540px), then its mark (under 400px). */
-@media(max-width:539px){.top:has(.monthbox select:not([hidden])) .brand h1{display:none}}
+@media(max-width:539px){.top:has(.monthbox select:not([hidden])) .brand .brand-name{display:none}}
 @media(max-width:399px){.top:has(.monthbox select:not([hidden])) .brand{display:none}}
 @media(max-width:359px){.top{gap:6px;padding-left:12px;padding-right:12px}.monthbox select{padding:0}.dock{padding-left:0;padding-right:0}.dock button{padding:4px 0;letter-spacing:-.04em}}
 /* payees: three summary cards, the search with its filter, and a row's edit and merge forms */
@@ -416,10 +417,22 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 
 /* version 0.23: the browser review */
 /* a long word or name never widens the page: it breaks where it must */
-h2,h3,.msg>div,.toast>div,.acc-ask,.tx-ask,.hint,.sub,.bud-n,.held-text,.empty p{overflow-wrap:anywhere;min-width:0}
+h1,h2,h3,.msg>div,.toast>div,.acc-ask,.tx-ask,.hint,.sub,.bud-n,.held-text,.empty p{overflow-wrap:anywhere;min-width:0}
 .bud-v{max-width:100%}
 @media(max-width:399px){.bud-v{white-space:normal;overflow-wrap:anywhere;text-align:right}}
-.acc-form h3,.row-acts .tx-ask{max-width:100%}
+.acc-form h2,.row-acts .tx-ask{max-width:100%}
+/* the first stop of the keyboard: out of sight until it has the focus, then over the header */
+.skip{position:absolute;left:8px;top:calc(8px + var(--sat));z-index:60;padding:11px 16px;min-height:44px;border-radius:10px;background:var(--panel);color:var(--ink);border:1px solid var(--field-edge);font-weight:600;text-decoration:none;transform:translateY(-200%)}
+.skip:focus{transform:none;outline:2px solid var(--ember);outline-offset:1px}
+.app.locked .skip{display:none}
+/* a refusal that has been given the focus shows where the keyboard is */
+.msg[tabindex]:focus-visible{outline:2px solid var(--ember);outline-offset:1px}
+/* App problems (Settings, 0.35): what went wrong in the app, with nothing of the user's in it */
+.prob-count{font-weight:600;margin:0 0 4px}
+.prob-list{list-style:none;margin:0;padding:0}
+.prob-list .t{font:13px/1.45 var(--mono);overflow-wrap:anywhere;white-space:normal}
+.prob-list .m{overflow-wrap:anywhere;white-space:normal}
+.prob-acts{padding:10px 0 0}
 /* the page's main region takes the focus when the control that had it has gone; it shows no ring of its own */
 #view:focus-visible{outline-color:transparent}
 /* the overlay's way out, and the valuation row's line about where it starts */
@@ -430,7 +443,7 @@ h2,h3,.msg>div,.toast>div,.acc-ask,.tx-ask,.hint,.sub,.bud-n,.held-text,.empty p
 .month-retry span{min-width:0;text-align:left;line-height:1.2}
 @media(max-width:399px){.month-retry{font-size:12px;padding:4px 8px}}
 .app.locked .month-retry{display:none}
-@media(max-width:479px){.top:has(.month-retry:not([hidden])) #ratesNote,.top:has(.month-retry:not([hidden])) .brand h1{display:none}}
+@media(max-width:479px){.top:has(.month-retry:not([hidden])) #ratesNote,.top:has(.month-retry:not([hidden])) .brand .brand-name{display:none}}
 /* a new version is ready: a banner at the top, above everything but the loader */
 .msg.version{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--sat) + 10px);z-index:45;width:max-content;max-width:min(520px,calc(100vw - 24px));margin:0;align-items:center;background:var(--panel);border-color:var(--hair-strong);color:var(--ink);box-shadow:var(--shadow)}
 .msg.version>div{flex:1 1 auto}
@@ -441,13 +454,13 @@ h2,h3,.msg>div,.toast>div,.acc-ask,.tx-ask,.hint,.sub,.bud-n,.held-text,.empty p
 .outbox-pill span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .outbox-pill .ic{width:16px;height:16px;flex:none}
 .app.locked .outbox-pill{display:none}
-@media(max-width:479px){.top:has(.outbox-pill:not([hidden])) #ratesNote,.top:has(.outbox-pill:not([hidden])) .brand h1{display:none}}
+@media(max-width:479px){.top:has(.outbox-pill:not([hidden])) #ratesNote,.top:has(.outbox-pill:not([hidden])) .brand .brand-name{display:none}}
 @media(max-width:479px){.top:has(.monthbox select:not([hidden])) .outbox-pill span{display:none}.top:has(.monthbox select:not([hidden])) .outbox-pill{flex:none}}
 @media(max-width:399px){.top:has(.outbox-pill:not([hidden])) .brand{display:none}.outbox-pill{padding:6px 10px;font-size:12px}.top:has(.monthbox select:not([hidden])):has(.outbox-pill:not([hidden])) #ccyBadge{display:none}}
 dialog.outbox{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 48px);margin:auto;padding:18px;border:1px solid var(--hair);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);overflow:auto}
 dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .ob-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.ob-head h2{font-size:20px;margin:0}
+.ob-head h2{font-size:20px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.02em}
 .outbox .sub{margin:4px 0 12px}
 .ob-row{padding:12px 0;border-top:1px solid var(--hair);min-width:0}
 .ob-what{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -469,7 +482,7 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .tx-sel .hint{margin:0}
 .tx-sel-acts>button{flex:1 1 auto}
 .tx-bulk{margin-bottom:12px}
-.tx-bulk h3{margin-bottom:6px;overflow-wrap:anywhere}
+.tx-bulk h2{margin-bottom:6px;overflow-wrap:anywhere}
 .tx-bulk .hint{margin:0 0 12px}
 .tx-bulk .field{margin-bottom:12px}
 .tx-bulk .ctl>button{flex:1 1 auto}
@@ -520,9 +533,9 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .att-row>.ic{flex:none;width:18px;height:18px;color:var(--muted)}
 .att-row:hover{background:var(--row-hover)}
 button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-size:14px}
-.home-att h3{margin-bottom:4px}
+.home-att h2{margin-bottom:4px}
 .hg-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.hg-head h3{margin:0}
+.hg-head h2{margin:0}
 .home-goals .row{align-items:flex-start}
 .home-goals .bar{margin:8px 0 6px}
 .home-goals .m,.goals .m{white-space:normal;overflow-wrap:anywhere}
@@ -540,7 +553,7 @@ button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-siz
 /* export and reconcile (0.32): the export choices under the Transactions buttons; a reconciliation's line on an Accounts row; the Reconcile form, its result and the list to compare */
 .tx-exp{margin-bottom:12px}
 .tx-exp .hint{margin:0 0 12px}
-.tx-exp h3{margin-bottom:6px}
+.tx-exp h2{margin-bottom:6px}
 @media(max-width:520px){.tx-exp .ctl>button{flex:1 1 100%}}
 @media(max-width:359px){.tx-act{gap:6px}.tx-act>button{padding-left:10px;padding-right:10px}}
 .row .m.acc-rec{display:flex;gap:5px;align-items:flex-start;white-space:normal;overflow:visible;overflow-wrap:anywhere}

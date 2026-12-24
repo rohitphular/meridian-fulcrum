@@ -104,7 +104,7 @@ test('the buttons are the server\u2019s: Import opens its screen, Export opens t
   assert.equal(closed.includes('txExport"'), false);
   const open = screenActions({ actions }, true);
   assert.match(open, /aria-expanded="true"/);
-  assert.match(open, /<div class="card tx-exp" id="txExport"><h3>&lt;img/);
+  assert.match(open, /<div class="card tx-exp" id="txExport"><h2>&lt;img/);
   assert.match(open, /<button type="button" class="primary" data-scope="li&quot;st"><svg/);
   assert.match(open, /<button type="button" class="primary" data-scope="all"><svg[\s\S]*?<\/svg>Everything<\/button>/);
   assert.match(open, /<button type="button" id="txExportCancel"><svg/);
@@ -236,9 +236,9 @@ test('the screen holds no rule about the file: no column, no quoting, no sentenc
   assert.match(css, /\nbutton\{[^}]*min-height:44px/);
   assert.ok(css.includes('@media(max-width:520px){.tx-exp .ctl>button{flex:1 1 100%}}'));
   // The page and its worker are the backend's version, and the worker keeps the new module.
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.34';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.34';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.34';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.35';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.35';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.35';/);
 });
 
 test('the list\u2019s own answer says what an export would ask for: the month and filter as the server understood them', async () => {

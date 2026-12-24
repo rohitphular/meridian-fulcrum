@@ -271,7 +271,7 @@ test('what an action asks is drawn from preview_bulk: only the categories that f
   const category = ask(pick(s.made.shop, s.made.lunch), 'category');
   assert.equal(bulkReadable(category), true);
   let html = bulkForm(form(category, 'rent'));
-  assert.ok(html.includes('<h3>Change the category of 2 transactions</h3>') && html.includes('<label for="txBulkValue">Category</label>') && html.includes('>Change 2</button>') && html.includes('>Cancel</button>'));
+  assert.ok(html.includes('<h2>Change the category of 2 transactions</h2>') && html.includes('<label for="txBulkValue">Category</label>') && html.includes('>Change 2</button>') && html.includes('>Cancel</button>'));
   assert.ok(html.includes('<option value="">Choose a category</option>'), 'nothing is chosen until the user chooses');
   assert.ok(html.includes('<option value="rent" selected>Rent</option>'));
   // Every option is one the server listed, and it lists no income, transfer or adjustment for two spends.
@@ -299,7 +299,7 @@ test('what an action asks is drawn from preview_bulk: only the categories that f
   // Delete: a question, a danger button, no field; and it is the server that says it removes.
   const remove = ask(pick(s.made.shop, s.made.abroad), 'delete');
   html = bulkForm(form(remove));
-  assert.ok(html.includes('<h3>Delete 2 transactions?</h3>') && html.includes('class="danger" id="txBulkYes"') && html.includes('>Yes, delete 2</button>') && html.includes('>Keep</button>') && html.includes('Recently deleted for 30 days'));
+  assert.ok(html.includes('<h2>Delete 2 transactions?</h2>') && html.includes('class="danger" id="txBulkYes"') && html.includes('>Yes, delete 2</button>') && html.includes('>Keep</button>') && html.includes('Recently deleted for 30 days'));
   assert.deepEqual([remove.remove, category.remove, bulkChange(form(remove))], [true, false, null]);
   // A refusal is shown in the form, as text.
   clean(bulkForm({ ...form(remove), error: NASTY }));
@@ -387,7 +387,7 @@ test('Recently deleted is drawn from its own answer: each row with Restore, or t
     state.deleted = { status: 'ok', data, message: '', open: true };
     renderTransactions(dom.mount);
     let page = dom.mount.innerHTML;
-    for (const part of ['<h2>Recently deleted</h2>', '1 transaction deleted in the last 30 days', 'id="txDeletedBack"', 'Back to Transactions', 'id="txDeleted"', 'exactly as it was']) assert.ok(page.includes(part), part);
+    for (const part of ['<h1>Recently deleted</h1>', '1 transaction deleted in the last 30 days', 'id="txDeletedBack"', 'Back to Transactions', 'id="txDeleted"', 'exactly as it was']) assert.ok(page.includes(part), part);
     assert.equal(/txKind|txQ|tx-sel|data-mode/.test(page), false, 'the month\u2019s list and its controls are not there');
     clean(page);
     state.deleted = { status: 'ok', data: { ...data, rows: [], count: 0, summary: '' }, message: '', open: true };
@@ -590,6 +590,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '0\.34';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.34';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.35';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.35';/);
 });

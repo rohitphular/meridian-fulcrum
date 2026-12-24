@@ -68,7 +68,7 @@ test('the page from a real answer: the month as title, left over and net worth, 
   const data = server().home();
   assert.equal(homeReadable(data), true);
   const html = homePage({ status: 'ok', data, message: '' });
-  assert.ok(html.startsWith('<div class="ph"><h2>December 2026</h2></div>'));
+  assert.ok(html.startsWith('<div class="ph"><h1>December 2026</h1></div>'));
   // Left over leads, large and teal when there is a surplus; net worth beside it in ink.
   assert.ok(html.includes('<span class="eyebrow">Left over</span><b class="big pos">£750</b><span class="pill pos">'));
   assert.ok(html.includes('Surplus</span>'));
@@ -84,7 +84,7 @@ test('the page from a real answer: the month as title, left over and net worth, 
   assert.deepEqual(tiles, [['Income', 'pos', '£2,000'], ['Spending', '', '£1,000'], ['Debt repaid', '', '£250'], ['Invested', '', '£0']]);
   assert.ok(html.includes('<div class="msg warn" role="status">') && html.includes('<b>£600 was borrowed this month.</b>'));
   // Where it went: the sentence, then rows with icon, name, bar, amount and share.
-  assert.ok(html.includes('<h3>Where it went</h3><p class="sub home-split">Of £1,000 spent, <b>£900</b> was essential and <b>£100</b> discretionary.</p>'));
+  assert.ok(html.includes('<h2>Where it went</h2><p class="sub home-split">Of £1,000 spent, <b>£900</b> was essential and <b>£100</b> discretionary.</p>'));
   const rows = [...html.matchAll(/<div class="row"><span class="chip ([a-z]*)">[\s\S]*?<div class="t">([^<]+?)(?: <span class="badge transfer">transfer<\/span>)?<\/div><div class="bar"><i class="b-([a-z]+)" style="width:([0-9.]+)%"><\/i><\/div><\/div><div class="amt">([^<]+)<small>([^<]+)<\/small><\/div><\/div>/g)].map(m => m.slice(1));
   assert.deepEqual(rows, [['spending', 'Housing', 'spending', '100.00', '£900', '45% of income'], ['transfer', 'Debt repaid', 'transfer', '27.78', '£250', '13% of income'], ['spending', 'Food', 'spending', '11.11', '£100', '5% of income']]);
   assert.equal((html.match(/badge transfer/g) ?? []).length, 1);

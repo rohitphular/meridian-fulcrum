@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.34';
+const APP_VERSION     = '0.35';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -19,6 +19,7 @@ const TEXT_COLUMNS = [
   'name', 'institution', 'notes', 'note', 'description', 'area', 'city', 'country',
   'beneficiary_key', 'beneficiary_value',
   'ip', 'user_agent',
+  'app_version', 'message', 'stack',
 ];
 
 // What marks a tab as Ledger's own when its header row is in doubt (see
@@ -54,6 +55,7 @@ const ACCOUNT_CHECKPOINTS_SHEET = 'account_checkpoints';
 const REPORTS_SHEET             = 'reports';
 const RECONCILIATIONS_SHEET     = 'reconciliations';
 const GOALS_SHEET               = 'goals';
+const CLIENT_ERRORS_SHEET       = 'client_errors';
 
 // Script Property set once the daily rates trigger is installed.
 const RATES_TRIGGER_PROPERTY = 'RATES_TRIGGER_INSTALLED';
@@ -104,6 +106,17 @@ const AUDIT_COLUMNS = [
   'total_attempts', 'success_count', 'failure_count', 'last_failed_at',
   'is_locked', 'locked_at'
 ];
+
+// What went wrong in the app on a device, as the app reported it (0.35,
+// client-errors-core.gs). A log like audit_access: no sync columns, never
+// synced, never restored, kept by a reset. Never an amount, a name or a token:
+// the app scrubs what it sends and the server scrubs it again.
+const CLIENT_ERROR_COLUMNS = [
+  'logged_at', 'occurred_at', 'app_version', 'section', 'action', 'kind',
+  'message', 'stack', 'viewport', 'online', 'user_agent',
+];
+// The tab keeps this many rows, the newest; older ones go as new ones arrive.
+const CLIENT_ERRORS_KEEP = 500;
 
 // Consecutive wrong sign-ins from one address before it is locked.
 const MAX_FAILURES = 3;

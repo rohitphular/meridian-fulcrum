@@ -378,6 +378,71 @@ offline it has them if any form was opened since sign-in, and otherwise says it
 could not reach the server. To clear the outbox by hand, discard each entry in the
 list, or remove `lg_outbox` in the browser's storage for the site.
 
+### When the app itself fails: App problems
+
+Since 0.35 (`app/core/report.js`, `api/client-errors-core.gs`; one new tab,
+`client_errors`, and no migration).
+
+A screen that throws on a phone used to be seen by nobody. Now the app notes it and
+tells the server, and **Settings → App problems** shows how many there were in the
+last 7 days and the latest five, with **Clear** (asked first).
+
+- **What is caught.** An error nothing caught (`error` on the window), a promise nobody
+  handled (`unhandledrejection`), a screen that could not be drawn (the guarded path in
+  `core/paint.js`) and an answer that could not be read (`invalid_response` in
+  `core/api.js`, with the name of the request and nothing of it).
+- **What a report holds.** A short message, at most six lines of stack, the app's
+  version, the section, the request in hand, the window's size, online or not, the kind
+  of device in two words (`iPhone Safari`), and the time. **Never** an amount, a name,
+  a description, an account, a token, a PIN, a request or an answer. `scrub` takes out
+  whatever is in double quotes or backticks, whatever is in single quotes unless it is
+  a name from the code (`reading 'rows'`), email addresses, ids, the site's address and
+  anything after a `?` or `#`, long runs of letters and digits, and every number of two
+  digits or more (a place in the app's own files, `home.js:120:14`, is kept). The server
+  checks and caps every field and scrubs the text again (`scrubClientText_`): the two
+  are the same rules, and one test feeds both the same hostile inputs.
+- **How it is sent.** `log_client_error` (POST, quiet: no loader, no toast), only while
+  someone is signed in and online. Before that, reports wait **in memory only**, 20 at
+  most. The same error is sent once, and a session sends at most 10, so a screen that
+  fails on every draw cannot fill the sheet. Reporting never throws, shows nothing and
+  is never waited for; an unreadable answer to a report is not itself reported.
+- **On the server.** The tab keeps the newest 500 rows. Logging takes the lock but does
+  not change the data version (no screen is asked for again because of it). A tab that
+  cannot be written answers `logged: false` and logs the code `log_failed`, nothing else.
+- **The tab is a log, treated as `audit_access` is.** No sync columns; the job never
+  reads it and Postgres has no table for it; a restore never writes it; `reset_data`
+  keeps it (`resetKeptTabs_`). It is made by the first report, never by reading Settings.
+- **The failed screen** says one sentence and offers **Try again** (asks the server
+  again) and **Reload** (loads the page again).
+
+### Accessibility
+
+Since 0.35 every screen and state is held to WCAG 2.2 AA, and two tests keep it there.
+
+- **Structure.** One `h1` per view (the page's title; at the gate, *Unlock*), a card's
+  title is an `h2`, a heading inside a card an `h3`; a dialog's title is its own `h2`.
+  One `main`, the navigation named, a **Skip to content** link as the first stop, the
+  tab's title names the section (`Budget · Ledger`), and a polite line (`#announcer`)
+  says the section's name when it changes and the bell's count when that changes.
+- **Keyboard.** Everything that can be pressed is a button or says it is one and is in
+  the tab order. Escape closes the top thing. When what was open closes, the focus
+  goes back to the control that opened it (`keepFocus` in `core/paint.js` remembers
+  the last three); it is never left on the page's body.
+- **Forms.** The line under a field is tied to it (`aria-describedby`) by `tieHints`,
+  on the HTML every section writes, so no section has to remember. A save the server
+  refused puts the focus on the sentence that says why (an alert). The server does
+  not say which field was wrong, so no field is marked invalid.
+- **Seeing it.** A field's edge is `--field-edge` (3:1 on a card and on the page, both
+  themes); bars, the pace line, pressed chips and the focus ring are in the contrast
+  table. Nothing moves for someone who asked for less motion.
+- **Tests.** `tests/a11y-frontend.cjs` draws every section, every form and question,
+  the gate, the More sheet, the dialogs, the toast and the failed screen from seeded
+  server answers, and checks the markup rule by rule (names, ids that are pointed at,
+  one `h1` and no skipped level, pictures named or hidden, roles and tab order, lists,
+  alerts, hints tied to fields, landmarks). `tests/contrast-frontend.cjs` works out
+  every text and non-text colour pair from the tokens. Focus order, focus return,
+  reflow at 320px and the themes as drawn are checked on screen.
+
 ### Insights: the months together
 
 Since 0.31 the Insights screen (side navigation; under More on a phone) shows trends

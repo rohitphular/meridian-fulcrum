@@ -10,7 +10,8 @@ export const state = {
 
   // view_settings: the header badge and Settings → Currency and rates.
   // `editing` is the key of the setting being changed.
-  settings: { status: 'idle', data: null, message: '', editing: null },
+  // `clearing` is App problems asking "Clear?" (since 0.35).
+  settings: { status: 'idle', data: null, message: '', clearing: false, editing: null },
 
   // Settings → Sync, the local job's side (Local only). status: idle |
   // checking | ok | unavailable (the job did not answer) | failed (it answered

@@ -71,7 +71,7 @@ function _page() {
 }
 
 function _group(group) {
-  return `<div class="card"><div class="head"><h3>${esc(group.type_value)}</h3><b>${esc(group.total_text)}</b></div>`
+  return `<div class="card"><div class="head"><h2>${esc(group.type_value)}</h2><b>${esc(group.total_text)}</b></div>`
     + (group.accounts.length === 0 ? `<p class="mut acc-none">${esc(group.empty_text)}</p>` : group.accounts.map(_row).join('')) + '</div>';
 }
 
@@ -103,11 +103,12 @@ function _actions(row) {
 function _valuation() {
   const v = state.accounts.valuing;
   const labels = state.accounts.data.valuation_form;
+  const hinted = typeof labels.hint === 'string' && labels.hint !== '';
   return (v.error === '' ? '' : message('err', v.error))
     + `<input id="valOn" type="date" value="${esc(v.valued_on)}"${typeof labels.earliest_on === 'string' && labels.earliest_on !== '' ? ` min="${esc(labels.earliest_on)}"` : ''} max="${esc(state.accounts.data.today)}" aria-label="${esc(labels.date_label)}">`
-    + `<input id="valValue" inputmode="decimal" autocomplete="off" value="${esc(v.value)}" placeholder="${esc(labels.value_label)}" aria-label="${esc(labels.value_label)}">`
+    + `<input id="valValue" inputmode="decimal" autocomplete="off" value="${esc(v.value)}" placeholder="${esc(labels.value_label)}" aria-label="${esc(labels.value_label)}"${hinted ? ' aria-describedby="valHint"' : ''} enterkeyhint="done">`
     + button('Save', { id: 'valSave', iconName: 'check', variant: 'primary' }) + button('Cancel', { id: 'valCancel', iconName: 'x' })
-    + (typeof labels.hint === 'string' && labels.hint !== '' ? `<span class="hint val-hint">${esc(labels.hint)}</span>` : '');
+    + (hinted ? `<span class="hint val-hint" id="valHint">${esc(labels.hint)}</span>` : '');
 }
 
 // A list of { value, label } as options. A stored value the list no longer
@@ -144,7 +145,7 @@ function _form() {
     : `<button type="submit" class="primary" id="accSave">${icon(f.id === null ? 'plus' : 'check')}${f.id === null ? 'Add account' : 'Save changes'}</button>${button('Cancel', { id: 'accCancel', iconName: 'x' })}`
       + (f.id === null ? '' : `<span class="acc-end">${button('Close account', { id: 'accClose', iconName: 'stop' })}</span>`);
 
-  return `<form class="card acc-form" id="accForm" novalidate autocomplete="off"><h3>${f.id === null ? 'Add account' : `Edit ${esc(row.name)}`}</h3>`
+  return `<form class="card acc-form" id="accForm" novalidate autocomplete="off"><h2>${f.id === null ? 'Add account' : `Edit ${esc(row.name)}`}</h2>`
     + (f.error === '' ? '' : message('err', f.error))
     + '<div class="form">'
     + `<div class="field"><label for="aName">Name</label><input id="aName" data-field="name"${maxLength(state.options.data.limits, 'name')} value="${esc(d.name)}"></div>`

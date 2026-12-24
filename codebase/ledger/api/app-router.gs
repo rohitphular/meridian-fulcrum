@@ -71,6 +71,7 @@ function postActions_() {
     create_goal: createGoal_,
     update_goal: updateGoal_,
     close_goal: closeGoal_,
+    clear_client_errors: clearClientErrors_,
     // The local job only (window-core.gs, reports-core.gs): each also needs the job's secret.
     write_rates: writeRates_,
     write_checkpoints: writeCheckpoints_,
@@ -90,6 +91,15 @@ function postReads_() {
     preview_import: previewImport_,
     preview_reconcile: previewReconcile_,
     preview_bulk: previewBulk_,
+  };
+}
+
+// Changes that are a note in a log and alter no screen's figures: answered
+// under the lock (two phones cannot interleave their rows), and the data
+// version stays, so no cached view is dropped for them.
+function postLogs_() {
+  return {
+    log_client_error: logClientError_,
   };
 }
 
@@ -126,6 +136,9 @@ function doPost(e) {
 
     const reader = lookupAction_(postReads_(), body.action);
     if (reader !== null) return json(withMessage_(reader(body)));
+
+    const logger = lookupAction_(postLogs_(), body.action);
+    if (logger !== null) return underLock_(function() { return logger(body); }, false);
 
     const handler = lookupAction_(postActions_(), body.action);
     if (handler === null) return fail_('unknown_action');
@@ -373,6 +386,7 @@ function errorMessage_(code) {
     bulk_refused:               'One of the transactions selected cannot be changed, so nothing was changed.',
     restore_duplicate:          'It has been recorded again since it was deleted.',
     restore_gone:               'A transaction that is no longer in the sheet cannot be restored.',
+    client_error_invalid:       'That report could not be read, so nothing was logged.',
     valuation_invalid:          'Enter what it is worth, zero or more, on a day that is not in the future. Only investments are valued.',
   };
   if (Object.prototype.hasOwnProperty.call(known, code)) return known[code];

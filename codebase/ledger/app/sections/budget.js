@@ -77,9 +77,9 @@ function _form(form, groups, b) {
   const choices = groups.map(group => `<optgroup label="${esc(group.label)}">${group.options.map(option =>
     `<option value="${esc(option.value)}"${option.value === b.sub ? ' selected' : ''}>${esc(option.label)}</option>`).join('')}</optgroup>`).join('');
   return `<div class="ctl bud-set"><select id="budSub" aria-label="${esc(form.subcategory_label)}">${choices}</select>`
-    + `<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="${esc(form.amount_label)}" placeholder="${esc(form.amount_label)}" value="${esc(b.amount)}">`
+    + `<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="${esc(form.amount_label)}" aria-describedby="budHint" enterkeyhint="done" placeholder="${esc(form.amount_label)}" value="${esc(b.amount)}">`
     + button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })
-    + `<span class="hint">${esc(form.hint)}</span></div>`;
+    + `<span class="hint" id="budHint">${esc(form.hint)}</span></div>`;
 }
 
 // Each category, then its subcategories indented under it.
@@ -106,7 +106,7 @@ function _people(people) {
   const rows = people.rows.map(person => `<div class="row">${chip(person.icon)}`
     + `<div class="body"><div class="t">${esc(person.name)}</div><div class="m">${esc(person.relationship_text)}</div></div>`
     + `<div class="amt">${esc(person.text)}<small>${esc(person.percent_text)}</small></div></div>`).join('');
-  return `<div class="card bud-people"><h3>${esc(people.title)}</h3>`
+  return `<div class="card bud-people"><h2>${esc(people.title)}</h2>`
     + (people.rows.length === 0 ? `<p class="mut bud-none">${esc(people.empty_text)}</p>`
       : `<div class="list">${rows}</div><p class="hint bud-note">${esc(people.note)} ${esc(people.split_text)}</p>`)
     + peopleAllTime(people.all_time)

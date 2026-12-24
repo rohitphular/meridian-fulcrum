@@ -218,7 +218,7 @@ test('the failed screen: the section\u2019s name, the sentence, and a Try again 
   p.reset();
   p.state.section = 'home';
   p.paint.draw('home', () => { throw new TypeError('x is undefined'); }, p.mount);
-  assert.match(p.mount.innerHTML, /^<div id="failRoot" class="narrow"><div class="ph"><h2>Home<\/h2><\/div><div class="card"><div class="msg err" role="alert">/);
+  assert.match(p.mount.innerHTML, /^<div id="failRoot" class="narrow"><div class="ph"><h1>Home<\/h1><\/div><div class="card"><div class="msg err" role="alert">/);
   assert.ok(p.mount.innerHTML.includes('The server sent an answer the app could not read. Try again.'));
   assert.match(p.mount.innerHTML, /<button type="button" id="sectionRetry" class="primary"><svg/);
   for (const fn of p.dom.document.getElementById('sectionRetry').listeners.click) fn({});
@@ -563,7 +563,7 @@ test('a row the server will not change shows its sentence in place of Edit and D
   assert.ok(list.indexOf('row.locked_text') < list.indexOf("button('Edit'"), 'before the buttons are made');
   assert.equal(/closed|is_active/.test(list.split('function _actions(row)')[1].split('\n}')[0].replace(/\/\/[^\n]*/g, '')), false, 'the rule is the server\u2019s');
   assert.match(accounts, /labels\.earliest_on !== '' \? ` min="\$\{esc\(labels\.earliest_on\)\}"` : ''/);
-  assert.match(accounts, /<span class="hint val-hint">\$\{esc\(labels\.hint\)\}<\/span>/);
+  assert.match(accounts, /<span class="hint val-hint" id="valHint">\$\{esc\(labels\.hint\)\}<\/span>/);
 });
 
 test('the page loads a new version by itself only when nothing can be lost; otherwise it offers Reload', () => {

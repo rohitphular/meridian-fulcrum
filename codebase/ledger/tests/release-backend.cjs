@@ -127,7 +127,8 @@ test('reset_data empties exactly the data tabs, keeps rates, settings and the au
     assert.equal(data.emptied[name], counts[name], name + ' reports the rows it lost');
   }
   for (const name of KEPT) assert.equal(JSON.stringify(tab(runtime, name).rows), before[name], name + ' is untouched');
-  assert.deepEqual(data.kept, KEPT);
+  // client_errors (0.35) is a log like audit_access: named as kept, and made only when the app first reports a problem.
+  assert.deepEqual(data.kept, [...KEPT, 'client_errors']);
   for (const name of LOOKUPS) {
     assert.deepEqual(tab(runtime, name).rows[0], headers[name], name + ' keeps its header row');
     assert.deepEqual(lookupRows(runtime, name), seed[name], name + ' equals the seed');

@@ -57,7 +57,7 @@ export function worthCard(worth) {
   const rows = worth.rows.map(row => `<div class="row" role="listitem"><div class="body"><div class="t">${esc(row.label)}</div>`
     + `<div class="bar"><i${row.negative ? ' class="over"' : ''} style="width:${esc(row.percent)}%"></i></div></div>`
     + `<div class="amt${row.negative ? ' neg' : ''}">${esc(row.text)}<small>${esc(row.change_text)}</small></div></div>`).join('');
-  return `<div class="card home-worth"><h3>${esc(worth.title)}</h3><p class="sub">${esc(worth.sub)}</p>`
+  return `<div class="card home-worth"><h2>${esc(worth.title)}</h2><p class="sub">${esc(worth.sub)}</p>`
     + (worth.old ? message('warn', worth.old_text) : '')
     + (worth.note === '' ? '' : message('warn', worth.note))
     + `<div class="list" role="list" aria-label="${esc(worth.label)}">${rows}</div></div>`;
@@ -72,7 +72,7 @@ export function earlierCard(d, mode) {
   if (mode === 'local' || rows.length === 0 || words === null || typeof words !== 'object') return '';
   const head = words.columns.map((label, i) => `<th${i === 0 ? '' : ' class="n"'} scope="col">${esc(label)}</th>`).join('');
   const body = rows.map(row => `<tr><th scope="row">${esc(row.label)}</th>${row.cells.map(cell => `<td class="n ${esc(cell.tone)}">${esc(cell.text)}</td>`).join('')}</tr>`).join('');
-  return `<div class="card home-earlier"><h3>${esc(words.title)}</h3><p class="sub">${esc(words.sub)}</p>`
+  return `<div class="card home-earlier"><h2>${esc(words.title)}</h2><p class="sub">${esc(words.sub)}</p>`
     + (words.old ? message('warn', words.old_text) : '')
     + (words.note === '' ? '' : message('warn', words.note))
     + `<div class="scroll" tabindex="0" role="region" aria-label="${esc(words.title)}"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
@@ -102,7 +102,7 @@ function _tile(tile) {
 function _where(where) {
   if (where.rows.length === 0) return '';
   const split = where.split.map(piece => (piece.strong ? `<b>${esc(piece.text)}</b>` : esc(piece.text))).join('');
-  return `<div class="card"><h3>${esc(where.title)}</h3>${split === '' ? '' : `<p class="sub home-split">${split}</p>`}<div class="list home-where">${where.rows.map(_whereRow).join('')}</div></div>`;
+  return `<div class="card"><h2>${esc(where.title)}</h2>${split === '' ? '' : `<p class="sub home-split">${split}</p>`}<div class="list home-where">${where.rows.map(_whereRow).join('')}</div></div>`;
 }
 
 function _whereRow(row) {

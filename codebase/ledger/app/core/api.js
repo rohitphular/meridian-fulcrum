@@ -1,6 +1,7 @@
 // The only file that talks to the network. One function per backend action.
 // Every call resolves to { ok: true, data } or { ok: false, error, message }:
 // it never throws, so a screen can always show `message` as it is.
+import { report } from './report.js';
 
 const GET_TIMEOUT_MS  = 30000;
 const POST_TIMEOUT_MS = 60000;
@@ -70,8 +71,8 @@ async function _requestNow(url, { noTimeout = false, ...options }) {
     if (!response.ok) return _fail('connection_error');
     let body;
     try { body = await response.json(); }
-    catch (_) { return _fail('invalid_response'); }
-    if (body === null || typeof body !== 'object' || typeof body.ok !== 'boolean') return _fail('invalid_response');
+    catch (_) { return _unreadable(url, options); }
+    if (body === null || typeof body !== 'object' || typeof body.ok !== 'boolean') return _unreadable(url, options);
     if (body.ok === false && (typeof body.message !== 'string' || body.message === '')) body.message = 'Something went wrong. Try again.';
     if (body.ok === false && typeof body.error !== 'string') body.error = 'request_failed';
     // A success always has its data, so no screen has to ask whether it is there.
@@ -83,6 +84,15 @@ async function _requestNow(url, { noTimeout = false, ...options }) {
     clearTimeout(timer);
     _waitingWrites.delete(controller);
   }
+}
+
+// An answer that could not be read is noted for the owner (core/report.js):
+// which request it was, never what was sent or what came back.
+function _unreadable(url, options) {
+  let during = '';
+  try { during = String(options.method === 'POST' ? JSON.parse(options.body).action : new URL(url).searchParams.get('action') ?? ''); } catch (_) { during = ''; }
+  if (during !== 'log_client_error') report(new Error('invalid_response'), { kind: 'api', during });
+  return _fail('invalid_response');
 }
 
 // Every call except sign-in carries the session token and the audit details.
@@ -386,6 +396,12 @@ export const LedgerAPI = {
   // What needs attention, since 0.33: the bell, Home's two cards and the app's
   // badge. Asked for behind the screen, so it never raises the loader.
   viewAttention: () => _get({ action: 'view_attention' }, true),
+
+  // App problems, since 0.35. logClientError is sent behind the screen by
+  // core/report.js (a report it has already scrubbed) and never raises the
+  // loader; clearClientErrors is Settings → App problems → Clear.
+  logClientError:    entry => _post({ action: 'log_client_error', ...entry }, true),
+  clearClientErrors: () => _post({ action: 'clear_client_errors' }),
 
   // Sync (task 15): the local job, in Local only. localSync sends this
   // session so the job can ask the sheet's server for its balances; it goes

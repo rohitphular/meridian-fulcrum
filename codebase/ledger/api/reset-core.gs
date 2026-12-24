@@ -32,7 +32,7 @@ function resetDataTabs_() {
 
 // The tabs reset_data never touches.
 function resetKeptTabs_() {
-  return [EXCHANGE_RATES_SHEET, SETTINGS_SHEET, AUDIT_SHEET];
+  return [EXCHANGE_RATES_SHEET, SETTINGS_SHEET, AUDIT_SHEET, CLIENT_ERRORS_SHEET];
 }
 
 // Removes every row under the header. Returns how many went.
@@ -46,7 +46,7 @@ function emptySheet_(sheet) {
 }
 
 // Empties the data tabs, puts the five lookup tabs back to the seed, and
-// leaves exchange_rates, settings and audit_access as they are.
+// leaves exchange_rates, settings, audit_access and client_errors as they are.
 function resetData_(body) {
   if (typeof body.confirm !== 'string' || body.confirm !== RESET_CONFIRM_TEXT) {
     console.warn('resetData_: error=reset_not_confirmed');

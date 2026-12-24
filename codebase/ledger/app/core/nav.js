@@ -4,7 +4,7 @@ import { icon, pageHead, card, button } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
 import { FORMS } from '../sections/forms.js';
 import { showMonth, isOlder, chooseCurrent } from './months.js';
-import { draw, onDraw, keepFocus, viewMount, failSection } from './paint.js';
+import { draw, onDraw, keepFocus, viewMount, failSection, forgetOpeners } from './paint.js';
 
 const _byKey = key => SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key);
 
@@ -20,6 +20,7 @@ export function showSection(key, { push = true } = {}) {
   // A section that is being left may have something to put away.
   if (state.section !== null && state.section !== section.key) document.dispatchEvent(new CustomEvent('lg:leave', { detail: { section: state.section } }));
   const first = state.section === null;
+  if (changed) forgetOpeners();
   state.section = section.key;
   _setMore(false);
   store.set('section', section.parent ?? section.key);
@@ -34,6 +35,9 @@ export function showSection(key, { push = true } = {}) {
   drawNav();
   showMonth(section.month === true);
   _drawSection(section);
+  // Another section is on screen: a screen reader hears its name once (the
+  // focus stays on the button that was pressed).
+  if (changed && el('announcer') !== null) el('announcer').textContent = section.label;
 }
 
 // Told just before another section is opened.
@@ -41,6 +45,8 @@ let _beforeOpen = null;
 export function onOpen(fn) { _beforeOpen = typeof fn === 'function' ? fn : null; }
 
 function _drawSection(section) {
+  // The tab's title says which section is on screen (main.js puts the app's name back at the gate).
+  document.title = `${section.label} \u00b7 Ledger`;
   if (section.sheetOnly === true && isOlder() && heldReadable(state.settings.data)) { draw(section.key, mount => _renderHeld(section, mount), _mount()); return; }
   draw(section.key, section.render, _mount());
 }
@@ -155,6 +161,7 @@ const _LAYERS = {
   },
   payees: s => (s.payees.mode !== null ? (s.payees.mode = null, s.payees.draft = null, s.payees.error = '', true) : false),
   settings: s => {
+    if (s.settings.clearing === true) { s.settings.clearing = false; return true; }
     if (s.settings.editing !== null) { s.settings.editing = null; return true; }
     if (s.beneficiaries.retiring === true) { s.beneficiaries.retiring = false; return true; }
     return false;
@@ -263,6 +270,8 @@ export function failCurrent() {
 export function initNav() {
   // One listener for sidebar, dock and More sheet: they are redrawn on every change.
   el('appShell').addEventListener('click', e => {
+    // The skip link puts the keyboard in the main region; the address (and with it the history) stays as it is.
+    if (e.target.closest('#skipLink') !== null) { e.preventDefault(); el('view').focus(); return; }
     const button = e.target.closest('button');
     if (button !== null && button.id === 'moreToggle') { _toggleMore(!state.moreOpen); return; }
     if (button !== null && button.dataset.section !== undefined) { showSection(button.dataset.section); window.scrollTo(0, 0); return; }

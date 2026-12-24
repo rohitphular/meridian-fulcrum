@@ -33,10 +33,10 @@
   // same query through an import map, so no import statement names a version.
   // LEDGER_MODULES is every module, relative to this page (a test compares it
   // with the files).
-  var LEDGER_VERSION = '0.34';
+  var LEDGER_VERSION = '0.35';
   var LEDGER_MODULES = [
     'main.js', 'core/api.js', 'core/attention.js', 'core/auth.js', 'core/category-search.js', 'core/clock.js', 'core/header.js',
-    'core/implied-rate.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/state.js', 'core/ui.js',
+    'core/implied-rate.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/report.js', 'core/state.js', 'core/ui.js',
     'core/utils.js', 'sections/accounts.js', 'sections/add.js', 'sections/budget.js',
     'sections/categories.js', 'sections/debts.js', 'sections/forms.js', 'sections/goals.js', 'sections/home.js', 'sections/import.js', 'sections/insights.js', 'sections/payees.js',
     'sections/reconcile.js', 'sections/recurring.js', 'sections/sections.js', 'sections/settings.js', 'sections/transactions.js',
@@ -65,13 +65,14 @@
 </script>
 
 <div class="app" id="appShell">
+  <a class="skip" id="skipLink" href="#view">Skip to content</a>
   <aside class="side">
     <div class="brand"><span class="mark" id="markSide"></span><span>Ledger</span></div>
     <nav id="tabNav" aria-label="Sections"></nav>
   </aside>
   <div class="main">
     <header class="top">
-      <div class="brand"><span class="mark" id="markTop"></span><h1>Ledger</h1></div>
+      <div class="brand"><span class="mark" id="markTop"></span><span class="brand-name">Ledger</span></div>
       <div class="monthbox">
         <button type="button" id="monthPrev" aria-label="Previous month"></button>
         <label for="monthSelect" class="vh">Month</label>
@@ -88,12 +89,12 @@
     <div class="wrap">
       <section class="card lock hidden" id="pinOverlay" aria-labelledby="pinTitle">
         <span class="chip brand" id="pinChip"></span>
-        <div><h2 id="pinTitle">Unlock</h2><p class="sub">Your PIN and the 6-digit code from your authenticator app.</p></div>
+        <div><h1 id="pinTitle">Unlock</h1><p class="sub">Your PIN and the 6-digit code from your authenticator app.</p></div>
         <div class="msg warn hidden" id="gateOffline" role="status"><span id="gateOfflineIco"></span><div id="gateOfflineText"></div></div>
         <div class="msg err hidden" id="pinErrorBox" role="alert"><span id="pinErrorIco"></span><div id="pinError"></div></div>
         <form id="pinForm" class="lock-form" autocomplete="off" novalidate>
-          <div class="field"><label for="pinInput">PIN</label><input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12"></div>
-          <div class="field"><label for="totpInput">Authenticator code</label><input id="totpInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}"></div>
+          <div class="field"><label for="pinInput">PIN</label><input id="pinInput" type="password" inputmode="numeric" autocomplete="off" enterkeyhint="next" maxlength="12" required></div>
+          <div class="field"><label for="totpInput">Authenticator code</label><input id="totpInput" type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="go" maxlength="6" pattern="[0-9]{6}" required></div>
           <button type="submit" class="primary" id="pinSubmit"><span id="pinSubmitIco"></span>Unlock</button>
         </form>
       </section>
@@ -111,6 +112,9 @@
   <button type="button" id="msgAction" hidden></button>
   <button type="button" id="msgClose" aria-label="Dismiss"></button>
 </div>
+
+<!-- Said to a screen reader when another section opens: its name, once. -->
+<div class="vh" id="announcer" role="status" aria-live="polite"></div>
 
 <dialog class="outbox" id="outboxDialog" aria-labelledby="outboxTitle"><div id="outboxBody"></div></dialog>
 <dialog class="outbox" id="attentionDialog" aria-labelledby="attentionTitle"><div id="attentionBody"></div></dialog>

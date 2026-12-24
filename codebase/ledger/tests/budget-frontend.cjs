@@ -79,13 +79,13 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.equal(budgetReadable(data), true);
   assert.equal(budgetGroupsReadable(options), true);
   const html = budgetPage(screen(data), options);
-  assert.ok(html.startsWith('<div class="ph"><h2>Budget</h2><p class="sub">The line on each bar is how far through the month you are.</p></div>'));
+  assert.ok(html.startsWith('<div class="ph"><h1>Budget</h1><p class="sub">The line on each bar is how far through the month you are.</p></div>'));
   // The set-target row: the server's list grouped by category, the amount on the decimal keypad, one primary button, the hint.
   assert.ok(html.includes('<div class="ctl bud-set"><select id="budSub" aria-label="Subcategory"><optgroup label="'));
   assert.ok(html.includes('<optgroup label="Food"><option value="groceries">Groceries</option><option value="eating-out">Eating out</option>'));
   assert.equal(html.includes('monthly-pay'), false);
-  assert.ok(html.includes('<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="Monthly target in GBP" placeholder="Monthly target in GBP" value="">'));
-  assert.ok(/<button type="button" id="budSet" class="primary"><svg[\s\S]*?<\/svg>Set target<\/button><span class="hint">Applies from November 2026\. Leave the amount empty to remove a target\.<\/span><\/div>/.test(html));
+  assert.ok(html.includes('<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="Monthly target in GBP" aria-describedby="budHint" enterkeyhint="done" placeholder="Monthly target in GBP" value="">'));
+  assert.ok(/<button type="button" id="budSet" class="primary"><svg[\s\S]*?<\/svg>Set target<\/button><span class="hint" id="budHint">Applies from November 2026\. Leave the amount empty to remove a target\.<\/span><\/div>/.test(html));
   assert.equal((html.match(/class="primary"/g) || []).length, 1);
   // A category line, then its subcategories indented.
   const words = text(html.split('<div class="two">')[1]);
@@ -103,7 +103,7 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.ok(html.includes('<div class="bud sub"><div class="bud-top"><span class="bud-n">Eating out <span class="badge">Discretionary</span></span><span class="bud-v"><b>£31.50</b></span></div></div>'));
   // By beneficiary: a two-line row each, largest first, then the note with the two totals.
   const people = html.split('<div class="card bud-people">')[1];
-  assert.ok(people.startsWith('<h3>By beneficiary</h3><div class="list"><div class="row"><span class="chip ">'));
+  assert.ok(people.startsWith('<h2>By beneficiary</h2><div class="list"><div class="row"><span class="chip ">'));
   assert.deepEqual(data.beneficiaries.rows.map(row => [row.name, row.text, row.percent_text]), [['Rohit', '£91.20', '38%'], ['Reena', '£90.90', '38%'], ['Aryan', '£59.40', '25%']]);
   assert.ok(text(people).includes('Rohit Self £91.20 38% Reena Relationship not set £90.90 38% Aryan Relationship not set £59.40 25% From the beneficiary split on each spending transaction. Essential £180 · discretionary £61.50.'));
   // Money is ink: nothing is tinted but the one line that is over.
@@ -129,7 +129,7 @@ test('with no targets the list still shows the spending, with the server\u2019s 
   const data = s.view();
   assert.equal(budgetReadable(data), true);
   const html = budgetPage(screen(data), s.options());
-  assert.ok(html.startsWith('<div class="ph"><h2>Budget</h2></div>'));
+  assert.ok(html.startsWith('<div class="ph"><h1>Budget</h1></div>'));
   assert.ok(html.includes('<p class="mut bud-invite">No targets yet. Choose a subcategory above and set the first one to see how the month is going.</p><div class="list"><div class="bud">'));
   assert.equal(html.includes('class="bar"'), false);
   assert.equal(html.includes('bud-left'), false);

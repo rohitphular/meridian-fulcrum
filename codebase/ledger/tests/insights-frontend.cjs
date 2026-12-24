@@ -81,12 +81,12 @@ test('the page from a real answer: the title and its line, the periods, and one 
   const data = server().view();
   assert.equal(insightsReadable(data), true);
   const html = insightsPage(screen(data));
-  assert.ok(html.startsWith('<div class="ph"><h2>Insights</h2><p class="sub">Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec.</p></div>'));
+  assert.ok(html.startsWith('<div class="ph"><h1>Insights</h1><p class="sub">Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec.</p></div>'));
   // The periods are the server's list; the one it used is pressed.
   assert.ok(html.includes('<div class="chips ins-spans" role="group" aria-label="Period"><button type="button" data-span="6m" aria-pressed="true">Last 6 months</button>'
     + '<button type="button" data-span="12m" aria-pressed="false">Last 12 months</button><button type="button" data-span="year" aria-pressed="false">This year</button></div>'));
   assert.ok(html.includes('<p class="hint ins-note">Records start in September 2026, so 4 months are shown.</p>'));
-  assert.deepEqual([...html.matchAll(/<section class="card ins" data-card="(\w+)"><h3>([^<]+)<\/h3>/g)].map(match => [match[1], match[2]]), data.cards.map(card => [card.key, card.title]));
+  assert.deepEqual([...html.matchAll(/<section class="card ins" data-card="(\w+)"><h2>([^<]+)<\/h2>/g)].map(match => [match[1], match[2]]), data.cards.map(card => [card.key, card.title]));
   assert.equal(data.cards.length, 6);
   const words = text(html);
   for (const card of data.cards) {
@@ -155,7 +155,7 @@ test('the lists: a sentence or a name, a bar only when the server sends its leng
   const data = server().view();
   const html = insightsPage(screen(data));
   const changes = cardHtml(html, 'changes');
-  assert.ok(changes.includes('<h4 class="ins-h">More than usual</h4>') && changes.includes('<h4 class="ins-h">Less than usual</h4>'));
+  assert.ok(changes.includes('<h3 class="ins-h">More than usual</h3>') && changes.includes('<h3 class="ins-h">Less than usual</h3>'));
   assert.ok(text(changes).includes('Food \u00a3455, \u00a3148 more than your usual \u00a3307 +\u00a3148'));
   assert.ok(text(changes).includes('Nothing on Travel so far, against your usual \u00a3867 \u2212\u00a3867'));
   assert.equal(changes.includes('class="bar"'), false);
@@ -212,7 +212,7 @@ test('Insights has no rules of its own: other words, tones and numbers from the 
   data.cards[1].stack.rows[0].segments[0] = { key: 'k', label: 'Anything', tone: 'qqq', text: 'much', percent: '3.21' };
   data.cards[1].stack.rows[0].percent = '45.60';
   const html = insightsPage(screen(data));
-  assert.ok(html.startsWith('<div class="ph"><h2>Trends</h2>'));
+  assert.ok(html.startsWith('<div class="ph"><h1>Trends</h1>'));
   assert.ok(html.includes('<div class="chips ins-spans" role="group" aria-label="Zeitraum"><button type="button" data-span="q" aria-pressed="false">This quarter</button><button type="button" data-span="all" aria-pressed="true">Everything</button></div>'));
   assert.ok(html.includes('<div class="ins-chart" role="list" style="--n:4"><div class="ins-col" role="listitem" title="The server said this"><div class="ins-plot" aria-hidden="true"><span class="ins-slot"><i class="ins-bar ins-t-zzz" style="bottom:12.50%;height:77.70%"></i></span>'));
   assert.ok(html.includes('<u style="bottom:12.50%"></u></div><span class="ins-x" aria-hidden="true">Sept<small>MMXXVI</small></span><span class="vh">The server said this</span>'));

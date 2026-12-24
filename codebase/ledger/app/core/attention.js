@@ -41,7 +41,7 @@ export function attentionRow(item, from, index) {
 export function attentionCard(data) {
   const home = data === null || typeof data !== 'object' ? null : data.home;
   if (home === null || typeof home !== 'object' || !Array.isArray(home.items) || home.items.length === 0) return '';
-  return `<div class="card home-att"><h3>${esc(home.title)}</h3><ul class="att-list">${home.items.map((item, i) => attentionRow(item, 'home', i)).join('')}</ul>`
+  return `<div class="card home-att"><h2>${esc(home.title)}</h2><ul class="att-list">${home.items.map((item, i) => attentionRow(item, 'home', i)).join('')}</ul>`
     + (typeof home.more_text !== 'string' || home.more_text === '' ? '' : `<button type="button" class="link att-more" id="homeAttMore">${esc(home.more_text)}${icon('right')}</button>`)
     + '</div>';
 }
@@ -55,7 +55,7 @@ export function goalsCard(data) {
     + `<div class="t">${esc(row.name)} <span class="badge ${esc(row.tone)}">${esc(row.state_label)}</span></div>`
     + `<div class="bar" role="img" aria-label="${esc(row.bar_label)}: ${esc(row.percent_text)}"><i class="${esc(row.tone)}" style="width:${esc(row.percent)}%"></i></div>`
     + `<div class="m">${esc(row.progress_text)} \u00b7 ${esc(row.percent_text)}</div><div class="m goal-says">${esc(row.status_text)}</div></div></div>`).join('');
-  return `<div class="card home-goals"><div class="hg-head"><h3>${esc(goals.title)}</h3><button type="button" class="link" id="homeGoals">${esc(goals.link_label)}${icon('right')}</button></div>`
+  return `<div class="card home-goals"><div class="hg-head"><h2>${esc(goals.title)}</h2><button type="button" class="link" id="homeGoals">${esc(goals.link_label)}${icon('right')}</button></div>`
     + `<div class="list" role="list">${rows}</div>`
     + (typeof goals.more_text !== 'string' || goals.more_text === '' ? '' : `<p class="hint">${esc(goals.more_text)}</p>`)
     + '</div>';
@@ -84,12 +84,16 @@ export function setBadge(count) {
 // ── The bell ──────────────────────────────────────────────────────────────────
 
 // Hidden at zero. The count is the server's, and so is what a screen reader hears.
+let _said = 0;
 export function paintBell() {
   const data = _shown();
   const count = data === null ? 0 : data.count;
   const bell = el('attentionBell');
   bell.hidden = count === 0;
   bell.setAttribute('aria-label', count === 0 ? '' : data.count_text);
+  // A count that has changed is said once, politely; the same count again is not.
+  if (count !== _said && count > 0 && el('announcer') !== null) el('announcer').textContent = data.count_text;
+  _said = count;
   bell.innerHTML = count === 0 ? '' : icon(data.icon) + `<b>${esc(count)}</b>`;
   setBadge(count);
   if (count === 0) closeAttention();

@@ -74,7 +74,7 @@ function _timeline(timeline) {
   if (!timeline.show) return '';
   const rows = timeline.rows.map(row => `<div class="tl"><span class="tl-n">${esc(row.name)}</span><div class="track"><i style="width:${esc(row.percent)}%"></i></div><span class="mut tl-e">${esc(row.end_text)}</span></div>`
     + `<p class="tl-free mut">${esc(row.text)}</p>`).join('');
-  return `<div class="card"><h3>${esc(timeline.title)}</h3>${rows}${timeline.note === '' ? '' : `<p class="hint tl-note">${esc(timeline.note)}</p>`}</div>`;
+  return `<div class="card"><h2>${esc(timeline.title)}</h2>${rows}${timeline.note === '' ? '' : `<p class="hint tl-note">${esc(timeline.note)}</p>`}</div>`;
 }
 
 // ── Events and loading ────────────────────────────────────────────────────────

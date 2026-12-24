@@ -72,6 +72,20 @@ const PAIRS = [
   ['an adjustment icon in its chip', 'amber', 'amber-soft', SHAPE],
   ['the focus ring on a card', 'ember', 'panel', SHAPE],
   ['the focus ring on the page', 'ember', 'canvas', SHAPE],
+  // What is not text but has to be seen to use the app (0.35): the edge that
+  // says where a field is, the filled part of a bar against its track, the
+  // line that marks the pace, and the edge of a chip that is pressed.
+  ['the edge of a field on a card', 'field-edge', 'panel', SHAPE],
+  ['the edge of a field on the page', 'field-edge', 'canvas', SHAPE],
+  ['a bar’s fill on its track', 'teal', 'hair', SHAPE],
+  ['an over-budget bar on its track', 'neg', 'hair', SHAPE],
+  ['a warning bar on its track', 'amber', 'hair', SHAPE],
+  ['a transfer bar on its track', 'slate', 'hair', SHAPE],
+  ['the pace line, and the card-coloured edge that parts it from a bar\u2019s fill', 'ink', 'panel', SHAPE],
+  ['the edge of a pressed chip on a card', 'teal', 'panel', SHAPE],
+  ['the edge of a danger button', 'neg', 'panel', SHAPE],
+  ['a ticked checkbox on a card', 'ember', 'panel', SHAPE],
+  ['an icon in a success chip (Settings, Recurring)', 'teal', 'teal-soft', SHAPE],
 ];
 
 for (const theme of ['light', 'dark']) {
@@ -113,6 +127,14 @@ test('no text colour is written as a value in the stylesheet, and every token us
   for (const badge of ['income', 'warn', 'done']) assert.match(css, new RegExp(`\\.badge\\.${badge}\\{color:var\\(--ink\\)`));
   assert.match(css, /\.pos\{color:var\(--teal-text\)\}/);
   assert.match(css, /button\.link\{[^}]*color:var\(--teal-text\)/);
+  // The shapes in the table are the ones the stylesheet draws with those tokens (0.35).
+  assert.match(css, /select,input,textarea\{background:var\(--panel\);border:1px solid var\(--field-edge\)/);
+  assert.match(css, /\.bar\{height:8px;background:var\(--hair\)/);
+  assert.match(css, /\.bar i\{[^}]*background:var\(--teal\)\}/);
+  assert.match(css, /\.bar i\.over\{background:var\(--neg\)\}/);
+  assert.match(css, /\.bar u\{[^}]*background:var\(--ink\);box-shadow:0 0 0 1px var\(--panel\)\}/);
+  assert.match(css, /\.chips button\[aria-pressed="true"\]\{background:var\(--teal-soft\);border-color:var\(--teal\);color:var\(--ink\);font-weight:600\}/);
+  assert.match(css, /input\[type=checkbox\]\{[^}]*accent-color:var\(--ember\)\}/);
   // The loader's words are ink on a panel, not white on a dimmed page.
   assert.match(tokensCss, /\.forge-wait \{[^}]*background: var\(--panel\);\s*color: var\(--ink\);/);
 });

@@ -10,6 +10,7 @@ import { initMonths } from './core/months.js';
 import { sendWaiting } from './core/outbox.js';
 import { initOffline, paintGate, paintNotice, paintPill, closeList, sentText } from './core/offline.js';
 import { initAttention, loadAttention, paintBell } from './core/attention.js';
+import { initReporting } from './core/report.js';
 import { endEdit, endConfirm } from './sections/add.js';
 import { endSelection } from './sections/transactions.js';
 import { SECTIONS } from './sections/sections.js';
@@ -131,6 +132,9 @@ function init() {
   LedgerAPI.onBusy(showLoading, hideLoading);
   onLoadingCancel(() => LedgerAPI.cancelWrites());
 
+  // What goes wrong from here on is noted for the owner (Settings → App problems).
+  initReporting(entry => LedgerAPI.logClientError(entry));
+
   nameSections([...SECTIONS, ...FORMS]);
   initNav();
   initMonths();
@@ -208,6 +212,8 @@ function init() {
     // The bell goes, its list closes and the app's badge is cleared.
     paintBell();
     paintGate();
+    document.title = 'Ledger';
+    if (el('announcer') !== null) el('announcer').textContent = '';
   });
 
   // Dispatched after sign-in and after every successful change: the screen is
@@ -226,7 +232,7 @@ function init() {
     paintNotice(null);
     state.connection = { status: 'idle', data: null, message: '' };
     state.categories = { ...state.categories, status: 'idle', data: null, message: '', open: null };
-    state.settings = { status: 'idle', data: null, message: '', editing: null };
+    state.settings = { status: 'idle', data: null, message: '', clearing: false, editing: null };
     // The local job is asked again (what is waiting has changed); the steps
     // of the last run, and a run in hand, stay.
     state.sync = { ...state.sync, status: 'idle', data: null, message: '' };

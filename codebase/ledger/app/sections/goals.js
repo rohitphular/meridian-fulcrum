@@ -107,7 +107,7 @@ function _closed(d) {
   if (d.closed.length === 0) return '';
   const rows = d.closed.map(row => `<div class="row" role="listitem">${chip(row.icon)}<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.text)}</div></div>`
     + `<div class="amt"><span class="badge ${esc(row.badge.tone)}">${esc(row.badge.label)}</span></div></div>`).join('');
-  return `<div class="card"><h3>${esc(d.closed_title)}</h3><div class="list" role="list">${rows}</div></div>`;
+  return `<div class="card"><h2>${esc(d.closed_title)}</h2><div class="list" role="list">${rows}</div></div>`;
 }
 
 function _options(list, chosen) {
@@ -121,7 +121,7 @@ function _form(g, d) {
   const kind = chosenKind(info, draft);
   const none = kind.accounts.length === 0;
   const max = Number.isInteger(info.name_max) && info.name_max > 0 ? ` maxlength="${info.name_max}"` : '';
-  return `<form class="card acc-form" id="goalForm" novalidate autocomplete="off"><h3>${esc(f.id === null ? info.new_title : info.edit_title)}</h3>`
+  return `<form class="card acc-form" id="goalForm" novalidate autocomplete="off"><h2>${esc(f.id === null ? info.new_title : info.edit_title)}</h2>`
     + (f.error === '' ? '' : message('err', f.error))
     + '<div class="form">'
     + `<div class="field"><label for="goalName">${esc(info.name_label)}</label><input id="goalName" data-field="name" autocapitalize="sentences"${max} value="${esc(draft.name)}"></div>`

@@ -183,7 +183,7 @@ function _form(r, d, addForm, categories, limits) {
     : `<button type="submit" class="primary" id="recSave"${off}>${icon(f.id === null ? 'plus' : 'check')}${f.id === null ? 'Add' : 'Save changes'}</button>${button('Cancel', { id: 'recCancel', iconName: 'x' })}`
       + (item !== null && item.can_stop === true ? `<span class="acc-end">${button(item.stop.label, { id: 'recStop', iconName: 'stop' })}</span>` : '');
 
-  return `<form class="card acc-form" id="recForm" novalidate autocomplete="off"><h3>${f.id === null ? esc(d.add_label) : `Edit ${esc(item === null ? '' : item.name)}`}</h3>`
+  return `<form class="card acc-form" id="recForm" novalidate autocomplete="off"><h2>${f.id === null ? esc(d.add_label) : `Edit ${esc(item === null ? '' : item.name)}`}</h2>`
     + (f.error === '' ? '' : message('err', f.error))
     + (item === null || item.note === '' ? '' : message('warn', item.note))
     + '<div class="form">'

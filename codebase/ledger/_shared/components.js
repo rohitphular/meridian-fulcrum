@@ -6,14 +6,15 @@ import { icon } from './icons.js';
 
 export const chip = (iconName, tone = '') => `<span class="chip ${esc(tone)}">${icon(iconName)}</span>`;
 
-// The page title, with at most one short line under it. No icon: the
+// The page title, with at most one short line under it: the one h1 of the
+// view (a card's title is an h2, a heading inside a card an h3). No icon: the
 // navigation already shows which section this is.
 export function pageHead(title, sub = '') {
-  return `<div class="ph"><h2>${esc(title)}</h2>${sub === '' ? '' : `<p class="sub">${esc(sub)}</p>`}</div>`;
+  return `<div class="ph"><h1>${esc(title)}</h1>${sub === '' ? '' : `<p class="sub">${esc(sub)}</p>`}</div>`;
 }
 
 export function card(title, html) {
-  return `<div class="card">${title === '' ? '' : `<h3>${esc(title)}</h3>`}${html}</div>`;
+  return `<div class="card">${title === '' ? '' : `<h2>${esc(title)}</h2>`}${html}</div>`;
 }
 
 // tone: ok | err | warn

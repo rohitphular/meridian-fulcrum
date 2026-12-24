@@ -70,14 +70,14 @@ test('the page from a real answer: the title and its line, four figures, a card 
   const data = server().view();
   assert.equal(debtsReadable(data), true);
   const html = debtsPage(screen(data));
-  assert.ok(html.startsWith('<div class="ph"><h2>Debts</h2><p class="sub">Costliest first: the order to overpay in. Still to pay is every payment to the end, not the settlement figure.</p></div>'));
+  assert.ok(html.startsWith('<div class="ph"><h1>Debts</h1><p class="sub">Costliest first: the order to overpay in. Still to pay is every payment to the end, not the settlement figure.</p></div>'));
   // Four tiles: a label, a figure in ink, and at most one note.
   assert.equal((html.match(/<div class="stat">/g) || []).length, 4);
   assert.ok(html.includes('<div class="stat"><span class="eyebrow">Total owed</span><b>£12,333</b></div>'));
   assert.ok(html.includes('<div class="stat"><span class="eyebrow">Still to pay</span><b>£1,340</b><small>debts with an end date</small></div>'));
   assert.ok(html.includes('<span class="eyebrow">Cost of debt</span><b>£20</b><small>November 2026</small>'));
   // One card per debt, costliest first; the name is escaped.
-  const cards = html.split('<div class="debts">')[1].split('<div class="card"><h3>')[0];
+  const cards = html.split('<div class="debts">')[1].split('<div class="card"><h2>')[0];
   assert.equal((cards.match(/<div class="card">/g) || []).length, 3);
   assert.ok(cards.indexOf('Loan &lt;A&gt;') < cards.indexOf('Card B') && cards.indexOf('Card B') < cards.indexOf('Family loan C'));
   assert.equal(html.includes('Loan <A>'), false);
@@ -93,7 +93,7 @@ test('the page from a real answer: the title and its line, four figures, a card 
   assert.ok(html.includes('<div class="bar" role="img" aria-label="Share of the limit used"><i class="over" style="width:100.00%"></i></div><span class="m">£500 limit · −£323.14 available</span>'));
   assert.equal((html.match(/<div class="use">/g) || []).length, 1);
   // The timeline: a bar to the end month, and what that frees.
-  assert.ok(html.includes('<div class="card"><h3>When each debt ends, and what it frees up</h3><div class="tl"><span class="tl-n">Loan &lt;A&gt;</span><div class="track"><i style="width:100.00%"></i></div><span class="mut tl-e">Jun 2027</span></div>'
+  assert.ok(html.includes('<div class="card"><h2>When each debt ends, and what it frees up</h2><div class="tl"><span class="tl-n">Loan &lt;A&gt;</span><div class="track"><i style="width:100.00%"></i></div><span class="mut tl-e">Jun 2027</span></div>'
     + '<p class="tl-free mut">frees £191 a month → repayments fall to £0</p><p class="hint tl-note">Bars are measured from 19 Nov 2026 to June 2027.</p></div>'));
   // Nothing on this screen is a button: there is one primary action at most, and here none.
   assert.equal(html.includes('<button'), false);
@@ -105,7 +105,7 @@ test('a card within its limit has a plain bar, and a debt with nothing to say ha
   const card = { ...data.debts[1], flags: [], rate_text: '', line: '', more: '', limit: { ...data.debts[1].limit, over: false, percent: '25.00' } };
   const html = debtsPage(screen({ ...data, debts: [card], timeline: { ...data.timeline, show: false } }));
   assert.ok(html.includes('<i style="width:25.00%"></i>'));
-  assert.equal(/class="fl|class="facts|class="tl"|<h3>/.test(html), false);
+  assert.equal(/class="fl|class="facts|class="tl"|<h2>/.test(html), false);
 });
 
 test('with no debts there is a sentence with an icon, not an empty grid, and no timeline', async () => {

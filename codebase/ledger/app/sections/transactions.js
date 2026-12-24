@@ -87,7 +87,7 @@ const _isExport = action => action?.export !== null && typeof action?.export ===
 
 // What can be exported, in the server's words: one button per choice.
 export function exportChoices(offer) {
-  return `<div class="card tx-exp" id="txExport"><h3>${esc(offer.title)}</h3><p class="hint">${esc(offer.hint)}</p><div class="ctl">`
+  return `<div class="card tx-exp" id="txExport"><h2>${esc(offer.title)}</h2><p class="hint">${esc(offer.hint)}</p><div class="ctl">`
     + offer.choices.map(choice => button(choice.label, { iconName: 'download', variant: 'primary', data: { scope: choice.scope } })).join('')
     + button(offer.cancel_label, { id: 'txExportCancel', iconName: 'x' }) + '</div></div>';
 }
@@ -172,7 +172,7 @@ export function bulkForm(form) {
         `<optgroup label="${esc(group.label)}">${group.options.map(option => `<option value="${esc(option.value)}"${option.value === form.value ? ' selected' : ''}>${esc(option.label)}</option>`).join('')}</optgroup>`).join('')}</select></div>`
       : `<div class="field"><label for="txBulkValue">${esc(f.label)}</label><input id="txBulkValue" list="txBulkNames" autocomplete="off" ${Number.isInteger(f.max_length) ? ` maxlength="${f.max_length}"` : ''} placeholder="${esc(f.placeholder ?? '')}" value="${esc(form.value)}">`
         + `<datalist id="txBulkNames">${(Array.isArray(f.options) ? f.options : []).map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist></div>`;
-  return `<form class="card tx-bulk" id="txBulk" novalidate autocomplete="off"><h3>${esc(d.title)}</h3>`
+  return `<form class="card tx-bulk" id="txBulk" novalidate autocomplete="off"><h2>${esc(d.title)}</h2>`
     + (form.error === '' ? '' : message('err', form.error))
     + (blocked ? message('warn', d.blocked_text) : `<p class="hint">${esc(d.hint)}</p>`)
     + field

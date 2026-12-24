@@ -282,7 +282,7 @@ test('replacing the latest reconciliation is the server\u2019s offer: the page s
     await ui.type('recBalance', '950');
     await ui.compare();
     const offer = ui.state.reconcile.preview.replace;
-    assert.match(ui.html(), /<label class="rec-check"><input type="checkbox" id="recReplace"><span>Replace the reconciliation to 30 Nov 2026<\/span><\/label>/);
+    assert.match(ui.html(), /<label class="rec-check"><input type="checkbox" id="recReplace" aria-describedby="recReplaceHint"><span>Replace the reconciliation to 30 Nov 2026<\/span><\/label>/);
     assert.ok(ui.html().includes(offer.hint));
     // Not ticked: sent as it is, and the server's refusal is shown.
     await ui.press({ id: 'recSave' });

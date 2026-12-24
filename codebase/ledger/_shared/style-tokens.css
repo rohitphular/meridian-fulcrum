@@ -138,6 +138,7 @@
   --neg:        #C0264B;  /* warnings only: short, over, wrong */
   --neg-soft:   #FADDE4;
   --tile:       #EFF2F6;  /* neutral icon tiles and badges */
+  --field-edge: #7A8696;  /* the edge of a field: 3:1 on a card and on the page */
   --shadow:     0 1px 2px rgba(22, 32, 44, .05), 0 8px 24px -16px rgba(22, 32, 44, .25);
   --dock: 62px;
   --sat: env(safe-area-inset-top, 0px);
@@ -154,5 +155,6 @@
   --neg:        #FF8FA3;
   --neg-soft:   #3A1420;
   --tile:       #1E252E;
+  --field-edge: #6B7686;
   --shadow:     0 1px 2px rgba(0, 0, 0, .4);
 }

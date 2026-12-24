@@ -196,6 +196,8 @@ function viewSettings_() {
       },
       daily_fetch: PropertiesService.getScriptProperties().getProperty(RATES_TRIGGER_PROPERTY) === 'true',
       sync: syncCard_(today),
+      // What went wrong in the app lately (client-errors-core.gs).
+      problems: clientErrorsCard_(settings.home_timezone),
     },
   };
 }

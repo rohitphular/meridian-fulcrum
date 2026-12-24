@@ -119,7 +119,7 @@ function _mapping(p, imp) {
   return `<details class="fold imp-map"${p.needs_mapping || imp.mapOpen ? ' open' : ''}><summary>${esc(form.title)}</summary>`
     + `<p class="hint">${esc(form.hint)}</p><div class="form">${fields}`
     + `<div class="field"><label for="impMap_date_format">${esc(form.date_format_label)}</label><select id="impMap_date_format" data-map="date_format">${_options(form.date_formats, imp.mapping.date_format)}</select></div>`
-    + `<div class="field wide"><label class="imp-check"><input type="checkbox" data-map="flip"${imp.mapping.flip === true ? ' checked' : ''}><span>${esc(form.flip_label)}</span></label><p class="hint">${esc(form.flip_hint)}</p></div>`
+    + `<div class="field wide"><label class="imp-check"><input type="checkbox" id="impMapFlip" data-map="flip"${imp.mapping.flip === true ? ' checked' : ''}><span>${esc(form.flip_label)}</span></label><p class="hint">${esc(form.flip_hint)}</p></div>`
     + '</div></details>';
 }
 
