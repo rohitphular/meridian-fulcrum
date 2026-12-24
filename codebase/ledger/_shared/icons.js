@@ -64,6 +64,8 @@ export const ICONS = {
   phone: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',
   merge: '<path d="M6 4v5a5 5 0 0 0 5 5h7"/><path d="M6 20v-5M15 11l3 3-3 3"/>',
   stop: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9h6v6H9z"/>',
+  flag: '<path d="M6 21V4"/><path d="M6 5h11l-2.5 4 2.5 4H6"/>',
+  bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/>',
   dot: '<circle cx="12" cy="12" r="2"/>'
 };
 

@@ -81,6 +81,8 @@ runtime.ctx.checkpointsSheet_();
 // The current account agreed with its statement on 8 November (0.32): one row in `reconciliations`.
 // 1,234.50 + 6,400.00 − 54.20 − 500.00 − 200.00 − 0.07.
 post({ action: 'save_reconciliation', account_id: ids.bank, statement_date: '2026-11-08', statement_balance: '6880.23', request_id: '5b0e6c1a-2f4d-4c8e-9a71-0c2d3e4f5a6b' });
+// A goal on the rupee account (0.33): one row in `goals`.
+post({ action: 'create_goal', name: 'Diwali trip', kind: 'save', account_id: ids.rupees, target_amount: '250000', start_amount: '35200', target_on: '2027-10-15', request_id: '7c1f8d2b-3a5e-4d9f-8b62-1d3e4f5a6b7c' });
 
 snap('base');
 edit(tx.groceries, { from_amount: '60.00' });

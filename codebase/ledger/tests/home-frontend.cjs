@@ -55,10 +55,10 @@ test('Home is the first section and the default, a month screen, with an icon th
   const { hasIcon } = await load('_shared/icons.js');
   const { dockLayout } = await load('_shared/utils.js');
   const { SECTIONS } = await load('app/sections/sections.js');
-  assert.deepEqual(SECTIONS.map(section => section.key), ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'insights', 'payees', 'categories', 'settings']);
+  assert.deepEqual(SECTIONS.map(section => section.key), ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
   const first = SECTIONS[0];
   assert.deepEqual([first.label, first.month, hasIcon(first.icon), typeof first.render], ['Home', true, true, 'function']);
-  assert.deepEqual(dockLayout(SECTIONS.map(section => section.key)), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['budget', 'debts', 'recurring', 'insights', 'payees', 'categories', 'settings'], raised: true });
+  assert.deepEqual(dockLayout(SECTIONS.map(section => section.key)), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings'], raised: true });
   // With nothing remembered, or a section that no longer exists, the app opens on the first one.
   assert.ok(read('app/core/nav.js').includes('const section = _byKey(key) ?? SECTIONS[0];'));
 });
@@ -143,7 +143,7 @@ test('every value from the server is escaped, and the section holds no words, li
   assert.equal(/toFixed|toLocaleString|parseFloat|parseInt|Number\(|Intl\.|Math\.|\.sort\(|\.reduce\(|\.filter\(| [<>]=? |[^=!]==[^=]| [*\/] /.test(code), false);
   assert.equal(/fetch\(|getElementById|loadAll/.test(source), false);
   // innerHTML first, events after; one listener on the root.
-  assert.ok(/mount\.innerHTML = `<div id="homeRoot">\$\{homePage\(state\.home\)\}<\/div>`;\s*_attachEvents\(\);/.test(source));
+  assert.ok(/mount\.innerHTML = `<div id="homeRoot">\$\{homePage\(state\.home, shownAttention\(\)\)\}<\/div>`;\s*_attachEvents\(\);/.test(source));
   assert.ok(source.includes("LedgerAPI.viewHome(state.month ?? '')"));
   assert.ok(source.includes('if (ticket !== _ticket) return;'));
   assert.ok(source.includes("new CustomEvent('lg:open', { detail: { section: 'add' } })"));

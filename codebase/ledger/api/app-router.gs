@@ -33,6 +33,8 @@ function getActions_() {
     view_insights: viewInsights_,
     export_transactions: exportTransactions_,
     view_reconcile: viewReconcile_,
+    view_goals: viewGoals_,
+    view_attention: viewAttention_,
   };
 }
 
@@ -62,6 +64,9 @@ function postActions_() {
     set_budget: setBudget_,
     commit_import: commitImport_,
     save_reconciliation: saveReconciliation_,
+    create_goal: createGoal_,
+    update_goal: updateGoal_,
+    close_goal: closeGoal_,
     // The local job only (window-core.gs, reports-core.gs): each also needs the job's secret.
     write_rates: writeRates_,
     write_checkpoints: writeCheckpoints_,
@@ -343,6 +348,18 @@ function errorMessage_(code) {
     reconcile_balance_invalid:  'Enter the closing balance the statement shows.',
     reconcile_before_previous:  'The account is already reconciled to a later date. Enter a later date, or choose to replace the latest reconciliation.',
     reconcile_not_matching:     'Ledger does not match the statement, so nothing was recorded. Correct the transactions, then compare again.',
+    goal_name_required:         'A goal needs a name.',
+    goal_kind_invalid:          'Choose what kind of goal it is: saving up, or paying off a debt.',
+    goal_account_required:      'Choose the account this goal is measured by.',
+    goal_account_invalid:       'That account cannot back this kind of goal. Saving up is linked to a bank, cash or investment account; paying off is linked to a debt.',
+    goal_account_taken:         'That account already backs another open goal. An account backs one open goal at a time, so its balance is never counted twice.',
+    goal_target_invalid:        'Enter the amount to save: a number greater than zero.',
+    goal_start_invalid:         'The starting amount is a number, zero or more. Leave it empty to count the whole balance.',
+    goal_nothing_to_repay:      'That debt already owes no more than the amount entered, so there is nothing to pay off.',
+    goal_date_invalid:          'Enter the day to reach it by, or leave the date empty.',
+    goal_date_past:             'The day to reach it by has to be after today. Enter a later date, or leave it empty.',
+    goal_not_found:             'That goal is no longer there. Reload and try again.',
+    goal_closed:                'That goal is already closed, so it can no longer be changed.',
     valuation_invalid:          'Enter what it is worth, zero or more, on a day that is not in the future. Only investments are valued.',
   };
   if (Object.prototype.hasOwnProperty.call(known, code)) return known[code];

@@ -32,6 +32,14 @@ function paymentsLeft_(recurring, today) {
   return count;
 }
 
+// Whether a recurring transaction is a repayment schedule that is running: a
+// debt repayment that is switched on and has not ended. One rule for Debts
+// and for a goal to pay a debt off (goals-core.gs).
+function isRunningRepayment_(recurring, today) {
+  const endOn = dayText_(recurring.end_on);
+  return isActive_(recurring) && textOf_(recurring.subcategory_key) === RECURRING_DEBT_REPAYMENT && (endOn === '' || endOn > today);
+}
+
 // '34.9' for 34.9, '12' for 12.0: a rate as it was typed.
 function rateText_(rate) {
   return String(Number(rate));
@@ -103,7 +111,7 @@ function viewDebts_(params) {
     }
     const debtId = textOf_(row.to_account_id);
     const endOn = dayText_(row.end_on);
-    if (key !== RECURRING_DEBT_REPAYMENT || debtIds[debtId] !== true || (endOn !== '' && endOn <= today)) return;
+    if (!isRunningRepayment_(row, today) || debtIds[debtId] !== true) return;
     if (!Object.prototype.hasOwnProperty.call(schedulesOf, debtId)) schedulesOf[debtId] = [];
     // The amount is in the From account's currency, as on Recurring.
     const paidIn = currencyOf(row.from_account_id);

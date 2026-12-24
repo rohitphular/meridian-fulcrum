@@ -107,7 +107,7 @@ test('Import is a screen opened from Transactions, not an entry in the navigatio
   assert.ok(nav.includes('SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key)'));
   assert.ok(nav.includes("store.set('section', section.parent ?? section.key)"));   // reopened, the app is on Transactions
   assert.ok(nav.includes('_byKey(state.section)?.parent ?? state.section'));         // and the navigation shows Transactions meanwhile
-  assert.match(read('app/index.html'), /'sections\/forms\.js', 'sections\/home\.js', 'sections\/import\.js'/);
+  assert.match(read('app/index.html'), /'sections\/forms\.js', 'sections\/goals\.js', 'sections\/home\.js', 'sections\/import\.js'/);
   assert.ok(read('app/main.js').includes("state.import = { ...state.import, status: 'idle', data: null, message: '' };"));
 });
 

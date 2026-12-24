@@ -182,6 +182,90 @@ and the four every tab has) and the `reconciliations` table in Postgres (migrati
 tab. Deploy the backend and update the local job together: from 0.32 a restore
 sends, and the backend expects, this tab among the others.
 
+### Goals
+
+**Goals** (since 0.33; after Recurring in the side navigation, under More on a phone)
+holds what you are saving up for and the debts you are paying off. A goal has a name
+and is linked to **one account**:
+
+- **Save up**: one open bank, cash or investment account, and an amount to reach.
+  Progress is what the account holds (an investment at its latest valuation), or,
+  with a **starting amount**, only what it holds above that.
+- **Pay off a debt**: one open debt. Leave the amount empty to pay it off completely,
+  or enter the most you want to still owe. Progress is what has been repaid since the
+  goal was made; the server records what was owed that day.
+
+A date to reach it by is optional. Everything is in the linked account's own
+currency; where that is not your display currency a second line gives the figures in
+it at today's rate.
+
+Each goal shows its progress as a bar with the figures as text, what is still needed,
+and one sentence about the pace, for example *On track: you add about £420 a month
+and need £350* or *Behind: you add about £120 a month and need £350; at this pace
+you reach it in Aug 2028*. Without a date the sentence gives the month the recent
+pace gets there. Tap a goal for its facts, **Edit** and **Close goal**. A goal that is
+reached says so and offers **Mark as reached and close**. A closed goal is kept in
+the list under **Closed**, marked Reached or Closed, and can no longer be changed.
+
+The rules, all the server's (`api/goals-core.gs`, `view_goals`, `create_goal`,
+`update_goal`, `close_goal`):
+
+- **An account backs one open goal at a time**, whichever kind, so a balance is never
+  counted twice. A second goal on the same account is refused by name until the first
+  is closed.
+- **Needed each month** is what is still needed divided by the months from this
+  month to the month of the date (December to June is six; never less than one).
+- **Recent pace** is the average change of that account over the last three full
+  months, from its own transactions. Only months the sheet still holds whole are
+  counted (not before the account's Tracking from date, not before the sync
+  cut-off); with none there is *no pace yet*. A debt with a running monthly repayment
+  in Recurring is paced by that schedule instead, the same figure Debts shows.
+- The states are on track, behind (a date that has passed, or a balance that has not
+  grown, is behind too), reached, no pace yet, and account closed (the goal stops
+  moving: edit it to use another account, or close it).
+- The date must be after today. Every refusal has its own sentence. The same save
+  sent twice (a lost answer) is one goal; an edit or a close needs the copy on screen
+  to be current.
+
+Goals are the `goals` tab (made by the first save; columns `name`, `kind`,
+`account_id`, `target_amount`, `start_amount`, `target_on`, `currency_code`,
+`closed_on`, `outcome`, `request_id` and the four every tab has) and the `goals`
+table in Postgres (migration `0009_create_goals.py`, applied by the next
+`make ledger-serve` or `make ledger-sync`). Sync, verify, restore and reset carry it
+like any other data tab. Deploy the backend and update the local job together: from
+0.33 a restore sends, and the backend expects, this tab among the others.
+
+### What needs attention
+
+Since 0.33 one list, worked out by the server each time it is asked
+(`view_attention`, `api/attention-core.gs`; it reads and never writes), says what
+needs you:
+
+- a **recurring transaction** that is overdue (its day has passed, back to the first
+  of last month, and it is not confirmed) or due within 7 days. One line per item:
+  the latest day missed, else the next one;
+- a **card or loan payment**: a recurring debt repayment, worded as a payment to that
+  debt. Ledger holds no payment due date for an account, so a debt with no recurring
+  repayment has no line; none is invented;
+- an **account that no longer matches** its last reconciliation;
+- a **goal** that has fallen behind, or is reached and waiting to be closed.
+
+Overdue comes first (longest overdue first), then what is due (soonest first), then
+accounts, goals behind, goals reached. An item goes when its cause does: confirm the
+recurring item, correct or reconcile the account, close the goal.
+
+It shows in three places. **Home** has a *Needs attention* card at the very top with
+the first five and "and N more", and a *Goals* card with the first three open goals;
+neither is there when it has nothing to show. The **bell** in the header carries the
+count and opens the whole list; it is hidden at zero. Tapping a line opens the screen,
+month and row it is about. On an **installed app** the icon carries the count where
+the browser supports it (`navigator.setAppBadge`), cleared at zero and when the app
+locks. There are no push notifications and no email: both would need a new Apps
+Script permission.
+
+The list is asked for once after sign-in and once after every saved change, not with
+every screen.
+
 ### Offline, and screens that open at once
 
 Since 0.30 the app opens with no connection, shows a screen it has shown before
@@ -415,7 +499,7 @@ What it writes is what the sheet holds between syncs, not the whole history:
 - `account_checkpoints` at the cut-off, so every balance is right;
 - every other tab whole: the five lists, `settings`, `accounts`, `account_terms`,
   `account_valuations`, `payees`, `recurring_transactions`, `budgets`,
-  `reconciliations`;
+  `reconciliations`, `goals`;
 - `reports`, as the last sync made them.
 
 Every row comes back with the `id`, `created_at`, `updated_at` and `deleted_at` it
@@ -553,8 +637,8 @@ For the owner, in this order. Until step 6 the sheet holds only test data.
    `LEDGER_RESET=yes` on the command line, and the confirmation text exactly as
    written. In the sheet it empties `accounts`, `account_terms`,
    `account_valuations`, `payees`, `transactions`, `transaction_beneficiaries`,
-   `recurring_transactions`, `budgets`, `account_checkpoints`, `reconciliations` and
-   `reports` (header
+   `recurring_transactions`, `budgets`, `account_checkpoints`, `reconciliations`,
+   `goals` and `reports` (header
    rows stay), puts the five lookup tabs back to the seed, and keeps
    `exchange_rates`, `settings` and `audit_access`. In Postgres it empties every
    Ledger table, `sync_state`, `sync_checks`, `reports` and `sheet_positions` in one transaction (the

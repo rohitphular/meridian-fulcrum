@@ -9,6 +9,7 @@ import { loadSettings, paintHeader } from './core/header.js';
 import { initMonths } from './core/months.js';
 import { sendWaiting } from './core/outbox.js';
 import { initOffline, paintGate, paintNotice, paintPill, closeList, sentText } from './core/offline.js';
+import { initAttention, loadAttention, paintBell } from './core/attention.js';
 import { endEdit, endConfirm } from './sections/add.js';
 import { SECTIONS } from './sections/sections.js';
 import { FORMS } from './sections/forms.js';
@@ -28,6 +29,7 @@ export function openForms(s) {
   return {
     accounts: { form: s.accounts.form, valuing: s.accounts.valuing },
     recurring: { form: s.recurring.form },
+    goals: { form: s.goals.form },
     payees: { open: s.payees.open, mode: s.payees.mode, draft: s.payees.draft, into: s.payees.into, error: s.payees.error },
     settings: { editing: s.settings.editing, draft: s.settings.draft ?? null },
     beneficiaries: { draft: s.beneficiaries.draft, retiring: s.beneficiaries.retiring },
@@ -58,6 +60,7 @@ function clearFormErrors(s) {
   if (s.accounts.form !== null) s.accounts.form.error = '';
   if (s.accounts.valuing !== null) s.accounts.valuing.error = '';
   if (s.recurring.form !== null) s.recurring.form.error = '';
+  if (s.goals.form !== null) s.goals.form.error = '';
   s.payees.error = '';
   s.budget.error = '';
   s.import.error = '';
@@ -66,7 +69,7 @@ function clearFormErrors(s) {
 
 // The screens that are a list or a view of the data. The header, the form
 // lists and the month list are not among them.
-const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'payees', 'beneficiaries', 'import', 'reconcile'];
+const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'payees', 'beneficiaries', 'import', 'goals', 'reconcile'];
 
 // Each of them goes back to "not asked for yet", so it asks again the next
 // time it is drawn. Everything else about it stays: the form that is open,
@@ -131,6 +134,7 @@ function init() {
   initNav();
   initMonths();
   initOffline();
+  initAttention();
 
   // Another section is opened: what it showed last is drawn at once, and the
   // server is asked again behind it (a thin bar shows that it is).
@@ -171,6 +175,9 @@ function init() {
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
     showSection(state.section);
   });
+  // What needs attention has arrived (core/attention.js): Home draws its two
+  // cards from it, where it is.
+  document.addEventListener('lg:attention', () => { if (state.section === 'home') redrawSection(); });
   // The add form was left while it held a transaction being edited: the edit
   // is dropped, so Add is a new entry the next time it is opened.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endEdit(state.add); });
@@ -193,6 +200,8 @@ function init() {
     paintNotice(null);
     closeList();
     paintPill();
+    // The bell goes, its list closes and the app's badge is cleared.
+    paintBell();
     paintGate();
   });
 
@@ -235,11 +244,15 @@ function init() {
     state.import = { ...state.import, status: 'idle', data: null, message: '' };
     // What was typed for a reconciliation stays; what the server said about it is asked for again.
     state.reconcile = { ...state.reconcile, status: 'idle', data: null, message: '', preview: null };
+    // The goal that was open stays open; a question about closing one is put away.
+    state.goals = { ...state.goals, status: 'idle', data: null, message: '', closing: null, form: null, error: '', error_id: null };
     // state.add is kept: the form stays on its subcategory for the next entry.
     if (keepForms) restoreForms(state, open);
     paintHeader();
     paintPill();
     loadSettings();
+    // What needs attention is asked for again: what is shown stays until it answers.
+    loadAttention();
     showSection(state.section ?? store.get('section'));
     // Signed in again: what waited on this device is sent.
     if (signedIn) sendOutbox();
@@ -252,7 +265,7 @@ function init() {
   globalThis.addEventListener('unhandledrejection', e => { if (e.reason instanceof Error) failCurrent(); });
 
   // Nothing is drawn or requested until there is a session.
-  if (startAuth()) { state.locked = false; paintPill(); loadSettings(); showSection(store.get('section')); sendOutbox(); }
+  if (startAuth()) { state.locked = false; paintPill(); loadSettings(); loadAttention(); showSection(store.get('section')); sendOutbox(); }
 }
 
 if (globalThis.document !== undefined) {

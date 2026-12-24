@@ -34,6 +34,7 @@ function restoreTabs_() {
     { name: ACCOUNT_VALUATIONS_SHEET,        sheet: valuationsSheet_ },
     { name: ACCOUNT_CHECKPOINTS_SHEET,       sheet: checkpointsSheet_ },
     { name: RECONCILIATIONS_SHEET,           sheet: reconciliationsSheet_ },
+    { name: GOALS_SHEET,                     sheet: goalsSheet_ },
     { name: PAYEES_SHEET,                    sheet: payeesSheet_ },
     { name: RECURRING_SHEET,                 sheet: recurringSheet_ },
     { name: BUDGETS_SHEET,                   sheet: budgetsSheet_ },

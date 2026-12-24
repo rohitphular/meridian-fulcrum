@@ -64,7 +64,7 @@ test('Budget is a section between Accounts and Debts, a month screen under More 
   const { dockLayout } = await load('_shared/utils.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
-  assert.deepEqual(keys, ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'insights', 'payees', 'categories', 'settings']);
+  assert.deepEqual(keys, ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'budget');
   assert.deepEqual([entry.label, entry.month, entry.icon, hasIcon(entry.icon), typeof entry.render], ['Budget', true, 'target', true, 'function']);
   const dock = dockLayout(keys);

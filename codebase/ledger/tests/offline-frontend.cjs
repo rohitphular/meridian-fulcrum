@@ -740,7 +740,7 @@ test('what waits is sent when the browser is back online, after sign-in, when th
   const source = read('app/main.js');
   assert.match(source, /globalThis\.addEventListener\('online', async \(\) => \{\n\s+paintGate\(\);\n\s+if \(state\.locked\) return;\n\s+if \(await sendOutbox\(\) > 0 \|\| state\.locked\) return;/);
   assert.match(source, /\/\/ Signed in again: what waited on this device is sent\.\n\s+if \(signedIn\) sendOutbox\(\);/);
-  assert.match(source, /if \(startAuth\(\)\) \{ state\.locked = false; paintPill\(\); loadSettings\(\); showSection\(store\.get\('section'\)\); sendOutbox\(\); \}/);
+  assert.match(source, /if \(startAuth\(\)\) \{ state\.locked = false; paintPill\(\); loadSettings\(\); loadAttention\(\); showSection\(store\.get\('section'\)\); sendOutbox\(\); \}/);
   assert.match(source, /document\.addEventListener\('visibilitychange', \(\) => \{ if \(document\.visibilityState === 'visible' && !state\.locked\) sendOutbox\(\); \}\);/);
   // After a send the screens reload through lg:reload, never by calling a loader.
   assert.match(read('app/core/outbox.js'), /if \(result\.sent > 0 && globalThis\.document !== undefined\) document\.dispatchEvent\(new CustomEvent\('lg:reload', \{ detail: \{ keepForms: true \} \}\)\);/);

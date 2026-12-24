@@ -89,6 +89,19 @@ TABLES: dict[str, dict[str, str]] = {
         "currency_code": "text",
         "request_id": "uuid",
     },
+    # One row per goal: something to save up, or a debt to pay off, linked to one account (0.33).
+    "goals": {
+        "name": "text",
+        "kind": "text",
+        "account_id": "uuid",
+        "target_amount": "money",
+        "start_amount": "money",
+        "target_on": "date",
+        "currency_code": "text",
+        "closed_on": "date",
+        "outcome": "text",
+        "request_id": "uuid",
+    },
     "payees": {
         "name": "text",
         "payee_type_key": "text",

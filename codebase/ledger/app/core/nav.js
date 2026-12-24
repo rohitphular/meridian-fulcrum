@@ -142,6 +142,12 @@ const _LAYERS = {
     if (r.form !== null) { r.form = null; return true; }
     return false;
   },
+  goals: s => {
+    const g = s.goals;
+    if (g.closing !== null) { g.closing = null; return true; }
+    if (g.form !== null) { g.form = null; return true; }
+    return false;
+  },
   payees: s => (s.payees.mode !== null ? (s.payees.mode = null, s.payees.draft = null, s.payees.error = '', true) : false),
   settings: s => {
     if (s.settings.editing !== null) { s.settings.editing = null; return true; }
@@ -166,6 +172,7 @@ export function layerOpen(s) {
   if (s.moreOpen === true) return true;
   if (s.section === 'accounts') return s.accounts.form !== null || s.accounts.valuing !== null;
   if (s.section === 'recurring') return s.recurring.form !== null;
+  if (s.section === 'goals') return s.goals.form !== null;
   if (s.section === 'payees') return s.payees.mode !== null;
   if (s.section === 'settings') return s.settings.editing !== null;
   return false;

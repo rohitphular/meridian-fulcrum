@@ -4,6 +4,7 @@ import { LedgerAPI } from '../core/api.js';
 import { el, esc, runMode } from '../core/utils.js';
 import { pageHead, card, chip, message, button, icon } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
+import { attentionCard, goalsCard, followItem, itemAt, openAttention, shownAttention } from '../core/attention.js';
 
 let _mount = null;
 let _ticket = 0;
@@ -12,23 +13,28 @@ let _ticket = 0;
 // share and bar width is the server's. Nothing is added up or compared here.
 export function renderHome(mount) {
   _mount = mount;
-  mount.innerHTML = `<div id="homeRoot">${homePage(state.home)}</div>`;
+  mount.innerHTML = `<div id="homeRoot">${homePage(state.home, shownAttention())}</div>`;
   _attachEvents();
   if (state.home.status === 'idle') _load();
 }
 
-export function homePage(h) {
+// `attention` is view_attention's answer (core/attention.js), or null: the
+// card at the very top and the Goals card are drawn from it, each only when
+// the server sent something for it.
+export function homePage(h, attention = null) {
   if (h.status === 'failed') {
     return pageHead('Home') + card('', message('err', h.message) + button('Try again', { id: 'homeRetry', iconName: 'sync', variant: 'primary' }));
   }
   if (h.status !== 'ok') return pageHead('Home') + card('', '<p class="mut" role="status">Loading the month…</p>');
   const d = h.data;
   return pageHead(d.title)
+    + attentionCard(attention)
     + (d.note === '' ? '' : message('warn', d.note))
     + _hero(d)
     + `<div class="grid home-tiles">${d.tiles.map(_tile).join('')}</div>`
     + cardsNote(d.cards_paid)
     + (d.borrowed.warning ? `<div class="msg warn" role="status">${icon('info')}<div><b>${esc(d.borrowed.title)}</b> ${esc(d.borrowed.detail)}</div></div>` : '')
+    + goalsCard(attention)
     + _where(d.where)
     + worthCard(d.worth_by_month)
     + earlierCard(d, runMode());
@@ -110,6 +116,10 @@ function _attachEvents() {
   el('homeRoot').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b !== null && b.id === 'homeRetry') { _load(); return; }
+    // What needs attention: a row leads where the server says; "and N more" opens the whole list.
+    if (b !== null && b.dataset.att !== undefined) { followItem(itemAt(shownAttention(), b.dataset.att, b.dataset.index)); return; }
+    if (b !== null && b.id === 'homeAttMore') { openAttention(); return; }
+    if (b !== null && b.id === 'homeGoals') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'goals' } })); return; }
     if (b !== null && b.id === 'homeAdd') document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } }));
   });
 }

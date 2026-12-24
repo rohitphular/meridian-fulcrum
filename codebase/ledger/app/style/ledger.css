@@ -458,6 +458,45 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .ob-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .ob-ask{flex:1 1 180px;min-width:0;overflow-wrap:anywhere;color:var(--muted)}
 @media(max-width:399px){dialog.outbox{padding:14px}}
+/* Goals (0.33): one card per goal; the bar carries the server's tone, and its figures are beside it as text */
+.badge.ok{color:var(--ink);background:var(--teal-soft)}
+.chip.ok{--c:var(--teal);--cb:var(--teal-soft)}
+.chip.warn{--c:var(--amber);--cb:var(--amber-soft)}
+.bar i.warn{background:var(--amber)}
+.goal-add{margin-bottom:14px}
+.goals{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));margin-bottom:14px;align-items:start}
+.goals .card{margin:0;display:flex;flex-direction:column;gap:10px}
+.goals .row{padding:0;border-top:0;min-height:44px}
+.goals .row .t,.home-goals .row .t{white-space:normal;overflow-wrap:anywhere}
+.goals .row .amt small{margin-top:2px}
+.goal-says{overflow-wrap:anywhere}
+.goal-acts{padding:0;justify-content:flex-start}
+.goals .scroll{margin:0}
+/* Home: what needs attention, and the Goals card */
+.att-list{list-style:none;margin:0;padding:0}
+.att-list li+li{border-top:1px solid var(--hair)}
+.att-row{width:100%;justify-content:flex-start;text-align:left;gap:12px;border:0;background:none;padding:8px 2px;min-height:56px;border-radius:8px;font-size:14.5px;font-weight:500}
+.att-row>span:not(.chip){flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.att-row>.ic{flex:none;width:18px;height:18px;color:var(--muted)}
+.att-row:hover{background:var(--row-hover)}
+button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-size:14px}
+.home-att h3{margin-bottom:4px}
+.hg-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hg-head h3{margin:0}
+.home-goals .row{align-items:flex-start}
+.home-goals .bar{margin:8px 0 6px}
+.home-goals .m,.goals .m{white-space:normal;overflow-wrap:anywhere}
+.home-goals>.hint{margin:8px 2px 0}
+/* The bell: hidden at zero; its count sits on its corner. On a narrow phone it gives way as the outbox pill does. */
+.bell{position:relative}
+.bell b{position:absolute;top:3px;right:3px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ember);color:var(--on-ember);font:700 11px/18px var(--grotesk);text-align:center}
+.app.locked .bell{display:none}
+@media(max-width:479px){.top:has(.monthbox select:not([hidden])):has(.bell:not([hidden])) #ratesNote{display:none}}
+@media(max-width:399px){.top:has(.monthbox select:not([hidden])):has(.bell:not([hidden])) #ccyBadge,.top:has(.monthbox select:not([hidden])):has(.bell:not([hidden])) .brand{display:none}}
+/* The month, something waiting to be sent and the bell at once on the narrowest phone: the header closes up so the month is still read whole. */
+@media(max-width:359px){.top:has(.monthbox select:not([hidden])):has(.outbox-pill:not([hidden])):has(.bell:not([hidden])){gap:3px;padding-left:max(6px,var(--sal));padding-right:max(6px,var(--sar))}}
+/* Shown as its icon alone, the pill is still a full-size target. */
+.outbox-pill{min-width:44px}
 /* export and reconcile (0.32): the export choices under the Transactions buttons; a reconciliation's line on an Accounts row; the Reconcile form, its result and the list to compare */
 .tx-exp{margin-bottom:12px}
 .tx-exp .hint{margin:0 0 12px}

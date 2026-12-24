@@ -78,10 +78,10 @@ def test_status_then_sync_then_status_then_a_second_sync_that_finds_nothing(conn
     api = api_for(_service(connect, lambda: ledger.sheet("base"), balances))
     status, body, headers = api.call("GET", "/status")
     assert (status, body["ok"], headers["Access-Control-Allow-Origin"], headers["Cache-Control"]) == (200, True, ORIGIN, "no-store")
-    assert body["data"]["rows"] == [{"label": "In Postgres", "text": "0"}, {"label": "Waiting to sync", "text": "7 transactions and 150 other rows"}, {"label": "Last synced", "text": "Never"}]
+    assert body["data"]["rows"] == [{"label": "In Postgres", "text": "0"}, {"label": "Waiting to sync", "text": "7 transactions and 151 other rows"}, {"label": "Last synced", "text": "Never"}]
     assert body["data"]["sync"] == {"running": False, "runs": 0, "steps": [], "message": ""}
     waiting = {entry["table_name"]: (entry["rows"], entry["waiting"], entry["last_pulled_at"]) for entry in body["data"]["tables"]}
-    assert waiting["transactions"] == (0, 7, None) and waiting["categories"] == (0, 66, None) and len(waiting) == 17
+    assert waiting["transactions"] == (0, 7, None) and waiting["categories"] == (0, 66, None) and len(waiting) == 18
 
     status, body, _ = api.call("POST", "/sync", {"token": "the-apps-session"})
     assert (status, body["ok"], body["data"]["passed"], body["data"]["message"]) == (200, True, True, "Sync finished. Every step succeeded.")
@@ -93,7 +93,7 @@ def test_status_then_sync_then_status_then_a_second_sync_that_finds_nothing(conn
         ("prune", "Prune", "done"),
         ("reports", "Reports", "done"),
     ]
-    assert body["data"]["steps"][0]["text"] == "157 changed rows copied to Postgres (7 transactions)"
+    assert body["data"]["steps"][0]["text"] == "158 changed rows copied to Postgres (7 transactions)"
     assert tokens == ["the-apps-session"]
 
     _, body, _ = api.call("GET", "/status")

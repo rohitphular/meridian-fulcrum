@@ -1,0 +1,343 @@
+import { state } from '../core/state.js';
+import { draw } from '../core/paint.js';
+import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
+import { el, esc } from '../core/utils.js';
+import { pageHead, card, chip, message, emptyState, button, icon, facts, showMsg } from '../core/ui.js';
+import { newRequestId } from './add.js';
+
+// Answers that mean the goal on screen is out of date: the screen is loaded again.
+const GONE = ['stale_write', 'goal_not_found', 'goal_closed'];
+const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
+
+let _mount = null;
+let _ticket = 0;
+let _sending = false;
+
+// Goals, exactly as view_goals sends them: how far along each one is, what is
+// still needed, its state and the sentence about its pace are the server's,
+// and so are the form's kinds, fields, accounts and limits. Nothing is added
+// up, compared or projected here.
+export function renderGoals(mount) {
+  _mount = mount;
+  _settle();
+  mount.innerHTML = `<div id="goalRoot">${goalsPage(state.goals)}</div>`;
+  _attachEvents();
+  if (state.goals.status === 'idle') _load();
+}
+
+// ── Pure pieces (tested without a page) ───────────────────────────────────────
+
+const _isKind = kind => kind !== null && typeof kind === 'object' && typeof kind.key === 'string' && typeof kind.label === 'string'
+  && Array.isArray(kind.accounts) && kind.accounts.every(option => option !== null && typeof option === 'object')
+  && Array.isArray(kind.fields) && kind.fields.every(field => field !== null && typeof field === 'object' && typeof field.key === 'string');
+const _isGoal = goal => goal !== null && typeof goal === 'object' && typeof goal.id === 'string' && typeof goal.name === 'string'
+  && Array.isArray(goal.facts) && goal.facts.every(fact => fact !== null && typeof fact === 'object')
+  && goal.values !== null && typeof goal.values === 'object';
+
+export function goalsReadable(data) {
+  const form = data !== null && typeof data === 'object' ? data.form : null;
+  return form !== null && typeof form === 'object' && typeof data.title === 'string' && typeof data.sub === 'string'
+    && Array.isArray(data.goals) && data.goals.every(_isGoal)
+    && Array.isArray(data.closed) && data.closed.every(row => row !== null && typeof row === 'object' && row.badge !== null && typeof row.badge === 'object')
+    && data.confirm !== null && typeof data.confirm === 'object'
+    && Array.isArray(form.kinds) && form.kinds.length > 0 && form.kinds.every(_isKind);
+}
+
+// What a new form starts with: the first kind the server lists, nothing typed.
+export function newGoalDraft(form) {
+  return { name: '', kind: form.kinds[0].key, account_id: '', target_amount: '', start_amount: '', target_on: '' };
+}
+
+// What the form holds for a goal being edited: its `values`, as the server sends them.
+export function editGoalDraft(goal) {
+  const v = goal.values;
+  return { name: v.name, kind: v.kind, account_id: v.account_id, target_amount: v.target_amount, start_amount: v.start_amount, target_on: v.target_on };
+}
+
+// The kind the form stands on: the draft's when the server lists it, else the first.
+export function chosenKind(form, draft) {
+  return form.kinds.find(kind => kind.key === draft.kind) ?? form.kinds[0];
+}
+
+// What a save sends: the name, the kind, the account and the date, and the
+// fields the server lists for that kind, as typed.
+export function goalBody(draft, kind) {
+  const body = { name: draft.name, kind: kind.key, account_id: draft.account_id, target_on: draft.target_on };
+  for (const field of kind.fields) body[field.key] = draft[field.key] ?? '';
+  return body;
+}
+
+export function goalsPage(g) {
+  if (g.status === 'failed') {
+    return pageHead('Goals') + card('', message('err', g.message) + button('Try again', { id: 'goalRetry', iconName: 'sync', variant: 'primary' }));
+  }
+  if (g.status !== 'ok') return pageHead('Goals') + card('', '<p class="mut" role="status">Loading your goals…</p>');
+  const d = g.data;
+  return pageHead(d.title, d.sub)
+    + (g.form !== null && g.form.draft !== null ? _form(g, d)
+      : `<div class="ctl goal-add">${button(d.add_label, { id: 'goalAdd', iconName: 'plus', variant: 'primary' })}</div>`)
+    + (d.goals.length === 0
+      ? `<div class="card">${emptyState(d.icon, d.empty_text)}</div>`
+      : `<div class="goals">${d.goals.map(goal => goalCard(goal, g, d)).join('')}</div>`)
+    + _closed(d);
+}
+
+// One goal: its name and state, the bar with its figures as text beside it,
+// and the server's sentence. Opened, it shows its facts and its actions.
+export function goalCard(goal, g, d) {
+  const open = g.open === goal.id;
+  const line = [goal.kind_label, goal.account_name, goal.date_text].filter(part => typeof part === 'string' && part !== '').join(' \u00b7 ');
+  const figures = [goal.progress_text, goal.needed_text].filter(part => typeof part === 'string' && part !== '').join(' \u00b7 ');
+  const acts = g.closing === goal.id
+    ? `<span class="acc-ask">${esc(d.confirm.text)}</span>${button(d.confirm.yes_label, { iconName: 'check', variant: 'primary', data: { act: 'close-yes', id: goal.id } })}${button(d.confirm.no_label, { iconName: 'x', data: { act: 'close-no', id: goal.id } })}`
+    : button(d.edit_label, { iconName: 'pencil', data: { act: 'edit', id: goal.id } }) + button(goal.close_label, { iconName: 'check', data: { act: 'close', id: goal.id } });
+  return `<div class="card goal">`
+    + `<div class="row tap" tabindex="0" role="button" aria-expanded="${open}" data-open="${esc(goal.id)}">${chip(goal.icon, goal.tone)}`
+    + `<div class="body"><div class="t">${esc(goal.name)}</div><div class="m">${esc(line)}</div></div>`
+    + `<div class="amt">${esc(goal.percent_text)}<small><span class="badge ${esc(goal.tone)}">${esc(goal.state_label)}</span></small></div></div>`
+    + `<div class="use"><div class="bar" role="img" aria-label="${esc(goal.bar_label)}: ${esc(goal.percent_text)}"><i class="${esc(goal.tone)}" style="width:${esc(goal.percent)}%"></i></div><span class="m">${esc(figures)}</span></div>`
+    + (goal.equivalent_text === '' ? '' : `<p class="facts mut">${esc(goal.equivalent_text)}</p>`)
+    + `<p class="facts goal-says">${esc(goal.status_text)}</p>`
+    + (open ? facts(goal.facts.map(fact => [fact.label, esc(fact.text)])) + (g.error_id === goal.id && g.error !== '' ? message('err', g.error) : '') + `<div class="row-acts goal-acts">${acts}</div>` : '')
+    + '</div>';
+}
+
+// The goals that were closed: kept, and never changed again.
+function _closed(d) {
+  if (d.closed.length === 0) return '';
+  const rows = d.closed.map(row => `<div class="row" role="listitem">${chip(row.icon)}<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.text)}</div></div>`
+    + `<div class="amt"><span class="badge ${esc(row.badge.tone)}">${esc(row.badge.label)}</span></div></div>`).join('');
+  return `<div class="card"><h3>${esc(d.closed_title)}</h3><div class="list" role="list">${rows}</div></div>`;
+}
+
+function _options(list, chosen) {
+  return list.map(option => `<option value="${esc(option.id)}"${option.id === chosen ? ' selected' : ''}>${esc(option.label)}</option>`).join('');
+}
+
+function _form(g, d) {
+  const f = g.form;
+  const info = d.form;
+  const draft = f.draft;
+  const kind = chosenKind(info, draft);
+  const none = kind.accounts.length === 0;
+  const max = Number.isInteger(info.name_max) && info.name_max > 0 ? ` maxlength="${info.name_max}"` : '';
+  return `<form class="card acc-form" id="goalForm" novalidate autocomplete="off"><h3>${esc(f.id === null ? info.new_title : info.edit_title)}</h3>`
+    + (f.error === '' ? '' : message('err', f.error))
+    + '<div class="form">'
+    + `<div class="field"><label for="goalName">${esc(info.name_label)}</label><input id="goalName" data-field="name" autocapitalize="sentences"${max} value="${esc(draft.name)}"></div>`
+    + `<div class="field"><label for="goalKind">${esc(info.kind_label)}</label><select id="goalKind" data-field="kind">`
+    + info.kinds.map(option => `<option value="${esc(option.key)}"${option.key === kind.key ? ' selected' : ''}>${esc(option.label)}</option>`).join('')
+    + `</select><span class="hint">${esc(kind.hint)}</span></div>`
+    + (none
+      ? `<div class="field wide">${message('warn', kind.no_accounts_text)}<div class="ctl">${button(info.accounts_label, { iconName: 'wallet', data: { go: 'accounts' } })}</div></div>`
+      : `<div class="field"><label for="goalAccount">${esc(kind.account_label)}</label><select id="goalAccount" data-field="account_id">${_options(kind.accounts, draft.account_id)}</select></div>`)
+    + kind.fields.map(field => `<div class="field"><label for="goal-${esc(field.key)}">${esc(field.label)}</label>`
+      + `<input id="goal-${esc(field.key)}" data-field="${esc(field.key)}" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(draft[field.key] ?? '')}">`
+      + `<span class="hint">${esc(field.hint)}</span></div>`).join('')
+    + `<div class="field"><label for="goalDate">${esc(info.date_label)}</label><input id="goalDate" data-field="target_on" type="date" min="${esc(info.date_min)}" max="${esc(info.date_max)}" value="${esc(draft.target_on)}">`
+    + `<span class="hint">${esc(info.date_hint)}</span></div>`
+    + `<div class="field wide"><span class="hint">${esc(info.note)}</span><div class="ctl">`
+    + `<button type="submit" class="primary" id="goalSave"${none ? ' disabled' : ''}>${icon('check')}${esc(info.save_label)}</button>${button(info.cancel_label, { id: 'goalCancel', iconName: 'x' })}</div></div>`
+    + '</div></form>';
+}
+
+// ── The form's state ──────────────────────────────────────────────────────────
+
+const _goal = id => state.goals.data.goals.find(goal => goal.id === id);
+
+// Before the screen is drawn: a new form gets its draft once the lists are
+// there; a form, an open row or a question about a goal that is no longer in
+// the list is put away.
+function _settle() {
+  const g = state.goals;
+  if (g.status !== 'ok') return;
+  if (g.closing !== null && _goal(g.closing) === undefined) g.closing = null;
+  const f = g.form;
+  if (f === null) return;
+  if (f.id !== null && _goal(f.id) === undefined) { g.form = null; return; }
+  if (f.draft === null) f.draft = f.id === null ? newGoalDraft(g.data.form) : editGoalDraft(_goal(f.id));
+}
+
+// Copies what is in the fields into the draft, so a redraw (another kind, a
+// refused save) never loses what was typed.
+function _capture() {
+  const f = state.goals.form;
+  if (f === null || f.draft === null || el('goalForm') === null) return;
+  el('goalForm').querySelectorAll('[data-field]').forEach(input => { f.draft[input.dataset.field] = input.value.trim(); });
+}
+
+function _openForm(id) {
+  const g = state.goals;
+  if (id !== null && _goal(id) === undefined) return;
+  g.form = { id, draft: null, error: '', requestId: '', sent: null };
+  g.closing = null;
+  _repaint();
+  if (el('goalForm') === null) return;
+  el('goalForm').scrollIntoView({ block: 'start' });
+  el('goalName').focus({ preventScroll: true });
+}
+
+function _toggle(id) {
+  const g = state.goals;
+  g.open = g.open === id ? null : id;
+  g.closing = null;
+  g.error = '';
+  _repaint();
+  // The list was redrawn: put the keyboard back on the row that was used.
+  const row = [...el('goalRoot').querySelectorAll('.row.tap')].find(node => node.dataset.open === id);
+  if (row !== undefined) row.focus({ preventScroll: true });
+}
+
+// ── Saving ────────────────────────────────────────────────────────────────────
+
+function _saved(text) {
+  showMsg(text);
+  document.dispatchEvent(new CustomEvent('lg:reload'));
+}
+
+export const GOAL_CORRECTION_TEXT = 'This was already saved the first time, before you changed it. Your changes are still here: press Save goal to apply them.';
+
+// Pure: true when the server answered "already saved" for a new goal whose
+// form has been changed since it was first sent.
+export function goalCorrectionLost(form, data, sentNow) {
+  return data !== null && typeof data === 'object' && data.already_saved === true && typeof data.id === 'string'
+    && typeof form.sent === 'string' && form.sent !== sentNow;
+}
+
+function _refused(response) {
+  // Changed or closed somewhere else: show what is there now.
+  if (GONE.includes(response.error)) { showMsg(response.message, 'warn'); document.dispatchEvent(new CustomEvent('lg:reload')); return; }
+  const f = state.goals.form;
+  if (f === null) return;
+  f.error = response.message;
+  // The answer was lost, so nobody knows whether it was saved: the form stays
+  // as it is and the list is asked for again. Saving again is safe: a new
+  // goal carries its draft's id, and the server answers with the one it has.
+  if (LOST_ANSWERS.includes(response.error)) { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
+  _repaint();
+  if (el('goalForm') !== null) el('goalForm').scrollIntoView({ block: 'start' });
+}
+
+async function _save() {
+  const g = state.goals;
+  const f = g.form;
+  if (_sending || f === null || f.draft === null) return;
+  const body = goalBody(f.draft, chosenKind(g.data.form, f.draft));
+  _sending = true;
+  // A new goal's draft has an id of its own: saved twice (the first answer
+  // was lost) it is still one goal. What it held the first time is kept, to
+  // tell a plain second press from a correction.
+  const sentNow = JSON.stringify(body);
+  if (f.id === null && (typeof f.requestId !== 'string' || f.requestId === '')) { f.requestId = newRequestId(); f.sent = sentNow; }
+  const response = f.id === null
+    ? await LedgerAPI.createGoal({ ...body, request_id: f.requestId })
+    : await LedgerAPI.updateGoal({ id: f.id, expected_updated_at: _goal(f.id).updated_at, ...body });
+  _sending = false;
+  if (response.ok === true && f.id === null && goalCorrectionLost(f, response.data, sentNow)) {
+    // The first save went through after all: the form becomes an edit of that
+    // goal, with the changes kept, once the list has it.
+    f.id = response.data.id;
+    f.requestId = '';
+    f.sent = null;
+    f.error = GOAL_CORRECTION_TEXT;
+    document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
+    return;
+  }
+  if (response.ok === true) { _saved(response.data.message); return; }
+  _refused(response);
+}
+
+async function _close(id) {
+  const g = state.goals;
+  const goal = _goal(id);
+  if (_sending || goal === undefined) return;
+  _sending = true;
+  const response = await LedgerAPI.closeGoal(id, goal.updated_at);
+  _sending = false;
+  if (response.ok === true) { _saved(response.data.message); return; }
+  if (GONE.includes(response.error) || LOST_ANSWERS.includes(response.error)) { showMsg(response.message, 'warn'); document.dispatchEvent(new CustomEvent('lg:reload')); return; }
+  g.closing = null;
+  g.error = response.message;
+  g.error_id = id;
+  _repaint();
+}
+
+// ── Events ────────────────────────────────────────────────────────────────────
+
+function _attachEvents() {
+  const root = el('goalRoot');
+
+  root.addEventListener('click', e => {
+    const g = state.goals;
+    const b = e.target.closest('button');
+    if (b !== null && b.id === 'goalRetry') { _load(); return; }
+    if (g.status !== 'ok') return;
+    _capture();
+    if (b !== null) {
+      if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
+      if (b.id === 'goalAdd') { _openForm(null); return; }
+      if (b.id === 'goalCancel') { g.form = null; _repaint(); return; }
+      const { act, id } = b.dataset;
+      if (act === 'edit') { _openForm(id); return; }
+      if (act === 'close' || act === 'close-no') { g.closing = act === 'close' ? id : null; g.error = ''; _repaint(); return; }
+      if (act === 'close-yes') _close(id);
+      return;
+    }
+    if (e.target.closest('.row-acts') !== null) return;
+    const row = e.target.closest('.row.tap');
+    if (row !== null) _toggle(row.dataset.open);
+  });
+
+  root.addEventListener('submit', e => {
+    e.preventDefault();
+    const g = state.goals;
+    if (g.status !== 'ok' || g.form === null || el('goalSave') === null || el('goalSave').disabled) return;
+    _capture();
+    _save();
+  });
+
+  // Another kind has other fields and other accounts.
+  root.addEventListener('change', e => {
+    const f = state.goals.form;
+    if (f === null || e.target.closest('#goalForm') === null || e.target.dataset.field !== 'kind') return;
+    _capture();
+    f.draft.account_id = '';
+    _repaint();
+    if (el('goalKind') !== null) el('goalKind').focus({ preventScroll: true });
+  });
+
+  // Every keystroke is in the draft at once: whatever redraws the screen, or
+  // locks the app, finds what was typed.
+  root.addEventListener('input', e => {
+    if (state.goals.form !== null && e.target.dataset.field !== undefined) _capture();
+  });
+
+  root.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
+    e.preventDefault();
+    _capture();
+    _toggle(e.target.dataset.open);
+  });
+}
+
+// ── Loading ───────────────────────────────────────────────────────────────────
+
+async function _load() {
+  const ticket = ++_ticket;
+  state.goals = { ...state.goals, status: 'loading', data: null, message: '' };
+  _repaint();
+  const response = await LedgerAPI.viewGoals();
+  if (ticket !== _ticket) return;
+  const data = response.ok === true ? response.data : null;
+  state.goals = goalsReadable(data)
+    // A form that is open stays in hand: it is shown again when the list is.
+    ? { ...state.goals, status: 'ok', data, message: '' }
+    : { ...state.goals, status: 'failed', data: null, message: response.ok === true ? UNREADABLE : response.message };
+  _repaint();
+}
+
+// The answer may arrive after the user has moved to another section.
+function _repaint() {
+  if (state.section === 'goals' && _mount !== null) draw('goals', renderGoals, _mount);
+}

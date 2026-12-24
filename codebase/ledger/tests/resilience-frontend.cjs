@@ -37,6 +37,8 @@ function server() {
   post({ action: 'create_transaction', subcategory_key: 'debt-repayment', from_account_id: bank, from_amount: '100', to_account_id: card, to_amount: '100', occurred_at: '2026-12-05T10:00' });
   post({ action: 'create_recurring', name: 'Rent', subcategory_key: 'rent', from_account_id: bank, amount: '950', frequency: 'monthly', day_of_month: '1', start_on: '2026-12-01' });
   post({ action: 'set_budget', subcategory_key: 'groceries', amount: '200', month: '2026-12' });
+  // A goal (0.33). With the rent above, which is overdue, Home has both of its new cards.
+  post({ action: 'create_goal', name: 'Card gone', kind: 'pay-off', account_id: card, target_on: '2027-06-30' });
   return { runtime, post, bank, card };
 }
 
@@ -60,6 +62,7 @@ async function page(s, hooks = {}) {
   };
   const [{ state }, { LedgerAPI }, paint, { SECTIONS }, nav] = await Promise.all([load('app/core/state.js'), load('app/core/api.js'), load('app/core/paint.js'), load('app/sections/sections.js'), load('app/core/nav.js')]);
   const { FORMS } = await load('app/sections/forms.js');
+  const attention = await load('app/core/attention.js');
   LedgerAPI.onBusy(() => {}, () => {});
   LedgerAPI.setSession({ token: 'tok', expires_at: new Date(Date.now() + 3600000).toISOString(), meta: {} });
   paint.nameSections([...SECTIONS, ...FORMS]);
@@ -76,9 +79,11 @@ async function page(s, hooks = {}) {
     Object.assign(state.reconcile, { account: s.bank, date: null, balance: '', replace: false, preview: null, error: '', busy: false, requestId: null, done: '' });
     Object.assign(state.categories, { open: null, q: '', kind: '' });
     Object.assign(state.settings, { editing: null });
+    Object.assign(state.goals, { open: null, closing: null, form: null, error: '', error_id: null });
     mount.innerHTML = '';
   };
-  const show = async key => { state.section = key; paint.draw(key, [...SECTIONS, ...FORMS].find(section => section.key === key).render, mount); await settle(); };
+  // Home's two cards are drawn from what needs attention, which is asked for before any screen (0.33).
+  const show = async key => { state.section = key; if (key === 'home') await attention.loadAttention(); paint.draw(key, [...SECTIONS, ...FORMS].find(section => section.key === key).render, mount); await settle(); };
   return { main, dom, state, LedgerAPI, paint, SECTIONS, nav, mount, seen, reset, show, hooks };
 }
 
@@ -106,13 +111,14 @@ function apply(data, [trail, value]) {
 
 // The screens and the answers each is drawn from.
 const SCREENS = {
-  home: ['view_home', 'view_months', 'view_settings'],
+  home: ['view_home', 'view_months', 'view_settings', 'view_attention'],
   transactions: ['view_transactions', 'view_months'],
   add: ['get_options'],
   accounts: ['view_accounts', 'get_options'],
   budget: ['view_budget', 'get_options'],
   debts: ['view_debts'],
   recurring: ['view_recurring', 'get_options'],
+  goals: ['view_goals'],
   insights: ['view_insights'],
   payees: ['view_payees'],
   categories: ['view_categories'],
@@ -127,6 +133,7 @@ const ROWS = {
   accounts: ['accRoot', data => data.groups.flatMap(group => group.accounts).map(row => row.id)],
   payees: ['payRoot', data => data.rows.map(row => row.id)],
   recurring: ['recRoot', data => data.rows.map(row => row.key)],
+  goals: ['goalRoot', data => data.goals.map(goal => goal.id)],
   categories: ['catRoot', data => data.rows.slice(0, 3).map(row => row.subcategory_key)],
 };
 

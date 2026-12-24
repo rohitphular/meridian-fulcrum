@@ -123,6 +123,19 @@ export const state = {
   // sentence after a save.
   reconcile: { status: 'idle', data: null, message: '', account: '', date: null, balance: '', replace: false, preview: null, error: '', busy: false, requestId: null, done: '' },
 
+  // Goals (view_goals). `open` is the id of the goal showing its facts and
+  // its actions, `closing` the id of the one asking "Close this goal?".
+  // `form` is null or { id (null for a new goal), draft (null until the lists
+  // have arrived: name, kind, account_id, target_amount, start_amount,
+  // target_on), error, requestId (the id a new goal is sent with), sent }.
+  // `error` is the refusal of a close, shown in the goal `error_id`.
+  goals: { status: 'idle', data: null, message: '', open: null, closing: null, form: null, error: '', error_id: null },
+
+  // view_attention: what needs attention. The bell in the header, the card at
+  // the top of Home and Home's Goals card are drawn from it (core/attention.js).
+  // Asked for after sign-in and after every change, not with every screen.
+  attention: { status: 'idle', data: null, message: '' },
+
   // Settings → Beneficiaries (view_beneficiaries). `open` is the key of the
   // row showing its fields and survives a reload, so a row stays open while
   // its values are saved one by one. `draft` holds that row's values after a

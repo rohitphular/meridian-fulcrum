@@ -67,7 +67,7 @@ test('Recurring is a section after Accounts, a month screen under More on a phon
   const { dockLayout } = await load('_shared/utils.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
-  assert.deepEqual(keys, ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'insights', 'payees', 'categories', 'settings']);
+  assert.deepEqual(keys, ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'recurring');
   assert.deepEqual([entry.label, entry.month, hasIcon(entry.icon), typeof entry.render], ['Recurring', true, true, 'function']);
   const dock = dockLayout(keys);
