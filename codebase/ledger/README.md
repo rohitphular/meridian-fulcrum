@@ -69,12 +69,34 @@ Rules that are settled (the reasons are in `specification/progress.md`, 0.38):
 - **Reminders are in the app only**: the Needs attention card, the bell and the badge.
   Email or a push notification would need a new permission scope.
 
-On a phone the Transactions screen keeps one action in sight (Select, or Import
-statement while the month is empty) and folds the others under **More**; which ones,
-and the button's word, come from the server (`view_transactions.actions_menu`). A wide
-screen shows them all, as before.
+**Navigation and layout (since 0.39).** The navigation lists sections only: a side bar
+on a wide window, a dock and a **More** sheet on a phone. The form a transaction is
+added or edited in is part of **Transactions**, not a section of its own: **New
+transaction**, the primary button at the top of Transactions, opens it in the list's
+place (the heading and the tab's title say *New transaction* or *Edit transaction*,
+and Transactions stays the current section). The button is the server's
+(`view_transactions.actions`, the one marked `primary`). On a phone the raised **+** in
+the middle of the dock is a shortcut to the same form from anywhere. **Save
+transaction** returns to the list, on the month of the entry and with nothing
+narrowing it, so the saved row is in sight; **Save and add another** (the server's
+`add_form.save_more_label`) saves and keeps the form for the next entry. **Cancel**
+and *Back to Transactions* return to the list and put the keyboard back on New
+transaction; what was typed for a new entry is kept. An entry kept on this device
+while offline stays in the form, which says so.
 
-A payee is added in one of two ways: by typing a new name in the Payee field of Add
+A section's body is as wide as the window lets it be: the page has no width cap and is
+not centred. Lists and tables stretch, and card grids gain columns (account groups,
+Settings, Categories on a wide window). A form keeps a readable width (`--form`,
+680px) and starts at the left edge; a line of prose keeps its measure. A dropdown's
+arrow is drawn by the stylesheet (`--chevron`): in the middle of the field's height,
+12px from its edge, with room kept so a long choice is cut short before it.
+
+On a phone the Transactions screen keeps New transaction on a line of its own and one
+more action in sight (Select, or Import statement while the month is empty), and folds
+the others under **More**; which ones, and the button's word, come from the server
+(`view_transactions.actions_menu`). A wide screen shows them all.
+
+A payee is added in one of two ways: by typing a new name in the Payee field of New
 transaction, or with **New payee** on the Payees screen, before any transaction names
 it. Either way a name is compared after normalising (capitals, spaces, punctuation
 and accents do not make a different payee). On Payees, a name that is in use is
@@ -195,7 +217,7 @@ no Reconcile; a closed account has no row.
    reconciliation up to that date, oldest first as a statement lists them, each with
    the running balance, to check line by line.
 3. When they match, **Record as reconciled** saves it. When they do not, correct the
-   transactions (a missing one, one entered twice, a wrong amount) with Add
+   transactions (a missing one, one entered twice, a wrong amount) with New
    transaction or Import statement, then compare again. Ledger never adds a
    balancing adjustment of its own.
 
@@ -314,7 +336,7 @@ what needs attention are worked out from the live rows, so they follow by themse
 Nothing in the app deletes a transaction for good; after 30 days a deleted row is only
 no longer listed.
 
-**Repeat**, on a row between Edit and Delete, opens Add transaction on a copy:
+**Repeat**, on a row between Edit and Delete, opens New transaction on a copy:
 everything the transaction has (kind, category, accounts, amounts, payee, people with
 their shares, description) but its date, which is now, and with a `request_id` of its
 own. Nothing is saved until you save it.
@@ -325,9 +347,10 @@ yourself, and says so under the field ("Filled from your last Tesco.") with **Un
 which puts the form back as it was. The values and the words come from `match_payee`.
 The people come with an even split, which the line under them shows.
 
-**Several in a row.** Opening Add transaction puts the keyboard in the amount (a
-decimal keypad on a phone), and so does each save. The category and the accounts stay
-for the next entry, as before. The date still goes back to now; when the entry just
+**Several in a row.** Opening New transaction puts the keyboard in the amount (a
+decimal keypad on a phone), and so does each **Save and add another** (since 0.39 a
+plain Save returns to the list). The category and the accounts stay for the next
+entry, as before. The date still goes back to now; when the entry just
 saved had a date of its own, *Same date and time as the last entry* under the field
 brings it back in one press.
 
@@ -622,12 +645,12 @@ on a temporary profile, and stops both when it ends, pass or fail.
 
 | File | What it covers |
 |---|---|
-| `smoke.e2e.cjs` | Every section and every form screen, at 375×812 and 1280×800, light and dark: one visible `h1`, nothing wider than the window, no control under 44px, no `undefined` / `NaN` / `[object` on screen, no console error or uncaught exception, the tab's title names the section. The lock screen and a refused PIN. Reduced motion. That the checks themselves catch a broken screen |
-| `transactions.e2e.cjs` | Add through the form (amount typed key by key, category from the picker) → the list and Home's figures → edit → delete → Undo from the toast → delete → Recently deleted → Restore, at both sizes. Two rows given another category at once. Export: the downloaded file's name, byte order mark and first line. Import: a real CSV, a category "for every row like it", the import, and the same file again shown as already recorded. On a phone: Select and More in one row, More shows the three folded actions (44px each, the keyboard on the first), Escape puts them away, a wide screen shows all four. A tap whose control is replaced between press and release still counts, in a section and in the navigation |
+| `smoke.e2e.cjs` | Every section and every form screen, at 375×812, 1280×800 and 1920×1080, light and dark, and 768×1024 light: one visible `h1`, nothing wider than the window, no control under 44px, no `undefined` / `NaN` / `[object` on screen, no console error or uncaught exception, the tab's title names the section. No form in the navigation. Each section's body as wide as the content area, with something spanning it and no field wider than 760px; each form at most 720px, from the left edge. A dropdown's arrow at 375 and 1280, light and dark (drawn by the stylesheet, centred, 12px in, room kept, a long choice cut short). The lock screen and a refused PIN. Reduced motion. That the checks themselves catch a broken screen, a capped body, a centred or full-width form and a browser-drawn arrow |
+| `transactions.e2e.cjs` | Add through the form, opened by New transaction on a wide window and by the dock's + on a phone (amount typed key by key, category from the picker) → Save shows the list with the row and the keyboard on New transaction → Home's figures → edit → delete → Undo from the toast → delete → Recently deleted → Restore, at both sizes. Two rows given another category at once. Export: the downloaded file's name, byte order mark and first line. Import: a real CSV, a category "for every row like it", the import, and the same file again shown as already recorded. No Add in the side bar or under More; Cancel and Back return to the list and keep the draft; Save and add another keeps the form; a save clears what narrows the list; Repeat opens the same form. On a phone: New transaction on its own line, Select and More in one row, More shows the three folded actions (44px each, the keyboard on the first), Escape puts them away, a wide screen shows all five. A tap whose control is replaced between press and release still counts, in a section and in the navigation |
 | `money.e2e.cjs` | Reconcile: a statement that disagrees, one that agrees, and what the Accounts row says after. A new goal reaching Home's cards, the bell's count and the list under it |
 | `offline.e2e.cjs` | With the network gone: the page still opens from the service worker and the lock screen says it needs a connection; signed in, a seen screen is shown with the offline notice and an unseen one says why it cannot be; a new transaction waits in the outbox (the pill says 1) and is sent on reconnecting. Cache Storage holds the app's own files only, never an answer of the backend |
 | `session.e2e.cjs` | Lock now leaves no figure anywhere in the page and ends the session on the server. A second tab has no session; locking one tab leaves the other. A newer version: the banner while signed in, the quiet reload at the lock screen, and no loop. An error thrown in the page reaches the server scrubbed and is listed under Settings → App problems after a reload |
-| `keyboard.e2e.cjs` | Keys only: Tab reaches the skip link first and it goes to the main region; a transaction is added and saved without the mouse; Escape closes the picker, the bell's list, a form and the More sheet, and the focus goes back to what opened each |
+| `keyboard.e2e.cjs` | Keys only: Tab reaches the skip link first and it goes to the main region; a transaction is added from Transactions' New transaction button and saved without the mouse; Escape closes the picker, the bell's list, a form and the More sheet, and the focus goes back to what opened each |
 
 **Not covered here** (and why): the real Apps Script backend, Google Sheets and real
 sign-in (never used by a test); Sync now and the local job (the stand-in is not

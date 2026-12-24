@@ -132,7 +132,7 @@ test('pressing a choice asks for what the list shows, hands the browser the serv
     assert.equal(ui.html().includes('id="txExport"'), false);
     await ui.press({ dataset: { export: 'export' } });
     assert.equal(ui.state.transactions.exporting, true);
-    for (const text of [shown.actions[1].export.title, shown.actions[1].export.hint, 'What this list shows', 'Everything in the sheet', 'Cancel']) assert.ok(ui.html().includes(text), text);
+    for (const text of [shown.actions[2].export.title, shown.actions[2].export.hint, 'What this list shows', 'Everything in the sheet', 'Cancel']) assert.ok(ui.html().includes(text), text);
     ui.seen.length = 0;
     await ui.press({ dataset: { scope: 'list' } });
     assert.deepEqual(ui.seen, [{ action: 'export_transactions', month: '2026-12', kind: 'spending', q: 'tesco', scope: 'list' }]);
@@ -197,9 +197,9 @@ test('whatever the server sends for the Export action, the screen is drawn or is
   const ui = await screen(s, { answer: (action, answer) => { if (action === 'view_transactions' && mutate !== null && answer.ok === true) mutate(answer.data.actions); return answer; } });
   const { LedgerAPI } = await load('app/core/api.js');
   const bad = [
-    actions => { actions[1] = null; }, actions => { actions[1].export = null; }, actions => { actions[1].export = []; }, actions => { actions[1].export.choices = null; },
-    actions => { actions[1].export.choices = [null]; }, actions => { actions[1].export.choices = [{}]; }, actions => { actions[1].export.choices = 'all'; },
-    actions => { delete actions[1].export.title; delete actions[1].export.hint; delete actions[1].export.cancel_label; }, actions => { actions[1].label = null; actions[1].icon = null; },
+    actions => { actions[2] = null; }, actions => { actions[2].export = null; }, actions => { actions[2].export = []; }, actions => { actions[2].export.choices = null; },
+    actions => { actions[2].export.choices = [null]; }, actions => { actions[2].export.choices = [{}]; }, actions => { actions[2].export.choices = 'all'; },
+    actions => { delete actions[2].export.title; delete actions[2].export.hint; delete actions[2].export.cancel_label; }, actions => { actions[2].label = null; actions[2].icon = null; },
   ];
   try {
     for (const [n, change] of bad.entries()) {
@@ -237,9 +237,9 @@ test('the screen holds no rule about the file: no column, no quoting, no sentenc
   assert.match(css, /\nbutton\{[^}]*min-height:44px/);
   assert.ok(css.includes('@media(max-width:520px){.tx-exp .ctl>button{flex:1 1 100%}}'));
   // The page and its worker are the backend's version, and the worker keeps the new module.
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.38';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.38';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.38';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.39';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.39';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.39';/);
 });
 
 test('the list\u2019s own answer says what an export would ask for: the month and filter as the server understood them', async () => {

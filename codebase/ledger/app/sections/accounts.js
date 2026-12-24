@@ -67,7 +67,7 @@ function _page() {
     + `<div class="card hero"><div><span class="eyebrow">${esc(d.net_worth.label)}</span><b class="big">${esc(d.net_worth.text)}</b></div>`
     + `<div class="minis">${d.groups.map(g => `<div class="mini"><div><span class="eyebrow">${esc(g.type_value)}</span><b>${esc(g.total_text)}</b></div></div>`).join('')}</div></div>`
     + (a.form === null ? `<div class="ctl acc-add">${button('Add account', { id: 'accAdd', iconName: 'plus', variant: 'primary' })}</div>` : _form())
-    + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text)) : '') : d.groups.map(_group).join(''));
+    + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text)) : '') : `<div class="cols">${d.groups.map(_group).join('')}</div>`);
 }
 
 function _group(group) {

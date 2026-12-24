@@ -327,7 +327,7 @@ test('an answer that arrives after the app was locked is dropped, a cancelled ch
   const api = read('app/core/api.js');
   assert.match(api, /const POST_TIMEOUT_MS = 60000;/);
   // A saved entry whose answer carried no sentence still says Saved, in one box and not two empty ones.
-  assert.match(sectionSource('add'), /a\.flash = \{ text: typeof said === 'string' && said !== '' \? said : 'Saved\.', warn: typeof warned === 'string' \? warned : '' \};/);
+  assert.match(sectionSource('add'), /const flash = \{ text: typeof said === 'string' && said !== '' \? said : 'Saved\.', warn: typeof warned === 'string' \? warned : '' \};/);
 });
 
 test('a save pressed again after its answer was lost, with the form changed, becomes an edit of the saved row with the changes kept', async () => {

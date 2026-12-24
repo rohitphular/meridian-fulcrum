@@ -103,7 +103,7 @@ test('Import is a screen opened from Transactions, not an entry in the navigatio
   const [{ SECTIONS }, { FORMS }] = await Promise.all([load('app/sections/sections.js'), load('app/sections/forms.js')]);
   const { hasIcon } = await load('_shared/icons.js');
   assert.equal(SECTIONS.some(section => section.key === 'import'), false);
-  assert.deepEqual(FORMS.map(form => [form.key, form.parent, hasIcon(form.icon), typeof form.render]), [['import', 'transactions', true, 'function'], ['reconcile', 'accounts', true, 'function']]);   // Reconcile joined in 0.32
+  assert.deepEqual(FORMS.map(form => [form.key, form.parent, hasIcon(form.icon), typeof form.render]), [['add', 'transactions', true, 'function'], ['import', 'transactions', true, 'function'], ['reconcile', 'accounts', true, 'function']]);   // Reconcile joined in 0.32, the form a transaction is added in in 0.39
   const nav = read('app/core/nav.js');
   assert.ok(nav.includes('SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key)'));
   assert.ok(nav.includes("store.set('section', section.parent ?? section.key)"));   // reopened, the app is on Transactions

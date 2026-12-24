@@ -388,7 +388,7 @@ function buildInsightsView_(spanValue, display, today) {
     empty:            empty,
     empty_text:       'Nothing to show yet. Trends appear here once transactions are recorded.',
     empty_icon:       INSIGHT_EMPTY_ICON,
-    add_label:        'Add transaction',
+    add_label:        NEW_TRANSACTION_TITLE,
     notes:            notes,
     cards:            cards,
   };

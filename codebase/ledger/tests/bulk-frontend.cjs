@@ -470,7 +470,7 @@ test('a row offers what the server lists between Edit and Delete, and Repeat ope
   startRepeat(editing, original);
   assert.deepEqual([editing.editing, editing.sub], [null, 'groceries']);
   // An edit and a confirmation never send a repeat's shares.
-  const save = sectionSource('add').split('async function _save()')[1].split('\n}')[0];
+  const save = sectionSource('add').split('async function _save(more = false)')[1].split('\n}')[0];
   assert.ok(save.includes('a.editing === null && confirming === null ? a.split ?? null : null'));
   assert.equal(typeof lastLine, 'function');
   assert.equal(state.add.split, undefined, 'the form starts with none');
@@ -591,6 +591,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '0\.38';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.38';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.39';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.39';/);
 });

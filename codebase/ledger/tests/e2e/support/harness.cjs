@@ -21,7 +21,9 @@ const START = Date.parse(`${TODAY}T10:00:00Z`);
 const ARTIFACTS = path.resolve(__dirname, '../artifacts');
 
 const PHONE = { width: 375, height: 812 };
+const TABLET = { width: 768, height: 1024 };
 const DESKTOP = { width: 1280, height: 800 };
+const WIDE = { width: 1920, height: 1080 };
 
 // Hosts the page asks for that are not part of the app, and are refused here
 // like every other host: the fonts and the address lookup at sign-in. The app
@@ -84,6 +86,19 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height } = {}) {
       else if (await shown(`#dock [data-section="${key}"]`)) await page.click(`#dock [data-section="${key}"]`);
       else { await page.click('#moreToggle'); await page.click(`#moreGrid [data-section="${key}"]`); }
       await page.waitFor(`document.querySelector('[data-section="${key}"][aria-current="page"]') !== null`, { message: `${key} to be the current section` });
+      await app.settled(page);
+    },
+
+    // Opens the form for a new transaction the way the screen in front offers
+    // it: the raised + of the phone's dock, or on a wide window the New
+    // transaction button at the top of Transactions (the form is part of
+    // Transactions, not a section: 0.39).
+    async newTransaction(page = app.page) {
+      const dock = await page.eval(`(() => { const n = document.querySelector('#dock [data-section="add"]'); if (!n) return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`);
+      if (dock) await page.click('#dock [data-section="add"]');
+      else { await app.open('transactions', page); await page.click('#txRoot .tx-act > button.primary'); }
+      await app.says('#view h1', 'New transaction', page);
+      await page.locate('#addAmount');
       await app.settled(page);
     },
 
@@ -215,4 +230,4 @@ function attempt(getApp, body) {
   };
 }
 
-module.exports = { start, attempt, assertSound, lookOver, until, TODAY, PHONE, DESKTOP, PIN, CODE, ARTIFACTS, EXPECTED_OUTSIDE };
+module.exports = { start, attempt, assertSound, lookOver, until, TODAY, PHONE, TABLET, DESKTOP, WIDE, PIN, CODE, ARTIFACTS, EXPECTED_OUTSIDE };

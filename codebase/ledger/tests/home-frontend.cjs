@@ -51,16 +51,17 @@ test('the api has viewHome: a GET carrying the month, or nothing for this month'
   }
 });
 
-test('Home is the first section and the default, a month screen, with an icon that exists; the phone dock is Home, Transactions, Add, Accounts and More', async () => {
+test('Home is the first section and the default, a month screen, with an icon that exists; the phone dock is Home, Transactions, the shortcut to the form, Accounts and More', async () => {
   const { hasIcon } = await load('_shared/icons.js');
   const { dockLayout } = await load('_shared/utils.js');
+  const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
-  assert.deepEqual(SECTIONS.map(section => section.key), ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
+  assert.deepEqual(SECTIONS.map(section => section.key), ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
   const first = SECTIONS[0];
   assert.deepEqual([first.label, first.month, hasIcon(first.icon), typeof first.render], ['Home', true, true, 'function']);
-  assert.deepEqual(dockLayout(SECTIONS.map(section => section.key)), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings'], raised: true });
+  assert.deepEqual(dockLayout(dockKeys(SECTIONS.map(section => section.key))), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings'], raised: true });
   // With nothing remembered, or a section that no longer exists, the app opens on the first one.
-  assert.ok(read('app/core/nav.js').includes('const section = _byKey(key) ?? SECTIONS[0];'));
+  assert.ok(read('app/core/nav.js').includes('const asked = _byKey(key) ?? SECTIONS[0];'));
 });
 
 test('the page from a real answer: the month as title, left over and net worth, the bar and legend, four tiles, the warning, and where it went', async () => {
@@ -107,7 +108,7 @@ test('a short month is red with its pill; an empty month shows zeros, the invita
   assert.equal((html.match(/<div class="stat">/g) ?? []).length, 4);
   assert.equal((html.match(/>£0</g) ?? []).length, 5);   // left over and the four tiles; net worth is what the accounts hold
   assert.ok(html.includes('<p class="mut home-none">Nothing recorded in December 2026 yet. Add the first transaction to see where the money goes.</p>'));
-  assert.ok(/<button type="button" id="homeAdd" class="primary">[\s\S]*?Add transaction<\/button>/.test(html));
+  assert.ok(/<button type="button" id="homeAdd" class="primary">[\s\S]*?New transaction<\/button>/.test(html));
   assert.equal(/class="alloc"|class="legend"|Where it went|undefined/.test(html), false);
 });
 
@@ -137,7 +138,7 @@ test('every value from the server is escaped, and the section holds no words, li
   assert.ok(source.includes('chip(row.icon, row.tone)') && source.includes('icon(left.status_icon)'));
   // The words on the screen are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');
-  for (const word of ['Left over', 'Net worth', 'Surplus', 'Short', 'Income', 'Spending', 'Debt repaid', 'Invested', 'was borrowed', 'Where it went', 'essential', 'of income', 'Nothing recorded', 'Add transaction', 'transfer', 'GBP', '£'])
+  for (const word of ['Left over', 'Net worth', 'Surplus', 'Short', 'Income', 'Spending', 'Debt repaid', 'Invested', 'was borrowed', 'Where it went', 'essential', 'of income', 'Nothing recorded', 'Add transaction', 'New transaction', 'transfer', 'GBP', '£'])
     assert.equal(code.includes(word), false, word);
   // No arithmetic, formatting, sorting or comparing of amounts.
   assert.equal(/toFixed|toLocaleString|parseFloat|parseInt|Number\(|Intl\.|Math\.|\.sort\(|\.reduce\(|\.filter\(| [<>]=? |[^=!]==[^=]| [*\/] /.test(code), false);

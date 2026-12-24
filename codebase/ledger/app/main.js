@@ -187,13 +187,15 @@ function init() {
   // What needs attention has arrived (core/attention.js): Home draws its two
   // cards from it, where it is.
   document.addEventListener('lg:attention', () => { if (state.section === 'home') redrawSection(); });
-  // The add form was left while it held a transaction being edited: the edit
-  // is dropped, so Add is a new entry the next time it is opened.
+  // The form of Transactions was left while it held a transaction being edited:
+  // the edit is dropped, so it is a new entry the next time it is opened.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endEdit(state.add); });
   // The same for an expected item being confirmed there (Recurring → Confirm).
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endConfirm(state.add); });
   // Transactions was left with rows ticked, or on Recently deleted: it opens as the month's list again.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'transactions') endSelection(state); });
+  // And the keyboard is no longer waiting to go back to its New transaction button.
+  document.addEventListener('lg:leave', e => { if (e.detail.section === 'transactions') state.transactions.focusNew = false; });
 
   // The app is being locked (Lock now, or the session ran out). Every field
   // has already been copied into its draft as it was typed, so nothing typed

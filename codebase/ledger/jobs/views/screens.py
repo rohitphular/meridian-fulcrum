@@ -97,7 +97,7 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
             "empty_text": f"Nothing recorded in {label} yet. Add the first transaction to see where the money goes."
             if count == 0
             else f"No income, spending, repayment or investing recorded in {label} yet.",
-            "add_label": "Add transaction",
+            "add_label": "New transaction",
             "parts": [
                 {"key": key, "label": name, "amount": amount_text(amount), "text": total(amount), "show": amount > 0, "percent": _percent(max(0.0, amount), whole)} for key, name, amount in parts
             ],

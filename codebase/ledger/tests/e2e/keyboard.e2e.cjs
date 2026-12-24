@@ -47,10 +47,17 @@ test('a transaction is added with the keyboard only', attempt(() => app, async (
   const page = app.page;
   await page.reload();
   await app.settled();
-  await tabTo('#tabNav [data-section="add"]');
+  // The form is opened from Transactions: its New transaction button (0.39).
+  await tabTo('#tabNav [data-section="transactions"]');
   await page.press('Enter');
   await app.settled();
-  assert.equal(await page.eval('document.title'), 'Add transaction \u00b7 Ledger');
+  await tabTo('#txRoot .tx-act > button.primary');
+  assert.equal(await page.eval('document.activeElement.textContent.trim()'), 'New transaction');
+  await page.press('Enter');
+  await app.says('#view h1', 'New transaction');
+  await app.settled();
+  assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Ledger');
+  assert.equal(await page.eval('document.querySelector(\'#tabNav [data-section="transactions"]\').getAttribute("aria-current")'), 'page', 'Transactions is still the current section');
   // The form opens ready to type the amount.
   await page.waitFor('document.activeElement?.id === "addAmount"', { message: 'the amount field to have the focus' });
   await page.type('9.99');
@@ -64,9 +71,11 @@ test('a transaction is added with the keyboard only', attempt(() => app, async (
   assert.equal(await focused(), '#addPick', 'the focus goes back to the button that opened the picker');
   await tabTo('#addDescription');
   await page.type('E2E keys only');
-  await tabTo('#addSave');
+  // Save and add another: the entry is saved and the form stays, with the keyboard in the amount for the next one.
+  await tabTo('#addSaveMore');
   await page.press('Enter');
   await app.says('#addFlash', 'Saved');
+  await page.waitFor('document.activeElement?.id === "addAmount" && document.activeElement.value === ""', { message: 'the amount field to be empty and in focus for the next entry' });
   const sent = app.calls('create_transaction').at(-1).body;
   assert.equal(sent.from_amount, '9.99');
   assert.equal(sent.subcategory_key, 'coffee-snacks');

@@ -203,7 +203,9 @@ async function _loadEdit() {
 
 // ── Saving ────────────────────────────────────────────────────────────────────
 
-async function _save() {
+// `more` is "Save and add another": the form stays, ready for the next entry.
+// Without it a saved entry is shown where it now is, in the list.
+async function _save(more = false) {
   const a = state.add;
   if (a.saving) return;
   const form = state.options.data.add_form;
@@ -284,9 +286,20 @@ async function _save() {
     a.error = '';
     // An answer that says yes and nothing else still gets a sentence, and never an empty box.
     const said = response.data.message, warned = response.data.warning_text;
-    a.flash = { text: typeof said === 'string' && said !== '' ? said : 'Saved.', warn: typeof warned === 'string' ? warned : '' };
-    window.scrollTo(0, 0);
-    document.dispatchEvent(new CustomEvent('lg:reload'));
+    const flash = { text: typeof said === 'string' && said !== '' ? said : 'Saved.', warn: typeof warned === 'string' ? warned : '' };
+    if (more) {
+      a.flash = flash;
+      window.scrollTo(0, 0);
+      document.dispatchEvent(new CustomEvent('lg:reload'));
+      return;
+    }
+    // Back to the list, with the entry in sight: on its month (the server
+    // says which) and with nothing narrowing the list that could leave it out.
+    a.flash = null;
+    showMsg(flash.warn === '' ? flash.text : `${flash.text} ${flash.warn}`, flash.warn === '' ? 'success' : 'warn');
+    if (typeof response.data.month === 'string' && /^\d{4}-\d{2}$/.test(response.data.month)) state.month = response.data.month;
+    Object.assign(state.transactions, { kind: '', q: '', sub: '', who: '' });
+    _leaveEdit(true);
     return;
   }
   a.error = response.message;
@@ -298,12 +311,19 @@ async function _save() {
 // ── Saving an edit ────────────────────────────────────────────────────────────
 
 // Back to the list. `reload` after a change, so the list and every balance
-// are drawn from fresh data; the list stays on its month and filter.
+// are drawn from fresh data; after an edit the list stays on its month and
+// filter. The keyboard goes to the button the form is opened with (the list
+// does that once it is drawn: `focusNew`). What was typed for a new entry and
+// not saved is kept, as it is whenever the form is left.
 function _leaveEdit(reload) {
   endEdit(state.add);
+  _wantAmount = true;
+  state.transactions.focusNew = true;
   window.scrollTo(0, 0);
   if (!reload) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'transactions' } })); return; }
   state.section = 'transactions';
+  // The form's place in the browser's history becomes the list's: Back does not open the form again.
+  try { if (typeof globalThis.history?.replaceState === 'function') globalThis.history.replaceState({ lg: 'transactions' }, ''); } catch (_) { /* a page that may not touch its history still works */ }
   document.dispatchEvent(new CustomEvent('lg:reload'));
 }
 
@@ -356,6 +376,7 @@ function _attachEvents() {
     if (b.dataset.go !== undefined) { _capture(); document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (state.options.status !== 'ok') return;
     const a = state.add;
+    if (b.id === 'addSaveMore') { if (!b.disabled) { _capture(); _save(true); } return; }
     if (b.id === 'addFillUndo') {
       _capture();
       if (undoPayeeMemory(a)) { _repaint(); el('addPayee')?.focus({ preventScroll: true }); }

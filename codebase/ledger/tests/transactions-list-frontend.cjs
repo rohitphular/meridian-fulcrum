@@ -90,7 +90,7 @@ test('the filter survives a reload and a change of month; Categories opens the l
     assert.ok(body.includes("state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false }"), event);
     assert.equal(/kind:|q:|sub:/.test(body), false, event);
   }
-  assert.ok(read('app/core/state.js').includes("transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', exporting: false, more: false }"));
+  assert.ok(read('app/core/state.js').includes("transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', exporting: false, more: false, focusNew: false }"));
   const categories = read('app/sections/categories.js');
   const handler = categories.split('transactions: key => {')[1].split('},')[0];
   assert.ok(handler.includes("kind: '', q: '', sub: key") && handler.includes("status: 'idle'"));
@@ -178,9 +178,10 @@ test('Edit opens the add form with an editing id: title, button and Cancel chang
   assert.ok(edit.includes("a.editing = { id, status: 'idle'") && edit.includes('keep: { sub: a.sub, kind: a.kind, draft: { ...a.draft } }'));
   assert.ok(edit.includes("new CustomEvent('lg:open', { detail: { section: 'add' } })"));
   const source = sectionSource('add');
-  assert.ok(source.includes("const title = e === null ? 'Add transaction' : 'Edit transaction';"));
+  assert.ok(source.includes("const title = e === null ? NEW_TITLE : 'Edit transaction';"));
   assert.ok(source.includes("e === null ? 'Save transaction' : 'Save changes'"));
-  assert.ok(source.includes("(e === null ? '' : button('Cancel', { id: 'addCancel', iconName: 'x' }))"));
+  // Cancel is there on a new entry too since 0.39 (the form is part of Transactions); an expected item being confirmed has its own way back.
+  assert.ok(source.includes("(c !== null ? '' : button('Cancel', { id: 'addCancel', iconName: 'x' }))"));
   assert.ok(source.includes("if (b.id === 'addCancel') { _leaveEdit(false); return; }"));
   // The form is filled from get_transaction, never from the list's row.
   const loadEdit = source.split('async function _loadEdit()')[1].split('\n}')[0];

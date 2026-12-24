@@ -46,7 +46,9 @@ export const state = {
   // narrow the list; they are sent to the server, which does the narrowing,
   // and survive a reload. `exporting` is the Export choices being open,
   // `more` the folded actions of a narrow screen being shown (0.38).
-  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', exporting: false, more: false },
+  // `focusNew`: the form was left, and the keyboard goes back to the New
+  // transaction button once the list is drawn (0.39).
+  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', exporting: false, more: false, focusNew: false },
 
   // Transactions → Select (since 0.34). `on` is the list being a selection,
   // `ids` the rows ticked, in the order they were ticked. `form` is null, or

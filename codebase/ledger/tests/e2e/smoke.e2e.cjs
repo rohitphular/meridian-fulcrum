@@ -1,12 +1,14 @@
 // Every screen of the app, in a real browser: signed in to the stand-in, each
-// section and form is opened at phone and desktop size, in light and in dark,
+// section and form is opened at phone and desktop size, in light and in dark
+// (and since 0.39 on a tablet and on a 1920px window, where a section's body
+// is as wide as the window lets it be),
 // and looked over (harness.cjs, lookOver): one visible h1, nothing wider than
 // the window, no control under 44px, no "undefined", "NaN" or "[object" on
 // screen, no error in the console, and a tab title that names the section.
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, PHONE, DESKTOP, EXPECTED_OUTSIDE } = require('./support/harness.cjs');
+const { start, attempt, assertSound, PHONE, TABLET, DESKTOP, WIDE, EXPECTED_OUTSIDE } = require('./support/harness.cjs');
 
 let app;
 before(async () => { app = await start(); await app.signIn(); });
@@ -14,6 +16,72 @@ after(() => app?.stop());
 
 // The sections, as the page's own navigation lists them: [{ key, label }].
 const sections = () => app.page.eval(`[...document.querySelectorAll('#tabNav [data-section]')].map(b => ({ key: b.dataset.section, label: b.title }))`);
+
+// A section's body is as wide as the window lets it be (0.39). Answers what is
+// wrong: the body stops short of the content area, a card or list stops short
+// of the body for no reason (a tile in a grid and a form are meant to), or one
+// field is absurdly wide. Runs in the page.
+function bodyWidth() {
+  const wrong = [];
+  const view = document.getElementById('view');
+  const wrap = view.closest('.wrap');
+  const style = getComputedStyle(wrap);
+  const room = wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const main = document.querySelector('#appShell > .main').getBoundingClientRect();
+  const side = document.querySelector('#appShell > .side').getBoundingClientRect();
+  if (Math.abs(main.width - (innerWidth - side.width)) > 1) wrong.push(`the content area is ${Math.round(main.width)}px of the ${Math.round(innerWidth - side.width)}px beside the navigation`);
+  const whole = main.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  if (style.maxWidth !== 'none' || Math.abs(view.getBoundingClientRect().width - room) > 1 || Math.abs(room - whole) > 1) wrong.push(`the body is ${Math.round(view.getBoundingClientRect().width)}px of ${Math.round(whole)}px`);
+  if (parseFloat(style.paddingLeft) > 32 || parseFloat(style.paddingRight) > 32) wrong.push('the body has more than the page padding beside it');
+  // What is drawn across the body reaches both of its edges.
+  const root = view.firstElementChild?.id ? view.firstElementChild : view;
+  const across = [...root.children].filter(node => node.getBoundingClientRect().height > 0 && !node.matches('.narrow, .addwrap, form, .acc-form, .pay-new, .tx-bulk, .tx-exp, .ph, .chips, .hint, .sub, p, .ctl, .search, .msg'));
+  const left = view.getBoundingClientRect().left, right = view.getBoundingClientRect().right;
+  if (across.length > 0 && !across.some(node => Math.abs(node.getBoundingClientRect().left - left) <= 1 && Math.abs(node.getBoundingClientRect().right - right) <= 1)) wrong.push(`nothing on this screen spans the body: ${across.map(node => `${node.className}:${Math.round(node.getBoundingClientRect().width)}`).join(', ')}`);
+  for (const field of view.querySelectorAll('input, select, textarea')) {
+    const width = field.getBoundingClientRect().width;
+    if (width > 760) wrong.push(`a field is ${Math.round(width)}px wide: ${field.id || field.getAttribute('aria-label')}`);
+  }
+  return wrong;
+}
+
+// A form keeps a readable width and starts at the body's left edge: it is
+// never centred, and never as wide as a 1920px window. Runs in the page.
+function formWidth(selector) {
+  const form = document.querySelector(selector);
+  if (form === null) return [`no ${selector} on screen`];
+  const box = form.getBoundingClientRect();
+  const view = document.getElementById('view').getBoundingClientRect();
+  const wrong = [];
+  if (box.width > 720.5) wrong.push(`${selector} is ${Math.round(box.width)}px wide`);
+  if (Math.abs(box.left - view.left) > 1) wrong.push(`${selector} starts ${Math.round(box.left - view.left)}px from the body's left edge`);
+  if (view.width >= 720 && box.width < 600) wrong.push(`${selector} is only ${Math.round(box.width)}px wide`);
+  return wrong;
+}
+
+// A dropdown's arrow (0.39): drawn by the stylesheet in the middle of the
+// field's height, the same distance from the field's edge as its words are
+// from the other edge, with room kept for it so the words stop before it.
+// Answers what is wrong with the dropdowns on screen. Runs in the page.
+function dropdowns(dark) {
+  const wrong = [];
+  const fields = [...document.querySelectorAll('#view select')].filter(node => node.getBoundingClientRect().height > 0);
+  if (fields.length === 0) wrong.push('no dropdown on this screen');
+  for (const field of fields) {
+    const s = getComputedStyle(field);
+    const name = field.id || field.getAttribute('aria-label');
+    if (s.appearance !== 'none') wrong.push(`${name}: the browser draws its own arrow (${s.appearance})`);
+    if (!s.backgroundImage.includes('svg') || !s.backgroundImage.includes(dark ? '%2398A3B4' : '%23566173')) wrong.push(`${name}: the arrow is not the stylesheet's, in the theme's muted colour`);
+    if (s.backgroundRepeat !== 'no-repeat' || s.backgroundSize !== '12px 12px') wrong.push(`${name}: the arrow is ${s.backgroundSize}, ${s.backgroundRepeat}`);
+    // 12px from the right edge, in the middle of the height.
+    if (s.backgroundPositionX !== 'calc(100% - 12px)' && s.backgroundPositionX !== 'right 12px') wrong.push(`${name}: the arrow is at ${s.backgroundPositionX} across`);
+    if (s.backgroundPositionY !== '50%' && s.backgroundPositionY !== 'center') wrong.push(`${name}: the arrow is at ${s.backgroundPositionY} down`);
+    if (s.paddingLeft !== '12px' || s.paddingRight !== '36px') wrong.push(`${name}: the words have ${s.paddingLeft} before them and ${s.paddingRight} after`);
+    if (s.textOverflow !== 'ellipsis' || s.whiteSpace !== 'nowrap') wrong.push(`${name}: a long choice is not cut short before the arrow`);
+    if (field.getBoundingClientRect().height < 43.5) wrong.push(`${name}: under 44px tall`);
+  }
+  return wrong;
+}
 
 async function everyScreen(size, dark) {
   const page = app.page;
@@ -26,16 +94,23 @@ async function everyScreen(size, dark) {
   assert.equal(await page.eval('document.documentElement.getAttribute("data-theme")'), dark ? 'dark' : 'light');
 
   const list = await sections();
-  assert.ok(list.length >= 12, `the navigation lists every section (${list.length})`);
+  assert.ok(list.length >= 11, `the navigation lists every section (${list.length})`);
+  // The form a transaction is added in is part of Transactions (0.39): the navigation has no entry for it.
+  assert.equal(list.some(({ key, label }) => key === 'add' || /add transaction|new transaction/i.test(label)), false);
   for (const [index, { key, label }] of list.entries()) {
     await app.open(key);
     assert.equal(await page.eval('document.title'), `${label} \u00b7 Ledger`, `the tab is named after ${key}`);
     // Said once to a screen reader when another section opens (the first is the one the app opened on).
     if (index > 0) assert.equal(await page.eval('document.getElementById("announcer").textContent'), label, `${key} is announced`);
     await look(key);
+    assert.deepEqual(await page.call(bodyWidth), [], `${key} uses the width it has at ${size.width}px`);
   }
 
   // The screens and forms that are opened from a section.
+  await app.newTransaction();
+  assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Ledger');
+  await look('New transaction');
+  assert.deepEqual(await page.call(formWidth, '#addForm'), [], `the form keeps a readable width at ${size.width}px`);
   await app.open('transactions');
   await app.action('[data-export="export"]');
   await page.locate('[data-scope="list"]');
@@ -60,6 +135,7 @@ async function everyScreen(size, dark) {
   await page.click('#accAdd');
   await page.locate('#accCancel');
   await look('Accounts, new account form');
+  assert.deepEqual(await page.call(formWidth, '#accRoot .acc-form'), [], `the account form keeps a readable width at ${size.width}px`);
   await page.click('#accCancel');
   await page.click('#accRoot .row.tap');
   await page.click('[data-act="reconcile"]');
@@ -72,6 +148,7 @@ async function everyScreen(size, dark) {
   await page.click('#goalAdd');
   await page.locate('#goalForm');
   await look('Goals, new goal form');
+  assert.deepEqual(await page.call(formWidth, '#goalForm'), [], `the goal form keeps a readable width at ${size.width}px`);
   await page.click('#goalCancel');
 
   await app.open('home');
@@ -131,6 +208,31 @@ test('the checks themselves find what they are for', attempt(() => app, async ()
   await page.eval('document.getElementById("e2eBad").remove()');
   page.errors.length = 0;
   await assertSound(page, 'Home, put right again');
+
+  // The checks of 0.39: a body that is capped and centred again, a form as wide as the window, a dropdown with the browser's own arrow.
+  await page.setViewport(WIDE.width, WIDE.height);
+  assert.deepEqual(await page.call(bodyWidth), []);
+  await page.eval(`document.querySelector('.wrap').style.cssText = 'max-width:960px;margin:0 auto'`);
+  assert.ok((await page.call(bodyWidth)).some(line => /^the body is 9\d\dpx of 16\d\dpx$/.test(line)), 'a capped body is reported');
+  await page.eval(`document.querySelector('.wrap').style.cssText = ''`);
+  await app.open('accounts');
+  await page.eval(`for (const node of document.querySelectorAll('#accRoot > *')) node.style.maxWidth = '900px'`);
+  assert.ok((await page.call(bodyWidth)).some(line => line.startsWith('nothing on this screen spans the body')), 'a body nothing spans is reported');
+  await app.open('transactions');
+  await app.newTransaction();
+  assert.deepEqual(await page.call(formWidth, '#addForm'), []);
+  await page.eval(`document.querySelector('.addwrap').style.cssText = 'max-width:none'`);
+  assert.ok((await page.call(formWidth, '#addForm')).some(line => /is \d{4}px wide/.test(line)), 'a form as wide as the window is reported');
+  await page.eval(`document.querySelector('.addwrap').style.cssText = 'margin:0 auto'`);
+  assert.ok((await page.call(formWidth, '#addForm')).some(line => line.includes('from the body\'s left edge')), 'a centred form is reported');
+  await page.eval(`document.querySelector('.addwrap').style.cssText = ''`);
+  assert.deepEqual(await page.call(dropdowns, false), []);
+  await page.eval(`document.querySelector('#addForm select').style.cssText = 'appearance:auto;padding-right:12px;background-position:right 2px top'`);
+  const said = (await page.call(dropdowns, false)).join(' | ');
+  for (const expected of ['the browser draws its own arrow', 'the arrow is at calc(100% - 2px) across', 'the arrow is at 0% down', '12px after']) assert.ok(said.includes(expected), `${expected} is reported in: ${said}`);
+  await page.eval(`document.querySelector('#addForm select').style.cssText = ''`);
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+  await app.open('home');
 }));
 
 test('with reduced motion asked for, nothing animates', attempt(() => app, async () => {
@@ -144,9 +246,52 @@ test('with reduced motion asked for, nothing animates', attempt(() => app, async
 }));
 
 test('every screen, desktop, light', attempt(() => app, () => everyScreen(DESKTOP, false)));
+test('every screen, 1920px, light', attempt(() => app, () => everyScreen(WIDE, false)));
+test('every screen, 1920px, dark', attempt(() => app, () => everyScreen(WIDE, true)));
+test('every screen, tablet, light', attempt(() => app, () => everyScreen(TABLET, false)));
 test('every screen, desktop, dark', attempt(() => app, () => everyScreen(DESKTOP, true)));
 test('every screen, phone, light', attempt(() => app, () => everyScreen(PHONE, false)));
 test('every screen, phone, dark', attempt(() => app, () => everyScreen(PHONE, true)));
+
+for (const [size, dark] of [[PHONE, false], [PHONE, true], [DESKTOP, false], [DESKTOP, true]]) {
+  test(`a dropdown's arrow is in the middle of its field, 12px from the edge, and a long choice stops before it: ${size.width}px, ${dark ? 'dark' : 'light'}`, attempt(() => app, async () => {
+    const page = app.page;
+    await page.setViewport(size.width, size.height);
+    await page.setMedia({ dark });
+    await page.reload();
+    await app.settled();
+    const check = async label => assert.deepEqual(await page.call(dropdowns, dark), [], `${label} at ${size.width}px, ${dark ? 'dark' : 'light'}`);
+    // The filter of Transactions, the accounts of the form, Budget's subcategories, an import's account, a selection's question.
+    await app.open('transactions');
+    await check('Transactions');
+    await app.newTransaction();
+    await check('New transaction');
+    // A choice far longer than its field is cut short, and the field is no wider for it.
+    const long = await page.eval(`(() => {
+      const field = document.querySelector('#addForm select');
+      const before = field.getBoundingClientRect().width;
+      const option = field.options[field.selectedIndex];
+      option.textContent = 'An account with a very long name indeed '.repeat(6);
+      const box = field.getBoundingClientRect();
+      return { before, after: box.width, cut: field.scrollWidth > field.clientWidth || getComputedStyle(field).textOverflow === 'ellipsis', over: document.documentElement.scrollWidth - innerWidth };
+    })()`);
+    assert.equal(long.after, long.before, 'a long choice does not widen the field');
+    assert.ok(long.cut && long.over <= 0, 'and does not widen the page');
+    await app.open('budget');
+    await check('Budget');
+    await app.open('transactions');
+    await app.action('[data-go="import"]');
+    await app.says('#view h1', 'Import statement');
+    await app.settled();
+    if (await page.eval('document.getElementById("impFile") === null')) await page.click('[data-act="reset"]');
+    await page.locate('#impFile');
+    await check('Import statement');
+    // The month in the header is not a field with an arrow: it has its two arrows beside it, and none of its own.
+    await app.open('home');
+    assert.deepEqual(await page.eval(`(() => { const s = getComputedStyle(document.getElementById('monthSelect')); return [s.appearance, s.backgroundImage]; })()`), ['none', 'none']);
+    await page.setMedia({});
+  }));
+}
 
 test('the lock screen, phone and desktop', attempt(() => app, async () => {
   const page = await app.newPage(PHONE);

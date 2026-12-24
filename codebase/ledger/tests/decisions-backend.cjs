@@ -233,16 +233,16 @@ test('view_transactions says which actions a narrow screen folds: all but Select
   const s = setup();
   const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
   let view = s.get({ action: 'view_transactions', month: MONTH });
-  assert.deepEqual(view.actions.map(action => action.key), ['import', 'export', 'deleted']);
+  assert.deepEqual(view.actions.map(action => action.key), ['new', 'import', 'export', 'deleted']);
   assert.deepEqual(view.actions_menu, { label: 'More', icon: 'more', keys: ['export', 'deleted'] });
   s.spend(bank, '30', '02');
   view = s.get({ action: 'view_transactions', month: MONTH });
-  assert.deepEqual(view.actions.map(action => action.key), ['import', 'export', 'select', 'deleted']);
+  assert.deepEqual(view.actions.map(action => action.key), ['new', 'import', 'export', 'select', 'deleted']);
   assert.deepEqual(view.actions_menu, { label: 'More', icon: 'more', keys: ['export', 'deleted', 'import'] });
   // Every folded key is an action that is there.
   view.actions_menu.keys.forEach(key => assert.ok(view.actions.some(action => action.key === key), key));
 });
 
-test('the version is 0.38', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.38');
+test('the version is 0.39', () => {
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.39');
 });

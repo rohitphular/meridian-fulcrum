@@ -186,5 +186,5 @@ test('the two icons the card uses exist, and the section list is unchanged', asy
   const { SECTIONS } = await load('app/sections/sections.js');
   const modes = settings().data.sync.modes;
   for (const name of [modes.phone.icon, modes.local.icon, 'sync', 'check', 'alert']) assert.equal(hasIcon(name), true, name);
-  assert.deepEqual(SECTIONS.map(section => section.key), ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
+  assert.deepEqual(SECTIONS.map(section => section.key), ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
 });

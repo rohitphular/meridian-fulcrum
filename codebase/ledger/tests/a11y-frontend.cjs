@@ -498,8 +498,8 @@ if (require.main === module) {
 
   test('the tab is named after the heading on screen: an edit says "Edit transaction", and a screen with no heading keeps its section\u2019s name (0.37)', async () => {
     const { tabTitle } = await load('app/core/nav.js');
-    assert.equal(tabTitle('Add transaction', 'Edit transaction'), 'Edit transaction \u00b7 Ledger');
-    assert.equal(tabTitle('Add transaction', 'Add transaction'), 'Add transaction \u00b7 Ledger');
+    assert.equal(tabTitle('New transaction', 'Edit transaction'), 'Edit transaction \u00b7 Ledger');
+    assert.equal(tabTitle('New transaction', 'New transaction'), 'New transaction \u00b7 Ledger');
     for (const none of ['', '   ', null, undefined]) assert.equal(tabTitle('Home', none), 'Home \u00b7 Ledger');
     // The heading is read from the page after every draw, so a section that draws itself again is named again.
     const nav = read('app/core/nav.js');
@@ -508,11 +508,16 @@ if (require.main === module) {
     assert.ok(sync.includes("el('view')?.querySelector('.ph h1')") && sync.includes('document.title = tabTitle(section.label,'));
     // Only the section that says its heading changes: Home's heading is the month, and its tab still says Home.
     assert.ok(sync.includes('if (section === undefined || section.headingTitle !== true) return;'));
+    // That is the form a transaction is added and edited in, which is part of Transactions since 0.39 (forms.js), and no section.
     const { SECTIONS } = await load('app/sections/sections.js');
-    assert.deepEqual(SECTIONS.filter(section => section.headingTitle === true).map(section => section.key), ['add']);
+    const { FORMS } = await load('app/sections/forms.js');
+    assert.deepEqual([...SECTIONS, ...FORMS].filter(section => section.headingTitle === true).map(section => section.key), ['add']);
+    assert.deepEqual(SECTIONS.filter(section => section.headingTitle === true), []);
+    // Opened, it is announced as it reads too: "Edit transaction" on an edit.
+    assert.ok(nav.includes("el('announcer').textContent = _heading(section) ?? section.label;"));
     assert.ok(sync.includes('if (state.locked === true || state.section === null) return;'), 'never behind the sign-in gate');
     // The add form's heading is the one thing that differs, and it is still written once.
-    assert.ok(read('app/sections/add-form.js').includes("const title = e === null ? 'Add transaction' : 'Edit transaction';"));
+    assert.ok(read('app/sections/add-form.js').includes("const title = e === null ? NEW_TITLE : 'Edit transaction';") && read('app/sections/add-form.js').includes("export const NEW_TITLE = 'New transaction';"));
   });
 
   test('what moves, and what is focused: every transition and animation stands down for reduced motion, and the focus ring is never taken away', () => {

@@ -32,21 +32,31 @@ test('the api has the transaction calls', async () => {
   for (const name of ['viewTransactions', 'viewMonths', 'createTransaction']) assert.equal(typeof LedgerAPI[name], 'function', name);
 });
 
-test('Transactions and Add are sections, first after Home, with icons that exist; Home and Transactions are the month screens', async () => {
+test('Transactions is a section, first after Home, and the form a transaction is added in is part of it, not a section (0.39); Home and Transactions are the month screens', async () => {
   const { hasIcon } = await load('_shared/icons.js');
   const { dockLayout } = await load('_shared/utils.js');
+  const { FORMS, dockKeys } = await load('app/sections/forms.js');
   const sections = read('app/sections/sections.js');
   const entries = [...sections.matchAll(/\{ key: '([a-z]+)', label: '([A-Za-z ]+)',(?: dockLabel: '([A-Za-z]+)',)? icon: '([a-z]+)', render: \w+(, month: true)?(, sheetOnly: true)?(, headingTitle: true)? \}/g)];
-  assert.deepEqual(entries.map(m => m[1]), ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
+  assert.deepEqual(entries.map(m => m[1]), ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
   for (const m of entries) assert.equal(hasIcon(m[4]), true, m[4]);
   assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['home', 'transactions', 'budget', 'debts', 'recurring']);   // Recurring is a month screen too (task 12), Debts (task 13) and Budget (task 14)
   // The screens that work on the sheet: for a month held in Postgres they show the held card (task 16).
-  assert.deepEqual(entries.filter(m => m[6] !== undefined).map(m => m[1]), ['add', 'budget', 'debts', 'recurring']);
-  assert.equal(entries[2][3], 'Add');
-  // The one screen whose heading changes (Add transaction, Edit transaction): its tab follows the heading (0.37).
-  assert.deepEqual(entries.filter(m => m[7] !== undefined).map(m => m[1]), ['add']);
+  assert.deepEqual(entries.filter(m => m[6] !== undefined).map(m => m[1]), ['budget', 'debts', 'recurring']);
+  // No section is the form, and none is called Add: sections.js does not know it.
+  assert.equal(sections.includes("'add'") || sections.includes('renderAdd') || sections.includes('Add transaction'), false);
+  // The form is opened from Transactions (forms.js): Transactions is the section shown as current while it is open,
+  // it works on the sheet, and its heading changes (New transaction, Edit transaction), so its tab follows the heading (0.37).
+  const form = FORMS.find(entry => entry.key === 'add');
+  assert.deepEqual([form.label, form.dockLabel, form.parent, form.dock, form.sheetOnly, form.headingTitle, hasIcon(form.icon), typeof form.render], ['New transaction', 'New', 'transactions', true, true, true, true, 'function']);
+  assert.deepEqual(FORMS.filter(entry => entry.headingTitle === true || entry.dock === true).map(entry => entry.key), ['add']);
+  assert.deepEqual(FORMS.map(entry => [entry.key, entry.parent]), [['add', 'transactions'], ['import', 'transactions'], ['reconcile', 'accounts']]);
   // Eight sections (Payees joined in task 09, Home in task 11, Recurring in task 12): four in the phone dock with Add raised in the middle, the rest under More.
-  assert.deepEqual(dockLayout(entries.map(m => m[1])), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings'], raised: true });
+  // The dock's raised button is the shortcut to the form, after Transactions; the side bar and More list the sections alone.
+  assert.deepEqual(dockKeys(['home', 'transactions', 'accounts']), ['home', 'transactions', 'add', 'accounts']);
+  const nav = read('app/core/nav.js');
+  assert.ok(nav.includes('dockLayout(dockKeys(SECTIONS.map(s => s.key)))') && nav.includes("el('tabNav').innerHTML = SECTIONS.map(s => button(s, false)).join('');") && nav.includes('const fab = dock && raised && section.dock === true;'));
+  assert.deepEqual(dockLayout(dockKeys(entries.map(m => m[1]))), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings'], raised: true });
 });
 
 test('settle keeps a chosen subcategory and its kind, else falls to the first of the kind', async () => {

@@ -19,6 +19,8 @@ import { selecting, _only } from './transactions-selection.js';
 // folded ones are marked here and the button is added after them; the
 // stylesheet decides by the width of the screen which are in sight, so a wide
 // screen shows all of them as before. `more` is the folded ones being shown.
+// Since 0.39 the server marks one of them `primary` (New transaction, which
+// opens the form): it is drawn as the screen's main button, at every width.
 export function screenActions(data, exporting = false, more = false) {
   const actions = Array.isArray(data?.actions) ? data.actions : [];
   // A selection has its own bar in their place.
@@ -30,7 +32,7 @@ export function screenActions(data, exporting = false, more = false) {
     ? `<button type="button"${folded(action) ? ' class="tx-sec"' : ''} data-export="${esc(action.key)}" aria-expanded="${exporting}">${icon(action.icon)}${esc(action.label)}</button>`
     : typeof action?.mode === 'string' ? button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { mode: action.mode } })
     : typeof action?.view === 'string' ? button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { view: action.view } })
-    : button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { go: action.section } }))).join('')}`
+    : button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : action.primary === true ? 'primary' : '', data: { go: action.section } }))).join('')}`
     + (menu === null ? '' : `<button type="button" class="tx-more-btn" data-more="actions" aria-expanded="${more}">${icon(menu.icon)}${esc(menu.label)}</button>`)
     + '</div>'
     + (exporting && offer !== undefined ? exportChoices(offer.export) : '');

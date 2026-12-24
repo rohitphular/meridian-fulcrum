@@ -178,8 +178,10 @@ def test_a_pruned_month_reads_from_postgres_exactly_as_the_sheet_showed_it(live,
     # Select and Recently deleted joined them in 0.34, with what a selection can do (`bulk`) and what each row
     # offers (its `actions`: Repeat). All of it is the sheet's too.
     actions = listed.pop("actions")
-    assert actions[0] == {"key": "import", "label": "Import statement", "icon": "doc", "section": "import"}
-    assert [action["key"] for action in actions] == ["import", "export", "select", "deleted"]
+    # New transaction leads them since 0.39 (the form is part of Transactions), as the screen's primary button.
+    assert actions[0] == {"key": "new", "label": "New transaction", "icon": "plus", "section": "add", "primary": True}
+    assert actions[1] == {"key": "import", "label": "Import statement", "icon": "doc", "section": "import"}
+    assert [action["key"] for action in actions] == ["new", "import", "export", "select", "deleted"]
     assert listed.pop("bulk")["limit"] == 200
     # Which of them a narrow screen folds under More (0.38) is the sheet's as well.
     assert listed.pop("actions_menu") == {"label": "More", "icon": "more", "keys": ["export", "deleted", "import"]}

@@ -69,7 +69,7 @@ test('Payees is a section, before Categories, with icons that exist: its own and
   const { hasIcon } = await load('_shared/icons.js');
   const sections = read('app/sections/sections.js');
   const keys = [...sections.matchAll(/key: '([a-z]+)'/g)].map(match => match[1]);
-  assert.deepEqual(keys, ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);   // Home leads since task 11
+  assert.deepEqual(keys, ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);   // Home leads since task 11
   const entry = /\{ key: 'payees', label: 'Payees', icon: '([a-z]+)', render: renderPayees \}/.exec(sections);   // not a month screen
   assert.equal(hasIcon(entry[1]), true);
   const { ctx } = gasRuntime();

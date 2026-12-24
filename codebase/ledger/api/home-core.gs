@@ -325,7 +325,7 @@ function buildHomeView_(month, display, today) {
       show:       whole > 0,
       empty_text: count === 0 ? 'Nothing recorded in ' + monthLabel + ' yet. Add the first transaction to see where the money goes.'
                               : 'No income, spending, repayment or investing recorded in ' + monthLabel + ' yet.',
-      add_label:  'Add transaction',
+      add_label:  NEW_TRANSACTION_TITLE,
       parts:      parts.map(function(part) {
         return { key: part.key, label: part.label, amount: amountText_(part.amount), text: money(part.amount, display, 0), show: part.amount > 0, percent: homePercent_(Math.max(0, part.amount), whole) };
       }),

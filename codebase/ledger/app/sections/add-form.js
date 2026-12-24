@@ -12,6 +12,8 @@ export let _now = '';   // the When value drawn for "now": a field still holding
 
 export const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 const LAST_LABEL = 'Same date and time as the last entry';
+// The form's heading on a new entry (forms.js names the screen the same).
+export const NEW_TITLE = 'New transaction';
 
 function _readable(form) {
   return form !== null && typeof form === 'object' && Array.isArray(form.kinds) && Array.isArray(form.categories) && Array.isArray(form.accounts)
@@ -22,8 +24,9 @@ export function _page() {
   const o = state.options;
   const e = state.add.editing;
   const c = state.add.confirming ?? null;
-  const title = e === null ? 'Add transaction' : 'Edit transaction';
-  const back = e !== null ? button('Back to Transactions', { id: 'addCancel', iconName: 'left' }) : c !== null ? button(c.back_label, { id: 'addBack', iconName: 'left' }) : '';
+  const title = e === null ? NEW_TITLE : 'Edit transaction';
+  // The way back to where the form was opened from: the list, or Recurring for an expected item.
+  const back = c !== null ? button(c.back_label, { id: 'addBack', iconName: 'left' }) : button('Back to Transactions', { id: 'addCancel', iconName: 'left' });
   const failed = text => pageHead(title) + card('', message('err', text) + `<div class="ctl">${button('Try again', { id: 'addRetry', iconName: 'sync', variant: 'primary' })}${back}</div>`);
   if (e !== null && e.status === 'failed') return failed(e.message);
   if (e !== null && e.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading the transaction…</p>');
@@ -33,7 +36,7 @@ export function _page() {
   if (!_readable(form)) return failed(UNREADABLE);
   if (form.categories.length === 0) {
     return pageHead(title) + card('', emptyState('tag', form.empty_text)
-      + `<div class="ctl tx-first">${button('Open Categories', { iconName: 'tag', variant: 'primary', data: { go: 'categories' } })}</div>`);
+      + `<div class="ctl tx-first">${button('Open Categories', { iconName: 'tag', variant: 'primary', data: { go: 'categories' } })}${back}</div>`);
   }
   Object.assign(state.add, settle(state.add, form));
   return pageHead(title) + `<div class="addwrap">${_form(form)}</div>`;
@@ -108,8 +111,15 @@ function _form(form) {
 
   const e = a.editing;
   const c = a.confirming ?? null;
-  const save = `<button type="submit" class="primary" id="addSave"${blocked(category) || needsSecond(category, d) ? ' disabled' : ''}>${icon('check')}${e === null ? 'Save transaction' : 'Save changes'}</button>`
-    + (e === null ? '' : button('Cancel', { id: 'addCancel', iconName: 'x' }))
+  const off = blocked(category) || needsSecond(category, d) ? ' disabled' : '';
+  // A new entry has two saves: Save goes back to the list, where the entry is;
+  // the other (the server's words; a server that sends none offers none) keeps
+  // the form for the next entry, as every save did before 0.39.
+  const more = e === null && c === null && typeof form.save_more_label === 'string' && form.save_more_label !== ''
+    ? `<button type="button" id="addSaveMore"${off}>${icon('plus')}${esc(form.save_more_label)}</button>` : '';
+  const save = `<button type="submit" class="primary" id="addSave"${off}>${icon('check')}${e === null ? 'Save transaction' : 'Save changes'}</button>`
+    + more
+    + (c !== null ? '' : button('Cancel', { id: 'addCancel', iconName: 'x' }))
     + (c === null ? '' : button(c.back_label, { id: 'addBack', iconName: 'left' }));
 
   return (a.flash === null || e !== null || c !== null ? '' : `<div id="addFlash">${message('ok', a.flash.text)}${a.flash.warn === '' ? '' : message('warn', a.flash.warn)}</div>`)

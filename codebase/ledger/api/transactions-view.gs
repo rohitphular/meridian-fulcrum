@@ -279,13 +279,15 @@ function viewTransactions_(params) {
       // can do); `view` 'deleted' opens Recently deleted. Neither is offered
       // on an empty list: there is nothing to tick, and the way to what was
       // deleted stays.
-      actions:          [{ key: 'import', label: IMPORT_TITLE, icon: 'doc', section: 'import' }, exportAction_()]
+      // `primary` marks the screen's main button, in sight at every width: New
+      // transaction (0.39) opens the form a transaction is added in.
+      actions:          [{ key: 'new', label: NEW_TRANSACTION_TITLE, icon: 'plus', section: 'add', primary: true }, { key: 'import', label: IMPORT_TITLE, icon: 'doc', section: 'import' }, exportAction_()]
         .concat(count === 0 ? [] : [{ key: 'select', label: 'Select', icon: 'check', mode: 'select' }])
         .concat([{ key: 'deleted', label: DELETED_TITLE, icon: 'trash', view: 'deleted' }]),
       // On a narrow screen the page keeps one action in sight and folds the
       // rest under one button (0.38): `keys` are the folded ones, `label` and
       // `icon` the button's. What stays is Select, or Import statement while
-      // there is nothing to tick.
+      // there is nothing to tick. New transaction is never folded.
       actions_menu:     { label: 'More', icon: 'more', keys: ['export', 'deleted'].concat(count === 0 ? [] : ['import']) },
       bulk:             bulkOffer_(),
       truncated:        truncated,

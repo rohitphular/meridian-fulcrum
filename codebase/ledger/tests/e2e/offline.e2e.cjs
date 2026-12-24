@@ -69,8 +69,7 @@ test('offline while signed in: a seen screen is remembered, a new transaction wa
   // Seen once while online.
   await app.open('transactions');
   await app.says('#txRoot', 'Corner Grocer');
-  await app.open('add');
-  await page.locate('#addAmount');
+  await app.newTransaction();
   await app.open('home');
   const created = app.calls('create_transaction').length;
 
@@ -85,8 +84,8 @@ test('offline while signed in: a seen screen is remembered, a new transaction wa
   await app.says('#view .msg.err', 'This device is offline. Check the connection and try again.');
   await assertSound(page, 'Insights, never seen, offline');
 
-  // A new transaction is kept on this device.
-  await app.open('add');
+  // A new transaction is kept on this device: the form stays, and says so (there is no row to show in the list yet).
+  await app.newTransaction();
   await page.fill('#addAmount', '7.25');
   await page.fill('#addDescription', 'E2E offline coffee');
   await page.click('#addSave');

@@ -8,7 +8,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, assertSound, PHONE, DESKTOP, WIDE } = require('./support/harness.cjs');
 
 let app;
 before(async () => { app = await start(); await app.signIn(); });
@@ -37,8 +37,14 @@ for (const size of [DESKTOP, PHONE]) {
     const before = await app.text('#view');
     const spentBefore = /Spending (£[\d,]+)/.exec(before)[1];
 
-    // Add: the amount is typed key by key, the category is found in the picker.
-    await app.open('add');
+    // Add: the form is opened from Transactions (its New transaction button on a wide window, the + of the dock on
+    // a phone); the amount is typed key by key, the category is found in the picker.
+    await app.newTransaction();
+    assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Ledger');
+    assert.equal(await page.eval('document.activeElement?.id'), 'addAmount', 'the form opens with the keyboard in the amount');
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('[data-section="transactions"]')].map(b => b.getAttribute('aria-current'))`), ['page', 'page'], 'Transactions is the current section in the side bar and in the dock');
+    assert.equal(await page.eval(`document.querySelector('#dock [data-section="add"]').getAttribute('aria-current')`), 'false', 'the shortcut is never the current section');
+    await assertSound(page, 'New transaction');
     await page.fill('#addAmount', '40.00');
     assert.equal(await page.eval('document.getElementById("addAmount").value'), '40.00');
     await page.click('#addPick');
@@ -48,13 +54,16 @@ for (const size of [DESKTOP, PHONE]) {
     await app.says('#addPick', 'Eating out');
     await page.fill('#addDescription', name);
     await page.click('#addSave');
-    await app.says('#addFlash', 'Saved');
-    assert.equal(await page.eval('document.getElementById("addAmount").value'), '', 'the form is ready for the next entry');
-    assert.equal(app.calls('create_transaction').at(-1).body.from_amount, '40.00');
-
-    // It is in the list, and Home's spending has moved by it.
-    await app.open('transactions');
+    // Saved: the list is back, with the entry in it, and the keyboard is on the button that opened the form.
+    await app.toast('Saved');
+    await app.says('#view h1', 'Transactions');
     await rowSays(name, '\u2212£40.00');
+    assert.equal(await page.eval('document.title'), 'Transactions \u00b7 Ledger');
+    await page.waitFor(`document.activeElement?.matches('#txRoot .tx-act > button.primary') === true`, { message: 'New transaction to have the focus' });
+    assert.equal(app.calls('create_transaction').at(-1).body.from_amount, '40.00');
+    assert.equal(app.calls('create_transaction').filter(call => call.body.description === name).length, 1);
+
+    // Home's spending has moved by it.
     await app.open('home');
     const spentAfter = /Spending (£[\d,]+)/.exec(await app.text('#view'))[1];
     const pounds = text => Number(text.replace(/[£,]/g, ''));
@@ -97,6 +106,112 @@ for (const size of [DESKTOP, PHONE]) {
     await assertSound(page, 'Transactions at the end');
   }));
 }
+
+// ── 0.39: the form is part of Transactions ────────────────────────────────────
+
+test('New transaction is a button of Transactions, not a section: no Add in the side bar or under More; Cancel and Back return to the list', attempt(() => app, async () => {
+  const page = app.page;
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+  await app.open('transactions');
+  await app.idle();
+  // The navigation lists no form: not the side bar, and not the More sheet of a phone.
+  const listed = await page.eval(`[...document.querySelectorAll('#tabNav [data-section], #moreGrid [data-section]')].map(b => [b.dataset.section, b.textContent.trim()])`);
+  assert.equal(listed.some(([key, label]) => key === 'add' || /add|new transaction/i.test(label)), false, JSON.stringify(listed));
+  // The first button above the list, and the screen's one primary button.
+  const buttons = await page.eval(`[...document.querySelectorAll('#txRoot .tx-act > button')].filter(b => b.getBoundingClientRect().height > 0).map(b => [b.textContent.trim(), b.classList.contains('primary')])`);
+  assert.deepEqual(buttons, [['New transaction', true], ['Import statement', false], ['Export', false], ['Select', false], ['Recently deleted', false]]);
+
+  // Opened, the form takes the list's place: one h1, the tab says what it is, Transactions stays current.
+  await page.click('#txRoot .tx-act > button.primary');
+  await app.says('#view h1', 'New transaction');
+  await app.settled();
+  assert.equal(await page.eval('document.getElementById("txRoot")'), null);
+  assert.equal(await page.eval('document.getElementById("announcer").textContent'), 'New transaction');
+  assert.equal(await page.eval(`document.querySelector('#tabNav [data-section="transactions"]').getAttribute('aria-current')`), 'page');
+  assert.equal(await page.eval('localStorage.getItem("lg_section")'), 'transactions', 'opened again, the app is on Transactions');
+  // What is typed is kept when the form is left with Cancel, and nothing is sent.
+  const created = app.calls('create_transaction').length;
+  await page.fill('#addAmount', '12.34');
+  await page.click('#addCancel');
+  await app.says('#view h1', 'Transactions');
+  await app.settled();
+  await page.waitFor(`document.activeElement?.matches('#txRoot .tx-act > button.primary') === true`, { message: 'New transaction to have the focus after Cancel' });
+  assert.equal(app.calls('create_transaction').length, created);
+  // Enter on it opens the form again, with the draft; the browser's Back closes it.
+  await page.press('Enter');
+  await app.says('#view h1', 'New transaction');
+  await page.waitFor('document.getElementById("addAmount")?.value === "12.34"', { message: 'the draft to be kept' });
+  await page.eval('history.back()');
+  await app.says('#view h1', 'Transactions');
+  await app.settled();
+
+  // Save and add another keeps the form for the next entry, as every save did before; Save goes back to the list.
+  await page.click('#txRoot .tx-act > button.primary');
+  await page.locate('#addSaveMore');
+  await page.fill('#addAmount', '3.10');
+  await page.fill('#addDescription', 'E2E first of two');
+  await page.click('#addSaveMore');
+  await app.says('#addFlash', 'Saved');
+  await page.waitFor('document.activeElement?.id === "addAmount" && document.activeElement.value === ""', { message: 'the form to be ready for the next entry' });
+  assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Ledger');
+  await page.fill('#addAmount', '4.20');
+  await page.fill('#addDescription', 'E2E second of two');
+  await page.press('Enter');
+  await app.says('#view h1', 'Transactions');
+  await rowSays('E2E second of two', '\u2212£4.20');
+  await rowSays('E2E first of two', '\u2212£3.10');
+  assert.equal(app.calls('create_transaction').length, created + 2);
+  // The form's place in the history became the list's: Back does not open the form again.
+  await page.eval('history.back()');
+  await app.idle();
+  assert.equal(await app.text('#view h1'), 'Transactions');
+  await assertSound(page, 'Transactions after two saves');
+}));
+
+test('a save shows the list on the entry\u2019s own month with nothing narrowing it; Repeat and Home open the same form', attempt(() => app, async () => {
+  const page = app.page;
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+  await app.open('transactions');
+  // The list is narrowed to something the new entry is not.
+  await page.fill('#txQ', 'Corner Grocer');
+  await rowGone('Market Hall');
+  // Repeat opens the form on a copy; saved, it is in the list although the search would have left it out.
+  await page.click('.row.tap', 'Corner Grocer');
+  await page.click('[data-act="repeat"]');
+  await app.says('#view h1', 'New transaction');
+  await page.waitFor('document.getElementById("addAmount")?.value === "54.20"', { message: 'the copy to be in the form' });
+  await page.fill('#addDescription', 'E2E repeated');
+  await page.fill('#addPayee', 'E2E Repeat Shop');
+  await page.click('#addSave');
+  await app.says('#view h1', 'Transactions');
+  await rowSays('E2E Repeat Shop', '\u2212£54.20');
+  assert.equal(await page.eval('document.getElementById("txQ").value'), '', 'the search was cleared so the entry is in sight');
+  await rowSays('Market Hall', 'Groceries');
+}));
+
+test('on a phone the + of the dock opens the form with Transactions current, and New transaction has a line of its own above Select and More', attempt(() => app, async () => {
+  const page = app.page;
+  await page.setViewport(PHONE.width, PHONE.height);
+  await app.open('home');
+  const dock = await page.eval(`[...document.querySelectorAll('#dock button')].map(b => [b.dataset.section ?? b.id, b.textContent.trim(), b.classList.contains('fab')])`);
+  assert.deepEqual(dock, [['home', 'Home', false], ['transactions', 'Transactions', false], ['add', 'New', true], ['accounts', 'Accounts', false], ['moreToggle', 'More', false]]);
+  assert.equal(await page.eval(`document.querySelector('#dock [data-section="add"]').title`), 'New transaction');
+  await page.click('#dock [data-section="add"]');
+  await app.says('#view h1', 'New transaction');
+  await app.settled();
+  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#dock [aria-current="page"]')].map(b => b.dataset.section)`), ['transactions']);
+  await assertSound(page, 'New transaction on a phone');
+  // The dock's Transactions shows the list; its primary button is as wide as the screen lets it be.
+  await page.click('#dock [data-section="transactions"]');
+  await app.says('#view h1', 'Transactions');
+  await app.idle();
+  const seen = await actionsInSight();
+  assert.deepEqual(seen.map(b => b[0]), ['New transaction', 'Select', 'More']);
+  assert.ok(seen[0][1] < seen[1][1] && seen[1][1] === seen[2][1], 'New transaction, then Select and More in one row');
+  assert.ok(seen.every(b => b[2] >= 44));
+  await assertSound(page, 'Transactions on a phone');
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+}));
 
 test('two transactions are given another category at once', attempt(() => app, async () => {
   const page = app.page;
@@ -192,12 +307,14 @@ const actionsInSight = () => app.page.eval(`[...document.querySelectorAll('#txRo
   .map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(r.top), Math.round(r.height), b.getAttribute('aria-expanded')]; })`);
 const focused = () => app.page.eval('document.activeElement === null ? "" : document.activeElement.textContent.trim()');
 
-test('on a phone the list keeps Select and More in one row; More shows the rest, Escape puts them away, and a wide screen shows all four', attempt(() => app, async () => {
+test('on a phone the list keeps Select and More in one row under New transaction; More shows the rest, Escape puts them away, and a wide screen shows all five', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(PHONE.width, PHONE.height);
   await app.open('transactions');
   await app.idle();
-  let seen = await actionsInSight();
+  // (New transaction, 0.39, has the line above them: the rest of this test is about the others.)
+  const others = async () => (await actionsInSight()).filter(b => b[0] !== 'New transaction');
+  let seen = await others();
   assert.deepEqual(seen.map(b => b[0]), ['Select', 'More']);
   assert.equal(seen[0][1], seen[1][1], 'one row');
   assert.equal(seen[1][3], 'false');
@@ -206,7 +323,7 @@ test('on a phone the list keeps Select and More in one row; More shows the rest,
   // More shows the three folded actions under the row, one to a line, each a 44px target, and takes the keyboard to the first.
   await page.click('.tx-act [data-more]');
   await page.locate('.tx-act [data-view="deleted"]');
-  seen = await actionsInSight();
+  seen = await others();
   assert.deepEqual(seen.map(b => b[0]), ['Import statement', 'Export', 'Select', 'Recently deleted', 'More']);
   assert.equal(seen[4][3], 'true');
   const folded = [seen[0], seen[1], seen[3]];
@@ -218,7 +335,7 @@ test('on a phone the list keeps Select and More in one row; More shows the rest,
   // Escape puts them away and the keyboard is back on More; Enter on it shows them again.
   await page.press('Escape');
   await page.waitFor(`document.querySelector('.tx-act [data-more]').getAttribute('aria-expanded') === 'false'`, { message: 'More to close' });
-  assert.deepEqual((await actionsInSight()).map(b => b[0]), ['Select', 'More']);
+  assert.deepEqual((await others()).map(b => b[0]), ['Select', 'More']);
   assert.equal(await focused(), 'More');
   await page.press('Enter');
   await page.locate('.tx-act [data-view="deleted"]');
@@ -231,18 +348,18 @@ test('on a phone the list keeps Select and More in one row; More shows the rest,
   await page.click('#txDeletedBack');
   await app.says('#view h1', 'Transactions');
   await app.idle();
-  assert.deepEqual((await actionsInSight()).map(b => b[0]), ['Select', 'More']);
+  assert.deepEqual((await others()).map(b => b[0]), ['Select', 'More']);
   // Export from under More opens the choices, with the keyboard on the first of them.
   await app.action('[data-export="export"]');
   await page.locate('[data-scope="list"]');
   assert.equal(await page.eval('document.activeElement.dataset.scope'), 'list');
   await page.click('#txExportCancel');
 
-  // A wide screen is as it was: all four in one row and no More.
+  // A wide screen shows all of them in one row and no More: New transaction first, then the four there were.
   await page.setViewport(DESKTOP.width, DESKTOP.height);
   await app.idle();
   seen = await actionsInSight();
-  assert.deepEqual(seen.map(b => b[0]), ['Import statement', 'Export', 'Select', 'Recently deleted']);
+  assert.deepEqual(seen.map(b => b[0]), ['New transaction', 'Import statement', 'Export', 'Select', 'Recently deleted']);
   assert.equal(new Set(seen.map(b => b[1])).size, 1, 'one row');
 }));
 

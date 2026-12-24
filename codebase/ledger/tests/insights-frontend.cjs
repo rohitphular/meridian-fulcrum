@@ -61,15 +61,16 @@ test('the api has viewInsights: a GET carrying the period, or nothing for the se
 test('Insights is a section after Recurring, under More on a phone, not a month screen, with an icon of its own that exists', async () => {
   const { hasIcon, ICONS } = await load('_shared/icons.js');
   const { dockLayout } = await load('_shared/utils.js');
+  const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
-  assert.deepEqual(keys, ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
+  assert.deepEqual(keys, ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'insights');
   assert.deepEqual([entry.label, entry.icon, entry.month, entry.sheetOnly, hasIcon(entry.icon), typeof entry.render], ['Insights', 'bars', undefined, undefined, true, 'function']);
   assert.equal(SECTIONS.filter(section => section.icon === entry.icon).length, 1);
   // Drawn like the others: paths only, no fill or colour of its own.
   assert.match(ICONS.bars, /^(<path d="[^"]+"\/>)+$/);
-  const dock = dockLayout(keys);
+  const dock = dockLayout(dockKeys(keys));   // the dock also holds the shortcut to the form (0.39)
   assert.deepEqual(dock.main, ['home', 'transactions', 'add', 'accounts']);
   assert.ok(dock.rest.includes('insights'));
   // The page lists the module, so a release fetches it.
@@ -250,7 +251,7 @@ test('an empty book: the server\u2019s sentence with its icon and the way to add
   assert.equal(insightsReadable(data), true);
   const html = insightsPage(screen(data));
   assert.ok(html.includes('<div class="card"><div class="empty">') && text(html).includes('Nothing to show yet. Trends appear here once transactions are recorded.'));
-  assert.ok(html.includes('<button type="button" id="insAdd" class="primary">') && text(html).includes('Add transaction'));
+  assert.ok(html.includes('<button type="button" id="insAdd" class="primary">') && text(html).includes('New transaction'));
   assert.equal(html.includes('class="card ins"'), false);
   assert.ok(html.includes('data-span="6m" aria-pressed="true"'));
 });

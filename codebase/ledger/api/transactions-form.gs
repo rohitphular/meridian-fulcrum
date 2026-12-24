@@ -105,5 +105,7 @@ function addFormOptions_(categories, scopes, accounts, payees) {
     earliest_at: currentCutoff_() === '' ? '' : currentCutoff_() + 'T00:00',
     empty_text: 'The category lists have not been set up yet. Set them up on Categories first.',
     accounts_link: 'Add an account',
+    // The second save of a new entry: it keeps the form for the next one (0.39).
+    save_more_label: 'Save and add another',
   };
 }

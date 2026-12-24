@@ -169,7 +169,7 @@ test('a month with nothing in it: zeros, no rows, no warning, and a sentence inv
   assert.deepEqual([d.left_over.amount, d.left_over.text, d.left_over.status, d.left_over.status_text, d.left_over.tone], ['0.00', '£0', '', '', '']);
   assert.deepEqual([d.count, d.bar.show, d.where.rows.length, d.where.split.length, d.borrowed.warning], [0, false, 0, 0, false]);
   assert.equal(d.bar.empty_text, 'Nothing recorded in November 2026 yet. Add the first transaction to see where the money goes.');
-  assert.equal(d.bar.add_label, 'Add transaction');
+  assert.equal(d.bar.add_label, 'New transaction');
   assert.equal(/NaN|Infinity/.test(JSON.stringify(d)), false);
   // Only money moved between own accounts: still nothing to show, said differently.
   saved(post(move('move-money', ids.bank, ids.savings, '10', '03')));

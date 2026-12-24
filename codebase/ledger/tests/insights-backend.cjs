@@ -470,7 +470,7 @@ test('a new sheet with no transactions shows the server\u2019s empty state and n
   const w = book({ rows: [], valuations: [] });
   const data = w.insights();
   assert.deepEqual([data.empty, data.cards, data.notes, data.sub], [true, [], [], '']);
-  assert.deepEqual([data.empty_text, data.empty_icon, data.add_label], ['Nothing to show yet. Trends appear here once transactions are recorded.', 'bars', 'Add transaction']);
+  assert.deepEqual([data.empty_text, data.empty_icon, data.add_label], ['Nothing to show yet. Trends appear here once transactions are recorded.', 'bars', 'New transaction']);
   assert.equal(data.spans.length, 3);
 });
 
@@ -703,7 +703,7 @@ test('view_insights is a GET behind sign-in that writes nothing, is never cached
   w.runtime.ctx.forgetTransactions_();
   assert.equal(bar(cardOf(w.insights('12m'), 'earning').charts[0], '2026-12', 'income').amount, '2300.00');
   assert.equal(bar(cardOf(first, 'earning').charts[0], '2026-12', 'income').amount, '2200.00');
-  assert.equal(w.runtime.get({ action: 'ping' }).data.version, '0.38');
+  assert.equal(w.runtime.get({ action: 'ping' }).data.version, '0.39');
 });
 
 test('a year of months is answered well inside the time a request has, from a sheet holding its window', () => {

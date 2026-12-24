@@ -42,7 +42,7 @@ function reconcileWords_() {
     difference_label: 'Difference',
     list_title:    'Transactions to compare',
     list_empty:    'No transactions on this account in that period.',
-    add_label:     'Add transaction',
+    add_label:     NEW_TRANSACTION_TITLE,
     import_label:  IMPORT_TITLE,
     row_reconciled: 'Reconciled to {date}',
     row_broken:    'No longer matches its {date} statement: {difference} out',

@@ -1,6 +1,8 @@
 /* Ledger styles. Tokens come from _shared/style-tokens.css.
    Colour roles: ember is for actions and the current section only; --neg is for warnings; money is ink.
-   Layout: phone first. Bottom dock under 720px, icon rail to 1100px, full sidebar above. */
+   Layout: phone first. Bottom dock under 720px, icon rail to 1100px, full sidebar above.
+   Width (0.39): a section's body is as wide as the window lets it be. Lists, tables, charts and tiles stretch
+   (tiles gain columns); a form keeps --form, from the left edge; a line of prose keeps its measure (.sub). */
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
@@ -31,9 +33,9 @@ h2,h3{font-size:15px;margin:0 0 10px;font-weight:600}
 .monthbox:has(select[hidden]){display:none}
 .monthbox button{border:0;border-radius:0;padding:0;width:44px;flex:none;background:none}
 .monthbox button:disabled{opacity:.3}
-.monthbox select{border:0;min-height:44px;padding:0 2px;text-align:center;text-align-last:center;font-weight:600;width:auto;min-width:0;flex:0 1 auto;text-overflow:ellipsis;background:none;-webkit-appearance:none;appearance:none}
+.monthbox select{border:0;min-height:44px;padding:0 2px;background-image:none;text-align:center;text-align-last:center;font-weight:600;width:auto;min-width:0;flex:0 1 auto;text-overflow:ellipsis;background:none;-webkit-appearance:none;appearance:none}
 .icb{width:44px;padding:0;flex:none}
-.wrap{max-width:960px;margin:0 auto;padding:14px max(16px,var(--sar)) 48px max(16px,var(--sal))}
+.wrap{padding:14px max(16px,var(--sar)) 48px max(16px,var(--sal))}
 .status{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-bottom:18px;padding:6px 10px;border:1px dashed var(--hair-strong);border-radius:10px}
 .status .eyebrow{font-size:11.5px}
 .status .badge{background:none;padding:0;white-space:normal;text-transform:none;font-size:11px}
@@ -54,6 +56,10 @@ h2,h3{font-size:15px;margin:0 0 10px;font-weight:600}
 /* controls */
 select,input,textarea,button{font:16px var(--grotesk);color:var(--ink)}
 select,input,textarea{background:var(--panel);border:1px solid var(--field-edge);border-radius:10px;padding:9px 12px;width:100%;min-height:44px}
+/* A dropdown's arrow (0.39) is drawn here, not by the browser: in the middle of the field's height, --select-inset from its edge
+   (the inset its words have on the other side), with room kept for it so a long choice is cut short before it. */
+select{--select-inset:12px;--select-arrow:12px;-webkit-appearance:none;appearance:none;background-image:var(--chevron);background-repeat:no-repeat;background-position:right var(--select-inset) center;background-size:var(--select-arrow) var(--select-arrow);padding-inline-end:calc(var(--select-inset)*2 + var(--select-arrow));text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+[dir="rtl"] select{background-position:left var(--select-inset) center}
 input[type=checkbox]{width:20px;height:20px;min-height:0;padding:0;accent-color:var(--ember)}
 select:focus,input:focus,textarea:focus,button:focus-visible,.tap:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--ember);outline-offset:1px}
 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;border-radius:10px;border:1px solid var(--hair-strong);background:var(--panel);padding:9px 14px;min-height:44px;font-size:15px;font-weight:500}
@@ -162,7 +168,7 @@ button.link .ic{width:15px;height:15px}
 .bud.sub{padding:7px 2px 7px 16px;border-top:0}
 .bud.sub .bud-n{font-weight:400;color:var(--muted)}
 .bud.sub .bud-v b{font-weight:500}
-.addwrap{max-width:640px}
+.addwrap{max-width:var(--form)}
 .builder{font-size:13px;color:var(--muted)}
 .builder summary{cursor:pointer;padding:12px 2px}
 .builder .rule{color:var(--ink)}
@@ -246,7 +252,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lock-form .field{text-align:left}
 .lock-form input{font:500 20px var(--mono);letter-spacing:.3em;text-indent:.3em;text-align:center;min-height:52px}
 .lock-form button{min-height:52px;font-size:15px;margin-top:4px}
-.narrow{max-width:620px}
+.narrow{max-width:var(--form)}
 @media(max-width:399px){.lock{padding:22px 16px 18px}}
 @media(max-height:640px){.lock{margin-top:12px;gap:12px;padding-top:18px}.lock .chip{width:40px;height:40px}}
 #pinErrorIco,#pinSubmitIco,#msgIco{display:contents}
@@ -308,6 +314,9 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .pay-edit .msg{margin:0}
 .pay-act{margin-bottom:14px;justify-content:flex-end}
 .tx-act{margin-bottom:12px;justify-content:flex-end}
+/* New transaction (0.39) leads the row from the left; on a phone it has a line of its own over Select and More */
+.tx-act>.primary{margin-right:auto}
+@media(max-width:479px){.tx-act>.primary{flex:1 1 100%;order:-1}}
 /* a narrow screen keeps one action and More in sight; More shows the rest under them, one to a line (0.38) */
 .tx-more-btn{display:none}
 @media(max-width:719px){.tx-more-btn{display:inline-flex}.tx-act>.tx-sec{display:none}.tx-act.open>.tx-sec{display:inline-flex;order:1;flex:1 1 100%;justify-content:flex-start}}
@@ -607,3 +616,23 @@ button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-siz
 .ins-fig summary{cursor:pointer;font-weight:600;padding:10px 0;line-height:24px}
 .ins-fig th[scope=row]{color:var(--ink);font:inherit;font-weight:500;border-bottom:1px solid var(--hair);padding:10px;white-space:nowrap}
 .ins-fig tr:last-child th{border-bottom:0}
+
+/* full-width bodies (0.39) */
+:root{--form:680px}
+/* forms and questions keep a readable width, from the left */
+.acc-form,.pay-new,.tx-bulk,.tx-exp,.pay-edit,.imp-edit{max-width:var(--form)}
+.imp-edit{max-width:calc(var(--form) + 46px)}
+/* a subcategory's line in Budget is a row of the list, not a line of prose */
+.bud.sub{max-width:none}
+/* one search field is never as wide as the window */
+#catRoot .search.full{max-width:480px}
+/* tiles gain columns instead of growing: the groups of Accounts, the cards of Settings */
+.cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));align-items:start;margin-bottom:14px}
+.cols>.card{margin:0}
+.set-cols{columns:440px;column-gap:14px}
+.set-cols>*{break-inside:avoid}
+/* a long list of short rows (Categories) runs in columns on a wide window; a row keeps its actions under it */
+@media(min-width:1100px){.wrap{padding-left:max(24px,var(--sal));padding-right:max(24px,var(--sar))}
+  #catList{columns:440px;column-gap:36px}#catList .row,#catList .row-acts{break-inside:avoid}#catList .day{break-after:avoid;break-inside:avoid}#catList .row-acts{break-before:avoid}}
+/* on a very wide window a row of Transactions or Payees reads across: its name, then its line, then the amount */
+@media(min-width:1500px){#txList .row .body,#payList .row .body{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);column-gap:24px;align-items:baseline}#payList .row .body>.fl{grid-column:1/-1}}

@@ -82,8 +82,10 @@ test('Home and Transactions read an older month from the local job, and Transact
   // The actions of an open row: the sentence, in place of the two buttons.
   assert.match(list, /function _actions\(row\) \{\n[^\n]*\n  const held = heldText\(state\.transactions\.data\);\n  if \(held !== ''\) return `<span class="tx-ask">\$\{esc\(held\)\}<\/span>`;/);
   assert.match(list, /insertAdjacentHTML\('beforeend', ` <b class="held-note">\$\{esc\(held\)\}<\/b>`\)/);
-  // Neither offers Add transaction for a month that cannot take one.
-  assert.match(list, /held === '' \? `<div class="ctl tx-first">/);
+  // Neither offers a new transaction for a month that cannot take one: Transactions draws the buttons the answer
+  // lists and no other (the local job sends none for a month read from Postgres), and has no button of its own.
+  assert.equal(/txAdd|tx-first|button\('(Add|New) transaction'/.test(list), false);
+  assert.match(list, /const actions = Array\.isArray\(data\?\.actions\) \? data\.actions : \[\];\n[^\n]*\n  if \(actions\.length === 0 \|\| selecting\(data\)\) return '';/);
   assert.match(home, /\$\{held \? '' : `<div class="ctl">\$\{button\(bar\.add_label/);
   for (const file of ['app/sections/home.js', ...sectionFiles('transactions')]) for (const word of ['Postgres', 'Read-only', 'rozen']) assert.equal(code(file).includes(word), false, word);
 });

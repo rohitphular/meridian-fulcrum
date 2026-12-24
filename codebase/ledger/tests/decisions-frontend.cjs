@@ -68,7 +68,7 @@ test('Escape puts the folded actions away before anything else of the list, and 
   assert.equal(closeLayer(s), 'section');
   assert.equal(s.transactions.more, false);
   assert.equal(closeLayer(s), null);
-  assert.ok(read('app/core/state.js').includes("exporting: false, more: false }"));
+  assert.ok(read('app/core/state.js').includes("exporting: false, more: false, focusNew: false }"));
   assert.ok(sectionSource('transactions').includes("status: 'loading', data: null, message: '', open: null, deleting: null, more: false };"));
 });
 
@@ -176,8 +176,8 @@ test('Home draws the server\u2019s sentence about interest already in Spending, 
   assert.ok(read('app/sections/home.js').includes('+ cardsNote(d.cards_paid)\n    + cardsNote(d.cost_repaid)\n'));
 });
 
-test('the page, the worker and the backend are version 0.38', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.38';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.38';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.38';/);
+test('the page, the worker and the backend are version 0.39', () => {
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.39';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.39';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.39';/);
 });

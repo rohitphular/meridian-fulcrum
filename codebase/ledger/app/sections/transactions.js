@@ -50,6 +50,12 @@ export function renderTransactions(mount) {
   const opener = _moreWas && !more && state.transactions.exporting !== true ? el('txRoot').querySelector('button[data-more]') : null;
   _moreWas = more;
   if (opener !== null && !el('txRoot').contains(document.activeElement)) opener.focus({ preventScroll: true });
+  // The form was left (Cancel, or a save): the keyboard is back on the button that opens it.
+  if (state.transactions.focusNew === true && state.transactions.status !== 'idle' && state.transactions.status !== 'loading') {
+    state.transactions.focusNew = false;
+    const again = el('txRoot').querySelector('.tx-act > button.primary');
+    if (again !== null) again.focus({ preventScroll: true });
+  }
   if (state.transactions.status === 'idle') _load();
 }
 
@@ -109,7 +115,7 @@ function _paint() {
     + '<div class="card">'
     + (d.count > 0 ? d.days.map(selecting(d) ? _pickDay : _day).join('')
       : d.filtered ? emptyState('search', d.empty_text)
-      : emptyState('list', d.empty_text) + (held === '' ? `<div class="ctl tx-first">${button('Add transaction', { id: 'txAdd', iconName: 'plus', variant: 'primary' })}</div>` : ''))
+      : emptyState('list', d.empty_text))
     + '</div>'
     + (d.truncated ? `<p class="hint tx-more">${esc(d.truncated_text)}</p>` : '');
   if (selecting(d)) _syncSelection();
@@ -286,7 +292,7 @@ function _toggle(id) {
   _focus('.row.tap', id);
 }
 
-// Opens the add form on this transaction. The form loads it and keeps the new
+// Opens the form on this transaction. The form loads it and keeps the new
 // entry it was holding for afterwards.
 function _edit(id) {
   const a = state.add;
@@ -360,7 +366,6 @@ function _attachEvents() {
     if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (b !== null && (b.dataset.export !== undefined || b.id === 'txExportCancel')) { state.transactions.exporting = b.id === 'txExportCancel' ? false : !state.transactions.exporting; _repaint(); _intoExport(); return; }
     if (b !== null && b.dataset.scope !== undefined) { _export(b.dataset.scope); return; }
-    if (b !== null && b.id === 'txAdd') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } })); return; }
     if (b !== null && b.id === 'txSubClear') { state.transactions.sub = ''; _refresh(); return; }
     if (b !== null && b.id === 'txWhoClear') { state.transactions.who = ''; _refresh(); return; }
     if (b !== null && b.dataset.act !== undefined) {

@@ -66,12 +66,13 @@ test('the api has the four recurring calls: a GET with the month, and three POST
 test('Recurring is a section after Accounts, a month screen under More on a phone, with an icon that exists', async () => {
   const { hasIcon } = await load('_shared/icons.js');
   const { dockLayout } = await load('_shared/utils.js');
+  const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
-  assert.deepEqual(keys, ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
+  assert.deepEqual(keys, ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'recurring');
   assert.deepEqual([entry.label, entry.month, hasIcon(entry.icon), typeof entry.render], ['Recurring', true, true, 'function']);
-  const dock = dockLayout(keys);
+  const dock = dockLayout(dockKeys(keys));   // the dock also holds the shortcut to the form (0.39)
   assert.deepEqual(dock.main, ['home', 'transactions', 'add', 'accounts']);
   assert.ok(dock.rest.includes('recurring'));
 });
@@ -326,7 +327,7 @@ test('the add form while confirming: the server\'s note, a way back, and after t
   assert.ok(source.includes("(c === null || c.note === '' ? '' : message('warn', c.note))"));
   assert.ok(source.includes("button(c.back_label, { id: 'addBack', iconName: 'left' })"));
   assert.ok(/if \(b\.id === 'addBack'\) \{[^}]*new CustomEvent\('lg:open', \{ detail: \{ section: 'recurring' \} \}\)/.test(source));
-  const save = source.split('async function _save()')[1].split('\n}')[0];
+  const save = source.split('async function _save(more = false)')[1].split('\n}')[0];
   assert.ok(save.includes("confirming === null ? '' : confirming.recurring_id"));
   assert.ok(/if \(response\.ok === true && confirming !== null\) \{[\s\S]*?showMsg\([\s\S]*?endConfirm\(a\);[\s\S]*?state\.section = 'recurring';[\s\S]*?new CustomEvent\('lg:reload'\)\);\s*return;/.test(save));
   // An edit never carries a recurring id of its own: the server keeps the one the row has.

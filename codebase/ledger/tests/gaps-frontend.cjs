@@ -60,7 +60,7 @@ test('a draft gets its request id the first time it is saved and keeps it until 
 test('no form sends a second change while one is on its way, whichever way it is submitted', () => {
   // Every function that sends a change returns at once while another of its screen is unanswered.
   const guarded = {
-    'app/sections/add.js': [['async function _save()', 'if (a.saving) return;']],
+    'app/sections/add.js': [['async function _save(more = false)', 'if (a.saving) return;']],
     'app/sections/accounts.js': [['async function _save()', 'if (_sending || f === null) return;'], ['async function _close()', 'if (_sending || f === null) return;'], ['async function _saveValuation()', 'if (_sending || v === null) return;']],
     'app/sections/recurring.js': [['async function _save()', '_sending'], ['async function _stop()', '_sending']],
     'app/sections/goals.js': [['async function _save()', '_sending'], ['async function _close(id)', '_sending']],

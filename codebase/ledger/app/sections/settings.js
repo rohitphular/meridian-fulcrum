@@ -21,7 +21,7 @@ let _sending = false;
 
 export function renderSettings(mount) {
   _mount = mount;
-  mount.innerHTML = pageHead('Settings') + `<div class="narrow" id="setRoot">${_connectionCard()}<div id="syncCard">${syncCard(state.settings, state.sync, runMode())}</div>${_ratesCard()}<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div>${problemsCard(state.settings)}</div>`;
+  mount.innerHTML = pageHead('Settings') + `<div class="set-cols" id="setRoot">${_connectionCard()}<div id="syncCard">${syncCard(state.settings, state.sync, runMode())}</div>${_ratesCard()}<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div>${problemsCard(state.settings)}</div>`;
   _attachEvents();
   _attachBeneficiaryEvents(el('setRoot'));
   if (state.connection.status === 'idle') _checkConnection();

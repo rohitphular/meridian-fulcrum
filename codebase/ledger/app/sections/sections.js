@@ -1,5 +1,7 @@
 // Every section of the app, in navigation order. A later task adds a section by
 // adding one entry here and one file beside this one.
+// (The form a transaction is added and edited in is not a section: it is opened
+// from Transactions, forms.js.)
 //   key    — used in storage and data attributes
 //   label  — shown in navigation (dockLabel: shorter text for the phone dock)
 //   icon   — a name from _shared/icons.js
@@ -10,7 +12,6 @@
 //   headingTitle — true for a screen whose heading changes with what it is
 //               doing: the browser tab is named after the heading on screen
 import { renderAccounts } from './accounts.js';
-import { renderAdd } from './add.js';
 import { renderBudget } from './budget.js';
 import { renderCategories } from './categories.js';
 import { renderDebts } from './debts.js';
@@ -25,7 +26,6 @@ import { renderTransactions } from './transactions.js';
 export const SECTIONS = [
   { key: 'home', label: 'Home', icon: 'home', render: renderHome, month: true },
   { key: 'transactions', label: 'Transactions', icon: 'list', render: renderTransactions, month: true },
-  { key: 'add', label: 'Add transaction', dockLabel: 'Add', icon: 'plus', render: renderAdd, sheetOnly: true, headingTitle: true },
   { key: 'accounts', label: 'Accounts', icon: 'wallet', render: renderAccounts },
   { key: 'budget', label: 'Budget', icon: 'target', render: renderBudget, month: true, sheetOnly: true },
   { key: 'debts', label: 'Debts', icon: 'down', render: renderDebts, month: true, sheetOnly: true },

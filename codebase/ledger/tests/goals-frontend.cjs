@@ -149,15 +149,16 @@ test('the api has the four calls: the screen is a GET, a create, an update and a
 test('Goals is a section after Recurring, under More on a phone, not a month screen, with an icon of its own that exists', async () => {
   const { hasIcon, ICONS } = await load('_shared/icons.js');
   const { dockLayout } = await load('_shared/utils.js');
+  const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
-  assert.deepEqual(keys, ['home', 'transactions', 'add', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
+  assert.deepEqual(keys, ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'goals');
   assert.deepEqual([entry.label, entry.icon, entry.month, entry.sheetOnly, hasIcon(entry.icon), typeof entry.render], ['Goals', 'flag', undefined, undefined, true, 'function']);
   assert.equal(SECTIONS.filter(section => section.icon === entry.icon).length, 1);
   // Drawn like the others: paths only, no fill or colour of its own.
   for (const name of ['flag', 'bell']) assert.match(ICONS[name], /^(<path d="[^"]+"\/>)+$/);
-  const dock = dockLayout(keys);
+  const dock = dockLayout(dockKeys(keys));   // the dock also holds the shortcut to the form (0.39)
   assert.deepEqual(dock.main, ['home', 'transactions', 'add', 'accounts']);
   assert.ok(dock.rest.includes('goals'));
   // The page lists the module, so a release fetches it; the icons the server names exist.

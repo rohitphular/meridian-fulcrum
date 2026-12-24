@@ -240,8 +240,8 @@ test('nothing to export is a sentence, never an empty file; more than the limit 
 test('the list carries the Export action with its choices; export_transactions is a signed-in GET that writes nothing and logs counts only', () => {
   const w = world();
   const actions = w.list({ month: '2026-12' }).actions;
-  assert.deepEqual(actions.map(action => action.key), ['import', 'export', 'select', 'deleted']);   // Select and Recently deleted joined them in 0.34
-  const offer = actions[1];
+  assert.deepEqual(actions.map(action => action.key), ['new', 'import', 'export', 'select', 'deleted']);   // New transaction leads since 0.39; Select and Recently deleted joined them in 0.34
+  const offer = actions[2];
   assert.deepEqual([offer.label, offer.icon, offer.export.title, offer.export.cancel_label], ['Export', 'download', 'Export to CSV', 'Cancel']);
   assert.deepEqual(offer.export.choices, [{ scope: 'list', label: 'What this list shows' }, { scope: 'all', label: 'Everything in the sheet' }]);
   assert.ok(offer.export.hint.length > 0);

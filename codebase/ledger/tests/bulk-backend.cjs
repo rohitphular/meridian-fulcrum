@@ -55,11 +55,11 @@ const balance = (runtime, id) => runtime.ctx.balanceOf_(objects(runtime, 'accoun
 test('the list offers Select and Recently deleted, says what a selection can do, and a row offers Repeat where the form can take it', () => {
   const { runtime, ids, post, spend, move } = setup();
   let view = saved(runtime.get({ action: 'view_transactions', month: '2026-12' }));
-  assert.deepEqual(view.actions.map(action => action.key), ['import', 'export', 'deleted']);   // nothing to tick yet
+  assert.deepEqual(view.actions.map(action => action.key), ['new', 'import', 'export', 'deleted']);   // nothing to tick yet; New transaction leads since 0.39
   const a = spend({ payee_name: 'Tesco' });
   const b = move('move-money', ids.bank, ids.savings);
   view = saved(runtime.get({ action: 'view_transactions', month: '2026-12' }));
-  assert.deepEqual(view.actions.slice(2), [{ key: 'select', label: 'Select', icon: 'check', mode: 'select' }, { key: 'deleted', label: 'Recently deleted', icon: 'trash', view: 'deleted' }]);
+  assert.deepEqual(view.actions.slice(3), [{ key: 'select', label: 'Select', icon: 'check', mode: 'select' }, { key: 'deleted', label: 'Recently deleted', icon: 'trash', view: 'deleted' }]);
   assert.equal(view.bulk.limit, 200);
   assert.deepEqual(view.bulk.actions.map(action => [action.key, action.label]), [['category', 'Change category'], ['payee', 'Change payee'], ['delete', 'Delete']]);
   for (const key of ['limit_text', 'count_text', 'hint', 'tick_label', 'all_label', 'clear_label', 'done_label']) assert.ok(view.bulk[key].length > 0, key);
@@ -577,8 +577,8 @@ test('a goal\u2019s pace and what needs attention read the live rows: a restore 
 test('the version is 0.34, in the backend, the page and the worker', () => {
   const fs = require('node:fs'), path = require('node:path');
   const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.38';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.38';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.38';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.38');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.39';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.39';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.39';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.39');
 });

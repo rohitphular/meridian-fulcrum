@@ -65,3 +65,7 @@ function transactionWarnings_() {
     over_credit_limit:    'This takes the account past its credit limit.',
   };
 }
+
+// What the button that opens the form for a new transaction says, on
+// Transactions and wherever else a screen offers it (0.39).
+const NEW_TRANSACTION_TITLE = 'New transaction';

@@ -2,7 +2,7 @@ import { state } from './state.js';
 import { el, esc, store, dockLayout } from './utils.js';
 import { icon, pageHead, card, button } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
-import { FORMS } from '../sections/forms.js';
+import { FORMS, dockKeys } from '../sections/forms.js';
 import { showMonth, isOlder, chooseCurrent } from './months.js';
 import { draw, onDraw, keepFocus, viewMount, failSection, forgetOpeners } from './paint.js';
 
@@ -15,11 +15,14 @@ const _mount = () => { if (_view === null) _view = viewMount(el('view')); return
 // `push` is false when the browser's own Back or Forward brought the section:
 // the history already has its entry.
 export function showSection(key, { push = true } = {}) {
-  const section = _byKey(key) ?? SECTIONS[0];
+  const first = state.section === null;
+  const asked = _byKey(key) ?? SECTIONS[0];
+  // The app opens on a section: a form that was remembered (an older version
+  // kept the add form as one) opens as the section it belongs to.
+  const section = first && asked.parent !== undefined ? _byKey(asked.parent) ?? SECTIONS[0] : asked;
   const changed = state.section !== section.key;
   // A section that is being left may have something to put away.
   if (state.section !== null && state.section !== section.key) document.dispatchEvent(new CustomEvent('lg:leave', { detail: { section: state.section } }));
-  const first = state.section === null;
   if (changed) forgetOpeners();
   state.section = section.key;
   _setMore(false);
@@ -37,7 +40,8 @@ export function showSection(key, { push = true } = {}) {
   _drawSection(section);
   // Another section is on screen: a screen reader hears its name once (the
   // focus stays on the button that was pressed).
-  if (changed && el('announcer') !== null) el('announcer').textContent = section.label;
+  // A screen whose heading says what it is doing ("Edit transaction") is announced as it reads.
+  if (changed && el('announcer') !== null) el('announcer').textContent = _heading(section) ?? section.label;
 }
 
 // What the browser tab says: the heading on screen, or the section's own name
@@ -45,6 +49,13 @@ export function showSection(key, { push = true } = {}) {
 export function tabTitle(label, heading) {
   const text = String(heading ?? '').trim();
   return `${text === '' ? label : text} \u00b7 Ledger`;
+}
+
+// The heading on screen of a section whose heading changes, or null.
+function _heading(section) {
+  if (section.headingTitle !== true) return null;
+  const text = (el('view')?.querySelector?.('.ph h1')?.textContent ?? '').trim();
+  return text === '' ? null : text;
 }
 
 // Called after every draw, for a section whose heading changes with what it
@@ -125,12 +136,16 @@ function _toggleMore(open) {
 
 // Sidebar / rail, phone dock and the More sheet are all drawn from SECTIONS.
 export function drawNav() {
-  const { main, rest, raised } = dockLayout(SECTIONS.map(s => s.key));
+  // The phone's dock also holds the shortcut to a form (forms.js, `dock`): the
+  // raised button in its middle, after the section the form belongs to. It is
+  // not a section: the side bar and the More sheet do not list it, and while
+  // the form is open the dock shows its section as current.
+  const { main, rest, raised } = dockLayout(dockKeys(SECTIONS.map(s => s.key)));
   // A screen opened from a section (sections.js, FORMS) shows that section as current.
   const shown = _byKey(state.section)?.parent ?? state.section;
   const current = key => (key === shown ? 'page' : 'false');
   const button = (section, dock) => {
-    const fab = dock && raised && section.key === 'add';
+    const fab = dock && raised && section.dock === true;
     const label = dock && section.dockLabel ? section.dockLabel : section.label;
     return `<button type="button" data-section="${esc(section.key)}" aria-current="${current(section.key)}" title="${esc(section.label)}"${fab ? ' class="fab"' : ''}>${fab ? `<i>${icon('plus')}</i>` : icon(section.icon)}<span>${esc(label)}</span></button>`;
   };
