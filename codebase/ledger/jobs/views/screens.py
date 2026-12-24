@@ -51,6 +51,7 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
     display, missing = book.display, figures["missing"]
     income, spending, repaid, invested, left = figures["income"], figures["spending"], figures["repaid"], figures["invested"], figures["left"]
     essential, discretionary, borrowed, count, cards = figures["essential"], figures["discretionary"], figures["borrowed"], figures["count"], figures["cards"]
+    cost_repaid = figures["cost_repaid"]
     net_worth = book.net_worth(missing)
 
     def total(amount: float) -> str:
@@ -121,6 +122,14 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
             "text": total(cards),
             "show": cards > 0,
             "note": total(cards) + " paid to " + figures["cards_words"] + " is not counted here: what was bought on them is already in Spending." if cards > 0 else "",
+        },
+        "cost_repaid": {
+            "amount": amount_text(cost_repaid),
+            "text": total(cost_repaid),
+            "show": cost_repaid > 0,
+            "note": total(cost_repaid) + " of the repayments paid interest and fees that were added to the debt. That is already in Spending, so it is not in Debt repaid as well."
+            if cost_repaid > 0
+            else "",
         },
         "where": {
             "title": "Where it went",

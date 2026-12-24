@@ -60,6 +60,10 @@ function viewRecurring_(params) {
       // commitment depends on the recurring spending on that card.
       toCard: key === RECURRING_DEBT_REPAYMENT && isSpendableDebt_(to, cardLike) ? String(to.id) : '',
       onCard: kind === SPENDING_KIND && isSpendableDebt_(from, cardLike) ? String(from.id) : '',
+      // A repayment to any other debt, and interest or a fee added to one:
+      // the repayment pays that interest, so it is a commitment once (costRepayments_).
+      toLoan: key === RECURRING_DEBT_REPAYMENT && to !== null && !isSpendableDebt_(to, cardLike) ? String(to.id) : '',
+      onLoan: addsDebtCost_(category, from, cardLike) ? String(from.id) : '',
       row: row, id: String(row.id), name: textOf_(row.name), key: key, kind: kind, category: category,
       currency: currency, amount: amount, endOn: endOn, usable: usable,
       subcategory: category === null ? key : textOf_(category.subcategory_value),
@@ -72,7 +76,7 @@ function viewRecurring_(params) {
   };
 
   let income = 0, commitments = 0;
-  const repaidBy = {}, spentBy = {};
+  const repaidBy = {}, spentBy = {}, loanRepaidBy = {}, costBy = {};
   const rows = [];
   const all = readRecurring_().map(describe);
   all.forEach(function(item) {
@@ -86,6 +90,8 @@ function viewRecurring_(params) {
       if (item.toCard !== '') repaidBy[item.toCard] = (repaidBy[item.toCard] || 0) + inDisplay(item.amount, item.currency);
       else if (item.kind === SPENDING_KIND || item.key === RECURRING_DEBT_REPAYMENT) commitments += inDisplay(item.amount, item.currency);
       if (item.onCard !== '') spentBy[item.onCard] = (spentBy[item.onCard] || 0) + inDisplay(item.amount, item.currency);
+      if (item.toLoan !== '') loanRepaidBy[item.toLoan] = (loanRepaidBy[item.toLoan] || 0) + inDisplay(item.amount, item.currency);
+      if (item.onLoan !== '') costBy[item.onLoan] = (costBy[item.onLoan] || 0) + inDisplay(item.amount, item.currency);
 
       let actualText = '';
       if (match !== null) {
@@ -133,7 +139,8 @@ function viewRecurring_(params) {
   });
   rows.sort(function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
   const split = cardRepayments_(repaidBy, spentBy, accountOf);
-  income = roundMoney_(income); commitments = roundMoney_(commitments + split.counted);
+  const costRepaid = costRepayments_(loanRepaidBy, costBy);
+  income = roundMoney_(income); commitments = roundMoney_(commitments + split.counted - costRepaid);
   const left = roundMoney_(income - commitments);
 
   // Everything that is set up, running ones first, so one that does not fall
@@ -205,7 +212,8 @@ function viewRecurring_(params) {
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       figures: [
         figure('income', 'Expected income', income, 'pos', ''),
-        figure('commitments', 'Commitments', commitments, '', 'bills and debt repayments' + (split.cards > 0 ? '; ' + money(split.cards, display, 0) + ' to ' + split.words + ' is already counted as bills' : '')),
+        figure('commitments', 'Commitments', commitments, '', 'bills and debt repayments' + (split.cards > 0 ? '; ' + money(split.cards, display, 0) + ' to ' + split.words + ' is already counted as bills' : '')
+          + (costRepaid > 0 ? '; ' + money(costRepaid, display, 0) + ' of the repayments pays interest and fees already counted as bills' : '')),
         // Red only when what is expected does not cover what is committed.
         figure('left', 'Left after commitments', left, left < 0 ? 'neg' : '', ''),
       ],

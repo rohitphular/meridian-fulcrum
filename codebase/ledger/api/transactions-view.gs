@@ -282,6 +282,11 @@ function viewTransactions_(params) {
       actions:          [{ key: 'import', label: IMPORT_TITLE, icon: 'doc', section: 'import' }, exportAction_()]
         .concat(count === 0 ? [] : [{ key: 'select', label: 'Select', icon: 'check', mode: 'select' }])
         .concat([{ key: 'deleted', label: DELETED_TITLE, icon: 'trash', view: 'deleted' }]),
+      // On a narrow screen the page keeps one action in sight and folds the
+      // rest under one button (0.38): `keys` are the folded ones, `label` and
+      // `icon` the button's. What stays is Select, or Import statement while
+      // there is nothing to tick.
+      actions_menu:     { label: 'More', icon: 'more', keys: ['export', 'deleted'].concat(count === 0 ? [] : ['import']) },
       bulk:             bulkOffer_(),
       truncated:        truncated,
       truncated_text:   truncated ? 'Showing the newest ' + TRANSACTION_LIST_CAP + ' of ' + count + '. Narrow the list to see the rest.' : '',

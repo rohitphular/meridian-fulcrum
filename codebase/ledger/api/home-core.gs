@@ -154,13 +154,20 @@ function netWorthMonths_(display, today) {
 
 // Home's figures for each month in `wanted` ({ 'yyyy-MM': true }), from the
 // transactions the sheet holds, in one pass: { month: { count, income,
-// spending, essential, discretionary, repaid, cards, invested, borrowed, left,
-// cardKinds, byCategory } }. Every month asked for is answered, with zeros
+// spending, essential, discretionary, repaid, cards, costRepaid, invested,
+// borrowed, left, cardKinds, byCategory } }. Every month asked for is answered, with zeros
 // when nothing was recorded in it. This is the one place these figures are
 // worked out: Home shows one month of it and Insights several, so the two
 // cannot differ. `accountOf` is the accounts by id, `cardLike`
 // spendableDebtSubtypes_(); a currency with no rate is remembered in `noRate`
 // and its amount left out.
+// Count once, for every other debt (a loan, a mortgage): interest or a fee
+// added to the debt itself is Spending on the day it is added, and the
+// repayment that later covers it would take the same money off Left over a
+// second time. So, debt by debt, a month's repayments are Debt repaid only for
+// what is over the interest and fees added to that debt in that month; the
+// part left out is `costRepaid`. Interest paid from the bank is money that
+// left the bank on its own and changes nothing here.
 function monthSums_(wanted, display, categories, accountOf, cardLike, noRate) {
   // An amount in the display currency at the rate on `day`, to the penny; 0
   // (and the currency remembered for the note) when there is no rate.
@@ -175,7 +182,7 @@ function monthSums_(wanted, display, categories, accountOf, cardLike, noRate) {
   const sums = {};
   Object.keys(wanted).forEach(function(month) {
     // cardKinds: the kinds of account the card repayments went to (the sentence names them).
-    sums[month] = { count: 0, income: 0, spending: 0, essential: 0, discretionary: 0, repaid: 0, cards: 0, invested: 0, borrowed: 0, left: 0, cardKinds: {}, byCategory: {} };
+    sums[month] = { count: 0, income: 0, spending: 0, essential: 0, discretionary: 0, repaid: 0, cards: 0, costRepaid: 0, invested: 0, borrowed: 0, left: 0, cardKinds: {}, byCategory: {}, repaidTo: {}, costOn: {} };
   });
   liveRows_(readTransactions_()).forEach(function(row) {
     const at = wallTimeText_(row.occurred_at);
@@ -198,6 +205,11 @@ function monthSums_(wanted, display, categories, accountOf, cardLike, noRate) {
         sum.byCategory[categoryKey] = { key: categoryKey, label: textOf_(category.category_value), icon: textOf_(category.icon), tone: SPENDING_KIND, badge: '', amount: 0 };
       }
       sum.byCategory[categoryKey].amount += amount;
+      // Interest or a fee added to a debt itself: the repayment covers it later.
+      const debt = Object.prototype.hasOwnProperty.call(accountOf, String(row.from_account_id)) ? accountOf[String(row.from_account_id)] : null;
+      if (categoryKey === DEBT_COST_CATEGORY && debt !== null && accountTypeKey_(debt) === LIABILITY_TYPE && !isSpendableDebt_(debt, cardLike)) {
+        sum.costOn[String(debt.id)] = (sum.costOn[String(debt.id)] || 0) + amount;
+      }
       return;
     }
     // Money that left the bank for a debt or an investment, and money that
@@ -205,7 +217,8 @@ function monthSums_(wanted, display, categories, accountOf, cardLike, noRate) {
     if (key === HOME_DEBT_REPAYMENT) {
       const amount = inDisplay(row.from_amount, row.from_account_id, day);
       const to = Object.prototype.hasOwnProperty.call(accountOf, String(row.to_account_id)) ? accountOf[String(row.to_account_id)] : null;
-      if (isSpendableDebt_(to, cardLike)) { sum.cards += amount; sum.cardKinds[textOf_(to.subtype_key)] = true; } else sum.repaid += amount;
+      if (isSpendableDebt_(to, cardLike)) { sum.cards += amount; sum.cardKinds[textOf_(to.subtype_key)] = true; }
+      else { sum.repaid += amount; sum.repaidTo[String(row.to_account_id)] = (sum.repaidTo[String(row.to_account_id)] || 0) + amount; }
     }
     if (key === HOME_INVEST) sum.invested += inDisplay(row.from_amount, row.from_account_id, day);
     if (key === HOME_WITHDRAW) sum.invested -= inDisplay(row.to_amount, row.to_account_id, day);
@@ -214,7 +227,13 @@ function monthSums_(wanted, display, categories, accountOf, cardLike, noRate) {
 
   Object.keys(sums).forEach(function(month) {
     const sum = sums[month];
-    ['income', 'spending', 'essential', 'discretionary', 'repaid', 'cards', 'invested', 'borrowed'].forEach(function(name) { sum[name] = roundMoney_(sum[name]); });
+    // What the month's repayments to a debt paid of the interest and fees added to it.
+    Object.keys(sum.costOn).forEach(function(id) {
+      sum.costRepaid += Math.min(roundMoney_(sum.costOn[id]), roundMoney_(Object.prototype.hasOwnProperty.call(sum.repaidTo, id) ? sum.repaidTo[id] : 0));
+    });
+    sum.repaid -= sum.costRepaid;
+    delete sum.repaidTo; delete sum.costOn;
+    ['income', 'spending', 'essential', 'discretionary', 'repaid', 'cards', 'costRepaid', 'invested', 'borrowed'].forEach(function(name) { sum[name] = roundMoney_(sum[name]); });
     // Borrowed money is not income: it is not added here or taken off anywhere.
     sum.left = roundMoney_(sum.income - sum.spending - sum.repaid - sum.invested);
   });
@@ -230,6 +249,8 @@ function monthSums_(wanted, display, categories, accountOf, cardLike, noRate) {
 // later: spendableDebtSubtypes_) is not Debt repaid and is not taken off Left
 // over: what was bought on it was Spending when it was bought. It is added up
 // on its own (`cards_paid`) so the screen can say where it went.
+// The part of a repayment to any other debt that covered interest and fees
+// added to that debt is left out the same way (`cost_repaid`, monthSums_).
 function buildHomeView_(month, display, today) {
   const money = moneyFormatter_();
   const categories = categoryIndex_();
@@ -242,7 +263,7 @@ function buildHomeView_(month, display, today) {
   wanted[month] = true;
   const sums = monthSums_(wanted, display, categories, accountOf, spendableDebtSubtypes_(categories), noRate)[month];
   const income = sums.income, spending = sums.spending, essential = sums.essential, discretionary = sums.discretionary;
-  const repaid = sums.repaid, cards = sums.cards, invested = sums.invested, borrowed = sums.borrowed, count = sums.count;
+  const repaid = sums.repaid, cards = sums.cards, costRepaid = sums.costRepaid, invested = sums.invested, borrowed = sums.borrowed, count = sums.count;
   const cardKinds = sums.cardKinds, byCategory = sums.byCategory, left = sums.left;
 
   // Net worth today: the accounts the Accounts screen adds up.
@@ -332,6 +353,14 @@ function buildHomeView_(month, display, today) {
       text:   money(cards, display, 0),
       show:   cards > 0,
       note:   cards > 0 ? money(cards, display, 0) + ' paid to ' + subtypeWords_(cardKinds) + ' is not counted here: what was bought on them is already in Spending.' : '',
+    },
+    // Repayments that covered interest and fees added to a debt: in Spending,
+    // so not in Debt repaid as well. Empty text when there were none.
+    cost_repaid: {
+      amount: amountText_(costRepaid),
+      text:   money(costRepaid, display, 0),
+      show:   costRepaid > 0,
+      note:   costRepaid > 0 ? money(costRepaid, display, 0) + ' of the repayments paid interest and fees that were added to the debt. That is already in Spending, so it is not in Debt repaid as well.' : '',
     },
     where: {
       title: 'Where it went',

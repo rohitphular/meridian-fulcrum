@@ -149,6 +149,8 @@ def monthly_summary(conn: Any, today: date, display: str) -> list[tuple[str, Pay
                     "debt_repaid": amount_text(figures["repaid"]),
                     # Paid to cards: not in debt_repaid, and not taken off left_over.
                     "paid_to_cards": amount_text(figures["cards"]),
+                    # Repayments that paid interest and fees added to a debt: in spending, so not in debt_repaid.
+                    "cost_repaid": amount_text(figures["cost_repaid"]),
                     "invested": amount_text(figures["invested"]),
                     "borrowed": amount_text(figures["borrowed"]),
                     "left_over": amount_text(figures["left"]),

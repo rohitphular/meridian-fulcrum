@@ -153,6 +153,8 @@ const _LAYERS = {
   transactions: s => {
     if (s.transactions.deleting !== null) { s.transactions.deleting = null; return true; }
     if (s.transactions.exporting === true) { s.transactions.exporting = false; return true; }
+    // The actions a narrow screen folds under More (0.38).
+    if (s.transactions.more === true) { s.transactions.more = false; return true; }
     // A selection (0.34): what one of its actions is asking, then the selection itself.
     if (s.selection?.on === true && s.selection.form !== null) { s.selection.form = null; return true; }
     if (s.selection?.on === true) { s.selection.on = false; s.selection.ids = []; return true; }

@@ -44,8 +44,9 @@ export const state = {
   // line and its actions, `deleting` the id of the row asking "Delete?".
   // `kind`, `q`, `sub` (a subcategory_key) and `who` (a beneficiary_key)
   // narrow the list; they are sent to the server, which does the narrowing,
-  // and survive a reload. `exporting` is the Export choices being open.
-  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', exporting: false },
+  // and survive a reload. `exporting` is the Export choices being open,
+  // `more` the folded actions of a narrow screen being shown (0.38).
+  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', exporting: false, more: false },
 
   // Transactions → Select (since 0.34). `on` is the list being a selection,
   // `ids` the rows ticked, in the order they were ticked. `form` is null, or

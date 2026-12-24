@@ -137,7 +137,9 @@ function setBudget_(body) {
 // of everything that is not already a commitment.
 //   expected income, commitments — what Recurring expects in that month. A
 //             repayment to a card is one only for the part that recurring
-//             spending on that card does not cover (monthPlan_)
+//             spending on that card does not cover, and a repayment to any
+//             other debt only for what is over the recurring interest and
+//             fees added to that debt (monthPlan_)
 //   targets — the targets in force in that month; a subcategory that also has
 //             a recurring transaction in the month is counted once, as the
 //             commitment. A card repayment that is a commitment pays for
@@ -191,6 +193,8 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
     notes.push(tidy(plan.cardsCounted) + ' of repayments to ' + plan.cardsCountedWords + ' is a commitment'
       + (onCards > 0 ? ', and ' + tidy(onCards) + ' of the targets is taken to be bought on them, so it is not counted a second time.' : ': no recurring spending on them covers it.'));
   }
+  // Repayments that pay recurring interest and fees added to a debt (monthPlan_).
+  if (hasFigure && plan.costRepaid > 0) notes.push(tidy(plan.costRepaid) + ' of the repayments pays interest and fees that are a commitment already, so it is counted once.');
   return {
     show:        counted > 0 || plan.count > 0,
     title:       'Planned surplus',

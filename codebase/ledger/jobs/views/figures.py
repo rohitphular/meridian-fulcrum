@@ -136,7 +136,8 @@ class Book:
 
     def money(self, amount: float, code: str, places: int = 2) -> str:
         """'£127.91', '−£1,510.00', '₹1,25,00,000', as the sheet's server writes money."""
-        parts = fixed(abs(float(amount)), places).split(".")
+        # Gold always keeps its two places (moneyFormatter_ in api/app-money.gs): a whole gram is too much to round a total to.
+        parts = fixed(abs(float(amount)), 2 if code == GOLD_CODE else places).split(".")
         negative = float(amount) < 0 and float(".".join(parts)) != 0
         parts[0] = _group(parts[0], code in INDIAN_GROUPING)
         symbol = self.symbols[code] if code in self.symbols else f"{code} "
@@ -293,6 +294,10 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
     repaid and is not taken off what is left over: what was bought on it was spending when it was
     bought. Those are added up on their own, as `cards`.
 
+    Interest or a fee added to any other debt itself is spending when it is added, so, debt by debt, the
+    month's repayments are debt repaid only for what is over the interest and fees added to that debt in
+    the month; the part left out is `cost_repaid` (monthSums_ in api/home-core.gs).
+
     `missing` lists the currencies that had no rate on some day; those amounts count as nothing.
     """
     missing: dict[str, bool] = {}
@@ -313,6 +318,8 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
     card_kinds: set[str] = set()
     count = 0
     by_category: dict[str, dict[str, Any]] = {}
+    repaid_to: dict[str, float] = {}
+    cost_on: dict[str, float] = {}
     for row in book.transactions:
         if row["at"][:7] != month:
             continue
@@ -337,6 +344,10 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
                 category_key, {"key": category_key, "label": text_of(category["category_value"]), "icon": text_of(category["icon"]), "tone": SPENDING, "badge": "", "amount": 0.0}
             )
             entry["amount"] += amount
+            # Interest or a fee added to a debt itself: the repayment covers it later.
+            debt = book.account_of.get(row["from_account_id"] or "")
+            if category_key == DEBT_COST_CATEGORY and debt is not None and book.subtype_types.get(text_of(debt["subtype_key"])) == LIABILITY_TYPE and text_of(debt["subtype_key"]) not in card_like:
+                cost_on[debt["id"]] = cost_on.get(debt["id"], 0.0) + amount
             continue
         if key == DEBT_REPAYMENT:
             amount = in_display(row["from_amount"], row["from_account_id"], day)
@@ -346,6 +357,7 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
                 card_kinds.add(text_of(to["subtype_key"]))
             else:
                 repaid += amount
+                repaid_to[row["to_account_id"] or ""] = repaid_to.get(row["to_account_id"] or "", 0.0) + amount
         if key == INVEST:
             invested += in_display(row["from_amount"], row["from_account_id"], day)
         if key == WITHDRAW:
@@ -353,6 +365,12 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
         if key == BORROWING:
             borrowed += in_display(row["to_amount"], row["to_account_id"], day)
 
+    # What the month's repayments to a debt paid of the interest and fees added to it.
+    cost_repaid = 0.0
+    for debt_id, cost in cost_on.items():
+        cost_repaid += min(round_money(cost), round_money(repaid_to.get(debt_id, 0.0)))
+    repaid -= cost_repaid
+    cost_repaid = round_money(cost_repaid)
     income, spending, essential, discretionary = round_money(income), round_money(spending), round_money(essential), round_money(discretionary)
     repaid, cards, invested, borrowed = round_money(repaid), round_money(cards), round_money(invested), round_money(borrowed)
     return {
@@ -367,6 +385,8 @@ def month_figures(book: Book, month: str) -> dict[str, Any]:
         "cards": cards,
         # The kinds of account those repayments went to, in words.
         "cards_words": book.subtype_words(card_kinds),
+        # Repayments that covered interest and fees added to a debt: in spending, so not in `repaid`.
+        "cost_repaid": cost_repaid,
         "invested": invested,
         "borrowed": borrowed,
         # Borrowed money is not income: it is not added here or taken off anywhere.

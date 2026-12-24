@@ -20,7 +20,7 @@
 // VERSION is LEDGER_VERSION in index.html (a test keeps them equal). A release
 // changes this file, so the browser installs the new worker; it takes over at
 // once and deletes the caches of earlier versions.
-const VERSION = '0.37';
+const VERSION = '0.38';
 const CACHE_PREFIX = 'ledger-shell-';
 const CACHE = CACHE_PREFIX + VERSION;
 const WAIT_MS = 3000;

@@ -14,17 +14,36 @@ import { selecting, _only } from './transactions-selection.js';
 // choices under the buttons instead (`exporting`).
 // An action with `mode` turns the list into a selection; one with `view`
 // shows another list in its place (Recently deleted).
-export function screenActions(data, exporting = false) {
+// Since 0.38 the server also says which of them a narrow screen folds under
+// one button (`actions_menu`: its label, its icon and the keys it holds). The
+// folded ones are marked here and the button is added after them; the
+// stylesheet decides by the width of the screen which are in sight, so a wide
+// screen shows all of them as before. `more` is the folded ones being shown.
+export function screenActions(data, exporting = false, more = false) {
   const actions = Array.isArray(data?.actions) ? data.actions : [];
   // A selection has its own bar in their place.
   if (actions.length === 0 || selecting(data)) return '';
   const offer = actions.find(action => _isExport(action));
-  return `<div class="ctl tx-act">${actions.map(action => (_isExport(action)
-    ? `<button type="button" data-export="${esc(action.key)}" aria-expanded="${exporting}">${icon(action.icon)}${esc(action.label)}</button>`
-    : typeof action?.mode === 'string' ? button(action.label, { iconName: action.icon, data: { mode: action.mode } })
-    : typeof action?.view === 'string' ? button(action.label, { iconName: action.icon, data: { view: action.view } })
-    : button(action.label, { iconName: action.icon, data: { go: action.section } }))).join('')}</div>`
+  const menu = _menu(data, actions);
+  const folded = action => menu !== null && menu.keys.includes(action.key);
+  return `<div class="ctl tx-act${menu !== null && more ? ' open' : ''}">${actions.map(action => (_isExport(action)
+    ? `<button type="button"${folded(action) ? ' class="tx-sec"' : ''} data-export="${esc(action.key)}" aria-expanded="${exporting}">${icon(action.icon)}${esc(action.label)}</button>`
+    : typeof action?.mode === 'string' ? button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { mode: action.mode } })
+    : typeof action?.view === 'string' ? button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { view: action.view } })
+    : button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { go: action.section } }))).join('')}`
+    + (menu === null ? '' : `<button type="button" class="tx-more-btn" data-more="actions" aria-expanded="${more}">${icon(menu.icon)}${esc(menu.label)}</button>`)
+    + '</div>'
     + (exporting && offer !== undefined ? exportChoices(offer.export) : '');
+}
+
+// What the server folds on a narrow screen, or null: from a server that does
+// not say, or when it would hold fewer than two of the actions or all of them.
+function _menu(data, actions) {
+  const menu = data?.actions_menu;
+  if (menu === null || typeof menu !== 'object' || typeof menu.label !== 'string' || typeof menu.icon !== 'string' || !Array.isArray(menu.keys)) return null;
+  let held = 0;
+  for (const action of actions) if (menu.keys.includes(action?.key)) held++;
+  return held < 2 || held === actions.length ? null : menu;
 }
 
 const _isExport = action => action?.export !== null && typeof action?.export === 'object' && Array.isArray(action.export.choices);

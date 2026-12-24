@@ -200,3 +200,52 @@ def test_the_sentence_names_the_kinds_of_account_that_were_paid_by_their_labels_
     assert home_view(book, "2026-11")["cards_paid"]["note"].startswith("\u00a340 paid to pay in 3 accounts is not counted here")
     # A subtype with no label reads by its key; none at all is no words.
     assert (book.subtype_words({"mystery"}), book.subtype_words(set())) == ("mystery accounts", "")
+
+
+# ── 0.38: interest added to a loan is counted once (the mirror of tests/decisions-backend.cjs) ──
+
+COST = " of the repayments paid interest and fees that were added to the debt. That is already in Spending, so it is not in Debt repaid as well."
+
+
+def test_interest_added_to_a_loan_and_a_repayment_to_it():
+    book = _book()
+    _pay(book)
+    _add(book, "interest-charged", 5, "loan", "100")
+    _repay(book, "bank", "loan", "500", 20)
+    home = home_view(book, "2026-11")
+    assert _tiles(home) == {"income": "3000.00", "spending": "100.00", "debt": "400.00", "invest": "0.00"}
+    # Only 500 left the bank.
+    assert (home["left_over"]["amount"], home["left_over"]["text"]) == ("2500.00", "\u00a32,500")
+    _adds_up(home)
+    assert home["cost_repaid"] == {"amount": "100.00", "text": "\u00a3100", "show": True, "note": "\u00a3100" + COST}
+    figures = month_figures(book, "2026-11")
+    assert (figures["repaid"], figures["cost_repaid"], figures["left"]) == (400.0, 100.0, 2500.0)
+
+
+def test_interest_paid_from_the_bank_changes_nothing():
+    book = _book()
+    _pay(book)
+    _add(book, "interest-charged", 5, "bank", "100")
+    _repay(book, "bank", "loan", "500", 20)
+    home = home_view(book, "2026-11")
+    assert _tiles(home) == {"income": "3000.00", "spending": "100.00", "debt": "500.00", "invest": "0.00"}
+    assert home["cost_repaid"] == {"amount": "0.00", "text": "\u00a30", "show": False, "note": ""}
+
+
+def test_debt_by_debt_never_more_than_was_repaid_and_a_card_is_unchanged():
+    book = _book()
+    _pay(book)
+    _add(book, "interest-charged", 5, "loan", "115")
+    _repay(book, "bank", "loan", "60", 20)
+    _repay(book, "bank", "home", "700", 21)
+    # Interest added to a card: its repayment is in no figure, so nothing is taken off anything.
+    _add(book, "interest-charged", 6, "card", "25")
+    _repay(book, "bank", "card", "200", 22)
+    figures = month_figures(book, "2026-11")
+    assert (figures["spending"], figures["repaid"], figures["cost_repaid"], figures["cards"], figures["left"]) == (140.0, 700.0, 60.0, 200.0, 2160.0)
+
+
+def test_gold_keeps_two_places_in_a_total():
+    book = _book()
+    book.symbols["XAU"] = "g"
+    assert (book.money(0.44, "XAU", 0), book.money(43.85, "XAU", 0), book.money(30, "GBP", 0)) == ("g0.44", "g43.85", "\u00a330")

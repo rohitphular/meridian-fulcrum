@@ -97,10 +97,6 @@ class Page {
     this.errors = [];      // console errors and uncaught exceptions, as text
     this.outside = [];     // hosts other than 127.0.0.1 the page asked for
     this.offline = false;
-    // Set by the harness: waited for before every click and key press, so a
-    // press never lands on a screen that is about to be drawn again (a button
-    // replaced between the press and the release gets no click).
-    this.calm = null;
     browser.connection.listeners.add(this.listener = message => { if (message.sessionId === sessionId) this.onEvent(message.method, message.params); });
   }
 
@@ -174,7 +170,6 @@ class Page {
 
   // A real press of the mouse in the middle of the element.
   async click(selector, text = null) {
-    if (this.calm !== null) await this.calm();
     const at = await this.locate(selector, text);
     if (at.disabled) throw new Error(`${selector} is disabled`);
     // Press and release only. A separate "moved" event is not sent: after the
@@ -187,7 +182,6 @@ class Page {
 
   // One key, down and up, as a keyboard sends it. `shift` holds Shift.
   async press(key, { shift = false } = {}) {
-    if (this.calm !== null) await this.calm();
     const known = KEYS[key];
     const base = known !== undefined
       ? { key, code: known.code, windowsVirtualKeyCode: known.keyCode, nativeVirtualKeyCode: known.keyCode, ...(known.text ? { text: known.text } : {}) }

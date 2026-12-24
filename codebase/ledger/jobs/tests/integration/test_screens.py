@@ -127,6 +127,7 @@ def test_a_month_shows_the_same_figures_after_it_has_left_the_sheet(live, connec
                 "spending": tiles["spending"],
                 "debt_repaid": tiles["debt"],
                 "paid_to_cards": home["cards_paid"]["amount"],
+                "cost_repaid": home["cost_repaid"]["amount"],
                 "invested": tiles["invest"],
                 "left_over": home["left_over"]["amount"],
                 "essential": home["essential"]["amount"],
@@ -135,8 +136,10 @@ def test_a_month_shows_the_same_figures_after_it_has_left_the_sheet(live, connec
                 "count": home["count"],
             }
             assert {key: report.get(key) for key in shown} == shown, month
-            # The month has a repayment to a card (counted once, as the spending it paid for) and one to a loan.
-            assert shown["paid_to_cards"] != "0.00" and shown["debt_repaid"] != "0.00" and home["cards_paid"]["show"] is True
+            # The month has a repayment to a card (counted once, as the spending it paid for) and one to a loan, part
+            # of which paid interest added to the loan (0.38: counted once too, so in July none of it is debt repaid).
+            assert shown["paid_to_cards"] != "0.00" and home["cards_paid"]["show"] is True
+            assert Decimal(shown["debt_repaid"]) + Decimal(shown["cost_repaid"]) > 0 and shown["cost_repaid"] != "0.00" and home["cost_repaid"]["show"] is True
             assert Decimal(shown["left_over"]) == Decimal(shown["income"]) - Decimal(shown["spending"]) - Decimal(shown["debt_repaid"]) - Decimal(shown["invested"])
             assert (report["display_currency"], report["missing_rates"]) == (display, [])
             # The row Home shows for it among the earlier months.

@@ -84,7 +84,7 @@ for (const size of [DESKTOP, PHONE]) {
 
     // Delete again; it is under Recently deleted, and Restore brings it back.
     await deleteRow(name);
-    await page.click('[data-view="deleted"]');
+    await app.action('[data-view="deleted"]');
     await app.says('#view h1', 'Recently deleted');
     await rowSays(name, 'Deleted');
     await assertSound(page, 'Recently deleted with a row');
@@ -125,7 +125,7 @@ test('the list is exported to a CSV file', attempt(() => app, async () => {
   const page = app.page;
   await app.open('transactions');
   const savedBefore = app.browser.saved.size;
-  await page.click('[data-export="export"]');
+  await app.action('[data-export="export"]');
   await page.click('[data-scope="list"]');
   const name = await app.browser.download(savedBefore);
   assert.equal(name, 'ledger-transactions-2026-12.csv');
@@ -144,7 +144,7 @@ test('a statement is imported, and importing it again shows every row as already
 
   const preview = async () => {
     await app.open('transactions');
-    await page.click('[data-go="import"]');
+    await app.action('[data-go="import"]');
     await app.says('#view h1', 'Import statement');
     // Coming back to it, the screen still holds the last file: start again.
     if (await page.eval('document.getElementById("impFile") === null')) await page.click('[data-act="reset"]');
@@ -183,4 +183,88 @@ test('a statement is imported, and importing it again shows every row as already
   assert.equal(await page.eval(`[...document.querySelectorAll('#impRoot [data-tick]')].filter(box => box.checked).length`), 0, 'no row is ticked for import');
   assert.equal(await page.eval(`document.querySelector('#impRoot [data-act="commit"]').disabled`), true);
   await assertSound(page, 'Import preview of a file already imported');
+}));
+
+// ── 0.38 ──────────────────────────────────────────────────────────────────────
+
+// The buttons above the list that are in sight, as [words, top, height, aria-expanded].
+const actionsInSight = () => app.page.eval(`[...document.querySelectorAll('#txRoot .tx-act > button')].filter(b => b.getBoundingClientRect().height > 0)
+  .map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(r.top), Math.round(r.height), b.getAttribute('aria-expanded')]; })`);
+const focused = () => app.page.eval('document.activeElement === null ? "" : document.activeElement.textContent.trim()');
+
+test('on a phone the list keeps Select and More in one row; More shows the rest, Escape puts them away, and a wide screen shows all four', attempt(() => app, async () => {
+  const page = app.page;
+  await page.setViewport(PHONE.width, PHONE.height);
+  await app.open('transactions');
+  await app.idle();
+  let seen = await actionsInSight();
+  assert.deepEqual(seen.map(b => b[0]), ['Select', 'More']);
+  assert.equal(seen[0][1], seen[1][1], 'one row');
+  assert.equal(seen[1][3], 'false');
+  await assertSound(page, 'Transactions on a phone, actions folded');
+
+  // More shows the three folded actions under the row, one to a line, each a 44px target, and takes the keyboard to the first.
+  await page.click('.tx-act [data-more]');
+  await page.locate('.tx-act [data-view="deleted"]');
+  seen = await actionsInSight();
+  assert.deepEqual(seen.map(b => b[0]), ['Import statement', 'Export', 'Select', 'Recently deleted', 'More']);
+  assert.equal(seen[4][3], 'true');
+  const folded = [seen[0], seen[1], seen[3]];
+  assert.ok(folded.every(b => b[2] >= 44 && b[1] > seen[2][1]), 'each folded action is under the row and 44px tall');
+  assert.equal(new Set(folded.map(b => b[1])).size, 3, 'one to a line');
+  assert.equal(await focused(), 'Import statement');
+  await assertSound(page, 'Transactions on a phone, More open');
+
+  // Escape puts them away and the keyboard is back on More; Enter on it shows them again.
+  await page.press('Escape');
+  await page.waitFor(`document.querySelector('.tx-act [data-more]').getAttribute('aria-expanded') === 'false'`, { message: 'More to close' });
+  assert.deepEqual((await actionsInSight()).map(b => b[0]), ['Select', 'More']);
+  assert.equal(await focused(), 'More');
+  await page.press('Enter');
+  await page.locate('.tx-act [data-view="deleted"]');
+  await page.press('Tab');
+  assert.equal(await focused(), 'Export');
+
+  // Choosing one of them does what it did before, and they are folded again afterwards.
+  await page.click('.tx-act [data-view="deleted"]');
+  await app.says('#view h1', 'Recently deleted');
+  await page.click('#txDeletedBack');
+  await app.says('#view h1', 'Transactions');
+  await app.idle();
+  assert.deepEqual((await actionsInSight()).map(b => b[0]), ['Select', 'More']);
+  // Export from under More opens the choices, with the keyboard on the first of them.
+  await app.action('[data-export="export"]');
+  await page.locate('[data-scope="list"]');
+  assert.equal(await page.eval('document.activeElement.dataset.scope'), 'list');
+  await page.click('#txExportCancel');
+
+  // A wide screen is as it was: all four in one row and no More.
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+  await app.idle();
+  seen = await actionsInSight();
+  assert.deepEqual(seen.map(b => b[0]), ['Import statement', 'Export', 'Select', 'Recently deleted']);
+  assert.equal(new Set(seen.map(b => b[1])).size, 1, 'one row');
+}));
+
+test('a tap that lands while the screen is drawn again is not lost: in a section and in the navigation', attempt(() => app, async () => {
+  const page = app.page;
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+  await app.open('transactions');
+  await app.idle();
+  // The press, then the control is replaced by one just like it (what a redraw does), then the release.
+  const tapAcross = async selector => {
+    const at = await page.locate(selector);
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: at.x, y: at.y, button: 'left', buttons: 1, clickCount: 1 });
+    await page.eval(`(() => { const old = document.querySelector(${JSON.stringify(selector)}); old.replaceWith(old.cloneNode(true)); })()`);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x, y: at.y, button: 'left', buttons: 0, clickCount: 1 });
+  };
+  await tapAcross('.tx-act [data-mode="select"]');
+  await page.locate('#txSel');
+  assert.equal(await page.eval(`document.querySelectorAll('label.tx-pick').length > 0`), true);
+  await page.click('[data-sel="done"]');
+
+  await tapAcross('#tabNav [data-section="accounts"]');
+  await page.waitFor(`document.querySelector('#tabNav [data-section="accounts"][aria-current="page"]') !== null`, { message: 'Accounts to open' });
+  await app.settled();
+  assert.deepEqual(page.errors, []);
 }));

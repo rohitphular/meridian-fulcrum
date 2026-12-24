@@ -308,6 +308,9 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 .pay-edit .msg{margin:0}
 .pay-act{margin-bottom:14px;justify-content:flex-end}
 .tx-act{margin-bottom:12px;justify-content:flex-end}
+/* a narrow screen keeps one action and More in sight; More shows the rest under them, one to a line (0.38) */
+.tx-more-btn{display:none}
+@media(max-width:719px){.tx-more-btn{display:inline-flex}.tx-act>.tx-sec{display:none}.tx-act.open>.tx-sec{display:inline-flex;order:1;flex:1 1 100%;justify-content:flex-start}}
 /* import: the setup form, then the statement's rows as a list, each with a 44px tick and its fields under it */
 .imp .msg{margin-bottom:12px}
 .imp .hint{margin:0}

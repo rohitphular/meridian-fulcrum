@@ -3,7 +3,7 @@ import { el, store } from './core/utils.js';
 import { icon, hideMsg, showMsg, showLoading, hideLoading, onLoadingCancel } from './core/ui.js';
 import { LedgerAPI } from './core/api.js';
 import { initNav, showSection, failCurrent, onOpen, redrawSection } from './core/nav.js';
-import { nameSections } from './core/paint.js';
+import { nameSections, initPress } from './core/paint.js';
 import { startAuth } from './core/auth.js';
 import { loadSettings, paintHeader } from './core/header.js';
 import { initMonths } from './core/months.js';
@@ -137,6 +137,8 @@ function init() {
 
   nameSections([...SECTIONS, ...FORMS]);
   initNav();
+  // A tap that lands while a screen is drawn again still counts (core/paint.js).
+  initPress();
   initMonths();
   initOffline();
   initAttention();

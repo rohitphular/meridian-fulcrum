@@ -152,13 +152,38 @@ function cardRepayments_(repaidBy, spentBy, accountOf) {
   return { cards: roundMoney_(cards), counted: roundMoney_(counted), words: subtypeWords_(kinds), countedWords: subtypeWords_(countedKinds) };
 }
 
+// Count once, for every other debt (a loan, a mortgage): recurring interest or
+// fees added to the debt itself are a commitment as spending, and the
+// recurring repayment to that debt pays them. So that much of the repayment,
+// debt by debt, is not a commitment a second time. Returns the amount to leave
+// out, as Home leaves it out of Debt repaid (monthSums_).
+//   repaidBy — { account id: what the month's recurring repayments pay it }
+//   costBy   — { account id: the month's recurring interest and fees added to it }
+function costRepayments_(repaidBy, costBy) {
+  let covered = 0;
+  Object.keys(costBy).forEach(function(id) {
+    covered += Math.min(roundMoney_(costBy[id]), roundMoney_(Object.prototype.hasOwnProperty.call(repaidBy, id) ? repaidBy[id] : 0));
+  });
+  return roundMoney_(covered);
+}
+
+// Whether a recurring transaction adds interest or a fee to a debt itself
+// (not a card: its repayments are no commitment at all). `category` is its
+// categories row or null, `from` the account it is paid from or null.
+function addsDebtCost_(category, from, cardLike) {
+  return category !== null && from !== null && textOf_(category.kind_key) === SPENDING_KIND && textOf_(category.category_key) === DEBT_COST_CATEGORY
+    && accountTypeKey_(from) === LIABILITY_TYPE && !isSpendableDebt_(from, cardLike);
+}
+
 // What `month` expects from the recurring transactions, as the Recurring
 // screen counts it: income, commitments (spending and debt repayments), and
 // the spending subcategories that have a commitment (`committed`). A
 // repayment to a card is a commitment only for the part that recurring
 // spending on that card does not cover (cardRepayments_): `cards` is the part
 // left out, `cardsCounted` the part inside `commitments`, each with the words
-// for the accounts it went to. Each occurrence counts at its expected amount;
+// for the accounts it went to. A repayment to any other debt is left out as
+// far as it pays recurring interest and fees added to that debt
+// (costRepayments_): `costRepaid`. Each occurrence counts at its expected amount;
 // one that was switched off counts only where it was confirmed.
 // `inPlan(amount, currency)` gives the amount in the currency of the plan, to
 // the penny.
@@ -169,10 +194,11 @@ function monthPlan_(month, inPlan) {
   const display = settingValue_('display_currency');
   const cardLike = spendableDebtSubtypes_();
   let income = 0, commitments = 0, count = 0;
-  const committed = {}, repaidBy = {}, spentBy = {};
+  const committed = {}, repaidBy = {}, spentBy = {}, loanRepaidBy = {}, costBy = {};
   readRecurring_().forEach(function(row) {
     const key = textOf_(row.subcategory_key);
-    const kind = Object.prototype.hasOwnProperty.call(categories, key) ? textOf_(categories[key].kind_key) : '';
+    const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
+    const kind = category === null ? '' : textOf_(category.kind_key);
     const from = Object.prototype.hasOwnProperty.call(accountOf, String(row.from_account_id)) ? accountOf[String(row.from_account_id)] : null;
     const to = Object.prototype.hasOwnProperty.call(accountOf, String(row.to_account_id)) ? accountOf[String(row.to_account_id)] : null;
     const holder = textOf_(row.from_account_id) !== '' && from !== null ? from : to;
@@ -186,11 +212,14 @@ function monthPlan_(month, inPlan) {
       else if (kind === SPENDING_KIND || key === RECURRING_DEBT_REPAYMENT) commitments += inPlan(amount, currency);
       if (kind === SPENDING_KIND) committed[key] = (committed[key] || 0) + inPlan(amount, currency);
       if (kind === SPENDING_KIND && isSpendableDebt_(from, cardLike)) spentBy[String(from.id)] = (spentBy[String(from.id)] || 0) + inPlan(amount, currency);
+      if (key === RECURRING_DEBT_REPAYMENT && to !== null && !isSpendableDebt_(to, cardLike)) loanRepaidBy[String(to.id)] = (loanRepaidBy[String(to.id)] || 0) + inPlan(amount, currency);
+      if (addsDebtCost_(category, from, cardLike)) costBy[String(from.id)] = (costBy[String(from.id)] || 0) + inPlan(amount, currency);
     });
   });
   const split = cardRepayments_(repaidBy, spentBy, accountOf);
+  const costRepaid = costRepayments_(loanRepaidBy, costBy);
   return {
-    income: roundMoney_(income), commitments: roundMoney_(commitments + split.counted), cards: split.cards, cardsWords: split.words,
+    income: roundMoney_(income), commitments: roundMoney_(commitments + split.counted - costRepaid), costRepaid: costRepaid, cards: split.cards, cardsWords: split.words,
     cardsCounted: split.counted, cardsCountedWords: split.countedWords, committed: committed, count: count,
   };
 }

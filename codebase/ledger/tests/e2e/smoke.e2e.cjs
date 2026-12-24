@@ -37,7 +37,7 @@ async function everyScreen(size, dark) {
 
   // The screens and forms that are opened from a section.
   await app.open('transactions');
-  await page.click('[data-export="export"]');
+  await app.action('[data-export="export"]');
   await page.locate('[data-scope="list"]');
   await look('Transactions, export open');
   await page.click('#txExportCancel');
@@ -45,12 +45,12 @@ async function everyScreen(size, dark) {
   await page.locate('label.tx-pick');
   await look('Transactions, selecting');
   await page.click('[data-sel="done"]');
-  await page.click('[data-view="deleted"]');
+  await app.action('[data-view="deleted"]');
   await app.says('#view h1', 'Recently deleted');
   await app.settled();
   await look('Recently deleted');
   await page.click('#txDeletedBack');
-  await page.click('[data-go="import"]');
+  await app.action('[data-go="import"]');
   await app.says('#view h1', 'Import statement');
   await app.settled();
   assert.equal(await page.eval('document.title'), 'Import statement \u00b7 Ledger');

@@ -48,7 +48,6 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height } = {}) {
     async newPage(size = { width, height }) {
       const page = await browser.newPage({ ...size, downloads });
       if (process.env.LEDGER_E2E_TRACE === '1') trace(page);
-      page.calm = () => app.idle(page);
       app.pages.push(page);
       return page;
     },
@@ -86,6 +85,15 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height } = {}) {
       else { await page.click('#moreToggle'); await page.click(`#moreGrid [data-section="${key}"]`); }
       await page.waitFor(`document.querySelector('[data-section="${key}"][aria-current="page"]') !== null`, { message: `${key} to be the current section` });
       await app.settled(page);
+    },
+
+    // Presses one of the actions above the Transactions list. On a phone all
+    // but one are folded under the More button (0.38), which is pressed first.
+    async action(selector, page = app.page) {
+      await app.idle(page);
+      const shown = await page.eval(`(() => { const n = document.querySelector(${JSON.stringify('.tx-act ' + selector)}); if (!n) return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`);
+      if (!shown) await page.click('.tx-act [data-more]');
+      await page.click('.tx-act ' + selector);
     },
 
     // What a part of the page says, as one line.

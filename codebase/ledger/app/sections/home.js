@@ -33,6 +33,7 @@ export function homePage(h, attention = null) {
     + _hero(d)
     + `<div class="grid home-tiles">${d.tiles.map(_tile).join('')}</div>`
     + cardsNote(d.cards_paid)
+    + cardsNote(d.cost_repaid)
     + (d.borrowed.warning ? `<div class="msg warn" role="status">${icon('info')}<div><b>${esc(d.borrowed.title)}</b> ${esc(d.borrowed.detail)}</div></div>` : '')
     + goalsCard(attention)
     + _where(d.where)
@@ -43,6 +44,8 @@ export function homePage(h, attention = null) {
 // Under the tiles, the server's sentence about what was paid to cards: it is in
 // no figure, because what was bought on them is already Spending. Nothing is
 // drawn when nothing was paid, or from a server that does not send it.
+// The same line is drawn for the part of a loan's repayments that paid
+// interest already in Spending (`cost_repaid`, since 0.38).
 export function cardsNote(paid) {
   if (paid === null || typeof paid !== 'object' || paid.show !== true || typeof paid.note !== 'string' || paid.note === '') return '';
   return `<p class="sub home-cards">${esc(paid.note)}</p>`;

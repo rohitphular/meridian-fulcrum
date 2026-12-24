@@ -82,8 +82,8 @@ project, deployment and sheet already exist.
 
 1. Raise the version in three places to the same number: `APP_VERSION` in
    `api/app-config.gs`, `LEDGER_VERSION` in `app/index.html`, `VERSION` in `app/sw.js`.
-   Several tests pin the number: `grep -rnF -e '0\.37' -e "'0.37'" codebase/ledger/tests`
-   lists them (put the current number in place of 0.37).
+   Several tests pin the number: `grep -rnF -e '0\.38' -e "'0.38'" codebase/ledger/tests`
+   lists them (put the current number in place of 0.38).
 2. `make ledger-test`, `make ledger-e2e`, `make ledger-jobs-test`. All three must pass.
 3. Backend: `make ledger-deploy DESC="ledger: what changed"`. Expect `Pushing to GAS
    draft (prod)...`, `Deploying new version on prod...`, `✓ Done.` and
@@ -120,7 +120,7 @@ developer key (section 5). `make ledger-logs` opens the Apps Script executions p
 | Command | Covers | Time |
 |---|---|---|
 | `make ledger-test` | The page's modules and the real `.gs` files on a stand-in for Apps Script: every action, every rule, and the source-text rules (escaping, one place for the network, every module listed, the versions equal). No network, no sheet, no browser | seconds |
-| `make ledger-e2e` | The real page in headless Chrome against the stand-in: every screen at phone and desktop size, add/edit/delete/undo/restore, bulk, export, import, reconcile, goals, offline and the outbox, lock, the version banner, the keyboard. Skipped with a notice if no Chrome is installed (`CHROME_BIN=/path/to/chrome` to choose one) | about 10 s |
+| `make ledger-e2e` | The real page in headless Chrome against the stand-in: every screen at phone and desktop size, add/edit/delete/undo/restore, bulk, export, import, the phone's More menu, a tap during a redraw, reconcile, goals, offline and the outbox, lock, the version banner, the keyboard. Skipped with a notice if no Chrome is installed (`CHROME_BIN=/path/to/chrome` to choose one) | about 10 s |
 | `make ledger-jobs-test` | The Python job: unit tests, and integration tests on a PostgreSQL it starts in a temporary folder (needs `initdb` and `pg_ctl` on the path; skipped without). Never the real database | about a minute |
 
 **A failing end-to-end test**
@@ -260,7 +260,17 @@ resort: remove `lg_outbox` from the site's local storage in the browser.
   see the rest. **Recently deleted:** 30 days.
 - **A session lasts 6 hours.** App problems keeps 500 rows.
 - **Reminders are in the app only:** the *Needs attention* card, the bell and the badge
-  on an installed app's icon. No push notification, no email.
+  on an installed app's icon. No push notification, no email (settled in 0.38: either
+  needs a new permission scope).
+- **A currency switched on later has no earlier rates.** A transaction dated before
+  its first rate is shown, left out of the totals, and the screen names the currency.
+  Nothing fetches the earlier rates. To count it, add that currency's rate for an
+  earlier day to `exchange_rates` by hand (units per gram of gold, like the other
+  rows, with its own `id` and an `updated_at`: `cicd/README.md`, *Editing a row by hand*).
+- **A transaction counts in full** whatever share of the account is yours; the share
+  is for balances, net worth and Total owed.
+- **On a phone, Transactions shows Select and More**; Import statement, Export and
+  Recently deleted are under More.
 - **All-time figures and Insights' older months are as of the last sync.**
 - **Only Chrome is driven by the end-to-end tests.** Safari, Firefox and installing to a
   home screen are checked by hand.

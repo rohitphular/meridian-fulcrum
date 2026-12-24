@@ -36,6 +36,44 @@ a recurring repayment to a card out of Commitments only as far as recurring spen
 that same card covers it, and counts the rest; Budget's planned surplus has the same
 commitments, and takes that much of the targets to be what the repayment pays for.
 
+Interest and fees are counted once too (since 0.38). Interest or a fee **added to a
+loan or mortgage itself** is Spending on the day it is added, and the repayment that
+later covers it would take the same money off Left over a second time. So, debt by
+debt, a month's repayments are Debt repaid only for what is over the interest and fees
+added to that debt in that month; Home says how much was left out, in a second sentence
+under the tiles (`cost_repaid`). Interest paid from the bank is money that left the
+bank on its own, and changes nothing. Insights uses Home's figures; Recurring and
+Budget's planned surplus leave a recurring repayment out of Commitments as far as it
+pays recurring interest added to that same debt, and say so; the `monthly-summary`
+report carries `cost_repaid`, and the Python job works it out by the same rule
+(`jobs/views/figures.py`). Debts is unchanged: Monthly repayments is what leaves the
+bank for each lender, and Cost of debt is beside it, never added to it.
+
+Rules that are settled (the reasons are in `specification/progress.md`, 0.38):
+
+- **Every amount is converted at the rate of its own day, or the latest one before
+  it.** There is no fixed rate anywhere. When a currency has no rate on or before a
+  day (it was switched on in the sheet after that day), nothing is guessed: the row is
+  shown in its own currency, left out of the totals, and the screen names the currency.
+  Nothing fetches earlier rates for a currency switched on later: the daily fetch and
+  the sync's Rates step add whole days that have no rate at all. Switching a currency
+  on is itself an edit in the sheet; rates typed into `exchange_rates` at the same time
+  are used like any other, and each such row needs its own `id` and an `updated_at`
+  (as in `cicd/README.md`, *Editing a row by hand*), or Pull stops and names the row.
+- **A transaction counts in full, as it was entered**, whatever share of the account
+  is yours. The share (`ownership_percent`) is for what is owned and owed: balances,
+  net worth, Total owed. Who a spend was for is its *Who for* split.
+- **Gold (`XAU`) as the display currency** shows grams to two places in every figure,
+  totals included (a total in pounds or rupees has no pennies). Amounts are kept to
+  0.01 g, as money is kept to 0.01.
+- **Reminders are in the app only**: the Needs attention card, the bell and the badge.
+  Email or a push notification would need a new permission scope.
+
+On a phone the Transactions screen keeps one action in sight (Select, or Import
+statement while the month is empty) and folds the others under **More**; which ones,
+and the button's word, come from the server (`view_transactions.actions_menu`). A wide
+screen shows them all, as before.
+
 A payee is added in one of two ways: by typing a new name in the Payee field of Add
 transaction, or with **New payee** on the Payees screen, before any transaction names
 it. Either way a name is compared after normalising (capitals, spaces, punctuation
@@ -573,8 +611,11 @@ on a temporary profile, and stops both when it ends, pass or fail.
   outside host fails the test that made it.
 - **A fixed day.** The backend and the page are both told it is 15 December 2026, so
   the figures in the assertions never change. Chrome's timezone is set to Europe/London.
-- **No sleeps.** Every step waits for what it needs to be on screen, with a time limit,
-  and no click or key press is sent while the app is still loading.
+- **No sleeps.** Every step waits for what it needs to be on screen, with a time limit.
+  A click is not held back until the app is idle (it was, until 0.38): a tap that lands
+  while a screen is drawn again is no longer lost (`initPress` in `app/core/paint.js`
+  clicks the same control in the new markup when the one that was pressed has gone),
+  and a test presses a control between its press and its release being replaced.
 - **Offline is real.** The stand-in drops every connection (so neither the page nor
   its service worker gets an answer) and Chrome is told it is offline, in that order;
   coming back, the connection returns first.
@@ -582,7 +623,7 @@ on a temporary profile, and stops both when it ends, pass or fail.
 | File | What it covers |
 |---|---|
 | `smoke.e2e.cjs` | Every section and every form screen, at 375×812 and 1280×800, light and dark: one visible `h1`, nothing wider than the window, no control under 44px, no `undefined` / `NaN` / `[object` on screen, no console error or uncaught exception, the tab's title names the section. The lock screen and a refused PIN. Reduced motion. That the checks themselves catch a broken screen |
-| `transactions.e2e.cjs` | Add through the form (amount typed key by key, category from the picker) → the list and Home's figures → edit → delete → Undo from the toast → delete → Recently deleted → Restore, at both sizes. Two rows given another category at once. Export: the downloaded file's name, byte order mark and first line. Import: a real CSV, a category "for every row like it", the import, and the same file again shown as already recorded |
+| `transactions.e2e.cjs` | Add through the form (amount typed key by key, category from the picker) → the list and Home's figures → edit → delete → Undo from the toast → delete → Recently deleted → Restore, at both sizes. Two rows given another category at once. Export: the downloaded file's name, byte order mark and first line. Import: a real CSV, a category "for every row like it", the import, and the same file again shown as already recorded. On a phone: Select and More in one row, More shows the three folded actions (44px each, the keyboard on the first), Escape puts them away, a wide screen shows all four. A tap whose control is replaced between press and release still counts, in a section and in the navigation |
 | `money.e2e.cjs` | Reconcile: a statement that disagrees, one that agrees, and what the Accounts row says after. A new goal reaching Home's cards, the bell's count and the list under it |
 | `offline.e2e.cjs` | With the network gone: the page still opens from the service worker and the lock screen says it needs a connection; signed in, a seen screen is shown with the offline notice and an unseen one says why it cannot be; a new transaction waits in the outbox (the pill says 1) and is sent on reconnecting. Cache Storage holds the app's own files only, never an answer of the backend |
 | `session.e2e.cjs` | Lock now leaves no figure anywhere in the page and ends the session on the server. A second tab has no session; locking one tab leaves the other. A newer version: the banner while signed in, the quiet reload at the lock screen, and no loop. An error thrown in the page reaches the server scrubbed and is listed under Settings → App problems after a reload |

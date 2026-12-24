@@ -22,6 +22,7 @@ let _mount = null;
 let _ticket = 0;
 let _typing = null;
 let _sending = false;
+let _moreWas = false;   // the folded actions were shown by the last draw
 
 // A month of rows, newest first, as the server sends them. The kind filter,
 // the search and the subcategory chip are sent to the server, which narrows
@@ -42,6 +43,13 @@ export function renderTransactions(mount) {
   mount.innerHTML = `<div id="txRoot">${_page()}</div>`;
   if (state.transactions.status === 'ok') _paint();
   _attachEvents();
+  // The folded actions were put away (Escape, or one of them was chosen) and
+  // took the keyboard with them: it goes back to the button that showed them.
+  const more = state.transactions.more === true;
+  // (Not when Export was chosen from them: its choices take the keyboard, _intoExport.)
+  const opener = _moreWas && !more && state.transactions.exporting !== true ? el('txRoot').querySelector('button[data-more]') : null;
+  _moreWas = more;
+  if (opener !== null && !el('txRoot').contains(document.activeElement)) opener.focus({ preventScroll: true });
   if (state.transactions.status === 'idle') _load();
 }
 
@@ -66,7 +74,7 @@ function _page() {
   const d = t.data;
   return pageHead('Transactions', ' ')
     + (selecting(d) ? selectionBar(d, state.selection) : '')
-    + screenActions(d, t.exporting === true)
+    + screenActions(d, t.exporting === true, t.more === true)
     + `<div class="ctl tx-filter"><select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>`
     + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div></div>`
     + '<div id="txList"></div>';
@@ -139,12 +147,24 @@ function _tick(box) {
   _syncSelection();
 }
 
+// Shows or puts away the actions a narrow screen folds under one button. The
+// keyboard goes to the first of them, and back to the button afterwards.
+function _showMore(open) {
+  const t = state.transactions;
+  t.more = open;
+  if (open) t.exporting = false;
+  _repaint();
+  const target = el('txRoot').querySelector(open ? '.tx-act > .tx-sec' : 'button[data-more]');
+  if (target !== null) target.focus({ preventScroll: true });
+}
+
 function _selectMode(on) {
   const t = state.transactions;
   state.selection = { on, ids: [], form: null };
   t.open = null;
   t.deleting = null;
   t.exporting = false;
+  t.more = false;
   _repaint();
   const target = on ? el('txRoot').querySelector('button[data-sel="all"]') : el('txRoot').querySelector('button[data-mode]');
   if (target !== null) target.focus({ preventScroll: true });
@@ -319,6 +339,9 @@ function _attachEvents() {
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b !== null && b.id === 'txRetry') { _load(); return; }
+    if (b !== null && b.dataset.more !== undefined) { _showMore(state.transactions.more !== true); return; }
+    // One of the folded actions was chosen: they are put away again.
+    if (b !== null && (b.dataset.view ?? b.dataset.mode ?? b.dataset.go ?? b.dataset.export) !== undefined) state.transactions.more = false;
     if (b !== null && b.id === 'txDeletedRetry') { _loadDeleted(); return; }
     if (b !== null && b.id === 'txDeletedBack') { _showDeleted(false); return; }
     if (b !== null && b.dataset.restore !== undefined) { _restore([b.dataset.restore]); return; }
@@ -335,7 +358,7 @@ function _attachEvents() {
     if (b !== null && b.dataset.bulk !== undefined) { _openBulk(b.dataset.bulk); return; }
     if (b !== null && b.id === 'txBulkNo') { _closeBulk(); return; }
     if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
-    if (b !== null && (b.dataset.export !== undefined || b.id === 'txExportCancel')) { state.transactions.exporting = b.id === 'txExportCancel' ? false : !state.transactions.exporting; _repaint(); return; }
+    if (b !== null && (b.dataset.export !== undefined || b.id === 'txExportCancel')) { state.transactions.exporting = b.id === 'txExportCancel' ? false : !state.transactions.exporting; _repaint(); _intoExport(); return; }
     if (b !== null && b.dataset.scope !== undefined) { _export(b.dataset.scope); return; }
     if (b !== null && b.id === 'txAdd') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } })); return; }
     if (b !== null && b.id === 'txSubClear') { state.transactions.sub = ''; _refresh(); return; }
@@ -380,6 +403,13 @@ function _attachEvents() {
   });
 }
 
+// Export was chosen from the folded actions, which have gone and taken the
+// keyboard with them: it goes to the first of the choices.
+function _intoExport() {
+  const first = state.transactions.exporting === true && !el('txRoot').contains(document.activeElement) ? el('txExport')?.querySelector('button') ?? null : null;
+  if (first !== null) first.focus({ preventScroll: true });
+}
+
 // What is chosen or typed in the question an action asks. Another value is
 // another request: one sent before, whose answer was lost, is not answered for it.
 function _bulkValue(value) {
@@ -417,7 +447,7 @@ async function _ask(quiet = false) {
 }
 
 async function _load() {
-  state.transactions = { ...state.transactions, status: 'loading', data: null, message: '', open: null, deleting: null };
+  state.transactions = { ...state.transactions, status: 'loading', data: null, message: '', open: null, deleting: null, more: false };
   _repaint();
   if (await _ask()) _repaint();
 }

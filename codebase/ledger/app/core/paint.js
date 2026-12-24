@@ -1,4 +1,4 @@
-// How a section gets onto the screen. Three things happen here and nowhere
+// How a section gets onto the screen. These things happen here and nowhere
 // else, so every section has them without writing them:
 //
 //   1. A draw that throws never leaves "Loading…" on screen. One bad element
@@ -13,6 +13,8 @@
 //   4. The line under a field belongs to that field for a screen reader too
 //      (`tieHints`), and a save the server refused puts the focus on the
 //      sentence that says why (`viewMount`).
+//   5. A tap that lands while the screen is being drawn again is not lost
+//      (`initPress`, 0.38).
 import { state } from './state.js';
 import { esc } from './utils.js';
 import { pageHead, card, message, button } from './ui.js';
@@ -170,6 +172,58 @@ export function keepFocus(root, write) {
   if (target.value !== caret.value && target.value.trim() === caret.value.trim()) target.value = caret.value;
   if (target.value !== caret.value) return;
   try { target.setSelectionRange(caret.start, caret.end); } catch (_) { /* a field with no caret */ }
+}
+
+// ── A press the screen was drawn again under ──────────────────────────────────
+
+// A tap is a press and a release on the same element. A screen that is drawn
+// again between the two (an answer arrived from the server behind what was
+// shown from memory; what needs attention arrived; the navigation was drawn
+// again) replaces the control that was pressed with one just like it, and the
+// browser then sends no click: the tap is lost. So when the control that was
+// pressed is no longer in the page at the release, and the same control (the
+// same signature keepFocus goes by, and the same words) is under the pointer,
+// that one is clicked. Nothing else ever is: another control in that place is
+// left alone, and so is a press whose control is still there.
+const _PRESSABLE = 'button, [role="button"], a[href], label, summary';
+// A browser that works the click's target out at the release (a touch screen)
+// sends the click itself, at once. Only when none has come by then is one made.
+const _CLICK_WAIT_MS = 60;
+let _press = null;
+
+function _pressable(node) {
+  return node !== null && node !== undefined && typeof node.closest === 'function' ? node.closest(_PRESSABLE) : null;
+}
+
+function _samePress(press, node) {
+  return node !== null && node.disabled !== true && _signature(node) === press.signature && node.textContent === press.text;
+}
+
+// Called once (main.js). Listens on the document, so it holds for every
+// section, the navigation and the header alike, whoever draws them.
+export function initPress(doc = globalThis.document) {
+  doc.addEventListener('pointerdown', e => {
+    const control = e.isPrimary === false || e.button > 0 ? null : _pressable(e.target);
+    _press = control === null ? null : { node: control, signature: _signature(control), text: control.textContent };
+  }, true);
+  doc.addEventListener('pointercancel', () => { _press = null; }, true);
+  doc.addEventListener('pointerup', e => {
+    const press = _press;
+    _press = null;
+    if (press === null || press.node.isConnected !== false) return;   // still there: the browser sends the click
+    const under = () => _pressable(doc.elementFromPoint(e.clientX, e.clientY));
+    if (!_samePress(press, under())) return;
+    const seen = click => {
+      if (click.isTrusted === true && _samePress(press, _pressable(click.target))) done();
+    };
+    const done = () => { clearTimeout(timer); doc.removeEventListener('click', seen, true); };
+    const timer = setTimeout(() => {
+      done();
+      const now = under();
+      if (_samePress(press, now)) now.click();
+    }, _CLICK_WAIT_MS);
+    doc.addEventListener('click', seen, true);
+  }, true);
 }
 
 // ── A field and the line under it ─────────────────────────────────────────────

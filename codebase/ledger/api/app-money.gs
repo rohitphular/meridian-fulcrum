@@ -118,13 +118,16 @@ function groupDigits_(digits, indian) {
 }
 
 // Returns money(amount, currencyCode, places): "£127.91", "−£1,510.00",
-// "₹1,25,00,000". `places` defaults to two; totals pass 0. The currencies tab
+// "₹1,25,00,000". `places` defaults to two; totals pass 0, which gold (the
+// display currency XAU, in grams) does not follow. The currencies tab
 // is read once, when the formatter is made.
 function moneyFormatter_() {
   const symbolOf = {};
   readLookup_('currencies').forEach(function(row) { symbolOf[textOf_(row.currency_code)] = textOf_(row.symbol); });
   return function(amount, code, places) {
-    const dp = places === undefined ? MONEY_DECIMALS : places;
+    // Gold always keeps its two places: a whole gram is far too much money to
+    // round a total to (0.38), where a whole pound or rupee is not.
+    const dp = places === undefined || code === GOLD_CODE ? MONEY_DECIMALS : places;
     const parts = Math.abs(Number(amount)).toFixed(dp).split('.');
     const negative = Number(amount) < 0 && Number(parts.join('.')) !== 0;
     parts[0] = groupDigits_(parts[0], INDIAN_GROUPING_CURRENCIES.indexOf(code) !== -1);
