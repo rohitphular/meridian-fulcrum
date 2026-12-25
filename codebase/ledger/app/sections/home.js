@@ -19,7 +19,7 @@ export function renderHome(mount) {
 }
 
 // `attention` is view_attention's answer (core/attention.js), or null: the
-// card at the very top and the Goals card are drawn from it, each only when
+// card of what needs attention and the Goals card are drawn from it, each only when
 // the server sent something for it.
 export function homePage(h, attention = null) {
   if (h.status === 'failed') {
@@ -27,18 +27,22 @@ export function homePage(h, attention = null) {
   }
   if (h.status !== 'ok') return pageHead('Home') + card('', '<p class="mut" role="status">Loading the month…</p>');
   const d = h.data;
+  // Composition (0.42): the month's own figures lead (A); what needs doing and
+  // the goals follow (B); then where the money went and the longer history (C).
+  // On a wide window B stands beside A and C instead of over them, and with no
+  // B the history stands beside the figures.
+  const aside = attentionCard(attention) + goalsCard(attention);
   return pageHead(d.title)
-    + attentionCard(attention)
     + (d.note === '' ? '' : message('warn', d.note))
+    + `<div class="home-grid${aside === '' ? ' solo' : ''}"><div class="home-a">`
     + _hero(d)
     + `<div class="grid home-tiles">${d.tiles.map(_tile).join('')}</div>`
     + cardsNote(d.cards_paid)
     + cardsNote(d.cost_repaid)
     + (d.borrowed.warning ? `<div class="msg warn" role="status">${icon('info')}<div><b>${esc(d.borrowed.title)}</b> ${esc(d.borrowed.detail)}</div></div>` : '')
-    + goalsCard(attention)
-    + _where(d.where)
-    + worthCard(d.worth_by_month)
-    + earlierCard(d, runMode());
+    + '</div>'
+    + (aside === '' ? '' : `<div class="home-b">${aside}</div>`)
+    + `<div class="home-c">${_where(d.where)}${worthCard(d.worth_by_month)}${earlierCard(d, runMode())}</div></div>`;
 }
 
 // Under the tiles, the server's sentence about what was paid to cards: it is in

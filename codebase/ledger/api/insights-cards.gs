@@ -7,7 +7,8 @@
 // ── 1. Am I spending less than I earn? ────────────────────────────────────────
 
 // Income, Spending and Left over for each month, as Home has them, and the
-// savings rate: what was kept of the income, (income − spending) ÷ income.
+// savings rate: what was kept of the income, (income − spending) ÷ income;
+// a dash where income was too small for one to mean anything (savingsRate_).
 // Left over is Home's: what remains after debt repayments and investing too.
 function insightEarning_(months, flows, known, cardKinds, whole, unit) {
   const series = [
@@ -40,7 +41,8 @@ function insightEarning_(months, flows, known, cardKinds, whole, unit) {
     needs_text: '',
     lines: [
       { text: 'Over ' + over + ': income ' + whole(income) + ', spending ' + whole(spending) + ', left over ' + whole(left) + '.' },
-      { text: rate === '' ? 'No income was recorded, so there is no savings rate.'
+      { text: !(income > 0) ? 'No income was recorded, so there is no savings rate.'
+        : rate === '' ? 'You spent ' + whole(-kept) + ' more than came in. With so little income in the period, a savings rate would mean nothing.'
         : kept >= 0 ? 'You kept ' + rate + ' of your income: ' + whole(kept) + ' more came in than was spent.'
         : 'You spent ' + whole(-kept) + ' more than came in: a savings rate of ' + rate + '.' },
     ].concat(cards > 0 ? [cardsLine] : []),

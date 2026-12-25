@@ -30,9 +30,13 @@ function parseNumber_(value) {
   return Number.isFinite(n) ? n : null;
 }
 
-// The largest amount of money the app takes, in any currency: below a million
-// million. Beyond it a binary number no longer holds every penny.
-const MONEY_LIMIT = 1e12;
+// The largest amount of money the app takes in one field, in any currency:
+// below ten thousand million (0.42; a million million before). A binary number
+// holds every penny up to about ninety million million, and a balance or a
+// total adds many amounts up: with this ceiling nine thousand of the largest
+// still add up to the penny. Nothing a person owns, owes or is paid comes
+// near it; a figure beyond it is a slip of the keyboard.
+const MONEY_LIMIT = 1e10;
 
 // Money may be typed the way the app writes it: one currency sign in front,
 // with the minus on either side of it and spaces around it ("£5", "£ 5",
@@ -56,7 +60,7 @@ const MONEY_FORMAT_TEXT = 'Enter a number like 12.50: a full stop for the pennie
 //                       currency sign is taken away; with MONEY_FORMAT_TEXT
 //                       as its sentence unless nothing was typed
 //   'amount_decimals'   more than two decimal places: never rounded silently
-//   'amount_too_large'  a million million or more, either side of zero
+//   'amount_too_large'  MONEY_LIMIT or more, either side of zero
 // A number sent as a number is read by its shortest text, so 1.005 has three
 // places and 1e21 is not a number.
 function moneyField_(value, code) {

@@ -7,7 +7,7 @@ import { nowIn } from '../core/clock.js';
 import { showMsg } from '../core/ui.js';
 import { keep, WAITS } from '../core/outbox.js';
 import { WORDS } from '../core/offline.js';
-import { newRequestId, draftRequestId, _category, twoCurrencies, rateLine, transactionBody, chosenWho, whoChips, toggleWho, splitHint, editDraft, endEdit, endConfirm, rememberSent, correctionLost, correctSaved } from './add-draft.js';
+import { newRequestId, draftRequestId, _category, twoCurrencies, rateLine, transactionBody, whenSent, chosenWho, whoChips, toggleWho, splitHint, editDraft, endEdit, endConfirm, rememberSent, correctionLost, correctSaved, CORRECTION_TEXT } from './add-draft.js';
 import { payeePrefill, applyPayeeMemory, undoPayeeMemory } from './add-payee.js';
 import { _now, UNREADABLE, _page, _stored, _paintPicks } from './add-form.js';
 
@@ -16,7 +16,7 @@ import { _now, UNREADABLE, _page, _stored, _paintPicks } from './add-form.js';
 // (add-form.js). Everything they export is still imported from here.
 export {
   newRequestId, draftRequestId, settle, pickList, chosenAccount, chosenSides, twoCurrencies, amountLabel, rateLine, blocked, needsSecond, transactionBody,
-  hasWho, chosenWho, sameKeys, whoChips, toggleWho, splitHint, editDraft, endEdit, startConfirm, endConfirm,
+  hasWho, chosenWho, sameKeys, whoChips, toggleWho, splitHint, editDraft, endEdit, startConfirm, endConfirm, whenSent,
   draftText, rememberSent, CORRECTION_TEXT, correctionLost, correctSaved,
 } from './add-draft.js';
 export { payeeList, payeePrefill, whoPrefill, applyPayeeMemory, undoPayeeMemory } from './add-payee.js';
@@ -103,8 +103,21 @@ export function startRepeat(add, transaction) {
 function _capture() {
   if (el('addForm') === null) return;
   const d = state.add.draft;
-  el('addForm').querySelectorAll('[data-field]').forEach(input => { d[input.dataset.field] = input.value.trim(); });
+  // Emptied by hand is not "now": it is kept empty, and a save says so.
+  let whenEmpty = false;
+  el('addForm').querySelectorAll('[data-field]').forEach(input => {
+    d[input.dataset.field] = input.value.trim();
+    if (input.dataset.field === 'when') whenEmpty = input.value === '';
+  });
+  d.whenEmpty = whenEmpty;
   if (d.when === _now) d.when = '';   // untouched: it means now, whenever it is saved
+}
+
+// Takes the refusal off the screen: what it was about is being corrected.
+function _dropError() {
+  state.add.error = '';
+  const shown = el('addForm')?.querySelector(':scope > .msg.err') ?? null;
+  if (shown !== null) shown.remove();
 }
 
 function _choose(key, kind) {
@@ -212,7 +225,16 @@ async function _save(more = false) {
   const category = _category(form, a.sub);
   const loaded = a.editing === null ? null : (a.editing.who?.keys ?? []);
   const confirming = a.editing === null ? a.confirming ?? null : null;
-  const body = transactionBody(a.draft, category, a.draft.when === '' ? nowIn(form.timezone) : a.draft.when, form, loaded, confirming === null ? '' : confirming.recurring_id, a.editing === null && confirming === null ? a.split ?? null : null);
+  // When was emptied: nothing is sent (nor kept for later while offline), and
+  // the server's own sentence for it is shown.
+  if (a.draft.whenEmpty === true && typeof form.when_required_text === 'string' && form.when_required_text !== '') {
+    a.error = form.when_required_text;
+    a.flash = null;
+    _repaint();
+    el('addWhen')?.focus({ preventScroll: true });
+    return;
+  }
+  const body = transactionBody(a.draft, category, whenSent(a.draft, nowIn(form.timezone)), form, loaded, confirming === null ? '' : confirming.recurring_id, a.editing === null && confirming === null ? a.split ?? null : null);
   if (a.editing !== null) { _saveEdit(body); return; }
   a.saving = true;
   rememberSent(a);
@@ -273,6 +295,7 @@ async function _save(more = false) {
     a.draft.description = '';
     a.lastWhen = a.draft.when;
     a.draft.when = '';
+    a.draft.whenEmpty = false;
     a.draft.payee = '';
     a.split = null;
     a.filled = null;
@@ -306,6 +329,31 @@ async function _save(more = false) {
   a.flash = null;
   _repaint();
   if (el('addForm') !== null) el('addForm').scrollIntoView({ block: 'start' });
+}
+
+// "It is this one" (Recurring → Confirm, when the server named a transaction
+// that may already be the expected item): that transaction is tied to the
+// item and nothing new is saved. Then back to Recurring, as after a save.
+async function _isThis() {
+  const a = state.add;
+  const c = a.confirming ?? null;
+  if (a.saving || c === null || (c.possible ?? null) === null) return;
+  a.saving = true;
+  const response = await LedgerAPI.linkRecurring(c.recurring_id, c.date, c.possible.transaction_id);
+  a.saving = false;
+  if (response.ok !== true) {
+    a.error = response.message;
+    _repaint();
+    if (el('addForm') !== null) el('addForm').scrollIntoView({ block: 'start' });
+    return;
+  }
+  showMsg(response.data.message);
+  if (a.confirming === c) {
+    endConfirm(a);
+    window.scrollTo(0, 0);
+    state.section = 'recurring';
+  }
+  document.dispatchEvent(new CustomEvent('lg:reload'));
 }
 
 // ── Saving an edit ────────────────────────────────────────────────────────────
@@ -376,6 +424,7 @@ function _attachEvents() {
     if (b.dataset.go !== undefined) { _capture(); document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (state.options.status !== 'ok') return;
     const a = state.add;
+    if (b.id === 'addIsThis') { _isThis(); return; }
     if (b.id === 'addSaveMore') { if (!b.disabled) { _capture(); _save(true); } return; }
     if (b.id === 'addFillUndo') {
       _capture();
@@ -385,6 +434,7 @@ function _attachEvents() {
     if (b.id === 'addWhenLast') {
       _capture();
       a.draft.when = a.lastWhen;
+      a.draft.whenEmpty = false;
       _repaint();
       el('addWhen')?.focus({ preventScroll: true });
       return;
@@ -433,6 +483,9 @@ function _attachEvents() {
     // locks the app, finds what was typed.
     if (e.target.dataset.field !== undefined) _capture();
     if (e.target.id === 'addPayee') _payeeTyped();
+    // A refusal goes once an amount or When is being corrected (never the
+    // notice that the entry was already saved: that one says what to press).
+    if (state.add.error !== '' && state.add.error !== CORRECTION_TEXT && ['amount', 'amount2', 'when'].includes(e.target.dataset.field)) _dropError();
     // The implied rate follows the two amounts as they are typed.
     if (el('addRate') !== null && e.target.closest('.field') !== null && ['amount', 'amount2'].includes(e.target.dataset.field)) {
       _capture();

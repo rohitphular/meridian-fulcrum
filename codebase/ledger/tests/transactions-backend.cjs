@@ -194,7 +194,9 @@ test('rule 7: nothing may be dated before the account\'s tracking_from', () => {
 
 test('occurred_at: missing, unreadable or more than a day ahead is refused', () => {
   const { runtime, ids } = setup();
-  for (const when of ['', undefined, 'yesterday', '2026-02-30T10:00', '2026-12-20T25:00', '20/12/2026 10:00', '=NOW()']) refused(runtime, spend(ids, { occurred_at: when }), 'occurred_at_invalid');
+  for (const when of ['yesterday', '2026-02-30T10:00', '2026-12-20T25:00', '20/12/2026 10:00', '=NOW()']) refused(runtime, spend(ids, { occurred_at: when }), 'occurred_at_invalid');
+  // Nothing at all is its own refusal, with its own sentence (0.42).
+  for (const when of ['', undefined, '   ']) refused(runtime, spend(ids, { occurred_at: when }), 'occurred_at_required');
   refused(runtime, spend(ids, { occurred_at: '2026-12-22T12:01' }), 'occurred_at_invalid');   // now is 21 Dec 12:00
   refused(runtime, spend(ids, { timezone: 'Mars/Olympus' }), 'occurred_at_invalid');
   saved(runtime.post(spend(ids, { occurred_at: '2026-12-22T12:00' })));   // exactly a day ahead

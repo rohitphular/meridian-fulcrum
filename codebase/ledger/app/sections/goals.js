@@ -82,7 +82,7 @@ export function goalsPage(g) {
     + (d.goals.length === 0
       ? (forming ? '' : `<div class="card">${emptyState(d.icon, d.empty_text, button(d.add_label, { iconName: 'plus', data: { add: 'goal' } }))}</div>`)
       : `<div class="goals">${d.goals.map(goal => goalCard(goal, g, d)).join('')}</div>`)
-    + _closed(d);
+    + _closed(d, g);
 }
 
 // One goal: its name and state, the bar with its figures as text beside it,
@@ -91,9 +91,10 @@ export function goalCard(goal, g, d) {
   const open = g.open === goal.id;
   const line = [goal.kind_label, goal.account_name, goal.date_text].filter(part => typeof part === 'string' && part !== '').join(' \u00b7 ');
   const figures = [goal.progress_text, goal.needed_text].filter(part => typeof part === 'string' && part !== '').join(' \u00b7 ');
-  const acts = g.closing === goal.id
-    ? `<span class="acc-ask">${esc(d.confirm.text)}</span>${button(d.confirm.yes_label, { iconName: 'check', variant: 'primary', data: { act: 'close-yes', id: goal.id } })}${button(d.confirm.no_label, { iconName: 'x', data: { act: 'close-no', id: goal.id } })}`
-    : button(d.edit_label, { iconName: 'pencil', data: { act: 'edit', id: goal.id } }) + button(goal.close_label, { iconName: 'check', data: { act: 'close', id: goal.id } });
+  const acts = g.closing !== goal.id
+    ? button(d.edit_label, { iconName: 'pencil', data: { act: 'edit', id: goal.id } }) + button(goal.close_label, { iconName: 'check', data: { act: 'close', id: goal.id } }) + _deleteButton(d, goal.id)
+    : g.asking === 'delete' ? _deleteAsk(d, goal.id)
+    : `<span class="acc-ask">${esc(d.confirm.text)}</span>${button(d.confirm.yes_label, { iconName: 'check', variant: 'primary', data: { act: 'close-yes', id: goal.id } })}${button(d.confirm.no_label, { iconName: 'x', data: { act: 'close-no', id: goal.id } })}`;
   return `<div class="card goal">`
     + `<div class="row tap" tabindex="0" role="button" aria-expanded="${open}" data-open="${esc(goal.id)}">${chip(goal.icon, goal.tone)}`
     + `<div class="body"><div class="t">${esc(goal.name)}</div><div class="m">${esc(line)}</div></div>`
@@ -105,12 +106,35 @@ export function goalCard(goal, g, d) {
     + '</div>';
 }
 
-// The goals that were closed: kept, and never changed again.
-function _closed(d) {
+// Whether the server offers to delete a goal: its button and its question.
+const _canDelete = d => typeof d.delete_label === 'string' && d.delete_label !== '' && d.delete_confirm !== null && typeof d.delete_confirm === 'object';
+
+// Delete, as the server names it, and the question it asks first. The same
+// two for an open goal and for a closed one.
+function _deleteButton(d, id) {
+  return _canDelete(d) ? button(d.delete_label, { iconName: 'trash', data: { act: 'delete', id } }) : '';
+}
+
+function _deleteAsk(d, id) {
+  return `<span class="acc-ask">${esc(d.delete_confirm.text)}</span>${button(d.delete_confirm.yes_label, { iconName: 'trash', variant: 'danger', data: { act: 'delete-yes', id } })}${button(d.delete_confirm.no_label, { iconName: 'x', data: { act: 'delete-no', id } })}`;
+}
+
+// The goals that were closed: kept, and never changed again. One opens to the
+// one thing that can still be done with it: deleting it.
+function _closed(d, g) {
   if (d.closed.length === 0) return '';
-  const rows = d.closed.map(row => `<div class="row" role="listitem">${chip(row.icon)}<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.text)}</div></div>`
-    + `<div class="amt"><span class="badge ${esc(row.badge.tone)}">${esc(row.badge.label)}</span></div></div>`).join('');
-  return `<div class="card"><h2>${esc(d.closed_title)}</h2><div class="list" role="list">${rows}</div></div>`;
+  const offered = _canDelete(d);
+  const rows = d.closed.map(row => {
+    const open = offered && g.open === row.id;
+    const body = `${chip(row.icon)}<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.text)}</div></div>`
+      + `<div class="amt"><span class="badge ${esc(row.badge.tone)}">${esc(row.badge.label)}</span></div></div>`;
+    // From a server that offers nothing for a closed goal, the plain list it always was.
+    if (!offered) return `<div class="row" role="listitem">${body}`;
+    return `<div class="row tap${open ? ' open' : ''}" tabindex="0" role="button" aria-expanded="${open}" data-open="${esc(row.id)}">${body}`
+      + (open ? `<div class="row-acts goal-acts">${g.error_id === row.id && g.error !== '' ? message('err', g.error) : ''}`
+        + `${g.closing === row.id && g.asking === 'delete' ? _deleteAsk(d, row.id) : _deleteButton(d, row.id)}</div>` : '');
+  }).join('');
+  return `<div class="card"><h2>${esc(d.closed_title)}</h2><div class="list"${offered ? '' : ' role="list"'}>${rows}</div></div>`;
 }
 
 function _options(list, chosen) {
@@ -147,6 +171,8 @@ function _form(g, d) {
 // ── The form's state ──────────────────────────────────────────────────────────
 
 const _goal = id => state.goals.data.goals.find(goal => goal.id === id);
+// A goal by id, open or closed: either can be deleted.
+const _anyGoal = id => _goal(id) ?? state.goals.data.closed.find(row => row.id === id);
 
 // Before the screen is drawn: a new form gets its draft once the lists are
 // there; a form, an open row or a question about a goal that is no longer in
@@ -154,7 +180,7 @@ const _goal = id => state.goals.data.goals.find(goal => goal.id === id);
 function _settle() {
   const g = state.goals;
   if (g.status !== 'ok') return;
-  if (g.closing !== null && _goal(g.closing) === undefined) g.closing = null;
+  if (g.closing !== null && _anyGoal(g.closing) === undefined) g.closing = null;
   const f = g.form;
   if (f === null) return;
   if (f.id !== null && _goal(f.id) === undefined) { g.form = null; return; }
@@ -265,6 +291,38 @@ async function _close(id) {
   _repaint();
 }
 
+// Deletes a goal, open or closed. The toast offers to take it back, under the
+// server's word for it, for as long as it shows.
+async function _delete(id) {
+  const g = state.goals;
+  const goal = _anyGoal(id);
+  if (_sending || goal === undefined) return;
+  _sending = true;
+  const response = await LedgerAPI.deleteGoal(id, goal.updated_at);
+  _sending = false;
+  if (response.ok === true) {
+    const undo = typeof response.data.undo_label === 'string' && response.data.undo_label !== '' ? { label: response.data.undo_label, run: () => _restore(id) } : null;
+    showMsg(response.data.message, 'success', undo);
+    document.dispatchEvent(new CustomEvent('lg:reload'));
+    return;
+  }
+  if (GONE.includes(response.error) || LOST_ANSWERS.includes(response.error)) { showMsg(response.message, 'warn'); document.dispatchEvent(new CustomEvent('lg:reload')); return; }
+  g.closing = null;
+  g.error = response.message;
+  g.error_id = id;
+  _repaint();
+}
+
+// The toast's Undo: the goal is back as it was, or the server says why not.
+async function _restore(id) {
+  if (_sending) return;
+  _sending = true;
+  const response = await LedgerAPI.restoreGoal(id);
+  _sending = false;
+  if (response.ok === true) { _saved(response.data.message); return; }
+  showMsg(response.message, 'warn');
+}
+
 // ── Events ────────────────────────────────────────────────────────────────────
 
 function _attachEvents() {
@@ -282,8 +340,10 @@ function _attachEvents() {
       if (b.id === 'goalCancel') { g.form = null; _repaint(); return; }
       const { act, id } = b.dataset;
       if (act === 'edit') { _openForm(id); return; }
-      if (act === 'close' || act === 'close-no') { g.closing = act === 'close' ? id : null; g.error = ''; _repaint(); return; }
+      if (act === 'close' || act === 'close-no') { g.closing = act === 'close' ? id : null; g.asking = 'close'; g.error = ''; _repaint(); return; }
+      if (act === 'delete' || act === 'delete-no') { g.closing = act === 'delete' ? id : null; g.asking = 'delete'; g.error = ''; _repaint(); return; }
       if (act === 'close-yes') _close(id);
+      if (act === 'delete-yes') _delete(id);
       return;
     }
     if (e.target.closest('.row-acts') !== null) return;

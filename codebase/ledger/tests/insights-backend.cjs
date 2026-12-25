@@ -289,7 +289,8 @@ test('where each bar sits is worked out by the server: from the zero line up, or
   assert.deepEqual(chart.columns[0].bars.map(entry => [entry.key, entry.tone, entry.from, entry.size]), [['income', 'teal', '40.00', '20.00'], ['spending', 'ember', '40.00', '60.00'], ['left', 'neg', '0.00', '40.00']]);
   assert.equal(chart.columns[0].text, 'December 2026: Income \u00a3100, Spending \u00a3300, Left over \u2212\u00a3200');
   assert.deepEqual([chart.columns[0].label, chart.columns[0].year], ['Dec', '2026']);
-  assert.equal(card.lines[1].text, 'You spent \u00a3200 more than came in: a savings rate of \u2212200%.');
+  // Three times the income was spent: a rate of \u2212200% would be a number about nothing, so none is given (0.42).
+  assert.equal(card.lines[1].text, 'You spent \u00a3200 more than came in. With so little income in the period, a savings rate would mean nothing.');
   assert.equal(card.tables[0].rows[0].cells[2].tone, 'neg');
 });
 
@@ -705,7 +706,7 @@ test('view_insights is a GET behind sign-in that writes nothing, is never cached
   w.runtime.ctx.forgetTransactions_();
   assert.equal(bar(cardOf(w.insights('12m'), 'earning').charts[0], '2026-12', 'income').amount, '2300.00');
   assert.equal(bar(cardOf(first, 'earning').charts[0], '2026-12', 'income').amount, '2200.00');
-  assert.equal(w.runtime.get({ action: 'ping' }).data.version, '0.41');
+  assert.equal(w.runtime.get({ action: 'ping' }).data.version, '0.42');
 });
 
 test('a year of months is answered well inside the time a request has, from a sheet holding its window', () => {

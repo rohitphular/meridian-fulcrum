@@ -6,6 +6,8 @@
 //   create_goal   a new goal (the same create sent twice is one row)
 //   update_goal   changes one that is open
 //   close_goal    closes it: the row is kept, marked reached or closed
+//   delete_goal   takes one made by mistake out of the list, open or closed
+//   restore_goal  brings a deleted one back (the Undo of delete_goal)
 // Every figure is in the linked account's own currency. Nothing is stored but
 // the goal itself: progress, pace and state are worked out when asked for.
 // An account backs one open goal at a time, so a balance is never counted
@@ -372,7 +374,7 @@ function viewGoals_() {
     const reached = textOf_(row.outcome) === GOAL_ACHIEVED;
     const account = Object.prototype.hasOwnProperty.call(nameOf, textOf_(row.account_id)) ? nameOf[textOf_(row.account_id)] : '';
     return {
-      id: String(row.id), name: textOf_(row.name), icon: kind === undefined ? GOAL_ICON : kind.icon,
+      id: String(row.id), updated_at: isoText_(row.updated_at), name: textOf_(row.name), icon: kind === undefined ? GOAL_ICON : kind.icon,
       badge: { label: reached ? 'Reached' : 'Closed', tone: reached ? 'ok' : '' },
       text: [kind === undefined ? '' : kind.label, account, 'closed ' + shortDay_(dayText_(row.closed_on))].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       _closedOn: dayText_(row.closed_on),
@@ -389,7 +391,9 @@ function viewGoals_() {
       sub:          words.sub,
       icon:         GOAL_ICON,
       add_label:    words.add_label,
-      empty_text:   words.empty_text,
+      // With no open goal: the words for no goal at all, or for when the
+      // Closed list below still has some.
+      empty_text:   closed.length > 0 ? words.none_open_text : words.empty_text,
       // The strip under the title (0.41): how many goals are open, then how
       // many stand in each state, in the order the cards are in. None while
       // there is no open goal.
@@ -399,6 +403,9 @@ function viewGoals_() {
       closed:       closed,
       edit_label:   words.edit_label,
       confirm: { text: words.confirm_text, yes_label: words.confirm_label, no_label: words.keep_label },
+      // Deleting a goal, open or closed: the button, and the question before it.
+      delete_label: words.delete_label,
+      delete_confirm: { text: words.delete_text, yes_label: words.delete_yes, no_label: words.delete_no },
       form: {
         new_title:    words.new_title,
         edit_title:   words.edit_title,
@@ -483,6 +490,44 @@ function closeGoal_(body) {
   console.log('closeGoal_: id=' + row.id + ' outcome=' + row.outcome);
   return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, closed_on: row.closed_on, outcome: row.outcome,
     message: reached ? textOf_(row.name) + ' is reached and closed.' : textOf_(row.name) + ' is closed.' } };
+}
+
+// Takes a goal out of the list, open or closed: one made by mistake. The row
+// stays in the sheet, marked deleted, and restore_goal brings it back; the
+// answer says what the button that does so is called.
+function deleteGoal_(body) {
+  forgetGoals_();
+  const row = findGoal_(readGoals_(), body.id);
+  if (row === undefined) return { ok: false, error: 'goal_not_found' };
+  const stale = checkFresh_(row, body.expected_updated_at);
+  if (stale !== null) return stale;
+  writeObject_(goalsSheet_(), softDelete_(row));
+  forgetGoals_();
+  console.log('deleteGoal_: id=' + row.id);
+  return { ok: true, data: { id: String(row.id), message: 'Deleted ' + textOf_(row.name) + '.', undo_label: goalWords_().undo_label } };
+}
+
+// Brings a deleted goal back as it was. An open one is refused while its
+// account backs another open goal: a balance is never counted twice.
+function restoreGoal_(body) {
+  forgetGoals_();
+  const wanted = textOf_(body.id);
+  if (wanted === '' || existingSheet_(GOALS_SHEET) === null) return { ok: false, error: 'goal_not_found' };
+  const row = sheetToObjects(goalsSheet_()).find(function(entry) { return String(entry.id) === wanted; });
+  if (row === undefined) return { ok: false, error: 'goal_not_found' };
+  if (isoText_(row.deleted_at) === '') return { ok: false, error: 'goal_not_deleted' };
+  if (isOpenGoal_(row)) {
+    const other = readGoals_().find(function(entry) { return isOpenGoal_(entry) && textOf_(entry.account_id) === textOf_(row.account_id); });
+    if (other !== undefined) {
+      return { ok: false, error: 'goal_account_taken',
+        message: 'Its account now backs the goal \u201c' + textOf_(other.name) + '\u201d, so ' + textOf_(row.name) + ' cannot be brought back. Close or delete that goal first.' };
+    }
+  }
+  row.deleted_at = '';
+  writeObject_(goalsSheet_(), stampUpdate_(row));
+  forgetGoals_();
+  console.log('restoreGoal_: id=' + row.id);
+  return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, message: textOf_(row.name) + ' is back.' } };
 }
 
 // ── What Home shows ───────────────────────────────────────────────────────────

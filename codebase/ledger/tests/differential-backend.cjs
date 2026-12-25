@@ -203,7 +203,7 @@ for (const seed of SEEDS) {
       same(display + ' Budget spending', budget.spending.amount, sum.spending);
       // However a spend is split between people, the parts add up to it exactly.
       same(display + ' Budget by person', budget.beneficiaries.rows.reduce((total, row) => total + pence(row.amount), 0) / 100, sum.spending);
-      same(display + ' Budget by category', budget.groups.reduce((total, group) => total + pence(group.spent), 0) / 100, sum.spending);
+      same(display + ' Budget by category', budget.groups.reduce((total, group) => total + pence(group.total), 0) / 100, sum.spending);   // `total`: a category's `spent` is what counts against its targets (0.42)
       const lines = Object.fromEntries(budget.groups.flatMap(group => group.rows).map(row => [row.key, row]));
       for (const [key, spent] of Object.entries(byKey)) same(display + ' Budget ' + key, lines[key].spent, spent);
       for (const [key, target] of Object.entries(w.targets)) {

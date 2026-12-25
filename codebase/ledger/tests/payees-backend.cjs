@@ -393,7 +393,7 @@ test('get_options: active payees by name, and each subcategory names the ones mo
   assert.deepEqual(form.payees, data.payees);
   assert.equal(form.payee_hint, 'Pick a payee, or type a new name to add it.');
   const of = key => form.categories.find(row => row.subcategory_key === key);
-  assert.deepEqual(of('groceries').payee, { label: 'Payee', placeholder: 'Tesco', ids: [id('Aldi'), id('Boots'), id('Tesco')] });
+  assert.deepEqual(of('groceries').payee, { label: 'Payee', placeholder: 'Corner Grocer', ids: [id('Aldi'), id('Boots'), id('Tesco')] });
   assert.deepEqual(of('eating-out').payee.ids, [id('Tesco'), id('Wahaca')]);
   assert.deepEqual(of('rent').payee.ids, []);
   assert.deepEqual([of('monthly-pay').payee.label, of('monthly-pay').payee.ids], ['Paid by', [id('Vega Investments')]]);

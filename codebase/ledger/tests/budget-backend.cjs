@@ -193,7 +193,8 @@ test('a category adds up its subcategories: Food with groceries 250 and takeaway
   spend('eating-out', '31.50');
   const food = group(view(), 'food');
   assert.deepEqual([food.name, food.spent, food.spent_text, food.has_target, food.target, food.of_text, food.left, food.left_text, food.over, food.badge],
-    ['Food', '223.50', '£223.50', true, '250.00', 'of £250', '58.00', '£58 left on its targets', false, '']);   // 250 − (180 + 12): eating out has no target
+    ['Food', '192.00', '£192', true, '250.00', 'of £250', '58.00', '£58 left', false, '']);   // 250 − (180 + 12): eating out has no target, so it is in neither half (0.42)
+  assert.deepEqual([food.total, food.total_text, food.rest, food.rest_text], ['223.50', '£223.50', '31.50', 'Another £31.50 was spent here on subcategories with no target: £223.50 in all.']);
   // Subcategories in list order; eating out has spending and no target.
   assert.deepEqual(food.rows.map(row => [row.key, row.spent, row.target]), [['groceries', '180.00', '250.00'], ['eating-out', '31.50', ''], ['takeaway-delivery', '12.00', '0.00']]);
   const eating = line(view(), 'eating-out');
@@ -342,8 +343,9 @@ test('spending, essential and discretionary are the same figures Home shows for 
   assert.equal(data.beneficiaries.essential.amount, home.essential.amount);
   assert.equal(data.beneficiaries.discretionary.amount, home.discretionary.amount);
   // The categories add up to spending exactly.
-  assert.equal(data.groups.reduce((sum, row) => sum + Math.round(Number(row.spent) * 100), 0), Math.round(Number(data.spending.amount) * 100));
-  for (const row of data.groups) assert.equal(row.rows.reduce((sum, sub) => sum + Math.round(Number(sub.spent) * 100), 0), Math.round(Number(row.spent) * 100), row.key);
+  // (A category's `spent` is what counts against its targets since 0.42; `total` is everything spent in it.)
+  assert.equal(data.groups.reduce((sum, row) => sum + Math.round(Number(row.total) * 100), 0), Math.round(Number(data.spending.amount) * 100));
+  for (const row of data.groups) assert.equal(row.rows.reduce((sum, sub) => sum + Math.round(Number(sub.spent) * 100), 0), Math.round(Number(row.total) * 100), row.key);
   assert.equal(data.beneficiaries.split_text, 'Essential ' + data.beneficiaries.essential.text + ' \u00b7 discretionary ' + data.beneficiaries.discretionary.text + '.');
 });
 
@@ -368,7 +370,7 @@ test('with no targets at all the list still shows the month\u2019s spending, wit
 test('the words of the set-target row come with the view, and its list with get_options: spending subcategories only, grouped by category', () => {
   const { runtime, view } = setup();
   assert.deepEqual(view('2026-12').form, { subcategory_label: 'Subcategory', amount_label: 'Monthly target in GBP', button: 'Set target',
-    hint: 'Applies from December 2026. Leave the amount empty to remove a target.' });
+    hint: 'Applies from December 2026. Leave the amount empty to remove a target.', targets: {} });
   const options = runtime.get({ action: 'get_options' }).data;
   const groups = options.budget_form.groups;
   const spending = options.categories.filter(row => row.kind_key === 'spending');

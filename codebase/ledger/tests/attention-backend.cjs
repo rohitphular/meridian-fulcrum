@@ -93,7 +93,8 @@ test('the whole list, in order: overdue first, most overdue first; then what is 
   const w = busy();
   const data = w.view();
   assert.deepEqual(data.items.map(item => [item.kind, item.tone, item.icon, item.text]), [
-    ['overdue', 'warn', 'repeat', 'Cleaner \u00a340 was due 3 days ago and is not confirmed.'],
+    // Every Friday from 1 December: three were missed, and the one item says so (0.42).
+    ['overdue', 'warn', 'repeat', 'Cleaner \u00a340 is not confirmed 3 times: it was last due 3 days ago, and first 17 days ago.'],
     ['overdue', 'warn', 'repeat', 'Rent \u00a31,000 was due 2 days ago and is not confirmed.'],
     ['due', '', 'repeat', 'Gym \u00a330 is due today.'],
     ['due', '', 'repeat', 'Water \u00a325.50 is due tomorrow.'],
@@ -114,7 +115,7 @@ test('the whole list, in order: overdue first, most overdue first; then what is 
 test('Home gets the first five and the sentence for the rest; with five or fewer there is no such sentence', () => {
   const w = busy();
   const data = w.view();
-  assert.deepEqual([data.home.title, data.home.icon, data.home.more_text], ['Needs attention', 'bell', 'and 4 more']);
+  assert.deepEqual([data.home.title, data.home.icon, data.home.more_text], ['Needs attention now', 'bell', 'and 4 more']);
   assert.deepEqual(data.home.items, data.items.slice(0, 5));
   // Six: one more.
   for (const id of [w.goals.holiday, w.goals.tin]) saved(w.post({ action: 'close_goal', id, expected_updated_at: w.runtime.ctx.isoText_(objects(w.runtime, 'goals').find(row => row.id === id).updated_at) }));
@@ -154,7 +155,8 @@ test('a recurring transaction is listed from the day it is a week away until it 
 test('confirming takes an item away and deleting the confirmation brings it back; a transaction in another category does not confirm it', () => {
   const w = world();
   const id = w.recurring({ name: 'Rent', amount: '1000', day_of_month: '19' });
-  assert.deepEqual(w.texts(), ['Rent \u00a31,000 was due 2 days ago and is not confirmed.']);
+  // November's is missing as well: one item, which says how many are waiting (0.42).
+  assert.deepEqual(w.texts(), ['Rent \u00a31,000 is not confirmed 2 times: it was last due 2 days ago, and first 32 days ago.']);
   // December is confirmed: November's, still missing, is what remains.
   const december = w.confirm(id, '2026-12-20T10:00');
   assert.deepEqual(w.texts(), ['Rent \u00a31,000 was due 32 days ago and is not confirmed.']);
@@ -200,7 +202,7 @@ test('a repayment to a debt is a payment to that debt, once; a debt with no recu
   assert.deepEqual(w.texts(), []);
   w.recurring({ name: 'Card direct debit', amount: '200', day_of_month: '20', subcategory_key: 'debt-repayment', to_account_id: w.ids.card });
   const items = w.view().items;
-  assert.deepEqual(items.map(item => [item.kind, item.icon, item.text]), [['overdue', 'card', 'Barclaycard payment \u00a3200 was due yesterday and is not confirmed.']]);
+  assert.deepEqual(items.map(item => [item.kind, item.icon, item.text]), [['overdue', 'card', 'Barclaycard payment \u00a3200 is not confirmed 2 times: it was last due yesterday, and first 31 days ago.']]);
   // A repayment paid from an account in another currency is worded in that account's currency, as on Recurring.
   const rupees = saved(w.post({ action: 'create_account', name: 'HDFC', institution: '', subtype_key: 'savings', currency_code: 'INR', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '90000' })).id;
   w.recurring({ name: 'From India', amount: '15000', day_of_month: '23', start_on: '2026-12-01', subcategory_key: 'debt-repayment', from_account_id: rupees, to_account_id: w.ids.card });
@@ -211,11 +213,11 @@ test('weekly, yearly and ended items: each by its own days, and one that is swit
   const w = world();
   // Every Friday from 1 December: the 4th, 11th and 18th were missed. The latest is the one named.
   const cleaner = w.recurring({ name: 'Cleaner', amount: '40', frequency: 'weekly', day_of_week: '5', start_on: '2026-12-01', subcategory_key: 'groceries' });
-  assert.deepEqual(w.texts(), ['Cleaner \u00a340 was due 3 days ago and is not confirmed.']);
+  assert.deepEqual(w.texts(), ['Cleaner \u00a340 is not confirmed 3 times: it was last due 3 days ago, and first 17 days ago.']);
   // A weekly one is confirmed within its own week (Monday to Sunday): last week's, then the two before.
   const paid = at_ => w.confirm(cleaner, at_, { subcategory_key: 'groceries', from_amount: '40' });
   paid('2026-12-14T10:00');
-  assert.deepEqual(w.texts(), ['Cleaner \u00a340 was due 10 days ago and is not confirmed.']);
+  assert.deepEqual(w.texts(), ['Cleaner \u00a340 is not confirmed 2 times: it was last due 10 days ago, and first 17 days ago.']);
   paid('2026-12-07T10:00'); paid('2026-12-01T10:00');
   assert.deepEqual(w.texts(), ['Cleaner \u00a340 is due in 4 days.']);
   // Ended yesterday: nothing more is expected of it.

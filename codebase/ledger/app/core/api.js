@@ -297,6 +297,8 @@ export const LedgerAPI = {
   createAccount:   fields => _post({ action: 'create_account', ...fields }),
   updateAccount:   fields => _post({ action: 'update_account', ...fields }),
   closeAccount:    (id, updatedAt) => _post({ action: 'close_account', id, updated_at: updatedAt }),
+  // Opens a closed account again (the Closed accounts list on Accounts).
+  reopenAccount:   (id, updatedAt) => _post({ action: 'reopen_account', id, updated_at: updatedAt }),
   createValuation: fields => _post({ action: 'create_valuation', ...fields }),
 
   // Income and spending (task 06). `month` is yyyy-MM; '' means this month.
@@ -354,6 +356,12 @@ export const LedgerAPI = {
   createRecurring: fields => _post({ action: 'create_recurring', ...fields }),
   updateRecurring: fields => _post({ action: 'update_recurring', ...fields }),
   stopRecurring:   (id, expectedUpdatedAt) => _post({ action: 'stop_recurring', id, expected_updated_at: expectedUpdatedAt }),
+  // One expected occurrence (0.42): `date` is the day it falls on. Skip leaves
+  // it out and unskip takes that back; link ties a transaction that is already
+  // there to it ("It is this one") instead of saving a second from Confirm.
+  skipRecurring:   (id, date) => _post({ action: 'skip_recurring', id, date }),
+  unskipRecurring: (id, date) => _post({ action: 'unskip_recurring', id, date }),
+  linkRecurring:   (id, date, transactionId) => _post({ action: 'link_recurring', id, date, transaction_id: transactionId }),
 
   // Debts (task 13). `month` is yyyy-MM; '' means this month.
   viewDebts: month => _get(_filled({ action: 'view_debts', month })),
@@ -397,6 +405,9 @@ export const LedgerAPI = {
   createGoal: fields => _post({ action: 'create_goal', ...fields }),
   updateGoal: fields => _post({ action: 'update_goal', ...fields }),
   closeGoal:  (id, expectedUpdatedAt) => _post({ action: 'close_goal', id, expected_updated_at: expectedUpdatedAt }),
+  // Takes a goal out of the list, open or closed; restoreGoal is its Undo.
+  deleteGoal:  (id, expectedUpdatedAt) => _post({ action: 'delete_goal', id, expected_updated_at: expectedUpdatedAt }),
+  restoreGoal: id => _post({ action: 'restore_goal', id }),
 
   // What needs attention, since 0.33: the bell, Home's two cards and the app's
   // badge. Asked for behind the screen, so it never raises the loader.

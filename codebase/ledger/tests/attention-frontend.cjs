@@ -161,7 +161,10 @@ test('on Home: the attention card is the first thing under the heading and the G
   assert.deepEqual(p.events, ['lg:attention']);
   await p.showHome();   // what main.js does on lg:attention when Home is showing
   const html = p.html();
-  assert.match(html, /^<div id="homeRoot"><div class="ph">[\s\S]*?<\/div><div class="card home-att">/);
+  // Since 0.42 the month's figures lead, and the attention card opens the block after them.
+  assert.match(html, /^<div id="homeRoot"><div class="ph">[\s\S]*?<\/div><div class="home-grid"><div class="home-a"><div class="card hero home-hero">/);
+  assert.match(html, /<div class="home-b"><div class="card home-att">/);
+  assert.ok(html.indexOf('home-hero') < html.indexOf('home-att') && html.indexOf('home-att') < html.indexOf('class="home-c"'));
   assert.ok(html.indexOf('home-goals') > html.indexOf('home-att'));
   assert.equal(html.split('class="att-row"').length - 1, 5);
   // The main page wires it: the cards are drawn again when the answer arrives.
@@ -405,8 +408,7 @@ test('the module works nothing out: no counting, no sorting, no cutting to five,
   assert.deepEqual([...source.matchAll(/LedgerAPI\.(\w+)/g)].map(match => match[1]), ['viewAttention']);
   // Home adds nothing either: it places the two cards and passes presses on.
   const home = read('app/sections/home.js');
-  assert.ok(home.includes('+ attentionCard(attention)') && home.includes('+ goalsCard(attention)'));
-  assert.ok(home.indexOf('+ attentionCard(attention)') < home.indexOf('+ goalsCard(attention)'));
+  assert.ok(home.includes('attentionCard(attention) + goalsCard(attention)'));
 });
 
 test('the styles: the bell is a 44px control that gives way on a narrow phone as the outbox pill does, and a row is a full-width target of at least 44px', () => {

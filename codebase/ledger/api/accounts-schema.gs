@@ -53,6 +53,45 @@ function termGuide_() {
   };
 }
 
+// The line under the form's Terms heading, by subtype. A loan (a debt with a
+// term in months: a personal loan, a mortgage) is repaid by a payment that
+// comes round, and that is set on Recurring, not here; the sentence about it
+// is for loans only. `fields` are the subtype's terms (termGuide_).
+function termsHint_(typeKey, fields) {
+  return typeKey === LIABILITY_TYPE && fields.indexOf('term_months') !== -1
+    ? 'Optional. The monthly payment is not here: it is set on Recurring.'
+    : 'Optional.';
+}
+
+// The types of account a bank sends statements for: they can be reconciled
+// against one, and a statement file can be imported into them. An investment
+// (a property, a pension, shares) is known by its valuations instead.
+function statementTypes_() {
+  return [CASH_BANK_TYPE, LIABILITY_TYPE];
+}
+
+// Every word of the Accounts screen's own form and of its closed accounts.
+function accountWords_() {
+  return {
+    new_title:      'Add account',
+    edit_title:     'Edit {name}',
+    save_label:     'Save changes',
+    cancel_label:   'Cancel',
+    added_text:     'Account added.',
+    saved_text:     'Changes saved.',
+    valued_text:    'Valuation saved.',
+    close_label:    'Close account',
+    close_ask:      'Close this account? Its history stays, and it can be reopened.',
+    close_yes:      'Yes, close',
+    close_no:       'Keep',
+    empty_text:     'No accounts yet. Add the first one to see what you own and what you owe.',
+    none_open_text: 'No open accounts. Add one, or reopen a closed one below.',
+    closed_title:   'Closed accounts',
+    closed_hint:    'Closed accounts are left out of net worth and are not offered on any form. Their history stays.',
+    reopen_label:   'Reopen',
+  };
+}
+
 // The hint under Opening balance, by account type.
 function openingHint_(typeKey) {
   return typeKey === LIABILITY_TYPE
@@ -78,6 +117,6 @@ function accountActions_() {
     { key: 'valuation', label: 'Add valuation', icon: 'chart',  types: [INVESTMENT_TYPE] },
     // Opens the Reconcile screen for the row's account (reconcile-core.gs). An
     // investment is known by its valuations, so it does not carry this.
-    { key: 'reconcile', label: RECONCILE_TITLE, icon: 'check',  types: [CASH_BANK_TYPE, LIABILITY_TYPE], section: 'reconcile' },
+    { key: 'reconcile', label: RECONCILE_TITLE, icon: 'check',  types: statementTypes_(), section: 'reconcile' },
   ];
 }

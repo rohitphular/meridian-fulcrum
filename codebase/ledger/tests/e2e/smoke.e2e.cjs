@@ -273,7 +273,7 @@ for (const [size, dark] of [[PHONE, false], [PHONE, true], [DESKTOP, false], [DE
       const option = field.options[field.selectedIndex];
       option.textContent = 'An account with a very long name indeed '.repeat(6);
       const box = field.getBoundingClientRect();
-      return { before, after: box.width, cut: field.scrollWidth > field.clientWidth || getComputedStyle(field).textOverflow === 'ellipsis', over: document.documentElement.scrollWidth - innerWidth };
+      return { before, after: box.width, cut: field.scrollWidth > field.clientWidth || getComputedStyle(field).textOverflow === 'ellipsis', over: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     })()`);
     assert.equal(long.after, long.before, 'a long choice does not widen the field');
     assert.ok(long.cut && long.over <= 0, 'and does not widen the page');

@@ -243,6 +243,6 @@ test('view_transactions says which actions a narrow screen folds: all but Select
   view.actions_menu.keys.forEach(key => assert.ok(view.actions.some(action => action.key === key), key));
 });
 
-test('the version is 0.41', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.41');
+test('the version is 0.42', () => {
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.42');
 });

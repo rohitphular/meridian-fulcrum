@@ -176,7 +176,8 @@ test('the page from a real answer: every word on it is one the server sent, in t
   // The title row holds the screen's main button (0.41).
   assert.ok(html.startsWith(`<div class="ph ph-row"><div class="ph-t"><h1>${esc(data.title)}</h1><p class="sub">${esc(data.sub)}</p></div><div class="ph-acts"><button type="button" id="goalAdd" class="primary">`));
   // One card per goal, in the order sent.
-  assert.deepEqual([...html.matchAll(/data-open="([^"]+)"/g)].map(match => match[1]), data.goals.map(goal => goal.id));
+  // Then the closed ones, which open too since they can be deleted (0.42).
+  assert.deepEqual([...html.matchAll(/data-open="([^"]+)"/g)].map(match => match[1]), [...data.goals, ...data.closed].map(goal => goal.id));
   assert.equal(data.goals.length, 3);
   const text = words(html);
   for (const goal of data.goals) {
@@ -309,7 +310,7 @@ test('saving a new goal sends what was typed, as typed, once, with an id of its 
   assert.deepEqual([p.state.goals.form, p.state.goals.data.goals.some(goal => goal.name === 'Rainy day')], [null, true]);
   // The section never asks for the list itself after a save: main.js does, on lg:reload.
   const source = read('app/sections/goals.js');
-  assert.equal(source.split("new CustomEvent('lg:reload'").length - 1, 5);
+  assert.equal(source.split("new CustomEvent('lg:reload'").length - 1, 7);
   assert.equal(/_saved\([^)]*\)[^}]*_load\(\)/.test(source), false);
   p.done();
 });
@@ -441,7 +442,7 @@ test('the section works nothing out: no sums, no comparing of amounts, no dates,
   assert.equal(/Math\.|parseFloat|Number\(|toFixed|toLocaleString|Intl\.|new Date|Date\.now|[£₹$]\d/.test(source), false);
   assert.equal(/\b(progress|needed|pace|monthly_needed|total|percent)\b\s*[-+*/<>]/.test(source), false);
   assert.equal(/fetch\(|XMLHttpRequest|localStorage|sessionStorage|getElementById/.test(source), false);
-  assert.deepEqual([...source.matchAll(/LedgerAPI\.(\w+)/g)].map(match => match[1]).sort(), ['closeGoal', 'createGoal', 'updateGoal', 'viewGoals']);
+  assert.deepEqual([...source.matchAll(/LedgerAPI\.(\w+)/g)].map(match => match[1]).sort(), ['closeGoal', 'createGoal', 'deleteGoal', 'restoreGoal', 'updateGoal', 'viewGoals']);
   // innerHTML first, events after; and one repaint path, through the guarded draw.
   const render = source.slice(source.indexOf('export function renderGoals'), source.indexOf('const _isKind'));
   assert.ok(render.indexOf('mount.innerHTML =') < render.indexOf('_attachEvents()'));

@@ -196,7 +196,7 @@ test('nothing a person typed reaches the page unescaped, wherever the server put
   // Every ${…} that is not a piece built by this file goes through esc().
   for (const match of source.matchAll(/\$\{([^{}]+)\}/g)) {
     const inner = match[1].trim();
-    if (/^(esc\(|icon\(|chip\(|button\(|message\(|emptyState\(|insightsPage\(|_\w+\(|\w+\.map\(|columns|rows|bars|segments|options|head|body|chart\.series\.length)/.test(inner)) continue;
+    if (/^(esc\(|icon\(|chip\(|button\(|message\(|emptyState\(|insightsPage\(|_\w+\(|\w+\.map\(|columns|rows|bars|segments|options|head|body|chart\.series\.length|d\.cards\.map\(insightCard\))/.test(inner)) continue;
     assert.ok(/esc\(/.test(inner) || /^\w+(\.\w+)* === (''|true|null|0) \?/.test(inner) || /^column\.gap === true \?/.test(inner) || /^row\.gap === true \?/.test(inner) || /^option\.selected === true$/.test(inner), 'not escaped: ' + inner);
   }
   assert.equal(/getElementById/.test(source), false);

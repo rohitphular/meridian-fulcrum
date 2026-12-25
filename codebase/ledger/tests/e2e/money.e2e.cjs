@@ -57,11 +57,13 @@ test('goals and what needs attention: a new goal reaches Home and the bell', att
   const page = app.page;
   await app.open('home');
   const home = await app.says('#view .home-att', 'Needs attention');
-  assert.match(home, /Rent £900 was due 13 days ago and is not confirmed\./);
+  // Since 0.42 the salary and the rent of the sample month are recorded by their own transactions, so only the loan payment is left.
+  assert.match(home, /Car Loan payment £120 was due 28 days ago and is not confirmed\./);
+  assert.doesNotMatch(home, /Rent £900/);
   assert.equal(await page.eval('document.querySelector("#view .home-goals")'), null, 'no Goals card before there is a goal');
   const before = await bellCount();
-  assert.equal(before, 3);
-  assert.equal(await page.eval('document.getElementById("attentionBell").getAttribute("aria-label")'), '3 things need attention');
+  assert.equal(before, 1);
+  assert.equal(await page.eval('document.getElementById("attentionBell").getAttribute("aria-label")'), '1 thing needs attention');
 
   // A goal the account has already passed: it is reached at once.
   await app.open('goals');

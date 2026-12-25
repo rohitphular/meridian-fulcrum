@@ -18,6 +18,7 @@ let _ticket = 0;
 // Nothing is added up or compared here.
 export function renderBudget(mount) {
   _mount = mount;
+  if (state.budget.status === 'ok' && budgetGroupsReadable(state.options)) _prefill(state.budget, state.options.data.budget_form.groups);
   mount.innerHTML = `<div id="budRoot">${budgetPage(state.budget, state.options)}</div>`;
   _attachEvents();
   if (state.budget.status === 'idle') { _load(); return; }
@@ -44,13 +45,37 @@ export function budgetGroupsReadable(options) {
   return Array.isArray(groups) && groups.every(group => group !== null && typeof group === 'object' && Array.isArray(group.options));
 }
 
+// The subcategory the set-target row stands on: the one chosen, else the first listed.
+export function chosenSub(b, groups) {
+  const values = groups.flatMap(group => group.options.map(option => option.value));
+  return values.includes(b.sub) ? b.sub : values[0] ?? '';
+}
+
+// The target a subcategory has in the month on screen, as the amount field
+// takes it (view_budget's `form.targets`); '' when it has none.
+export function presentTarget(form, sub) {
+  const targets = form !== null && typeof form === 'object' && form.targets !== null && typeof form.targets === 'object' ? form.targets : {};
+  return typeof targets[sub] === 'string' ? targets[sub] : '';
+}
+
+// The amount field shows the present target of the subcategory chosen, so a
+// change starts from what is there and "empty" plainly means remove. Never
+// over something typed: only while the field is empty or still holds the
+// target it was filled with (`b.filled`).
+function _prefill(b, groups) {
+  if (b.amount !== '' && b.amount !== b.filled) return;
+  b.amount = presentTarget(b.data.form, chosenSub(b, groups));
+  b.filled = b.amount;
+}
+
 export function budgetPage(b, options) {
   if (b.status === 'failed') {
     return pageHead('Budget') + card('', message('err', b.message) + button('Try again', { id: 'budRetry', iconName: 'sync', variant: 'primary' }));
   }
   if (b.status !== 'ok' || !budgetGroupsReadable(options)) return pageHead('Budget') + card('', '<p class="mut" role="status">Loading the budget…</p>');
   const d = b.data;
-  return pageHead(d.title, d.sub)
+  // The form's hint ends the title's row (0.42), so the toolbar is its three controls and nothing else.
+  return pageHead(d.title, d.sub, `<span class="hint bud-hint" id="budHint">${esc(d.form.hint)}</span>`)
     + (d.note === '' ? '' : message('warn', d.note))
     + (b.error === '' ? '' : message('err', b.error))
     + _form(d.form, options.data.budget_form.groups, b)
@@ -74,11 +99,11 @@ function _form(form, groups, b) {
   const choices = groups.map(group => `<optgroup label="${esc(group.label)}">${group.options.map(option =>
     `<option value="${esc(option.value)}"${option.value === b.sub ? ' selected' : ''}>${esc(option.label)}</option>`).join('')}</optgroup>`).join('');
   // The screen's toolbar (0.41): the row is as wide as the page, the
-  // subcategory takes the spare width and the hint ends the same line.
+  // subcategory takes the spare width; the hint (in the title's row) is read out with the amount.
   return toolbar(`<select id="budSub" aria-label="${esc(form.subcategory_label)}">${choices}</select>`
     + `<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="${esc(form.amount_label)}" aria-describedby="budHint" enterkeyhint="done" placeholder="${esc(form.amount_label)}" value="${esc(b.amount)}">`
     + button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })
-    + `<span class="hint" id="budHint">${esc(form.hint)}</span>`, '', { className: 'bud-set' });
+, '', { className: 'bud-set' });
 }
 
 // Each category, then its subcategories indented under it.
@@ -96,7 +121,9 @@ function _line(line, d, sub) {
   const progress = !line.has_target ? ''
     : `<div class="bar" role="img" aria-label="${esc(d.pace_label)}"><i${line.over ? ' class="over"' : ''} style="width:${esc(line.bar_percent)}%"></i><u style="left:${esc(d.pace_percent)}%"></u></div>`
       + `<div class="bud-left${line.over ? ' neg' : ''}">${esc(line.left_text)}</div>`;
-  return `<div class="bud${sub ? ' sub' : ''}">${top}${progress}</div>`;
+  // What the line's target does not cover, in the server's words: said apart, never inside the figures above.
+  const rest = typeof line.rest_text === 'string' && line.rest_text !== '' ? `<div class="bud-left bud-rest">${esc(line.rest_text)}</div>` : '';
+  return `<div class="bud${sub ? ' sub' : ''}">${top}${progress}${rest}</div>`;
 }
 
 // Who the month's spending was for, largest first, then the two totals; under
@@ -136,7 +163,14 @@ function _attachEvents() {
     if (b.id === 'budRetry') _load();
     if (b.id === 'budSet') _set();
   });
-  root.addEventListener('change', e => { if (e.target.id === 'budSub') state.budget.sub = e.target.value; });
+  // Another subcategory: the amount shows the target that one has now (_prefill).
+  root.addEventListener('change', e => {
+    if (e.target.id !== 'budSub') return;
+    const b = state.budget;
+    b.sub = e.target.value;
+    _prefill(b, state.options.data.budget_form.groups);
+    if (el('budAmount') !== null) el('budAmount').value = b.amount;
+  });
   root.addEventListener('input', e => { if (e.target.id === 'budAmount') state.budget.amount = e.target.value; });
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'budAmount') { e.preventDefault(); _set(); } });
 }
@@ -149,7 +183,7 @@ async function _set() {
   const response = await LedgerAPI.setBudget(sub, state.budget.amount, state.budget.data.month);
   _sending = false;
   if (response.ok === true) {
-    state.budget = { ...state.budget, sub, amount: '', error: '' };
+    state.budget = { ...state.budget, sub, amount: '', filled: '', error: '' };
     showMsg(response.data.message);
     document.dispatchEvent(new CustomEvent('lg:reload'));
     return;

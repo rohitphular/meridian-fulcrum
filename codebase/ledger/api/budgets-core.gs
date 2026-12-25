@@ -275,8 +275,9 @@ function beneficiariesAllTime_(names, display, today, money) {
 //             one, day ÷ days in the month for this one (home timezone)
 //   shown   — subcategories with spending in the month or a target in force
 //   by beneficiary — each spending transaction's amount × each share
-// A category adds up its subcategories; its target is the sum of theirs and
-// is empty only when none has one. Planned surplus is plannedSurplus_ above.
+// A category's target is the sum of its subcategories' targets and is empty
+// only when none has one; with a target, its line counts the spending of the
+// subcategories that have one, and says the rest beside it (`line` below). Planned surplus is plannedSurplus_ above.
 // Not cached: it depends on today and on the rates.
 function viewBudget_(params) {
   const display = settingValue_('display_currency');
@@ -323,11 +324,11 @@ function viewBudget_(params) {
 
   // The targets in force this month, at today's rate.
   const budgets = readBudgets_(budgetsSheet_());
-  const targetOf = {};
+  const targetOf = {}, targetFields = {};
   budgets.forEach(function(budget) {
     if (!budgetCovers_(budget, month)) return;
     const target = exchange(roundMoney_(Number(budget.row.amount) || 0), textOf_(budget.row.currency_code), today);
-    if (target !== null) targetOf[budget.key] = target;
+    if (target !== null) { targetOf[budget.key] = target; targetFields[budget.key] = Number.isInteger(target) ? String(target) : amountText_(target); }
   });
 
   // Share of the month gone.
@@ -336,27 +337,35 @@ function viewBudget_(params) {
   const pace = month < thisMonth ? 1 : month > thisMonth ? 0 : Number(today.slice(8, 10)) / daysInMonth;
 
   // One line of the list: a subcategory or a category. `target` null: none.
-  // `against` is the spending the target is measured by: all of it for a
-  // subcategory; for a category only that of the subcategories that have a
-  // target, since its target is the sum of theirs.
+  // A line with a target is about one thing on both sides: what was spent
+  // against that target, of the target, and what is left of it. For a
+  // subcategory that is all its spending. A category's target is the sum of
+  // its subcategories' targets, so its line counts the spending of those
+  // subcategories only (`against`); what its other subcategories spent has no
+  // target to be measured by and is said beside it (`rest_text`), never mixed
+  // into either half. A line with no target shows all that was spent.
   const line = function(key, name, shown, target, badge, against) {
     const has = target !== null;
-    const spent = against === undefined ? shown : against;
+    const spent = has && against !== undefined ? against : shown;
+    const rest = roundMoney_(shown - spent);
     const over = has && spent > target;
-    // A category with spending outside its targets says what its figure is of.
-    const of = against !== undefined && against !== shown ? ' on its targets' : '';
     return {
       key:         key,
       name:        name,
       badge:       badge,
-      spent:       amountText_(shown),
-      spent_text:  tidy(shown),
+      spent:       amountText_(spent),
+      spent_text:  tidy(spent),
       has_target:  has,
       target:      has ? amountText_(target) : '',
       of_text:     has ? 'of ' + tidy(target) : '',
       left:        has ? amountText_(target - spent) : '',
-      left_text:   !has ? '' : (over ? tidy(spent - target) + ' over' : tidy(target - spent) + ' left') + of,
+      left_text:   !has ? '' : over ? tidy(spent - target) + ' over' : tidy(target - spent) + ' left',
       over:        over,
+      // Everything spent on the line, and the part of it no target covers.
+      total:       amountText_(shown),
+      total_text:  tidy(shown),
+      rest:        amountText_(rest),
+      rest_text:   rest > 0 ? 'Another ' + tidy(rest) + ' was spent here on subcategories with no target: ' + tidy(shown) + ' in all.' : '',
       // A target of nothing is full the moment anything is spent.
       bar_percent: !has ? '' : (target > 0 ? Math.min(100, spent / target * 100) : spent > 0 ? 100 : 0).toFixed(2),
     };
@@ -418,6 +427,9 @@ function viewBudget_(params) {
         amount_label:      'Monthly target in ' + display,
         button:            'Set target',
         hint:              'Applies from ' + monthLabel + '. Leave the amount empty to remove a target.',
+        // The target each subcategory has in this month, as the amount field
+        // takes it: choosing one that has a target shows what it is now.
+        targets:           targetFields,
       },
       spending:   { amount: amountText_(spending), text: tidy(spending) },
       planned:    planned,

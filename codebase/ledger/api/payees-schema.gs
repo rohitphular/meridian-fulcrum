@@ -48,6 +48,6 @@ function payeeChannels_() {
 function payeeFields_() {
   return {
     income:   { label: 'Paid by', placeholder: 'Vega Investments' },
-    spending: { label: 'Payee',   placeholder: 'Tesco' },
+    spending: { label: 'Payee',   placeholder: 'Corner Grocer' },
   };
 }

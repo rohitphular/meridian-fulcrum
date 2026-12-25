@@ -74,7 +74,8 @@ test('on a phone Home lists the earlier months as the server sent them, newest f
   // It is part of the page, after where the money went.
   delete globalThis.CONFIG;
   const page = homePage({ status: 'ok', data, message: '' });
-  assert.ok(page.endsWith(html));
+  assert.ok(page.endsWith(html + '</div></div>'));
+  assert.ok(page.indexOf('class="home-c"') < page.indexOf(html));
 });
 
 test('Home draws no Earlier months card without a report, with no months, or in Local', async () => {

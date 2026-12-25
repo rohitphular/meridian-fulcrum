@@ -90,6 +90,7 @@ function importWords_() {
     category_required_text: 'Choose a category to import this row.',
     transfer_hint: 'Money moved between your own accounts is a Transfer: choose that category and the other account. Import it from one of the two statements only; the other statement then shows it as already recorded.',
     other_placeholder: 'Choose an account',
+    other_required_text: 'Choose the other account to import this row.',
     payee_label:  'Payee',
     payee_placeholder: 'No payee',
     payee_hint:   'A name that is not a payee yet is added with the import.',

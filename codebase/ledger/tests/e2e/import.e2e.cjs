@@ -113,10 +113,9 @@ test('a first import: accounts, payees, recurring, transactions and a bank state
   await app.says('#impRoot .msg.ok', 'Imported 13 transactions');
   assert.equal(recorded(), 75);
 
-  // What the book holds now.
-  await page.click('#impRoot [data-go="transactions"]');
+  // What the book holds now. Back goes to Accounts, where Import was opened from.
+  await page.click('#impRoot [data-go="accounts"]');
   await app.settled();
-  await app.open('accounts');
   const accounts = await app.text('#accRoot');
   for (const [name, balance] of [['Everyday Current', '£1,323.05'], ['Rainy Day Saver', '£6,631.10'], ['Rupee Savings', '₹2,21,190.00'], ['Index Fund ISA', '£12,900.00'],
     ['Flat on Example Street', '£240,000.00'], ['Sample Rewards Card', '\u2212£846.19'], ['Car Loan', '\u2212£6,676.05']]) {
@@ -194,6 +193,11 @@ test('a file with new rows, rows already there and rows refused: refused come fi
   await app.says('#impRoot .msg.ok', 'Imported 3 transactions. 2 already there and 1 refused were left out. 1 new payee added.');
   assert.equal(recorded(), before + 3);
   await look(page, 'a mixed file, imported', '8-mixed-done');
+  // Opened from Settings: Settings is what the navigation shows, and Back goes there.
+  assert.equal(await page.eval('document.querySelector("#tabNav [aria-current=\\"page\\"]").dataset.section'), 'settings');
+  await page.click('#impRoot [data-go="settings"]');
+  await app.says('#view h1', 'Settings');
+  await app.settled();
 }));
 
 test('each screen opens Import on its own kind of file; Transactions opens it on the statement', attempt(() => app, async () => {

@@ -160,19 +160,23 @@ function validateAccount_(body, existing, context) {
   return { ok: true, account: account, terms: terms.terms };
 }
 
-// `account` is the live row for body.account_id, or undefined.
+// `account` is the live row for body.account_id, or undefined. Each rule has a
+// code and a sentence of its own (app-router.gs), so a refusal says only the
+// rule that was broken.
 function validateValuation_(body, account, context) {
-  const bad = { ok: false, error: 'valuation_invalid' };
-  if (account === undefined || !isActive_(account)) return bad;
+  const fail = function(code) { return { ok: false, error: code }; };
+  if (account === undefined) return fail('account_not_found');
+  if (!isActive_(account)) return fail('account_closed');
   const subtype = context.subtypes[textOf_(account.subtype_key)];
-  if (subtype === undefined || textOf_(subtype.type_key) !== INVESTMENT_TYPE) return bad;
-  if (textOf_(body.value) === '') return bad;
-  const typed = moneyField_(body.value, 'valuation_invalid');
+  if (subtype === undefined || textOf_(subtype.type_key) !== INVESTMENT_TYPE) return fail('valuation_not_investment');
+  if (textOf_(body.value) === '') return fail('valuation_value_invalid');
+  const typed = moneyField_(body.value, 'valuation_value_invalid');
   if (typed.ok !== true) return typed;
   const value = typed.value;
-  if (value < 0) return bad;
+  if (value < 0) return fail('valuation_value_invalid');
   const valuedOn = cleanDay_(body.valued_on);
-  if (valuedOn === '' || valuedOn > context.today) return bad;
+  if (valuedOn === '') return fail('valuation_date_invalid');
+  if (valuedOn > context.today) return fail('valuation_date_future');
   const range = dayOutOfRange_(valuedOn);
   if (range !== null) return range;
   const long = textTooLong_(body.note, TEXT_LIMITS.note, 'The note');

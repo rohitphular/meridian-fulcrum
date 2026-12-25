@@ -36,6 +36,26 @@ export function canPreviewTable(data) {
       && Array.isArray(row.cells) && row.cells.length === data.columns.length);
 }
 
+// A bank statement's row whose chosen category moves money to or from another
+// account (the server's `other` on that category) while that account is not
+// chosen yet. Such a row is not ready: it is not ticked and not counted, since
+// the server would refuse the whole import for it.
+export function awaitsOther(preview, row, choice) {
+  const list = _isObject(preview) && _isObject(preview.categories) && Array.isArray(preview.categories[row.direction]) ? preview.categories[row.direction] : [];
+  const category = list.find(entry => entry.value === choice.subcategory_key);
+  return category !== undefined && _isObject(category.other) && (choice.other_account_id ?? '') === '';
+}
+
+// A statement row's category or other account was changed: the row is
+// unticked while it has no category or still waits for its other account;
+// ticked when the server said that was all it was waiting for
+// (`tick_with_category`), or when the other account has just completed it
+// (`wasWaiting`). Anything else keeps the tick it has.
+export function settleTick(preview, row, choice, wasWaiting = false) {
+  if (choice.subcategory_key === '' || awaitsOther(preview, row, choice)) choice.selected = false;
+  else if (row.tick_with_category === true || wasWaiting) choice.selected = true;
+}
+
 // The button a screen offers that opens Import on its own kind of file, as the
 // server describes it ({ label, icon, section }); nothing when it sends none.
 export function importButton(action) {

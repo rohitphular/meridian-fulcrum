@@ -94,13 +94,48 @@ from three shared pieces in `_shared/components.js` (`pageHead`, `toolbar`,
 | Toolbar | One row under the title: what narrows the list from the left (Transactions: kind and search; Payees: search and *No type set*; Categories: search; Budget: the set-target row; Insights: the periods), what else can be done from the right (Transactions: Import statement, Export, Select, Recently deleted; Categories: the kinds). The search takes the spare width, up to 520px. |
 | Summary strip | The screen's figures in one line about 66px tall, a rule between them, the first a little larger: net worth and the three totals on Accounts, the three figures on Recurring, the planned surplus on Budget, how many goals stand in each state on Goals. |
 
-From 1280px up the title row, the toolbar and the strip are each one row. Narrower
-than that they wrap rather than run off the side; on a phone the main button has a
+From 720px up the toolbar is one row and nothing in it wraps (since 0.42; it was
+1280px): the search shrinks, a row of choices scrolls inside itself, and under 1440px
+Transactions shows its four other actions as 44px icons, each named for a screen
+reader and with its words as the pointer's tooltip. From 1280px up the title row and
+the strip are one row each. On a phone the main button has a
 line of its own under the title, the strip is two figures to a row, and Transactions
-still folds its secondary actions under **More**. An empty list is one line with the
+still folds its secondary actions under **More**. Budget's hint ends its title row, so
+its toolbar is the subcategory, the amount and **Set target** alone. An empty list is one line with the
 way to add what is missing beside the words. Debts, Home and Settings have nothing to
 start from their head and keep the plain title. Which button is the main one, and its
 words, are the server's (`primary` on the action; `view_accounts.add_action`).
+
+**The design review (0.42).** What every screen shares, and where it lives
+(`app/style/ledger.css`, the block at the end; `_shared/components.js`):
+
+| Rule | What it means |
+|---|---|
+| One button hierarchy | Primary (filled; at most one on a screen), secondary (the outline, no class), quiet (`.link`, words alone) and destructive (`.danger`). Each answers the pointer and the press; a disabled one answers neither. |
+| Figures | Every amount is set in tabular numerals, right-aligned in its row. |
+| Corners and edges | `--r-ctl` (10px) for a control, `--r-card` (16px) for a surface, 99px for a pill; one hairline and one shadow. |
+| Home | The month's figures lead (Left over, the four tiles). What needs attention and the goals follow them on a phone, and stand beside them from 1280px; then where the money went. With nothing to attend to, the history stands beside the figures from 1500px. |
+| Insights | Two columns of cards from 1500px. A chart's columns keep a readable width and start from the left; the label of a stacked bar is as wide as the longest label, so a week's dates are never drawn over. |
+| Recurring | From 900px the buttons of an item that is due (Confirm, Skip) stand at the end of its row in a column of their own, so every amount keeps the same right edge; an open item shows everything under its row. |
+| Payees | Under 1100px the list comes first and its three summaries after it. |
+| Toast | While the phone's More sheet is open a toast is shown at the top, never over the sheet's tiles. |
+
+**Since 0.42, from the walkthrough:** Recurring shows an occurrence whose transaction
+already exists (same subcategory, accounts and amount within three days) as
+**recorded**, with no Confirm; a probable one keeps Confirm and the form offers **It is
+this one**, which ties the existing transaction to it and saves nothing new; one
+occurrence can be **skipped** (and expected again), and a skipped one is in no figure.
+The skipped days are kept on the recurring row (`skipped_on`; Postgres migration
+`0010_add_recurring_skipped_on.py`), so a restore brings them back.
+Needs attention lists only what Recurring still shows as open, one line per recurring
+transaction with how many times it was missed. A Budget category's line compares the
+spending of its targeted subcategories with their targets, and says the rest
+separately; choosing a subcategory fills in its present target. Accounts keeps closed
+accounts in a folded **Closed accounts** group with **Reopen**, and says before asking
+why an account cannot be closed. A goal can be deleted (with Undo). Import goes back to
+the screen it was opened from. Amounts of 10,000,000,000 or more are refused, an empty
+*When* is refused, and a transfer between two currencies names the amount that is
+missing.
 
 **Icons (since 0.41).** One set, `_shared/icons.js`: a 24 grid, one stroke width
 (1.75), drawn at 16, 20 or 24px; no emoji, no picture, no second style. The server

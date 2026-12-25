@@ -99,8 +99,9 @@ test('refinance new loan → old loan: one owes more, the other less, and no ban
 
 test('move money GBP → INR with one amount only is refused', () => {
   const { runtime, ids } = setup();
-  refused(runtime, tx({ subcategory_key: 'move-money', from_account_id: ids.bank, from_amount: '500', to_account_id: ids.rupees }), 'amount_invalid');
-  refused(runtime, tx({ subcategory_key: 'move-money', from_account_id: ids.bank, to_account_id: ids.rupees, to_amount: '57500' }), 'amount_invalid');
+  // The refusal names the amount that is missing (0.42).
+  refused(runtime, tx({ subcategory_key: 'move-money', from_account_id: ids.bank, from_amount: '500', to_account_id: ids.rupees }), 'to_amount_required');
+  refused(runtime, tx({ subcategory_key: 'move-money', from_account_id: ids.bank, to_account_id: ids.rupees, to_amount: '57500' }), 'from_amount_required');
   refused(runtime, move('move-money', ids.bank, ids.rupees, '500', '0'), 'amount_invalid');
 });
 

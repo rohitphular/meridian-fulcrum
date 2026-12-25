@@ -105,7 +105,7 @@ export function recurringPage(r, options) {
   if (categories.length === 0) return head + card('', emptyState(d.empty_icon, d.form.empty_text));
   return head
     + (r.form === null ? '' : _form(r, d, addForm, categories, options.data.limits))
-    + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text, r.form === null ? button(d.add_label, { iconName: 'plus', data: { add: 'recurring' } }) : '') : `<div class="list">${d.rows.map(row => _row(row, r, d)).join('')}</div>`}</div>`
+    + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text, r.form === null ? button(d.add_label, { iconName: 'plus', data: { add: 'recurring' } }) : '') : `<div class="list rec-list">${d.rows.map(row => _row(row, r, d)).join('')}</div>`}</div>`
     + (d.all.items.length === 0 ? '' : `<details class="card fold" id="recAll"${r.allOpen ? ' open' : ''}><summary>${esc(d.all.title)} <span class="badge">${esc(d.all.count_text)}</span></summary>`
       + `<div class="list">${d.all.items.map(item => _itemRow(item, r, d)).join('')}</div></details>`);
 }
@@ -114,19 +114,31 @@ function _acts(keys, d, id) {
   return d.actions.filter(action => keys.includes(action.key)).map(action => button(action.label, { iconName: action.icon, data: { act: action.key, id } })).join('');
 }
 
+// What can be done with one occurrence beside Confirm (the server's `acts`:
+// skip it, or expect it again), each naming the recurring transaction and the day.
+export function occurrenceActs(row) {
+  return (Array.isArray(row.acts) ? row.acts : []).filter(act => act !== null && typeof act === 'object' && typeof act.key === 'string' && typeof act.label === 'string')
+    .map(act => button(act.label, { iconName: typeof act.icon === 'string' ? act.icon : '', data: { act: act.key, id: row.id, date: row.date } })).join('');
+}
+
 // One expected item: the day, the name over one muted line, its status, and
-// the expected amount with the actual under it once done. A due row shows
-// Confirm without a tap; a tap adds the row's actions.
+// the expected amount with the actual under it once done. A row the server
+// offers Confirm on shows it and the row's own actions (Skip) without a tap; a tap adds the server's sentence about the
+// row (how it came to be done, or what to look at first) and the row's actions.
 function _row(row, r, d) {
   const open = r.open === row.key;
   const confirm = row.confirm === null ? '' : button(row.confirm.label, { iconName: row.confirm.icon, data: { confirm: row.key } });
   const item = _item(d, row.id);
+  const own = row.confirm !== null || open ? occurrenceActs(row) : '';
+  const note = open && typeof row.note === 'string' && row.note !== '' ? `<span class="tx-ask">${esc(row.note)}</span>` : '';
   const acts = open && item !== undefined ? _acts(item.actions, d, row.id) : '';
-  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.key)}" role="button" tabindex="0" aria-expanded="${open}">`
+  const all = note + confirm + own + acts;
+  // One item (0.42): the row and, beside it on a wide window, what can be done with it.
+  return `<div class="rec-item${open ? ' open' : ''}"><div class="row tap${open ? ' open' : ''}" data-open="${esc(row.key)}" role="button" tabindex="0" aria-expanded="${open}">`
     + `<span class="datechip" title="${esc(row.day_label)}"><b>${esc(row.day)}</b>${esc(row.month_short)}</span>`
     + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${row.badge === null ? '' : `<div class="fl"><span class="badge ${esc(row.badge.tone)}">${esc(row.badge.label)}</span></div>`}</div>`
     + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}<small>${esc(row.small_text)}</small></div></div>`
-    + (confirm === '' && acts === '' ? '' : `<div class="row-acts${confirm === '' ? '' : ' due'}">${confirm}${acts}</div>`);
+    + (all === '' ? '' : `<div class="row-acts${confirm === '' ? '' : ' due'}">${all}</div>`) + '</div>';
 }
 
 // One of everything that is set up, whether or not it falls in this month.
@@ -325,6 +337,25 @@ async function _save() {
   _refused(response);
 }
 
+// Skip one occurrence, or expect it again. The server's sentence is shown, and
+// after a skip its Undo, which expects the occurrence again.
+async function _occurrence(act, id, date) {
+  if (_sending) return;
+  _sending = true;
+  const response = act === 'skip' ? await LedgerAPI.skipRecurring(id, date) : await LedgerAPI.unskipRecurring(id, date);
+  _sending = false;
+  if (response.ok !== true) {
+    // Changed somewhere else, or no longer what the screen shows: say so and show what is there now.
+    showMsg(response.message, 'warn');
+    document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
+    return;
+  }
+  const undo = act === 'skip' ? response.data.undo ?? null : null;
+  showMsg(response.data.message, 'success', undo !== null && typeof undo === 'object' && typeof undo.label === 'string' && undo.label !== ''
+    ? { label: undo.label, seconds: undo.seconds, run: () => _occurrence('unskip', id, date) } : null);
+  document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
+}
+
 async function _stop() {
   const r = state.recurring;
   const f = r.form;
@@ -356,6 +387,7 @@ function _attachEvents() {
       if (b.dataset.confirm !== undefined) { _confirm(b.dataset.confirm); return; }
       // Each action a row can carry opens its own form; a new one from the server opens nothing until it has one here.
       if (b.dataset.act === 'edit') _openForm(b.dataset.id);
+      if (b.dataset.act === 'skip' || b.dataset.act === 'unskip') _occurrence(b.dataset.act, b.dataset.id, b.dataset.date);
       return;
     }
     if (e.target.closest('.row-acts') !== null) return;

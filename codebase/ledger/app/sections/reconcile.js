@@ -15,9 +15,63 @@ let _ticket = 0;
 // as they were typed and draws what comes back.
 export function renderReconcile(mount) {
   _mount = mount;
+  _wire();
   mount.innerHTML = `<div id="recRoot">${_page()}</div>`;
   _attachEvents();
-  if (state.reconcile.status === 'idle') _load();
+  if (state.reconcile.status === 'idle') { _load(); return; }
+  // Back from a screen the comparison sent the user to: it is asked for again.
+  if (state.reconcile.status === 'ok') _recheck();
+}
+
+// ── Coming back from New transaction ──────────────────────────────────────────
+
+// A comparison that does not match offers New transaction (and Import). The
+// form of Transactions goes back to its list when it is saved or cancelled;
+// opened from here, it comes back here instead, with the date and the balance
+// as they were typed and the comparison asked for again.
+//   `away`     the form was opened from this screen and has not been left since
+//   `recheck`  the comparison is to be asked for again when the screen is back
+// The form says where it goes in two ways (add.js, _leaveEdit): Cancel asks
+// for Transactions (lg:open); a save names Transactions as the section and
+// asks for everything again (lg:reload). Both are heard here first.
+
+// Pure: the section to open in place of the one asked for, or null.
+export function returnFromAdd(s, asked) {
+  return s.reconcile.away === true && asked === 'transactions' ? 'reconcile' : null;
+}
+
+let _wiredTo = null;   // the document that is listened to: once per page
+function _wire() {
+  if (typeof document === 'undefined' || typeof document.addEventListener !== 'function' || _wiredTo === document) return;
+  _wiredTo = document;
+  // Leaving the form any other way (the navigation, Back) ends it.
+  document.addEventListener('lg:leave', e => { if (e.detail?.section === 'add') state.reconcile.away = false; });
+  // Cancel: the form is on screen and asks for its list.
+  document.addEventListener('lg:open', e => {
+    if (state.section !== 'add' || e.detail === null || typeof e.detail !== 'object') return;
+    const to = returnFromAdd(state, e.detail.section);
+    if (to === null) return;
+    state.reconcile.away = false;
+    e.detail.section = to;
+  }, true);
+  // Saved: the form has named its list as the section to draw once everything is asked for again.
+  document.addEventListener('lg:reload', () => {
+    const to = returnFromAdd(state, state.section);
+    if (to === null) return;
+    state.reconcile.away = false;
+    state.section = to;
+    try { if (typeof globalThis.history?.replaceState === 'function') globalThis.history.replaceState({ lg: to }, ''); } catch (_) { /* a page that may not touch its history still works */ }
+  }, true);
+}
+// In the browser this is heard before the app's own listeners (main.js, init), which are added later.
+_wire();
+
+// Asks for the comparison again, once, when the screen is back with something to compare.
+function _recheck() {
+  const r = state.reconcile;
+  if (r.recheck !== true) return;
+  r.recheck = false;
+  if (r.balance !== '' && r.done === '') _compare();
 }
 
 // ── Pure pieces (tested without a page) ───────────────────────────────────────
@@ -87,7 +141,7 @@ function _preview(r) {
   const p = r.preview;
   const replace = p.replace === null ? ''
     : `<label class="rec-check"><input type="checkbox" id="recReplace" aria-describedby="recReplaceHint"${r.replace === true ? ' checked' : ''}><span>${esc(p.replace.label)}</span></label><p class="hint" id="recReplaceHint">${esc(p.replace.hint)}</p>`;
-  const links = p.links.map(link => button(link.label, { iconName: link.icon, data: { go: link.section } })).join('');
+  const links = p.links.map(link => button(link.label, { iconName: link.icon, data: { go: link.section, out: 'compare' } })).join('');
   const save = p.can_save === true ? `<button type="button" class="primary" id="recSave"${r.busy ? ' disabled' : ''}>${icon('check')}${esc(p.save_label)}</button>` : '';
   const edge = line => `<div class="day"><span>${esc(line.label)}</span><span>${esc(line.balance_text)}</span></div>`;
   return `<div class="card narrow rec" id="recResult">${message(p.tone === 'ok' ? 'ok' : 'warn', p.status_text)}`
@@ -125,6 +179,7 @@ async function _load() {
   state.reconcile = response.ok === true && canSetUp(response.data)
     ? { ...now, status: 'ok', data: response.data, message: '' }
     : { ...now, status: 'failed', data: null, message: response.ok === true ? UNREADABLE : response.message };
+  // The draw sees to a comparison that is to be asked for again (renderReconcile).
   _repaint();
 }
 
@@ -180,7 +235,13 @@ function _attachEvents() {
     const b = e.target.closest('button');
     if (b === null) return;
     if (b.id === 'recRetry') { _load(); return; }
-    if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
+    if (b.dataset.go !== undefined) {
+      // A way out that the comparison offers: back here, it is asked for again;
+      // and the form of Transactions comes back here (see _wire).
+      if (b.dataset.out !== undefined) { state.reconcile.recheck = true; state.reconcile.away = b.dataset.go === 'add'; }
+      document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } }));
+      return;
+    }
     if (b.id === 'recAgain') { state.reconcile.done = ''; _repaint(); return; }
     if (b.id === 'recSave') _save();
   });

@@ -41,6 +41,10 @@ MEANT_TO_CHANGE = (
     r"/view_debts:[^/]+/data/report",
     r"/view_debts:[^/]+/data/debts\[\d+\]/(cost_source|more)",  # the same figure, now marked (all time)
     r"/view_payees/data/(summary|cards_note|report)",
+    # Since 0.42 a recurring transaction is also fixed by a transaction recorded for it without Confirm
+    # (found by matching, never stored). That holds while such a transaction is in the sheet: once its
+    # month has left, no month the sheet shows could be expected again by a new amount.
+    r"/view_recurring:[^/]+/data/all/items\[\d+\]/(amount_locked|locked_reason)",
     r"/view_payees/data/rows/[^/]+/",  # a payee's own row counts the sheet's months; its all-time figures are checked below
 )
 _MEANT = re.compile("|".join(f"(?:{pattern})" for pattern in MEANT_TO_CHANGE))

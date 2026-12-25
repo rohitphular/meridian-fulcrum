@@ -514,8 +514,8 @@ test('closing keeps the goal: it is marked reached or closed as it stood that da
   assert.equal(view.goals.some(goal => goal.id === w.made.isa || goal.id === w.made.holiday), false);
   // Newest first.
   assert.deepEqual(view.closed, [
-    { id: w.made.holiday, name: 'Holiday', icon: 'safe', badge: { label: 'Closed', tone: '' }, text: 'Save up \u00b7 Holiday pot \u00b7 closed 22 Dec 2026' },
-    { id: w.made.isa, name: 'ISA to 150', icon: 'safe', badge: { label: 'Reached', tone: 'ok' }, text: 'Save up \u00b7 ISA \u00b7 closed 21 Dec 2026' },
+    { id: w.made.holiday, updated_at: w.stamp(w.made.holiday), name: 'Holiday', icon: 'safe', badge: { label: 'Closed', tone: '' }, text: 'Save up \u00b7 Holiday pot \u00b7 closed 22 Dec 2026' },
+    { id: w.made.isa, updated_at: w.stamp(w.made.isa), name: 'ISA to 150', icon: 'safe', badge: { label: 'Reached', tone: 'ok' }, text: 'Save up \u00b7 ISA \u00b7 closed 21 Dec 2026' },
   ]);
   const before = mark(w.runtime);
   refused(w.runtime, w.post({ action: 'close_goal', id: w.made.isa, expected_updated_at: w.stamp(w.made.isa) }), before, 'goal_closed');

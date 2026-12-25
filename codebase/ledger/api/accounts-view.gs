@@ -20,6 +20,17 @@ function accountOptions_() {
   });
 }
 
+// The open accounts a bank statement can be imported into: those of a type
+// that has statements (statementTypes_), as accountOptions_ lists them.
+function statementAccountOptions_() {
+  const subtypes = subtypeIndex_();
+  const types = statementTypes_();
+  return accountOptions_().filter(function(account) {
+    const subtype = subtypes[account.subtype_key];
+    return subtype !== undefined && types.indexOf(textOf_(subtype.type_key)) !== -1;
+  });
+}
+
 // Ids of the accounts a scope allows: active, with a subtype in the scope.
 function eligibleAccountIds_(scope, accounts) {
   return accounts.filter(function(account) { return scope.subtype_keys.indexOf(account.subtype_key) !== -1; })
@@ -39,10 +50,13 @@ function accountFormOptions_(typeRows, currencyRows, accounts) {
       types.push(type);
     }
     const subtypeKey = textOf_(row.subtype_key);
+    const fields = Object.prototype.hasOwnProperty.call(guide, subtypeKey) ? guide[subtypeKey] : [];
     type.subtypes.push({
       subtype_key: subtypeKey,
       subtype_value: textOf_(row.subtype_value),
-      term_fields: Object.prototype.hasOwnProperty.call(guide, subtypeKey) ? guide[subtypeKey] : [],
+      term_fields: fields,
+      // The line under Terms: what it says depends on the kind of account.
+      terms_hint: termsHint_(typeKey, fields),
     });
   });
   const currencies = currencyRows.filter(function(row) { return textOf_(row.currency_code) !== GOLD_CODE; }).map(function(row) {
@@ -65,7 +79,6 @@ function accountFormOptions_(typeRows, currencyRows, accounts) {
     types: types,
     currencies: currencies,
     term_fields: termFields,
-    terms_hint: 'Optional. The monthly payment is not here: it is set on Recurring.',
     tracking_hint: 'The day the opening balance was true.',
     ownership_hint: '100 unless jointly owned or owed.',
     defaults: {
@@ -98,6 +111,8 @@ function viewAccounts_() {
   const subtypes = subtypeIndex_();
   const typeRows = bySortOrder_(readLookup_('account_types'));
   const actions = accountActions_();
+  const words = accountWords_();
+  const everyAccount = readAccounts_();
 
   const termsOf = {};
   liveRows_(sheetToObjects(termsSheet_())).forEach(function(row) { termsOf[String(row.account_id)] = row; });
@@ -113,7 +128,7 @@ function viewAccounts_() {
   const noRate = {};
   let count = 0;
   const order = function(row) { const s = subtypes[textOf_(row.subtype_key)]; return s === undefined ? 9999 : Number(s.sort_order); };
-  readAccounts_().filter(isActive_).sort(function(a, b) {
+  everyAccount.filter(isActive_).sort(function(a, b) {
     return order(a) - order(b) || textOf_(a.name).toLowerCase().localeCompare(textOf_(b.name).toLowerCase());
   }).forEach(function(row) {
     const subtype = subtypes[textOf_(row.subtype_key)];
@@ -152,6 +167,7 @@ function viewAccounts_() {
     }
 
     const reconcile = reconcileStatus_(row, money);
+    const closeRefusal = closeRefusal_(row, today, money);
     const checkpointed = hasCheckpoint_(row);
     const inUse = hasTransactions_(row) || checkpointed;
     const formTerms = {};
@@ -182,6 +198,8 @@ function viewAccounts_() {
       actions:       actions.filter(function(action) { return action.types.indexOf(typeKey) !== -1; }).map(function(action) { return action.key; }),
       locked_fields: checkpointed ? ['subtype_key', 'currency_code', 'tracking_from', 'opening_balance'] : inUse ? ['subtype_key', 'currency_code'] : [],
       locked_reason: checkpointed ? CHECKPOINTED_ACCOUNT_TEXT : inUse ? 'Fixed: this account has transactions.' : '',
+      // Whether it can be closed now, and why not: said before anything is asked.
+      close:         { allowed: closeRefusal === null, reason: closeRefusal === null ? '' : closeRefusal.message },
       form: {
         name:              textOf_(row.name),
         institution:       textOf_(row.institution),
@@ -196,6 +214,26 @@ function viewAccounts_() {
     });
   });
 
+  // The closed accounts: latest closed first, then by name. They are in no
+  // total above; each says whether it can be opened again, and why not.
+  const closed = everyAccount.filter(function(row) { return !isActive_(row); }).map(function(row) {
+    const subtype = subtypes[textOf_(row.subtype_key)];
+    const closedOn = dayText_(row.closed_on);
+    const refusal = reopenRefusal_(row, everyAccount, subtypes);
+    return {
+      id:         String(row.id),
+      updated_at: isoText_(row.updated_at),
+      name:       textOf_(row.name),
+      line:       [textOf_(row.institution), subtype === undefined ? '' : textOf_(subtype.subtype_value), closedOn === '' ? '' : 'closed ' + shortDay_(closedOn)]
+        .filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      icon:       subtype === undefined ? accountTypeIcon_('') : textOf_(subtype.icon),
+      reopen:     { allowed: refusal === null, reason: refusal === null ? '' : refusal.message },
+      _closedOn:  closedOn,
+    };
+  }).sort(function(a, b) {
+    return a._closedOn > b._closedOn ? -1 : a._closedOn < b._closedOn ? 1 : a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  }).map(function(row) { delete row._closedOn; return row; });
+
   let netWorth = 0;
   groups.forEach(function(group) { netWorth += group.sum; });
   const missing = Object.keys(noRate);
@@ -205,11 +243,19 @@ function viewAccounts_() {
       display_currency: display,
       today:            today,
       count:            count,
-      empty_text:       'No accounts yet. Add the first one to see what you own and what you owe.',
+      // With nothing open: the words for a book with no account at all, or
+      // for one whose accounts are all closed (they are listed under `closed`).
+      empty_text:       closed.length > 0 ? words.none_open_text : words.empty_text,
       // Opens Import on a file of accounts (import-types.gs), since 0.40.
       import_action:    importEntry_('accounts'),
       // The screen's main button, beside its title (0.41).
       add_action:       { key: 'add', label: 'Add account', icon: 'plus', primary: true },
+      // The form's own words (a new account is saved with the main button's), and the question asked before an account is closed.
+      form:             { new_title: words.new_title, edit_title: words.edit_title, save_label: words.save_label, cancel_label: words.cancel_label, added_text: words.added_text },
+      close_form:       { label: words.close_label, ask: words.close_ask, yes_label: words.close_yes, no_label: words.close_no },
+      // The closed accounts, under a fold: none of them is in a
+      // total or on a form. `action` is what each row offers.
+      closed:           { title: words.closed_title, hint: words.closed_hint, count_text: String(closed.length), action: { key: 'reopen', label: words.reopen_label, icon: 'undo' }, accounts: closed },
       sub:              count === 0 ? '' : 'Tap an account to edit it.',
       net_worth:        { label: 'Net worth today', amount: amountText_(netWorth), text: money(netWorth, display, 0) },
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' yet, so those accounts are left out of the totals. Fetch today\u2019s rates in Settings.',

@@ -70,7 +70,10 @@ export function emptyState(iconName, text, actionHtml = '') {
   return `<div class="empty">${icon(iconName)}<p>${esc(text)}</p>${actionHtml}</div>`;
 }
 
-// variant: '' (plain) | primary | danger | link
+// The one button hierarchy (0.42). variant: '' (secondary: an outline) |
+// primary (the screen's or the form's one main action, filled) | link (quiet:
+// words only, for a way through or a small change) | danger (destructive: an
+// outline in the warning colour, kept apart from the others).
 export function button(label, { id = '', iconName = '', variant = '', data = {} } = {}) {
   const attrs = Object.entries(data).map(([k, v]) => ` data-${esc(k)}="${esc(v)}"`).join('');
   return `<button type="button"${id === '' ? '' : ` id="${esc(id)}"`}${variant === '' ? '' : ` class="${esc(variant)}"`}${attrs}>${iconName === '' ? '' : icon(iconName)}${esc(label)}</button>`;

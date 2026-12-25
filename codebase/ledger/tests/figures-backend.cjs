@@ -195,7 +195,7 @@ test('once history has left the sheet, a valued account reads what moved before 
 
 // ── 4. Amounts are read strictly ──────────────────────────────────────────────
 
-test('an amount is a well-formed number to the penny, below a million million: nothing is guessed, rounded or cut', () => {
+test('an amount is a well-formed number to the penny, below the ceiling: nothing is guessed, rounded or cut', () => {
   const s = setup();
   const bank = s.account({ name: 'Lloyds', opening_balance: '1000' });
   const amount = text => s.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: bank, from_amount: text, occurred_at: '2026-12-10T12:00' });
@@ -204,13 +204,14 @@ test('an amount is a well-formed number to the penny, below a million million: n
     assert.equal(amount(text).error, 'amount_invalid', text);
   }
   for (const text of ['1.005', '2.675', '0.004', '19.999', '1,000.001', 1.005]) assert.equal(amount(text).error, 'amount_decimals', String(text));
-  for (const text of ['1000000000000', '99999999999999999999999', '1,00,00,00,00,00,000']) assert.equal(amount(text).error, 'amount_too_large', text);
+  // The ceiling is ten thousand million since 0.42 (a million million before): 99,999,999,999 was once saved by a slip of the keyboard.
+  for (const text of ['10000000000', '99999999999', '1000000000000', '99999999999999999999999', '1,00,00,00,00,00,000']) assert.equal(amount(text).error, 'amount_too_large', text);
   assert.equal(amount('1.005').message, 'An amount has at most two decimal places. Enter it to the penny.');
-  assert.equal(amount('1000000000000').message, 'That amount is too large. Enter less than 1,000,000,000,000.');
+  assert.equal(amount('1000000000000').message, 'That amount is too large. Enter less than 10,000,000,000.');
   assert.equal(objects(s.runtime, 'transactions').length, 0);
 
   // What is well formed, in either grouping, is stored exactly.
-  const good = { '5': 5, ' 5 ': 5, '5.5': 5.5, '0.01': 0.01, '1,234.56': 1234.56, '1,234,567.89': 1234567.89, '12,34,567.89': 1234567.89, '1,00,000': 100000, '999999999999.99': 999999999999.99, '007': 7 };
+  const good = { '5': 5, ' 5 ': 5, '5.5': 5.5, '0.01': 0.01, '1,234.56': 1234.56, '1,234,567.89': 1234567.89, '12,34,567.89': 1234567.89, '1,00,000': 100000, '9999999999.99': 9999999999.99, '007': 7 };
   for (const [text, stored] of Object.entries(good)) {
     const id = s.ok(amount(text)).id;
     assert.equal(rowOf(s.runtime, 'transactions', id).from_amount, stored, text);
@@ -227,7 +228,7 @@ test('the same reading applies wherever money is typed: opening balances, terms,
   const card = terms => s.post({ action: 'create_account', name: 'Card', institution: '', subtype_key: 'credit-card', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', terms });
   assert.deepEqual([card({ credit_limit: '3,00' }).error, card({ credit_limit: '3000.005' }).error, card({ credit_limit: '1000000000000' }).error], ['terms_invalid', 'amount_decimals', 'amount_too_large']);
   const valuation = text => s.post({ action: 'create_valuation', account_id: shares, valued_on: '2026-12-01', value: text, note: '' });
-  assert.deepEqual(['5,2', '5.123', '1000000000000'].map(text => valuation(text).error), ['valuation_invalid', 'amount_decimals', 'amount_too_large']);
+  assert.deepEqual(['5,2', '5.123', '1000000000000'].map(text => valuation(text).error), ['valuation_value_invalid', 'amount_decimals', 'amount_too_large']);
   const recurring = text => s.post({ action: 'create_recurring', name: 'Rent', subcategory_key: 'rent', from_account_id: bank, amount: text, frequency: 'monthly', day_of_month: '1', start_on: '2026-12-01' });
   assert.deepEqual(['9,50', '950.005', '1000000000000'].map(text => recurring(text).error), ['recurring_amount_invalid', 'amount_decimals', 'amount_too_large']);
   const target = text => s.post({ action: 'set_budget', subcategory_key: 'groceries', amount: text, month: '2026-12' });
@@ -283,7 +284,8 @@ test('a category is over only when the subcategories that have targets are: spen
   s.spend(bank, '150');
   s.spend(bank, '100', { subcategory_key: 'takeaway-delivery' });
   let food = s.get({ action: 'view_budget', month: '2026-12' }).groups.find(group => group.key === 'food');
-  assert.deepEqual([food.spent, food.target, food.over, food.left, food.left_text, food.bar_percent], ['250.00', '200.00', false, '50.00', '£50 left on its targets', '75.00']);
+  assert.deepEqual([food.spent, food.target, food.over, food.left, food.left_text, food.bar_percent], ['150.00', '200.00', false, '50.00', '£50 left', '75.00']);   // both halves are of the targeted subcategories (0.42)
+  assert.deepEqual([food.total, food.rest_text], ['250.00', 'Another £100 was spent here on subcategories with no target: £250 in all.']);
   // With every spent subcategory targeted the words are as before.
   s.ok(s.post({ action: 'set_budget', subcategory_key: 'takeaway-delivery', amount: '60', month: '2026-12' }));
   food = s.get({ action: 'view_budget', month: '2026-12' }).groups.find(group => group.key === 'food');

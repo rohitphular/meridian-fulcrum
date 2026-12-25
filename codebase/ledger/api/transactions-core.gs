@@ -261,8 +261,9 @@ function updateTransaction_(body) {
 // Why a transaction may not be the confirmation of a recurring transaction,
 // or null. It has to be in the item's own subcategory, and its occurrence (the
 // month it falls in, or the week for a weekly one) may not be confirmed
-// already: a second confirmation would be paid and never shown. `ownId` is
-// the transaction's own id when it is an edit.
+// already: a second confirmation would be paid and never shown. Nor may it be
+// recorded already without Confirm. `ownId` is the transaction's own id when
+// it is an edit, or when it is the one being tied (link_recurring).
 function confirmationFailure_(recurring, transaction, ownId) {
   const name = textOf_(recurring.name);
   if (transaction.subcategory_key !== textOf_(recurring.subcategory_key)) {
@@ -274,6 +275,22 @@ function confirmationFailure_(recurring, transaction, ownId) {
     return { ok: false, error: 'recurring_already_confirmed',
       message: name + ' is already confirmed for that ' + (textOf_(recurring.frequency) === RECURRING_WEEKLY ? 'week' : 'month')
         + '. Edit the transaction that confirmed it, or add this one as a transaction of its own.' };
+  }
+  // Nor may it be recorded already by a transaction saved without Confirm
+  // (occurrenceBook_): that one stands for it, and this would be a second.
+  const day = transaction.occurred_at.slice(0, 10);
+  const period = occurrencePeriod_(recurring, day);
+  const dates = occurrencesIn_(recurring, period.from.slice(0, 7)).concat(period.to.slice(0, 7) === period.from.slice(0, 7) ? [] : occurrencesIn_(recurring, period.to.slice(0, 7)))
+    .filter(function(date) { return date >= period.from && date <= period.to; });
+  if (dates.length > 0) {
+    const book = occurrenceBook_(readRecurring_());
+    const taken = dates.map(function(date) { return book.of(recurring, date); })
+      .filter(function(state) { return state.state === 'recorded' && String(state.transaction.id) !== ownId; });
+    if (taken.length === dates.length) {
+      return { ok: false, error: 'recurring_already_confirmed',
+        message: name + ' is already recorded for that ' + (textOf_(recurring.frequency) === RECURRING_WEEKLY ? 'week' : 'month') + ': the transaction of '
+          + shortDay_(wallTimeText_(taken[0].transaction.occurred_at).slice(0, 10)) + ' matches it. If this is another payment, add it as a transaction of its own.' };
+    }
   }
   return null;
 }
@@ -399,4 +416,36 @@ function getTransaction_(params) {
       note:            notes.join(' '),
     },
   };
+}
+
+// "It is this one": ties a transaction that is already there to the
+// occurrence it paid, instead of saving a second one from Confirm. The
+// transaction keeps everything it has and gains the recurring_id, so the
+// occurrence is confirmed as if it had been saved from Confirm. It has to be
+// one that confirms nothing yet, in the item's own subcategory and in the
+// occurrence's own month (week), and the occurrence must still be expected.
+function linkRecurring_(body) {
+  const request = occurrenceRequest_(body);
+  if (request.ok !== true) return request;
+  const recurring = request.row, date = request.date;
+  const transaction = findTransaction_(body.transaction_id);
+  if (transaction === undefined) return { ok: false, error: 'transaction_not_found' };
+  const at = wallTimeText_(transaction.occurred_at), day = at.slice(0, 10);
+  const frozen = frozenFailure_(at);
+  if (frozen !== null) return frozen;
+  if (textOf_(transaction.recurring_id) !== '') return { ok: false, error: 'recurring_link_taken' };
+  const period = occurrencePeriod_(recurring, date);
+  if (day < period.from || day > period.to) return { ok: false, error: 'recurring_link_period' };
+  const state = occurrenceBook_(readRecurring_()).of(recurring, date);
+  if (state.state === 'skipped') return { ok: false, error: 'recurring_already_skipped' };
+  if (state.state === 'recorded' && String(state.transaction.id) !== String(transaction.id)) return { ok: false, error: 'recurring_occurrence_done' };
+  const refused = confirmationFailure_(recurring, { subcategory_key: textOf_(transaction.subcategory_key), occurred_at: at }, String(transaction.id));
+  if (refused !== null) return refused;
+
+  transaction.recurring_id = String(recurring.id);
+  writeObject_(transactionsSheet_(), stampUpdate_(transaction));
+  forgetTransactions_();
+  console.log('linkRecurring_: id=' + recurring.id + ' date=' + date);
+  return { ok: true, data: { id: String(recurring.id), date: date, transaction_id: String(transaction.id),
+    message: textOf_(recurring.name) + ' is confirmed for ' + shortDay_(date) + ' by the transaction of ' + shortDay_(day) + '. Nothing new was saved.' } };
 }

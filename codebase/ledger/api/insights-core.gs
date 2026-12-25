@@ -92,11 +92,19 @@ function insightShare_(part, whole) {
 }
 
 // What was kept of the income: (income − spending) ÷ income, to the whole
-// percent. '' when there was no income to be a share of.
+// percent. '' when there was no income to be a share of, and when spending
+// was more than twice the income (savingsRateMeans_): a rate below −100% says
+// nothing about saving, only that hardly any income fell in the period.
 function savingsRate_(income, spending) {
-  if (!(income > 0)) return '';
+  if (!savingsRateMeans_(income, spending)) return '';
   const percent = Math.round((income - spending) / income * 100);
   return (percent < 0 ? '\u2212' : '') + Math.abs(percent) + '%';
+}
+
+// Whether a savings rate means anything for these two figures: there was
+// income, and spending was at most twice it.
+function savingsRateMeans_(income, spending) {
+  return income > 0 && spending <= 2 * income;
 }
 
 // ── Drawing: where each bar sits ──────────────────────────────────────────────

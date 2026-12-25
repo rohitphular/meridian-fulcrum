@@ -287,7 +287,7 @@ test('edit a two-currency transfer: both amounts come back and both are saved', 
   // One amount only is refused, as for a new one.
   const now = saved(runtime.get({ action: 'get_transaction', id: was.id }));
   refused(runtime, { action: 'update_transaction', id: now.id, expected_updated_at: now.updated_at, subcategory_key: 'move-money', occurred_at: now.occurred_at,
-    from_account_id: ids.bank, from_amount: '400', to_account_id: ids.rupees }, 'amount_invalid');
+    from_account_id: ids.bank, from_amount: '400', to_account_id: ids.rupees }, 'to_amount_required');   // the refusal names the amount that is missing (0.42)
 });
 
 test('get_transaction gives one amount for one account or one currency, and says what must be chosen again', () => {

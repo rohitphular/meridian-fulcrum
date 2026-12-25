@@ -239,9 +239,9 @@ test('the screen holds no rule about the file: no column, no quoting, no sentenc
   assert.match(css, /\nbutton\{[^}]*min-height:44px/);
   assert.ok(css.includes('@media(max-width:520px){.tx-exp .ctl>button{flex:1 1 100%}}'));
   // The page and its worker are the backend's version, and the worker keeps the new module.
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.41';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.41';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.41';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.42';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.42';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.42';/);
 });
 
 test('the list\u2019s own answer says what an export would ask for: the month and filter as the server understood them', async () => {

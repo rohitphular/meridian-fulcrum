@@ -3,8 +3,9 @@
 // bell in the header, at the top of Home and as the installed app's badge.
 //   view_attention   the list, its count, Home's first few, and Home's Goals card
 // Four kinds, in this order:
-//   overdue   a recurring transaction whose day has passed without being
-//             confirmed (most overdue first)
+//   overdue   a recurring transaction whose day has passed and is still
+//             expected: not confirmed, not recorded, not skipped (most overdue
+//             first; one item each, saying how many of its days are waiting)
 //   due       one that falls today or in the next ATTENTION_DAYS days
 //   reconcile an account that no longer matches its latest statement
 //   goal      a goal that has fallen behind, then one that is reached
@@ -23,6 +24,8 @@ const ATTENTION_DAYS = 7;
 const ATTENTION_HOME_COUNT = 5;
 
 const ATTENTION_TITLE = 'Needs attention';
+// The card on Home, which sits under a month picker that does not move it.
+const ATTENTION_HOME_TITLE = 'Needs attention now';
 const ATTENTION_ICON = 'bell';
 
 // The day `count` days after a yyyy-MM-dd.
@@ -30,31 +33,22 @@ function attentionDayAfter_(day, count) {
   return new Date(Date.parse(day + 'T00:00:00Z') + count * 86400000).toISOString().slice(0, 10);
 }
 
-// Recurring transactions that are overdue or due soon: one item for each, its
-// latest missed day when it has one, else its next day. A day counts from the
-// first of last month (and never from history that has left the sheet) to
-// ATTENTION_DAYS ahead. It is confirmed as on Recurring (matchOccurrence_): by
-// a transaction that carries its id, in its own subcategory, in the same
-// month, or the same week for a weekly one. One that is switched off expects
-// nothing.
+// Recurring transactions that are overdue or due soon: one item for each. An
+// overdue one is headed by its latest missed day, and when more than one of
+// its days is missed the sentence says how many and since when, so the count
+// of items never hides one. Otherwise it is its next day. A day counts from
+// the first of last month (and never from history that has left the sheet) to
+// ATTENTION_DAYS ahead. Only an occurrence that is still expected is listed
+// (occurrenceBook_): not one that is confirmed, not one a transaction saved
+// without Confirm stands for, and not one that was skipped. One that is
+// switched off expects nothing, and one that was stopped or has run out
+// expects nothing after its last day (occurrencesIn_): a day it missed before
+// that is still listed until it is confirmed or skipped.
 function attentionRecurring_(recurring, accounts, today, money) {
   const accountOf = {};
   accounts.forEach(function(row) { accountOf[String(row.id)] = row; });
   const has = function(object, key) { return Object.prototype.hasOwnProperty.call(object, key); };
-
-  const confirmed = {};
-  liveRows_(readTransactions_()).forEach(function(row) {
-    const id = textOf_(row.recurring_id);
-    if (id === '') return;
-    if (!has(confirmed, id)) confirmed[id] = [];
-    confirmed[id].push({ day: transactionDay_(row), key: textOf_(row.subcategory_key) });
-  });
-  const isDone = function(row, date) {
-    const id = String(row.id);
-    if (!has(confirmed, id)) return false;
-    const period = occurrencePeriod_(row, date), key = textOf_(row.subcategory_key);
-    return confirmed[id].some(function(entry) { return entry.key === key && entry.day >= period.from && entry.day <= period.to; });
-  };
+  const book = occurrenceBook_(recurring);
 
   const month = today.slice(0, 7);
   const horizon = attentionDayAfter_(today, ATTENTION_DAYS);
@@ -69,7 +63,10 @@ function attentionRecurring_(recurring, accounts, today, money) {
     if (!isActive_(row)) return;
     const days = [];
     months.forEach(function(m) {
-      occurrencesIn_(row, m).forEach(function(day) { if (day >= floor && day <= horizon && !isDone(row, day)) days.push(day); });
+      occurrencesIn_(row, m).forEach(function(day) {
+        if (day < floor || day > horizon) return;
+        if (book.of(row, day).state === 'open') days.push(day);
+      });
     });
     if (days.length === 0) return;
     const missed = days.filter(function(day) { return day < today; });
@@ -83,12 +80,16 @@ function attentionRecurring_(recurring, accounts, today, money) {
     const amount = holder === null ? '' : ' ' + budgetMoney_(money, roundMoney_(Number(row.amount) || 0), textOf_(holder.currency_code));
     const payment = textOf_(row.subcategory_key) === RECURRING_DEBT_REPAYMENT && to !== null && accountTypeKey_(to) === LIABILITY_TYPE;
     const what = (payment ? textOf_(to.name) + ' payment' : textOf_(row.name)) + amount;
-    const away = overdue ? daysBetween_(date, today) : daysBetween_(today, date);
-    const text = overdue ? what + ' was due ' + (away === 1 ? 'yesterday' : away + ' days ago') + ' and is not confirmed.'
-      : what + ' is due ' + (away === 0 ? 'today' : away === 1 ? 'tomorrow' : 'in ' + away + ' days') + '.';
+    const ago = function(day) { const away = daysBetween_(day, today); return away === 1 ? 'yesterday' : away + ' days ago'; };
+    const away = overdue ? 0 : daysBetween_(today, date);
+    const text = !overdue ? what + ' is due ' + (away === 0 ? 'today' : away === 1 ? 'tomorrow' : 'in ' + away + ' days') + '.'
+      : missed.length === 1 ? what + ' was due ' + ago(date) + ' and is not confirmed.'
+      : what + ' is not confirmed ' + missed.length + ' times: it was last due ' + ago(date) + ', and first ' + ago(missed[0]) + '.';
     items.push({
       key: 'recurring:' + row.id + ':' + date, kind: overdue ? 'overdue' : 'due', tone: overdue ? 'warn' : '', icon: payment ? 'card' : RECURRING_ICON,
       text: text, section: 'recurring', open: String(row.id) + ':' + date, month: date.slice(0, 7),
+      // How many of its days are waiting: 1 unless it is overdue more than once.
+      waiting: overdue ? missed.length : 1,
       _rank: overdue ? 0 : 1, _date: date, _name: textOf_(row.name).toLowerCase(),
     });
   });
@@ -162,8 +163,9 @@ function viewAttention_() {
       close_label: 'Close',
       items:       items,
       // The top of Home: null when there is nothing, so Home shows no card.
+      // Home's month picker does not move this list: it is always today's, and the heading says so.
       home: items.length === 0 ? null : {
-        title: ATTENTION_TITLE, icon: ATTENTION_ICON,
+        title: ATTENTION_HOME_TITLE, icon: ATTENTION_ICON,
         items: items.slice(0, ATTENTION_HOME_COUNT),
         more_text: more > 0 ? 'and ' + more + ' more' : '',
       },

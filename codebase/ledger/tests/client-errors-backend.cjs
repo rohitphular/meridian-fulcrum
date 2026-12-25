@@ -152,7 +152,7 @@ test('client_errors is a log like audit_access: a reset keeps it, a restore and 
   // The jobs read tabs by name from their own list, and neither log is in it.
   const tables = read('jobs/database/tables.py');
   assert.equal(tables.includes('client_errors') || tables.includes('audit_access'), false);
-  assert.equal(fs.readdirSync(path.join(ROOT, 'jobs/migrations')).some(name => /^0010/.test(name)), false);
+  assert.equal(fs.readdirSync(path.join(ROOT, 'jobs/migrations')).some(name => /\.py$/.test(name) && /client_errors/.test(fs.readFileSync(path.join(ROOT, 'jobs/migrations', name), 'utf8'))), false);
   // It is made without sync columns, as the audit log is.
   assert.match(read('api/client-errors-core.gs'), /getOrCreateSheet\(CLIENT_ERRORS_SHEET, CLIENT_ERROR_COLUMNS, \{ sync: false \}\)/);
   // Logging is dispatched apart from the changes: under the lock, with no data version bumped.

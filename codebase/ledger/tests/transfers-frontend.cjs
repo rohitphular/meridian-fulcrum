@@ -106,7 +106,7 @@ test('two currencies: a second amount with its own label; one currency: one amou
   assert.equal(saved.data.message, 'Saved. Lloyds is now £500.00. HDFC is now ₹57,500.00.');
   // The second amount left empty: the server's sentence, nothing saved.
   const refused = runtime.post({ action: 'create_transaction', ...transactionBody({ ...cross, amount2: '' }, move, WHEN, f) });
-  assert.deepEqual([refused.ok, refused.error], [false, 'amount_invalid']);
+  assert.deepEqual([refused.ok, refused.error], [false, 'to_amount_required']);   // it names the amount that is missing (0.42)
   // Same currency: no second field, and a stale second amount is never sent.
   const same = draft({ from: ids.bank, to: ids.savings, amount: '100', amount2: '57,500' });
   assert.equal(twoCurrencies(f, move, same), null);

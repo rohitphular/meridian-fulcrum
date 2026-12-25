@@ -85,7 +85,7 @@ test('each screen that narrows its list does it in the toolbar: Transactions, Pa
   assert.match(read('app/sections/categories.js'), /toolbar\(`<div class="search">\$\{icon\('search'\)\}<input id="catQ"[\s\S]*?`<div class="chips cat-kinds" id="catKinds" role="group" aria-label="Kind">/);
   assert.equal(read('app/sections/categories.js').includes('search full'), false);
   assert.match(read('app/sections/payees.js'), /toolbar\(`<div class="search">[\s\S]*?id="payUnset"[\s\S]*?\{ className: 'pay-filter' \}\)/);
-  assert.match(read('app/sections/budget.js'), /toolbar\(`<select id="budSub"[\s\S]*?id="budHint">\$\{esc\(form\.hint\)\}<\/span>`, '', \{ className: 'bud-set' \}\)/);
+  assert.match(read('app/sections/budget.js'), /toolbar\(`<select id="budSub"[\s\S]*?variant: 'primary' \}\)\s*, '', \{ className: 'bud-set' \}\)/);
   assert.match(read('app/sections/insights.js'), /toolbar\(`<div class="chips ins-spans" role="group"/);
 });
 

@@ -1,8 +1,9 @@
 // =============================================================================
 // LEDGER — Recurring transactions: the tab; when one falls in a month and
-// whether it has happened; create, update and stop. Expected items are worked
-// out, never stored, and nothing here ever writes a transaction: an item is
-// confirmed by saving one in the add form. The Recurring screen's payload is
+// whether it has happened; create, update and stop; skipping one occurrence
+// and tying one to a transaction that is already there. Expected items are
+// worked out, never stored, and nothing here ever adds a transaction: an item
+// is confirmed by saving one in the add form. The Recurring screen's payload is
 // in recurring-view.gs.
 // =============================================================================
 
@@ -97,6 +98,140 @@ function recurringUses_(id) {
   return liveRows_(readTransactions_()).filter(function(row) { return textOf_(row.recurring_id) === wanted; }).length;
 }
 
+// ── Skipped, and recorded without Confirm ─────────────────────────────────────
+
+// The days a recurring transaction was skipped on. One day alone may come back
+// from the sheet as a date; several are text.
+function skippedDays_(row) {
+  const value = row.skipped_on;
+  if (Object.prototype.toString.call(value) === '[object Date]') return [dayText_(value)];
+  return textOf_(value).split(/[\s,]+/).map(function(part) { return part.slice(0, 10); }).filter(function(part) { return /^\d{4}-\d{2}-\d{2}$/.test(part); });
+}
+
+function isSkipped_(row, date) {
+  return skippedDays_(row).indexOf(date) !== -1;
+}
+
+// Whether `date` is a day this recurring transaction falls on.
+function isOccurrence_(row, date) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && occurrencesIn_(row, date.slice(0, 7)).indexOf(date) !== -1;
+}
+
+// What has become of every expected occurrence, worked out once from the
+// transactions in the sheet. Nothing is stored. `of(row, date)` answers
+// { state, transaction, possible } for the occurrence of `row` on `date`:
+//   confirmed  a transaction carries its recurring_id, in its subcategory, in
+//              the same month (the same week for a weekly one): saved from
+//              Confirm, or tied to it by link_recurring. `transaction` is it.
+//   recorded   no transaction carries its id, but one that carries none is in
+//              its subcategory, on the same account(s), for exactly the
+//              expected amount, and dated within RECURRING_MATCH_DAYS of the
+//              day it was due: typed in or imported without Confirm.
+//              `transaction` is it. Confirming it again would record it twice.
+//   skipped    the user said it will not happen (skip_recurring)
+//   open       none of those: still expected. `possible` is then null, or a
+//              transaction that may be it and is not sure to be: one that
+//              carries no id, in its subcategory, on the same account(s), in
+//              the same month (week), whatever its amount and day. Confirm
+//              warns about it and offers to tie it (link_recurring).
+// One transaction stands for at most one occurrence, and is offered as
+// `possible` to at most one: occurrences take theirs in date order, each the
+// transaction nearest its day. One that is switched off expects nothing, so
+// it is only ever confirmed or open. `recordedFor(id)` says whether any
+// occurrence of that recurring transaction is recorded.
+function occurrenceBook_(recurring) {
+  const tied = {}, loose = [];
+  let first = '', last = '';
+  liveRows_(readTransactions_()).forEach(function(row) {
+    const at = wallTimeText_(row.occurred_at), day = at.slice(0, 10);
+    if (day === '') return;
+    const id = textOf_(row.recurring_id), key = textOf_(row.subcategory_key);
+    if (id !== '') {
+      if (!Object.prototype.hasOwnProperty.call(tied, id)) tied[id] = [];
+      tied[id].push({ row: row, at: at, day: day, key: key });
+      return;
+    }
+    if (first === '' || day < first) first = day;
+    if (last === '' || day > last) last = day;
+    loose.push({ row: row, at: at, day: day, key: key, from: textOf_(row.from_account_id), to: textOf_(row.to_account_id), used: false });
+  });
+
+  const confirmedBy = function(row, date) {
+    const id = String(row.id);
+    if (!Object.prototype.hasOwnProperty.call(tied, id)) return null;
+    const period = occurrencePeriod_(row, date), key = textOf_(row.subcategory_key);
+    let found = null;
+    tied[id].forEach(function(entry) {
+      if (entry.key !== key || entry.day < period.from || entry.day > period.to) return;
+      if (found === null || entry.at < found.at) found = entry;
+    });
+    return found === null ? null : found.row;
+  };
+
+  // Every occurrence that is still to be accounted for, over the months the
+  // loose transactions span and one either side.
+  const open = [];
+  if (loose.length > 0) {
+    const months = [];
+    for (let month = previousMonth_(first.slice(0, 7)); month <= nextMonth_(last.slice(0, 7)); month = nextMonth_(month)) months.push(month);
+    recurring.forEach(function(row) {
+      if (!isActive_(row)) return;
+      const skipped = skippedDays_(row);
+      const from = textOf_(row.from_account_id), to = textOf_(row.to_account_id);
+      months.forEach(function(month) {
+        occurrencesIn_(row, month).forEach(function(date) {
+          if (skipped.indexOf(date) !== -1 || confirmedBy(row, date) !== null) return;
+          open.push({ row: row, date: date, id: String(row.id), key: textOf_(row.subcategory_key), from: from, to: to, amount: roundMoney_(Number(row.amount) || 0) });
+        });
+      });
+    });
+    open.sort(function(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+  }
+  // The loose transaction nearest the occurrence's day that `fits`; the
+  // earlier one, then the lower id, when two are as near.
+  const nearest = function(occurrence, fits) {
+    let found = null, foundAway = 0;
+    loose.forEach(function(entry) {
+      if (entry.used || entry.key !== occurrence.key || entry.from !== occurrence.from || entry.to !== occurrence.to || !fits(entry)) return;
+      const away = Math.abs(daysBetween_(occurrence.date, entry.day));
+      if (found === null || away < foundAway || (away === foundAway && (entry.at < found.at || (entry.at === found.at && String(entry.row.id) < String(found.row.id))))) { found = entry; foundAway = away; }
+    });
+    return found;
+  };
+  const recorded = {}, possible = {}, recordedIds = {};
+  open.forEach(function(occurrence) {
+    const found = nearest(occurrence, function(entry) {
+      const amount = roundMoney_(Number(occurrence.from !== '' ? entry.row.from_amount : entry.row.to_amount) || 0);
+      return amount === occurrence.amount && Math.abs(daysBetween_(occurrence.date, entry.day)) <= RECURRING_MATCH_DAYS;
+    });
+    if (found === null) return;
+    found.used = true;
+    recorded[occurrence.id + ':' + occurrence.date] = found.row;
+    recordedIds[occurrence.id] = true;
+  });
+  open.forEach(function(occurrence) {
+    if (Object.prototype.hasOwnProperty.call(recorded, occurrence.id + ':' + occurrence.date)) return;
+    const period = occurrencePeriod_(occurrence.row, occurrence.date);
+    const found = nearest(occurrence, function(entry) { return entry.day >= period.from && entry.day <= period.to; });
+    if (found === null) return;
+    found.used = true;
+    possible[occurrence.id + ':' + occurrence.date] = found.row;
+  });
+
+  return {
+    of: function(row, date) {
+      const confirmed = confirmedBy(row, date);
+      if (confirmed !== null) return { state: 'confirmed', transaction: confirmed, possible: null };
+      if (!isActive_(row)) return { state: 'open', transaction: null, possible: null };
+      const place = String(row.id) + ':' + date;
+      if (isSkipped_(row, date)) return { state: 'skipped', transaction: null, possible: null };
+      if (Object.prototype.hasOwnProperty.call(recorded, place)) return { state: 'recorded', transaction: recorded[place], possible: null };
+      return { state: 'open', transaction: null, possible: Object.prototype.hasOwnProperty.call(possible, place) ? possible[place] : null };
+    },
+    recordedFor: function(id) { return recordedIds[String(id)] === true; },
+  };
+}
+
 // The recurring transactions that were ever confirmed, over the whole history,
 // from the recurring-use report: { current, ids: { id: true } }. `current` is
 // false until a sync has written the report at the sheet's own cut-off: an
@@ -113,13 +248,20 @@ function recurringHistory_() {
 }
 
 // Whether the amount of a recurring transaction is fixed: it has been
-// confirmed at least once, so past months must keep the amount that was true
+// confirmed at least once (or recorded without Confirm, which `book`, an
+// occurrenceBook_, knows), so past months must keep the amount that was true
 // then. A transaction that confirmed it may have left the sheet with the
 // months before the cut-off; the recurring-use report remembers it. When no
 // report was made at this cut-off, one that started before the cut-off stays
 // locked: it cannot be shown that it was never confirmed.
-function recurringLocked_(row) {
+function recurringLocked_(row, book) {
   if (recurringUses_(row.id) > 0) return true;
+  // Recorded without Confirm (occurrenceBook_) fixes it as well: with another
+  // amount, that month would be expected all over again.
+  // This one holds only while such a transaction is in the sheet (it is found
+  // by matching, and no report remembers it): once its month has left, no
+  // month the sheet shows could be expected again by a new amount.
+  if ((book === undefined ? occurrenceBook_(readRecurring_()) : book).recordedFor(row.id)) return true;
   const cutoff = currentCutoff_();
   if (cutoff === '') return false;
   const history = recurringHistory_();
@@ -184,7 +326,8 @@ function addsDebtCost_(category, from, cardLike) {
 // for the accounts it went to. A repayment to any other debt is left out as
 // far as it pays recurring interest and fees added to that debt
 // (costRepayments_): `costRepaid`. Each occurrence counts at its expected amount;
-// one that was switched off counts only where it was confirmed.
+// one that was switched off counts only where it was confirmed, and one that
+// was skipped (skip_recurring) does not count at all.
 // `inPlan(amount, currency)` gives the amount in the currency of the plan, to
 // the penny.
 function monthPlan_(month, inPlan) {
@@ -206,6 +349,8 @@ function monthPlan_(month, inPlan) {
     const amount = roundMoney_(Number(row.amount) || 0);
     occurrencesIn_(row, month).forEach(function(date) {
       if (!isActive_(row) && matchOccurrence_(row, date) === null) return;
+      // One that was skipped is not expected: it is in no figure.
+      if (isSkipped_(row, date) && matchOccurrence_(row, date) === null) return;
       count++;
       if (kind === INCOME_KIND) income += inPlan(amount, currency);
       if (key === RECURRING_DEBT_REPAYMENT && isSpendableDebt_(to, cardLike)) repaidBy[String(to.id)] = (repaidBy[String(to.id)] || 0) + inPlan(amount, currency);
@@ -325,4 +470,52 @@ function stopRecurring_(body) {
   console.log('stopRecurring_: id=' + row.id);
   return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, end_on: row.end_on,
     message: notStarted ? textOf_(row.name) + ' is stopped before it started. Nothing is expected from it.' : textOf_(row.name) + ' ends today. Past months still show it.' } };
+}
+
+// ── skip_recurring, unskip_recurring, link_recurring ──────────────────────────
+
+// The recurring transaction and the occurrence a request names: { ok: true,
+// sheet, row, date } or the refusal. `date` must be a day it falls on.
+function occurrenceRequest_(body) {
+  const sheet = recurringSheet_();
+  const row = findRecurring_(liveRows_(sheetToObjects(sheet)), body.id);
+  if (row === undefined) return { ok: false, error: 'recurring_not_found' };
+  const date = cleanDay_(body.date);
+  if (date === '' || !isOccurrence_(row, date) || (currentCutoff_() !== '' && date < currentCutoff_())) return { ok: false, error: 'recurring_occurrence_invalid' };
+  return { ok: true, sheet: sheet, row: row, date: date };
+}
+
+// Leaves one occurrence out: it is no longer expected, asks for nothing and is
+// in no figure of its month. Only one that is still expected can be skipped;
+// unskip_recurring takes it back. The day is kept on the recurring row.
+function skipRecurring_(body) {
+  const request = occurrenceRequest_(body);
+  if (request.ok !== true) return request;
+  const row = request.row, date = request.date;
+  if (!isActive_(row)) return { ok: false, error: 'recurring_occurrence_invalid' };
+  const state = occurrenceBook_(readRecurring_()).of(row, date).state;
+  if (state === 'skipped') return { ok: false, error: 'recurring_already_skipped' };
+  if (state !== 'open') return { ok: false, error: 'recurring_occurrence_done' };
+
+  row.skipped_on = skippedDays_(row).concat([date]).sort().join(', ');
+  writeObject_(request.sheet, stampUpdate_(row));
+  console.log('skipRecurring_: id=' + row.id + ' date=' + date);
+  return { ok: true, data: { id: String(row.id), date: date, updated_at: row.updated_at,
+    message: 'Skipped ' + textOf_(row.name) + ' for ' + shortDay_(date) + '. It is left out of what ' + monthOption_(date.slice(0, 7)).label + ' expects.',
+    undo: { label: 'Undo', seconds: UNDO_SECONDS } } };
+}
+
+// Takes a skip back: the occurrence is expected again.
+function unskipRecurring_(body) {
+  const request = occurrenceRequest_(body);
+  if (request.ok !== true) return request;
+  const row = request.row, date = request.date;
+  const days = skippedDays_(row);
+  if (days.indexOf(date) === -1) return { ok: false, error: 'recurring_not_skipped' };
+
+  row.skipped_on = days.filter(function(day) { return day !== date; }).join(', ');
+  writeObject_(request.sheet, stampUpdate_(row));
+  console.log('unskipRecurring_: id=' + row.id + ' date=' + date);
+  return { ok: true, data: { id: String(row.id), date: date, updated_at: row.updated_at,
+    message: textOf_(row.name) + ' is expected again for ' + shortDay_(date) + '.' } };
 }

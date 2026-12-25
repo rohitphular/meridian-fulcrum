@@ -126,6 +126,8 @@ function _form(form) {
     + '<form class="card add-form" id="addForm" novalidate autocomplete="off">'
     + (a.error === '' ? '' : message('err', a.error))
     + (c === null || c.note === '' ? '' : message('warn', c.note))
+    // A transaction that may already be this one: the server's sentence, and its way out of saving a second.
+    + (c === null || (c.possible ?? null) === null ? '' : `<div id="addPossible">${message('warn', c.possible.text)}<div class="ctl">${button(c.possible.label, { id: 'addIsThis', iconName: 'check' })}</div></div>`)
     + (e === null || e.note === '' ? '' : message('warn', e.note))
     + `<div class="field add-kind"><span class="eyebrow" id="addKindL">Kind</span><div class="seg kinds" role="group" aria-labelledby="addKindL">${kinds}</div></div>`
     + '<div class="form">'
@@ -136,7 +138,7 @@ function _form(form) {
     + picker + '</div>'
     + _side('from', category.from, category.from === null ? [] : category.from.account_ids, chosen.from, category.from === null ? '' : category.from.empty_text, form)
     + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : form.other_empty_text), form)
-    + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local"${typeof form.earliest_at === 'string' && form.earliest_at !== '' ? ` min="${esc(form.earliest_at)}"` : ''} value="${esc(d.when === '' ? _now : d.when)}">${lastLine(a)}</div>`
+    + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local"${typeof form.earliest_at === 'string' && form.earliest_at !== '' ? ` min="${esc(form.earliest_at)}"` : ''} value="${esc(d.whenEmpty === true ? '' : d.when === '' ? _now : d.when)}">${lastLine(a)}</div>`
     + (category.payee ? _payee(form, category, d) : '')
     + (hasWho(form, category) ? _who(form, d) : '')
     + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description"${maxLength(state.options.data.limits, 'description')} placeholder="Optional" value="${esc(d.description)}"></div>`

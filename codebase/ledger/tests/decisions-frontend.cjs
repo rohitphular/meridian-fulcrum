@@ -176,8 +176,8 @@ test('Home draws the server\u2019s sentence about interest already in Spending, 
   assert.ok(read('app/sections/home.js').includes('+ cardsNote(d.cards_paid)\n    + cardsNote(d.cost_repaid)\n'));
 });
 
-test('the page, the worker and the backend are version 0.41', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.41';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.41';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.41';/);
+test('the page, the worker and the backend are version 0.42', () => {
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.42';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.42';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.42';/);
 });

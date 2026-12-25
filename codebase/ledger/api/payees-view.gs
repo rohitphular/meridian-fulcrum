@@ -307,7 +307,11 @@ function viewPayees_(params) {
           + name + ' is removed. This cannot be undone.' },
       retire:      unused
         ? { ask: 'Remove ' + name + '? It was never used.', yes: 'Yes, remove' }
-        : { ask: 'Retire ' + name + '? It stops being suggested when you add a transaction; its history stays.', yes: 'Yes, retire' },
+        // One that a recurring transaction still names says so: confirming that one brings the payee back.
+        : { ask: 'Retire ' + name + '? It stops being suggested when you add a transaction; its history stays.'
+            + (expected === 0 ? '' : ' ' + countText_(expected, 'recurring transaction still names', 'recurring transactions still name') + ' it, and confirming '
+              + (expected === 1 ? 'that' : 'one of those') + ' brings it back: change the payee on Recurring first if it should stay retired.'),
+          yes: 'Yes, retire' },
     };
   });
 

@@ -1,0 +1,231 @@
+// Recurring after a first import (0.42), end to end in a real browser against
+// the stand-in on an empty book. The sample files are loaded as a person
+// loading their data for the first time would; then Recurring must show what
+// was already paid as recorded, with no Confirm that would save it a second
+// time; "Needs attention" must list only what is really waiting; an occurrence
+// can be skipped and expected again; and a transaction that may already be the
+// one can be tied to its occurrence without saving another.
+//
+//   LEDGER_E2E_SHOTS=/some/folder   also saves a picture of each step, on a
+//                                   desktop and on a phone
+'use strict';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
+
+const SAMPLES = path.resolve(__dirname, '../../samples/import');
+const SHOTS = process.env.LEDGER_E2E_SHOTS ?? '';
+const MONTH = '2026-12';   // the harness's today is 15 December 2026
+
+let app;
+before(async () => { app = await start({ seed: 'empty' }); await app.signIn(); });
+after(() => app?.stop());
+
+// The page is never wider than the room the window gives it (without the scrollbar).
+const fits = page => page.eval('document.documentElement.scrollWidth <= document.documentElement.clientWidth');
+
+// Looks the screen over on a desktop and on a phone, and saves a picture of each when asked to.
+async function look(page, label, name) {
+  for (const [size, tag] of [[DESKTOP, '1280'], [PHONE, '375']]) {
+    await page.setViewport(size.width, size.height);
+    await app.idle(page);
+    await assertSound(page, `${label}, ${tag}`);
+    assert.equal(await fits(page), true, `${label}, ${tag}: the page is wider than the window`);
+    if (SHOTS !== '') { fs.mkdirSync(SHOTS, { recursive: true }); await page.eval('window.scrollTo(0, 0)'); await page.screenshot(path.join(SHOTS, `${name}-${tag}.png`)); }
+  }
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+  await app.idle(page);
+}
+
+// A file of named columns, through the Import screen: preview, then import.
+async function bring(page, type, name) {
+  if (await page.eval('document.getElementById("impFile") === null')) await page.click('[data-act="reset"]');
+  await page.choose('#impType', type);
+  await page.locate('#impFile');
+  await page.setFiles('#impFile', [path.join(SAMPLES, name)]);
+  await page.waitFor('document.getElementById("impPreview").disabled === false', { message: 'the file to be read' });
+  await page.click('#impPreview');
+  await page.locate('#impTable');
+  await app.idle(page);
+  await page.click('[data-act="commit-file"]');
+  await app.says('#impRoot .msg.ok', 'Imported');
+}
+
+// The server's own answers, asked directly: what the page has to agree with.
+const ctx = () => app.standIn.runtime.ctx;
+// (Copied through JSON: they are made in the backend's own realm.)
+const served = (month = MONTH) => JSON.parse(JSON.stringify(ctx().viewRecurring_({ month }).data));
+const waiting = () => JSON.parse(JSON.stringify(ctx().viewAttention_().data));
+const transactions = () => ctx().liveRows_(ctx().readTransactions_());
+
+// What the Recurring list shows, row by row: its key, its badge, whether Confirm and Skip are offered.
+const shown = page => page.eval(`[...document.querySelectorAll('#recRoot .row.tap[data-open]')].filter(row => !row.dataset.open.startsWith('all:')).map(row => {
+  const acts = row.nextElementSibling !== null && row.nextElementSibling.classList.contains('row-acts') ? row.nextElementSibling : null;
+  return { key: row.dataset.open, badge: row.querySelector('.badge')?.textContent ?? '', small: row.querySelector('.amt small')?.textContent ?? '',
+    confirm: acts !== null && acts.querySelector('[data-confirm]') !== null, skip: acts !== null && acts.querySelector('[data-act="skip"]') !== null };
+})`);
+const rowOf = (rows, key) => rows.find(row => row.key === key);
+const figure = (page, label) => page.eval(`[...document.querySelectorAll('#recRoot .rec-figures dt')].find(dt => dt.textContent === ${JSON.stringify(label)})?.parentElement.querySelector('dd b')?.textContent ?? ''`);
+const bell = page => page.eval(`(() => { const b = document.getElementById('attentionBell'); return b.hidden ? '' : (b.querySelector('b')?.textContent ?? ''); })()`);
+const press = (page, selector) => page.click(selector);
+const badgeIs = (page, key, label) => page.waitFor(`(document.querySelector('#recRoot [data-open="${key}"] .badge')?.textContent ?? '') === ${JSON.stringify(label)}`, { message: `the row to be marked "${label}"` });
+// Opens a row unless it is open already.
+const openRow = async (page, key) => { if (await page.eval(`document.querySelector('#recRoot [data-open="${key}"]').getAttribute('aria-expanded') !== 'true'`)) await page.click(`#recRoot [data-open="${key}"]`); };
+
+test('after a first import, what was already paid is recorded: no Confirm that would save it twice, and only what really waits needs attention', attempt(() => app, async () => {
+  const page = app.page;
+  await app.open('accounts');
+  await page.click('#accRoot [data-go="import:accounts"]');
+  await app.says('#view h1', 'Import accounts');
+  await bring(page, 'accounts', '1-accounts.csv');
+  await bring(page, 'payees', '2-payees.csv');
+  await bring(page, 'recurring', '3-recurring.csv');
+  await bring(page, 'transactions', '4-transactions-all-accounts.csv');
+  const count = transactions().length;
+  assert.ok(count > 50, 'the sample transactions were imported');
+
+  await app.open('recurring');
+  await app.says('#recRoot', 'Rent');
+  const server = served();
+  const rows = await shown(page);
+  // The page shows each occurrence as the server describes it.
+  assert.deepEqual(rows.map(row => [row.key, row.badge, row.confirm]), server.rows.map(row => [row.key, row.badge === null ? '' : row.badge.label, row.confirm !== null]));
+  // The rent, the loan, the council tax and the broadband were in the imported transactions: recorded, and nothing to press.
+  const recorded = server.rows.filter(row => row.badge !== null && row.badge.label === 'recorded');
+  assert.deepEqual(recorded.map(row => row.name), ['Rent', 'Car loan instalment', 'Council tax', 'Broadband']);
+  for (const row of recorded) {
+    const on = rowOf(rows, row.key);
+    assert.deepEqual([on.badge, on.confirm, on.skip, on.small.startsWith('actual ')], ['recorded', false, false, true], row.name);
+  }
+  // Confirm is offered exactly where nothing was recorded: the two swimming lessons that have passed.
+  assert.deepEqual(rows.filter(row => row.confirm).map(row => row.key), server.rows.filter(row => row.confirm !== null).map(row => row.key));
+  assert.deepEqual(server.rows.filter(row => row.confirm !== null).map(row => [row.name, row.date]), [['Swimming lesson', '2026-12-05'], ['Swimming lesson', '2026-12-12']]);
+  assert.equal(await page.eval(`document.querySelectorAll('#recRoot [data-confirm]').length`), 2);
+  // A recorded row, tapped, says how it came to be done and still offers no Confirm.
+  const rent = recorded[0];
+  await press(page, `#recRoot [data-open="${rent.key}"]`);
+  await app.says('#recRoot', 'Recorded on 1 Dec 2026 without Confirm');
+  assert.equal((await shown(page)).find(row => row.key === rent.key).confirm, false);
+  await look(page, 'Recurring after the import, a recorded row open', 'recurring-1-recorded');
+  await press(page, `#recRoot [data-open="${rent.key}"]`);
+  // Looking changed nothing.
+  assert.equal(transactions().length, count);
+
+  // The bell counts things, not days: the lessons are one item that says how many, and nothing that was paid is in it.
+  const list = waiting();
+  assert.equal(await bell(page), String(list.count));
+  assert.equal(list.count, 2);
+  await page.click('#attentionBell');
+  await app.says('#attentionBody', 'Swimming lesson \u00a39.50 is not confirmed 6 times');
+  const said = await app.text('#attentionBody');
+  for (const item of list.items) assert.ok(said.includes(item.text), item.text);
+  for (const name of ['Rent', 'Council tax', 'Broadband', 'Car loan', 'Salary', 'TV licence']) assert.equal(said.includes(name), false, `${name} is paid and must not be listed`);
+  assert.equal(await page.eval(`document.querySelectorAll('#attentionBody .att-row').length`), list.count);
+  await look(page, 'Needs attention after the import', 'recurring-2-attention');
+  await page.click('#attentionBody [data-act="close"]');
+  // Every item about a recurring transaction leads to a row that Recurring shows with Confirm, or that is still to come.
+  for (const item of list.items.filter(entry => entry.section === 'recurring')) {
+    const row = served(item.month).rows.find(entry => entry.key === item.open);
+    assert.ok(row !== undefined && row.badge?.label !== 'recorded' && row.status !== 'skipped', item.text);
+  }
+  // Home's card says it is the list as it stands now.
+  await app.open('home');
+  await app.says('#view', 'Needs attention now');
+  await app.says('#view', 'Swimming lesson \u00a39.50 is not confirmed 6 times');
+}));
+
+test('Skip leaves one occurrence out of the list, the figures and the bell; Undo and Expect again bring it back', attempt(() => app, async () => {
+  const page = app.page;
+  await app.open('recurring');
+  await app.says('#recRoot', 'Swimming lesson');
+  const lesson = served().rows.find(row => row.name === 'Swimming lesson' && row.date === '2026-12-12');
+  const skip = `#recRoot [data-act="skip"][data-id="${lesson.id}"][data-date="2026-12-12"]`;
+  // Skip is beside Confirm, without a tap.
+  await press(page, skip);
+  await app.toast('Skipped Swimming lesson for 12 Dec 2026');
+  await page.waitFor(`document.querySelectorAll('#recRoot [data-confirm]').length === 1`, { message: 'the skipped row to lose Confirm' });
+  let on = rowOf(await shown(page), lesson.key);
+  assert.deepEqual([on.badge, on.confirm, on.skip, on.small], ['skipped', false, false, 'not expected']);
+  await app.says('#recRoot', '1 skipped in December 2026 is left out of the figures.');
+  assert.equal(served().rows.find(row => row.key === lesson.key).status, 'skipped');
+  // One fewer is waiting, and the sentence says so.
+  assert.ok(waiting().items.some(item => item.text.startsWith('Swimming lesson \u00a39.50 is not confirmed 5 times')));
+  await look(page, 'Recurring with a skipped occurrence', 'recurring-3-skipped');
+  // The toast has gone by now or not: either way the row itself can undo it.
+  await openRow(page, lesson.key);
+  await app.says('#recRoot', 'Skipped: it is not expected this time');
+  await press(page, `#recRoot [data-act="unskip"][data-id="${lesson.id}"]`);
+  await app.toast('Swimming lesson is expected again for 12 Dec 2026.');
+  await page.waitFor(`document.querySelectorAll('#recRoot [data-confirm]').length === 2`, { message: 'Confirm to come back' });
+  assert.equal(served().rows.find(row => row.key === lesson.key).status, 'due');
+
+  // Undo in the toast does the same.
+  await press(page, skip);
+  await app.toast('Skipped Swimming lesson for 12 Dec 2026');
+  await page.waitFor(`document.querySelectorAll('#recRoot [data-confirm]').length === 1`, { message: 'the skipped row to lose Confirm' });
+  await page.waitFor(`(() => { const b = document.getElementById('msgAction'); return b !== null && !b.hidden; })()`, { message: 'Undo in the toast' });
+  await page.click('#msgAction');
+  await app.toast('Swimming lesson is expected again for 12 Dec 2026.');
+  await page.waitFor(`document.querySelectorAll('#recRoot [data-confirm]').length === 2`, { message: 'Confirm to come back after Undo' });
+
+  // A commitment that is skipped is taken out of Commitments, and put back when it is expected again.
+  const card = served().rows.find(row => row.name === 'Card payment');
+  assert.equal(await figure(page, 'Commitments'), '\u00a31,695');
+  await openRow(page, card.key);
+  await press(page, `#recRoot [data-act="skip"][data-id="${card.id}"]`);
+  await app.toast('Skipped Card payment for 20 Dec 2026');
+  await badgeIs(page, card.key, 'skipped');
+  // (Not simply \u00a3150 less: with no payment to the card expected, what is expected to be spent on the card counts itself.)
+  const without = served().figures.find(entry => entry.key === 'commitments');
+  assert.equal(await figure(page, 'Commitments'), without.text);
+  assert.ok(Number(without.amount) < 1695, 'the skipped payment is out of Commitments');
+  assert.equal(waiting().items.some(item => item.text.includes('Card payment')), false, 'a skipped payment is not due');
+  assert.equal(await bell(page), String(waiting().count));
+  await openRow(page, card.key);
+  await press(page, `#recRoot [data-act="unskip"][data-id="${card.id}"]`);
+  await app.toast('Card payment is expected again for 20 Dec 2026.');
+  await badgeIs(page, card.key, 'upcoming');
+  assert.equal(await figure(page, 'Commitments'), '\u00a31,695');
+  assert.equal(await bell(page), '2');
+}));
+
+test('a transaction that may already be the one: Confirm warns in the server\u2019s words, and "It is this one" ties it without saving another', attempt(() => app, async () => {
+  const page = app.page;
+  const lesson = served().rows.find(row => row.name === 'Swimming lesson' && row.date === '2026-12-12');
+  // The lesson was paid, at a different price, and typed in the ordinary way (here: straight to the backend, as another device would).
+  const token = ctx().createSession_().token;
+  const made = app.standIn.runtime.post({ action: 'create_transaction', token, subcategory_key: lesson.confirm.prefill.subcategory_key, from_account_id: lesson.confirm.prefill.from_account_id,
+    from_amount: '12.00', occurred_at: '2026-12-12T10:30', description: 'Swimming, holiday price' });
+  assert.equal(made.ok, true, JSON.stringify(made));
+  const count = transactions().length;
+  // The app is opened again, as on the next visit.
+  await page.goto(app.standIn.pageUrl);
+  await page.waitFor(`(() => { const lock = document.getElementById('pinOverlay'), view = document.getElementById('view'); return (lock !== null && !lock.classList.contains('hidden')) || (view !== null && !view.classList.contains('hidden') && view.querySelector('h1') !== null); })()`, { message: 'the app to open' });
+  if (await page.eval(`!document.getElementById('pinOverlay').classList.contains('hidden')`)) await app.unlock(page);
+  await app.open('recurring');
+  await app.says('#recRoot', 'Swimming lesson');
+
+  // Still due (the amount differs), and the row says what to look at first.
+  await openRow(page, lesson.key);
+  await app.says('#recRoot', 'A transaction of \u00a312.00 on 12 Dec 2026 may already be this one. Confirm shows it.');
+  await press(page, `#recRoot [data-confirm="${lesson.key}"]`);
+  await app.says('#view h1', 'New transaction');
+  await app.says('#addPossible', 'A transaction of \u00a312.00 on Sat 12 Dec 2026 is already recorded for Sports on the same account.');
+  await app.says('#addIsThis', 'It is this one');
+  await look(page, 'Confirm with a transaction that may already be it', 'recurring-4-possible');
+  await page.click('#addIsThis');
+  await app.toast('Swimming lesson is confirmed for 12 Dec 2026 by the transaction of 12 Dec 2026. Nothing new was saved.');
+  // Back on Recurring, the occurrence is done with the amount that was really paid, and nothing was added.
+  await page.waitFor(`document.querySelector('[data-section="recurring"][aria-current="page"]') !== null`, { message: 'Recurring to be shown again' });
+  await app.settled(page);
+  await page.waitFor(`document.querySelector('#recRoot [data-confirm="${lesson.key}"]') === null`, { message: 'the confirmed row to lose Confirm' });
+  const on = rowOf(await shown(page), lesson.key);
+  assert.deepEqual([on.badge, on.confirm, on.small], ['done', false, 'actual \u00a312.00']);
+  assert.equal(transactions().length, count, 'no second transaction was saved');
+  assert.equal(String(transactions().find(row => String(row.id) === made.data.id).recurring_id), lesson.id);
+  // One fewer lesson is waiting.
+  assert.ok(waiting().items.some(item => item.text.startsWith('Swimming lesson \u00a39.50 is not confirmed 5 times')));
+  await look(page, 'Recurring after tying the transaction', 'recurring-5-tied');
+}));

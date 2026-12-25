@@ -224,7 +224,7 @@ test('closing at a balance of zero keeps the row, marks it closed and takes it o
   assert.deepEqual(runtime.get({ action: 'get_options' }).data.accounts.map(a => a.id), [id, keep]);
   const before = stored(runtime, id).updated_at;
   const response = runtime.post({ action: 'close_account', id, updated_at: before });
-  assert.deepEqual(response, { ok: true, data: { id, closed_on: TODAY } });
+  assert.deepEqual(response, { ok: true, data: { id, closed_on: TODAY, message: 'Lloyds Bank is closed. Its history stays.' } });
   const row = stored(runtime, id);
   assert.deepEqual([row.is_active, row.closed_on, row.deleted_at], [false, TODAY, '']);
   assert.ok(row.updated_at > before);
@@ -298,7 +298,9 @@ test('get_options carries the account form: types, currencies, term fields per s
   assert.deepEqual(form.term_fields[1].options, [{ value: '', label: 'Not set' }, { value: 'fixed', label: 'Fixed' }, { value: 'variable', label: 'Variable' }]);
   assert.deepEqual(form.term_fields[7].options, [{ value: '', label: 'Not set' }, { value: flat, label: 'Flat' }]);
   assert.deepEqual(form.defaults, { subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', opening_balance: '0' });
-  for (const text of [form.terms_hint, form.tracking_hint, form.ownership_hint]) assert.ok(text.length > 0);
+  for (const text of [form.tracking_hint, form.ownership_hint]) assert.ok(text.length > 0);
+  // The line under Terms is each subtype's own (0.42, accounts-fixes-backend.cjs).
+  assert.equal(form.types.every(type => type.subtypes.every(subtype => subtype.terms_hint.length > 0)), true);
 });
 
 test('balanceOf_ is opening + received − sent over transactions that are not deleted', () => {
@@ -451,7 +453,10 @@ test('a valuation needs an investment, a value of zero or more and a day that is
     { account_id: fund, valued_on: TODAY, value: '-1' }, { account_id: fund, valued_on: TODAY, value: '' }, { account_id: fund, valued_on: TODAY, value: 'lots' },
     { account_id: fund, valued_on: '2026-12-22', value: '10' }, { account_id: fund, valued_on: '', value: '10' }, { account_id: fund, valued_on: '21/12/2026', value: '10' },
   ];
-  for (const fields of bad) refused(runtime.post({ action: 'create_valuation', ...fields }), 'valuation_invalid');
+  // Each rule has its own code since 0.42, in the order of `bad`.
+  const codes = ['valuation_not_investment', 'valuation_not_investment', 'account_closed', 'account_not_found', 'account_not_found',
+    'valuation_value_invalid', 'valuation_value_invalid', 'valuation_value_invalid', 'valuation_date_future', 'valuation_date_invalid', 'valuation_date_invalid'];
+  bad.forEach((fields, index) => refused(runtime.post({ action: 'create_valuation', ...fields }), codes[index]));
   assert.equal(objects(runtime, 'account_valuations').length, 0);
   assert.equal(runtime.post({ action: 'create_valuation', account_id: fund, valued_on: TODAY, value: '0' }).ok, true);
   assert.equal(shown(runtime, fund).value, '0.00');
@@ -462,7 +467,7 @@ test('a valuation needs an investment, a value of zero or more and a day that is
 test('view_accounts with no accounts has three empty groups, a zero net worth and the words for the empty screen', () => {
   const runtime = setup();
   const data = view(runtime);
-  assert.deepEqual(Object.keys(data).sort(), ['actions', 'add_action', 'count', 'display_currency', 'empty_text', 'groups', 'import_action', 'net_worth', 'note', 'sub', 'today', 'valuation_form']);
+  assert.deepEqual(Object.keys(data).sort(), ['actions', 'add_action', 'close_form', 'closed', 'count', 'display_currency', 'empty_text', 'form', 'groups', 'import_action', 'net_worth', 'note', 'sub', 'today', 'valuation_form']);
   assert.equal(data.count, 0);
   assert.deepEqual(JSON.parse(JSON.stringify(data.net_worth)), { label: 'Net worth today', amount: '0.00', text: '£0' });
   assert.deepEqual(data.groups.map(g => [g.type_value, g.total_text, g.accounts.length, g.empty_text]), [['Cash & Bank', '£0', 0, 'None yet.'], ['Investments', '£0', 0, 'None yet.'], ['Liabilities', '£0', 0, 'None yet.']]);

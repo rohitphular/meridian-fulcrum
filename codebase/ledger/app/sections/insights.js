@@ -39,7 +39,7 @@ export function insightsPage(s) {
     + d.notes.map(note => (note.tone === 'warn' ? message('warn', note.text) : `<p class="hint ins-note">${esc(note.text)}</p>`)).join('')
     + (d.empty
       ? `<div class="card">${emptyState(d.empty_icon, d.empty_text, button(d.add_label, { id: 'insAdd', iconName: 'plus', variant: 'primary' }))}</div>`
-      : d.cards.map(insightCard).join(''));
+      : `<div class="ins-grid">${d.cards.map(insightCard).join('')}</div>`);
 }
 
 // The periods the server offers; the one it used is pressed.

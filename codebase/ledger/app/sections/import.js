@@ -5,7 +5,7 @@ import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { pageHead, card, message, emptyState, button, icon } from '../core/ui.js';
 import { saveFile } from './transactions-rows.js';
-import { chosenType, canPreviewTable, tableSetup, tableColumns, tablePreview, tableCommitBody } from './import-table.js';
+import { chosenType, canPreviewTable, tableSetup, tableColumns, tablePreview, tableCommitBody, awaitsOther, settleTick } from './import-table.js';
 
 // A file this many times the server's limit (which counts characters) cannot
 // be under it however it is encoded, so it is not read at all.
@@ -33,7 +33,12 @@ export function renderImport(mount) {
 
 // Opens the screen on one kind of file ('' is the server's own choice, the
 // statement). Another kind is another file: what was chosen is put away.
+// The screen it is opened from is kept (`from`): Back goes there (importBack),
+// and the navigation shows it as current meanwhile (forms.js). Choosing
+// another kind on the screen itself leaves that as it is.
 export function openImport(s, type) {
+  const from = typeof s.section === 'string' && s.section !== 'import' ? s.section : s.import.from;
+  if (from !== undefined) s.import.from = from;
   if (s.import.type === type) return;
   s.import = { ...s.import, type, fileName: '', text: '', preview: null, table: null, filter: '', mapping: null, choices: {}, open: null, mapOpen: false, error: '', requestId: null, done: '' };
 }
@@ -83,6 +88,15 @@ export function commitBody(imp) {
   };
 }
 
+// Where Back goes and what it says: the screen Import was opened from, when
+// the server has words for it (view_import's `backs`); else the kind of
+// file's own screen, or the statement's.
+export function importBack(data, type, from) {
+  const known = (Array.isArray(data.backs) ? data.backs : []).find(back => _isObject(back) && back.section === from && typeof back.label === 'string');
+  if (known !== undefined) return { label: known.label, section: known.section };
+  return type === null ? { label: data.back_label, section: data.back_section } : { label: type.back_label, section: type.back_section };
+}
+
 export const tickedCount = imp => imp.preview.rows.filter(row => imp.choices[row.n].selected).length;
 
 const _options = (list, value) => list.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
@@ -115,7 +129,7 @@ function _page() {
   if (imp.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status" aria-busy="true">\u2026</p>');
   const d = imp.data;
   const error = imp.error === '' ? '' : message('err', imp.error);
-  const back = type === null ? { label: d.back_label, section: d.back_section } : { label: type.back_label, section: type.back_section };
+  const back = importBack(d, type, imp.from);
   const done = imp.done === '' ? '' : card('', message('ok', imp.done) + `<div class="ctl">${button(back.label, { iconName: 'left', data: { go: back.section } })}</div>`);
   if (imp.preview !== null) return pageHead(title) + `<div class="imp">${error}${_preview(d, imp)}</div>`;
   if ((imp.table ?? null) !== null) return pageHead(title) + `<div class="imp">${error}${tablePreview(imp)}</div>`;
@@ -123,7 +137,7 @@ function _page() {
   const chosen = imp.fileName === '' ? '' : `<p class="hint imp-wrap" id="impChosen">${esc(fill(d.file_chosen_text, { name: imp.fileName }))}</p>`;
   if (type !== null && type.needs_account !== true) {
     return pageHead(title, type.intro) + done
-      + `<div class="card narrow imp">${error}<div class="form">${picker}${tableSetup(d, type, imp, chosen)}</div></div>`
+      + `<div class="card narrow imp">${error}<div class="form">${picker}${tableSetup(d, { ...type, back_label: back.label, back_section: back.section }, imp, chosen)}</div></div>`
       + tableColumns(d, type);
   }
   if (d.accounts.length === 0) {
@@ -135,7 +149,7 @@ function _page() {
     + `<div class="card narrow imp">${error}<div class="form">${picker}`
     + `<div class="field wide"><label for="impAccount">${esc(d.account_label)}</label><select id="impAccount">${_options(d.accounts, imp.account)}</select></div>`
     + `<div class="field wide"><label for="impFile">${esc(d.file_label)}</label><input id="impFile" type="file" accept="${esc(d.accept)}">${chosen}<p class="hint">${esc(d.file_hint)}</p></div>`
-    + `<div class="field wide ctl imp-end">${button(d.back_label, { iconName: 'left', data: { go: d.back_section } })}`
+    + `<div class="field wide ctl imp-end">${button(back.label, { iconName: 'left', data: { go: back.section } })}`
     + `<button type="button" id="impPreview" class="primary"${imp.text === '' || imp.busy ? ' disabled' : ''}>${icon('search')}${esc(d.preview_label)}</button></div>`
     + '</div></div>';
 }
@@ -161,7 +175,7 @@ function _editor(p, row, choice) {
   const id = `imp${row.n}`;
   const needed = category === undefined ? `<p class="hint">${esc(p.category_required_text)}</p>` : '';
   const other = category === undefined || !_isObject(category.other) ? ''
-    : `<div class="field"><label for="${id}Other">${esc(category.other.label)}</label><select id="${id}Other" data-other="${row.n}"><option value="">${esc(p.other_placeholder)}</option>${_options(category.other.accounts, choice.other_account_id)}</select></div>`;
+    : `<div class="field"><label for="${id}Other">${esc(category.other.label)}</label><select id="${id}Other" data-other="${row.n}"><option value="">${esc(p.other_placeholder)}</option>${_options(category.other.accounts, choice.other_account_id)}</select>${choice.other_account_id === '' && typeof p.other_required_text === 'string' ? `<p class="hint">${esc(p.other_required_text)}</p>` : ''}</div>`;
   const payee = category === undefined || category.payee !== true ? ''
     : `<div class="field"><label for="${id}Payee">${esc(p.payee_label)}</label><input id="${id}Payee" data-payee="${row.n}" list="impPayees" autocomplete="off" autocapitalize="words"${maxLength(p.limits, 'name')} placeholder="${esc(p.payee_placeholder)}" value="${esc(choice.payee_name)}"><p class="hint">${esc(p.payee_hint)}</p></div>`;
   const all = category !== undefined && row.group_count > 1 ? `<div class="field wide">${button(p.apply_all_label, { iconName: 'check', data: { all: row.n } })}</div>` : '';
@@ -174,7 +188,7 @@ function _row(p, imp, row) {
   const choice = imp.choices[row.n];
   const category = categoryOf(p, row, choice);
   const open = imp.open === row.n;
-  const note = category !== undefined ? category.label : row.reason !== '' ? row.reason : p.category_required_text;
+  const note = category !== undefined ? (awaitsOther(p, row, choice) && typeof p.other_required_text === 'string' ? category.label + ' \u00b7 ' + p.other_required_text : category.label) : row.reason !== '' ? row.reason : p.category_required_text;
   const badge = row.status_text === '' ? '' : `<small><span class="badge warn">${esc(row.status_text)}</span></small>`;
   return `<div class="imp-row${choice.selected ? '' : ' off'}">`
     + `<label class="imp-tick"><input type="checkbox" data-tick="${row.n}" aria-label="${esc(p.select_label)}"${choice.selected ? ' checked' : ''}${row.can_select === true ? '' : ' disabled'}></label>`
@@ -338,8 +352,8 @@ function _reset() {
 function _setCategory(row, choice, key) {
   choice.subcategory_key = key;
   choice.other_account_id = '';
-  if (key === '') choice.selected = false;
-  else if (row.tick_with_category === true) choice.selected = true;
+  // A category that needs another account leaves the row unticked until that is chosen (import-table.js).
+  settleTick(state.import.preview, row, choice);
 }
 
 function _attachEvents() {
@@ -365,6 +379,7 @@ function _attachEvents() {
           if (row.group !== from.group || row.can_select !== true || row.n === from.n) continue;
           _setCategory(row, imp.choices[row.n], chosen.subcategory_key);
           imp.choices[row.n].other_account_id = chosen.other_account_id;
+          settleTick(imp.preview, row, imp.choices[row.n]);
           // The same description is the same payee, unless that row already names one.
           if (imp.choices[row.n].payee_name === '') imp.choices[row.n].payee_name = chosen.payee_name;
         }
@@ -409,13 +424,22 @@ function _attachEvents() {
     if (t.dataset.tick !== undefined) {
       const row = rowOf(t.dataset.tick);
       const choice = imp.choices[row.n];
-      // A row with no category is not ticked: it is opened, where the server says why.
-      if (t.checked && choice.subcategory_key === '') imp.open = row.n;
+      // A row with no category, or without the other account its category needs, is not ticked: it is opened, where the server says why.
+      if (t.checked && (choice.subcategory_key === '' || awaitsOther(imp.preview, row, choice))) imp.open = row.n;
       else choice.selected = t.checked;
       _repaint();
       return;
     }
     if (t.dataset.cat !== undefined) { const row = rowOf(t.dataset.cat); _setCategory(row, imp.choices[row.n], t.value); _repaint(); return; }
-    if (t.dataset.other !== undefined) { imp.choices[Number(t.dataset.other)].other_account_id = t.value; }
+    if (t.dataset.other !== undefined) {
+      const row = rowOf(t.dataset.other);
+      const choice = imp.choices[row.n];
+      const waiting = awaitsOther(imp.preview, row, choice);
+      choice.other_account_id = t.value;
+      // The row is ready once its other account is chosen, and not while it is not.
+      settleTick(imp.preview, row, choice, waiting);
+      _repaint();
+      el(t.id)?.focus({ preventScroll: true });
+    }
   });
 }

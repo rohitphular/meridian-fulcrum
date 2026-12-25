@@ -59,7 +59,7 @@ project, deployment and sheet already exist.
 6. **First sync.** `make ledger-start`, then `make ledger-serve` in a second terminal;
    open http://localhost:8001/codebase/ledger/app/ , unlock, Settings → **Sync now**.
    (Or `make ledger-sync`.) The start applies every migration that has not been
-   applied, `0001` through `0009` today (tracked in the table
+   applied, `0001` through `0010` today (tracked in the table
    `schema_migrations_ledger`), then runs Pull, Verify, Rates, Checkpoint, Prune,
    Reports. Expect every step to say done. What the first sync changes in the sheet:
    *What the first real sync changes in the sheet* in

@@ -176,7 +176,8 @@ function lookOver(heading = true) {
   const headings = [...document.querySelectorAll('h1')].filter(seen);
   if (heading && headings.length !== 1) wrong.push(`${headings.length} visible h1 (${headings.map(h => h.textContent.trim()).join(' | ')})`);
 
-  const overflow = document.documentElement.scrollWidth - innerWidth;
+  // Against the room the page can use: without the scrollbar a Linux Chrome takes 15px for.
+  const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   if (overflow > 0) wrong.push(`the page is ${overflow}px wider than the window`);
 
   // Every control is at least 44px each way. Exempt: a link inside a sentence,

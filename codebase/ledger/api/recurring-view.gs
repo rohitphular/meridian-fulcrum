@@ -8,9 +8,12 @@
 // One month: what is expected, by date, and whether each has happened; the
 // three figures; everything that is set up; and what the form draws.
 // A row is *done* when a transaction carries its recurring_id in the same
-// month (same week for a weekly one), else *due* when its day is today or
-// earlier, else *upcoming*. The figures are of what is expected, in the
-// display currency at the latest rate: they are a plan, not a record.
+// month (same week for a weekly one), or when one saved without Confirm
+// stands for it (its badge then says *recorded*: occurrenceBook_); *skipped*
+// when the user left it out; else *due* when its day is today or earlier,
+// else *upcoming*. The figures are of what is expected, in the display
+// currency at the latest rate: they are a plan, not a record. A skipped row
+// is in none of them.
 // Commitments leave out a repayment to a card as far as recurring spending on
 // that card covers it (cardRepayments_), and say so.
 // Not cached: it depends on today and on the rates.
@@ -75,31 +78,47 @@ function viewRecurring_(params) {
     };
   };
 
-  let income = 0, commitments = 0;
+  let income = 0, commitments = 0, skippedCount = 0;
   const repaidBy = {}, spentBy = {}, loanRepaidBy = {}, costBy = {};
   const rows = [];
-  const all = readRecurring_().map(describe);
+  const recurring = readRecurring_();
+  const book = occurrenceBook_(recurring);
+  const acts = occurrenceActions_();
+  const retired = {};
+  readPayees_().forEach(function(payee) { if (!isActive_(payee)) retired[String(payee.id)] = true; });
+  // What a transaction was for, as money in its own account's currency.
+  const paidText = function(transaction, fallback) {
+    const side = textOf_(transaction.from_account_id) !== '' ? 'from' : 'to';
+    const account = Object.prototype.hasOwnProperty.call(accountOf, String(transaction[side + '_account_id'])) ? accountOf[String(transaction[side + '_account_id'])] : null;
+    return money(Number(transaction[side + '_amount']) || 0, account === null ? fallback : textOf_(account.currency_code));
+  };
+  const all = recurring.map(describe);
   all.forEach(function(item) {
     const row = item.row;
     occurrencesIn_(row, month).forEach(function(date) {
-      const match = matchOccurrence_(row, date);
+      const found = book.of(row, date);
+      const match = found.transaction;
       // One that was switched off in the sheet keeps what happened and expects nothing new.
       if (match === null && !isActive_(row)) return;
-      const status = match !== null ? 'done' : date <= today ? 'due' : 'upcoming';
-      if (item.kind === INCOME_KIND) income += inDisplay(item.amount, item.currency);
-      if (item.toCard !== '') repaidBy[item.toCard] = (repaidBy[item.toCard] || 0) + inDisplay(item.amount, item.currency);
-      else if (item.kind === SPENDING_KIND || item.key === RECURRING_DEBT_REPAYMENT) commitments += inDisplay(item.amount, item.currency);
-      if (item.onCard !== '') spentBy[item.onCard] = (spentBy[item.onCard] || 0) + inDisplay(item.amount, item.currency);
-      if (item.toLoan !== '') loanRepaidBy[item.toLoan] = (loanRepaidBy[item.toLoan] || 0) + inDisplay(item.amount, item.currency);
-      if (item.onLoan !== '') costBy[item.onLoan] = (costBy[item.onLoan] || 0) + inDisplay(item.amount, item.currency);
-
-      let actualText = '';
-      if (match !== null) {
-        const side = textOf_(match.from_account_id) !== '' ? 'from' : 'to';
-        const account = Object.prototype.hasOwnProperty.call(accountOf, String(match[side + '_account_id'])) ? accountOf[String(match[side + '_account_id'])] : null;
-        actualText = money(Number(match[side + '_amount']) || 0, account === null ? item.currency : textOf_(account.currency_code));
+      const skipped = found.state === 'skipped';
+      const status = match !== null ? 'done' : skipped ? 'skipped' : date <= today ? 'due' : 'upcoming';
+      // One that was skipped is not expected: it is in none of the figures.
+      if (skipped) skippedCount++;
+      else {
+        if (item.kind === INCOME_KIND) income += inDisplay(item.amount, item.currency);
+        if (item.toCard !== '') repaidBy[item.toCard] = (repaidBy[item.toCard] || 0) + inDisplay(item.amount, item.currency);
+        else if (item.kind === SPENDING_KIND || item.key === RECURRING_DEBT_REPAYMENT) commitments += inDisplay(item.amount, item.currency);
+        if (item.onCard !== '') spentBy[item.onCard] = (spentBy[item.onCard] || 0) + inDisplay(item.amount, item.currency);
+        if (item.toLoan !== '') loanRepaidBy[item.toLoan] = (loanRepaidBy[item.toLoan] || 0) + inDisplay(item.amount, item.currency);
+        if (item.onLoan !== '') costBy[item.onLoan] = (costBy[item.onLoan] || 0) + inDisplay(item.amount, item.currency);
       }
+
+      const actualText = match === null ? '' : paidText(match, item.currency);
+      const matchDay = match === null ? '' : wallTimeText_(match.occurred_at).slice(0, 10);
+      const possible = status === 'due' && item.usable ? found.possible : null;
+      const possibleDay = possible === null ? '' : wallTimeText_(possible.occurred_at).slice(0, 10);
       const weekly = textOf_(row.frequency) === RECURRING_WEEKLY;
+      const payeeRetired = item.payeeName !== '' && retired[textOf_(row.payee_id)] === true;
       rows.push({
         key:         item.id + ':' + date,
         id:          item.id,
@@ -111,27 +130,49 @@ function viewRecurring_(params) {
         line:        [item.subcategory, item.accountsText, weekly ? 'every week' : '', item.endText].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
         kind_key:    item.kind,
         status:      status,
-        // A due row has no badge: it shows Confirm instead.
-        badge:       status === 'done' ? { label: 'done', tone: 'done' } : status === 'upcoming' ? { label: 'upcoming', tone: '' }
+        // A due row has no badge: it shows Confirm instead. `recorded` is one a
+        // transaction saved without Confirm stands for (occurrenceBook_).
+        badge:       found.state === 'confirmed' ? { label: 'done', tone: 'done' } : found.state === 'recorded' ? { label: 'recorded', tone: 'done' }
+          : skipped ? { label: 'skipped', tone: '' } : status === 'upcoming' ? { label: 'upcoming', tone: '' }
           : item.usable ? null : { label: 'needs editing', tone: 'warn' },
         amount_text: item.amountText,
-        small_text:  status === 'done' ? 'actual ' + actualText : 'expected',
+        small_text:  status === 'done' ? 'actual ' + actualText : skipped ? 'not expected' : 'expected',
         tone:        item.tone,
+        // The transaction that stands for it, when there is one.
+        transaction_id: match === null ? '' : String(match.id),
+        // Said when the row is opened: how it came to be done, or what to look at first.
+        note:        found.state === 'recorded' ? 'Recorded on ' + shortDay_(matchDay) + ' without Confirm: a transaction on the same account for the same amount. Nothing more to do.'
+          : found.state === 'confirmed' ? 'Confirmed by the transaction of ' + shortDay_(matchDay) + '.'
+          : skipped ? 'Skipped: it is not expected this time and is left out of the figures above.'
+          : possible !== null ? 'A transaction of ' + paidText(possible, item.currency) + ' on ' + shortDay_(possibleDay) + ' may already be this one. Confirm shows it.' : '',
+        // What can be done with this one occurrence beside Confirm.
+        acts:        skipped ? [acts.unskip] : status === 'due' || status === 'upcoming' ? [acts.skip] : [],
         // What the add form starts from. Nothing is saved until the user saves it there.
         confirm:     status !== 'due' || !item.usable ? null : {
           label: 'Confirm', icon: 'check',
           prefill: {
             recurring_id:    item.id,
+            date:            date,
             name:            item.name,
             subcategory_key: item.key,
             from_account_id: textOf_(row.from_account_id),
             to_account_id:   textOf_(row.to_account_id),
             amount:          amountText_(item.amount),
             payee_name:      item.payeeName,
+            // The line under a payee that is retired, as match_payee words it for a typed name.
+            payee_hint:      payeeRetired ? matchPayee_({ name: item.payeeName }).data.hint : '',
             // Empty means now.
             occurred_at:     date === today ? '' : date + RECURRING_CONFIRM_TIME,
             note:            'Confirming ' + item.name + ', expected ' + shortDay_(date) + '. Change anything that was different, then save.',
             back_label:      'Back to Recurring',
+            // A transaction that may already be this one (occurrenceBook_): the
+            // form warns before a second is saved, and offers to tie that one.
+            possible:        possible === null ? null : {
+              transaction_id: String(possible.id),
+              text:  'A transaction of ' + paidText(possible, item.currency) + ' on ' + dayLabel_(possibleDay) + ' is already recorded for ' + item.subcategory
+                + ' on the same account. If that was ' + item.name + ', do not save a second one: press \u201cIt is this one\u201d.',
+              label: 'It is this one',
+            },
           },
         },
       });
@@ -150,7 +191,7 @@ function viewRecurring_(params) {
     return (ended(a) ? 1 : 0) - (ended(b) ? 1 : 0) || a.name.toLowerCase().localeCompare(b.name.toLowerCase());
   }).map(function(item) {
     const row = item.row;
-    const locked = recurringLocked_(row);
+    const locked = recurringLocked_(row, book);
     const notes = [];
     if (item.category === null || !isActive_(item.category)) notes.push('Its category is no longer in use. Choose another before saving.');
     else if (!item.usable) notes.push('One of its accounts is closed. Choose another before saving.');
@@ -177,7 +218,7 @@ function viewRecurring_(params) {
       note:          notes.join(' '),
       // Confirmed at least once: past months keep this amount.
       amount_locked: locked,
-      locked_reason: locked ? 'It has been confirmed, so the amount stays. For a new amount, stop this one and add another.' : '',
+      locked_reason: locked ? 'It has been confirmed' + (recurringUses_(row.id) > 0 ? '' : ' by a transaction recorded for it') + ', so the amount stays. For a new amount, stop this one and add another.' : '',
       can_stop:      item.endOn === '' || item.endOn > today,
       stop:          { label: 'Stop from today', ask: 'Stop ' + item.name + ' from today? Past months still show it.', yes: 'Yes, stop' },
     };
@@ -210,7 +251,7 @@ function viewRecurring_(params) {
       month_label:      monthOption.label,
       today:            today,
       display_currency: display,
-      sub:              'Nothing is posted until you confirm it.',
+      sub:              'Nothing is posted until you confirm it.' + (skippedCount === 0 ? '' : ' ' + skippedCount + ' skipped in ' + monthOption.label + (skippedCount === 1 ? ' is' : ' are') + ' left out of the figures.'),
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       figures: [
         figure('income', 'Expected income', income, 'pos', ''),

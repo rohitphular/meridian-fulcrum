@@ -678,3 +678,90 @@ button:not(.icb):not(.link)>.ic:first-child:not(:only-child){margin-left:-2px}
 @media(max-width:719px){.strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 0;padding:12px 4px}.strip-i{border-left:0;flex:none}.strip-i.lead,.strip.one .strip-i{grid-column:1/-1}
   .tools-r{flex:1 1 100%}.tools-r>.ctl{flex:1 1 100%}.tools .chips{overflow-x:auto;scrollbar-width:none;padding:2px;max-width:100%}.tools-l>.chips{flex-wrap:nowrap}.tools-l>.chips button{flex:none}}
 @media(max-width:479px){.ph-t{flex-basis:100%}.ph-acts{flex:1 1 100%;justify-content:flex-start}.ph-acts>button{flex:1 1 auto}.tools-l>select{flex:0 1 132px;min-width:0}.tools .search{flex:1 1 120px}}
+
+/* ── the design review (0.42) ─────────────────────────────────────────────────
+   One scale for everything drawn here: space 4 / 8 / 12 / 14 / 18 / 24, corners --r-ctl (a control),
+   --r-card (a surface) and 99px (a pill), one edge (--hair, --hair-strong for a control) and one shadow. */
+:root{--r-ctl:10px;--r-card:16px;--gap:14px}
+.strip,.tx-sel,dialog.outbox{border-radius:var(--r-card)}
+/* Money never changes width as it changes: every figure is set in tabular numerals. */
+.amt,.big,.stat b,.strip dd b,.hero-side b,.head b,.bud-v,.ins-sv,td.n,th.n,.legend b,.ob-what b,.tl-e,.pay-cards td{font-variant-numeric:tabular-nums}
+/* The button hierarchy: primary (filled, one to a screen or form), secondary (the outline), quiet (.link, words alone),
+   destructive (.danger). Each answers the pointer and the press; a disabled one answers neither. */
+@media(hover:hover){
+  button:where(:not(:disabled,.primary,.link,.danger,[aria-pressed="true"],[aria-current="page"])):hover{background:color-mix(in srgb,var(--ink) 6%,var(--panel))}
+  button.primary:where(:not(:disabled)):hover{filter:brightness(1.07)}
+  button.danger:where(:not(:disabled)):hover{background:var(--neg-soft)}
+  button.link:where(:not(:disabled)):hover{text-decoration:underline;text-underline-offset:3px}
+  .chips button:where(:not(:disabled,[aria-pressed="true"])):hover{border-color:var(--field-edge)}
+  .list>.row:not(.tap):hover,.rec-item:hover,.bud:hover{background:var(--row-hover)}
+}
+@media(prefers-reduced-motion:no-preference){button:where(:not(:disabled)):active{transform:translateY(1px)}}
+button.danger{background:none}
+/* A placeholder too long for its field ends in an ellipsis instead of being cut mid-letter. */
+input{text-overflow:ellipsis}
+input::placeholder{color:var(--muted);opacity:1}
+/* The strip: every label on one line, every figure on the next, whatever each one's note. */
+.strip-i{align-items:flex-start}
+.strip-i>.ic{margin-top:15px}
+.bud-plan dd small{max-width:120ch}
+/* The toolbar is one row from 720px up: nothing in it wraps. What narrows the list gives way (the search shrinks, a row of
+   choices scrolls inside itself); what else can be done keeps its place at the right, as icons alone until there is room for words. */
+@media(min-width:720px){
+  .tools{flex-wrap:nowrap}
+  .tools-l{flex:1 1 0;flex-wrap:nowrap}
+  .tools-r{flex:none}
+  .tools-l>.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px;margin:-3px}
+  .tools .chips button{padding:6px 12px}
+  .tools .search{min-width:140px}
+  .bud-set .tools-l>button{flex:none}
+}
+@media(min-width:720px) and (max-width:1439px){
+  .tx-act>button{font-size:0;gap:0;width:44px;padding:0}
+  .tx-act>button>.ic:first-child:not(:only-child){margin-left:0}
+}
+/* Lists read across on a wide window: the name, then its line, then the amount, so the eye is led along the row. */
+@media(min-width:1100px){.rec-list .row .body{display:grid;grid-template-columns:minmax(0,1fr) 104px;column-gap:16px}.rec-list .row .body>.t,.rec-list .row .body>.m{grid-column:1}.rec-list .row .body>.fl{grid-column:2;grid-row:1/span 2;margin:0;align-self:center}}
+/* Recurring: one item is its row and what can be done with it. From 900px the buttons of an item that is due stand at the
+   end of its row, in a column of their own so every amount keeps the same right edge; an open item shows all it has under the row. */
+.rec-item{border-top:1px solid var(--hair);border-radius:8px}
+.rec-item:first-child{border-top:0}
+.rec-item>.row{border-top:0}
+@media(min-width:900px){
+  .rec-list{--acts:232px}
+  .rec-item{display:grid;grid-template-columns:minmax(0,1fr) var(--acts);align-items:center;column-gap:12px}
+  .rec-item>.row-acts{grid-column:1/-1}
+  .rec-item:not(.open)>.row-acts.due{grid-column:2;grid-row:1;padding:0 2px;flex-wrap:nowrap;justify-content:flex-end}
+  .rec-item.open>.row-acts.due{padding-left:52px}
+}
+/* Home: the month's figures lead. On a wide window what needs doing stands beside them instead of over them. */
+.home-grid{display:grid;grid-template-columns:minmax(0,1fr);column-gap:var(--gap);align-items:start}
+.home-grid>*{min-width:0}
+.home-att .att-list{margin-bottom:0}
+@media(min-width:1280px){
+  .home-grid{grid-template-columns:minmax(0,1fr) minmax(340px,30%)}
+  .home-a{grid-column:1;grid-row:1}.home-b{grid-column:2;grid-row:1/span 2}.home-c{grid-column:1;grid-row:2}
+  .home-grid.solo{grid-template-columns:minmax(0,1fr)}
+}
+@media(min-width:1500px){
+  .home-grid.solo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .home-grid.solo .home-a,.home-grid.solo .home-c{grid-row:1}.home-grid.solo .home-c{grid-column:2}
+}
+/* Insights: two cards side by side on a wide window; a chart's columns keep a readable width and start from the left
+   instead of being spread thin; the label of a stacked bar is as wide as the longest of them. */
+.ins-grid{display:grid;grid-template-columns:minmax(0,1fr);column-gap:var(--gap);align-items:start}
+@media(min-width:1500px){.ins-grid{display:block;columns:2;column-gap:var(--gap)}.ins-grid>.card{break-inside:avoid}}
+.ins-col{flex:1 1 max(38px,calc(var(--n,1)*12px + 2px));max-width:96px}
+.ins-slot{max-width:28px}
+.ins-stack{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:9px 10px;align-items:center}
+.ins-srow{display:contents}
+/* Payees on a narrow window: the list first, its three summaries after it. */
+@media(max-width:1099px){.pay-split{display:flex;flex-direction:column}.pay-split>#payTop{order:2;margin-top:var(--gap)}}
+/* Budget: the sentence about spending with no target is part of its line. */
+.bud-rest{margin-top:2px}
+#addPossible{margin-bottom:14px}
+/* A toast never lies over the More sheet's tiles: while the sheet is open it is shown at the top. */
+body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px)}
+/* Budget: the form's hint ends the title's row, at the right, on its baseline. */
+.bud-hint{text-align:right;max-width:62ch;align-self:flex-end;padding-bottom:3px}
+@media(max-width:479px){.bud-hint{text-align:left}}

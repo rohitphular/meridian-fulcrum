@@ -135,6 +135,14 @@ export function transactionBody(draft, category, when, form, loaded = null, recu
   return body;
 }
 
+// What a save sends as When: the moment typed; `now` while the field was left
+// as the form drew it; and nothing at all when the field was emptied
+// (`draft.whenEmpty`), which the server refuses with its sentence.
+export function whenSent(draft, now) {
+  if (draft.whenEmpty === true) return '';
+  return draft.when === '' ? now : draft.when;
+}
+
 // ── Who for ───────────────────────────────────────────────────────────────────
 
 // The category says who it was for (`who_for`, the server's), and the server sent the chips.
@@ -216,7 +224,11 @@ export function endEdit(add) {
 export function startConfirm(add, prefill) {
   endEdit(add);
   const keep = add.confirming !== null ? add.confirming.keep : { sub: add.sub, kind: add.kind, draft: { ...add.draft }, touched: { ...add.touched } };
-  add.confirming = { recurring_id: prefill.recurring_id, note: prefill.note ?? '', back_label: prefill.back_label ?? '', keep };
+  // `possible` is the server's word about a transaction that may already be
+  // this one ({ transaction_id, text, label }), or null; `date` the day expected.
+  const possible = prefill.possible !== null && typeof prefill.possible === 'object' && typeof prefill.possible.transaction_id === 'string'
+    && typeof prefill.possible.text === 'string' && typeof prefill.possible.label === 'string' ? prefill.possible : null;
+  add.confirming = { recurring_id: prefill.recurring_id, date: prefill.date ?? '', note: prefill.note ?? '', back_label: prefill.back_label ?? '', possible, keep };
   add.requestId = null;
   add.sub = prefill.subcategory_key;
   add.kind = null;
@@ -230,7 +242,8 @@ export function startConfirm(add, prefill) {
   add.q = '';
   add.error = '';
   add.flash = null;
-  add.payeeHint = '';
+  // The server's line about the payee it prefilled (one that is retired says so), as for a typed name.
+  add.payeeHint = typeof prefill.payee_hint === 'string' ? prefill.payee_hint : '';
 }
 
 // The confirmation is over, saved or not: the form goes back to the new entry it held.

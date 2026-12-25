@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw } from '../core/paint.js';
+import { draw, fill } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
@@ -63,16 +63,39 @@ function _page() {
   if (a.form !== null && a.form.id !== null && _account(a.form.id) === undefined) a.form = null;
   if (a.valuing !== null && _account(a.valuing.id) === undefined) a.valuing = null;
   const d = a.data;
-  // The server names the main button (0.41); an answer kept from before it did has the words it always had.
-  const add = d.add_action !== null && typeof d.add_action === 'object' && typeof d.add_action.label === 'string' ? d.add_action : { label: 'Add account', icon: 'plus' };
+  // The server names the main button and says what stands under the title.
+  const add = d.add_action;
   // The title with the main button and then Import beside it (gone while the form is
-  // open); net worth and the three totals in one strip; then the groups.
-  return pageHead('Accounts', typeof d.sub === 'string' ? d.sub : d.count === 0 ? '' : 'Tap an account to edit it.',
+  // open); net worth and the three totals in one strip; then the groups, and
+  // under them the closed accounts, folded.
+  return pageHead('Accounts', d.sub,
     a.form === null ? button(add.label, { id: 'accAdd', iconName: add.icon, variant: 'primary' }) + importButton(a.data.import_action) : '')
     + (d.note === '' ? '' : message('warn', d.note))
     + statStrip([{ label: d.net_worth.label, text: d.net_worth.text }, ...d.groups.map(g => ({ label: g.type_value, text: g.total_text, icon: g.type_icon }))], { className: 'acc-strip' })
     + (a.form === null ? '' : _form())
-    + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text, button(add.label, { iconName: add.icon, data: { add: 'account' } }))) : '') : `<div class="cols">${d.groups.map(_group).join('')}</div>`);
+    + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text, button(add.label, { iconName: add.icon, data: { add: 'account' } }))) : '') : `<div class="cols">${d.groups.map(_group).join('')}</div>`)
+    + _closed(d.closed);
+}
+
+// The closed accounts, as the server lists them: folded until asked for. A row
+// opens to the one thing it offers (Reopen), or to the server's reason why not.
+function _closed(closed) {
+  if (closed.accounts.length === 0) return '';
+  const a = state.accounts;
+  return `<details class="card fold" id="accClosed"${a.closedOpen === true ? ' open' : ''}><summary>${esc(closed.title)} <span class="badge">${esc(closed.count_text)}</span></summary>`
+    + `<p class="sub">${esc(closed.hint)}</p><div class="list">${closed.accounts.map(row => _closedRow(row, closed.action)).join('')}</div></details>`;
+}
+
+function _closedRow(row, action) {
+  const a = state.accounts;
+  const open = a.open === row.id;
+  const acts = (typeof a.closedError === 'string' && a.closedError !== '' && a.closedErrorId === row.id ? message('err', a.closedError) : '')
+    + (row.reopen.allowed === true ? '' : `<span class="hint" id="accReopenWhy">${esc(row.reopen.reason)}</span>`)
+    + `<button type="button" data-act="${esc(action.key)}" data-id="${esc(row.id)}"${row.reopen.allowed === true ? '' : ' disabled aria-describedby="accReopenWhy"'}>${icon(action.icon)}${esc(action.label)}</button>`;
+  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
+    + chip(row.icon)
+    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div></div></div>`
+    + (open ? `<div class="row-acts">${acts}</div>` : '');
 }
 
 function _group(group) {
@@ -145,12 +168,19 @@ function _form() {
   const termFields = known ? o.term_fields.filter(field => subtype.term_fields.includes(field.key)) : [];
   const types = (known || d.subtype_key === '' ? '' : `<option value="${esc(d.subtype_key)}" selected>${esc(d.subtype_value ?? d.subtype_key)}</option>`)
     + o.types.map(type => `<optgroup label="${esc(type.type_value)}">${type.subtypes.map(s => `<option value="${esc(s.subtype_key)}"${s.subtype_key === d.subtype_key ? ' selected' : ''}>${esc(s.subtype_value)}</option>`).join('')}</optgroup>`).join('');
+  // The form's own words and the question before closing are the server's.
+  // An account that cannot be closed now says why, in the server's sentence,
+  // and its Close button is off: the rule is told before anything is asked.
+  const w = state.accounts.data.form;
+  const c = state.accounts.data.close_form;
+  const closable = row !== null && row.close.allowed === true;
   const ends = f.closing === true
-    ? `<span class="acc-ask">Close this account? Its history stays.</span>${button('Yes, close', { id: 'accCloseYes', iconName: 'check', variant: 'danger' })}${button('Keep', { id: 'accCloseNo', iconName: 'x' })}`
-    : `<button type="submit" class="primary" id="accSave">${icon(f.id === null ? 'plus' : 'check')}${f.id === null ? 'Add account' : 'Save changes'}</button>${button('Cancel', { id: 'accCancel', iconName: 'x' })}`
-      + (f.id === null ? '' : `<span class="acc-end">${button('Close account', { id: 'accClose', iconName: 'stop' })}</span>`);
+    ? `<span class="acc-ask">${esc(c.ask)}</span>${button(c.yes_label, { id: 'accCloseYes', iconName: 'check', variant: 'danger' })}${button(c.no_label, { id: 'accCloseNo', iconName: 'x' })}`
+    : `<button type="submit" class="primary" id="accSave">${icon(f.id === null ? 'plus' : 'check')}${esc(f.id === null ? state.accounts.data.add_action.label : w.save_label)}</button>${button(w.cancel_label, { id: 'accCancel', iconName: 'x' })}`
+      + (f.id === null ? '' : `<span class="acc-end"><button type="button" id="accClose"${closable ? '' : ' disabled aria-describedby="accCloseWhy"'}>${icon('stop')}${esc(c.label)}</button></span>`);
+  const why = f.id === null || closable || f.closing === true ? '' : `<span class="hint" id="accCloseWhy">${esc(row.close.reason)}</span>`;
 
-  return `<form class="card acc-form" id="accForm" novalidate autocomplete="off"><h2>${f.id === null ? 'Add account' : `Edit ${esc(row.name)}`}</h2>`
+  return `<form class="card acc-form" id="accForm" novalidate autocomplete="off"><h2>${esc(f.id === null ? w.new_title : fill(w.edit_title, { name: row.name }))}</h2>`
     + (f.error === '' ? '' : message('err', f.error))
     + '<div class="form">'
     + `<div class="field"><label for="aName">Name</label><input id="aName" data-field="name"${maxLength(state.options.data.limits, 'name')} value="${esc(d.name)}"></div>`
@@ -160,8 +190,8 @@ function _form() {
     + `<div class="field"><label for="aFrom">Tracking from</label><input id="aFrom" data-field="tracking_from" type="date" max="${esc(state.accounts.data.today)}" value="${esc(d.tracking_from)}"><span class="hint">${esc(o.tracking_hint)}</span></div>`
     + `<div class="field"><label for="aOpen">Opening balance</label><input id="aOpen" data-field="opening_balance" value="${esc(d.opening_balance)}"><span class="hint">${esc(known ? subtype.opening_hint : '')}</span></div>`
     + `<div class="field"><label for="aOwn">Your share (%)</label><input id="aOwn" data-field="ownership_percent" inputmode="decimal" value="${esc(d.ownership_percent)}"><span class="hint">${esc(o.ownership_hint)}</span></div>`
-    + (termFields.length === 0 ? '' : `<div class="field wide acc-terms"><h3>Terms</h3><span class="hint">${esc(o.terms_hint)}</span></div>${termFields.map(field => _termField(field, d)).join('')}`)
-    + `<div class="field wide"><div class="ctl">${ends}</div></div>`
+    + (termFields.length === 0 ? '' : `<div class="field wide acc-terms"><h3>Terms</h3><span class="hint">${esc(subtype.terms_hint)}</span></div>${termFields.map(field => _termField(field, d)).join('')}`)
+    + `<div class="field wide"><div class="ctl">${ends}</div>${why}</div>`
     + '</div></form>';
 }
 
@@ -202,6 +232,7 @@ function _toggle(id) {
   const a = state.accounts;
   a.open = a.open === id ? null : id;
   a.valuing = null;
+  a.closedError = '';
   _repaint();
   // The list was redrawn: put the keyboard back on the row that was used.
   const row = [...el('accRoot').querySelectorAll('.row.tap')].find(r => r.dataset.open === id);
@@ -252,7 +283,7 @@ async function _save() {
     ? await LedgerAPI.createAccount({ ...body, request_id: f.requestId })
     : await LedgerAPI.updateAccount({ id: f.id, updated_at: _account(f.id).updated_at, ...body });
   _sending = false;
-  if (response.ok === true) { _saved(response.data.already_saved === true ? response.data.message : f.id === null ? 'Account added.' : 'Changes saved.'); return; }
+  if (response.ok === true) { _saved(response.data.message); return; }
   _refused(f, response);
   if (el('accForm') !== null) el('accForm').scrollIntoView({ block: 'start' });
 }
@@ -263,10 +294,30 @@ async function _close() {
   _sending = true;
   const response = await LedgerAPI.closeAccount(f.id, _account(f.id).updated_at);
   _sending = false;
-  if (response.ok === true) { _saved('Account closed. Its history stays.'); return; }
+  if (response.ok === true) { _saved(response.data.message); return; }
   f.closing = false;
   _refused(f, response);
   if (el('accForm') !== null) el('accForm').scrollIntoView({ block: 'start' });
+}
+
+// Opens a closed account again. A refusal is the server's sentence in the row,
+// and the list is asked for again when it was out of date.
+async function _reopen(id) {
+  const a = state.accounts;
+  const row = a.data.closed.accounts.find(entry => entry.id === id);
+  if (_sending || row === undefined || row.reopen.allowed !== true) return;
+  _sending = true;
+  const response = await LedgerAPI.reopenAccount(id, row.updated_at);
+  _sending = false;
+  if (response.ok === true) { _saved(response.data.message); return; }
+  if (response.error === 'stale_write' || response.error === 'account_not_found' || response.error === 'account_not_closed' || LOST_ANSWERS.includes(response.error)) {
+    showMsg(response.message, 'warn');
+    document.dispatchEvent(new CustomEvent('lg:reload'));
+    return;
+  }
+  a.closedError = response.message;
+  a.closedErrorId = id;
+  _repaint();
 }
 
 async function _saveValuation() {
@@ -275,7 +326,7 @@ async function _saveValuation() {
   _sending = true;
   const response = await LedgerAPI.createValuation({ account_id: v.id, valued_on: v.valued_on, value: v.value });
   _sending = false;
-  if (response.ok === true) { _saved('Valuation saved.'); return; }
+  if (response.ok === true) { _saved(response.data.message); return; }
   _refused(v, response);
 }
 
@@ -290,10 +341,15 @@ function _attachEvents() {
     if (b !== null && b.id === 'accRetry') { _load(); return; }
     if (a.status !== 'ok') return;
     _capture();
+    // `toggle` comes a moment after the fold moves: a row tapped in that moment redraws from the fold as it is.
+    const fold = el('accClosed');
+    if (typeof fold?.open === 'boolean') a.closedOpen = fold.open;
     if (b !== null) {
       if (b.id === 'accAdd' || b.dataset.add !== undefined) { _openForm(null); return; }
       if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
       if (b.id === 'accCancel') { a.form = null; _repaint(); return; }
+      // The question is asked only of an account the server says can be closed.
+      if (b.id === 'accClose' && _account(a.form.id).close.allowed !== true) return;
       if (b.id === 'accClose' || b.id === 'accCloseNo') { a.form.closing = b.id === 'accClose'; a.form.error = ''; _repaint(); return; }
       if (b.id === 'accCloseYes') { _close(); return; }
       if (b.id === 'valSave') { _saveValuation(); return; }
@@ -301,6 +357,7 @@ function _attachEvents() {
       if (b.dataset.act !== undefined) {
         // Each action a row can carry opens its own form; a new one from the server opens nothing until it has one here.
         if (b.dataset.act === 'edit') { _openForm(b.dataset.id); return; }
+        if (b.dataset.act === a.data.closed.action.key) { _reopen(b.dataset.id); return; }
         // An action that names a screen of its own opens it for this account.
         const action = a.data.actions.find(entry => entry.key === b.dataset.act);
         if (b.dataset.act === 'reconcile' && typeof action?.section === 'string') {
@@ -324,6 +381,9 @@ function _attachEvents() {
     _capture();
     _save();
   });
+
+  // The list of closed accounts keeps its fold through a redraw. `toggle` does not bubble.
+  root.addEventListener('toggle', e => { if (e.target.id === 'accClosed') state.accounts.closedOpen = e.target.open; }, true);
 
   // Every keystroke is in the draft at once: whatever redraws the screen, or
   // locks the app, finds what was typed.
@@ -358,14 +418,17 @@ async function _load() {
   if (state.options.status === 'failed') state.options.status = 'idle';
   const [response, options] = await Promise.all([LedgerAPI.viewAccounts(), loadOptions()]);
   const data = response.ok === true ? response.data : null;
-  const readable = data !== null && typeof data === 'object' && Array.isArray(data.groups) && Array.isArray(data.actions)
-    && data.net_worth !== null && typeof data.net_worth === 'object' && typeof data.count === 'number'
-    && data.groups.every(group => Array.isArray(group?.accounts) && group.accounts.every(row => row !== null && typeof row === 'object'));
+  const isObject = value => value !== null && typeof value === 'object';
+  const readable = isObject(data) && Array.isArray(data.groups) && Array.isArray(data.actions)
+    && isObject(data.net_worth) && typeof data.count === 'number' && typeof data.sub === 'string'
+    && isObject(data.add_action) && typeof data.add_action.label === 'string' && isObject(data.form) && isObject(data.close_form)
+    && data.groups.every(group => Array.isArray(group?.accounts) && group.accounts.every(row => isObject(row) && isObject(row.close)))
+    && isObject(data.closed) && isObject(data.closed.action) && Array.isArray(data.closed.accounts) && data.closed.accounts.every(row => isObject(row) && isObject(row.reopen));
   const problem = response.ok !== true ? response.message : !readable ? UNREADABLE : options.status !== 'ok' ? options.message : '';
   const form = state.accounts.form;
   if (problem === '' && form !== null && form.recheck === true) {
     form.recheck = false;
-    if (form.id === null && accountExists(data, form.draft.name)) { state.accounts.form = null; showMsg('Account added.'); }
+    if (form.id === null && accountExists(data, form.draft.name)) { state.accounts.form = null; showMsg(data.form.added_text); }
   }
   state.accounts = problem === ''
     ? { ...state.accounts, status: 'ok', data, message: '' }

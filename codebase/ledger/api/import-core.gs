@@ -25,7 +25,8 @@ function viewImport_() {
     data: {
       title: words.title, intro: words.intro,
       account_label: words.account_label, account_empty_text: words.account_empty_text, accounts_link: words.accounts_link,
-      accounts: accountOptions_().map(function(account) {
+      // Only accounts of a type that has statements (statementAccountOptions_, accounts-view.gs).
+      accounts: statementAccountOptions_().map(function(account) {
         const subtype = subtypes[account.subtype_key];
         return { value: account.id, label: account.name + ' \u00b7 ' + (subtype === undefined ? account.subtype_key : textOf_(subtype.subtype_value)) + ' \u00b7 ' + account.currency_code };
       }),
@@ -36,6 +37,10 @@ function viewImport_() {
       too_large_text: errorMessage_('import_too_large'),
       preview_label: words.preview_label, back_label: words.back_label, reset_label: words.reset_label, again_label: words.again_label,
       back_section: 'transactions', accounts_section: 'accounts',
+      // Opened from another screen, Back goes there: what the button says for each.
+      backs: ['transactions', 'accounts', 'payees', 'recurring', 'settings', 'reconcile'].map(function(section) {
+        return { section: section, label: 'Back to ' + section.charAt(0).toUpperCase() + section.slice(1) };
+      }),
       // Since 0.40: what can be imported. The statement of one account is one
       // kind among five; the other four are files of named columns
       // (import-types.gs), each with its columns and a template to download.
@@ -75,7 +80,10 @@ function previewImport_(body) {
   const payees = readPayees_();
   const suggest = importSuggester_(plan.lists, payees);
   const groups = {};
-  const counts = { ready: 0, uncategorised: 0, duplicate: 0, invalid: 0 };
+  // `unpaired`: its category moves money between two accounts (a transfer, a
+  // debt repayment) and the other one is not chosen yet. Such a row is not
+  // ready: importing it would be refused, and the whole import with it.
+  const counts = { ready: 0, uncategorised: 0, unpaired: 0, duplicate: 0, invalid: 0 };
 
   const rows = plan.rows.map(function(row) {
     const invalid = row.problem !== '';
@@ -84,9 +92,13 @@ function previewImport_(body) {
     const suggestion = canSelect ? suggest(row) : { payee_name: '', subcategory_key: '' };
     const group = canSelect ? normalise_(row.description) + '|' + row.direction : '';
     if (group !== '') groups[group] = (groups[group] || 0) + 1;
+    const suggested = suggestion.subcategory_key === '' ? undefined : importCategory_(plan.lists, row, suggestion.subcategory_key);
+    // The other account is never suggested, so a suggested category that needs one leaves the row waiting for it.
+    const unpaired = suggested !== undefined && suggested.other !== null;
     if (invalid) counts.invalid++;
     else if (status === 'duplicate') counts.duplicate++;
     else if (suggestion.subcategory_key === '') counts.uncategorised++;
+    else if (unpaired) counts.unpaired++;
     else counts.ready++;
     return {
       n: row.n,
@@ -103,8 +115,9 @@ function previewImport_(body) {
       can_select: canSelect,
       // New and with a category: ticked. A new row with none is ticked by
       // the screen once it is given one (`tick_with_category`).
-      selected: status === 'new' && suggestion.subcategory_key !== '',
-      tick_with_category: status === 'new' && suggestion.subcategory_key === '',
+      // One whose category needs another account is ticked once that is chosen too.
+      selected: status === 'new' && suggestion.subcategory_key !== '' && !unpaired,
+      tick_with_category: status === 'new' && (suggestion.subcategory_key === '' || unpaired),
       payee_name: suggestion.payee_name,
       subcategory_key: suggestion.subcategory_key,
       other_account_id: '',
@@ -115,6 +128,7 @@ function previewImport_(body) {
 
   const columns = [{ value: '', label: words.column_none }].concat(input.names.map(function(name, i) { return { value: String(i), label: name }; }));
   const parts = [[counts.ready, 'ready to import'], [counts.uncategorised, counts.uncategorised === 1 ? 'needs a category' : 'need a category'],
+    [counts.unpaired, counts.unpaired === 1 ? 'needs its other account' : 'need their other account'],
     [counts.duplicate, 'already recorded'], [counts.invalid, 'cannot be imported']].filter(function(part) { return part[0] > 0; })
     .map(function(part) { return part[0] + ' ' + part[1]; });
   console.log('previewImport_: rows=' + input.rows.length + ' ready=' + counts.ready + ' uncategorised=' + counts.uncategorised + ' duplicate=' + counts.duplicate
@@ -141,6 +155,8 @@ function previewImport_(body) {
       category_label: words.category_label, category_placeholder: words.category_placeholder, category_required_text: words.category_required_text,
       transfer_hint: plan.lists.out.concat(plan.lists.in).some(function(entry) { return entry.other !== null; }) ? words.transfer_hint : '',
       other_placeholder: words.other_placeholder,
+      // Under the other account while it is empty: why the row is not ticked.
+      other_required_text: words.other_required_text,
       payee_label: words.payee_label, payee_placeholder: words.payee_placeholder, payee_hint: words.payee_hint,
       payees: payees.filter(isActive_).map(function(row) { return textOf_(row.name); }).sort(function(a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); }),
       limits: textLimits_(),

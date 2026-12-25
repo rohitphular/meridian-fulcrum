@@ -3,8 +3,10 @@
 // and every word the screen shows. Nothing here reads or writes.
 // =============================================================================
 
-// One row per goal. A goal is never deleted by the app: it is closed
-// (closed_on, with outcome saying whether it had been reached).
+// One row per goal. A goal that has run its course is closed (closed_on, with
+// outcome saying whether it had been reached) and stays in the list. One made
+// by mistake can be deleted: the row stays in the sheet, marked deleted, as
+// every deleted row does, and can be brought back (restore_goal).
 //   kind           save | pay-off
 //   account_id     the one account whose balance is the goal's progress
 //   target_amount  save: how much to save. pay-off: what may still be owed
@@ -80,6 +82,8 @@ function goalWords_() {
     sub:            'Each goal follows one account: how far along it is, what is still needed, and whether the recent pace is enough.',
     add_label:      'New goal',
     empty_text:     'No goals yet. Add one to see how far along it is and whether the pace is enough.',
+    // With goals in the Closed list and none open.
+    none_open_text: 'No open goals. Add one to see how far along it is and whether the pace is enough.',
     closed_title:   'Closed',
     edit_label:     'Edit',
     close_label:    'Close goal',
@@ -87,6 +91,11 @@ function goalWords_() {
     confirm_text:   'Close this goal? It stays in the list below, marked closed, and can no longer be changed.',
     confirm_label:  'Yes, close it',
     keep_label:     'Keep it open',
+    delete_label:   'Delete',
+    delete_text:    'Delete this goal? It leaves the list. Its account and transactions are not touched.',
+    delete_yes:     'Yes, delete it',
+    delete_no:      'Keep it',
+    undo_label:     'Undo',
     new_title:      'New goal',
     edit_title:     'Edit goal',
     name_label:     'Name',

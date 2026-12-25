@@ -1,6 +1,6 @@
 // =============================================================================
 // LEDGER — Accounts: the three tabs, the balance and net-worth functions every
-// later screen uses, and the four mutations. What get_options needs, the
+// later screen uses, and the five mutations. What get_options needs, the
 // Accounts screen's payload and check_balances are in accounts-view.gs.
 // =============================================================================
 
@@ -276,7 +276,7 @@ function createAccount_(body) {
   if (withTerms) appendObject_(termsSheet_(), made.terms);
   console.log('createAccount_: id=' + row.id + ' terms=' + withTerms);
   rememberRequest_('create_account', request.id, { id: row.id });
-  return { ok: true, data: { id: row.id, message: 'Account added.' } };
+  return { ok: true, data: { id: row.id, message: accountWords_().added_text } };
 }
 
 function updateAccount_(body) {
@@ -305,38 +305,82 @@ function updateAccount_(body) {
     appendObject_(termsSheet, stampCreate_(Object.assign({ account_id: row.id }, checked.terms)));
   }
   console.log('updateAccount_: id=' + row.id);
-  return { ok: true, data: { id: row.id } };
+  return { ok: true, data: { id: row.id, message: accountWords_().saved_text } };
 }
 
-// An account is never deleted. It is closed, and only at a balance of zero, so
-// a debt cannot vanish from net worth.
+// Why an open account cannot be closed now, as the refusal close_account
+// answers with, or null when it can. An account is closed only at a balance
+// of zero, so a debt cannot vanish from net worth. The Accounts screen is told
+// the same thing with the row (view_accounts), before anything is asked.
+function closeRefusal_(row, today, money) {
+  const balance = balanceOf_(row);
+  if (balance !== 0) {
+    return {
+      ok: false, error: 'account_not_settled',
+      message: textOf_(row.name) + ' still has a balance of ' + money(balance, textOf_(row.currency_code)) + '. Bring it to zero before closing.',
+    };
+  }
+  // An investment is worth its valuation, not its balance: both are zero
+  // before it can be closed, or its value would leave net worth unrecorded.
+  const value = valueOf_(row, today);
+  if (value !== 0) {
+    return {
+      ok: false, error: 'account_still_valued',
+      message: textOf_(row.name) + ' is still valued at ' + money(value, textOf_(row.currency_code)) + '. Add a valuation of 0 dated today before closing it.',
+    };
+  }
+  return null;
+}
+
+// An account is never deleted. It is closed, and only at a balance of zero
+// (closeRefusal_). A closed account can be opened again (reopen_account).
 function closeAccount_(body) {
   const row = findAccount_(readAccounts_(), body.id);
   if (row === undefined) return { ok: false, error: 'account_not_found' };
   if (!isActive_(row)) return { ok: false, error: 'account_closed' };
   const stale = checkFresh_(row, body.updated_at);
   if (stale !== null) return stale;
-  const balance = balanceOf_(row);
-  if (balance !== 0) {
-    return {
-      ok: false, error: 'account_not_settled',
-      message: textOf_(row.name) + ' still has a balance of ' + moneyFormatter_()(balance, textOf_(row.currency_code)) + '. Bring it to zero before closing.',
-    };
-  }
-  // An investment is worth its valuation, not its balance: both are zero
-  // before it can be closed, or its value would leave net worth unrecorded.
-  const value = valueOf_(row, todayText_());
-  if (value !== 0) {
-    return {
-      ok: false, error: 'account_still_valued',
-      message: textOf_(row.name) + ' is still valued at ' + moneyFormatter_()(value, textOf_(row.currency_code)) + '. Add a valuation of 0 dated today before closing it.',
-    };
-  }
+  const refusal = closeRefusal_(row, todayText_(), moneyFormatter_());
+  if (refusal !== null) return refusal;
   row.is_active = false;
   row.closed_on = todayText_();
   writeObject_(accountsSheet_(), stampUpdate_(row));
   console.log('closeAccount_: id=' + row.id);
-  return { ok: true, data: { id: row.id, closed_on: row.closed_on } };
+  return { ok: true, data: { id: row.id, closed_on: row.closed_on, message: textOf_(row.name) + ' is closed. Its history stays.' } };
+}
+
+// Why a closed account cannot be opened again now, as the refusal
+// reopen_account answers with, or null when it can: its type must still be in
+// the lists, and no open account may have taken its name meanwhile.
+// `accounts` are the live rows, `subtypes` subtypeIndex_().
+function reopenRefusal_(row, accounts, subtypes) {
+  if (!Object.prototype.hasOwnProperty.call(subtypes, textOf_(row.subtype_key))) {
+    return { ok: false, error: 'account_subtype_invalid', message: 'The type of ' + textOf_(row.name) + ' is no longer in the lists, so it cannot be reopened.' };
+  }
+  const name = textOf_(row.name).toLowerCase();
+  const taken = accounts.some(function(other) { return isActive_(other) && String(other.id) !== String(row.id) && textOf_(other.name).toLowerCase() === name; });
+  if (taken) {
+    return { ok: false, error: 'account_name_taken', message: 'An open account is now called ' + textOf_(row.name) + '. Rename that one first, then reopen this one.' };
+  }
+  return null;
+}
+
+// Opens a closed account again: it is back in net worth, on Accounts and on
+// every form, with the history it always had.
+function reopenAccount_(body) {
+  const accounts = readAccounts_();
+  const row = findAccount_(accounts, body.id);
+  if (row === undefined) return { ok: false, error: 'account_not_found' };
+  if (isActive_(row)) return { ok: false, error: 'account_not_closed' };
+  const stale = checkFresh_(row, body.updated_at);
+  if (stale !== null) return stale;
+  const refusal = reopenRefusal_(row, accounts, subtypeIndex_());
+  if (refusal !== null) return refusal;
+  row.is_active = true;
+  row.closed_on = '';
+  writeObject_(accountsSheet_(), stampUpdate_(row));
+  console.log('reopenAccount_: id=' + row.id);
+  return { ok: true, data: { id: row.id, message: textOf_(row.name) + ' is open again.' } };
 }
 
 // A valuation is a dated statement of worth: a new day is a new row and old
@@ -363,5 +407,5 @@ function createValuation_(body) {
   if (sameDay === undefined) id = appendObject_(sheet, stampCreate_(checked.valuation)).id;
   else id = writeObject_(sheet, stampUpdate_(Object.assign(sameDay, checked.valuation))).id;
   console.log('createValuation_: account_id=' + checked.valuation.account_id + ' replaced=' + (sameDay !== undefined));
-  return { ok: true, data: { id: id } };
+  return { ok: true, data: { id: id, message: accountWords_().valued_text } };
 }

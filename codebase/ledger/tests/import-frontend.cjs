@@ -314,6 +314,9 @@ test('a refused import shows the server\u2019s sentence above the rows, opens th
   await ui.pick(STATEMENT);
   await ui.press({ id: 'impPreview' });
   await ui.change({ dataset: { cat: '4' }, value: 'move-money' });            // a transfer in, with no other account chosen
+  // The page takes the tick off such a row since 0.42, so it is no longer sent like this; the server's refusal is still shown if it is.
+  assert.equal(ui.state.import.choices[4].selected, false);
+  ui.state.import.choices[4].selected = true;
   const before = JSON.stringify(ui.state.import.choices);
   await ui.press({ dataset: { act: 'commit' } });
   assert.equal(s.rows().length, 1);

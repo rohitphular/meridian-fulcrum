@@ -6,11 +6,11 @@
 // hint never shows a rate for something Save would refuse, and never stays
 // silent for something Save would take: digits with grouping commas where
 // they belong, a point with nothing before it or nothing after it, at most two
-// decimal places, one currency sign in front, below a million million.
+// decimal places, one currency sign in front, below ten thousand million.
 // Returns the number, or NaN. A test runs the same texts through both.
 const NUMBER_TEXT = /^-?((\d+|\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})*,\d{3})(\.\d*)?|\.\d+)$/;
 const MONEY_SIGN = /^(-?)\s*[\u00a3$\u20ac\u20b9\u00a5]\s*(-?)(?=[\d.])/;
-const MONEY_LIMIT = 1e12;
+const MONEY_LIMIT = 1e10;
 
 export function readAmount(typed) {
   let text = String(typed ?? '').trim().replace(/\u2212/g, '-');

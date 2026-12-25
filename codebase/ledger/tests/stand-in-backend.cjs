@@ -78,7 +78,8 @@ test('the sample sheet is taken whole by the backend, on any day of a month', as
   const home = (await get({ action: 'view_home', token })).data;
   assert.equal(home.tiles.find(tile => tile.key === 'income').text, '£2,500');
   assert.equal(home.tiles.find(tile => tile.key === 'spending').text, '£1,022');
-  assert.equal((await get({ action: 'view_attention', token })).data.count, 3);
+  // The salary and the rent are in the sheet already, to the penny and on their days: only the loan repayment is news (0.42; three before).
+  assert.equal((await get({ action: 'view_attention', token })).data.count, 1);
   // The seed throws if the backend refuses any of it: the first and the last day of a month, and a leap day.
   for (const day of ['2026-12-01T00:30:00Z', '2027-01-31T23:00:00Z', '2028-02-29T12:00:00Z', '2027-03-01T12:00:00Z']) {
     const other = await startStandIn({ clock: { now: Date.parse(day) } });

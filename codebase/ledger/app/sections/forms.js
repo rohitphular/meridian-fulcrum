@@ -1,6 +1,7 @@
 import { renderAdd } from './add.js';
 import { renderImport } from './import.js';
 import { renderReconcile } from './reconcile.js';
+import { state } from '../core/state.js';
 
 // Screens that are opened from another one and have no place of their own in
 // the navigation (sections.js lists those that do). `parent` is the section
@@ -10,11 +11,24 @@ import { renderReconcile } from './reconcile.js';
 // part of Transactions. `dock` gives it the raised button in the middle of the
 // phone's dock (`dockLabel` under it), a shortcut that opens it; `sheetOnly`
 // and `headingTitle` are as in sections.js.
+// Import is opened from several screens (Transactions, Accounts, Payees,
+// Recurring, Settings): its `parent` is the one it was opened from this time
+// (importParent), so the navigation never shows a section the user did not choose.
 export const FORMS = [
   { key: 'add', label: 'New transaction', dockLabel: 'New', icon: 'plus', render: renderAdd, parent: 'transactions', dock: true, sheetOnly: true, headingTitle: true },
-  { key: 'import', label: 'Import statement', icon: 'upload', render: renderImport, parent: 'transactions', headingTitle: true },
+  { key: 'import', label: 'Import statement', icon: 'upload', render: renderImport, get parent() { return importParent(state.import.from); }, headingTitle: true },
   { key: 'reconcile', label: 'Reconcile', icon: 'check', render: renderReconcile, parent: 'accounts' },
 ];
+
+// The section Import belongs to while it is open: the one it was opened from
+// (`from`, kept by openImport in import.js). Opened from another of these
+// screens (Reconcile), it is that screen's own section; opened from nowhere
+// that is known, it is Transactions, as it always was.
+export function importParent(from) {
+  if (typeof from !== 'string' || from === '' || from === 'import') return 'transactions';
+  const form = FORMS.find(entry => entry.key === from);
+  return form === undefined ? from : form.parent;
+}
 
 // What the phone's dock is laid out from: the sections, with the form that has
 // a shortcut there (`dock`) after the section it belongs to. The side bar and

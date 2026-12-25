@@ -72,9 +72,21 @@ function validateTransaction_(body, context) {
   if (checkedSides.ok !== true) return checkedSides;
   const sides = checkedSides.sides;
 
-  // 4. An amount for each account, greater than zero.
+  // 4. An amount for each account, greater than zero. Between two currencies
+  // each account has its own: when one is there and the other is not, the
+  // refusal names the one that is missing.
+  const twoAmounts = sides.from !== null && sides.to !== null
+    && textOf_(sides.from.account.currency_code) !== textOf_(sides.to.account.currency_code);
   for (const side of ['from', 'to']) {
     if (sides[side] === null) continue;
+    if (sides[side].amountText === '' && twoAmounts && sides[side === 'from' ? 'to' : 'from'].amountText !== '') {
+      const account = sides[side].account;
+      // Which of the two is missing is said by name: the form marks no field, so the sentence has to.
+      const missing = side === 'from' ? { ok: false, error: 'from_amount_required' } : { ok: false, error: 'to_amount_required' };
+      missing.message = 'Enter the amount that ' + (side === 'from' ? 'left ' : 'arrived in ') + textOf_(account.name) + ' as well, in ' + textOf_(account.currency_code)
+        + ': the two accounts hold different currencies.';
+      return missing;
+    }
     if (sides[side].amountText === '') return fail('amount_invalid');
     const amount = moneyField_(sides[side].amountText, 'amount_invalid');
     if (amount.ok !== true) return amount;
@@ -93,7 +105,9 @@ function validateTransaction_(body, context) {
   // When: a readable local date-time, at most a day ahead of now in its zone.
   const timezone = textOf_(body.timezone) === '' ? context.homeTimezone : textOf_(body.timezone);
   if (!isTimezone_(timezone)) return fail('occurred_at_invalid');
-  const occurredAt = textOf_(body.occurred_at) === '' ? '' : cleanTrackingFrom_(body.occurred_at);
+  // Nothing sent is not "now": the form says when, and an empty When is refused.
+  if (textOf_(body.occurred_at) === '') return fail('occurred_at_required');
+  const occurredAt = cleanTrackingFrom_(body.occurred_at);
   if (occurredAt === '') return fail('occurred_at_invalid');
   // 7. Not out of range, not more than a day ahead, not in frozen history and
   // not before either account started being tracked (occurredAtFailure_).

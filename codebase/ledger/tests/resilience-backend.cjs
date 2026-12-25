@@ -63,16 +63,17 @@ test('a recurring item saved again with the same request id is answered with the
 
 test('the request id is the last column of the recurring tab, and a tab made before it gets the column without moving a cell', () => {
   const s = setup();
-  const columns = ['name', 'subcategory_key', 'from_account_id', 'to_account_id', 'amount', 'frequency', 'day_of_month', 'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'request_id'];
+  // (skipped_on came after it, in 0.42, and is added the same way: after everything the tab already has.)
+  const columns = ['name', 'subcategory_key', 'from_account_id', 'to_account_id', 'amount', 'frequency', 'day_of_month', 'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'request_id', 'skipped_on'];
   // A tab as version 0.22 left it: every column but request_id, with a row in it.
-  const before = columns.filter(name => name !== 'request_id').concat(['id', 'created_at', 'updated_at', 'deleted_at']);
+  const before = columns.filter(name => name !== 'request_id' && name !== 'skipped_on').concat(['id', 'created_at', 'updated_at', 'deleted_at']);
   const old = { name: 'Gym', subcategory_key: 'groceries', from_account_id: '', to_account_id: '', amount: 30, frequency: 'monthly', day_of_month: 5, start_on: '2026-01-01', is_active: true,
     id: OTHER, created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', deleted_at: '' };
   s.runtime.sheets.push(new Sheet('recurring_transactions', [before, before.map(name => old[name] ?? '')]));
   const bank = s.account({ name: 'Lloyds' });
   s.ok(s.post({ action: 'create_recurring', name: 'Rent', subcategory_key: 'rent', from_account_id: bank, amount: '950', frequency: 'monthly', day_of_month: '1', start_on: '2026-12-01', request_id: ID }));
   const sheet = tab(s.runtime, 'recurring_transactions');
-  assert.deepEqual(sheet.rows[0], [...before, 'request_id']);
+  assert.deepEqual(sheet.rows[0], [...before, 'request_id', 'skipped_on']);
   assert.deepEqual(sheet.rows[1].slice(0, before.length), before.map(name => old[name] ?? ''));
   const rows = objects(s.runtime, 'recurring_transactions');
   assert.deepEqual(rows.map(row => [row.name, row.request_id ?? '']), [['Gym', ''], ['Rent', ID]]);
@@ -137,7 +138,7 @@ test('the rate hint in the browser reads an amount exactly as the server does', 
   const { readAmount } = await import(path.join(__dirname, '../app/core/implied-rate.js'));
   const texts = ['5', ' 5 ', '5.5', '.5', '1.', '0.', '1,234.56', '12,34,567.89', '1,00,000', '£5', '£ 5', '-£5', '£-5', '\u2212£1,510.00', '₹1,23,456', '$.5', '€12.', '007',
     '12,50', '1,2,3', '1,00', ',5', '5,', '1 000', '.', '-.', '£', '££5', '5£', '5 GBP', '-£-5', '1.2.3', '1e3', '+5', 'abc', '', '   ', '１２', '١٢',
-    '.555', '1.005', '0.001', '1000000000000', '999999999999.99', '99999999999999999999999', '1,00,00,00,00,00,000'];
+    '.555', '1.005', '0.001', '1000000000000', '999999999999.99', '10000000000', '9999999999.99', '99999999999999999999999', '1,00,00,00,00,00,000'];
   for (const text of texts) {
     const server = s.runtime.ctx.moneyField_(text, 'x');
     const browser = readAmount(text);

@@ -345,6 +345,8 @@ async function _delete(id) {
 
 function _attachEvents() {
   const root = el('txRoot');
+  // A toolbar button a narrow window shows as its icon alone says its own words to the pointer.
+  for (const b of root.querySelectorAll?.('.tx-act > button') ?? []) b.title = b.textContent.trim();
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b !== null && b.id === 'txRetry') { _load(); return; }

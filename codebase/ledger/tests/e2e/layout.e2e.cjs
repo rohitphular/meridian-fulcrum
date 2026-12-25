@@ -91,8 +91,9 @@ test('on a phone the main button has a line of its own under the title, and noth
 
 // ── The toolbar and the strip ─────────────────────────────────────────────────
 
-test('from 1280px up the toolbar is one row: Transactions, Payees, Categories, Budget and Insights', attempt(() => app, async () => {
-  for (const size of WIDTHS) {
+// Since 0.42 the row holds from 1100px (the full side bar) up, not only from 1280px.
+test('from 1100px up the toolbar is one row: Transactions, Payees, Categories, Budget and Insights', attempt(() => app, async () => {
+  for (const size of [[1100, 800], [1180, 800], ...WIDTHS]) {
     for (const key of ['transactions', 'payees', 'categories', 'budget', 'insights']) {
       const head = await at(app, size, key);
       const where = `${key} at ${size[0]}px`;
@@ -334,4 +335,123 @@ test('a new book shows the empty state for a short period too, with the way to a
     assert.equal(await page.eval('document.querySelector("#view .empty button")?.textContent.trim() ?? ""'), 'New transaction', label);
     await assertSound(page, 'Insights, empty, ' + label);
   }
+}));
+
+// ── The design review (0.42) ──────────────────────────────────────────────────
+
+test('under 1440px the toolbar\u2019s other actions are their icons alone, each still 44px, named and with its words as a tooltip', attempt(() => app, async () => {
+  const page = app.page;
+  for (const [width, iconOnly] of [[768, true], [1100, true], [1280, true], [1440, false], [2000, false]]) {
+    await page.setViewport(width, 900);
+    await app.open('transactions');
+    await app.idle();
+    const acts = await page.eval(`[...document.querySelectorAll('.tx-act > button')].filter(b => b.getBoundingClientRect().width > 0).map(b => { const r = b.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height), name: b.textContent.trim(), title: b.title, size: getComputedStyle(b).fontSize, icon: b.querySelector('svg') !== null }; })`);
+    assert.equal(acts.length, 4, width + 'px');
+    for (const act of acts) {
+      assert.ok(act.name !== '' && act.title === act.name && act.icon, `${width}px: ${JSON.stringify(act)}`);
+      assert.ok(act.w >= 44 && act.h >= 44, `${width}px: ${JSON.stringify(act)}`);
+      assert.equal(act.size === '0px', iconOnly, `${width}px: ${JSON.stringify(act)}`);
+      if (iconOnly) assert.equal(act.w, 44, `${width}px: ${JSON.stringify(act)}`);
+    }
+    await assertSound(page, 'Transactions at ' + width);
+  }
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+}));
+
+test('every amount is set in tabular figures, and each screen has at most one primary button', attempt(() => app, async () => {
+  const page = app.page;
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+  for (const key of ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']) {
+    await app.open(key);
+    await app.idle();
+    const seen = await page.eval(`(() => { const view = document.getElementById('view'); const on = n => n.getBoundingClientRect().width > 0;
+      const money = [...view.querySelectorAll('.amt, .big, .stat b, .strip dd b, .hero-side b, .head b, .bud-v, .ins-sv, td.n')].filter(on);
+      return { money: money.length, loose: money.filter(n => !getComputedStyle(n).fontVariantNumeric.includes('tabular-nums')).map(n => n.className + ' ' + n.textContent.trim().slice(0, 20)),
+        primary: [...view.querySelectorAll('button.primary')].filter(on).map(b => b.textContent.trim()),
+        // the hierarchy has four members and no others: primary, secondary (no class), quiet (.link), destructive (.danger)
+        odd: [...view.querySelectorAll('button.primary.danger, button.primary.link, button.link.danger')].length }; })()`);
+    assert.deepEqual(seen.loose, [], key);
+    assert.ok(seen.primary.length <= 1, `${key}: ${seen.primary.join(' | ')}`);
+    assert.equal(seen.odd, 0, key);
+    if (['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'payees'].includes(key)) assert.ok(seen.money > 0, key + ': no figure found');
+  }
+}));
+
+test('Home leads with the month\u2019s figures; what needs attention stands beside them from 1280px and under them on a phone', attempt(() => app, async () => {
+  const page = app.page;
+  const boxes = () => page.eval(`(() => { const b = s => { const n = document.querySelector(s); if (n === null) return null; const r = n.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
+    return { hero: b('.home-hero'), att: b('.home-att'), where: b('.home-where'), view: b('#view'), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+  for (const width of [1280, 1440, 2000]) {
+    await page.setViewport(width, 900);
+    await app.open('home');
+    await app.idle();
+    const at = await boxes();
+    assert.ok(at.hero !== null && at.att !== null && at.where !== null, width + 'px: the three cards are drawn');
+    assert.ok(at.hero.top <= at.view.top + 60, `${width}px: the hero is ${at.hero.top - at.view.top}px down`);
+    assert.ok(at.att.left >= at.hero.right && Math.abs(at.att.top - at.hero.top) <= 2, `${width}px: ${JSON.stringify(at)}`);
+    assert.ok(at.att.right <= at.view.right + 1 && at.where.right <= at.hero.right + 1, `${width}px: ${JSON.stringify(at)}`);
+    assert.equal(at.over, 0, width + 'px');
+  }
+  await page.setViewport(PHONE.width, PHONE.height);
+  await app.open('home');
+  await app.idle();
+  const phone = await boxes();
+  assert.ok(phone.hero.top < phone.att.top && phone.att.top < phone.where.top, JSON.stringify(phone));
+  assert.equal(phone.over, 0);
+  await assertSound(page, 'Home on a phone');
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+}));
+
+test('Insights is two columns of cards at 2000px and one at 1280px; a chart\u2019s columns are never spread thin, and a week\u2019s label is never drawn over', attempt(() => app, async () => {
+  const page = app.page;
+  const shape = () => page.eval(`(() => { const cards = [...document.querySelectorAll('section.ins')].map(c => Math.round(c.getBoundingClientRect().left));
+    const cols = [...document.querySelectorAll('.ins-col')].map(c => Math.round(c.getBoundingClientRect().width));
+    const rows = [...document.querySelectorAll('.ins-srow')].map(r => { const l = r.querySelector('.ins-sl'), b = r.querySelector('.ins-sbar'); return Math.round(b.getBoundingClientRect().left - l.getBoundingClientRect().right); });
+    const cut = [...document.querySelectorAll('.ins-sl')].filter(l => l.scrollWidth > l.clientWidth + 1).length;
+    return { lefts: [...new Set(cards)].length, widest: Math.max(0, ...cols), gaps: rows, cut, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+  for (const [width, columns] of [[1280, 1], [2000, 2]]) {
+    await page.setViewport(width, 1000);
+    await app.open('insights');
+    for (const span of ['6m', '30d']) {
+      await page.click(`.ins-spans [data-span="${span}"]`);
+      await page.waitFor(`document.querySelector('.ins-spans [data-span="${span}"]')?.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('section.ins').length === 6`, { message: span + ' to be drawn' });
+      await app.idle();
+      const now = await shape();
+      assert.equal(now.lefts, columns, `${width}px ${span}`);
+      assert.ok(now.widest <= 96, `${width}px ${span}: a column is ${now.widest}px wide`);
+      assert.ok(now.gaps.length > 0 && now.gaps.every(gap => gap >= 8), `${width}px ${span}: a bar starts ${Math.min(...now.gaps)}px from its label`);
+      assert.equal(now.cut, 0, `${width}px ${span}`);
+      assert.equal(now.over, 0, `${width}px ${span}`);
+    }
+    await page.click('.ins-spans [data-span="6m"]');
+    await app.idle();
+  }
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+}));
+
+test('on a phone the first payee is in the first screen, with the three summaries after the list', attempt(() => app, async () => {
+  const page = app.page;
+  await page.setViewport(PHONE.width, PHONE.height);
+  await app.open('payees');
+  await app.idle();
+  const at = await page.eval(`(() => { const t = s => Math.round(document.querySelector(s).getBoundingClientRect().top); return { row: t('#payList .row'), list: t('#payList'), cards: t('#payTop .pay-cards'), view: t('#view') }; })()`);
+  assert.ok(at.row - at.view <= 260, `the first payee is ${at.row - at.view}px down`);
+  assert.ok(at.cards > at.list, JSON.stringify(at));
+  await assertSound(page, 'Payees on a phone');
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+}));
+
+test('a toast is never over the More sheet\u2019s tiles on a phone', attempt(() => app, async () => {
+  const page = app.page;
+  await page.setViewport(PHONE.width, PHONE.height);
+  await app.open('home');
+  await page.eval(`(async () => { const ui = await import(new URL('core/ui.js', document.baseURI).href + '?v=' + LEDGER_VERSION); ui.showMsg('A toast for the test'); })()`);
+  await app.toast('A toast for the test');
+  await page.click('#moreToggle');
+  await page.locate('#moreGrid [data-section="settings"]');
+  const hit = await page.eval(`[...document.querySelectorAll('#moreGrid button')].map(b => { const r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return top !== null && (top === b || b.contains(top)); })`);
+  assert.ok(hit.length >= 4 && hit.every(Boolean), JSON.stringify(hit));
+  await page.press('Escape');
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));

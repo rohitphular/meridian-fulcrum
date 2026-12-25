@@ -101,6 +101,8 @@ function addFormOptions_(categories, scopes, accounts, payees) {
     rate_hint: 'Enter both amounts as they really were. No rate is stored.',
     other_empty_text: 'You have no second account of this kind yet.',
     timezone: settingValue_('home_timezone'),
+    // What the form says when When was emptied, before anything is sent: as occurred_at_required.
+    when_required_text: errorMessage_('occurred_at_required'),
     // The earliest moment the When field takes: the cut-off, or '' while nothing is frozen.
     earliest_at: currentCutoff_() === '' ? '' : currentCutoff_() + 'T00:00',
     empty_text: 'The category lists have not been set up yet. Set them up on Categories first.',

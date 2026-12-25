@@ -98,7 +98,8 @@ test('the page from a real answer: three figures, the rows by date with status, 
     ['24', 'Salary - Vega', 'Monthly pay · Lloyds', '', 'upcoming', 'pos', '+£6,400.00', 'expected'],
   ]);
   // The two due rows show Confirm directly under their text; the upcoming one shows nothing until tapped.
-  const due = [...html.matchAll(/<div class="row-acts due"><button type="button" data-confirm="([^"]+)">[\s\S]*?Confirm<\/button><\/div>/g)].map(m => m[1]);
+  // (Skip sits beside Confirm since 0.42: the row's own action, from the server.)
+  const due = [...html.matchAll(/<div class="row-acts due"><button type="button" data-confirm="([^"]+)">[\s\S]*?Confirm<\/button><button type="button" data-act="skip" data-id="[\w-]+" data-date="\d{4}-\d\d-\d\d">(?:<svg[\s\S]*?<\/svg>)?Skip<\/button><\/div>/g)].map(m => m[1]);
   assert.deepEqual(due, data.rows.filter(row => row.status === 'due').map(row => row.key));
   assert.equal(due.length, 2);
   assert.equal(html.includes('data-act="edit"'), false);
@@ -117,12 +118,12 @@ test('a tapped row shows Edit; a done row shows its badge and the actual under t
   let html = recurringPage(screen(data, { open: salary.key }), s.options());
   assert.ok(html.includes('<span class="badge done">done</span>'));
   assert.ok(html.includes('<div class="amt ">−£1,000.00<small>actual £1,012.50</small></div>'));
-  // The upcoming row, tapped: Edit alone, on the right.
-  assert.ok(new RegExp(`data-open="${salary.key}" role="button" tabindex="0" aria-expanded="true">[\\s\\S]*?</div></div><div class="row-acts"><button type="button" data-act="edit" data-id="${salary.id}">[\\s\\S]*?Edit</button></div>`).test(html));
+  // The upcoming row, tapped: Skip for this one time (0.42), then Edit, on the right.
+  assert.ok(new RegExp(`data-open="${salary.key}" role="button" tabindex="0" aria-expanded="true">[\\s\\S]*?</div></div><div class="row-acts"><button type="button" data-act="skip" data-id="${salary.id}" data-date="${salary.date}">[\\s\\S]*?Skip</button><button type="button" data-act="edit" data-id="${salary.id}">[\\s\\S]*?Edit</button></div>`).test(html));
   // A due row, tapped: Confirm then Edit, in the same line under its text.
   const loan = data.rows.find(row => row.name === 'Lendable repayment');
   html = recurringPage(screen(data, { open: loan.key }), s.options());
-  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${loan.key}">[\\s\\S]*?Confirm</button><button type="button" data-act="edit" data-id="${loan.id}">`).test(html));
+  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${loan.key}">[\\s\\S]*?Confirm</button><button type="button" data-act="skip" data-id="${loan.id}" data-date="${loan.date}">[\\s\\S]*?Skip</button><button type="button" data-act="edit" data-id="${loan.id}">`).test(html));
   // The list of everything, unfolded, with one of its rows tapped.
   html = recurringPage(screen(data, { allOpen: true, open: 'all:' + loan.id }), s.options());
   assert.ok(html.includes('<details class="card fold" id="recAll" open>'));

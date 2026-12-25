@@ -132,6 +132,8 @@ TABLES: dict[str, dict[str, str]] = {
         "notes": "text",
         # The id the Recurring form gave the draft a row was saved from (migration 0006).
         "request_id": "uuid",
+        # The days one occurrence was skipped on, as the sheet holds them (migration 0010).
+        "skipped_on": "text",
     },
     "budgets": {"subcategory_key": "text", "amount": "money", "currency_code": "text", "start_month": "date", "end_month": "date"},
     "transactions": {
