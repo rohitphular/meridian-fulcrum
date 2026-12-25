@@ -73,7 +73,7 @@ test('Escape puts the folded actions away before anything else of the list, and 
 });
 
 test('the stylesheet folds only on a phone, shows the folded ones one to a line, and leaves a wide screen as it was', () => {
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   assert.ok(css.includes('.tx-more-btn{display:none}'));
   assert.ok(css.includes('@media(max-width:719px){.tx-more-btn{display:inline-flex}.tx-act>.tx-sec{display:none}.tx-act.open>.tx-sec{display:inline-flex;order:1;flex:1 1 100%;justify-content:flex-start}}'));
   // Every button is at least 44px tall: the folded ones are ordinary buttons.
@@ -176,8 +176,8 @@ test('Home draws the server\u2019s sentence about interest already in Spending, 
   assert.ok(read('app/sections/home.js').includes('+ cardsNote(d.cards_paid)\n    + cardsNote(d.cost_repaid)\n'));
 });
 
-test('the page, the worker and the backend are version 0.42', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.42';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.42';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.42';/);
+test('the page, the worker and the backend are version 0.43', () => {
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.43';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.43';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.43';/);
 });

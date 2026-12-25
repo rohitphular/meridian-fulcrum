@@ -339,7 +339,7 @@ test('Insights is asked for again after every change, is drawn through the guard
 });
 
 test('every tone the server can send is a design token with a fill of its own, and the card keeps to the page\u2019s rules', () => {
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   const tokens = read('_shared/style-tokens.css');
   const data = server().view('12m');
   const sent = new Set();

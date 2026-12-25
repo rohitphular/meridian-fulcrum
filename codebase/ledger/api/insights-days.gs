@@ -117,6 +117,17 @@ function insightUnit_(by) {
   return { key: 'month', one: 'month', many: 'months', by: 'month by month', head: 'Month', ends: 'at each month end', each: 'in each month' };
 }
 
+// What a total was added up over, after "over": '6 months', '7 days', 'the 3
+// months with figures'. Weeks run Monday to Sunday, so a month touches five or
+// six of them: a period drawn week by week is named by its days instead
+// ('the 30 days from 1 Nov to 30 Nov 2026'), never as "6 weeks" (0.43).
+function insightOver_(pieces, knownCount, unit) {
+  if (knownCount !== pieces.length) return 'the ' + countText_(knownCount, unit.one, unit.many) + ' with figures';
+  if (unit.key !== 'week' || pieces.length === 0) return countText_(pieces.length, unit.one, unit.many);
+  const from = insightPeriod_(pieces[0]).from, to = insightPeriod_(pieces[pieces.length - 1]).to;
+  return 'the ' + (daysBetween_(from, to) + 1) + ' days from ' + insightDayRange_(from, to);
+}
+
 // When a piece's closing balance was taken, in words that follow "between",
 // "as at" or "since": 'the end of Nov 2026', '13 Dec', or 'today, 23 Dec'.
 function insightWhen_(key, today) {

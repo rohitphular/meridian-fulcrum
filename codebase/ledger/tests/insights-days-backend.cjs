@@ -238,7 +238,7 @@ test('the last 30 days: week by week, a rupee amount at the rate of its own day'
   const column = chart.columns.find(entry => entry.month === keys[1]);
   assert.deepEqual([column.label, column.year], ['30 Nov', 'to 6 Dec']);
   assert.equal(column.text, '30 Nov to 6 Dec 2026: Income \u00a32,200, Spending \u00a399, Left over \u00a32,101');
-  assert.equal(cardOf(data, 'earning').lines[0].text.startsWith('Over 5 weeks: income \u00a32,200, '), true);
+  assert.equal(cardOf(data, 'earning').lines[0].text.startsWith('Over the 30 days from 24 Nov to 23 Dec 2026: income \u00a32,200, '), true);
   assert.deepEqual(cardOf(data, 'earning').tables[0].head.slice(0, 1), ['Week']);
   assert.deepEqual(cardOf(data, 'groups').stack.rows.map(row => row.label), ['24 Nov to 29 Nov', '30 Nov to 6 Dec', '7 Dec to 13 Dec', '14 Dec to 20 Dec', '21 Dec to 23 Dec']);
 });
@@ -283,7 +283,7 @@ test('net worth and debt over days are measured from the evening before the peri
   assert.deepEqual(worthCard.tables[0].head, ['Week', 'Net worth', 'Change']);
   const debt = cardOf(data, 'debt');
   assert.equal(debt.lines[0].text, 'You owe ' + pounds(owed('2026-11-30')) + ', ' + pounds(pence(owed('2026-11-30') - owed('2026-10-31'))) + ' more than on 31 Oct.');
-  assert.equal(debt.lines[1].text, 'Interest and fees came to \u00a39 over 6 weeks.');
+  assert.equal(debt.lines[1].text, 'Interest and fees came to \u00a39 over the 30 days from 1 Nov to 30 Nov 2026.');
   assert.deepEqual(debt.charts.map(chart => chart.label), ['What was owed at the end of each week', 'Interest and fees in each week']);
   // Today's column closes at today's figures: the six-month view's own.
   const week = world().insights('7d'), months = world().insights('6m');

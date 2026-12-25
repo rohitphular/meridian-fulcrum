@@ -127,9 +127,58 @@ function _wireToast(banner, button) {
   for (const type of ['focusout', 'pointerleave']) banner.addEventListener(type, release);
 }
 
+// The toast's button is at the end of the page, a whole screen of Tab presses
+// away, and it is gone in ten seconds. So while a toast offers something, the
+// next Tab goes straight to its button, from wherever the keyboard is (0.43);
+// Tab or Shift+Tab on the button goes back to where it came from, and from
+// there Tab moves on as always. Wired once, on the document.
+let _tabOffer = false;      // the toast on screen offers its button to the next Tab
+let _tabFrom = null;        // where the keyboard was when Tab took it to the button
+function _wireTab(button) {
+  if (_wireTab.on === true) return;
+  _wireTab.on = true;
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const active = document.activeElement;
+    if (active === button) {
+      const back = _tabFrom;
+      _tabFrom = null;
+      if (back === null || back.isConnected === false || typeof back.focus !== 'function') return;
+      e.preventDefault();
+      back.focus({ preventScroll: true });
+      return;
+    }
+    if (!_tabOffer || e.shiftKey || _toastAction === null || button.hidden) return;
+    // A list that is open over the page keeps its own Tab order.
+    if (typeof active?.closest === 'function' && active.closest('dialog[open]') !== null) return;
+    _tabOffer = false;
+    _tabFrom = active !== null && active !== document.body ? active : null;
+    e.preventDefault();
+    button.focus({ preventScroll: true });
+  }, true);
+}
+
+// Tab and Shift+Tab stay inside a list that is open over the page (`dialog`,
+// shown with showModal): from its last control Tab goes to its first, and the
+// other way round, never out to the browser's own controls and back (0.43).
+const _TABBABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+export function trapTab(dialog) {
+  dialog.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+    const stops = [...dialog.querySelectorAll(_TABBABLE)].filter(node => node.hidden !== true && node.getClientRects().length > 0);
+    if (stops.length === 0) { e.preventDefault(); return; }
+    const first = stops[0], last = stops[stops.length - 1], active = document.activeElement;
+    const inside = active !== null && dialog.contains(active) && active !== dialog;
+    if (e.shiftKey ? (!inside || active === first) : (!inside || active === last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus({ preventScroll: true });
+    }
+  });
+}
+
 function _leaveLater(banner, ms) {
   clearTimeout(showMsg._t);
-  showMsg._t = setTimeout(() => { _toastAction = null; banner.classList.add('hidden'); }, ms);
+  showMsg._t = setTimeout(() => { _toastAction = null; _tabOffer = false; banner.classList.add('hidden'); }, ms);
 }
 
 // type: success | warn. Text is set with textContent, never as HTML.
@@ -156,8 +205,10 @@ export function showMsg(text, type = 'success', action = null) {
   if (button !== null) {
     button.textContent = offered ? action.label : '';
     button.hidden = !offered;
-    if (offered) _wireToast(banner, button);
+    if (offered) { _wireToast(banner, button); _wireTab(button); }
   }
+  _tabOffer = offered;
+  _tabFrom = null;
   if (offered) _leaveLater(banner, _toastAction.ms);
   else if (!warn) showMsg._t = setTimeout(() => banner.classList.add('hidden'), TOAST_MS);
 }
@@ -165,5 +216,6 @@ export function showMsg(text, type = 'success', action = null) {
 export function hideMsg() {
   clearTimeout(showMsg._t);
   _toastAction = null;
+  _tabOffer = false;
   document.getElementById('msgBanner').classList.add('hidden');
 }

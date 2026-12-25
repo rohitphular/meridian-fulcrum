@@ -145,6 +145,10 @@ function importInput_(body) {
   const accounts = readAccounts_();
   const account = findAccount_(accounts, body.account_id);
   if (account === undefined || !isActive_(account)) return { ok: false, error: 'import_account_invalid' };
+  // Only an account of a type that has statements (statementTypes_): the list
+  // the screen offers holds no other, and a request that names one is refused
+  // here, before the file is read and long before anything is written (0.43).
+  if (statementTypes_().indexOf(accountTypeKey_(account)) === -1) return { ok: false, error: 'import_account_no_statement' };
   if (typeof body.text !== 'string') return { ok: false, error: 'import_file_empty' };
   if (body.text.length > IMPORT_MAX_CHARS + 1) return { ok: false, error: 'import_too_large' };
   const text = (body.text.charCodeAt(0) === 0xfeff ? body.text.slice(1) : body.text).replace(/\r\n?/g, '\n');

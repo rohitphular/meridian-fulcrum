@@ -16,7 +16,7 @@ async function shellKept(page) {
   await page.waitFor('navigator.serviceWorker.controller !== null', { message: 'the service worker to take the page over' });
   return page.waitFor(`(async () => {
     const query = '?v=' + encodeURIComponent(LEDGER_VERSION);
-    const wanted = ['./', 'config.js' + query, 'style/ledger.css' + query, ...LEDGER_MODULES.map(file => file + query)].map(file => new URL(file, document.baseURI).href);
+    const wanted = ['./', 'config.js' + query, 'style/ledger.css' + query, 'style/ledger-additions.css' + query, ...LEDGER_MODULES.map(file => file + query)].map(file => new URL(file, document.baseURI).href);
     const cache = await caches.open('ledger-shell-' + LEDGER_VERSION);
     const kept = (await cache.keys()).map(request => request.url);
     return wanted.every(url => kept.includes(url)) ? kept.length : null;

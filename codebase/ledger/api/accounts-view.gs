@@ -278,6 +278,8 @@ function viewAccounts_() {
           type_icon:   accountTypeIcon_(group.type_key),
           total:       amountText_(group.sum),
           total_text:  money(group.sum, display, 0),
+          // What the group's own heading says (0.43): how many accounts. Its total is in the strip above the groups, once.
+          heading_text: group.accounts.length === 0 ? '' : countText_(group.accounts.length, 'account', 'accounts'),
           empty_text:  group.empty_text,
           accounts:    group.accounts,
         };

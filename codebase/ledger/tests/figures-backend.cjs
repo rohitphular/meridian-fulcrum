@@ -80,7 +80,7 @@ test('planned surplus counts a recurring spend as a commitment and the rest of i
   // 3,000 − 40 − (200 − 40): the whole 200 of groceries is planned for, not just the box.
   assert.deepEqual([planned.amount, planned.commitments, planned.targets], ['2800.00', '40.00', '160.00']);
   assert.equal(planned.line, 'Expected income £3,000 − commitments £40 − targets £160.');
-  assert.equal(planned.note, 'Groceries has a target and a recurring transaction: the recurring amount is a commitment, and only the rest of the target is counted as a target.');
+  assert.equal(planned.note, 'Groceries: the recurring amount is a commitment, and only the rest of its target is counted.');
 
   // A commitment larger than its target takes the target to nothing, never below.
   recurring({ name: 'Big shop', subcategory_key: 'groceries', from_account_id: bank, amount: '300', day_of_month: '12' });
@@ -269,8 +269,8 @@ test('a debt with two schedules frees each at its own end on the timeline, and t
   const debts = s.get({ action: 'view_debts' });
   assert.equal(debts.figures.find(row => row.key === 'monthly').amount, '150.00');
   assert.deepEqual(debts.timeline.rows.map(row => [row.name, row.end_month, row.frees, row.remaining, row.text]), [
-    ['Loan', '2027-03', '50.00', '100.00', 'frees £50 a month → repayments fall to £100'],
-    ['Loan', '2027-06', '100.00', '0.00', 'frees £100 a month → repayments fall to £0'],
+    ['Loan', '2027-03', '50.00', '100.00', 'frees £50 a month → Monthly repayments fall to £100'],
+    ['Loan', '2027-06', '100.00', '0.00', 'frees £100 a month → Monthly repayments fall to £0'],
   ]);
   assert.deepEqual([debts.debts[0].ends_on, debts.debts[0].payments_left], ['2027-06-05', '9']);
 });

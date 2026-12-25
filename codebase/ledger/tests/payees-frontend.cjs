@@ -261,7 +261,7 @@ test('merge needs a second, explicit press that says how many transactions move;
   assert.deepEqual(row.merge, { label: 'Merge 2 transactions', note: '2 transactions will move to the payee you choose, and Apple Store is removed. This cannot be undone.' });
 
   const send = source.split('async function _send(id, call)')[1].split('\n}')[0];
-  assert.ok(/response\.ok === true\) \{\s*showMsg\(response\.data\.message\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\)/.test(send));
+  assert.ok(/response\.ok === true\) \{\s*showMsg\(response\.data\.message\);\s*(?:\/\/[^\n]*\s*)?focusNext\([^;]*\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\)/.test(send));
   assert.ok(send.includes('state.payees.error = response.message'));   // refused: shown in the row, which keeps its values
   assert.ok(send.includes('GONE.includes(response.error)') && source.includes("const GONE = ['stale_write', 'payee_not_found']"));
   assert.ok(send.indexOf('_capture()') < send.indexOf('await call(row)'));
@@ -273,7 +273,7 @@ test('the search and the filter survive a reload; an open row does not', () => {
   const body = main.split("addEventListener('lg:reload'")[1].split('});')[0];
   assert.ok(body.includes("state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' }"));
   assert.ok(read('app/core/state.js').includes("payees: { status: 'idle', data: null, message: '', q: '', unset: false, open: null, mode: null, draft: null, kept: null, into: '', error: '' }"));
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   for (const rule of ['.pay-cards{', '.pay-filter button[aria-pressed="true"]{', '.pay-split{', '.pay-edit{']) assert.ok(css.includes(rule), rule);
 });
 
@@ -284,5 +284,5 @@ test('Transactions draws the payee as the server wrote it: the title, with the r
   const { runtime, spend } = server();
   spend({ payee_name: 'Tesco', description: 'big shop' });
   const data = runtime.get({ action: 'view_transactions', month: '2026-12', q: 'tesco' }).data;
-  assert.deepEqual([data.days[0].rows[0].title, data.days[0].rows[0].line, data.search_label], ['Tesco', 'Groceries · Lloyds · big shop', 'Search payee, description, subcategory']);
+  assert.deepEqual([data.days[0].rows[0].title, data.days[0].rows[0].line, data.search_label], ['Tesco', 'Groceries · Lloyds · big shop', 'Search payee, description, category, account or amount']);
 });

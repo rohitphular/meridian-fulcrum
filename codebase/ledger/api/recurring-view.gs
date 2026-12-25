@@ -92,6 +92,9 @@ function viewRecurring_(params) {
     const account = Object.prototype.hasOwnProperty.call(accountOf, String(transaction[side + '_account_id'])) ? accountOf[String(transaction[side + '_account_id'])] : null;
     return money(Number(transaction[side + '_amount']) || 0, account === null ? fallback : textOf_(account.currency_code));
   };
+  // A day before the cut-off is frozen history: nothing about it can be changed.
+  const cutoff = currentCutoff_();
+  const frozen = function(date) { return cutoff !== '' && date < cutoff; };
   const all = recurring.map(describe);
   all.forEach(function(item) {
     const row = item.row;
@@ -141,12 +144,15 @@ function viewRecurring_(params) {
         // The transaction that stands for it, when there is one.
         transaction_id: match === null ? '' : String(match.id),
         // Said when the row is opened: how it came to be done, or what to look at first.
-        note:        found.state === 'recorded' ? 'Recorded on ' + shortDay_(matchDay) + ' without Confirm: a transaction on the same account for the same amount. Nothing more to do.'
+        note:        found.state === 'recorded' ? 'Recorded on ' + shortDay_(matchDay) + ' without Confirm: a transaction on the same account for the same amount.' + (frozen(date) ? '' : ' If that was something else, press Not this one.')
           : found.state === 'confirmed' ? 'Confirmed by the transaction of ' + shortDay_(matchDay) + '.'
           : skipped ? 'Skipped: it is not expected this time and is left out of the figures above.'
           : possible !== null ? 'A transaction of ' + paidText(possible, item.currency) + ' on ' + shortDay_(possibleDay) + ' may already be this one. Confirm shows it.' : '',
         // What can be done with this one occurrence beside Confirm.
-        acts:        skipped ? [acts.unskip] : status === 'due' || status === 'upcoming' ? [acts.skip] : [],
+        // One a transaction stands for by matching alone has its way out: "Not this one" (0.43).
+        acts:        skipped ? [acts.unskip] : found.state === 'recorded' && !frozen(date) ? [acts.unlink] : status === 'due' || status === 'upcoming' ? [acts.skip] : [],
+        // Where its transaction is (0.43): Transactions, on its month, with the row open.
+        show:        match === null ? null : { label: 'Show the transaction', icon: 'list', section: 'transactions', month: matchDay.slice(0, 7), open: String(match.id) },
         // What the add form starts from. Nothing is saved until the user saves it there.
         confirm:     status !== 'due' || !item.usable ? null : {
           label: 'Confirm', icon: 'check',
@@ -159,6 +165,9 @@ function viewRecurring_(params) {
             to_account_id:   textOf_(row.to_account_id),
             amount:          amountText_(item.amount),
             payee_name:      item.payeeName,
+            // The transaction it becomes says what it was for (0.43): the
+            // recurring transaction's own name, there to be changed.
+            description:     item.name,
             // The line under a payee that is retired, as match_payee words it for a typed name.
             payee_hint:      payeeRetired ? matchPayee_({ name: item.payeeName }).data.hint : '',
             // Empty means now.
@@ -191,7 +200,8 @@ function viewRecurring_(params) {
     return (ended(a) ? 1 : 0) - (ended(b) ? 1 : 0) || a.name.toLowerCase().localeCompare(b.name.toLowerCase());
   }).map(function(item) {
     const row = item.row;
-    const locked = recurringLocked_(row, book);
+    const lock = recurringLock_(row, book);
+    const locked = lock.locked;
     const notes = [];
     if (item.category === null || !isActive_(item.category)) notes.push('Its category is no longer in use. Choose another before saving.');
     else if (!item.usable) notes.push('One of its accounts is closed. Choose another before saving.');
@@ -218,7 +228,7 @@ function viewRecurring_(params) {
       note:          notes.join(' '),
       // Confirmed at least once: past months keep this amount.
       amount_locked: locked,
-      locked_reason: locked ? 'It has been confirmed' + (recurringUses_(row.id) > 0 ? '' : ' by a transaction recorded for it') + ', so the amount stays. For a new amount, stop this one and add another.' : '',
+      locked_reason: locked ? 'It has been confirmed' + (lock.by === 'recorded' ? ' by a transaction recorded for it' : '') + ', so the amount stays. For a new amount, stop this one and add another.' : '',
       can_stop:      item.endOn === '' || item.endOn > today,
       stop:          { label: 'Stop from today', ask: 'Stop ' + item.name + ' from today? Past months still show it.', yes: 'Yes, stop' },
     };

@@ -26,6 +26,9 @@ const ADJUSTMENT_KIND = 'adjustment';
 // The kinds the add form offers, in form order.
 const ADD_FORM_KINDS = [SPENDING_KIND, INCOME_KIND, TRANSFER_KIND, ADJUSTMENT_KIND];
 const ADD_FORM_DEFAULT_KIND = SPENDING_KIND;
+// The subcategory a kind opens on in the add form, where it is not the first of
+// its list (recently used first): a transfer opens on Move money (0.43).
+const ADD_FORM_KIND_OPENS_ON = { transfer: 'move-money' };
 
 // How many recently used subcategories lead each kind's list in the form.
 const RECENT_SUBCATEGORIES = 5;

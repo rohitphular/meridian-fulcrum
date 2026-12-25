@@ -33,7 +33,7 @@ test('Debts draws the server\'s note under Monthly repayments and its sentence f
   assert.equal(debtsReadable(data), true);
   const html = debtsPage({ status: 'ok', data, message: '' });
   assert.ok(html.includes('<span class="eyebrow">Monthly repayments</span><b>£200</b><small>10% of expected income; £50 to buy now pay later accounts is not counted: what is bought on them is already Spending</small>'));
-  assert.ok(html.includes('<p class="tl-free mut">its £50 a month is not in Monthly repayments \u2192 repayments stay at £200</p>'));
+  assert.ok(html.includes('<p class="tl-free mut">its £50 a month is not in Monthly repayments \u2192 they stay at £200</p>'));
   // Whatever the server writes is drawn, escaped.
   data.figures[1].note = '<b>x</b> & more';
   assert.ok(debtsPage({ status: 'ok', data, message: '' }).includes('<small>&lt;b&gt;x&lt;/b&gt; &amp; more</small>'));
@@ -44,8 +44,8 @@ test('Budget draws the planned surplus with the server\'s sentence about repayme
   const { budget, recurring } = server();
   const html = plannedCard(budget.planned);
   assert.ok(html.includes('<small>' + budget.planned.line + '</small>'));
-  assert.equal(budget.planned.note, '£20 of repayments to buy now pay later accounts is not a commitment here: the recurring spending on them already is. '
-    + '£30 of repayments to buy now pay later accounts is a commitment, and £30 of the targets is taken to be bought on them, so it is not counted a second time.');
+  assert.equal(budget.planned.note, '£20 to buy now pay later accounts is left out: recurring spending on them is already a commitment. '
+    + '£30 to buy now pay later accounts is a commitment, and £30 of the targets is bought on them, so it is counted once.');
   assert.ok(html.includes('<small>' + budget.planned.note + '</small>'));
   assert.ok(html.includes('>£1,680</b>'));   // 2,000 − (200 + 20 + 30) − (100 − 30)
   assert.equal(recurring.figures.find(entry => entry.key === 'commitments').note, 'bills and debt repayments; £20 to buy now pay later accounts is already counted as bills');

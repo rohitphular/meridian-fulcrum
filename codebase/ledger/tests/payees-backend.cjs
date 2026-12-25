@@ -529,7 +529,7 @@ test('view_transactions: the payee is the main text of a row, and search finds a
   assert.deepEqual(found('sainsbury'), [a]);
   assert.deepEqual(found('TESCO'), [b]);
   assert.deepEqual(found('shop').sort(), [a, c].sort());
-  assert.equal(saved(runtime.get({ action: 'view_transactions', month: '2026-12' })).search_label, 'Search payee, description, subcategory');
+  assert.equal(saved(runtime.get({ action: 'view_transactions', month: '2026-12' })).search_label, 'Search payee, description, category, account or amount');
 });
 
 test("a tab named payees left by the old app is set aside as old_payees, untouched", () => {

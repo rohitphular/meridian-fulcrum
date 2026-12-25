@@ -59,7 +59,68 @@ export function draw(key, render, mount) {
   if (mount === null || mount === undefined || state.locked) return;
   try { render(mount); }
   catch (error) { report(error, { kind: 'render', section: key }); failSection(key, mount); }
+  takeFocus(mount.element ?? mount);
   if (_afterDraw !== null) _afterDraw();
+}
+
+// ── Where the keyboard goes after a save (0.43) ───────────────────────────────
+
+// A save draws its screen again from fresh data, and the control that was
+// pressed (Save, Yes, a range) is often not in what is drawn: the keyboard
+// then fell to the page, and the next Tab started from the top. A section
+// names, before it asks for the reload, what should have the focus once the
+// screen is back: the row that was saved, the button that was used, or the
+// screen's heading. The first draw that has it gives it the focus; a wish
+// nobody could grant is forgotten after a few seconds.
+const _WISH_MS = 6000;
+const _AGAIN_MS = 2500;
+let _wish = null;
+
+// `selector` is looked for in the section on screen; a list of them is tried
+// in order (the saved row, else the heading). `scroll` brings it into sight as
+// well (a row the user was sent to).
+export function focusNext(selector, { scroll = false } = {}) {
+  const selectors = (Array.isArray(selector) ? selector : [selector]).filter(one => typeof one === 'string' && one !== '');
+  _wish = selectors.length > 0 ? { selectors, scroll, until: Date.now() + _WISH_MS } : null;
+}
+
+// A selector for one value of an attribute, whatever the value holds.
+export const byAttr = (name, value) => `[${name}="${String(value).replace(/["\\]/g, '\\$&')}"]`;
+
+// Grants the wish when `root` has what was named and the keyboard is not
+// somewhere else by the user's own doing (the navigation, a list over the
+// page, a field being typed in outside this screen). True when it did.
+export function takeFocus(root) {
+  if (_wish === null || root === null || root === undefined || typeof root.querySelector !== 'function') return false;
+  if (Date.now() > _wish.until) { _wish = null; return false; }
+  const doc = globalThis.document;
+  const active = doc?.activeElement ?? null;
+  // (The screen itself holding the focus is nobody's doing: it is where a control that was drawn away leaves it.)
+  if (active !== null && active !== doc.body && active !== root && !root.contains(active) && !(typeof active.contains === 'function' && active.contains(root))) return false;
+  let node = null;
+  for (const selector of _wish.selectors) {
+    let found = null;
+    try { found = root.querySelector(selector); } catch (_) { found = null; }
+    if (found !== null && found.disabled !== true && typeof found.focus === 'function') { node = found; break; }
+  }
+  if (node === null) return false;
+  const wish = _wish;
+  // A save is followed by more than one draw (what is on screen, a loading
+  // state, the fresh data), and the first that has the control is often not
+  // the last. The wish is kept for a moment after it was granted, and granted
+  // again only if a later draw took the control away: never from a control the
+  // user has moved to since.
+  if (wish.given === true) {
+    const lostIt = active === null || active === doc.body || active === root || (typeof active.contains === 'function' && active.contains(root));
+    if (!lostIt) return active === node;
+  }
+  _wish = { ...wish, given: true, until: Math.min(wish.until, Date.now() + _AGAIN_MS) };
+  _lost = null;
+  // A heading takes the focus without becoming a Tab stop.
+  if (node.tabIndex < 0 && !node.hasAttribute('tabindex')) node.setAttribute('tabindex', '-1');
+  node.focus({ preventScroll: !wish.scroll });
+  if (wish.scroll && wish.given !== true && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'center' });
+  return true;
 }
 
 // For a part of a section that is drawn on its own (a list under a search
@@ -138,7 +199,7 @@ export function keepFocus(root, write) {
   const inside = active !== null && active !== doc.body && typeof root.contains === 'function' && root.contains(active) && active !== root;
   // Nothing inside has the focus now, but a write a moment ago took it from a control here.
   const held = !inside && _lost !== null && _lost.root === root && (active === null || active === doc.body || active === root) ? _lost.want : null;
-  if (!inside && held === null) { write(); return; }
+  if (!inside && held === null) { write(); takeFocus(root); return; }
   let want = held;
   if (want === null) {
     const signature = _signature(active);
@@ -151,6 +212,7 @@ export function keepFocus(root, write) {
 
   write();
 
+  if (takeFocus(root)) return;   // a save said where the keyboard goes (focusNext)
   const now = doc.activeElement;
   if (held === null && now !== null && now !== doc.body && root.contains(now)) return;   // the draw placed the focus itself
   if (held !== null && now !== null && now !== doc.body && now !== root && root.contains(now)) { _lost = null; return; }

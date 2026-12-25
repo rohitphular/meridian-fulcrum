@@ -41,10 +41,10 @@ MEANT_TO_CHANGE = (
     r"/view_debts:[^/]+/data/report",
     r"/view_debts:[^/]+/data/debts\[\d+\]/(cost_source|more)",  # the same figure, now marked (all time)
     r"/view_payees/data/(summary|cards_note|report)",
-    # Since 0.42 a recurring transaction is also fixed by a transaction recorded for it without Confirm
-    # (found by matching, never stored). That holds while such a transaction is in the sheet: once its
-    # month has left, no month the sheet shows could be expected again by a new amount.
-    r"/view_recurring:[^/]+/data/all/items\[\d+\]/(amount_locked|locked_reason)",
+    # Whether a recurring amount is fixed is no longer here (it was, in 0.42): a transaction that stood for an
+    # occurrence without Confirm leaves its day on the recurring row as it goes (recorded_on, 0.43), so
+    # amount_locked and locked_reason read the same before and after the prune.
+    r"/view_recurring:[^/]+/data/all/items\[\d+\]/updated_at",  # the prune stamps the row it writes that day on
     r"/view_payees/data/rows/[^/]+/",  # a payee's own row counts the sheet's months; its all-time figures are checked below
 )
 _MEANT = re.compile("|".join(f"(?:{pattern})" for pattern in MEANT_TO_CHANGE))
@@ -248,3 +248,49 @@ def test_a_payee_added_on_the_payees_screen_and_never_used_is_copied_kept_out_of
     assert ok(live.post(action="retire_payee", id=made["id"], expected_updated_at=shown()["updated_at"]))["removed"] is True
     assert statuses(sync(live, connect, rate_source=no_rates)) == ALL_DONE
     assert query("SELECT deleted_at IS NOT NULL FROM payees WHERE id = %s", (made["id"],)) == [(True,)]
+
+
+def test_an_amount_fixed_by_a_transaction_recorded_without_confirm_stays_fixed_after_its_month_has_left_and_after_a_restore(live, connect, query):
+    """0.43: the rule that 0.42 let go of after a prune. The transaction that stood for the occurrence is
+    found by matching and nothing carried its id, so once its month left the sheet nothing said the
+    amount had ever been true. The sheet's server now writes that day on the recurring row as the
+    transaction goes (recorded_on), and PostgreSQL takes it in the same run."""
+    bank = live.ids["bank"]
+    fields = dict(name="Gym", subcategory_key="groceries", from_account_id=bank, frequency="monthly", day_of_month="25", start_on="2026-07-24")
+    gym = ok(live.post(action="create_recurring", amount="31.07", **fields))["id"]
+    # Typed in the ordinary way, a day late: it carries no recurring_id.
+    paid = ok(live.post(action="create_transaction", subcategory_key="groceries", from_account_id=bank, from_amount="31.07", occurred_at="2026-07-26T10:00"))["id"]
+    assert [row["recurring_id"] for row in live.tabs()["transactions"] if row["id"] == paid] in ([""], [None])
+
+    def item() -> dict:
+        return next(entry for entry in ok(live.get(action="view_recurring", month="2026-10"))["all"]["items"] if entry["id"] == gym)
+
+    def refused() -> dict:
+        return live.post(action="update_recurring", id=gym, expected_updated_at=item()["updated_at"], amount="35", **fields)
+
+    before = item()
+    assert (before["amount_locked"], before["locked_reason"]) == (True, "It has been confirmed by a transaction recorded for it, so the amount stays. For a new amount, stop this one and add another.")
+    assert refused()["error"] == "recurring_amount_locked"
+
+    # July is still in the sheet after the first sync, and leaves it with the second.
+    assert statuses(sync(live, connect, rate_source=no_rates)) == ALL_DONE
+    assert query("SELECT recorded_on FROM recurring_transactions WHERE id = %s", (gym,)) == [(None,)]
+    live.clock(NOVEMBER)
+    assert statuses(sync(live, connect, rate_source=no_rates)) == ALL_DONE
+    assert [row for row in live.tabs()["transactions"] if row["id"] == paid] == []
+
+    after = item()
+    assert (after["amount_locked"], after["locked_reason"]) == (before["amount_locked"], before["locked_reason"])
+    assert refused()["error"] == "recurring_amount_locked"
+    # The same run copied the day to PostgreSQL, so the next one has nothing to copy.
+    assert [str(day) for (day,) in query("SELECT recorded_on FROM recurring_transactions WHERE id = %s", (gym,))] == ["2026-07-26"]
+    assert sync(live, connect, rate_source=no_rates)[0]["text"] == "Nothing new to copy"
+
+    # The sheet is lost and filled again from PostgreSQL: the amount is still fixed.
+    tabs = live.tabs()
+    live.wipe()
+    live.property("LEDGER_RESTORE_ALLOWED", "yes")
+    assert restore(connect, live.backend, "yes", CONFIRM_TEXT)["skipped"] == []
+    assert _rows(live.tabs(), "recurring_transactions") == _rows(tabs, "recurring_transactions")
+    assert (item()["amount_locked"], item()["locked_reason"]) == (before["amount_locked"], before["locked_reason"])
+    assert refused()["error"] == "recurring_amount_locked"

@@ -404,7 +404,7 @@ test('the screen holds no rule of its own: no arithmetic on money, no comparison
   // After a save the page asks for everything again; it never edits what it holds.
   assert.ok(source.includes("document.dispatchEvent(new CustomEvent('lg:reload'));"));
   // The controls are full height and the layout breaks rather than overflows.
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   assert.ok(css.includes('.rec-check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}'));
   assert.ok(css.includes('@media(max-width:520px){.rec-end>button{flex:1 1 100%}}'));
   assert.ok(css.includes('.row .m.acc-rec{display:flex;gap:5px;align-items:flex-start;white-space:normal;overflow:visible;overflow-wrap:anywhere}'));

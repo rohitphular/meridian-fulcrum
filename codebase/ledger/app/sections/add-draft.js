@@ -39,7 +39,9 @@ export function settle(add, form) {
   const chosen = _category(form, add.sub);
   if (chosen !== undefined) return { kind: chosen.kind_key, sub: chosen.subcategory_key };
   const kind = form.kinds.some(k => k.kind_key === add.kind) ? add.kind : form.default_kind;
-  const first = form.categories.find(row => row.kind_key === kind) ?? form.categories[0];
+  // The server may name the subcategory a kind opens on (default_subcategory_key, 0.43); else the first of its list.
+  const opensOn = form.kinds.find(k => k.kind_key === kind)?.default_subcategory_key;
+  const first = form.categories.find(row => row.kind_key === kind && row.subcategory_key === opensOn) ?? form.categories.find(row => row.kind_key === kind) ?? form.categories[0];
   return { kind: first.kind_key, sub: first.subcategory_key };
 }
 
@@ -232,7 +234,7 @@ export function startConfirm(add, prefill) {
   add.requestId = null;
   add.sub = prefill.subcategory_key;
   add.kind = null;
-  add.draft = { amount: prefill.amount, amount2: '', from: prefill.from_account_id, to: prefill.to_account_id, when: prefill.occurred_at, description: '', payee: prefill.payee_name ?? '', who: null };
+  add.draft = { amount: prefill.amount, amount2: '', from: prefill.from_account_id, to: prefill.to_account_id, when: prefill.occurred_at, description: typeof prefill.description === 'string' ? prefill.description : '', payee: prefill.payee_name ?? '', who: null };
   // Everything was chosen for this entry: a payee used before fills in nothing.
   add.touched = { sub: true, from: true, to: true };
   add.split = null;

@@ -45,6 +45,9 @@ function viewMonths_() {
 
 // ── view_transactions ─────────────────────────────────────────────────────────
 
+// What the search box says it looks in (matchingTransactions_).
+const TRANSACTION_SEARCH_LABEL = 'Search payee, description, category, account or amount';
+
 // What the list and the export (export-core.gs) both read: the lookups a row
 // is named by. Each tab is read once.
 function transactionListContext_() {
@@ -58,6 +61,7 @@ function transactionListContext_() {
   Object.keys(categories).forEach(function(key) { kindNames[textOf_(categories[key].kind_key)] = textOf_(categories[key].kind_value); });
   return {
     display: settingValue_('display_currency'),
+    money: moneyFormatter_(),
     categories: categories, accountOf: accountOf, kindNames: kindNames,
     beneficiaryNames: beneficiaryNames_(beneficiaries), self: selfKey_(beneficiaries),
     payeeOf: function(row) {
@@ -103,7 +107,7 @@ function matchingTransactions_(context, filter, month) {
     if (filter.sub !== '' && textOf_(entry.row.subcategory_key) !== filter.sub) return false;
     if (filter.needle === '') return true;
     const name = category === null ? textOf_(entry.row.subcategory_key) : textOf_(category.subcategory_value);
-    return [context.payeeOf(entry.row), textOf_(entry.row.description), name].some(function(text) { return text.toLowerCase().indexOf(filter.needle) !== -1; });
+    return [context.payeeOf(entry.row), textOf_(entry.row.description), name].concat(searchSides_(context, entry.row)).some(function(text) { return text.toLowerCase().indexOf(filter.needle) !== -1; });
   }).sort(function(a, b) {
     if (a.at !== b.at) return a.at < b.at ? 1 : -1;
     const x = isoText_(a.row.created_at), y = isoText_(b.row.created_at);
@@ -112,6 +116,47 @@ function matchingTransactions_(context, filter, month) {
     const i = textOf_(a.row.id), j = textOf_(b.row.id);
     return i < j ? -1 : i > j ? 1 : 0;
   });
+}
+
+// What the search also looks in since 0.43, for each account of a
+// transaction: the account's name, and the amount both plain (1510.00) and as
+// the list writes it (£1,510.00), so "1510", "1,510" and "£1,5" all find it.
+function searchSides_(context, row) {
+  const texts = [];
+  [[row.from_account_id, row.from_amount], [row.to_account_id, row.to_amount]].forEach(function(side) {
+    const account = context.accountFor(side[0]);
+    if (account === null) return;
+    const amount = Number(side[1]) || 0;
+    texts.push(textOf_(account.name), amountText_(amount), context.money(amount, textOf_(account.currency_code)));
+  });
+  return texts;
+}
+
+// The columns a wide window draws the list in (0.43), in order, each with the
+// word over it. A row's `cells` carry `what` (with `detail` under it),
+// `category` and `account`; `amount` is the row's amount_text with its small
+// print. A narrow window draws title, line and amount as before.
+function transactionColumns_() {
+  return [
+    { key: 'what', label: 'Payee or description' },
+    { key: 'category', label: 'Category' },
+    { key: 'account', label: 'Account' },
+    { key: 'amount', label: 'Amount' },
+  ];
+}
+
+// About what a row's amount was in the display currency on its own day, as
+// small print under it: '' when the row is in the display currency already,
+// or when there is no rate for that day or any before it (the screen's note
+// says so). The head's totals are added from the same conversions.
+function convertedText_(context, amount, currency, day, money) {
+  if (currency === '' || currency === context.display) return '';
+  try {
+    return '\u2248 ' + money(roundMoney_(convert_(amount, currency, context.display, day)), context.display);
+  } catch (error) {
+    if (error.message !== 'no_rate') throw error;
+    return '';
+  }
 }
 
 // One transaction as a list row draws it. `entry` is { row, at, category,
@@ -148,8 +193,16 @@ function listRow_(context, entry, money) {
     who_for:     whoFor,
     line:        [payeeName === '' && description === '' ? '' : subcategory, accountsText, payeeName === '' ? '' : description, whoFor === '' ? '' : 'for ' + whoFor]
       .filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+    // The same words in parts, for a window wide enough for columns (transactionColumns_).
+    cells: {
+      what:     payeeName !== '' ? payeeName : description === '' ? subcategory : description,
+      detail:   [payeeName === '' ? '' : description, whoFor === '' ? '' : 'for ' + whoFor].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      category: subcategory,
+      account:  accountsText,
+    },
     amount_text: sign + (hasFrom ? money(fromAmount, fromCurrency) : money(toAmount, toCurrency)),
     small_text:  hasFrom && hasTo && fromCurrency !== toCurrency ? '\u2192 ' + money(toAmount, toCurrency) : '',
+    converted_text: hasFrom ? convertedText_(context, fromAmount, fromCurrency, entry.at.slice(0, 10), money) : convertedText_(context, toAmount, toCurrency, entry.at.slice(0, 10), money),
     tone:        kind === INCOME_KIND ? 'pos' : '',
     // Why this row can be neither edited nor deleted, or '' when it can:
     // the screen offers Edit and Delete, and a tick in a selection, only
@@ -173,7 +226,8 @@ function rowActions_(entry, from, to) {
 // the 31st belongs to that month wherever the server is.
 // `kind`, `subcategory_key` and `beneficiary` (a beneficiary_key: spending
 // that was at least partly for them) are exact filters, `q` is text looked for in
-// the payee, the description and the subcategory name, any case. A filter the server does
+// the payee, the description, the subcategory name and, since 0.43, the names
+// of its accounts and its amounts (searchSides_), any case. A filter the server does
 // not know is ignored. The count and the totals are of the rows that match;
 // at most TRANSACTION_LIST_CAP of them are sent, newest first.
 // Not cached: totals depend on the rates and the display currency.
@@ -181,7 +235,7 @@ function viewTransactions_(params) {
   const context = transactionListContext_();
   const display = context.display;
   const month = isMonth_(params.month) ? textOf_(params.month) : currentMonth_();
-  const money = moneyFormatter_();
+  const money = context.money;
   const categories = context.categories;
   const accountOf = context.accountOf;
   const beneficiaryNames = context.beneficiaryNames;
@@ -205,7 +259,7 @@ function viewTransactions_(params) {
     catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return null; }
   };
 
-  let income = 0, spending = 0;
+  let income = 0, spending = 0, converted = false;
   const days = [];
   rows.forEach(function(entry, index) {
     const row = entry.row;
@@ -242,7 +296,9 @@ function viewTransactions_(params) {
     }
     group.spent += spent;
 
-    group.rows.push(Object.assign(listRow_(context, entry, money), {
+    const listed = listRow_(context, entry, money);
+    if (listed.converted_text !== '') converted = true;
+    group.rows.push(Object.assign(listed, {
       // What the row offers besides Edit and Delete; none on a row that cannot be changed.
       actions: rowActions_(entry, from, to),
     }));
@@ -274,7 +330,10 @@ function viewTransactions_(params) {
         beneficiary_value: whoFilter === '' ? '' : 'For ' + beneficiaryNames[whoFilter],
       },
       kinds:            kinds,
-      search_label:     'Search payee, description, subcategory',
+      search_label:     TRANSACTION_SEARCH_LABEL,
+      columns:          transactionColumns_(),
+      // Said once over the list when a row is not in the display currency (0.43).
+      converted_note:   converted ? 'Totals are in ' + display + '. A row in another currency shows its own amount, with about what that was in ' + display + ' on its day under it.' : '',
       // What can be started from this screen: each opens a section of the app.
       // `export` instead of a section: the choices of what to export, each
       // sent back as export_transactions' `scope` (export-core.gs). `mode`

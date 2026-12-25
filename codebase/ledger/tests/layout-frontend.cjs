@@ -16,7 +16,7 @@ const { sectionSource } = require('./support/section-source.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const load = file => import(path.join(ROOT, file));
-const css = read('app/style/ledger.css');
+const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
 const NASTY = '<img src=x onerror=alert(1)> & "Caf\u00e9"';
 const SAFE = '&lt;img src=x onerror=alert(1)&gt; &amp; &quot;Caf\u00e9&quot;';
 const sourceOf = name => (name === 'transactions' ? sectionSource('transactions') : read(`app/sections/${name}.js`));

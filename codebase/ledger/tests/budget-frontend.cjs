@@ -172,7 +172,7 @@ test('Set target sends what is chosen and typed for the month on screen; then th
   const set = source.split('async function _set()')[1].split('\n}')[0];
   assert.ok(set.includes("const sub = el('budSub').value;"));
   assert.ok(set.includes('LedgerAPI.setBudget(sub, state.budget.amount, state.budget.data.month)'));
-  assert.ok(/if \(response\.ok === true\) \{\s*state\.budget = \{ \.\.\.state\.budget, sub, amount: '', filled: '', error: '' \};\s*showMsg\(response\.data\.message\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\);\s*return;/.test(set));
+  assert.ok(/if \(response\.ok === true\) \{\s*state\.budget = \{ \.\.\.state\.budget, sub, amount: '', filled: '', error: '' \};\s*showMsg\(response\.data\.message\);\s*(?:\/\/[^\n]*\s*)?focusNext\([^;]*\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\);\s*return;/.test(set));
   // A refusal shows the server's sentence and keeps what was typed.
   assert.ok(/state\.budget\.error = response\.message;\s*_repaint\(\);/.test(set));
   assert.equal(/_load\(\)|amount: ''[^}]*\}[^;]*;\s*_repaint/.test(set.split('return;')[1]), false);
@@ -250,7 +250,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
 });
 
 test('the styles Budget uses exist', () => {
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   for (const rule of ['.bud{', '.bud-top{', '.bud-n{', '.bud-v{', '.bud-v b{', '.bud .bar{', '.bud-left{', '.bud-left.neg{', '.bud.sub{', '.bar u{', '.bar i.over{', '.two{', '.tools{', '.tools-l{', '.bud-set .tools-l>select{', '.bud-set .tools-l>input{',
     '.bud-set .hint{', '.bud-invite{', '.bud-note{', '.bud-people{'])
     assert.ok(css.includes(rule), rule);

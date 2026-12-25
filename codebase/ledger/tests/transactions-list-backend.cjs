@@ -236,7 +236,7 @@ test('search coffee: rows whose description or subcategory contains it, in any c
   }
   assert.deepEqual(listed(view(ctx.runtime, { q: 'tesco' })).map(row => row.id), [t.tesco]);
   assert.deepEqual(listed(view(ctx.runtime, { q: 'groceries' })).map(row => row.id), [t.tesco]);        // subcategory name
-  assert.deepEqual(listed(view(ctx.runtime, { q: 'lloyds' })).length, 0);                               // not the account
+  assert.deepEqual(listed(view(ctx.runtime, { q: 'lloyds' })).length > 0, true);                        // the account too, since 0.43
   assert.deepEqual(listed(view(ctx.runtime, { q: 'food' })).length, 0);                                 // not the category
   // Search and kind together.
   assert.deepEqual(listed(view(ctx.runtime, { q: 'e', kind: 'transfer' })).map(row => row.id), [t.india, t.repay]);

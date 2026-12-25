@@ -6,7 +6,10 @@ import { pageHead, toolbar, card, message, emptyState, button, icon, showMsg } f
 import { isOlder, heldText } from '../core/months.js';
 import { newRequestId, startRepeat } from './add.js';
 import { bulkOffer, selecting, _rows, _only, chosenRows, stillThere, tickAll, selectionBar, bulkReadable, bulkChange, undoAction, _pickDay } from './transactions-selection.js';
-import { screenActions, primaryAction, exportPanel, exportQuery, saveFile, deletedReadable, _deletedPage, _filterChips, _day } from './transactions-rows.js';
+import { screenActions, primaryAction, exportPanel, exportQuery, saveFile, deletedReadable, _deletedPage, _filterChips, _day, listReadable } from './transactions-rows.js';
+import { columnHead } from './transactions-cells.js';
+import { waitingBlock, openWaiting, offline } from './transactions-waiting.js';
+import { WORDS } from '../core/offline.js';
 
 // The list's pieces live beside this file: a selection (transactions-selection.js)
 // and the markup of the rows (transactions-rows.js). Everything they export is
@@ -74,7 +77,8 @@ export function listFilter(t) {
 function _page() {
   const t = state.transactions;
   if (t.status === 'failed') {
-    return pageHead('Transactions') + card('', message('err', t.message) + button('Try again', { id: 'txRetry', iconName: 'sync', variant: 'primary' }));
+    // What is waiting on this device is shown even when the list could not be loaded.
+    return pageHead('Transactions') + waitingBlock() + card('', message('err', t.message) + button('Try again', { id: 'txRetry', iconName: 'sync', variant: 'primary' }));
   }
   if (t.status !== 'ok') return pageHead('Transactions') + card('', '<p class="mut" role="status">Loading transactions…</p>');
   const d = t.data;
@@ -112,14 +116,19 @@ function _paint() {
   const held = heldText(d);
   el('txRoot').querySelector('.ph .sub').textContent = d.summary;
   if (held !== '') el('txRoot').querySelector('.ph .sub').insertAdjacentHTML('beforeend', ` <b class="held-note">${esc(held)}</b>`);
+  // Columns on a wide window, when the server names them (0.43).
+  const columns = d.count > 0 ? columnHead(d, selecting(d)) : '';
+  el('txList').classList.toggle('tx-columns', columns !== '');
   el('txList').innerHTML =
     _filterChips(d)
     + (d.note === '' ? '' : message('warn', d.note))
-    + '<div class="card">'
+    + (held === '' ? waitingBlock() : '')
+    + '<div class="card">' + columns
     + (d.count > 0 ? d.days.map(selecting(d) ? _pickDay : _day).join('')
       : d.filtered ? emptyState('search', d.empty_text)
       : emptyState('list', d.empty_text, held === '' ? primaryAction(d, '') : ''))
     + '</div>'
+    + (typeof d.converted_note === 'string' && d.converted_note !== '' ? `<p class="hint tx-conv">${esc(d.converted_note)}</p>` : '')
     + (d.truncated ? `<p class="hint tx-more">${esc(d.truncated_text)}</p>` : '');
   if (selecting(d)) _syncSelection();
 }
@@ -298,6 +307,9 @@ function _toggle(id) {
 // Opens the form on this transaction. The form loads it and keeps the new
 // entry it was holding for afterwards.
 function _edit(id) {
+  // The form loads the transaction from the server: offline it would open on
+  // nothing but a failure, so the list says so and stays (0.43).
+  if (offline()) { showMsg(WORDS.edit_offline, 'warn'); return; }
   const a = state.add;
   a.editing = { id, status: 'idle', updated_at: '', note: '', message: '', keep: { sub: a.sub, kind: a.kind, draft: { ...a.draft } } };
   a.error = '';
@@ -383,12 +395,15 @@ function _attachEvents() {
       return;
     }
     const row = e.target.closest('.row.tap');
+    // A row that is waiting to be sent opens the list it can be sent or discarded from.
+    if (row !== null && row.dataset.waiting !== undefined) { openWaiting(); return; }
     if (row !== null) _toggle(row.dataset.open);
   });
   root.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
     e.preventDefault();
+    if (e.target.dataset.waiting !== undefined) { openWaiting(); return; }
     _toggle(e.target.dataset.open);
   });
   root.addEventListener('change', e => {
@@ -429,12 +444,6 @@ function _bulkValue(value) {
   form.requestId = newRequestId();
 }
 
-function _readable(data) {
-  return data !== null && typeof data === 'object' && Array.isArray(data.days) && typeof data.count === 'number'
-    && typeof data.summary === 'string' && data.days.every(day => day !== null && typeof day === 'object' && Array.isArray(day.rows))
-    && Array.isArray(data.kinds) && data.filter !== null && typeof data.filter === 'object';
-}
-
 // Asks the server for the month with the filter as it stands. Returns false
 // when a newer request has taken over.
 async function _ask(quiet = false) {
@@ -447,8 +456,9 @@ async function _ask(quiet = false) {
   if (ticket !== _ticket) return false;
   const data = response.ok === true ? response.data : null;
   const now = state.transactions;
-  state.transactions = _readable(data)
-    ? { ...now, status: 'ok', data, message: '', open: null, deleting: null }
+  state.transactions = listReadable(data)
+    // `openNext`: the row another screen asked to be shown open (Recurring, Show the transaction), once.
+    ? { ...now, status: 'ok', data, message: '', open: typeof now.openNext === 'string' && _rows(data).some(row => row.id === now.openNext) ? now.openNext : null, openNext: null, deleting: null }
     : { ...now, status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message, open: null, deleting: null };
   // A row that is no longer listed, or can no longer be changed, is no longer ticked.
   // An answer that offers no selection ends one.
@@ -478,6 +488,9 @@ async function _refresh() {
   if (state.transactions.status === 'ok' && el('txList') !== null) _paint();
   else _repaint();
 }
+
+// What is waiting to be sent changed (kept, sent, discarded): the list shows it.
+globalThis.document?.addEventListener?.('lg:outbox', () => { if (state.section === 'transactions' && _mount !== null && el('txRoot') !== null && state.deleted.open !== true) _repaint(); });
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {

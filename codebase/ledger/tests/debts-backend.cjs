@@ -195,7 +195,7 @@ test('the timeline: Loan A ends June 2027, frees 191.37, and the monthly total f
   assert.equal(data.timeline.title, 'When each debt ends, and what it frees up');
   assert.deepEqual(JSON.parse(JSON.stringify(data.timeline.rows)).map(row => ({ ...row, id: '' })), [{
     id: '', name: 'Loan A', end_month: '2027-06', end_text: 'Jun 2027', percent: '100.00', frees: '191.37', remaining: sum(monthly, -191.37).toFixed(2),
-    text: 'frees £191 a month → repayments fall to £0',
+    text: 'frees £191 a month → Monthly repayments fall to £0, card repayments go on',   // the cards' own repayments have no end (0.43)
   }]);
   assert.equal(data.timeline.note, 'Bars are measured from 19 Nov 2026 to June 2027.');
 });
@@ -214,7 +214,7 @@ test('the timeline steps down soonest first, is scaled to the latest end within 
   assert.deepEqual(data.timeline.rows.map(row => [row.name, row.end_text, row.frees, row.remaining]), [['Sofa', 'Jan 2027', '50.00', '1100.00'], ['Car loan', 'Nov 2028', '200.00', '900.00']]);
   // 19 Nov 2026 → 1 Jan 2027 is 43 days of the 713 to 1 Nov 2028.
   assert.deepEqual(data.timeline.rows.map(row => row.percent), [(43 / 713 * 100).toFixed(2), '100.00']);
-  assert.equal(data.timeline.rows[1].text, 'frees £200 a month → repayments fall to £900');
+  assert.equal(data.timeline.rows[1].text, 'frees £200 a month → Monthly repayments fall to £900');
   assert.equal(data.timeline.note, 'Mortgage (to 2045) runs past this chart. Bars are measured from 19 Nov 2026 to November 2028.');
   assert.equal(figure(data, 'to_pay').amount, sum(900 * 220, 200 * 24, 50 * 2).toFixed(2));
 });
@@ -328,8 +328,8 @@ test('view_debts is a GET behind sign-in that writes nothing and is never cached
   // The screen adds no tab of its own.
   assert.equal(runtime.sheets.some(sheet => /debt/.test(sheet.name)), false);
   const source = fs.readFileSync(path.join(API, 'debts-core.gs'), 'utf8');
-  // Conversion stays in convert_, occurrences in task 12's function, and no tab is reached by name.
-  assert.ok(source.includes('convert_(') && source.includes('occurrencesIn_(') && source.includes('RECURRING_DEBT_REPAYMENT') && source.includes('balanceOf_('));
+  // Conversion stays in convert_, occurrences in the one function for what is still expected (0.43; task 12's occurrencesIn_ before), and no tab is reached by name.
+  assert.ok(source.includes('convert_(') && source.includes('expectedDays_(') && source.includes('RECURRING_DEBT_REPAYMENT') && source.includes('balanceOf_('));
   assert.equal(/rateOn_\(|getSheetByName|getOrCreateSheet|UrlFetchApp|appendObject_|writeObject_|cachedView_/.test(source), false);
   // Nothing is logged: no amount can reach the log.
   assert.equal(/console\./.test(source), false);

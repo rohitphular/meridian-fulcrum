@@ -83,12 +83,12 @@ test('the local calls go to the local job only in Local, carry the session only 
   }
 });
 
-test('the header badge says Local or Phone in the server\u2019s word, then the display currency', async () => {
+test('the header badge says Local or Online (the server\u2019s word for anywhere else, 0.43) in the server\u2019s word, then the display currency', async () => {
   const { badgeText } = await load('app/core/header.js');
   const { runMode } = await load('app/core/utils.js');
   const data = settings().data;
   assert.equal(badgeText(data, 'local'), 'Local \u00b7 GBP');
-  assert.equal(badgeText(data, 'phone'), 'Phone \u00b7 GBP');
+  assert.equal(badgeText(data, 'phone'), 'Online \u00b7 GBP');
   // An older server that sends no sync card: the currency alone, as before.
   assert.equal(badgeText({ header: data.header }, 'local'), 'GBP');
   try {
@@ -105,7 +105,7 @@ test('the header badge says Local or Phone in the server\u2019s word, then the d
 test('on a phone the card shows the sheet\u2019s figure and a sentence that sync runs from your machine, and no Sync now', async () => {
   const { syncCard } = await load('app/sections/settings.js');
   const html = syncCard(settings(), idle, 'phone');
-  assert.equal(text(html), 'Sync Opened from GitHub Pages. Reads and writes the sheet only: the current month and the three before it. Running as Phone Sheet holds from The start: nothing has left it yet Transactions in the sheet 0 Frozen Nothing yet Reports None yet. All-time figures appear after the first sync. The first sync that finds history before 1 Aug 2026 moves it out of the sheet: it stays in Postgres, and each account keeps its balance. Sync runs from your machine: open the app there and press Sync now.');
+  assert.equal(text(html), 'Sync Opened from GitHub Pages. Reads and writes the sheet only: the current month and the three before it. Running as Online Sheet holds from The start: nothing has left it yet Transactions in the sheet 0 Frozen Nothing yet Reports None yet. All-time figures appear after the first sync. The first sync that finds history before 1 Aug 2026 moves it out of the sheet: it stays in Postgres, and each account keeps its balance. Sync runs from your machine: open the app there and press Sync now.');
   assert.equal(html.includes('<button'), false);
   assert.equal(html.includes('id="syncNow"'), false);
   // Even if a local answer were somehow in state, a phone never draws it.
@@ -178,7 +178,7 @@ test('Settings holds no words, figures or step list of its own, asks the local j
   assert.match(main, /state\.sync = \{ \.\.\.state\.sync, status: 'idle', data: null, message: '' \};/);
   // Only api.js talks to the network, the local job included.
   for (const file of fs.readdirSync(path.join(ROOT, 'app/sections'))) assert.equal(read('app/sections/' + file).includes('LOCAL_API_URL'), false, file);
-  assert.match(read('app/style/ledger.css'), /\.sync-res\.pos span\{color:var\(--ink\)\}/);
+  assert.match((read('app/style/ledger.css') + read('app/style/ledger-additions.css')), /\.sync-res\.pos span\{color:var\(--ink\)\}/);
 });
 
 test('the two icons the card uses exist, and the section list is unchanged', async () => {

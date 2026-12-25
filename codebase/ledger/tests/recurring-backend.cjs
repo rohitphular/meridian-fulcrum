@@ -138,7 +138,7 @@ test('create_recurring stores a template row and never a transaction', () => {
   assert.ok(row.id === data.id && row.created_at === row.updated_at);
   // The tab has every column of the specification, then the sync columns.
   assert.deepEqual([...tab(runtime, 'recurring_transactions').rows[0]], ['name', 'subcategory_key', 'from_account_id', 'to_account_id', 'amount', 'frequency', 'day_of_month',
-    'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'request_id', 'skipped_on', 'id', 'created_at', 'updated_at', 'deleted_at']);
+    'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'request_id', 'skipped_on', 'not_matched', 'recorded_on', 'id', 'created_at', 'updated_at', 'deleted_at']);
   // Nothing was posted: no transaction, and the balance has not moved.
   assert.equal(objects(runtime, 'transactions').length, 0);
   assert.equal(runtime.ctx.balanceOf_(runtime.ctx.readAccounts_().find(a => a.id === ids.bank)), 5000);
@@ -224,7 +224,7 @@ test('an occurrence with a matching transaction is done and shows the actual amo
   assert.deepEqual([row.date, row.day, row.month_short, row.status, row.badge, row.amount_text, row.small_text], ['2026-12-01', '1', 'Dec', 'due', null, '−£1,000.00', 'expected']);
   assert.equal(row.line, 'Rent · Lloyds');
   // Due: Confirm is there with what the add form starts from.
-  assert.deepEqual(row.confirm.prefill, { recurring_id: id, name: 'Rent - OakHill', subcategory_key: 'rent', from_account_id: ids.bank, to_account_id: '', amount: '1000.00', payee_name: '', payee_hint: '', date: '2026-12-01', possible: null,
+  assert.deepEqual(row.confirm.prefill, { recurring_id: id, name: 'Rent - OakHill', subcategory_key: 'rent', from_account_id: ids.bank, to_account_id: '', amount: '1000.00', payee_name: '', description: 'Rent - OakHill', payee_hint: '', date: '2026-12-01', possible: null,
     occurred_at: '2026-12-01T09:00', note: 'Confirming Rent - OakHill, expected 1 Dec 2026. Change anything that was different, then save.', back_label: 'Back to Recurring' });
   assert.equal(row.confirm.label, 'Confirm');
 

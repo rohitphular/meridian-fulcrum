@@ -239,7 +239,7 @@ test('the Settings card hardcodes no relationship or yes-or-no list, saves on ch
   // A field changed: that one value goes to the server.
   assert.ok(/addEventListener\('change'[\s\S]*?const field = e\.target\.dataset\.benField;[\s\S]*?LedgerAPI\.updateBeneficiary\(beneficiaryBody\(row, field, value\)\)/.test(source));
   // A success says so briefly and reloads; nothing is loaded directly.
-  const send = source.split('async function _benSend(call) {')[1].split('\n}')[0];
+  const send = source.split('async function _benSend(call, field = null) {')[1].split('\n}')[0];
   assert.ok(send.includes('showMsg(response.data.message)') && send.includes("new CustomEvent('lg:reload')"));
   assert.equal(/_loadBeneficiaries\(\)/.test(send), false);
   assert.equal(/getElementById|fetch\(/.test(source), false);
@@ -249,7 +249,7 @@ test('the Settings card hardcodes no relationship or yes-or-no list, saves on ch
   assert.equal(/state\.beneficiaries = \{[^}]*open:/.test(reload), false);
   assert.ok(read('app/core/state.js').includes("beneficiaries: { status: 'idle', data: null, message: '', open: null, draft: null, error: '', retiring: false, name: '', addError: '' }"));
   // Tap targets and wrapping come from the shared chip and field styles.
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   assert.ok(css.includes('.chips{display:flex;gap:8px;flex-wrap:wrap}') && css.includes('.chips button{min-height:44px'));
 });
 

@@ -101,7 +101,7 @@ function updateSetting_(body) {
 // ── Sync card ─────────────────────────────────────────────────────────────────
 
 // The words and the sheet's own figure for Settings → Sync. The app knows only
-// where it was opened from (Phone or Local) and picks that mode's words; the
+// where it was opened from (the key `phone`, shown as Online since 0.43 because it is as often a desktop browser; or Local) and picks that mode's words; the
 // Postgres figures and the steps come from the local job, in Local only.
 // `today` is today in the home timezone: it decides whether the next sync will
 // move the cut-off.
@@ -112,7 +112,7 @@ function syncCard_(today) {
     title: 'Sync',
     mode_label: 'Running as',
     modes: {
-      phone: { label: 'Phone', icon: 'phone', text: 'Opened from GitHub Pages. Reads and writes the sheet only: the current month and the three before it.', note: 'Sync runs from your machine: open the app there and press Sync now.' },
+      phone: { label: 'Online', icon: 'doc', text: 'Opened from GitHub Pages. Reads and writes the sheet only: the current month and the three before it.', note: 'Sync runs from your machine: open the app there and press Sync now.' },
       local: { label: 'Local', icon: 'db', text: 'Opened on your machine. Entries still go to the sheet; any month can be read from Postgres; Sync now copies the sheet there and keeps the sheet to its window.', note: '' },
     },
     rows: [

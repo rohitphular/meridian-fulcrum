@@ -85,7 +85,7 @@ test('view_settings carries the sync card: both modes\u2019 words, the sheet\u20
   assert.equal(sync.rows[1].text, '1');
   assert.deepEqual([sync.title, sync.mode_label, sync.button, sync.retry], ['Sync', 'Running as', 'Sync now', 'Try again']);
   assert.deepEqual(Object.keys(sync.modes), ['phone', 'local']);
-  assert.deepEqual([sync.modes.phone.label, sync.modes.phone.icon, sync.modes.local.label, sync.modes.local.icon], ['Phone', 'phone', 'Local', 'db']);
+  assert.deepEqual([sync.modes.phone.label, sync.modes.phone.icon, sync.modes.local.label, sync.modes.local.icon], ['Online', 'doc', 'Local', 'db']);
   assert.match(sync.modes.phone.text, /GitHub Pages/);
   assert.match(sync.modes.phone.note, /Sync runs from your machine/);
   assert.match(sync.modes.local.text, /Entries still go to the sheet/);

@@ -59,7 +59,7 @@ project, deployment and sheet already exist.
 6. **First sync.** `make ledger-start`, then `make ledger-serve` in a second terminal;
    open http://localhost:8001/codebase/ledger/app/ , unlock, Settings → **Sync now**.
    (Or `make ledger-sync`.) The start applies every migration that has not been
-   applied, `0001` through `0010` today (tracked in the table
+   applied, `0001` through `0011` today (tracked in the table
    `schema_migrations_ledger`), then runs Pull, Verify, Rates, Checkpoint, Prune,
    Reports. Expect every step to say done. What the first sync changes in the sheet:
    *What the first real sync changes in the sheet* in
@@ -70,7 +70,7 @@ project, deployment and sheet already exist.
 8. **Daily rates.** Settings → **Fetch today's rates** (expect *Today's rates are in.*).
    For the daily trigger: in the Apps Script editor run the function `authorize` and
    approve, then Settings → **Turn on the daily fetch** (expect *The daily fetch is
-   on.*). If it answers that it needs one more permission, `authorize` was not approved
+   on.*). If it answers that the project is not yet allowed to create its daily trigger, `authorize` was not approved
    after the last deploy. The editor's Triggers page should show one daily trigger for
    `dailyRates`.
 9. **Going live** (clearing test data, the acceptance pass):

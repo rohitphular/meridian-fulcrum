@@ -149,7 +149,7 @@ test('a file with a mistake in every row: each is refused with its own sentence,
     'It cannot be more than a day ahead.', 'Say in Other amount what arrived in Rupee Savings, in INR.', 'This row has nothing in Category, which every row needs.']) {
     assert.ok(table.includes(reason), `${reason} in: ${table}`);
   }
-  assert.equal(await page.eval('document.querySelectorAll("#impTable tbody tr").length'), 13);
+  assert.equal(await page.eval('document.querySelectorAll("#impTable tbody tr:not(.imp-under)").length'), 13);
   assert.equal(await page.eval('[...document.querySelectorAll("[data-act=\\"commit-file\\"]")].every(b => b.disabled)'), true);
   await look(page, 'a file of mistakes', '7-mistakes-preview');
   // On a phone the table scrolls inside itself; the page does not.
@@ -182,10 +182,10 @@ test('a file with new rows, rows already there and rows refused: refused come fi
   await app.says('#impRoot', 'A column of this file is not used: Colour.');
   await app.says('#impRoot', '1 new payee is added with this import: E2E Bookshop.');
   await app.says('#impTable', 'This is the other side of row 5');
-  assert.deepEqual(await page.eval('[...document.querySelectorAll("#impTable tbody tr")].map(tr => tr.children[1].innerText.trim())'), ['Refused', 'OK', 'OK', 'OK', 'Already there', 'Already there']);
+  assert.deepEqual(await page.eval('[...document.querySelectorAll("#impTable tbody tr:not(.imp-under)")].map(tr => tr.children[1].innerText.trim())'), ['Refused', 'OK', 'OK', 'OK', 'Already there', 'Already there']);
   await look(page, 'a mixed file', '8-mixed-preview');
   await page.click('[data-filter="refused"]');
-  assert.deepEqual(await page.eval('[...document.querySelectorAll("#impTable tbody tr")].map(tr => tr.children[0].innerText.trim())'), ['4']);
+  assert.deepEqual(await page.eval('[...document.querySelectorAll("#impTable tbody tr:not(.imp-under)")].map(tr => tr.children[0].innerText.trim())'), ['4']);
   assert.equal(await page.eval('document.querySelector("[data-filter=\\"refused\\"]").getAttribute("aria-pressed")'), 'true');
   await look(page, 'a mixed file, refused only', '8-mixed-refused');
   await page.click('[data-filter=""]');

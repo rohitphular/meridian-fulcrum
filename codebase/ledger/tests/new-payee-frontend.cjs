@@ -318,7 +318,7 @@ test('the section holds no word, list or limit of its own for the new payee, and
   const create = source.split('async function _create()')[1].split('\n}')[0];
   assert.ok(create.indexOf('if (_sending ||') !== -1 && create.indexOf('if (_sending ||') < create.indexOf('await LedgerAPI.createPayee(newPayeeBody(p.draft))'));
   assert.ok(create.indexOf('_capture()') < create.indexOf('await LedgerAPI.createPayee('));
-  assert.match(create, /response\.ok === true\) \{\s*showMsg\(response\.data\.message\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\);/);
+  assert.match(create, /response\.ok === true\) \{\s*showMsg\(response\.data\.message\);\s*(?:\/\/[^\n]*\s*)?focusNext\([^;]*\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\);/);
   assert.ok(create.includes("if (LOST_ANSWERS.includes(response.error)) { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }"));
   assert.equal(/_load\(\)|_ask\(|_refresh\(/.test(create), false);
   // The form is drawn first and the events are on the root, set once per draw.
@@ -328,7 +328,7 @@ test('the section holds no word, list or limit of its own for the new payee, and
   // Every keystroke in the new form reaches the draft, as in the edit form.
   assert.ok(source.includes("if ((p.mode === 'edit' || p.mode === 'new') && el('payForm') !== null)"));
   // The button is a 44px target in the action colour and keeps to the row at any width.
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   assert.match(css, /button\{[^}]*min-height:44px/);
   assert.match(css, /button\.primary\{background:var\(--ember\)/);
   assert.match(css, /\.ctl\{display:flex;gap:8px;align-items:center;flex-wrap:wrap\}/);

@@ -19,7 +19,7 @@ const { sectionSource } = require('./support/section-source.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const load = file => import(path.join(ROOT, file));
-const css = read('app/style/ledger.css');
+const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
 const tokens = read('_shared/style-tokens.css');
 // Every declaration block of a selector, outside any @media, in file order.
 const rules = selector => css.split('\n').filter(line => line.startsWith(selector + '{')).map(line => line.slice(selector.length + 1, line.indexOf('}')));

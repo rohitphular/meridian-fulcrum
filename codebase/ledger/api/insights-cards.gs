@@ -20,7 +20,7 @@ function insightEarning_(months, flows, known, cardKinds, whole, unit) {
   known.forEach(function(flow) { income += flow.income; spending += flow.spending; left += flow.left; cards += flow.cards; });
   income = roundMoney_(income); spending = roundMoney_(spending); left = roundMoney_(left); cards = roundMoney_(cards);
   const rate = savingsRate_(income, spending);
-  const over = known.length === months.length ? countText_(months.length, unit.one, unit.many) : 'the ' + countText_(known.length, unit.one, unit.many) + ' with figures';
+  const over = insightOver_(months, known.length, unit);
   const words = subtypeWords_(cardKinds);
   const cardsLine = { text: whole(cards) + ' paid to ' + (words === '' ? 'card accounts' : words) + ' is not taken off Left over: what was bought on them is already in Spending.' };
   // Over a period of days with no income, no spending and nothing left over
@@ -267,7 +267,9 @@ function insightWorth_(months, worths, flows, ratesMissing, today, whole, unit, 
       saved = roundMoney_(saved);
       const rest = roundMoney_(change - saved);
       const signed = function(amount) { return (amount < 0 ? '\u2212' : '+') + whole(Math.abs(amount)); };
-      lines.push({ text: signed(saved) + ' from saving (income minus spending since ' + firstWhen.replace(/^the end of /, '') + '), and ' + signed(rest)
+      // Over months the saving is that of the months after the first one, so they are named (0.43: "since Oct" read as "from October on").
+      const savedOver = opening === null ? 'in ' + insightRange_(months.slice(from + 1, to + 1)) : 'since ' + firstWhen;
+      lines.push({ text: signed(saved) + ' from saving (income minus spending ' + savedOver + '), and ' + signed(rest)
         + ' from everything else: what investments are worth, exchange rates, adjustments, accounts added, and the part of a shared account that is not yours.' });
     }
   }
@@ -323,7 +325,7 @@ function insightDebt_(months, worths, flows, whole, unit, opening) {
   }
   if (costKnown.length > 0) {
     card.lines.push({ text: cost === 0 ? 'No interest or fees were recorded in these ' + unit.many + '.'
-      : 'Interest and fees came to ' + whole(cost) + ' over ' + (costKnown.length === flows.length ? '' : 'the ') + countText_(costKnown.length, unit.one, unit.many) + (costKnown.length === flows.length ? '' : ' with figures') + '.' });
+      : 'Interest and fees came to ' + whole(cost) + ' over ' + insightOver_(flows.map(function(flow) { return flow.month; }), costKnown.length, unit) + '.' });
     // Over a period of days with no cost at all, the sentence is enough: no chart of empty columns.
     if (unit.key === 'month' || cost !== 0) card.charts.push(insightChart_('Cost of debt', 'Interest and fees ' + unit.each, [{ key: 'cost', label: 'Interest and fees', tone: 'amber' }], flows.map(function(flow) {
       return flow.gap ? { month: flow.month, gap: true } : { month: flow.month, gap: false, values: [costOf(flow)], texts: [whole(costOf(flow))] };

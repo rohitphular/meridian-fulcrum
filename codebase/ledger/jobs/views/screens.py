@@ -37,6 +37,14 @@ def _percent(part: float, whole: float) -> str:
     return fixed(part / whole * 100) if whole > 0 else "0.00"
 
 
+def _bar_share(amount: float, percent: str) -> str:
+    """A part's share of Home's bar for its legend (homeBarShare_ in api/home-core.gs)."""
+    if not amount > 0:
+        return "" if amount < 0 else "0%"
+    whole = js_round(float(percent))
+    return ("<1" if whole < 1 else str(whole)) + "%"
+
+
 def _share(amount: float, income: float) -> str:
     if not income > 0:
         return ""
@@ -101,7 +109,16 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
             else f"No income, spending, repayment or investing recorded in {label} yet.",
             "add_label": "New transaction",
             "parts": [
-                {"key": key, "label": name, "amount": amount_text(amount), "text": total(amount), "show": amount > 0, "percent": _percent(max(0.0, amount), whole)} for key, name, amount in parts
+                {
+                    "key": key,
+                    "label": name,
+                    "amount": amount_text(amount),
+                    "text": total(amount),
+                    "show": amount > 0,
+                    "percent": _percent(max(0.0, amount), whole),
+                    "share_text": _bar_share(amount, _percent(max(0.0, amount), whole)),
+                }
+                for key, name, amount in parts
             ],
         },
         "tiles": [
@@ -180,6 +197,30 @@ def _day_label(day: date) -> str:
     return f"{_DAYS[day.weekday()]} {day.day} {day:%b}"
 
 
+def _search_sides(book: Book, row: dict[str, Any]) -> list[str]:
+    """What the search also looks in for each account of a transaction: its name, and the amount plain
+    and as the list writes it (searchSides_ in api/transactions-view.gs)."""
+    texts: list[str] = []
+    for account_id, value in ((row["from_account_id"], row["from_amount"]), (row["to_account_id"], row["to_amount"])):
+        account = book.account_of.get(account_id or "")
+        if account is None:
+            continue
+        amount = number(value)
+        texts += [text_of(account["name"]), amount_text(amount), book.money(amount, text_of(account["currency_code"]))]
+    return texts
+
+
+def _converted_text(book: Book, amount: float, currency: str, day: date) -> str:
+    """About what a row's amount was in the display currency on its day (convertedText_ in
+    api/transactions-view.gs): "" in the display currency already, or without a rate."""
+    if currency in ("", book.display):
+        return ""
+    try:
+        return "\u2248 " + book.money(round_money(book.convert(amount, currency, book.display, day)), book.display)
+    except NoRate:
+        return ""
+
+
 def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[str, Any]:
     display, categories = book.display, book.categories
     names = {text_of(row["beneficiary_key"]): text_of(row["beneficiary_value"]) for row in book.beneficiaries}
@@ -221,7 +262,7 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
             continue
         if needle != "":
             name = text_of(row["subcategory_key"]) if category is None else text_of(category["subcategory_value"])
-            if not any(needle in text.lower() for text in (payee_of(row), text_of(row["description"]), name)):
+            if not any(needle in text.lower() for text in (payee_of(row), text_of(row["description"]), name, *_search_sides(book, row))):
                 continue
         entries.append((row, category, split))
     # Newest first; the same minute, the one entered last first. Stable, as the sheet's sort is.
@@ -248,6 +289,7 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
         return ", ".join(f"{names.get(part['beneficiary_key'], part['beneficiary_key'])} {_percent_text(part['share_percent'])}%" for part in split)
 
     income = spending = 0.0
+    converted = False
     days: list[dict[str, Any]] = []
     for index, (row, category, split) in enumerate(entries):
         day = row["occurred_at"].date()
@@ -288,6 +330,8 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
         for_whom = who_for(split)
         line = ["" if payee_name == "" and description == "" else subcategory, accounts_text, "" if payee_name == "" else description, "" if for_whom == "" else "for " + for_whom]
         closed = next((account for account in (source, target) if account is not None and account["is_active"] is not True), None)
+        converted_text = _converted_text(book, from_amount, from_currency, day) if has_from else _converted_text(book, to_amount, to_currency, day)
+        converted = converted or converted_text != ""
         group["rows"].append(
             {
                 "id": row["id"],
@@ -300,6 +344,13 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
                 "title": payee_name if payee_name != "" else subcategory if description == "" else description,
                 "who_for": for_whom,
                 "line": " \u00b7 ".join(part for part in line if part != ""),
+                "cells": {
+                    "what": payee_name if payee_name != "" else subcategory if description == "" else description,
+                    "detail": " \u00b7 ".join(part for part in ("" if payee_name == "" else description, "" if for_whom == "" else "for " + for_whom) if part != ""),
+                    "category": subcategory,
+                    "account": accounts_text,
+                },
+                "converted_text": converted_text,
                 "amount_text": sign + (book.money(from_amount, from_currency) if has_from else book.money(to_amount, to_currency)),
                 "small_text": "\u2192 " + book.money(to_amount, to_currency) if has_from and has_to and from_currency != to_currency else "",
                 "tone": "pos" if kind == INCOME else "",
@@ -329,7 +380,9 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
             "beneficiary_value": "" if who_filter == "" else "For " + names[who_filter],
         },
         "kinds": kinds,
-        "search_label": "Search payee, description, subcategory",
+        "search_label": "Search payee, description, category, account or amount",
+        "columns": [{"key": "what", "label": "Payee or description"}, {"key": "category", "label": "Category"}, {"key": "account", "label": "Account"}, {"key": "amount", "label": "Amount"}],
+        "converted_note": f"Totals are in {display}. A row in another currency shows its own amount, with about what that was in {display} on its day under it." if converted else "",
         "truncated": truncated,
         "truncated_text": f"Showing the newest {LIST_CAP} of {count}. Narrow the list to see the rest." if truncated else "",
         "totals": {"income": {"amount": amount_text(income), "text": book.money(income, display, 0)}, "spending": {"amount": amount_text(spending), "text": book.money(spending, display, 0)}},

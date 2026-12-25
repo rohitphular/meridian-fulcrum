@@ -33,7 +33,7 @@ test('the sentence about cards is drawn once, straight after the tiles, in quiet
   const note = '<p class="sub home-cards">£100 paid to credit card accounts is not counted here: what was bought on them is already in Spending.</p>';
   assert.equal(html.split(note).length, 2);
   assert.ok(html.includes('Invested</span><b class="">£0</b></div></div>' + note));
-  assert.ok(text(html).includes('Spending £100 Debt repaid £50 Invested £0 Left over £1,850'));
+  assert.ok(text(html).includes('Spending 5% Debt repaid 3% Invested 0% Left over 93%'));
   assert.ok(html.includes('<b class="big pos">£1,850</b>'));
   // Quiet: not a warning, not red.
   const tag = html.slice(html.indexOf('<p class="sub home-cards"'), html.indexOf(note) + note.length);
@@ -63,7 +63,7 @@ test('the sentence is escaped, and the section works no figure out for it', asyn
 });
 
 test('the sentence fits a 320px phone: it wraps, takes the full width and has no fixed width', () => {
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   const rule = /\.home-cards\{([^}]*)\}/.exec(css);
   assert.ok(rule !== null);
   assert.ok(rule[1].includes('overflow-wrap:anywhere') && rule[1].includes('max-width:none'));

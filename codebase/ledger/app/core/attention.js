@@ -8,7 +8,7 @@
 // never with every screen that is opened.
 import { state } from './state.js';
 import { el, esc } from './utils.js';
-import { icon, chip } from './ui.js';
+import { icon, chip, trapTab } from './ui.js';
 import { keepFocus } from './paint.js';
 import { LedgerAPI } from './api.js';
 
@@ -176,4 +176,5 @@ export function initAttention() {
   });
   // Escape closes the list and nothing under it (core/nav.js listens on the document).
   el('attentionDialog').addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
+  trapTab(el('attentionDialog'));
 }

@@ -34,6 +34,15 @@ function homePercent_(part, whole) {
   return whole > 0 ? (part / whole * 100).toFixed(2) : '0.00';
 }
 
+// A part's share of Home's bar for its legend: '62%', '<1%', '0%' for nothing,
+// or '' for a part below zero (Left over in a short month), which keeps its
+// amount in the legend. `percent` is homePercent_'s text.
+function homeBarShare_(amount, percent) {
+  if (!(amount > 0)) return amount < 0 ? '' : '0%';
+  const whole = Math.round(Number(percent));
+  return (whole < 1 ? '<1' : String(whole)) + '%';
+}
+
 // '15% of income', to the whole percent; a share that rounds to nothing reads
 // '<1% of income'. Empty when there is no income to be a share of.
 function homeShare_(amount, income) {
@@ -329,7 +338,9 @@ function buildHomeView_(month, display, today) {
                               : 'No income, spending, repayment or investing recorded in ' + monthLabel + ' yet.',
       add_label:  NEW_TRANSACTION_TITLE,
       parts:      parts.map(function(part) {
-        return { key: part.key, label: part.label, amount: amountText_(part.amount), text: money(part.amount, display, 0), show: part.amount > 0, percent: homePercent_(Math.max(0, part.amount), whole) };
+        const percent = homePercent_(Math.max(0, part.amount), whole);
+        // `share_text` (0.43): what the legend says beside the name, the part's share of the bar. The amounts are on the tiles and in Left over, so the legend does not say them again.
+        return { key: part.key, label: part.label, amount: amountText_(part.amount), text: money(part.amount, display, 0), show: part.amount > 0, percent: percent, share_text: homeBarShare_(part.amount, percent) };
       }),
     },
     tiles: [

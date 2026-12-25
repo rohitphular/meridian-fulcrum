@@ -8,7 +8,8 @@ one row that is not there, or differs, stops the step with nothing removed. The 
 cell changed by hand in the sheet keeps its row's updated_at: Pull never sees it, so PostgreSQL would
 keep the old value and the prune would destroy the new one. The sheet's server is sent what PostgreSQL
 holds and checks it against the rows it has at that moment, and that no balance would change
-(prune_before in api/window-core.gs). Afterwards every account's sheet balance, now from its checkpoint,
+(prune_before in api/window-core.gs). The recurring tab is then read again, because the server notes
+there which amounts the leaving history fixed. Afterwards every account's sheet balance, now from its checkpoint,
 is compared with PostgreSQL's from the whole history.
 """
 
@@ -22,10 +23,10 @@ from py_logging import get_logger
 
 import database.store as store
 from core.window import day_text, rate_keep_from
-from database.tables import PRUNED, RATES, SPLITS, TABLES, TRANSACTIONS
+from database.tables import PRUNED, RATES, RECURRING, SPLITS, TABLES, TRANSACTIONS
 from sheets.rows import Row, live, parse_tab
 from sync.checkpoint import StepFailure
-from sync.pull import count_text
+from sync.pull import count_text, pull_table
 from sync.verify import VerifyFailure, _stamp, compare_balances
 
 logger = get_logger(__name__)
@@ -114,6 +115,10 @@ def prune(conn: Any, sheet: Any, backend: Any, cutoff: date | None) -> str:
             proven[table][row["id"]] = (kept["updated_at"], in_postgres)
 
     removed = backend.prune_before(cutoff, proven)
+    # The sheet's server may have written on a recurring row as the history left (recorded_on, see
+    # keepRecordedLocks_ in api/recurring-occurrences.gs): PostgreSQL takes it now, so a restore made
+    # before the next sync still knows which amounts are fixed.
+    pull_table(conn, sheet, RECURRING)
 
     try:
         with conn.cursor() as cursor:

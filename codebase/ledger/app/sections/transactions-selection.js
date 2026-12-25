@@ -2,6 +2,7 @@ import { state } from '../core/state.js';
 import { fill } from '../core/paint.js';
 import { esc } from '../core/utils.js';
 import { kindChip, message, button, icon } from '../core/ui.js';
+import { listColumns, rowCells, amountNotes } from './transactions-cells.js';
 
 // The Transactions list as a selection (since 0.34): what the server offers,
 // which rows can be ticked and which are, the bar over the list, the rows
@@ -127,6 +128,6 @@ export function pickRow(row) {
   return `<label class="row tx-pick${ticked ? ' on' : ''}${can ? '' : ' off'}">`
     + `<span class="imp-tick"><input type="checkbox" data-pick="${esc(row.id)}" aria-label="${esc(fill(b.tick_label, { title: row.title }))}"${ticked ? ' checked' : ''}${can ? '' : ' disabled'}></span>`
     + kindChip(row.icon, { key: row.kind_key, label: row.kind_value, icon: row.kind_icon })
-    + `<span class="body"><span class="t">${esc(row.title)}</span><span class="m">${esc(row.line)}</span>${can ? '' : `<span class="m tx-why">${esc(row.locked_text)}</span>`}</span>`
-    + `<span class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</span></label>`;
+    + `<span class="body"><span class="t">${esc(row.title)}</span><span class="m">${esc(row.line)}</span>${rowCells(row, listColumns(state.transactions.data), 'span')}${can ? '' : `<span class="m tx-why">${esc(row.locked_text)}</span>`}</span>`
+    + `<span class="amt ${esc(row.tone)}">${esc(row.amount_text)}${amountNotes(row)}</span></label>`;
 }

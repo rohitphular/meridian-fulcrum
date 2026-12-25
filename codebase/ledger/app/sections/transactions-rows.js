@@ -3,6 +3,7 @@ import { esc } from '../core/utils.js';
 import { pageHead, card, kindChip, message, emptyState, button, icon } from '../core/ui.js';
 import { heldText } from '../core/months.js';
 import { selecting, _only } from './transactions-selection.js';
+import { listColumns, rowCells, amountNotes } from './transactions-cells.js';
 
 // The Transactions list's markup: the buttons over the list and the export
 // choices, a day and its rows with what can be done to one, the chips of the
@@ -151,8 +152,8 @@ function _row(row) {
   const open = state.transactions.open === row.id;
   return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
     + kindChip(row.icon, kindOf(row))
-    + `<div class="body"><div class="t">${esc(row.title)}</div><div class="m">${esc(row.line)}</div></div>`
-    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div></div>`
+    + `<div class="body"><div class="t">${esc(row.title)}</div><div class="m">${esc(row.line)}</div>${rowCells(row, listColumns(state.transactions.data))}</div>`
+    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${amountNotes(row)}</div></div>`
     + (open ? `<div class="row-acts">${_actions(row)}</div>` : '');
 }
 
@@ -177,4 +178,11 @@ function _actions(row) {
 export function rowActions(row) {
   return _only(Array.isArray(row.actions) ? row.actions : [], action => action !== null && typeof action === 'object' && typeof action.key === 'string' && typeof action.label === 'string')
     .map(action => button(action.label, { iconName: action.icon, data: { id: row.id, act: action.key } })).join('');
+}
+
+// An answer of view_transactions that the list can be drawn from.
+export function listReadable(data) {
+  return data !== null && typeof data === 'object' && Array.isArray(data.days) && typeof data.count === 'number'
+    && typeof data.summary === 'string' && data.days.every(day => day !== null && typeof day === 'object' && Array.isArray(day.rows))
+    && Array.isArray(data.kinds) && data.filter !== null && typeof data.filter === 'object';
 }

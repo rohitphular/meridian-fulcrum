@@ -133,6 +133,6 @@ test('after a sync everything is asked for again, so the header\u2019s note abou
   assert.equal(source.match(/_syncEnd\(/g).length, 4, 'the definition, the answer itself, and the two ways a lost answer is followed');
   for (const word of ['Sheet holds from', 'Frozen', 'Balance check', 'cut-off', 'agree']) assert.equal(sectionFiles('settings').map(code).join('\n').includes(word), false, word);
   assert.match(sectionSource('add'), /form\.earliest_at !== '' \? ` min="\$\{esc\(form\.earliest_at\)\}"` : ''/);
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   for (const rule of ['.sync-due', '.held-text', '.held-hint', '.held-note']) assert.ok(css.includes(rule), rule);
 });

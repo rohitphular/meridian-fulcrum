@@ -11,7 +11,7 @@ const { test } = require('node:test');
 const ROOT = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const tokensCss = read('_shared/style-tokens.css');
-const css = read('app/style/ledger.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css')).replace(/\/\*[\s\S]*?\*\//g, '');
 
 // The custom properties of each theme: the :root blocks, then the dark blocks over them.
 function tokens(theme) {

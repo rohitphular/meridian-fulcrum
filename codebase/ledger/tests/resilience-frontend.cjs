@@ -425,7 +425,7 @@ test('Escape and Back close the topmost thing that is open, one at a time; forms
   assert.deepEqual([closeLayer(s), layerOpen(s), s.accounts.form !== null], [null, false, true]);
 
   const nav = read('app/core/nav.js');
-  assert.match(nav, /if \(e\.key !== 'Escape' \|\| e\.defaultPrevented\) return;\n\s+if \(_closeTop\(\)\) e\.preventDefault\(\);/);
+  assert.match(nav, /if \(e\.key !== 'Escape' \|\| e\.defaultPrevented\) return;\n\s+if \(_closeTop\(true\)\) \{ e\.preventDefault\(\); return; \}/);   // Escape closes an open row as well (0.43)
   assert.match(nav, /addEventListener\?\.\('popstate', _onPop\)/);
   assert.match(nav, /history\.pushState\(entry, ''\)/);
   // Enter saves the setting that is being edited.

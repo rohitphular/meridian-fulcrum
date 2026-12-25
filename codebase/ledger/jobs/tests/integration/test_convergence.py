@@ -24,7 +24,7 @@ BACKEND_POINTS = [
 ]
 # Every commit of the pruning run, the notes of how the run went among them. A test below fails if the
 # run comes to commit more often than this list covers.
-COMMITS = 7
+COMMITS = 8  # the recurring tab read again after the prune is one of them (0.43)
 COMMIT_POINTS = [(nth, when) for nth in range(1, COMMITS + 1) for when in ("before", "after")]
 
 

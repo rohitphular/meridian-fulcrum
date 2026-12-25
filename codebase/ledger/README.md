@@ -120,6 +120,46 @@ words, are the server's (`primary` on the action; `view_accounts.add_action`).
 | Payees | Under 1100px the list comes first and its three summaries after it. |
 | Toast | While the phone's More sheet is open a toast is shown at the top, never over the sheet's tiles. |
 
+**0.43: what the 0.42 review and walkthrough left open.**
+
+- **Transactions in columns.** From 1280px the list is read across under a header row:
+  payee or description (with the note under it), category, account, amount. The server
+  sends the column list and each row's parts (`view_transactions`: `columns`, `cells`);
+  a phone keeps title, line and amount. A row whose currency is not the display currency
+  keeps its own amount and says under it about what that was in the display currency on
+  its day (`converted_text`; the rate of that day or the latest earlier one), and one
+  sentence under the list says so (`converted_note`). Search also covers the account and
+  the amount.
+- **Keyboard.** Escape closes an open row (focus back on the row) and, in the transaction
+  form, does what Cancel does. After a save the focus goes where the section says
+  (`focusNext` in `core/paint.js`): the saved row, the field or button that was used.
+  While a message with Undo is up, the next Tab reaches Undo. Tab stays inside the bell's
+  list and the waiting list (`trapTab`).
+- **Offline.** Transactions saved on the device are shown at the top of the list, marked
+  as waiting, in no total. Edit while offline says it needs a connection and leaves the
+  list in front.
+- **Recurring.** An occurrence recorded by a transaction that only matched has **Not this
+  one** (with Undo) and every done row has **Show the transaction**. The choice is stored
+  on the recurring row (`not_matched`), and the day a matched transaction fixed the amount
+  is kept when its month leaves the sheet (`recorded_on`), so the amount stays locked
+  after a prune. Postgres migration `0011_add_recurring_match_columns.py`. Debts and a
+  goal to pay a debt off follow skipped repayments through the one function Recurring
+  uses (`expectedDays_`).
+- **Import.** A statement is refused by the server for an account that has no statements
+  (`import_account_no_statement`). On a narrow window a row's reason is a line under the
+  row that stays in sight while the columns scroll.
+- **Smaller things.** Categories never parts a group between two columns. Home from
+  1500px puts the figures and what needs attention side by side with Where it went under
+  both. A long Recurring line is one line on a phone until its row is opened. The month
+  chosen is kept through a reload. The header says Online, not Phone. Wording: Insights
+  periods and the saving sentence, Debts timeline, the daily-fetch permission, Budget's
+  notes; a transfer opens on Move money.
+- **Files.** The stylesheet is two files (`app/style/ledger.css` and
+  `app/style/ledger-additions.css`, from the 0.23 block on); every font size in both is a
+  token of the type scale in `_shared/style-tokens.css`. New modules:
+  `app/sections/transactions-cells.js`, `app/sections/transactions-waiting.js`,
+  `api/recurring-occurrences.gs`, `api/goals-write.gs`.
+
 **Since 0.42, from the walkthrough:** Recurring shows an occurrence whose transaction
 already exists (same subcategory, accounts and amount within three days) as
 **recorded**, with no Confirm; a probable one keeps Confirm and the form offers **It is
@@ -819,6 +859,7 @@ on a temporary profile, and stops both when it ends, pass or fail.
 | `offline.e2e.cjs` | With the network gone: the page still opens from the service worker and the lock screen says it needs a connection; signed in, a seen screen is shown with the offline notice and an unseen one says why it cannot be; a new transaction waits in the outbox (the pill says 1) and is sent on reconnecting. Cache Storage holds the app's own files only, never an answer of the backend |
 | `session.e2e.cjs` | Lock now leaves no figure anywhere in the page and ends the session on the server. A second tab has no session; locking one tab leaves the other. A newer version: the banner while signed in, the quiet reload at the lock screen, and no loop. An error thrown in the page reaches the server scrubbed and is listed under Settings → App problems after a reload |
 | `keyboard.e2e.cjs` | Keys only: Tab reaches the skip link first and it goes to the main region; a transaction is added from Transactions' New transaction button and saved without the mouse; Escape closes the picker, the bell's list, a form and the More sheet, and the focus goes back to what opened each |
+| `v043.e2e.cjs` | What 0.43 added: Transactions in columns under the server's words at 1280px and 2000px (cells under their words, also while selecting) and stacked on a phone; another currency said under the amount, and search by amount and account; Escape on an open row and in the form; focus after a save (Insights range, Budget target, a setting); Undo one Tab away; Tab kept inside the bell's list; waiting transactions in the list and Edit while offline; an import's reason under its row at 375px; Not this one with Undo, and Show the transaction; the month kept through a reload; Categories groups and Home at 2000px. |
 
 **Not covered here** (and why): the real Apps Script backend, Google Sheets and real
 sign-in (never used by a test); Sync now and the local job (the stand-in is not

@@ -412,7 +412,7 @@ test('the module works nothing out: no counting, no sorting, no cutting to five,
 });
 
 test('the styles: the bell is a 44px control that gives way on a narrow phone as the outbox pill does, and a row is a full-width target of at least 44px', () => {
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   const block = css.slice(css.indexOf('/* Goals (0.33)'), css.indexOf('/* export and reconcile (0.32)'));
   // The bell is an .icb like the theme button: the size is that class's.
   assert.match(css, /\.icb\{width:44px;padding:0;flex:none\}/);

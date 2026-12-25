@@ -164,8 +164,8 @@ test('Recurring and Budget count it once too: a recurring card repayment is left
   assert.equal(view.rows.find(row => row.name === 'Card').confirm.prefill.subcategory_key, 'debt-repayment');
   planned = s.ok(s.runtime.get({ action: 'view_budget', month: '2026-12' })).planned;
   assert.deepEqual([planned.income, planned.commitments, planned.cards, planned.cards_counted, planned.targets_on_cards, planned.targets, planned.amount], ['2000.00', '1400.00', '10.00', '390.00', '0.00', '0.00', '600.00']);
-  assert.equal(planned.note, '£10 of repayments to credit card accounts is not a commitment here: the recurring spending on them already is. '
-    + '£390 of repayments to credit card accounts is a commitment: no recurring spending on them covers it.');
+  assert.equal(planned.note, '£10 to credit card accounts is left out: recurring spending on them is already a commitment. '
+    + '£390 to credit card accounts is a commitment: no recurring spending covers it.');
   // Debts leaves every card repayment out of Monthly repayments, as Home leaves them out of Debt repaid.
   const debts = s.ok(s.runtime.get({ action: 'view_debts' }));
   assert.equal(debts.figures.find(entry => entry.key === 'monthly').amount, '200.00');

@@ -393,6 +393,9 @@ function pruneBefore_(body) {
   // short (Apps Script stops a request after six minutes) cannot leave a
   // cached screen that still shows them. The router bumps it again at the end.
   if (PRUNED_SHEETS.some(function(tab) { return candidates[tab].length > 0; })) bumpDataVersion_();
+  // A recurring transaction whose amount is fixed by a transaction that is
+  // about to go keeps that fact on its own row (keepRecordedLocks_, 0.43).
+  keepRecordedLocks_(candidates.transactions);
   const removed = {};
   PRUNED_SHEETS.forEach(function(tab) {
     deleteSheetRows_(sheets[tab], candidates[tab].map(function(row) { return row._row; }));

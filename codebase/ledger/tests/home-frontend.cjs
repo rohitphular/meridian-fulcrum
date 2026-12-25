@@ -79,7 +79,7 @@ test('the page from a real answer: the month as title, left over and net worth, 
   assert.deepEqual(segments, data.bar.parts.filter(part => part.show).map(part => [part.key, part.percent]));   // Invested is nothing: no segment
   assert.deepEqual(segments.map(s => s[1]), ['50.00', '12.50', '37.50']);
   assert.ok(html.includes(`<div class="alloc" role="img" aria-label="${data.bar.label}">`));
-  assert.ok(text(html).includes('Spending £1,000 Debt repaid £250 Invested £0 Left over £750'));
+  assert.ok(text(html).includes('Spending 50% Debt repaid 13% Invested 0% Left over 38%'));
   // Four tiles: a label and a figure, no icon, income in teal.
   const tiles = [...html.matchAll(/<div class="stat"><span class="eyebrow">([^<]+)<\/span><b class="([a-z]*)">([^<]+)<\/b><\/div>/g)].map(m => [m[1], m[2], m[3]]);
   assert.deepEqual(tiles, [['Income', 'pos', '£2,000'], ['Spending', '', '£1,000'], ['Debt repaid', '', '£250'], ['Invested', '', '£0']]);
@@ -161,7 +161,7 @@ test('Home is asked for again after every change and every change of month', () 
 });
 
 test('the styles Home uses exist, in the app\'s own colours', () => {
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   for (const rule of ['.hero{', '.hero-top{', '.big{', '.pill{', '.pill.neg{', '.alloc{', '.a-spending{', '.a-debt{', '.a-invest{', '.a-left{', '.legend{', '.stat{', '.bar i.b-transfer{', '.home-none{', '.home-split{', '.home-where .amt{'])
     assert.ok(css.includes(rule), rule);
   const home = css.split('/* home:')[1];

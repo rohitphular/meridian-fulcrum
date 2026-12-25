@@ -439,7 +439,7 @@ test('the change in net worth over the span, split into saving and everything el
   const saved = pence(sum(after.map(f => f.income)) - sum(after.map(f => f.spending)));
   const rest = pence(change - saved);
   const signed = n => (n < 0 ? '\u2212' : '+') + pounds(Math.abs(n));
-  assert.equal(card.lines[1].text, `${signed(saved)} from saving (income minus spending since Aug 2026), and ${signed(rest)} from everything else: what investments are worth, exchange rates, adjustments, accounts added, and the part of a shared account that is not yours.`);
+  assert.equal(card.lines[1].text, `${signed(saved)} from saving (income minus spending in Sep 2026 to Dec 2026), and ${signed(rest)} from everything else: what investments are worth, exchange rates, adjustments, accounts added, and the part of a shared account that is not yours.`);
   assert.equal(pence(saved + rest), change);
   assert.ok(rest !== 0, 'the valuations and the moving rate leave something that saving does not explain');
 });
@@ -706,7 +706,7 @@ test('view_insights is a GET behind sign-in that writes nothing, is never cached
   w.runtime.ctx.forgetTransactions_();
   assert.equal(bar(cardOf(w.insights('12m'), 'earning').charts[0], '2026-12', 'income').amount, '2300.00');
   assert.equal(bar(cardOf(first, 'earning').charts[0], '2026-12', 'income').amount, '2200.00');
-  assert.equal(w.runtime.get({ action: 'ping' }).data.version, '0.42');
+  assert.equal(w.runtime.get({ action: 'ping' }).data.version, '0.43');
 });
 
 test('a year of months is answered well inside the time a request has, from a sheet holding its window', () => {

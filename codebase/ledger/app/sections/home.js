@@ -92,7 +92,8 @@ function _hero(d) {
   const held = heldText(d) !== '';
   const pill = left.status_text === '' ? '' : `<span class="pill ${esc(left.tone)}">${icon(left.status_icon)}${esc(left.status_text)}</span>`;
   const segments = bar.parts.map(part => (part.show ? `<i class="a-${esc(part.key)}" style="flex:${esc(part.percent)}"></i>` : '')).join('');
-  const legend = bar.parts.map(part => `<span><i class="a-${esc(part.key)}"></i>${esc(part.label)} <b>${esc(part.text)}</b></span>`).join('');
+  // Beside each name the server's share of the bar (0.43); the amounts are on the tiles and in Left over. A part that is not in the bar keeps its amount.
+  const legend = bar.parts.map(part => `<span><i class="a-${esc(part.key)}"></i>${esc(part.label)} <b>${esc(typeof part.share_text === 'string' && part.share_text !== '' ? part.share_text : part.text)}</b></span>`).join('');
   return `<div class="card hero home-hero"><div class="hero-top">`
     + `<div><span class="eyebrow">${esc(left.label)}</span><b class="big ${esc(left.tone)}">${esc(left.text)}</b>${pill}</div>`
     + `<div class="hero-side"><span class="eyebrow">${esc(worth.label)}</span><b>${esc(worth.text)}</b><small>${esc(worth.note)}</small></div></div>`

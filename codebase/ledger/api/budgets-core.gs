@@ -184,17 +184,17 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
   readLookup_('currencies').forEach(function(row) { symbols[textOf_(row.currency_code)] = textOf_(row.symbol); });
   const notes = [];
   if (hasFigure && twice.length > 0) {
-    notes.push(twice.length === 1 ? twice[0] + ' has a target and a recurring transaction: the recurring amount is a commitment, and only the rest of the target is counted as a target.'
-      : twice.slice(0, -1).join(', ') + ' and ' + twice[twice.length - 1] + ' each have a target and a recurring transaction: the recurring amounts are commitments, and only the rest of each target is counted as a target.');
+    notes.push(twice.length === 1 ? twice[0] + ': the recurring amount is a commitment, and only the rest of its target is counted.'
+      : twice.slice(0, -1).join(', ') + ' and ' + twice[twice.length - 1] + ': the recurring amounts are commitments, and only the rest of each target is counted.');
   }
   // Repayments to cards (monthPlan_): say what was counted, and as what.
-  if (hasFigure && plan.cards > 0) notes.push(tidy(plan.cards) + ' of repayments to ' + plan.cardsWords + ' is not a commitment here: the recurring spending on them already is.');
+  if (hasFigure && plan.cards > 0) notes.push(tidy(plan.cards) + ' to ' + plan.cardsWords + ' is left out: recurring spending on them is already a commitment.');
   if (hasFigure && plan.cardsCounted > 0) {
-    notes.push(tidy(plan.cardsCounted) + ' of repayments to ' + plan.cardsCountedWords + ' is a commitment'
-      + (onCards > 0 ? ', and ' + tidy(onCards) + ' of the targets is taken to be bought on them, so it is not counted a second time.' : ': no recurring spending on them covers it.'));
+    notes.push(tidy(plan.cardsCounted) + ' to ' + plan.cardsCountedWords + ' is a commitment'
+      + (onCards > 0 ? ', and ' + tidy(onCards) + ' of the targets is bought on them, so it is counted once.' : ': no recurring spending covers it.'));
   }
   // Repayments that pay recurring interest and fees added to a debt (monthPlan_).
-  if (hasFigure && plan.costRepaid > 0) notes.push(tidy(plan.costRepaid) + ' of the repayments pays interest and fees that are a commitment already, so it is counted once.');
+  if (hasFigure && plan.costRepaid > 0) notes.push(tidy(plan.costRepaid) + ' of repayments pays interest and fees already counted as a commitment.');
   return {
     show:        counted > 0 || plan.count > 0,
     title:       'Planned surplus',

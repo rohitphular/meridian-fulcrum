@@ -292,7 +292,7 @@ test('Confirm fills the add form from the server\'s prefill and keeps the entry 
   const held = { amount: '12', amount2: '', from: s.ids.card, to: '', when: '', description: 'half typed', payee: 'Tesco', who: null };
   const add = { sub: 'groceries', kind: 'spending', subOf: {}, pick: true, q: 'x', draft: { ...held }, payeeHint: 'old', touched: { sub: false, from: true, to: false }, error: 'old', flash: { text: 'x', warn: '' }, saving: false, editing: null, confirming: null };
   startConfirm(add, row.confirm.prefill);
-  assert.deepEqual(add.draft, { amount: '1000.00', amount2: '', from: s.ids.bank, to: '', when: '2026-12-01T09:00', description: '', payee: 'OakHill Lettings', who: null });
+  assert.deepEqual(add.draft, { amount: '1000.00', amount2: '', from: s.ids.bank, to: '', when: '2026-12-01T09:00', description: 'Rent <OakHill>', payee: 'OakHill Lettings', who: null });   // the recurring's name, so the transaction can be found by it (W12, 0.43)
   assert.deepEqual([add.sub, add.kind, add.pick, add.q, add.error, add.flash, add.payeeHint], ['rent', null, false, '', '', null, '']);
   assert.deepEqual(add.touched, { sub: true, from: true, to: true });   // a payee used before fills in nothing
   assert.deepEqual([add.confirming.recurring_id, add.confirming.back_label], [row.id, 'Back to Recurring']);
@@ -398,7 +398,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
 });
 
 test('the styles Recurring uses exist, and its controls are reachable', () => {
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   for (const rule of ['.datechip{', '.datechip b{', '.row-acts.due{', '.badge.done{', '.badge.warn{', '.stat{', '.stat small{', '.fold{', '.acc-form{', '.acc-end{', '.acc-ask{'])
     assert.ok(css.includes(rule), rule);
 });

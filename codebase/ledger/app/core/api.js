@@ -361,6 +361,9 @@ export const LedgerAPI = {
   // there to it ("It is this one") instead of saving a second from Confirm.
   skipRecurring:   (id, date) => _post({ action: 'skip_recurring', id, date }),
   unskipRecurring: (id, date) => _post({ action: 'unskip_recurring', id, date }),
+  // "Not this one" on an occurrence a transaction stood for without Confirm, and its Undo (0.43).
+  unlinkRecurring:  (id, date) => _post({ action: 'unlink_recurring', id, date }),
+  rematchRecurring: (id, transactionId) => _post({ action: 'rematch_recurring', id, transaction_id: transactionId }),
   linkRecurring:   (id, date, transactionId) => _post({ action: 'link_recurring', id, date, transaction_id: transactionId }),
 
   // Debts (task 13). `month` is yyyy-MM; '' means this month.

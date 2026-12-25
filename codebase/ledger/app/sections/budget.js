@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw } from '../core/paint.js';
+import { draw, focusNext } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { loadOptions } from '../core/options.js';
 import { el, esc } from '../core/utils.js';
@@ -185,6 +185,8 @@ async function _set() {
   if (response.ok === true) {
     state.budget = { ...state.budget, sub, amount: '', filled: '', error: '' };
     showMsg(response.data.message);
+    // The keyboard stays in the form, ready for the next target (0.43).
+    focusNext('#budAmount');
     document.dispatchEvent(new CustomEvent('lg:reload'));
     return;
   }

@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { tieHints } from '../core/paint.js';
+import { tieHints, focusNext, takeFocus, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
@@ -72,7 +72,9 @@ function _benCapture() {
 }
 
 function _benPaint() {
-  if (state.section === 'settings' && el('benCard') !== null) el('benCard').innerHTML = tieHints(beneficiariesCard(state.beneficiaries));
+  if (state.section !== 'settings' || el('benCard') === null) return;
+  el('benCard').innerHTML = tieHints(beneficiariesCard(state.beneficiaries));
+  takeFocus(el('benCard'));   // a save said where the keyboard goes
 }
 
 function _benToggle(key) {
@@ -88,7 +90,7 @@ function _benToggle(key) {
 
 // One change at a time. A success says so briefly and loads everything again,
 // the row still open; a refusal shows in the row, which keeps what was typed.
-async function _benSend(call) {
+async function _benSend(call, field = null) {
   const b = state.beneficiaries;
   const row = _benFind(b.open);
   if (row === undefined || _benSending) return;
@@ -96,9 +98,18 @@ async function _benSend(call) {
   _benSending = true;
   const response = await call(row);
   _benSending = false;
+  // The keyboard stays where it is in the open row through the reload: the
+  // control the user is on by now (a change is sent as its field is left), or
+  // the field that was changed; the row itself when that control is gone.
+  const active = document.activeElement;
+  const within = active !== null && el('benEdit') !== null && el('benEdit').contains(active);
+  const used = !within ? (field === null ? [] : ['#benEdit ' + byAttr('data-ben-field', field)])
+    : typeof active.id === 'string' && active.id !== '' ? ['#' + active.id]
+    : active.dataset?.benact !== undefined ? ['#benEdit ' + byAttr('data-benact', active.dataset.benact)] : [];
   if (response.ok === true) {
     if (response.data.retired === true) { state.beneficiaries.open = null; state.beneficiaries.draft = null; state.beneficiaries.retiring = false; }
     showMsg(response.data.message);
+    focusNext(response.data.retired === true ? '#benName' : [...used, '.row.tap' + byAttr('data-ben', row.beneficiary_key)]);
     // One value was saved; the row is still being worked on. What is typed in
     // its other fields, a question that is open in it ("Retire?") and a name
     // being typed in the add field all stay through the reload.
@@ -134,6 +145,7 @@ async function _benAdd() {
     if (state.beneficiaries.name.trim() === name) state.beneficiaries.name = '';
     state.beneficiaries.request = null;
     showMsg(response.data.message);
+    focusNext('#benName');
     document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
     return;
   }
@@ -207,7 +219,7 @@ export function _attachBeneficiaryEvents(root) {
     const field = e.target.dataset.benField;
     if (field === undefined) return;
     const value = e.target.value.trim();
-    _benSend(row => LedgerAPI.updateBeneficiary(beneficiaryBody(row, field, value)));
+    _benSend(row => LedgerAPI.updateBeneficiary(beneficiaryBody(row, field, value)), field);
   });
   root.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;

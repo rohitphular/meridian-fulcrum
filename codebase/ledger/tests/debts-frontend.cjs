@@ -95,7 +95,7 @@ test('the page from a real answer: the title and its line, four figures, a card 
   assert.equal((html.match(/<div class="use">/g) || []).length, 1);
   // The timeline: a bar to the end month, and what that frees.
   assert.ok(html.includes('<div class="card"><h2>When each debt ends, and what it frees up</h2><div class="tl"><span class="tl-n">Loan &lt;A&gt;</span><div class="track"><i style="width:100.00%"></i></div><span class="mut tl-e">Jun 2027</span></div>'
-    + '<p class="tl-free mut">frees £191 a month → repayments fall to £0</p><p class="hint tl-note">Bars are measured from 19 Nov 2026 to June 2027.</p></div>'));
+    + '<p class="tl-free mut">frees £191 a month → Monthly repayments fall to £0</p><p class="hint tl-note">Bars are measured from 19 Nov 2026 to June 2027.</p></div>'));
   // Nothing on this screen is a button: there is one primary action at most, and here none.
   assert.equal(html.includes('<button'), false);
 });
@@ -164,7 +164,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
 });
 
 test('the styles Debts uses exist', () => {
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   for (const rule of ['.debts{', '.debts .card{', '.debts .row{', '.use{', '.facts{', '.badge.rate{', '.bar i.over{', '.tl{', '.tl .track{', '.tl .track i{', '.tl-free{', '.tl-note{', '.debt-fl{', '.stat small{'])
     assert.ok(css.includes(rule), rule);
 });

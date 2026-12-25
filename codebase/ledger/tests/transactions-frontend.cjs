@@ -261,7 +261,7 @@ test('Categories opens the add form from a row, on every row but a retired one',
 });
 
 test('the stylesheet has the picker and keeps every control at 44px', () => {
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   for (const rule of ['.pick{', '.picker{', '.picklist{', '.picklist button{']) assert.ok(css.includes(rule), rule);
   assert.ok(/\.pick\{[^}]*min-height:58px/.test(css));
   assert.ok(/\.picklist button\{[^}]*min-height:54px/.test(css));

@@ -483,7 +483,7 @@ test('the limits: one megabyte of text and 500 rows, each refused with a sentenc
 
 test('every new failure has a sentence of its own, and the import module logs counts only', () => {
   const { runtime } = setup();
-  const codes = ['import_account_invalid', 'import_file_empty', 'import_too_large', 'import_too_many_rows', 'import_unreadable', 'import_mapping_invalid', 'import_preview_stale',
+  const codes = ['import_account_invalid', 'import_account_no_statement', 'import_file_empty', 'import_too_large', 'import_too_many_rows', 'import_unreadable', 'import_mapping_invalid', 'import_preview_stale',
     'import_choices_invalid', 'import_nothing_chosen', 'import_row_invalid'];
   const fallback = runtime.ctx.errorMessage_('no_such_code_at_all');
   for (const code of codes) assert.notEqual(runtime.ctx.errorMessage_(code), fallback, code);

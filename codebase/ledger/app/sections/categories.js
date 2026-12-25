@@ -85,9 +85,10 @@ function _paintList() {
     if (last !== undefined && last[0].category_key === row.category_key) last.push(row);
     else groups.push([row]);
   });
+  // A group is one block (0.43): where the list runs in columns, a heading is never parted from its rows.
   el('catList').innerHTML = groups.map(group =>
-    `<div class="day"><span>${esc(group[0].category_value)} <span class="badge ${esc(group[0].kind_key)}">${esc(group[0].kind_value)}</span></span><span>${group.length}</span></div>`
-    + group.map(_row).join('')).join('');
+    `<div class="cat-group"><div class="day"><span>${esc(group[0].category_value)} <span class="badge ${esc(group[0].kind_key)}">${esc(group[0].kind_value)}</span></span><span>${group.length}</span></div>`
+    + group.map(_row).join('') + '</div>').join('');
 }
 
 function _row(row) {

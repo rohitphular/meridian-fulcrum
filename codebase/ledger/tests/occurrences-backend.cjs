@@ -67,9 +67,9 @@ test('a transaction with the same category, account and amount within three days
   const paid = w.add({ occurred_at: '2026-12-03T10:00' });
   assert.equal(objects(w.runtime, 'transactions')[0].recurring_id, '');
   row = w.row(id);
-  assert.deepEqual([row.status, row.badge, row.confirm, row.transaction_id, row.acts], ['done', { label: 'recorded', tone: 'done' }, null, paid.id, []]);
+  assert.deepEqual([row.status, row.badge, row.confirm, row.transaction_id, row.acts], ['done', { label: 'recorded', tone: 'done' }, null, paid.id, [{ key: 'unlink', label: 'Not this one', icon: 'x' }]]);   // its way out, since 0.43
   assert.equal(row.small_text, 'actual \u00a31,000.00');
-  assert.equal(row.note, 'Recorded on 3 Dec 2026 without Confirm: a transaction on the same account for the same amount. Nothing more to do.');
+  assert.equal(row.note, 'Recorded on 3 Dec 2026 without Confirm: a transaction on the same account for the same amount. If that was something else, press Not this one.');
   // Nothing was written to make it so: the transaction still carries no id.
   assert.equal(objects(w.runtime, 'transactions')[0].recurring_id, '');
   // Deleted, it is due again.
@@ -252,12 +252,12 @@ test('a skipped occurrence is left out of Expected income, Commitments and Left 
   assert.equal(w.view('2027-01').sub, sub);
 });
 
-test('skips are kept in the last column of the recurring tab, which a tab made before it gains without moving a cell; editing the item keeps them', () => {
+test('skips are kept in a column of the recurring tab that came after the tab was first made (0.43 added two more after it); editing the item keeps them', () => {
   const w = world();
   const id = w.recurring();
   saved(w.post({ action: 'skip_recurring', id, date: '2026-12-01' }));
   const sheet = w.runtime.sheets.find(entry => entry.name === 'recurring_transactions');
-  assert.equal(sheet.rows[0].filter(name => !['id', 'created_at', 'updated_at', 'deleted_at'].includes(name)).at(-1), 'skipped_on');
+  assert.deepEqual([...sheet.rows[0]].filter(name => !['id', 'created_at', 'updated_at', 'deleted_at'].includes(name)).slice(-3), ['skipped_on', 'not_matched', 'recorded_on']);
   assert.equal(objects(w.runtime, 'recurring_transactions')[0].skipped_on, '2026-12-01');
   // A sheet hands a lone day back as a date: it is read all the same.
   sheet.rows[1][sheet.rows[0].indexOf('skipped_on')] = new Date('2026-12-01T00:00:00Z');

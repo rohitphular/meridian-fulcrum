@@ -134,6 +134,10 @@ TABLES: dict[str, dict[str, str]] = {
         "request_id": "uuid",
         # The days one occurrence was skipped on, as the sheet holds them (migration 0010).
         "skipped_on": "text",
+        # The transactions said not to be this one ("Not this one"), as the sheet holds their ids (migration 0011).
+        "not_matched": "text",
+        # The latest day of a transaction that stood for an occurrence without Confirm and has left the sheet (migration 0011).
+        "recorded_on": "date",
     },
     "budgets": {"subcategory_key": "text", "amount": "money", "currency_code": "text", "start_month": "date", "end_month": "date"},
     "transactions": {
@@ -166,6 +170,7 @@ PAYEES = "payees"
 ACCOUNTS = "accounts"
 RATES = "exchange_rates"
 CHECKPOINTS = "account_checkpoints"
+RECURRING = "recurring_transactions"
 # The tabs the sheet keeps only a window of: Prune removes their rows before the cut-off, in this order.
 PRUNED = (TRANSACTIONS, SPLITS, RATES)
 # The tables whose rows name a payee: a merged payee is repointed in each.

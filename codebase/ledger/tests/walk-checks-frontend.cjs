@@ -74,7 +74,7 @@ test('a recorded occurrence is drawn done in the server\u2019s word, with no Con
   assert.equal(html.includes('row-acts'), false);
   // Tapped: the server's sentence, then Edit; still nothing to confirm.
   html = recurringPage(screen(data, { open: row.key }), s.options());
-  assert.ok(html.includes(`<div class="row-acts"><span class="tx-ask">Recorded on 2 Dec 2026 without Confirm: a transaction on the same account for the same amount. Nothing more to do.</span><button type="button" data-act="edit" data-id="${id}">`));
+  assert.ok(html.includes(`<div class="row-acts"><span class="tx-ask">Recorded on 2 Dec 2026 without Confirm: a transaction on the same account for the same amount. If that was something else, press Not this one.</span><button type="button" data-act="unlink" data-id="${id}" data-date="${row.date}">`));
   assert.equal(html.includes('data-confirm='), false);
   // The name is escaped wherever it is drawn.
   assert.equal(html.includes('<b>flat</b>'), false);
@@ -108,9 +108,9 @@ test('a due row shows Confirm and Skip without a tap; a skipped row shows its ba
 
 test('Skip and Expect again send one request, show the server\u2019s sentence (with its Undo after a skip) and ask for the screen again through lg:reload', () => {
   const source = read('app/sections/recurring.js');
-  const fn = source.split('async function _occurrence(act, id, date)')[1].split('\n}')[0];
+  const fn = source.split('async function _occurrence(act, id, date, back = null)')[1].split('\n}')[0];
   assert.ok(fn.includes('await LedgerAPI.skipRecurring(id, date)') && fn.includes('await LedgerAPI.unskipRecurring(id, date)'));
-  assert.ok(fn.includes("showMsg(response.data.message, 'success'") && fn.includes("run: () => _occurrence('unskip', id, date)") && fn.includes('label: undo.label, seconds: undo.seconds'));
+  assert.ok(fn.includes("showMsg(response.data.message, 'success'") && fn.includes("act === 'skip' ? () => _occurrence('unskip', id, date)") && fn.includes('label: undo.label, seconds: undo.seconds'));
   assert.equal((fn.match(/document\.dispatchEvent\(new CustomEvent\('lg:reload', \{ detail: \{ keepForms: true \} \}\)\)/g) ?? []).length, 2);
   // A refusal is said in the server's words, and the screen is asked for again.
   assert.ok(fn.includes("showMsg(response.message, 'warn')"));
@@ -119,7 +119,7 @@ test('Skip and Expect again send one request, show the server\u2019s sentence (w
   const code = source.replace(/^\s*\/\/.*$/gm, '');
   for (const word of ['Skip', 'Expect again', 'skipped', 'recorded', 'Undo', 'not expected']) assert.equal(code.includes(word), false, word);
   // The click is heard on the row's own buttons.
-  assert.ok(/dataset\.act === 'skip' \|\| [a-z.]*dataset\.act === 'unskip'/.test(code) || /\['skip', 'unskip'\]\.includes\([a-z.]*dataset\.act\)/.test(code));
+  assert.ok(/const _OCCURRENCE = \['skip', 'unskip', 'unlink'\];/.test(code) && /_OCCURRENCE\.includes\([a-z.]*dataset\.act\)/.test(code));   // and Not this one, since 0.43
 });
 
 // ── B01: the add form while confirming ────────────────────────────────────────

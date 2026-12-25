@@ -265,7 +265,7 @@ test('Accounts, Payees, Recurring and Settings each offer the server\u2019s way 
 
 test('the page lists the new module, the stylesheet keeps the preview inside the page, and the table section holds no rule and no words of its own', () => {
   assert.match(read('app/index.html'), /'sections\/import\.js', 'sections\/import-table\.js', /);
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   assert.ok(css.includes('.imp-table td,.imp-table th{white-space:nowrap}'));
   assert.ok(css.includes('.scroll{overflow-x:auto'));
   const source = read('app/sections/import-table.js');

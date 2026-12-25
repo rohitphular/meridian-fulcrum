@@ -216,7 +216,7 @@ test('a progress bar is as wide as the server says, in the server\u2019s tone, a
   const again = goalsPage(ok(other));
   assert.ok(again.includes('aria-label="Share of the goal reached: seven"><i class="ok" style="width:7.25%"></i>') && again.includes('<span class="badge ok">Fine</span>'));
   // The tones are ones the stylesheet has (a bar with no tone of its own is the plain one).
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   for (const needle of ['.bar i.warn{', '.bar i{', '.badge.ok{', '.badge.warn{', '.chip.ok{', '.chip.warn{']) assert.ok(css.includes(needle), needle);
 });
 
@@ -486,7 +486,7 @@ test('Goals keeps its place: Back shuts the question, then the form; the open go
 });
 
 test('the styles: a goal\u2019s controls are at least 44px, the page cannot overflow a narrow phone, and the tones are pairs the app already uses', () => {
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   const block = css.slice(css.indexOf('/* Goals (0.33)'), css.indexOf('/* export and reconcile (0.32)'));
   assert.ok(block.length > 200);
   // Nothing in it has a fixed width that a 320px screen could not hold.

@@ -19,15 +19,16 @@ const DEBT_MONTHS_CAP = 1200;
 
 const DEBT_EMPTY_ICON = 'check';
 
-// How many times a recurring transaction still falls strictly after `today`,
-// up to its end_on. null when it has no end: the count is then not known.
+// How many times a recurring transaction is still expected strictly after
+// `today`, up to its end_on: a day that was skipped is not one of them
+// (expectedDays_, 0.43). null when it has no end: the count is then not known.
 function paymentsLeft_(recurring, today) {
   const end = dayText_(recurring.end_on);
   if (end === '') return null;
   const last = end.slice(0, 7);
   let count = 0;
   for (let month = today.slice(0, 7), n = 0; month <= last && n < DEBT_MONTHS_CAP; month = nextMonth_(month), n++) {
-    count += occurrencesIn_(recurring, month).filter(function(day) { return day > today; }).length;
+    count += expectedDays_(recurring, month).filter(function(day) { return day > today; }).length;
   }
   return count;
 }
@@ -106,7 +107,7 @@ function viewDebts_(params) {
     const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
     if (category !== null && textOf_(category.kind_key) === INCOME_KIND) {
       const currency = currencyOf(row.to_account_id);
-      if (currency !== '') income += occurrencesIn_(row, thisMonth).length * exchange(amount, currency, display, today);
+      if (currency !== '') income += expectedDays_(row, thisMonth).length * exchange(amount, currency, display, today);
       return;
     }
     const debtId = textOf_(row.to_account_id);
@@ -294,11 +295,13 @@ function viewDebts_(params) {
   let edge = '';
   ending.forEach(function(debt) { if (debt._endOn <= horizon && debt._endOn > edge) edge = debt._endOn; });
   const span = edge === '' ? 0 : daysBetween_(today, edge);
-  let running = totalMonthly;
+  let running = totalMonthly, cardsRunning = totalCards;
   const timelineRows = [], later = [];
   ending.forEach(function(debt) {
     // A card's repayment is not in the monthly total, so its end takes nothing off it.
     if (!debt._toCard) running = roundMoney_(running - debt._frees);
+    // What still goes to cards each month after this end: never in Monthly repayments.
+    else cardsRunning = roundMoney_(cardsRunning - debt._frees);
     if (debt._endOn > horizon) { later.push(debt.name + ' (to ' + debt._endOn.slice(0, 4) + ')'); return; }
     timelineRows.push({
       id:             debt.id,
@@ -309,10 +312,11 @@ function viewDebts_(params) {
       frees:          amountText_(debt._frees),
       remaining:      amountText_(running),
       text:           debt._frees > 0 && debt._toCard
-        ? 'its ' + money(debt._frees, display, 0) + ' a month is not in Monthly repayments \u2192 repayments stay at ' + money(running, display, 0)
+        ? 'its ' + money(debt._frees, display, 0) + ' a month is not in Monthly repayments \u2192 they stay at ' + money(running, display, 0)
         : debt._frees > 0
-        ? 'frees ' + money(debt._frees, display, 0) + ' a month \u2192 repayments fall to ' + money(running, display, 0)
-        : 'nothing monthly to free \u2192 repayments stay at ' + money(running, display, 0),
+        // Monthly repayments is the figure of that name above, which leaves card repayments out: named in full, so "fall to £0" is not read as nothing left to pay (0.43).
+        ? 'frees ' + money(debt._frees, display, 0) + ' a month \u2192 Monthly repayments fall to ' + money(running, display, 0) + (running === 0 && cardsRunning > 0 ? ', card repayments go on' : '')
+        : 'nothing monthly to free \u2192 Monthly repayments stay at ' + money(running, display, 0),
     });
   });
   const timelineNote = [

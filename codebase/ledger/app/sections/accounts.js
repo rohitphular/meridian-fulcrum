@@ -99,7 +99,7 @@ function _closedRow(row, action) {
 }
 
 function _group(group) {
-  return `<div class="card"><div class="head">${typeof group.type_icon === 'string' && group.type_icon !== '' ? icon(group.type_icon) : ''}<h2>${esc(group.type_value)}</h2><b>${esc(group.total_text)}</b></div>`
+  return `<div class="card"><div class="head">${typeof group.type_icon === 'string' && group.type_icon !== '' ? icon(group.type_icon) : ''}<h2>${esc(group.type_value)}</h2>${typeof group.heading_text === 'string' ? `<span class="mut acc-n">${esc(group.heading_text)}</span>` : `<b>${esc(group.total_text)}</b>`}</div>`
     + (group.accounts.length === 0 ? `<p class="mut acc-none">${esc(group.empty_text)}</p>` : group.accounts.map(_row).join('')) + '</div>';
 }
 

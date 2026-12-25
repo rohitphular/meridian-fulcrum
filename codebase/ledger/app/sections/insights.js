@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw } from '../core/paint.js';
+import { draw, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { pageHead, toolbar, card, chip, message, emptyState, button } from '../core/ui.js';
@@ -124,7 +124,7 @@ function _attachEvents() {
     if (b.id === 'insRetry') { _load(); return; }
     if (b.id === 'insAdd') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } })); return; }
     // Another period: the server works everything out again for it.
-    if (b.dataset.span !== undefined && b.getAttribute('aria-pressed') !== 'true') { state.insights.span = b.dataset.span; _load(); }
+    if (b.dataset.span !== undefined && b.getAttribute('aria-pressed') !== 'true') { state.insights.span = b.dataset.span; focusNext('.ins-spans ' + byAttr('data-span', b.dataset.span)); _load(); }
   });
 }
 

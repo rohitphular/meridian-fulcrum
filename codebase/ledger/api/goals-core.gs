@@ -96,7 +96,10 @@ function goalContext_(goals, shared) {
   // As on Debts (isRunningRepayment_): what is paid to a debt every month by
   // schedule, in the debt's own currency at today's rate. A schedule whose
   // currency has no rate is left out, so the recent pace is used instead.
-  const scheduled = {};
+  // `skipped` (0.43): per debt, the months after this one in which a schedule
+  // was skipped (skip_recurring), each with what that month then does not
+  // repay, so the projected month waits for it as Debts' payments left do.
+  const scheduled = {}, skipped = {};
   const wanted = goals.some(function(row) { return textOf_(row.kind) === GOAL_PAYOFF; });
   (!wanted ? [] : given.recurring === undefined ? readRecurring_() : given.recurring).forEach(function(row) {
     const debtId = textOf_(row.to_account_id);
@@ -104,13 +107,21 @@ function goalContext_(goals, shared) {
     if (textOf_(row.frequency) !== RECURRING_MONTHLY || dayText_(row.start_on) > today) return;
     const payer = has(accountOf, textOf_(row.from_account_id)) ? accountOf[textOf_(row.from_account_id)] : accountOf[debtId];
     try {
-      scheduled[debtId] = (scheduled[debtId] || 0) + convert_(roundMoney_(Number(row.amount) || 0), textOf_(payer.currency_code), textOf_(accountOf[debtId].currency_code), today);
+      const amount = convert_(roundMoney_(Number(row.amount) || 0), textOf_(payer.currency_code), textOf_(accountOf[debtId].currency_code), today);
+      scheduled[debtId] = (scheduled[debtId] || 0) + amount;
+      skippedDays_(row).forEach(function(day) {
+        const month = day.slice(0, 7);
+        // Only a day it falls on and is no longer expected on (expectedDays_), in a month still to come.
+        if (month <= today.slice(0, 7) || occurrencesIn_(row, month).indexOf(day) === -1 || expectedDays_(row, month).indexOf(day) !== -1) return;
+        if (!has(skipped, debtId)) skipped[debtId] = {};
+        skipped[debtId][month] = (skipped[debtId][month] || 0) + amount;
+      });
     } catch (error) {
       if (error.message !== 'no_rate') throw error;
     }
   });
 
-  return { today: today, month: today.slice(0, 7), display: display, accountOf: accountOf, changes: changes, scheduled: scheduled,
+  return { today: today, month: today.slice(0, 7), display: display, accountOf: accountOf, changes: changes, scheduled: scheduled, skipped: skipped,
     cutoff: currentCutoff_(), money: given.money === undefined ? moneyFormatter_() : given.money, states: goalStates_(), words: goalWords_() };
 }
 
@@ -123,7 +134,7 @@ function goalContext_(goals, shared) {
 function goalPace_(row, account, ctx) {
   const id = String(account.id);
   if (textOf_(row.kind) === GOAL_PAYOFF && ctx.scheduled[id] > 0) {
-    return { known: true, monthly: roundMoney_(ctx.scheduled[id]), months: [], source: 'schedule' };
+    return { known: true, monthly: roundMoney_(ctx.scheduled[id]), months: [], source: 'schedule', skipped: ctx.skipped !== undefined && Object.prototype.hasOwnProperty.call(ctx.skipped, id) ? ctx.skipped[id] : {} };
   }
   const tracking = wallTimeText_(account.tracking_from).slice(0, 10);
   const floor = ctx.cutoff > tracking ? ctx.cutoff : tracking;
@@ -136,6 +147,20 @@ function goalPace_(row, account, ctx) {
   }
   if (months.length === 0) return { known: false, monthly: 0, months: [], source: 'recent' };
   return { known: true, monthly: roundMoney_(sum / months.length), months: months, source: 'recent' };
+}
+
+// How many months from `month` the pace takes to cover `needed`. A month in
+// which a schedule was skipped (pace.skipped: { month: what it does not
+// repay }) repays that much less, so the goal is reached that much later.
+function goalMonthsToGo_(needed, pace, month) {
+  const skipped = pace.skipped === undefined ? {} : pace.skipped;
+  if (Object.keys(skipped).length === 0) return Math.ceil(needed / pace.monthly);
+  let left = needed, months = 0;
+  for (let at = nextMonth_(month); left > 0 && months <= GOAL_MONTHS_CAP; at = nextMonth_(at)) {
+    months++;
+    left = roundMoney_(left - Math.max(0, pace.monthly - (Object.prototype.hasOwnProperty.call(skipped, at) ? skipped[at] : 0)));
+  }
+  return months;
 }
 
 // 'Sep, Oct and Nov 2026'
@@ -187,7 +212,7 @@ function goalStanding_(row, ctx) {
   const andNeed = pace.source === 'schedule' ? ' and you need ' : ' and need ';
   const stillWords = payoff ? 'on balance nothing was repaid over ' + period : 'the balance has not grown over ' + period;
   // The month the pace gets there, or '' when it never does within the cap.
-  const monthsToGo = pace.known && pace.monthly > 0 && needed > 0 ? Math.ceil(needed / pace.monthly) : 0;
+  const monthsToGo = pace.known && pace.monthly > 0 && needed > 0 ? goalMonthsToGo_(needed, pace, ctx.month) : 0;
   const projected = monthsToGo > 0 && monthsToGo <= GOAL_MONTHS_CAP ? monthOption_(goalAddMonths_(ctx.month, monthsToGo)).short_label : '';
   const reach = projected === '' ? 'at this pace it takes more than ' + (GOAL_MONTHS_CAP / 12) + ' years' : 'at this pace you reach it in ' + projected;
   const monthsLeft = targetOn === '' ? 0 : Math.max(1, goalMonthsBetween_(ctx.month, targetOn.slice(0, 7)));
@@ -424,110 +449,6 @@ function viewGoals_() {
       },
     },
   };
-}
-
-function goalTomorrow_(today) {
-  return new Date(Date.parse(today + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
-}
-
-// ── create_goal, update_goal, close_goal ──────────────────────────────────────
-
-function createGoal_(body) {
-  const request = requestIdOf_(body);
-  if (request.ok !== true) return request;
-  // Read again, under the lock: never from what an earlier request saw.
-  forgetGoals_();
-  if (request.id !== '') {
-    const saved = readGoals_().find(function(row) { return textOf_(row.request_id).toLowerCase() === request.id; });
-    if (saved !== undefined) {
-      console.log('createGoal_: already_saved=' + saved.id);
-      return { ok: true, data: { id: String(saved.id), updated_at: isoText_(saved.updated_at), already_saved: true, message: 'Already saved: ' + textOf_(saved.name) + '.' } };
-    }
-  }
-  const checked = validateGoal_(body, null);
-  if (checked.ok !== true) return checked;
-  const row = appendObject_(goalsSheet_(), stampCreate_(Object.assign(checked.goal, { closed_on: '', outcome: '', request_id: request.id })));
-  forgetGoals_();
-  console.log('createGoal_: id=' + row.id + ' kind=' + row.kind);
-  return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, message: 'Saved ' + row.name + '.' } };
-}
-
-// The open goal a request names, with its copy checked as current, or the refusal.
-function goalToChange_(body) {
-  forgetGoals_();
-  const row = findGoal_(readGoals_(), body.id);
-  if (row === undefined) return { ok: false, error: 'goal_not_found' };
-  if (!isOpenGoal_(row)) return { ok: false, error: 'goal_closed' };
-  const stale = checkFresh_(row, body.expected_updated_at);
-  if (stale !== null) return stale;
-  return { ok: true, row: row };
-}
-
-function updateGoal_(body) {
-  const found = goalToChange_(body);
-  if (found.ok !== true) return found;
-  const row = found.row;
-  const checked = validateGoal_(body, row);
-  if (checked.ok !== true) return checked;
-  Object.assign(row, checked.goal);
-  writeObject_(goalsSheet_(), stampUpdate_(row));
-  forgetGoals_();
-  console.log('updateGoal_: id=' + row.id);
-  return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, message: 'Saved ' + row.name + '.' } };
-}
-
-// Closes it today. Whether it had been reached is worked out here, at the
-// moment it is closed, and kept with the row.
-function closeGoal_(body) {
-  const found = goalToChange_(body);
-  if (found.ok !== true) return found;
-  const row = found.row;
-  const reached = goalStanding_(row, goalContext_([row])).state === 'achieved';
-  row.closed_on = todayText_();
-  row.outcome = reached ? GOAL_ACHIEVED : GOAL_CLOSED;
-  writeObject_(goalsSheet_(), stampUpdate_(row));
-  forgetGoals_();
-  console.log('closeGoal_: id=' + row.id + ' outcome=' + row.outcome);
-  return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, closed_on: row.closed_on, outcome: row.outcome,
-    message: reached ? textOf_(row.name) + ' is reached and closed.' : textOf_(row.name) + ' is closed.' } };
-}
-
-// Takes a goal out of the list, open or closed: one made by mistake. The row
-// stays in the sheet, marked deleted, and restore_goal brings it back; the
-// answer says what the button that does so is called.
-function deleteGoal_(body) {
-  forgetGoals_();
-  const row = findGoal_(readGoals_(), body.id);
-  if (row === undefined) return { ok: false, error: 'goal_not_found' };
-  const stale = checkFresh_(row, body.expected_updated_at);
-  if (stale !== null) return stale;
-  writeObject_(goalsSheet_(), softDelete_(row));
-  forgetGoals_();
-  console.log('deleteGoal_: id=' + row.id);
-  return { ok: true, data: { id: String(row.id), message: 'Deleted ' + textOf_(row.name) + '.', undo_label: goalWords_().undo_label } };
-}
-
-// Brings a deleted goal back as it was. An open one is refused while its
-// account backs another open goal: a balance is never counted twice.
-function restoreGoal_(body) {
-  forgetGoals_();
-  const wanted = textOf_(body.id);
-  if (wanted === '' || existingSheet_(GOALS_SHEET) === null) return { ok: false, error: 'goal_not_found' };
-  const row = sheetToObjects(goalsSheet_()).find(function(entry) { return String(entry.id) === wanted; });
-  if (row === undefined) return { ok: false, error: 'goal_not_found' };
-  if (isoText_(row.deleted_at) === '') return { ok: false, error: 'goal_not_deleted' };
-  if (isOpenGoal_(row)) {
-    const other = readGoals_().find(function(entry) { return isOpenGoal_(entry) && textOf_(entry.account_id) === textOf_(row.account_id); });
-    if (other !== undefined) {
-      return { ok: false, error: 'goal_account_taken',
-        message: 'Its account now backs the goal \u201c' + textOf_(other.name) + '\u201d, so ' + textOf_(row.name) + ' cannot be brought back. Close or delete that goal first.' };
-    }
-  }
-  row.deleted_at = '';
-  writeObject_(goalsSheet_(), stampUpdate_(row));
-  forgetGoals_();
-  console.log('restoreGoal_: id=' + row.id);
-  return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, message: textOf_(row.name) + ' is back.' } };
 }
 
 // ── What Home shows ───────────────────────────────────────────────────────────

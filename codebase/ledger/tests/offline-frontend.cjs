@@ -573,7 +573,10 @@ test('a new transaction that cannot be sent is kept on the device, said plainly,
   const source = sectionSource('add');
   assert.equal(source.split('keep(').length - 1, 1);
   assert.doesNotMatch(source.split('async function _saveEdit')[1].split('// ── Events')[0], /keep\(|WAITS/);
-  for (const file of fs.readdirSync(path.join(ROOT, 'app/sections')).filter(name => name !== 'add.js')) assert.doesNotMatch(read('app/sections/' + file), /outbox\.js/, file);
+  // (Since 0.43 the Transactions list shows what is waiting: it reads the list and nothing else.)
+  for (const file of fs.readdirSync(path.join(ROOT, 'app/sections')).filter(name => name !== 'add.js' && name !== 'transactions-waiting.js')) assert.doesNotMatch(read('app/sections/' + file), /outbox\.js/, file);
+  assert.match(read('app/sections/transactions-waiting.js'), /import \{ waiting \} from '\.\.\/core\/outbox\.js';/);
+  assert.doesNotMatch(read('app/sections/transactions-waiting.js'), /keep\(|discard\(|sendWaiting\(|store\./);
   assert.deepEqual(p.outbox.WAITS, ['offline', 'connection_error', 'request_timeout', 'invalid_response', 'request_cancelled']);
   p.LedgerAPI.setSession(null);
 });
@@ -723,7 +726,7 @@ test('the pill counts what is waiting and the list shows each as it was typed, e
   local.values.delete('lg_outbox');
 
   // The pill and the list's buttons are 44px targets, and the list fits a 320px screen.
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   assert.match(css, /\.outbox-pill\{[^}]*min-height:44px/);
   assert.match(css, /^button\{[^}]*min-height:44px/m);
   assert.match(css, /dialog\.outbox\{width:min\(520px,calc\(100vw - 24px\)\)/);

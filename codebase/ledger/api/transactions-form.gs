@@ -45,7 +45,12 @@ function addFormOptions_(categories, scopes, accounts, payees) {
   ADD_FORM_KINDS.forEach(function(kindKey) {
     const ofKind = categories.filter(function(row) { return textOf_(row.kind_key) === kindKey; });
     if (ofKind.length === 0) return;
-    kinds.push({ kind_key: kindKey, kind_value: textOf_(ofKind[0].kind_value), icon: icons[kindKey] });
+    // `default_subcategory_key` (0.43): what the form stands on when the kind is
+    // chosen, where that is not simply the first of its list (a transfer opens on
+    // Move money, the commonest, whichever was used last); '' otherwise.
+    const opensOn = Object.prototype.hasOwnProperty.call(ADD_FORM_KIND_OPENS_ON, kindKey) ? ADD_FORM_KIND_OPENS_ON[kindKey] : '';
+    kinds.push({ kind_key: kindKey, kind_value: textOf_(ofKind[0].kind_value), icon: icons[kindKey],
+      default_subcategory_key: ofKind.some(function(row) { return textOf_(row.subcategory_key) === opensOn; }) ? opensOn : '' });
     // Recently used first, then the rest in list order.
     const recent = ofKind.filter(function(row) { return Object.prototype.hasOwnProperty.call(lastUsed, textOf_(row.subcategory_key)); })
       .sort(function(a, b) { const x = lastUsed[textOf_(a.subcategory_key)], y = lastUsed[textOf_(b.subcategory_key)]; return x < y ? 1 : x > y ? -1 : 0; })

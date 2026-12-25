@@ -572,7 +572,7 @@ test('reset_data empties the tab; the log never holds a name or an amount of a g
 });
 
 test('the tab is reached only through getOrCreateSheet, reading never makes it, and the screen is not cached', () => {
-  const core = ['goals-core.gs', 'goals-validation.gs'].map(file => fs.readFileSync(path.join(API, file), 'utf8')).join('\n');
+  const core = ['goals-core.gs', 'goals-write.gs', 'goals-validation.gs'].map(file => fs.readFileSync(path.join(API, file), 'utf8')).join('\n');
   assert.equal(/getSheetByName/.test(core), false);
   assert.ok(core.includes('return getOrCreateSheet(GOALS_SHEET, GOAL_COLUMNS, { keyColumns: GOAL_KEY_COLUMNS });'));
   assert.ok(core.includes('if (existingSheet_(GOALS_SHEET) === null) return [];'));

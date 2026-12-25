@@ -27,17 +27,24 @@
   --grotesk: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono:    'IBM Plex Mono', ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
 
-  /* Type scale */
-  --text-2xs:  10px;    /* field labels, eyebrows, table headers, badges */
-  --text-xs:   11px;    /* field hints, sub-labels, metadata captions */
-  --text-sm:   12px;    /* secondary metadata, dates, pagination */
-  --text-base: 13.5px;  /* body text, buttons, table cells, tabs */
-  --text-md:   14px;    /* form inputs, card content */
-  --text-lg:   15px;    /* emphasis, card sub-headings */
-  --text-xl:   18px;    /* section headings (h2) */
-  --text-2xl:  20px;    /* page headings (h1) */
-  --text-3xl:  22px;    /* summary card values */
-  --text-input-mobile: 16px; /* readable controls without mobile focus zoom */
+  /* Type scale: every font size in the app is one of these (0.43; ledger.css and ledger-additions.css use no other).
+     A test (tests/v043-frontend.cjs) refuses a size written as a number. */
+  --text-2xs:  11px;    /* badges, the date tile, counts */
+  --text-xs:   12px;    /* eyebrows over figures, column headings */
+  --text-sm:   12.5px;  /* labels, small print under an amount */
+  --text-base: 13px;    /* hints, a row's second line, table notes */
+  --text-md:   14px;    /* buttons in a bar, tables, secondary text */
+  --text-lg:   15px;    /* body text, a row's title and amount */
+  --text-xl:   16px;    /* fields (no zoom on focus on a phone), card figures */
+  --text-2xl:  18px;    /* a card's title (h2), the app's name */
+  --text-3xl:  20px;    /* figures in a strip */
+  --text-4xl:  22px;    /* a tile's figure */
+  --text-5xl:  24px;    /* the page title on a phone */
+  --text-6xl:  26px;    /* the page title (h1) */
+  --text-7xl:  30px;    /* the amount being typed */
+  --text-8xl:  34px;    /* the lead figure on a phone */
+  --text-9xl:  40px;    /* the lead figure */
+  --text-input-mobile: var(--text-xl); /* readable controls without mobile focus zoom */
   --touch-target: 44px;
 }
 

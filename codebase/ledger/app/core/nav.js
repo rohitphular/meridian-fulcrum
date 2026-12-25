@@ -4,7 +4,7 @@ import { icon, pageHead, card, button } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
 import { FORMS, dockKeys } from '../sections/forms.js';
 import { showMonth, isOlder, chooseCurrent } from './months.js';
-import { draw, onDraw, keepFocus, viewMount, failSection, forgetOpeners } from './paint.js';
+import { draw, onDraw, keepFocus, viewMount, failSection, forgetOpeners, focusNext } from './paint.js';
 
 const _byKey = key => SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key);
 
@@ -172,7 +172,8 @@ const _LAYERS = {
     if (s.transactions.more === true) { s.transactions.more = false; return true; }
     // A selection (0.34): what one of its actions is asking, then the selection itself.
     if (s.selection?.on === true && s.selection.form !== null) { s.selection.form = null; return true; }
-    if (s.selection?.on === true) { s.selection.on = false; s.selection.ids = []; return true; }
+    // The keyboard goes back to the button that started the selection (0.43).
+    if (s.selection?.on === true) { s.selection.on = false; s.selection.ids = []; focusNext('#txRoot button[data-mode]'); return true; }
     // Recently deleted (0.34) is a list over the month's: closing it shows the month again.
     if (s.deleted?.open === true) { s.deleted.open = false; return true; }
     return false;
@@ -206,6 +207,25 @@ const _LAYERS = {
   add: s => (s.add.pick === true ? (s.add.pick = false, s.add.q = '', true) : false),
 };
 
+// The rows a tap opens (their Edit and Delete, a beneficiary's fields), by
+// section: where each keeps which row is open. Escape closes the open one
+// after everything in _LAYERS (0.43). The Back button does not: an open row is
+// no screen of its own.
+const _ROWS = {
+  transactions: s => s.transactions, categories: s => s.categories, recurring: s => s.recurring, accounts: s => s.accounts,
+  goals: s => s.goals, payees: s => s.payees, settings: s => s.beneficiaries,
+};
+
+// Pure: closes the row that is open in the section on screen. True when one was.
+export function closeRow(s) {
+  const holder = _ROWS[s.section]?.(s) ?? null;
+  if (holder === null || typeof holder !== 'object' || holder.open === null || holder.open === undefined) return false;
+  holder.open = null;
+  // A beneficiary's row holds fields: what was typed in them goes with it, as when the row is tapped shut.
+  if (s.section === 'settings') { holder.draft = null; holder.error = ''; holder.retiring = false; }
+  return true;
+}
+
 // Pure: closes the topmost thing that is open in `s`, and says what it was:
 // 'more', 'section' (something in the section on screen) or null.
 export function closeLayer(s) {
@@ -229,13 +249,39 @@ export function layerOpen(s) {
   return false;
 }
 
-function _closeTop() {
+// `rows` (Escape, not Back): an open row is closed too, once nothing else is open.
+function _closeTop(rows = false) {
   if (state.locked === true) return false;
   const wasMore = state.moreOpen;
-  const closed = closeLayer(state);
+  const row = _rowInHand();
+  let closed = closeLayer(state);
   if (closed === 'more') { state.moreOpen = wasMore; _toggleMore(false); return true; }
-  if (closed === 'section') { const section = _byKey(state.section); draw(section.key, section.render, _mount()); return true; }
+  if (closed === null && rows && closeRow(state)) closed = 'section';
+  if (closed === 'section') { const section = _byKey(state.section); draw(section.key, section.render, _mount()); _backToRow(row); return true; }
   return false;
+}
+
+// The open row the keyboard is in (on it, or on one of the buttons under it), or null.
+function _rowInHand() {
+  const view = el('view');
+  const active = globalThis.document?.activeElement ?? null;
+  if (view === null || active === null || typeof view.querySelectorAll !== 'function') return null;
+  for (const row of view.querySelectorAll('.row.tap.open')) {
+    const under = row.nextElementSibling;
+    if (row === active || row.contains(active) || (under !== null && !under.classList.contains('row') && under.contains(active))) return { open: row.dataset.open ?? null, ben: row.dataset.ben ?? null };
+  }
+  return null;
+}
+
+// After Escape closed something in that row (a question, or the row itself):
+// the keyboard is on the row again, or on its Delete when only the question went.
+function _backToRow(where) {
+  if (where === null) return;
+  const row = [...el('view').querySelectorAll('.row.tap')].find(node => (node.dataset.open ?? null) === where.open && (node.dataset.ben ?? null) === where.ben);
+  if (row === undefined) return;
+  const under = row.classList.contains('open') ? row.nextElementSibling : null;
+  const again = under !== null && !under.classList.contains('row') ? under.querySelector('button[data-act="delete"]') : null;
+  (again ?? row).focus({ preventScroll: true });
 }
 
 // ── The browser's history ─────────────────────────────────────────────────────
@@ -318,7 +364,11 @@ export function initNav() {
   // already dealt with the key (its own picker) has said so.
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    if (_closeTop()) e.preventDefault();
+    if (_closeTop(true)) { e.preventDefault(); return; }
+    // The transaction form (0.43): Escape is its own way out, Cancel or Back,
+    // with whatever that does to what was typed. Not while the page is covered.
+    const out = state.locked !== true && state.section === 'add' ? el('addCancel') ?? el('addBack') : null;
+    if (out !== null && out.closest('[inert]') === null) { e.preventDefault(); out.click(); }
   });
   globalThis.addEventListener?.('popstate', _onPop);
   onDraw(() => { _syncLayer(); _syncTitle(); });

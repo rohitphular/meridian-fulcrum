@@ -9,7 +9,7 @@ const path = require('node:path');
 const DIR = path.resolve(__dirname, '../../app/sections');
 const SECTION_FILES = {
   add: ['add.js', 'add-draft.js', 'add-payee.js', 'add-form.js'],
-  transactions: ['transactions.js', 'transactions-selection.js', 'transactions-rows.js'],
+  transactions: ['transactions.js', 'transactions-selection.js', 'transactions-rows.js', 'transactions-cells.js', 'transactions-waiting.js'],
   settings: ['settings.js', 'settings-sync.js', 'settings-beneficiaries.js'],
 };
 

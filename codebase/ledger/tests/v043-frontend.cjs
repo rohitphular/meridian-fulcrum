@@ -1,0 +1,239 @@
+// Version 0.43, the page's side: what the review and the walkthrough of 0.42
+// left open. Escape closes an open row and the form; the keyboard goes
+// somewhere sensible after a save; Undo is one Tab away; a list over the page
+// keeps Tab inside it; Transactions is read in columns on a wide window and
+// shows what is waiting to be sent; an import's reason is under its row on a
+// phone; every font size is one of the type scale. The page draws what the
+// server sends and decides nothing.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { test } = require('node:test');
+const { stubDom } = require('./support/stub-dom.cjs');
+const { sectionSource } = require('./support/section-source.cjs');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const load = file => import(path.join(ROOT, file));
+const sheets = ['app/style/ledger.css', 'app/style/ledger-additions.css'];
+const css = sheets.map(read).join('');
+const tokens = read('_shared/style-tokens.css');
+
+// ── Transactions in columns ───────────────────────────────────────────────────
+
+const COLUMNS = [{ key: 'what', label: 'Payee or description' }, { key: 'category', label: 'Category' }, { key: 'account', label: 'Account' }, { key: 'amount', label: 'Amount' }];
+
+test('the words over the columns are the server\u2019s, in its order; a server that sends none gets no header and a plain row', async () => {
+  stubDom();
+  const { columnHead, listColumns, rowCells, amountNotes } = await load('app/sections/transactions-cells.js');
+  assert.equal(columnHead({ columns: COLUMNS }),
+    '<div class="tx-cols" aria-hidden="true"><span class="tx-cols-b"><span>Payee or description</span><span>Category</span><span>Account</span></span><span class="tx-cols-a">Amount</span></div>');
+  assert.ok(columnHead({ columns: COLUMNS }, true).startsWith('<div class="tx-cols pick"'));
+  for (const none of [{}, { columns: null }, { columns: [] }, { columns: [{ key: 'what' }] }, { columns: [{ key: 'what', label: 'One' }] }]) assert.equal(columnHead(none), '', JSON.stringify(none));
+  assert.deepEqual(listColumns({ columns: 'no' }), []);
+
+  const row = { cells: { what: 'Corner <Grocer>', detail: 'Weekly & more', category: 'Groceries', account: 'Everyday' }, small_text: '', converted_text: '\u2248 \u00a310.60' };
+  assert.equal(rowCells(row, COLUMNS), '<div class="m tx-d">Weekly &amp; more</div><div class="tx-c">Groceries</div><div class="tx-c">Everyday</div>');
+  assert.equal(rowCells(row, COLUMNS, 'span'), '<span class="m tx-d">Weekly &amp; more</span><span class="tx-c">Groceries</span><span class="tx-c">Everyday</span>');
+  assert.equal(rowCells({ cells: null }, COLUMNS), '');
+  assert.equal(rowCells(row, []), '');
+  // Under the amount: what arrived in the other currency, then about what it was in the display currency.
+  assert.equal(amountNotes(row), '<small>\u2248 \u00a310.60</small>');
+  assert.equal(amountNotes({ small_text: 'arrived \u20b91,000', converted_text: '' }), '<small>arrived \u20b91,000</small>');
+  assert.equal(amountNotes({ small_text: '' }), '');
+});
+
+test('the list holds no column name, and the stylesheet alone decides by the window\u2019s width whether a row is read across or stacked', () => {
+  const source = sectionSource('transactions');
+  for (const word of ['Category', 'Account<', 'Amount<', 'Payee or description', 'Totals are in']) assert.equal(source.includes(word), false, word);
+  assert.ok(source.includes("el('txList').classList.toggle('tx-columns', columns !== '');"));
+  assert.ok(source.includes('<p class="hint tx-conv">${esc(d.converted_note)}</p>'));
+  assert.equal(/innerWidth|matchMedia/.test(source), false);
+  // Out of sight below 1280px; a grid from there.
+  assert.ok(css.includes('.tx-cols,.tx-d,.tx-c{display:none}'));
+  const wide = css.slice(css.indexOf('@media(min-width:1280px){\n  #txList.tx-columns{'));
+  assert.ok(wide.startsWith('@media(min-width:1280px){\n  #txList.tx-columns{--tx-grid:minmax(0,2.2fr) minmax(0,1.1fr) minmax(0,1.5fr);--tx-amt:168px}'));
+  assert.ok(wide.includes('#txList.tx-columns .tx-cols-a,#txList.tx-columns .tx-cols~.row>.amt{flex:0 0 var(--tx-amt);max-width:none;text-align:right}'));
+});
+
+// ── What is waiting to be sent ────────────────────────────────────────────────
+
+test('a transaction saved offline is a row of the list, marked as waiting and as it was typed; nothing waiting draws nothing', async () => {
+  stubDom();
+  const { waitingListRow, waitingBlock } = await load('app/sections/transactions-waiting.js');
+  const { WORDS } = await load('app/core/offline.js');
+  const entry = { body: { request_id: 'r-1', from_amount: '12.50', description: 'Lunch <b>', payee_name: 'Cafe', occurred_at: '2026-12-15T12:30' }, refused: '' };
+  const html = waitingListRow(entry);
+  assert.ok(html.startsWith('<div class="row tap tx-wait" data-waiting="r-1" role="button" tabindex="0"'), html);
+  assert.ok(html.includes('<div class="t">Lunch &lt;b&gt;</div>') && html.includes('<div class="amt">12.50</div>') && html.includes('2026-12-15 12:30'));
+  assert.ok(html.includes(`<span class="badge warn">${WORDS.waiting}</span>`));
+  assert.ok(waitingListRow({ ...entry, refused: 'No.' }).includes('<span class="badge neg">'));
+  assert.equal(waitingBlock([]), '');
+  const block = waitingBlock([entry, { ...entry, body: { ...entry.body, request_id: 'r-2' } }]);
+  assert.ok(block.startsWith('<div class="card tx-waiting" id="txWaiting">') && block.includes('data-waiting="r-2"') && block.includes(`2 ${WORDS.pill}`));
+  // The page formats no money and looks no name up for them.
+  const source = read('app/sections/transactions-waiting.js');
+  assert.equal(/toFixed|Intl\.|toLocaleString/.test(source), false);
+});
+
+test('Edit on a device that says it is offline says so on the list instead of opening a screen that cannot load', () => {
+  const source = read('app/sections/transactions.js');
+  assert.ok(/if \(offline\(\)\) \{ showMsg\(WORDS\.edit_offline, 'warn'\); return; \}/.test(source), 'the guard is before the form is opened');
+  const words = read('app/core/offline.js');
+  assert.ok(/edit_offline: '[^']*offline[^']*'/.test(words));
+});
+
+// ── Keyboard ──────────────────────────────────────────────────────────────────
+
+test('Tab stays inside a list that is open over the page: from its last control to its first, and back', async () => {
+  globalThis.document = stubDom().document;
+  const { trapTab } = await load('_shared/ui.js');
+  const made = name => ({ name, hidden: false, getClientRects: () => [1], focused: 0, focus() { this.focused++; } });
+  const first = made('first'), middle = made('middle'), last = made('last');
+  let handler = null;
+  const dialog = { addEventListener: (type, fn) => { if (type === 'keydown') handler = fn; }, querySelectorAll: () => [first, middle, last], contains: node => [first, middle, last].includes(node) };
+  trapTab(dialog);
+  const press = (active, shiftKey = false) => { globalThis.document.activeElement = active; const e = { key: 'Tab', shiftKey, stopped: false, preventDefault() { this.stopped = true; } }; handler(e); return e.stopped; };
+  assert.equal(press(last), true);
+  assert.equal(first.focused, 1);
+  assert.equal(press(first, true), true);
+  assert.equal(last.focused, 1);
+  // In the middle the browser moves the focus itself.
+  assert.equal(press(middle), false);
+  assert.equal(press(middle, true), false);
+  // From outside (the dialog itself, the address bar): back in.
+  assert.equal(press(dialog), true);
+  assert.equal(first.focused, 2);
+  // Both lists over the page use it.
+  assert.ok(read('app/core/attention.js').includes('trapTab('));
+  assert.ok(read('app/core/offline.js').includes('trapTab('));
+});
+
+test('a save says where the keyboard goes, and the first draw that has it gives it the focus; a later draw gives it back only if a draw took it away', async () => {
+  globalThis.document = stubDom().document;
+  const { focusNext, takeFocus, byAttr } = await load('app/core/paint.js');
+  assert.equal(byAttr('data-open', 'a"b'), '[data-open="a\\"b"]');
+  const node = { tabIndex: 0, disabled: false, focused: 0, hasAttribute: () => true, setAttribute() {}, focus() { this.focused++; globalThis.document.activeElement = this; } };
+  const other = { tabIndex: 0 };
+  let has = false;
+  const root = { querySelector: selector => (has && selector === '#saved' ? node : null), contains: n => n === node || n === other };
+  globalThis.document.activeElement = globalThis.document.body;
+  assert.equal(takeFocus(root), false, 'nothing was asked for');
+  focusNext(['#gone', '#saved']);
+  assert.equal(takeFocus(root), false, 'the loading state does not have it: the wish is kept');
+  has = true;
+  assert.equal(takeFocus(root), true);
+  assert.equal(node.focused, 1);
+  // A second draw replaced the control: the focus fell to the page, and comes back.
+  globalThis.document.activeElement = globalThis.document.body;
+  assert.equal(takeFocus(root), true);
+  assert.equal(node.focused, 2);
+  // The user has moved on inside the screen: it is left alone.
+  globalThis.document.activeElement = other;
+  assert.equal(takeFocus(root), false);
+  assert.equal(node.focused, 2);
+  // Somewhere outside the screen (the navigation): never taken from there.
+  focusNext('#saved');
+  globalThis.document.activeElement = { contains: () => false };
+  assert.equal(takeFocus(root), false);
+  assert.equal(node.focused, 2);
+});
+
+test('each save that used to leave the keyboard on the page names where it goes; Escape closes an open row and the form', () => {
+  const wishes = {
+    'app/sections/budget.js': "focusNext('#budAmount');",
+    'app/sections/insights.js': "focusNext('.ins-spans ' + byAttr('data-span', b.dataset.span));",
+    'app/sections/payees.js': "focusNext('.row.tap' + byAttr('data-open', id));",
+    'app/sections/settings.js': "focusNext('button' + byAttr('data-edit', key));",
+    'app/sections/settings-beneficiaries.js': "'.row.tap' + byAttr('data-ben', row.beneficiary_key)",
+    'app/core/nav.js': "focusNext('#txRoot button[data-mode]');",
+    'app/sections/recurring.js': "focusNext('.row.tap' + byAttr('data-open', id + ':' + date));",
+  };
+  for (const [file, call] of Object.entries(wishes)) assert.ok(read(file).includes(call), file);
+  const nav = read('app/core/nav.js');
+  assert.ok(nav.includes('export function closeRow(s)'));
+  assert.ok(/e\.key !== 'Escape' \|\| e\.defaultPrevented/.test(nav));
+  assert.ok(nav.includes("state.section === 'add' ? el('addCancel') ?? el('addBack') : null"), 'Escape leaves the form the way its own buttons do, so an unsaved draft is asked about as before');
+  // Undo is the next Tab stop while its toast is up.
+  const ui = read('_shared/ui.js');
+  assert.ok(ui.includes('_wireTab') && ui.includes('msgAction'));
+});
+
+// ── Recurring: Not this one, Show the transaction ─────────────────────────────
+
+test('Recurring sends Not this one as the server names it, offers the server\u2019s Undo, and Show the transaction opens that row in its month', () => {
+  const source = read('app/sections/recurring.js');
+  assert.ok(source.includes("const _OCCURRENCE = ['skip', 'unskip', 'unlink'];"));
+  assert.equal(source.includes('Not this one'), false, 'the label is the server\u2019s');
+  assert.equal(source.includes('Show the transaction'), false);
+  assert.ok(source.includes('openNext: show.open'));
+  const api = read('app/core/api.js');
+  assert.ok(/unlinkRecurring:\s+\(id, date\) => _post\(\{ action: 'unlink_recurring', id, date \}\)/.test(api));
+  assert.ok(/rematchRecurring:\s+\(id, transactionId\) => _post\(\{ action: 'rematch_recurring', id, transaction_id: transactionId \}\)/.test(api));
+  assert.ok(/lg:reload/.test(source));
+});
+
+// ── Import: the reason under its row ──────────────────────────────────────────
+
+test('an import preview carries each row\u2019s reason twice in the markup, and the stylesheet shows the column on a wide window and the line under the row on a narrow one', () => {
+  const source = read('app/sections/import-table.js');
+  assert.ok(source.includes('<td class="imp-why">${esc(row.reason)}</td>'));
+  assert.ok(source.includes('`<tr class="imp-${esc(row.status)} imp-under"><td colspan="${span}"><span class="imp-reason">${esc(row.reason)}</span></td></tr>`'));
+  assert.ok(source.includes("row.reason === '' ? ''"), 'a row with nothing to say gets no line');
+  assert.ok(css.includes('.imp-table tr.imp-under{display:none}'));
+  const narrow = css.slice(css.indexOf('@media(max-width:719px){\n  .imp-table th:nth-child(3)'));
+  assert.ok(narrow.startsWith('@media(max-width:719px){\n  .imp-table th:nth-child(3),.imp-table td.imp-why{display:none}\n  .imp-table tr.imp-under{display:table-row}'));
+  assert.ok(narrow.includes('.imp-reason{display:block;position:sticky;left:0;'));
+});
+
+// ── Small things ──────────────────────────────────────────────────────────────
+
+test('a group of categories is one block that a column never parts; a long Recurring line is cut on a phone until its row is opened', () => {
+  assert.ok(read('app/sections/categories.js').includes('`<div class="cat-group"><div class="day">'));
+  assert.ok(css.includes('.cat-group{break-inside:avoid}'));
+  assert.ok(css.includes('.rec-list .rec-item:not(.open) .row .m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}'));
+  assert.ok(css.includes('.kvt tr:has(button.link)>*{vertical-align:middle}'));
+});
+
+test('the month that was chosen is kept on this device and read back on a reload', async () => {
+  const source = read('app/core/months.js');
+  assert.ok(source.includes('export function keptMonth()') || source.includes('export const keptMonth'));
+  assert.ok(/store\b/.test(source), 'through the one place that reaches localStorage');
+});
+
+test('Home\u2019s legend shows the server\u2019s share beside each part, and an account group\u2019s heading the server\u2019s count', () => {
+  assert.ok(read('app/sections/home.js').includes('share_text'));
+  assert.ok(read('app/sections/accounts.js').includes('heading_text'));
+  assert.equal(/Math\.round\([^)]*100/.test(read('app/sections/home.js')), false, 'no share is worked out on the page');
+});
+
+// ── The type scale ────────────────────────────────────────────────────────────
+
+test('every font size in both stylesheets is one of the type scale; no size is a number of its own', () => {
+  const scale = [...tokens.matchAll(/--text-([a-z0-9]+):\s*([\d.]+)px;/g)].map(match => [match[1], Number(match[2])]);
+  assert.deepEqual(scale.map(([name]) => name), ['2xs', 'xs', 'sm', 'base', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl', '8xl', '9xl']);
+  assert.deepEqual(scale.map(([, px]) => px), [11, 12, 12.5, 13, 14, 15, 16, 18, 20, 22, 24, 26, 30, 34, 40]);
+  for (const file of sheets) {
+    const sheet = read(file);
+    const sizes = [...sheet.matchAll(/font-size:([^;}]+)/g)].map(match => match[1].trim());
+    assert.ok(sizes.length > 10, file);
+    // 0 hides the words of a button that is only its icon; inherit and 1em follow the parent.
+    for (const size of sizes) assert.ok(/^var\(--text-[a-z0-9]+\)$/.test(size) || ['0', 'inherit', '1em'].includes(size), `${file}: font-size:${size}`);
+    const shorthand = [...sheet.matchAll(/font:([^;}]+)/g)].map(match => match[1]);
+    for (const value of shorthand) assert.equal(/(^|\s)[\d.]+px/.test(value), false, `${file}: font:${value}`);
+    for (const used of sheet.matchAll(/var\(--text-([a-z0-9]+)\)/g)) assert.ok(scale.some(([name]) => name === used[1]), `${file}: --text-${used[1]} is not in the scale`);
+  }
+  // No token is left that nothing uses.
+  for (const [name] of scale) assert.ok(css.includes(`var(--text-${name})`) || tokens.includes(`var(--text-${name})`), `--text-${name} is used`);
+});
+
+test('no file of the app or of its API is over 500 lines, except the two that were before 0.43', () => {
+  const over = [];
+  for (const dir of ['app', 'app/core', 'app/sections', 'app/style', '_shared', 'api']) {
+    for (const file of fs.readdirSync(path.join(ROOT, dir))) {
+      if (!/\.(js|gs|css|html)$/.test(file)) continue;
+      if (read(path.join(dir, file)).split('\n').length - 1 > 500) over.push(dir + '/' + file);
+    }
+  }
+  assert.deepEqual(over.sort(), ['api/import-table-rows.gs', 'app/sections/add.js']);
+});

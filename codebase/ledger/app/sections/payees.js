@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw, tieHints } from '../core/paint.js';
+import { draw, tieHints, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
@@ -283,6 +283,8 @@ async function _send(id, call) {
   _sending = false;
   if (response.ok === true) {
     showMsg(response.data.message);
+    // The keyboard goes to the row that was saved (0.43).
+    focusNext('.row.tap' + byAttr('data-open', id));
     document.dispatchEvent(new CustomEvent('lg:reload'));
     return;
   }
@@ -307,6 +309,7 @@ async function _create() {
   _sending = false;
   if (response.ok === true) {
     showMsg(response.data.message);
+    focusNext('#payNew');
     document.dispatchEvent(new CustomEvent('lg:reload'));
     return;
   }

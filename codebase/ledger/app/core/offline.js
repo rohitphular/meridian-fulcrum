@@ -8,7 +8,7 @@
 import { state } from './state.js';
 import { el, esc } from './utils.js';
 import { fill, keepFocus } from './paint.js';
-import { icon, button, message } from './ui.js';
+import { icon, button, message, trapTab } from './ui.js';
 import { waiting, discard, sendWaiting } from './outbox.js';
 
 export const WORDS = {
@@ -28,6 +28,11 @@ export const WORDS = {
   sent_one:    'The waiting transaction was sent.',
   sent_many:   '{count} waiting transactions were sent.',
   refused:     'The server did not take it. Its answer is shown with the transaction.',
+  // In the Transactions list (sections/transactions-waiting.js, 0.43).
+  waiting:      'waiting',
+  waiting_line: 'Saved on this device only',
+  waiting_open: 'Show what is waiting to send',
+  edit_offline: 'This device is offline. A transaction can be changed once you are back online.',
 };
 
 // ── The sign-in gate ──────────────────────────────────────────────────────────
@@ -76,14 +81,22 @@ export function paintPill() {
 // "Discard?", `note` a line about the last Send now ({ tone, text } or null).
 const _list = { asking: null, note: null, busy: false };
 
+// What an entry says wherever it is listed (here and in the Transactions
+// list): the amount, the date and the words as they were typed.
+export function waitingWords(entry) {
+  const body = entry.body;
+  return {
+    amount: body.from_amount ?? body.to_amount ?? '',
+    words: [body.description, body.payee_name].find(text => typeof text === 'string' && text !== '') ?? WORDS.no_text,
+    when: String(body.occurred_at ?? '').replace('T', ' '),
+  };
+}
+
 // One entry as it was typed: the amount, then the date and the description.
 // Nothing is formatted or looked up: the page knows no currency and no name.
 export function waitingRow(entry, asking) {
-  const body = entry.body;
-  const id = body.request_id;
-  const amount = body.from_amount ?? body.to_amount ?? '';
-  const words = [body.description, body.payee_name].find(text => typeof text === 'string' && text !== '') ?? WORDS.no_text;
-  const when = String(body.occurred_at ?? '').replace('T', ' ');
+  const id = entry.body.request_id;
+  const { amount, words, when } = waitingWords(entry);
   const acts = asking
     ? `<span class="ob-ask">${esc(WORDS.discard_ask)}</span>`
       + button(WORDS.discard_yes, { iconName: 'trash', variant: 'danger', data: { id, act: 'yes' } })
@@ -163,6 +176,7 @@ export function initOffline() {
   });
   // Escape closes the list and nothing under it (core/nav.js listens on the document).
   el('outboxDialog').addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
+  trapTab(el('outboxDialog'));
   el('outboxDialog').addEventListener('close', () => { _list.asking = null; _list.note = null; });
 
   // The outbox changed (kept, sent, discarded, refused).

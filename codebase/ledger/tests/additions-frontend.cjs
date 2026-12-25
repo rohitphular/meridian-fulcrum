@@ -45,7 +45,7 @@ test('Budget draws planned surplus between the form and the lists: the title, th
   const card = plannedCard(data.planned);
   assert.ok(html.includes(card) && card !== '');
   assert.ok(html.indexOf('bud-set') < html.indexOf('bud-plan') && html.indexOf('bud-plan') < html.indexOf('class="two"'));
-  assert.equal(text(card), 'Planned surplus £4,950 Expected income £6,400 − commitments £1,000 − targets £450. Rent has a target and a recurring transaction: the recurring amount is a commitment, and only the rest of the target is counted as a target.');
+  assert.equal(text(card), 'Planned surplus £4,950 Expected income £6,400 − commitments £1,000 − targets £450. Rent: the recurring amount is a commitment, and only the rest of its target is counted.');
   // The figure is in the ink of money: no colour unless the server says the plan is short.
   assert.match(card, /<dt>Planned surplus<\/dt><dd><b>£4,950<\/b><small>/);   // one line since 0.41: the strip's label, figure and sentence
   assert.doesNotMatch(card, /neg|pos/);
@@ -152,7 +152,7 @@ test('Payees says what its three summaries cover, in the server\u2019s words, an
 });
 
 test('the styles for the new pieces exist, and none of them sets a width that could push a phone sideways', () => {
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   for (const name of ['.bud-plan', '.bud-all', '.home-worth', '.pay-cover']) assert.ok(css.includes(name + '{') || css.includes(name + ' '), name);
   const mine = css.split('\n').filter(line => /\.bud-plan|\.bud-all|\.home-worth|\.pay-cover/.test(line)).join('\n');
   assert.doesNotMatch(mine, /(^|[;{])width:\s*\d+px|min-width:\s*(1[3-9]\d|[2-9]\d\d)px/);
@@ -196,6 +196,6 @@ test('the restore\u2019s words and its two switches are written the same in the 
 });
 
 test('the page and the backend are both version 0.34', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.42';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.42';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.43';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.43';/);
 });

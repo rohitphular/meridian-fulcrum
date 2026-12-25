@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw, fill } from '../core/paint.js';
+import { draw, fill, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { loadOptions } from '../core/options.js';
@@ -132,7 +132,9 @@ function _row(row, r, d) {
   const own = row.confirm !== null || open ? occurrenceActs(row) : '';
   const note = open && typeof row.note === 'string' && row.note !== '' ? `<span class="tx-ask">${esc(row.note)}</span>` : '';
   const acts = open && item !== undefined ? _acts(item.actions, d, row.id) : '';
-  const all = note + confirm + own + acts;
+  // The way to the transaction that stands for it (0.43), in the server's words.
+  const show = open && row.show !== null && typeof row.show === 'object' && typeof row.show.label === 'string' ? button(row.show.label, { iconName: row.show.icon, data: { show: row.key } }) : '';
+  const all = note + confirm + own + show + acts;
   // One item (0.42): the row and, beside it on a wide window, what can be done with it.
   return `<div class="rec-item${open ? ' open' : ''}"><div class="row tap${open ? ' open' : ''}" data-open="${esc(row.key)}" role="button" tabindex="0" aria-expanded="${open}">`
     + `<span class="datechip" title="${esc(row.day_label)}"><b>${esc(row.day)}</b>${esc(row.month_short)}</span>`
@@ -337,22 +339,48 @@ async function _save() {
   _refused(response);
 }
 
-// Skip one occurrence, or expect it again. The server's sentence is shown, and
-// after a skip its Undo, which expects the occurrence again.
-async function _occurrence(act, id, date) {
+// Opens Transactions on the month of the transaction that stands for this
+// occurrence, with that row open. Which month and which row are the server's.
+function _show(key) {
+  const row = state.recurring.data.rows.find(entry => entry.key === key);
+  const show = row === undefined ? null : row.show;
+  if (show === null || typeof show !== 'object' || typeof show.section !== 'string' || typeof show.open !== 'string') return;
+  // The whole month, unfiltered, so the row is in it.
+  state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', openNext: show.open };
+  focusNext('.row.tap' + byAttr('data-open', show.open), { scroll: true });
+  if (typeof show.month === 'string' && show.month !== '' && show.month !== state.month) { state.month = show.month; document.dispatchEvent(new CustomEvent('lg:month')); }
+  document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: show.section } }));
+}
+
+// The actions a row of the month can carry of its own (the server's `acts`).
+const _OCCURRENCE = ['skip', 'unskip', 'unlink'];
+
+// Skip one occurrence, expect it again, or say the transaction found for it
+// is not this one. The server's sentence is shown, with its Undo where it
+// sends one: after a skip the occurrence is expected again, after "Not this
+// one" the transaction stands for it again (`back`).
+async function _occurrence(act, id, date, back = null) {
   if (_sending) return;
   _sending = true;
-  const response = act === 'skip' ? await LedgerAPI.skipRecurring(id, date) : await LedgerAPI.unskipRecurring(id, date);
+  const response = back !== null ? await back()
+    : act === 'skip' ? await LedgerAPI.skipRecurring(id, date)
+    : act === 'unlink' ? await LedgerAPI.unlinkRecurring(id, date)
+    : await LedgerAPI.unskipRecurring(id, date);
   _sending = false;
+  // The keyboard goes back to the row it was used on.
+  focusNext('.row.tap' + byAttr('data-open', id + ':' + date));
   if (response.ok !== true) {
     // Changed somewhere else, or no longer what the screen shows: say so and show what is there now.
     showMsg(response.message, 'warn');
     document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
     return;
   }
-  const undo = act === 'skip' ? response.data.undo ?? null : null;
-  showMsg(response.data.message, 'success', undo !== null && typeof undo === 'object' && typeof undo.label === 'string' && undo.label !== ''
-    ? { label: undo.label, seconds: undo.seconds, run: () => _occurrence('unskip', id, date) } : null);
+  const undo = back === null && (act === 'skip' || act === 'unlink') ? response.data.undo ?? null : null;
+  const transactionId = response.data.transaction_id;
+  const run = act === 'skip' ? () => _occurrence('unskip', id, date)
+    : typeof transactionId === 'string' && transactionId !== '' ? () => _occurrence('rematch', id, date, () => LedgerAPI.rematchRecurring(id, transactionId)) : null;
+  showMsg(response.data.message, 'success', run !== null && undo !== null && typeof undo === 'object' && typeof undo.label === 'string' && undo.label !== ''
+    ? { label: undo.label, seconds: undo.seconds, run } : null);
   document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
 }
 
@@ -385,9 +413,10 @@ function _attachEvents() {
       if (b.id === 'recStop' || b.id === 'recStopNo') { r.form.stopping = b.id === 'recStop'; r.form.error = ''; _repaint(); return; }
       if (b.id === 'recStopYes') { _stop(); return; }
       if (b.dataset.confirm !== undefined) { _confirm(b.dataset.confirm); return; }
+      if (b.dataset.show !== undefined) { _show(b.dataset.show); return; }
       // Each action a row can carry opens its own form; a new one from the server opens nothing until it has one here.
       if (b.dataset.act === 'edit') _openForm(b.dataset.id);
-      if (b.dataset.act === 'skip' || b.dataset.act === 'unskip') _occurrence(b.dataset.act, b.dataset.id, b.dataset.date);
+      if (_OCCURRENCE.includes(b.dataset.act)) _occurrence(b.dataset.act, b.dataset.id, b.dataset.date);
       return;
     }
     if (e.target.closest('.row-acts') !== null) return;

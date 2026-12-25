@@ -164,6 +164,6 @@ test('the sections work no figure out and name no report: the words and numbers 
     }
   }
   assert.equal(/toFixed|parseFloat|Number\(/.test(code('app/sections/home.js')), false);
-  const css = read('app/style/ledger.css');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
   for (const rule of ['.home-earlier', '.report-note']) assert.ok(css.includes(rule), rule);
 });

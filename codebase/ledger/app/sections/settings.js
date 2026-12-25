@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw } from '../core/paint.js';
+import { draw, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc, runMode } from '../core/utils.js';
 import { readSession, lockNow } from '../core/auth.js';
@@ -148,6 +148,7 @@ async function _save(key) {
   _sending = false;
   if (response.ok !== true) { showMsg(response.message, 'warn'); return; }
   showMsg('Saved.');
+  focusNext('button' + byAttr('data-edit', key));   // back on the row's Change button
   document.dispatchEvent(new CustomEvent('lg:reload'));
 }
 

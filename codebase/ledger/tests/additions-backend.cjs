@@ -86,13 +86,13 @@ test('a subcategory that is both a commitment and a target counts the recurring 
   const planned = p.planned();
   // Rent counts as the 1,000 that recurs and the 200 of its 1,200 target that is left: 6,400 − 1,000 − (200 + 250).
   assert.deepEqual([planned.amount, planned.commitments, planned.targets], ['4950.00', '1000.00', '450.00']);
-  assert.equal(planned.note, 'Rent has a target and a recurring transaction: the recurring amount is a commitment, and only the rest of the target is counted as a target.');
+  assert.equal(planned.note, 'Rent: the recurring amount is a commitment, and only the rest of its target is counted.');
   // A second one: the sentence names both.
   p.recurring({ name: 'Shop', subcategory_key: 'groceries', from_account_id: p.ids.bank, amount: '200', day_of_month: '5' });
   const both = p.planned();
   // Groceries: 200 recurs, 50 of its 250 target is left. 6,400 − 1,200 − (200 + 50).
   assert.deepEqual([both.amount, both.commitments, both.targets], ['4950.00', '1200.00', '250.00']);
-  assert.equal(both.note, 'Rent and Groceries each have a target and a recurring transaction: the recurring amounts are commitments, and only the rest of each target is counted as a target.');
+  assert.equal(both.note, 'Rent and Groceries: the recurring amounts are commitments, and only the rest of each target is counted.');
 });
 
 test('with income expected and no target yet the figure is income less commitments, and the line says no target applies', () => {
@@ -792,5 +792,5 @@ test('the restore\u2019s tabs are every tab the job copies, in an order where a 
   assert.match(config, /const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';/);
   assert.match(config, /const RESTORE_ALLOWED_VALUE {4}= 'yes';/);
   assert.match(config, /const RESTORE_CONFIRM_TEXT {5}= 'RESTORE LEDGER SHEET';/);
-  assert.match(config, /const APP_VERSION {5}= '0\.42';/);
+  assert.match(config, /const APP_VERSION {5}= '0\.43';/);
 });

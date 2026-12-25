@@ -112,9 +112,15 @@ export function tablePreview(imp) {
       `<button type="button" data-filter="${esc(filter.key)}" aria-pressed="${filter.key === imp.filter}">${esc(filter.label)} <span class="badge">${esc(filter.count)}</span></button>`).join('')}</div>`;
   const head = `<th scope="col" class="n">${esc(t.row_label)}</th><th scope="col">${esc(t.status_label)}</th><th scope="col">${esc(t.reason_label)}</th>`
     + t.columns.map(column => `<th scope="col"${column.num === true ? ' class="n"' : ''}>${esc(column.label)}</th>`).join('');
+  // A narrow window cannot hold the Why column beside the file's own (0.43):
+  // there the reason is a line of its own under its row, kept in sight while
+  // the columns scroll sideways, and the column is put away (the stylesheet
+  // shows one or the other, never both).
+  const span = 3 + t.columns.length;
   const body = rows.map(row => `<tr class="imp-${esc(row.status)}"><td class="n">${esc(row.line_text)}</td>`
     + `<td><span class="badge ${esc(row.tone)}">${esc(row.status_text)}</span></td><td class="imp-why">${esc(row.reason)}</td>`
-    + row.cells.map((cell, i) => `<td${t.columns[i].num === true ? ' class="n"' : ''}>${esc(cell)}</td>`).join('') + '</tr>').join('');
+    + row.cells.map((cell, i) => `<td${t.columns[i].num === true ? ' class="n"' : ''}>${esc(cell)}</td>`).join('') + '</tr>'
+    + (row.reason === '' ? '' : `<tr class="imp-${esc(row.status)} imp-under"><td colspan="${span}"><span class="imp-reason">${esc(row.reason)}</span></td></tr>`)).join('');
   return message('info', t.summary)
     + t.notes.map(note => `<p class="hint imp-wrap">${esc(note)}</p>`).join('')
     + `<p class="hint imp-wrap">${esc(t.commit_hint)}</p>`

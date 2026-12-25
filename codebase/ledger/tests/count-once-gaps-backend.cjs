@@ -122,8 +122,8 @@ test('Debts: Monthly repayments leaves out what goes to cards and buy now pay la
   assert.equal(figureOf(view, 'to_pay').amount, (200 * 9 + 50 * 3).toFixed(2));
   // The timeline steps the same total down: a card's end takes nothing off it, and says why.
   assert.deepEqual(view.timeline.rows.map(row => [row.name, row.frees, row.remaining, row.text]), [
-    ['Klarna', '50.00', '200.00', 'its £50 a month is not in Monthly repayments \u2192 repayments stay at £200'],
-    ['Lendable', '200.00', '0.00', 'frees £200 a month \u2192 repayments fall to £0'],
+    ['Klarna', '50.00', '200.00', 'its £50 a month is not in Monthly repayments \u2192 they stay at £200'],
+    ['Lendable', '200.00', '0.00', 'frees £200 a month \u2192 Monthly repayments fall to £0, card repayments go on'],
   ]);
 });
 
@@ -167,8 +167,8 @@ test('Recurring: a card repayment with no recurring spending on the card is a co
   // Budget's planned surplus has the same commitments, to the penny.
   const planned = s.get({ action: 'view_budget', month: '2026-12' }).planned;
   assert.deepEqual([planned.income, planned.commitments, planned.cards, planned.cards_counted, planned.amount], ['2000.00', '1440.00', '350.00', '30.00', '560.00']);
-  assert.equal(planned.note, '£350 of repayments to credit card and buy now pay later accounts is not a commitment here: the recurring spending on them already is. '
-    + '£30 of repayments to buy now pay later accounts is a commitment: no recurring spending on them covers it.');
+  assert.equal(planned.note, '£350 to credit card and buy now pay later accounts is left out: recurring spending on them is already a commitment. '
+    + '£30 to buy now pay later accounts is a commitment: no recurring spending covers it.');
 });
 
 test('Recurring: the cover is worked out in the display currency, card by card, for a card and a repayment in another currency', () => {
@@ -193,20 +193,20 @@ test('Budget: a card repayment that is a commitment pays for what the targets pl
   // No target: the repayment is all that is known to leave the bank.
   let p = planned();
   assert.deepEqual([p.commitments, p.cards, p.cards_counted, p.targets_on_cards, p.targets, p.amount, p.text], ['1100.00', '0.00', '300.00', '0.00', '0.00', '900.00', '£900']);
-  assert.equal(p.note, '£300 of repayments to credit card accounts is a commitment: no recurring spending on them covers it.');
+  assert.equal(p.note, '£300 to credit card accounts is a commitment: no recurring spending covers it.');
   assert.equal(p.line, 'Expected income £2,000 \u2212 commitments £1,100. No target applies to December 2026 yet.');
 
   // Targets smaller than the repayment: the repayment already pays for all of them.
   set('groceries', '100');
   p = planned();
   assert.deepEqual([p.commitments, p.targets_on_cards, p.targets, p.amount], ['1100.00', '100.00', '0.00', '900.00']);
-  assert.equal(p.note, '£300 of repayments to credit card accounts is a commitment, and £100 of the targets is taken to be bought on them, so it is not counted a second time.');
+  assert.equal(p.note, '£300 to credit card accounts is a commitment, and £100 of the targets is bought on them, so it is counted once.');
   // Targets larger than the repayment: only the rest of them is counted on top. 2,000 − 1,100 − (450 − 300).
   set('clothing', '350');
   p = planned();
   assert.deepEqual([p.commitments, p.targets_on_cards, p.targets, p.amount], ['1100.00', '300.00', '150.00', '750.00']);
   assert.equal(p.line, 'Expected income £2,000 \u2212 commitments £1,100 \u2212 targets £150.');
-  assert.equal(p.note, '£300 of repayments to credit card accounts is a commitment, and £300 of the targets is taken to be bought on them, so it is not counted a second time.');
+  assert.equal(p.note, '£300 to credit card accounts is a commitment, and £300 of the targets is bought on them, so it is counted once.');
   // Never more than the plan's own parts: income − commitments − targets is the figure shown.
   assert.equal(Math.round(Number(p.amount) * 100), Math.round(Number(p.income) * 100) - Math.round(Number(p.commitments) * 100) - Math.round(Number(p.targets) * 100));
 
@@ -237,7 +237,7 @@ test('the sentences name the kinds of account by the labels in the sheet, in lis
   s.recurring('Klarna', 'debt-repayment', { from_account_id: s.ids.bank, to_account_id: s.ids.later }, '80');
   s.recurring('Pay', 'monthly-pay', { to_account_id: s.ids.bank }, '2000');
   assert.equal(figureOf(s.get({ action: 'view_debts' }), 'monthly').note, '0% of expected income; £80 to pay in 3 accounts is not counted: what is bought on them is already Spending');
-  assert.equal(s.get({ action: 'view_budget', month: '2026-12' }).planned.note, '£80 of repayments to pay in 3 accounts is a commitment: no recurring spending on them covers it.');
+  assert.equal(s.get({ action: 'view_budget', month: '2026-12' }).planned.note, '£80 to pay in 3 accounts is a commitment: no recurring spending covers it.');
   // No file of the server names a kind of account in a sentence about repayments.
   const fs = require('node:fs'), path = require('node:path');
   for (const file of ['home-core.gs', 'recurring-core.gs', 'recurring-view.gs', 'budgets-core.gs', 'debts-core.gs']) {

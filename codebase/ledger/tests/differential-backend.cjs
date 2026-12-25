@@ -246,8 +246,8 @@ for (const seed of SEEDS) {
       same(display + ' planned repayments to cards, counted', planned.cards_counted, expected.counted);
       same(display + ' planned targets on cards', planned.targets_on_cards, onCards);
       assert.ok(expected.cards > 0 && expected.counted > 0, 'the plan has both parts of a card repayment');
-      assert.ok(planned.note.includes(' of repayments to credit card accounts is not a commitment here'), display + ' planned note: ' + planned.note);
-      assert.ok(planned.note.includes(' of repayments to credit card and buy now pay later accounts is a commitment'), display + ' planned note: ' + planned.note);
+      assert.ok(planned.note.includes(' to credit card accounts is left out'), display + ' planned note: ' + planned.note);
+      assert.ok(planned.note.includes(' to credit card and buy now pay later accounts is a commitment'), display + ' planned note: ' + planned.note);
       const recurring = w.get({ action: 'view_recurring', month: '2026-12' });
       const figure = key => recurring.figures.find(entry => entry.key === key).amount;
       same(display + ' Recurring income', figure('income'), expected.income);

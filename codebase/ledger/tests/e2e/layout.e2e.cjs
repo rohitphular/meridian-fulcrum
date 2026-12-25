@@ -144,7 +144,8 @@ test('from 1280px up the figures are one strip of one row, no taller than 72px: 
 
 // The most there may be, in px, between the top of the body and the first row
 // of the list. Each is under what the screen took before 0.41 (in brackets).
-const FILLED = { transactions: 170 /* 228 */, accounts: 195 /* 353 */, budget: 235 /* 289 */, recurring: 170 /* 262 */, payees: 180 /* about 370 */, categories: 180 /* 232 */, insights: 160 /* 158 */ };
+// Transactions has the words over its columns before the first row since 0.43 (about 36px), from 1280px.
+const FILLED = { transactions: 208 /* 228 */, accounts: 195 /* 353 */, budget: 235 /* 289 */, recurring: 170 /* 262 */, payees: 180 /* about 370 */, categories: 180 /* 232 */, insights: 160 /* 158 */ };
 const EMPTY = { transactions: 140 /* 181 */, accounts: 160 /* 302 */, budget: 130 /* 152 */, recurring: 170 /* 262 */, goals: 115 /* 171 */, payees: 85 /* 125 */, insights: 126 /* 125 */ };
 
 test('the list starts near the top of the body at 1280px and at 2000px, with rows and with none', attempt(() => app, async () => {
@@ -280,7 +281,7 @@ test('Insights offers seven periods, and each of the four short ones draws every
       assert.equal(now.earning.length, pieces, `${label}: ${now.earning.join(' | ')}`);
       assert.ok(now.earning.every(name => name !== ''), label);
       assert.ok(now.bars >= 1, `${label}: a chart with no bars`);
-      assert.match(now.lines[0], new RegExp(`^Over ${pieces} (days|weeks): income \u00a3[\\d,]+, spending \u00a3[\\d,]+, left over \u2212?\u00a3[\\d,]+\\.$`), label);
+      assert.match(now.lines[0], new RegExp(`^Over (${pieces} days|the \\d+ days from \\d+ \\w+( \\d{4})? to \\d+ \\w+ \\d{4}): income \u00a3[\\d,]+, spending \u00a3[\\d,]+, left over \u2212?\u00a3[\\d,]+\\.$`), label);
     } else {
       assert.match(now.earningNeeds, /^(Nothing|No income or spending) was recorded in \d+ \w{3} to \d+ \w{3} 2026\.$/, label);
       assert.equal(now.earning.length, 0, label + ': a chart is drawn beside the sentence that says there is nothing');
@@ -390,7 +391,8 @@ test('Home leads with the month\u2019s figures; what needs attention stands besi
     assert.ok(at.hero !== null && at.att !== null && at.where !== null, width + 'px: the three cards are drawn');
     assert.ok(at.hero.top <= at.view.top + 60, `${width}px: the hero is ${at.hero.top - at.view.top}px down`);
     assert.ok(at.att.left >= at.hero.right && Math.abs(at.att.top - at.hero.top) <= 2, `${width}px: ${JSON.stringify(at)}`);
-    assert.ok(at.att.right <= at.view.right + 1 && at.where.right <= at.hero.right + 1, `${width}px: ${JSON.stringify(at)}`);
+    // From 1500px (0.43) where the money went runs under both, the full width: no column ends long before the other.
+    assert.ok(at.att.right <= at.view.right + 1 && (width >= 1500 ? at.where.right <= at.view.right + 1 && at.where.top >= Math.max(at.hero.bottom, at.att.bottom) : at.where.right <= at.hero.right + 1), `${width}px: ${JSON.stringify(at)}`);
     assert.equal(at.over, 0, width + 'px');
   }
   await page.setViewport(PHONE.width, PHONE.height);
