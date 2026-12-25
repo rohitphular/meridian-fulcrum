@@ -401,3 +401,14 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 
 /* Settings: a value with a Change button beside it stands level with its label (the button is 44px tall, the label one line). */
 .kvt tr:has(button.link)>*{vertical-align:middle}
+
+/* forms use the width (0.44): from 1100px a form that is a whole card (new transaction, account,
+   recurring, goal) spans the body and lays its fields out four across; a wide field takes half.
+   The small questions inside a list (.pay-new, .tx-bulk, .tx-exp, .pay-edit, .imp-edit) keep --form. */
+@media(min-width:1100px){
+.addwrap,.acc-form{max-width:none}
+.add-form .form,.acc-form .form{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+.add-form .field.wide,.acc-form .field.wide{grid-column:span 2}
+.add-form .field.wide:has(>.ctl),.acc-form .field.wide:has(>.ctl){grid-column:1/-1}
+.add-form .add-kind{max-width:calc(50% - 7px)}
+}

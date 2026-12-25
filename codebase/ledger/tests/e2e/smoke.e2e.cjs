@@ -53,7 +53,10 @@ function formWidth(selector) {
   const box = form.getBoundingClientRect();
   const view = document.getElementById('view').getBoundingClientRect();
   const wrong = [];
-  if (box.width > 720.5) wrong.push(`${selector} is ${Math.round(box.width)}px wide`);
+  // From 1100px a form that is a whole card spans the body (0.44); below that it keeps a readable width.
+  const spans = window.matchMedia('(min-width:1100px)').matches && form.matches('.add-form, .acc-form');
+  if (spans && Math.abs(box.width - view.width) > 1) wrong.push(`${selector} is ${Math.round(box.width)}px of the ${Math.round(view.width)}px body`);
+  if (!spans && box.width > 720.5) wrong.push(`${selector} is ${Math.round(box.width)}px wide`);
   if (Math.abs(box.left - view.left) > 1) wrong.push(`${selector} starts ${Math.round(box.left - view.left)}px from the body's left edge`);
   if (view.width >= 720 && box.width < 600) wrong.push(`${selector} is only ${Math.round(box.width)}px wide`);
   return wrong;
@@ -221,9 +224,9 @@ test('the checks themselves find what they are for', attempt(() => app, async ()
   await app.open('transactions');
   await app.newTransaction();
   assert.deepEqual(await page.call(formWidth, '#addForm'), []);
-  await page.eval(`document.querySelector('.addwrap').style.cssText = 'max-width:none'`);
-  assert.ok((await page.call(formWidth, '#addForm')).some(line => /is \d{4}px wide/.test(line)), 'a form as wide as the window is reported');
-  await page.eval(`document.querySelector('.addwrap').style.cssText = 'margin:0 auto'`);
+  await page.eval(`document.querySelector('.addwrap').style.cssText = 'max-width:680px'`);
+  assert.ok((await page.call(formWidth, '#addForm')).some(line => /is 680px of the \d{4}px body/.test(line)), 'a form held narrow on a wide window is reported');
+  await page.eval(`document.querySelector('.addwrap').style.cssText = 'max-width:680px;margin:0 auto'`);
   assert.ok((await page.call(formWidth, '#addForm')).some(line => line.includes('from the body\'s left edge')), 'a centred form is reported');
   await page.eval(`document.querySelector('.addwrap').style.cssText = ''`);
   assert.deepEqual(await page.call(dropdowns, false), []);

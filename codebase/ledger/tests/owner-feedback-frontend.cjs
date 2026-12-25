@@ -41,6 +41,8 @@ test('a form keeps a readable width from the left edge: one token, used by every
   for (const selector of ['.addwrap', '.narrow', '.acc-form', '.pay-new', '.tx-bulk', '.tx-exp', '.pay-edit', '.imp-edit']) {
     assert.equal(new RegExp(selector.replace('.', '\\.') + '\\{[^}]*margin:[^;}]*auto').test(css), false, selector);
   }
+  // 0.44: from 1100px a form that is a whole card spans the body, four fields across; the small questions keep --form.
+  assert.ok(css.includes('@media(min-width:1100px){\n.addwrap,.acc-form{max-width:none}\n.add-form .form,.acc-form .form{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}\n.add-form .field.wide,.acc-form .field.wide{grid-column:span 2}'));
 });
 
 test('lists and card grids use the width: account groups and settings gain columns, Budget\u2019s rows are not held to a line of prose', async () => {

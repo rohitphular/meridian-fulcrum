@@ -120,6 +120,8 @@ words, are the server's (`primary` on the action; `view_accounts.add_action`).
 | Payees | Under 1100px the list comes first and its three summaries after it. |
 | Toast | While the phone's More sheet is open a toast is shown at the top, never over the sheet's tiles. |
 
+**0.44: forms use the width.** From 1100px a form that is a whole card (new transaction, account, recurring, goal) spans the body and lays its fields out four across, a wide field taking half; below 1100px it keeps the readable width `--form`. The small questions inside a list (new payee, bulk change, export, payee edit, import row) keep `--form` at every width.
+
 **0.43: what the 0.42 review and walkthrough left open.**
 
 - **Transactions in columns.** From 1280px the list is read across under a header row:
