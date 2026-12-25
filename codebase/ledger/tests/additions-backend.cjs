@@ -284,7 +284,7 @@ test('the three Payees summaries cover all time after a prune: the same cards th
   const after = p.view('view_payees');
   assert.deepEqual(after.cards, before.cards);
   assert.equal(after.cards_note, 'The three summaries cover all time.');
-  assert.equal(after.summary, '4 payees. Totals cover the months in the sheet; all-time totals come from the report generated 19 Nov 2026.');
+  assert.equal(after.summary.split(' \u00b7 ')[0] + '. ' + after.covers_text, '4 payees. Totals cover the months in the sheet; all-time totals come from the report generated 19 Nov 2026.');
 });
 
 test('a transaction added after the report counts in the all-time figures and the summaries at once', () => {
@@ -329,7 +329,7 @@ test('a report with a page missing is not read at all: part of a list would pass
   p.prune();
   p.write([p.totals({ pages: 2, rows: p.lines().slice(0, 2) }), p.uses()]);
   const view = p.view('view_payees');
-  assert.equal(view.summary, '4 payees. Totals cover the months in the sheet.');
+  assert.equal(view.summary.split(' \u00b7 ')[0] + '. ' + view.covers_text, '4 payees. Totals cover the months in the sheet.');
   assert.deepEqual([view.report.exists, view.report.note, view.cards_note], [false, 'All-time totals appear after the next sync.', 'The three summaries cover the months in the sheet.']);
   assert.ok(view.rows.every(row => row.all_time === null));
   // A second page from another run is no better.
@@ -385,7 +385,7 @@ test('before any cut-off nothing changes: the sheet\u2019s own figures are all-t
   const before = p.view('view_payees');
   p.write([p.totals({ rows: [p.line('Old Cafe', 99, '9999.00', '0.00', '2020-01-01', '2026-07-06', 98, '9987.00', '0.00')] }), p.uses([[p.rec.gym, 4]], '')]);
   const after = p.view('view_payees');
-  assert.equal(after.summary, '4 payees. Totals cover everything recorded.');
+  assert.equal(after.summary.split(' \u00b7 ')[0] + '. ' + after.covers_text, '4 payees. Totals cover everything recorded.');
   assert.deepEqual([after.cards, after.cards_note, after.rows.map(row => row.all_time), after.rows.map(row => row.merge)], [before.cards, '', before.rows.map(() => null), before.rows.map(row => row.merge)]);
   // Never confirmed, and nothing has left the sheet: not locked, whatever a report says.
   const gym = p.view('view_recurring', { month: MONTH }).all.items.find(item => item.id === p.rec.gym);
@@ -777,7 +777,7 @@ test('a sheet that was never pruned is restored whole, with no cut-off and no ch
   assert.deepEqual([response.data.cutoff, response.data.written.reports, response.data.written.transactions], ['', 0, 6]);
   assert.deepEqual(copy(Object.fromEntries(DATA_TABS.map(name => [name, p.tab(name).rows]))), cells);
   assert.deepEqual(p.view('check_balances').balances, balances);
-  assert.equal(p.view('view_payees').summary, '4 payees. Totals cover everything recorded.');
+  assert.equal(p.view('view_payees').summary.split(' \u00b7 ')[0] + '. ' + p.view('view_payees').covers_text, '4 payees. Totals cover everything recorded.');
 });
 
 test('the restore\u2019s tabs are every tab the job copies, in an order where a row comes after what it points at', () => {
@@ -792,5 +792,5 @@ test('the restore\u2019s tabs are every tab the job copies, in an order where a 
   assert.match(config, /const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';/);
   assert.match(config, /const RESTORE_ALLOWED_VALUE {4}= 'yes';/);
   assert.match(config, /const RESTORE_CONFIRM_TEXT {5}= 'RESTORE LEDGER SHEET';/);
-  assert.match(config, /const APP_VERSION {5}= '0\.45';/);
+  assert.match(config, /const APP_VERSION {5}= '0\.46';/);
 });

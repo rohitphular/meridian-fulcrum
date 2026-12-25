@@ -1,5 +1,5 @@
 import { esc } from '../core/utils.js';
-import { message, button, icon } from '../core/ui.js';
+import { message, button, icon, badge } from '../core/ui.js';
 
 // A file of named columns (accounts, payees, recurring transactions, or
 // transactions of several accounts; since 0.40): the form that asks for the
@@ -109,7 +109,7 @@ export function tablePreview(imp) {
   const rows = shownRows(t, imp.filter);
   const filters = t.filters.length <= 2 ? ''
     : `<div class="chips imp-filter" role="group" aria-label="${esc(t.status_label)}">${t.filters.map(filter =>
-      `<button type="button" data-filter="${esc(filter.key)}" aria-pressed="${filter.key === imp.filter}">${esc(filter.label)} <span class="badge">${esc(filter.count)}</span></button>`).join('')}</div>`;
+      `<button type="button" data-filter="${esc(filter.key)}" aria-pressed="${filter.key === imp.filter}">${esc(filter.label)} ${badge(String(filter.count))}</button>`).join('')}</div>`;
   const head = `<th scope="col" class="n">${esc(t.row_label)}</th><th scope="col">${esc(t.status_label)}</th><th scope="col">${esc(t.reason_label)}</th>`
     + t.columns.map(column => `<th scope="col"${column.num === true ? ' class="n"' : ''}>${esc(column.label)}</th>`).join('');
   // A narrow window cannot hold the Why column beside the file's own (0.43):
@@ -118,7 +118,7 @@ export function tablePreview(imp) {
   // shows one or the other, never both).
   const span = 3 + t.columns.length;
   const body = rows.map(row => `<tr class="imp-${esc(row.status)}"><td class="n">${esc(row.line_text)}</td>`
-    + `<td><span class="badge ${esc(row.tone)}">${esc(row.status_text)}</span></td><td class="imp-why">${esc(row.reason)}</td>`
+    + `<td>${badge(row.status_text, row.tone)}</td><td class="imp-why">${esc(row.reason)}</td>`
     + row.cells.map((cell, i) => `<td${t.columns[i].num === true ? ' class="n"' : ''}>${esc(cell)}</td>`).join('') + '</tr>'
     + (row.reason === '' ? '' : `<tr class="imp-${esc(row.status)} imp-under"><td colspan="${span}"><span class="imp-reason">${esc(row.reason)}</span></td></tr>`)).join('');
   return message('info', t.summary)

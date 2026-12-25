@@ -170,18 +170,18 @@ test('groceries with a target of 250 and 180 spent has 70 left and is not over',
   spend('groceries', '55', { occurred_at: '2026-10-31T23:30' });   // last month: not counted
   const row = line(view(), 'groceries');
   assert.deepEqual([row.name, row.spent, row.spent_text, row.has_target, row.target, row.of_text, row.left, row.left_text, row.over, row.bar_percent, row.badge],
-    ['Groceries', '180.00', '£180', true, '250.00', 'of £250', '70.00', '£70 left', false, '72.00', '']);
+    ['Groceries', '180.00', '£180.00', true, '250.00', 'of £250.00', '70.00', '£70.00 left', false, '72.00', '']);
 });
 
 test('takeaway with a target of 0 and 12 spent is 12 over, with a full bar; with nothing spent the bar is empty', () => {
   const { set, saved, spend, view } = setup();
   saved(set('takeaway-delivery', '0'));
   let row = line(view(), 'takeaway-delivery');
-  assert.deepEqual([row.spent, row.target, row.left, row.left_text, row.over, row.bar_percent], ['0.00', '0.00', '0.00', '£0 left', false, '0.00']);
+  assert.deepEqual([row.spent, row.target, row.left, row.left_text, row.over, row.bar_percent], ['0.00', '0.00', '0.00', '£0.00 left', false, '0.00']);
   spend('takeaway-delivery', '12');
   row = line(view(), 'takeaway-delivery');
   assert.deepEqual([row.spent, row.target, row.of_text, row.left, row.left_text, row.over, row.bar_percent, row.badge],
-    ['12.00', '0.00', 'of £0', '-12.00', '£12 over', true, '100.00', 'Discretionary']);
+    ['12.00', '0.00', 'of £0.00', '-12.00', '£12.00 over', true, '100.00', 'Discretionary']);
 });
 
 test('a category adds up its subcategories: Food with groceries 250 and takeaway 0 has a target of 250; its spent includes eating out, and what is left is measured on the targeted ones', () => {
@@ -193,7 +193,7 @@ test('a category adds up its subcategories: Food with groceries 250 and takeaway
   spend('eating-out', '31.50');
   const food = group(view(), 'food');
   assert.deepEqual([food.name, food.spent, food.spent_text, food.has_target, food.target, food.of_text, food.left, food.left_text, food.over, food.badge],
-    ['Food', '192.00', '£192', true, '250.00', 'of £250', '58.00', '£58 left', false, '']);   // 250 − (180 + 12): eating out has no target, so it is in neither half (0.42)
+    ['Food', '192.00', '£192.00', true, '250.00', 'of £250.00', '58.00', '£58.00 left', false, '']);   // 250 − (180 + 12): eating out has no target, so it is in neither half (0.42)
   assert.deepEqual([food.total, food.total_text, food.rest, food.rest_text], ['223.50', '£223.50', '31.50', 'Another £31.50 was spent here on subcategories with no target: £223.50 in all.']);
   // Subcategories in list order; eating out has spending and no target.
   assert.deepEqual(food.rows.map(row => [row.key, row.spent, row.target]), [['groceries', '180.00', '250.00'], ['eating-out', '31.50', ''], ['takeaway-delivery', '12.00', '0.00']]);
@@ -314,7 +314,7 @@ test('a target is converted from its own currency at today\u2019s rate when the 
   // A target set now is stored in rupees; the pound one keeps its currency.
   saved(set('eating-out', '6000'));
   assert.deepEqual(stored(runtime).map(row => [row[0], row[1], row[2]]), [['groceries', 250, 'GBP'], ['eating-out', 6000, 'INR']]);
-  assert.equal(line(view(), 'eating-out').of_text, 'of ₹6,000');
+  assert.equal(line(view(), 'eating-out').of_text, 'of ₹6,000.00');
 });
 
 test('a spend or a target with no exchange rate is left out, and the note says so', () => {
@@ -359,10 +359,10 @@ test('with no targets at all the list still shows the month\u2019s spending, wit
   data = view();
   assert.deepEqual(lines(data).map(row => [row.key, row.spent_text, row.has_target]), [['groceries', '£54.20', false]]);
   assert.equal(data.invite, 'No targets yet. Choose a subcategory above and set the first one to see how the month is going.');
-  assert.equal(data.sub, '');
+  assert.equal(data.sub, '1 subcategory · no targets yet');   // one line of facts (0.46)
   saved(set('groceries', '250'));
   data = view();
-  assert.deepEqual([data.invite, data.sub], ['', 'The line on each bar is how far through the month you are.']);
+  assert.deepEqual([data.invite, data.sub, data.how.lines.includes('The line on each bar is how far through the month you are.')], ['', '1 subcategory · 1 target', true]);   // the rule is behind the disclosure (0.46)
   // A month before the target started: no invitation (targets exist), no line about bars.
   assert.deepEqual([view('2026-10').invite, view('2026-10').sub, view('2026-10').empty_text], ['', '', 'Nothing spent in October 2026, and no target applies to it.']);
 });
@@ -439,7 +439,7 @@ test('set_budget is a POST behind sign-in that bumps the data version; view_budg
   // No amount is logged.
   assert.equal(runtime.logs.some(entry => /setBudget_.*250/.test(entry.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ''))), false);
   // Conversion stays in convert_, and the tab is reached only through getOrCreateSheet.
-  const source = fs.readFileSync(path.join(API, 'budgets-core.gs'), 'utf8');
+  const source = fs.readFileSync(path.join(API, 'budgets-core.gs'), 'utf8') + fs.readFileSync(path.join(API, 'budgets-plan.gs'), 'utf8');
   assert.equal(/getSheetByName|rateOn_\(/.test(source), false);
   assert.ok(source.includes('getOrCreateSheet(BUDGETS_SHEET, BUDGET_COLUMNS, { keyColumns: BUDGET_KEY_COLUMNS })'));
   assert.deepEqual([...tab(runtime, 'budgets').rows[0]], ['subcategory_key', 'amount', 'currency_code', 'start_month', 'end_month', 'id', 'created_at', 'updated_at', 'deleted_at']);

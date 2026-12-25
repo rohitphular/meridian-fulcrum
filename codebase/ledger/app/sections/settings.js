@@ -3,9 +3,9 @@ import { draw, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc, runMode } from '../core/utils.js';
 import { readSession, lockNow } from '../core/auth.js';
-import { pageHead, card, message, button, facts, icon, showMsg } from '../core/ui.js';
+import { cardHead, badge, pageHead, card, message, button, facts, icon, showMsg } from '../core/ui.js';
 import { loadSettings } from '../core/header.js';
-import { syncCard, _loadSync, _syncNow } from './settings-sync.js';
+import { syncCard, about, _loadSync, _syncNow } from './settings-sync.js';
 import { beneficiariesCard, _attachBeneficiaryEvents, _loadBeneficiaries } from './settings-beneficiaries.js';
 
 // Two of the cards live beside this file: Sync (settings-sync.js) and
@@ -38,7 +38,8 @@ function _connectionCard() {
       ['Environment', esc(c.data.environment)],
       ['Version', esc(c.data.version)],
       ['Session', esc(_sessionText())],
-      ['Authenticator code', c.data.totp_enabled === true ? 'Required at sign-in' : '<span class="neg">Not enforced on the server</span>'],
+      // In the server's words, in plain ink either way: off is a choice, not a fault (0.46).
+      ['Authenticator code', esc(typeof c.data.totp_text === 'string' ? c.data.totp_text : '')],
     ];
     return card('Connection', facts(rows) + `<div class="ctl" style="margin-top:12px">${button('Lock now', { id: 'lockNow', iconName: 'lock' })}</div>`);
   }
@@ -65,7 +66,7 @@ function _ratesCard() {
   if (s.status !== 'ok') return card('Currency and rates', '<p class="mut" role="status">Loading settings…</p>');
   const r = s.data.rates;
   const rows = s.data.settings.map(row => [row.label, s.editing === row.key ? _editor(row) : _shown(row)]);
-  rows.push(['Rates as of', `<span${r.stale === true ? ' class="neg"' : ''}>${esc(r.as_of_text)}</span>${r.source === '' ? '' : ` <span class="badge">${esc(r.source)}</span>`}`
+  rows.push(['Rates as of', `<span${r.stale === true ? ' class="neg"' : ''}>${esc(r.as_of_text)}</span>${r.source === '' ? '' : ' ' + badge(r.source)}`
     + (r.stale === true ? `<br><span class="mut">${esc(r.stale_text)}</span>` : '')]);
   const actions = (r.has_today === true ? '' : button('Fetch today\u2019s rates', { id: 'ratesFetch', iconName: 'sync' }))
     + (s.data.daily_fetch === true ? '' : button('Turn on the daily fetch', { id: 'ratesDaily', iconName: 'repeat' }));
@@ -74,7 +75,7 @@ function _ratesCard() {
     : `<div class="scroll"><table><thead><tr><th>Currency</th><th class="n">Per gram of gold</th><th class="n">${esc(r.base_label)}</th></tr></thead><tbody>${r.rows.map(row => `<tr><td>${esc(row.currency_code)}</td><td class="n">${esc(row.per_gram_text)}</td><td class="n">${esc(row.per_base_text)}</td></tr>`).join('')}</tbody></table></div>`;
   return card('Currency and rates', facts(rows)
     + (actions === '' ? '' : `<div class="ctl" style="margin-top:12px">${actions}</div>`)
-    + `<h3 style="margin-top:18px">Latest rates</h3>${table}<p class="hint">Rates are stored against one gram of gold; any pair is one division. Source: ${esc(r.source_name)}.</p>`);
+    + `<h3 style="margin-top:18px">Latest rates</h3>${table}` + about(s, [`Rates are stored against one gram of gold; any pair is one division. Source: ${r.source_name}.`]));
 }
 
 // ── The way into Import ───────────────────────────────────────────────────────
@@ -84,8 +85,8 @@ function _ratesCard() {
 export function importCard(s) {
   const c = s.status === 'ok' ? s.data.import : null;
   if (c === null || typeof c !== 'object' || typeof c.title !== 'string' || typeof c.hint !== 'string' || c.action === null || typeof c.action !== 'object') return '';
-  return `<div class="card" id="setImport"><h2>${esc(c.title)}</h2><p class="hint">${esc(c.hint)}</p>`
-    + `<div class="ctl" style="margin-top:12px">${button(c.action.label, { iconName: c.action.icon, data: { go: c.action.section } })}</div></div>`;
+  return `<div class="card" id="setImport">${cardHead(c.title)}`
+    + `<div class="ctl">${button(c.action.label, { iconName: c.action.icon, data: { go: c.action.section } })}</div>${about(s, [c.hint])}</div>`;
 }
 
 // ── App problems ──────────────────────────────────────────────────────────────
@@ -107,10 +108,10 @@ export function problemsCard(s) {
     : s.clearing === true
       ? `<div class="row-acts prob-acts"><span class="tx-ask" id="probAsk">${esc(p.clear.ask)}</span>${button(p.clear.yes_label, { id: 'probYes', iconName: 'trash', variant: 'danger' })}${button(p.clear.no_label, { id: 'probNo', iconName: 'x' })}</div>`
       : `<div class="row-acts prob-acts">${button(p.clear.label, { id: 'probClear', iconName: 'trash' })}</div>`;
-  return `<div class="card prob" id="probCard"><h2>${esc(p.title)}</h2><p class="hint prob-sub">${esc(p.hint)}</p>`
+  return `<div class="card prob" id="probCard">${cardHead(p.title)}`
     + `<p class="prob-count">${esc(p.rows.length === 0 ? p.empty_text : p.count_text)}</p>`
     + (rows === '' ? '' : `<ul class="list prob-list" aria-label="${esc(p.list_label)}">${rows}</ul>`)
-    + clear + '</div>';
+    + clear + about(s, [p.hint]) + '</div>';
 }
 
 async function _clearProblems() {

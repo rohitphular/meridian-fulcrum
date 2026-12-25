@@ -413,7 +413,9 @@ function viewGoals_() {
     data: {
       today:        today,
       title:        words.title,
-      sub:          words.sub,
+      // One line of facts (0.46); what a goal is, behind the disclosure.
+      sub:          screenFacts_([open.length === 0 ? '' : open.length + ' open', closed.length === 0 ? '' : closed.length + ' closed']),
+      how:          screenHow_(open.length + closed.length === 0 ? [] : [words.sub]),
       icon:         GOAL_ICON,
       add_label:    words.add_label,
       // With no open goal: the words for no goal at all, or for when the

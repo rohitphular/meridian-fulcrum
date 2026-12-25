@@ -222,7 +222,7 @@ test('a retired row leaves get_options but stays on Categories, marked retired',
 
 test('view_categories carries every row in order with the words the screen shows', () => {
   const data = seeded().get({ action: 'view_categories' }).data;
-  assert.deepEqual(Object.keys(data).sort(), ['actions', 'kinds', 'rows', 'scopes', 'summary', 'total']);
+  assert.deepEqual(Object.keys(data).sort(), ['actions', 'how', 'kinds', 'narrowed_text', 'rows', 'scopes', 'summary', 'total']);
   assert.equal(data.total, 66);
   assert.equal(data.summary, '66 subcategories in 22 categories');
   assert.deepEqual(data.kinds.map(kind => kind.kind_value), ['Income', 'Spending', 'Transfer', 'Adjustment']);
@@ -233,7 +233,9 @@ test('view_categories carries every row in order with the words the screen shows
   assert.deepEqual(row('groceries'), {
     subcategory_key: 'groceries', subcategory_value: 'Groceries', category_key: 'food', category_value: 'Food',
     kind_key: 'spending', kind_value: 'Spending', icon: 'food', accounts_text: 'From: Anything you can pay with',
-    necessity: 'essential', description: row('groceries').description, is_active: true, actions: ['add', 'transactions', 'budget', 'recurring'], actions_later: [] });
+    kind_tone: 'neutral', necessity: 'essential', description: row('groceries').description, is_active: true, actions: ['add', 'transactions', 'budget', 'recurring'], actions_later: [],
+    // What the row says (0.46): nothing about its accounts, which are those of most spending; its necessity as a badge.
+    line: '', badges: [{ label: 'essential', tone: 'neutral' }] });
   assert.ok(row('groceries').description.length > 10);
   assert.equal(row('monthly-pay').accounts_text, 'Into: Bank & cash');
   assert.equal(row('debt-repayment').accounts_text, 'Bank & cash → Any debt');

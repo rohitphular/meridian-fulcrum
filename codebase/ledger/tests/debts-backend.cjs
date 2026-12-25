@@ -139,7 +139,7 @@ test('BNPL E stands above zero: owed is negative and flagged', () => {
   const row = debt(fixture().view(), 'BNPL E');
   assert.deepEqual([row.owed, row.owed_text], ['-12.00', '−£12.00']);
   assert.deepEqual(flags(row), ['above_zero', 'no_schedule']);
-  assert.deepEqual(row.flags.map(flag => [flag.label, flag.tone]), [['Above zero', 'warn'], ['No schedule', '']]);
+  assert.deepEqual(row.flags.map(flag => [flag.label, flag.tone]), [['Above zero', 'warning'], ['No schedule', 'neutral']]);
 });
 
 test('a debt with a schedule and no repayment transaction is flagged until one is recorded', () => {
@@ -161,11 +161,12 @@ test('the four figures: total owed with E reducing it, monthly repayments with t
   assert.deepEqual(data.figures.map(row => [row.key, row.label]), [['owed', 'Total owed'], ['monthly', 'Monthly repayments'], ['to_pay', 'Still to pay'], ['cost', 'Cost of debt']]);
   assert.deepEqual(data.figures.map(row => row.amount), [owed.toFixed(2), monthly.toFixed(2), '1339.59', sum(3.5, pounds(10000)).toFixed(2)]);
   assert.equal(figure(data, 'owed').text, '£14,040');
-  assert.equal(figure(data, 'monthly').note, Math.round(monthly / 6400 * 100) + '% of expected income; £' + Math.round(cards) + ' to credit card accounts is not counted: what is bought on them is already Spending');
-  assert.equal(figure(data, 'monthly').note, '3% of expected income; £448 to credit card accounts is not counted: what is bought on them is already Spending');
+  assert.equal(figure(data, 'monthly').detail, Math.round(monthly / 6400 * 100) + '% of expected income; £' + Math.round(cards) + ' to credit card accounts is not counted: what is bought on them is already Spending');
+  assert.equal(figure(data, 'monthly').detail, '3% of expected income; £448 to credit card accounts is not counted: what is bought on them is already Spending');
   assert.deepEqual([figure(data, 'to_pay').note, figure(data, 'cost').note, figure(data, 'owed').note], ['debts with an end date', 'November 2026', '']);
   assert.deepEqual([data.month, data.today, data.display_currency, data.title, data.note], [MONTH, TODAY, 'GBP', 'Debts', '']);
-  assert.match(data.sub, /^Costliest first.*not the settlement figure\.$/);
+  assert.equal(data.sub, '5 debts \u00b7 costliest first');   // one line of facts (0.46); the rules are behind the disclosure
+  assert.deepEqual(data.how.lines.slice(0, 2), ['Costliest first: the order to overpay in.', 'Still to pay is every payment to the end, not the settlement figure.']);
 });
 
 test('cost of debt follows the chosen month; everything else is as of today', () => {
@@ -192,7 +193,7 @@ test('the timeline: Loan A ends June 2027, frees 191.37, and the monthly total f
   const data = fixture().view();
   const monthly = 191.37;
   assert.equal(data.timeline.show, true);
-  assert.equal(data.timeline.title, 'When each debt ends, and what it frees up');
+  assert.equal(data.timeline.title, 'When each debt ends');
   assert.deepEqual(JSON.parse(JSON.stringify(data.timeline.rows)).map(row => ({ ...row, id: '' })), [{
     id: '', name: 'Loan A', end_month: '2027-06', end_text: 'Jun 2027', percent: '100.00', frees: '191.37', remaining: sum(monthly, -191.37).toFixed(2),
     text: 'frees £191 a month → Monthly repayments fall to £0, card repayments go on',   // the cards' own repayments have no end (0.43)
@@ -293,7 +294,7 @@ test('a jointly owed debt shows the whole of it, and the total takes your share,
   add({ name: 'Joint mortgage', subtype_key: 'mortgage', opening_balance: '-300000', ownership_percent: '50' });
   const data = view();
   assert.deepEqual([debt(data, 'Joint mortgage').owed, figure(data, 'owed').amount], ['300000.00', '150000.00']);
-  assert.deepEqual(JSON.parse(JSON.stringify(debt(data, 'Joint mortgage').flags[0])), { key: 'joint', label: '50% yours', tone: '' });
+  assert.deepEqual(JSON.parse(JSON.stringify(debt(data, 'Joint mortgage').flags[0])), { key: 'joint', label: '50% yours', tone: 'info' });
   const liabilities = runtime.get({ action: 'view_accounts' }).data.groups.find(group => group.type_key === 'liability');
   assert.equal(liabilities.total, '-150000.00');
 });

@@ -63,14 +63,14 @@ const transactions = () => ctx().liveRows_(ctx().readTransactions_());
 // What the Recurring list shows, row by row: its key, its badge, whether Confirm and Skip are offered.
 const shown = page => page.eval(`[...document.querySelectorAll('#recRoot .row.tap[data-open]')].filter(row => !row.dataset.open.startsWith('all:')).map(row => {
   const acts = row.nextElementSibling !== null && row.nextElementSibling.classList.contains('row-acts') ? row.nextElementSibling : null;
-  return { key: row.dataset.open, badge: row.querySelector('.badge')?.textContent ?? '', small: row.querySelector('.amt small')?.textContent ?? '',
+  return { key: row.dataset.open, badge: row.querySelector('.fl .badge')?.textContent ?? '', small: row.querySelector('.amt small')?.textContent ?? '',
     confirm: acts !== null && acts.querySelector('[data-confirm]') !== null, skip: acts !== null && acts.querySelector('[data-act="skip"]') !== null };
 })`);
 const rowOf = (rows, key) => rows.find(row => row.key === key);
 const figure = (page, label) => page.eval(`[...document.querySelectorAll('#recRoot .rec-figures dt')].find(dt => dt.textContent === ${JSON.stringify(label)})?.parentElement.querySelector('dd b')?.textContent ?? ''`);
 const bell = page => page.eval(`(() => { const b = document.getElementById('attentionBell'); return b.hidden ? '' : (b.querySelector('b')?.textContent ?? ''); })()`);
 const press = (page, selector) => page.click(selector);
-const badgeIs = (page, key, label) => page.waitFor(`(document.querySelector('#recRoot [data-open="${key}"] .badge')?.textContent ?? '') === ${JSON.stringify(label)}`, { message: `the row to be marked "${label}"` });
+const badgeIs = (page, key, label) => page.waitFor(`(document.querySelector('#recRoot [data-open="${key}"] .fl .badge')?.textContent ?? '') === ${JSON.stringify(label)}`, { message: `the row to be marked "${label}"` });
 // Opens a row unless it is open already.
 const openRow = async (page, key) => { if (await page.eval(`document.querySelector('#recRoot [data-open="${key}"]').getAttribute('aria-expanded') !== 'true'`)) await page.click(`#recRoot [data-open="${key}"]`); };
 
@@ -142,13 +142,17 @@ test('Skip leaves one occurrence out of the list, the figures and the bell; Undo
   await app.says('#recRoot', 'Swimming lesson');
   const lesson = served().rows.find(row => row.name === 'Swimming lesson' && row.date === '2026-12-12');
   const skip = `#recRoot [data-act="skip"][data-id="${lesson.id}"][data-date="2026-12-12"]`;
-  // Skip is beside Confirm, without a tap.
+  // Only Confirm stands beside a row without a tap (0.46): Skip is with the rest of what can be done, on the opened row.
+  assert.equal(await page.eval(`document.querySelector(${JSON.stringify(skip)}) === null`), true);
+  await openRow(page, lesson.key);
   await press(page, skip);
   await app.toast('Skipped Swimming lesson for 12 Dec 2026');
   await page.waitFor(`document.querySelectorAll('#recRoot [data-confirm]').length === 1`, { message: 'the skipped row to lose Confirm' });
   let on = rowOf(await shown(page), lesson.key);
   assert.deepEqual([on.badge, on.confirm, on.skip, on.small], ['skipped', false, false, 'not expected']);
-  await app.says('#recRoot', '1 skipped in December 2026 is left out of the figures.');
+  // The sentence about it is with the rest of how the figures are worked out (0.46), and the subtitle counts it.
+  await page.waitFor(`(document.querySelector('#recRoot details.how')?.textContent ?? '').includes('1 skipped in December 2026 is left out of the figures.')`, { message: 'the disclosure to say one is skipped' });
+  assert.match(await app.text('#view .ph .sub'), /1 skipped/);
   assert.equal(served().rows.find(row => row.key === lesson.key).status, 'skipped');
   // One fewer is waiting, and the sentence says so.
   assert.ok(waiting().items.some(item => item.text.startsWith('Swimming lesson \u00a39.50 is not confirmed 5 times')));
@@ -162,6 +166,7 @@ test('Skip leaves one occurrence out of the list, the figures and the bell; Undo
   assert.equal(served().rows.find(row => row.key === lesson.key).status, 'due');
 
   // Undo in the toast does the same.
+  await openRow(page, lesson.key);
   await press(page, skip);
   await app.toast('Skipped Swimming lesson for 12 Dec 2026');
   await page.waitFor(`document.querySelectorAll('#recRoot [data-confirm]').length === 1`, { message: 'the skipped row to lose Confirm' });

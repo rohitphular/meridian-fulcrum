@@ -9,7 +9,7 @@ const { test } = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
-const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
 
 // Every declaration block for one selector, in or out of a media query.
 const blocks = selector => {

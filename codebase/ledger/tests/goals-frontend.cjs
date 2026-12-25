@@ -199,11 +199,13 @@ test('the page from a real answer: every word on it is one the server sent, in t
 test('a progress bar is as wide as the server says, in the server\u2019s tone, and its figures are beside it as text and in its name', async () => {
   const { goalsPage } = await load('app/sections/goals.js');
   const { esc } = await load('_shared/utils.js');
+  const { badge } = await load('_shared/components.js');
   const data = server().view();
   const html = goalsPage(ok(data));
   for (const goal of data.goals) {
-    assert.ok(html.includes(`<div class="bar" role="img" aria-label="${esc(goal.bar_label)}: ${esc(goal.percent_text)}"><i class="${goal.tone}" style="width:${goal.percent}%"></i></div>`), goal.name);
-    assert.ok(html.includes(`<span class="badge ${goal.tone}">${esc(goal.state_label)}</span>`));
+    // The one bar and the one badge (0.46): the bar is amber or red only when the server's tone says so, the badge is in the tone of the goal's state.
+    assert.ok(html.includes(`<div class="bar" role="img" aria-label="${esc(goal.bar_label)}: ${esc(goal.percent_text)}"><i${['over', 'warn'].includes(goal.tone) ? ` class="${goal.tone}"` : ''} style="width:${goal.percent}%"></i></div>`), goal.name);
+    assert.ok(html.includes(badge(goal.state_label, goal.tone)) && badge(goal.state_label, goal.tone) !== '');
     assert.ok(html.includes(`<p class="facts goal-says">${esc(goal.status_text)}</p>`));
   }
   // The second line, at today's rate, only where the server sent one.
@@ -212,12 +214,12 @@ test('a progress bar is as wide as the server says, in the server\u2019s tone, a
   assert.equal(html.split('<p class="facts mut">').length - 1, data.goals.filter(goal => goal.equivalent_text !== '').length);
   // A different answer is a different picture: nothing is worked out from the figures.
   const other = JSON.parse(JSON.stringify(data));
-  Object.assign(other.goals[0], { percent: '7.25', percent_text: 'seven', tone: 'ok', state_label: 'Fine', progress: '0.00', needed: '0.00' });
+  Object.assign(other.goals[0], { percent: '7.25', percent_text: 'seven', tone: 'warn', state_label: 'Fine', progress: '0.00', needed: '0.00' });
   const again = goalsPage(ok(other));
-  assert.ok(again.includes('aria-label="Share of the goal reached: seven"><i class="ok" style="width:7.25%"></i>') && again.includes('<span class="badge ok">Fine</span>'));
+  assert.ok(again.includes('aria-label="Share of the goal reached: seven"><i class="warn" style="width:7.25%"></i>') && again.includes('<span class="badge b-warning">Fine</span>'));
   // The tones are ones the stylesheet has (a bar with no tone of its own is the plain one).
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
-  for (const needle of ['.bar i.warn{', '.bar i{', '.badge.ok{', '.badge.warn{', '.chip.ok{', '.chip.warn{']) assert.ok(css.includes(needle), needle);
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
+  for (const needle of ['.bar i.warn{', '.bar i{', '.badge.b-positive{', '.badge.b-warning{', '.chip.ok{', '.chip.warn{']) assert.ok(css.includes(needle), needle);
 });
 
 test('an open goal shows its facts and its two actions; the question before closing is the server\u2019s', async () => {
@@ -486,19 +488,20 @@ test('Goals keeps its place: Back shuts the question, then the form; the open go
 });
 
 test('the styles: a goal\u2019s controls are at least 44px, the page cannot overflow a narrow phone, and the tones are pairs the app already uses', () => {
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   const block = css.slice(css.indexOf('/* Goals (0.33)'), css.indexOf('/* export and reconcile (0.32)'));
   assert.ok(block.length > 200);
   // Nothing in it has a fixed width that a 320px screen could not hold.
   for (const match of block.matchAll(/(?:^|[;{])(?:min-)?width:(\d+)px/g)) assert.ok(Number(match[1]) <= 288, match[0]);
   assert.ok(Number(block.match(/\.att-row\{[^}]*min-height:(\d+)px/)[1]) >= 44);
-  assert.match(block, /button\.link\.att-more,\.hg-head button\.link\{min-height:44px/);
+  assert.match(block, /button\.link\.att-more\{min-height:44px/);
+  assert.match(css, /\.card-h>button\.link\{min-height:44px/);
   assert.match(block, /\.goals \.row\{[^}]*min-height:44px/);
   assert.match(block, /\.goal-says\{[^}]*overflow-wrap:anywhere/);
   // Colours come from the theme's tokens, so dark mode follows; and each tone is a pair the app already uses for text.
   assert.equal(/#[0-9a-f]{3,8}\b|rgb\(/i.test(block), false);
   const rule = selector => css.split(selector + '{')[1].split('}')[0];
-  assert.equal(rule('.badge.ok'), rule('.badge.income'));
+  assert.equal(rule('.badge.b-positive'), 'background:var(--teal-soft);color:var(--ink)');
   assert.equal(rule('.chip.ok'), rule('.chip.income'));
   assert.equal(rule('.chip.warn'), rule('.chip.adjustment'));
 });

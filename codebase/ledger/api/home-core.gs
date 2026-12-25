@@ -149,10 +149,18 @@ function netWorthMonths_(display, today) {
         missing.length === 0 ? '' : 'no rate for ' + missing.join(', ')].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
     };
   });
+  const sub = 'What you owned minus what you owed at each month end, from the report generated ' + age.generated_text + '.';
   return {
     show:     true,
     title:    'Net worth by month',
-    sub:      'What you owned minus what you owed at each month end, from the report generated ' + age.generated_text + '.',
+    sub:      sub,
+    // The one fact at the right of the card's head (0.46), and what the card
+    // is, behind its disclosure.
+    meta:     months.length === 1 ? '' : countText_(months.length, 'month', 'months'),
+    how:      screenHow_([sub]),
+    // With one month there is nothing to compare: one line says so, and the
+    // list starts with the second month.
+    single_text: rows.length !== 1 ? '' : rows[0].label + ': ' + rows[0].text + '. The first month recorded; the list starts with the next month end.',
     label:    'Net worth at each month end, newest first',
     old:      age.old,
     old_text: age.old_text,

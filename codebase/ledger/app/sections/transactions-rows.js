@@ -1,6 +1,6 @@
 import { state } from '../core/state.js';
 import { esc } from '../core/utils.js';
-import { pageHead, card, kindChip, message, emptyState, button, icon } from '../core/ui.js';
+import { pageHead, card, kindChip, message, emptyState, button, icon, cardHead } from '../core/ui.js';
 import { heldText } from '../core/months.js';
 import { selecting, _only } from './transactions-selection.js';
 import { listColumns, rowCells, amountNotes } from './transactions-cells.js';
@@ -73,7 +73,7 @@ const _isExport = action => action?.export !== null && typeof action?.export ===
 
 // What can be exported, in the server's words: one button per choice.
 export function exportChoices(offer) {
-  return `<div class="card tx-exp" id="txExport"><h2>${esc(offer.title)}</h2><p class="hint">${esc(offer.hint)}</p><div class="ctl">`
+  return `<div class="card tx-exp" id="txExport">${cardHead(offer.title)}<p class="hint">${esc(offer.hint)}</p><div class="ctl">`
     + offer.choices.map(choice => button(choice.label, { iconName: 'download', variant: 'primary', data: { scope: choice.scope } })).join('')
     + button(offer.cancel_label, { id: 'txExportCancel', iconName: 'x' }) + '</div></div>';
 }

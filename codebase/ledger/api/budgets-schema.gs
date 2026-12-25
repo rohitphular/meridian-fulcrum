@@ -14,3 +14,6 @@ const BUDGET_ESSENTIAL     = 'essential';
 
 const BUDGET_EMPTY_ICON       = 'target';
 const BUDGET_BENEFICIARY_ICON = 'user';
+
+// What a cell of the list says when there is nothing to say (0.46).
+const BUDGET_DASH = '\u2014';

@@ -84,27 +84,30 @@ test('the page from a real answer: three figures, the rows by date with status, 
   assert.equal(recurringReadable(data), true);
   const html = recurringPage(screen(data), s.options());
   // The title row holds the add button, then Import (0.41).
-  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Recurring</h1><p class="sub">Nothing is posted until you confirm it.</p></div><div class="ph-acts"><button type="button" id="recAdd" class="primary">'));
+  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Recurring</h1><p class="sub">3 expected · 2 to confirm</p></div><div class="ph-acts"><button type="button" id="recAdd" class="primary">'));
+  // One line of facts under the title (0.46); the rule is the first line behind the disclosure.
+  assert.ok(html.includes('<details class="how"><summary>How this is worked out</summary><div class="how-b"><p>Nothing is posted until you confirm it.</p>'));
   // Three figures in one strip: a label, a figure, at most one short note, no icon. Income is teal.
   const tiles = [...html.matchAll(/<div class="strip-i(?: lead)?"><div><dt>([^<]+)<\/dt><dd><b(?: class="([a-z]*)")?>([^<]+)<\/b>(?:<small>([^<]+)<\/small>)?<\/dd><\/div><\/div>/g)].map(m => m.slice(1));
   assert.deepEqual(tiles, [['Expected income', 'pos', '£6,400', undefined], ['Commitments', undefined, '£1,240', 'bills and debt repayments'], ['Left after commitments', undefined, '£5,161', undefined]]);
   assert.equal(html.split('<dl class="strip rec-figures">').length, 2);
   assert.ok(/<button type="button" id="recAdd" class="primary">[\s\S]*?Add recurring transaction<\/button>/.test(html));
   // Rows: the day chip, the name (escaped), one muted line, the amount with "expected" under it.
-  const rows = [...html.matchAll(/<div class="row tap" data-open="([^"]+)" role="button" tabindex="0" aria-expanded="false"><span class="datechip" title="[^"]+"><b>(\d+)<\/b>Dec<\/span><div class="body"><div class="t">([^<]+)<\/div><div class="m">([^<]+)<\/div>(?:<div class="fl"><span class="badge ([a-z]*)">([^<]+)<\/span><\/div>)?<\/div><div class="amt ([a-z]*)">([^<]+)<small>([^<]+)<\/small><\/div><\/div>/g)].map(m => m.slice(2));
+  const rows = [...html.matchAll(/<div class="row tap" data-open="([^"]+)" role="button" tabindex="0" aria-expanded="false"><span class="datechip" title="[^"]+"><b>(\d+)<\/b>Dec<\/span><div class="body"><div class="t">([^<]+)<\/div><div class="m">([^<]+)<\/div>(?:<div class="fl"><span class="badge b-([a-z]*)">([^<]+)<\/span><\/div>)?(?:<div class="(?:m rt-d|rt-c[^"]*)">(?:<span class="badge b-\w+">[^<]*<\/span>|[^<]*)<\/div>)*<\/div><div class="amt ([a-z]*)">([^<]+)<small>([^<]+)<\/small><\/div><span class="more">[\s\S]*?<\/span><\/div>/g)].map(m => m.slice(2));
   assert.deepEqual(rows, [
     ['1', 'Rent &lt;OakHill&gt;', 'Rent · Lloyds', undefined, undefined, '', '−£1,000.00', 'expected'],
     ['4', 'Lendable repayment', 'Debt repayment · Lloyds → Lendable · ends 1 Jun 2027', undefined, undefined, '', '£239.50', 'expected'],
-    ['24', 'Salary - Vega', 'Monthly pay · Lloyds', '', 'upcoming', 'pos', '+£6,400.00', 'expected'],
+    ['24', 'Salary - Vega', 'Monthly pay · Lloyds', 'neutral', 'upcoming', 'pos', '+£6,400.00', 'expected'],
   ]);
-  // The two due rows show Confirm directly under their text; the upcoming one shows nothing until tapped.
-  // (Skip sits beside Confirm since 0.42: the row's own action, from the server.)
-  const due = [...html.matchAll(/<div class="row-acts due"><button type="button" data-confirm="([^"]+)">[\s\S]*?Confirm<\/button><button type="button" data-act="skip" data-id="[\w-]+" data-date="\d{4}-\d\d-\d\d">(?:<svg[\s\S]*?<\/svg>)?Skip<\/button><\/div>/g)].map(m => m[1]);
+  // The two due rows show Confirm, the one thing they are waiting for; the upcoming one shows nothing until tapped.
+  // (One action rule since 0.46: Skip, like Edit, is behind the row's tap, and the three dots say there is more.)
+  const due = [...html.matchAll(/<div class="row-acts due"><button type="button" data-confirm="([^"]+)">[\s\S]*?Confirm<\/button><\/div>/g)].map(m => m[1]);
+  assert.equal(html.includes('data-act="skip"'), false);
   assert.deepEqual(due, data.rows.filter(row => row.status === 'due').map(row => row.key));
   assert.equal(due.length, 2);
   assert.equal(html.includes('data-act="edit"'), false);
   // Everything that is set up sits folded under the list.
-  assert.ok(html.includes('<details class="card fold" id="recAll"><summary>Everything set up <span class="badge">3</span></summary>'));
+  assert.ok(html.includes('<details class="card fold" id="recAll"><summary>Everything set up <span class="badge b-neutral">3</span></summary>'));
   assert.equal(/undefined|NaN|\[object/.test(html), false);
 });
 
@@ -116,10 +119,10 @@ test('a tapped row shows Edit; a done row shows its badge and the actual under t
   const data = s.view();
   const salary = data.rows.find(row => row.name === 'Salary - Vega');
   let html = recurringPage(screen(data, { open: salary.key }), s.options());
-  assert.ok(html.includes('<span class="badge done">done</span>'));
+  assert.ok(html.includes('<span class="badge b-positive">done</span>'));
   assert.ok(html.includes('<div class="amt ">−£1,000.00<small>actual £1,012.50</small></div>'));
   // The upcoming row, tapped: Skip for this one time (0.42), then Edit, on the right.
-  assert.ok(new RegExp(`data-open="${salary.key}" role="button" tabindex="0" aria-expanded="true">[\\s\\S]*?</div></div><div class="row-acts"><button type="button" data-act="skip" data-id="${salary.id}" data-date="${salary.date}">[\\s\\S]*?Skip</button><button type="button" data-act="edit" data-id="${salary.id}">[\\s\\S]*?Edit</button></div>`).test(html));
+  assert.ok(new RegExp(`data-open="${salary.key}" role="button" tabindex="0" aria-expanded="true">[\\s\\S]*?</div><span class="more">[\\s\\S]*?</span></div><div class="row-acts"><button type="button" data-act="skip" data-id="${salary.id}" data-date="${salary.date}">[\\s\\S]*?Skip</button><button type="button" data-act="edit" data-id="${salary.id}">[\\s\\S]*?Edit</button></div>`).test(html));
   // A due row, tapped: Confirm then Edit, in the same line under its text.
   const loan = data.rows.find(row => row.name === 'Lendable repayment');
   html = recurringPage(screen(data, { open: loan.key }), s.options());
@@ -170,7 +173,7 @@ test('the new form: the server\'s lists, the account fields of the chosen subcat
   const form = draft => recurringPage(screen(data, { form: { id: null, sub: null, draft, error: '', stopping: false, endTouched: false } }), options);
   // Spending: Paid from only, the amount labelled with that account's currency, the payee field, day of month.
   let html = form(newDraft(data.form, categories, 'rent'));
-  assert.ok(html.includes('<form class="card acc-form" id="recForm" novalidate autocomplete="off"><h2>Add recurring transaction</h2>'));
+  assert.ok(html.includes('<form class="card acc-form" id="recForm" novalidate autocomplete="off"><div class="card-h"><h2>Add recurring transaction</h2></div>'));
   assert.equal(html.includes('id="recAdd"'), false);
   assert.ok(html.includes('<label for="rec_from">Paid from</label>') && !html.includes('id="rec_to"'));
   assert.ok(html.includes('<label for="recAmount">Expected amount (GBP)</label>'));
@@ -201,7 +204,7 @@ test('the new form: the server\'s lists, the account fields of the chosen subcat
   assert.equal(chosenFrequency(data.form, { frequency: 'hourly' }).value, 'monthly');
   // A refusal shows above the fields and the fields keep what was typed.
   html = recurringPage(screen(data, { form: { id: null, sub: null, draft: { ...blank, name: 'Gym <x>', amount: 'abc' }, error: 'Enter an expected amount greater than zero.', stopping: false, endTouched: false } }), options);
-  assert.ok(/<h2>Add recurring transaction<\/h2><div class="msg err" role="alert">[\s\S]*?Enter an expected amount greater than zero\./.test(html));
+  assert.ok(/<h2>Add recurring transaction<\/h2><\/div><div class="msg err" role="alert">[\s\S]*?Enter an expected amount greater than zero\./.test(html));
   assert.ok(html.includes('value="Gym &lt;x&gt;"') && html.includes('value="abc"'));
 });
 
@@ -375,8 +378,8 @@ test('Recurring is asked for again after every change and every change of month;
 test('every value from the server is escaped, and the section holds no lists, rules or sums of its own', () => {
   const source = read('app/sections/recurring.js');
   // The three figures are drawn by the shared strip since 0.41, which escapes them (layout-frontend.cjs).
-  for (const field of ['row.key', 'row.day_label', 'row.day', 'row.month_short', 'row.name', 'row.line', 'row.badge.tone', 'row.badge.label',
-    'row.tone', 'row.amount_text', 'row.small_text', 'item.name', 'item.line', 'item.tone', 'item.amount_text', 'flag.tone', 'flag.label', 'd.all.title', 'd.all.count_text',
+  for (const field of ['row.key', 'row.day_label', 'row.day', 'row.month_short', 'row.name', 'row.line',
+    'row.tone', 'row.amount_text', 'row.small_text', 'item.name', 'item.line', 'item.tone', 'item.amount_text', 'd.all.title',
     'item.stop.ask', 'item.locked_reason', 'info.name_placeholder', 'info.day_hint', 'info.payee_hint', 'frequency.month_hint', 'category.description', 'category.payee.label',
     'draft.name', 'draft.amount', 'draft.day_of_month', 'draft.start_on', 'draft.end_on', 'draft.payee', 'side.label', 'side.hint', 'account.label', 'payee.name', 'kind.kind_value', 'o.label', 'o.value']) {
     const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];
@@ -384,7 +387,8 @@ test('every value from the server is escaped, and the section holds no lists, ru
     for (const match of uses) assert.ok(match[1].includes('esc(') || /===|\?/.test(match[1]), `${field}: ${match[0]}`);
   }
   // The shared pieces escape what they are given.
-  assert.ok(source.includes("pageHead('Recurring', d.sub, ") && source.includes("message('warn', d.note)") && source.includes('emptyState(d.empty_icon, d.empty_text, ') && source.includes("statStrip(d.figures, { className: 'rec-figures' })"));
+  assert.ok(source.includes("pageHead('Recurring', d.sub, ") && source.includes("message('warn', d.note)") && source.includes('emptyState(d.empty_icon, d.empty_text, ') && source.includes("statStrip(d.figures, { className: 'rec-figures' })")
+    && source.includes('badge(row.badge.label, row.badge.tone)') && source.includes('badges(item.flags)') && source.includes('disclosure(d.how)') && source.includes('recordHead(d)'));
   assert.ok(source.includes('button(row.confirm.label,') && source.includes('button(action.label,') && source.includes('button(item.stop.yes,') && source.includes('button(item.stop.label,'));
   // The words that are rules or lists are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');
@@ -398,7 +402,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
 });
 
 test('the styles Recurring uses exist, and its controls are reachable', () => {
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
-  for (const rule of ['.datechip{', '.datechip b{', '.row-acts.due{', '.badge.done{', '.badge.warn{', '.stat{', '.stat small{', '.fold{', '.acc-form{', '.acc-end{', '.acc-ask{'])
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
+  for (const rule of ['.datechip{', '.datechip b{', '.row-acts.due{', '.badge.b-positive{', '.badge.b-warning{', '.strip{', '.rt.rt-recurring{', '.fold{', '.acc-form{', '.acc-end{', '.acc-ask{'])
     assert.ok(css.includes(rule), rule);
 });

@@ -118,7 +118,7 @@ test('Home\u2019s card: the items the server chose for Home, in its order and wo
   const data = server().view();
   assert.deepEqual([data.count, data.home.items.length, data.home.more_text], [7, 5, 'and 2 more']);
   const html = attentionCard(data);
-  assert.ok(html.startsWith(`<div class="card home-att"><h2>${esc(data.home.title)}</h2><ul class="att-list">`));
+  assert.ok(html.startsWith(`<div class="card home-att"><div class="card-h"><h2>${esc(data.home.title)}</h2></div><ul class="att-list">`));   // the one card header (0.46)
   assert.deepEqual([...strip(html).matchAll(/<button type="button" class="att-row" data-att="home" data-index="(\d)"><span class="chip (\w*)"><\/span><span>([^<]*)<\/span><\/button>/g)].map(match => [match[1], match[2], match[3]]),
     data.home.items.map((item, i) => [String(i), item.tone, esc(item.text)]));
   assert.ok(strip(html).includes(`<button type="button" class="link att-more" id="homeAttMore">${esc(data.home.more_text)}</button>`));
@@ -136,12 +136,13 @@ test('Home\u2019s card: the items the server chose for Home, in its order and wo
 test('Home\u2019s Goals card: each goal\u2019s name and state, a bar as wide as the server says with its figures as text, the one sentence, and the link; nothing when there is no open goal', async () => {
   const { goalsCard } = await load('app/core/attention.js');
   const { esc } = await load('_shared/utils.js');
+  const { badge } = await load('_shared/components.js');
   const data = server().view();
   const html = goalsCard(data);
   const row = data.goals.rows[0];
-  assert.ok(strip(html).startsWith(`<div class="card home-goals"><div class="hg-head"><h2>${esc(data.goals.title)}</h2><button type="button" class="link" id="homeGoals">${esc(data.goals.link_label)}</button></div>`));
-  assert.ok(html.includes(`<div class="t">${esc(row.name)} <span class="badge ${row.tone}">${esc(row.state_label)}</span></div>`));
-  assert.ok(html.includes(`<div class="bar" role="img" aria-label="${esc(row.bar_label)}: ${esc(row.percent_text)}"><i class="${row.tone}" style="width:${row.percent}%"></i></div>`));
+  assert.ok(strip(html).startsWith(`<div class="card home-goals"><div class="card-h"><h2>${esc(data.goals.title)}</h2><button type="button" class="link" id="homeGoals">${esc(data.goals.link_label)}</button></div>`));   // the one card header: title left, one action right (0.46)
+  assert.ok(html.includes(`<div class="t">${esc(row.name)} ${badge(row.state_label, row.tone)}</div>`));   // the one badge, in the tone of the goal's state
+  assert.ok(html.includes(`<div class="bar" role="img" aria-label="${esc(row.bar_label)}: ${esc(row.percent_text)}"><i${['over', 'warn'].includes(row.tone) ? ` class="${row.tone}"` : ''} style="width:${row.percent}%"></i></div>`));
   assert.ok(html.includes(`<div class="m">${esc(row.progress_text)} \u00b7 ${esc(row.percent_text)}</div><div class="m goal-says">${esc(row.status_text)}</div>`));
   assert.equal(await leftover(html, data), '\u00b7');
   assert.equal(html.includes('class="hint"'), false);
@@ -412,7 +413,7 @@ test('the module works nothing out: no counting, no sorting, no cutting to five,
 });
 
 test('the styles: the bell is a 44px control that gives way on a narrow phone as the outbox pill does, and a row is a full-width target of at least 44px', () => {
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   const block = css.slice(css.indexOf('/* Goals (0.33)'), css.indexOf('/* export and reconcile (0.32)'));
   // The bell is an .icb like the theme button: the size is that class's.
   assert.match(css, /\.icb\{width:44px;padding:0;flex:none\}/);

@@ -171,9 +171,9 @@ test('the form draws the second amount, the rate, the rule line and both account
   const saved = source.split('if (response.ok === true) {')[1].split('return;')[0];
   assert.ok(saved.includes("a.draft.amount2 = ''"));
   assert.ok(read('app/core/state.js').includes("amount2: ''"));
-  assert.ok((read('app/style/ledger.css') + read('app/style/ledger-additions.css')).includes('.add-rule{'));
+  assert.ok((read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css')).includes('.add-rule{'));
   // Four kinds on the narrowest phones: two rows of two, each still a full tap target.
-  assert.ok(/@media\(max-width:379px\)\{\.seg\.kinds\{[^}]*grid-template-columns:repeat\(2,[^}]*\}\.seg\.kinds button\{[^}]*min-height:48px/.test((read('app/style/ledger.css') + read('app/style/ledger-additions.css'))));
+  assert.ok(/@media\(max-width:379px\)\{\.seg\.kinds\{[^}]*grid-template-columns:repeat\(2,[^}]*\}\.seg\.kinds button\{[^}]*min-height:48px/.test((read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'))));
 });
 
 test('Transactions draws a transfer row as the server wrote it: From → To and the second amount', () => {

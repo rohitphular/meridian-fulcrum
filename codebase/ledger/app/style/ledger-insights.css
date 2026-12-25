@@ -18,12 +18,9 @@
 /* ── The page ─────────────────────────────────────────────────────────────── */
 /* The two controls: Show [the insight], then its periods. One line from 1500px, where both fit; under that the
    periods have the line below to themselves (and on a phone that line scrolls sideways, never the page). */
-.tools.ins-tools{flex-wrap:wrap;justify-content:flex-start;gap:10px 20px}
-.ins-tools .tools-l{flex:0 1 400px}
-.ins-tools .tools-r{flex:1 1 100%;margin-left:0;justify-content:flex-start}
-.tools.ins-tools .ins-spans{flex-wrap:wrap}
-.tools.ins-tools .ins-spans button{padding:6px 11px}
-@media(min-width:1500px){.tools.ins-tools{flex-wrap:nowrap}.ins-tools .tools-r{flex:0 1 auto}.tools.ins-tools .ins-spans{flex-wrap:nowrap}}
+.tools.ins-tools{flex-wrap:nowrap;justify-content:flex-start;gap:10px 20px}
+.ins-tools .tools-l{flex:0 1 400px;min-width:0}
+.ins-tools .tools-r{flex:0 1 300px;min-width:0;margin-left:0;justify-content:flex-start}
 .ins-pick{display:flex;align-items:center;gap:10px;flex:1 1 280px;min-width:0;margin:0}
 .ins-pick>span{font:500 var(--text-md) var(--grotesk);color:var(--muted);flex:none}
 .ins-pick select{flex:1 1 auto;min-width:0;font-weight:600}
@@ -58,8 +55,6 @@
 .ins-chart .empty{min-height:120px;align-content:center}
 .ins-tabs{margin:0 0 14px}
 .ins-hint{margin:10px 0 0}
-.ins-keys{display:none}
-@media(hover:hover) and (min-width:720px){.ins-keys{display:inline}}
 .ins-h{font:600 var(--text-lg)/1.4 var(--grotesk);margin:0 0 4px}
 .ins-more{margin:10px 0 0}
 
@@ -170,10 +165,10 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
 @media(max-width:719px){
   .ins-headline{font-size:var(--text-2xl)}
   .ins-head>.chip{display:none}
-  .ins-pick{flex:1 1 100%;max-width:none}
-  .ins-tools .tools-r{max-width:100%}
-  .tools.ins-tools .ins-spans{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-width:100%;padding:2px}
-  .ins-tools .ins-spans button{flex:none;white-space:nowrap}
+  .tools.ins-tools{gap:8px}
+  .ins-tools .tools-l,.ins-tools .tools-r{flex:1 1 0}
+  .ins-pick{flex-direction:column;align-items:stretch;gap:4px}
+  .ins-pick>span{font-size:var(--text-xs)}
   .ins-table td,.ins-table tbody th,.ins-table tfoot th{padding:10px 6px;font-size:var(--text-md)}
   .ins-table tbody th,.ins-table tfoot th{min-width:84px}
   .ins-table button.ins-open{font-size:var(--text-md)}

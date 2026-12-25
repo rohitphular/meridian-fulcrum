@@ -120,7 +120,7 @@ test('a row shows Edit and Delete; Delete asks in the same line and sends the up
   // Only "Yes, delete" sends anything.
   assert.equal(source.split('deleteTransaction').length, 2);
   assert.ok(source.includes("if (b.dataset.act === 'yes') _delete(id);"));
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   for (const rule of ['.tools{', '.tools .search{', '.tx-ask{', '.tx-sub{']) assert.ok(css.includes(rule), rule);
 });
 

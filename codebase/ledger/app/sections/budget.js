@@ -3,7 +3,7 @@ import { draw, focusNext } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { loadOptions } from '../core/options.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, toolbar, statStrip, card, chip, message, emptyState, button, showMsg } from '../core/ui.js';
+import { pageHead, toolbar, statStrip, disclosure, badge, cardHead, progressBar, card, chip, message, emptyState, button, showMsg, listColumns, recordHead, recordCells } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -79,18 +79,30 @@ export function budgetPage(b, options) {
     + (d.note === '' ? '' : message('warn', d.note))
     + (b.error === '' ? '' : message('err', b.error))
     + _form(d.form, options.data.budget_form.groups, b)
-    + plannedCard(d.planned)
-    + `<div class="two"><div class="card">${_list(d)}</div>${_people(d.beneficiaries)}</div>`;
+    + budgetStrip(d)
+    + disclosure(d.how)
+    + `<div class="two bud-two"><div class="card">${_list(d)}</div><div class="bud-side">${meterCard(d.split)}${meterCard(d.progress)}${_people(d.beneficiaries)}</div></div>`;
 }
 
-// Planned surplus, as the server worked it out: the figure in the ink of money
-// (red only when the plan does not cover itself), then how it was reached.
-// With no expected income the server sends the sentence and no figure; with
-// nothing planned, or from a server that does not send it, nothing is drawn.
-export function plannedCard(planned) {
+// The screen's figures (0.46): the one strip every screen has. Planned surplus
+// leads, in the ink of money (red only when the plan does not cover itself);
+// how it was reached is behind the disclosure under the strip. A server that
+// sends no figures (an older one) has its planned surplus drawn alone.
+export function budgetStrip(d) {
+  if (Array.isArray(d.figures)) return statStrip(d.figures, { className: 'bud-figures' });
+  const planned = d.planned;
   if (planned === null || typeof planned !== 'object' || planned.show !== true) return '';
-  // One line (0.41): the figure, and beside it how it was reached.
-  return statStrip([{ label: planned.title, text: planned.has_figure ? planned.text : '', tone: planned.tone, note: [planned.line, planned.note] }], { className: 'one bud-plan' });
+  return statStrip([{ label: planned.title, text: planned.has_figure ? planned.text : '', tone: planned.tone }], { className: 'bud-figures' });
+}
+
+// A small card of measures beside the list (0.46): each a name, a bar and its
+// figure, all the server's. Nothing is drawn from a server that sends none.
+export function meterCard(entry) {
+  if (entry === null || typeof entry !== 'object' || !Array.isArray(entry.rows)) return '';
+  if (entry.rows.length === 0 && (typeof entry.empty_text !== 'string' || entry.empty_text === '')) return '';
+  const rows = entry.rows.map(row => `<div class="row"><div class="body"><div class="t">${esc(row.label)}</div>${progressBar(row.bar)}</div>`
+    + `<div class="amt">${esc(row.text)}<small>${esc(row.small)}</small></div></div>`).join('');
+  return `<div class="card">${cardHead(entry.title)}${entry.rows.length === 0 ? `<p class="mut bud-none">${esc(entry.empty_text)}</p>` : `<div class="list meters">${rows}</div>`}</div>`;
 }
 
 // Choose a subcategory, type an amount, Set target. What was chosen and typed
@@ -106,24 +118,22 @@ function _form(form, groups, b) {
 , '', { className: 'bud-set' });
 }
 
-// Each category, then its subcategories indented under it.
+// Each category, then its subcategories indented under it: one table of
+// records (0.46), in the server's columns on a wide window.
 function _list(d) {
   if (d.groups.length === 0) return emptyState(d.empty_icon, d.empty_text);
-  return (d.invite === '' ? '' : `<p class="mut bud-invite">${esc(d.invite)}</p>`)
-    + `<div class="list">${d.groups.map(group => _line(group, d, false) + group.rows.map(row => _line(row, d, true)).join('')).join('')}</div>`;
+  const columns = listColumns(d);
+  const head = recordHead(d);
+  return `<div class="list bud-list${head === '' ? '' : ' rt rt-budget'}">${head}${d.groups.map(group => _line(group, columns, false) + group.rows.map(row => _line(row, columns, true)).join('')).join('')}</div>`;
 }
 
-// Name and spent of target; with a target, the bar with the pace line across
-// it, then what is left or over. Red only when over.
-function _line(line, d, sub) {
-  const top = `<div class="bud-top"><span class="bud-n">${esc(line.name)}${line.badge === '' ? '' : ` <span class="badge">${esc(line.badge)}</span>`}</span>`
-    + `<span class="bud-v"><b>${esc(line.spent_text)}</b>${line.has_target ? ` ${esc(line.of_text)}` : ''}</span></div>`;
-  const progress = !line.has_target ? ''
-    : `<div class="bar" role="img" aria-label="${esc(d.pace_label)}"><i${line.over ? ' class="over"' : ''} style="width:${esc(line.bar_percent)}%"></i><u style="left:${esc(d.pace_percent)}%"></u></div>`
-      + `<div class="bud-left${line.over ? ' neg' : ''}">${esc(line.left_text)}</div>`;
-  // What the line's target does not cover, in the server's words: said apart, never inside the figures above.
-  const rest = typeof line.rest_text === 'string' && line.rest_text !== '' ? `<div class="bud-left bud-rest">${esc(line.rest_text)}</div>` : '';
-  return `<div class="bud${sub ? ' sub' : ''}">${top}${progress}${rest}</div>`;
+// One line: its name (and badge), its line of figures for a phone, its cells
+// for a wide window, and its bar. With a target the bar is how much of it is
+// spent, with the pace line across it, red only when over; without one it is
+// the line's share of the month's spending.
+function _line(line, columns, sub) {
+  return `<div class="row compact bud${sub ? ' bud-sub' : ''}"><div class="body"><div class="t">${esc(line.name)}${line.badge === '' ? '' : ' ' + badge(line.badge)}</div>`
+    + `<div class="m">${esc(line.line)}</div>${recordCells(line, columns)}</div><div class="amt">${progressBar(line.bar)}</div></div>`;
 }
 
 // Who the month's spending was for, largest first, then the two totals; under
@@ -132,9 +142,8 @@ function _people(people) {
   const rows = people.rows.map(person => `<div class="row">${chip(person.icon)}`
     + `<div class="body"><div class="t">${esc(person.name)}</div><div class="m">${esc(person.relationship_text)}</div></div>`
     + `<div class="amt">${esc(person.text)}<small>${esc(person.percent_text)}</small></div></div>`).join('');
-  return `<div class="card bud-people"><h2>${esc(people.title)}</h2>`
-    + (people.rows.length === 0 ? `<p class="mut bud-none">${esc(people.empty_text)}</p>`
-      : `<div class="list">${rows}</div><p class="hint bud-note">${esc(people.note)} ${esc(people.split_text)}</p>`)
+  return `<div class="card bud-people">${cardHead(people.title)}`
+    + (people.rows.length === 0 ? `<p class="mut bud-none">${esc(people.empty_text)}</p>` : `<div class="list">${rows}</div>`)
     + peopleAllTime(people.all_time)
     + '</div>';
 }
@@ -146,7 +155,7 @@ export function peopleAllTime(all) {
   const rows = all.rows.map(person => `<div class="row">${chip(person.icon)}`
     + `<div class="body"><div class="t">${esc(person.name)}</div><div class="m">${esc(person.line)}</div></div>`
     + `<div class="amt">${esc(person.text)}<small>${esc(person.percent_text)}</small></div></div>`).join('');
-  return `<div class="bud-all"><h3>${esc(all.title)}</h3><p class="sub">${esc(all.sub)}</p>`
+  return `<div class="bud-all">${cardHead(all.title, { level: 3 })}<p class="hint bud-all-sub">${esc(all.sub)}</p>`
     + (all.old ? message('warn', all.old_text) : '')
     + (all.note === '' ? '' : message('warn', all.note))
     + (all.rows.length === 0 ? `<p class="mut bud-none">${esc(all.empty_text)}</p>` : `<div class="list">${rows}</div>`)

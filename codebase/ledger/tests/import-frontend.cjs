@@ -191,7 +191,7 @@ test('the preview draws every row as the server sent it, escaped, ticked as the 
   assert.ok(html.includes('Tue 1 Dec 2026 \u00b7 Groceries'));                                   // the category's name, from the server's list
   assert.ok(html.includes(`Wed 2 Dec 2026 \u00b7 ${p.category_required_text}`));
   assert.ok(html.includes('soon \u00b7 The date could not be read.'));
-  assert.ok(html.includes('<span class="badge warn">Cannot be imported</span>'));
+  assert.ok(html.includes('<span class="badge b-warning">Cannot be imported</span>'));
   assert.ok(html.includes('<div class="amt pos">+\u00a32,400.00</div>'));
   assert.ok(html.includes('>Import 1 selected</button>'));
   assert.equal((html.match(/data-act="commit"/g) ?? []).length, 2);   // above the rows and under them

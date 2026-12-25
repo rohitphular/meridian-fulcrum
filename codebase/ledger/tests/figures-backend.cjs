@@ -284,15 +284,15 @@ test('a category is over only when the subcategories that have targets are: spen
   s.spend(bank, '150');
   s.spend(bank, '100', { subcategory_key: 'takeaway-delivery' });
   let food = s.get({ action: 'view_budget', month: '2026-12' }).groups.find(group => group.key === 'food');
-  assert.deepEqual([food.spent, food.target, food.over, food.left, food.left_text, food.bar_percent], ['150.00', '200.00', false, '50.00', '£50 left', '75.00']);   // both halves are of the targeted subcategories (0.42)
-  assert.deepEqual([food.total, food.rest_text], ['250.00', 'Another £100 was spent here on subcategories with no target: £250 in all.']);
+  assert.deepEqual([food.spent, food.target, food.over, food.left, food.left_text, food.bar_percent], ['150.00', '200.00', false, '50.00', '£50.00 left', '75.00']);   // both halves are of the targeted subcategories (0.42)
+  assert.deepEqual([food.total, food.rest_text], ['250.00', 'Another £100.00 was spent here on subcategories with no target: £250.00 in all.']);
   // With every spent subcategory targeted the words are as before.
   s.ok(s.post({ action: 'set_budget', subcategory_key: 'takeaway-delivery', amount: '60', month: '2026-12' }));
   food = s.get({ action: 'view_budget', month: '2026-12' }).groups.find(group => group.key === 'food');
-  assert.deepEqual([food.spent, food.target, food.over, food.left_text], ['250.00', '260.00', false, '£10 left']);
+  assert.deepEqual([food.spent, food.target, food.over, food.left_text], ['250.00', '260.00', false, '£10.00 left']);
   s.spend(bank, '70');
   food = s.get({ action: 'view_budget', month: '2026-12' }).groups.find(group => group.key === 'food');
-  assert.deepEqual([food.over, food.left_text, food.bar_percent], [true, '£60 over', '100.00']);
+  assert.deepEqual([food.over, food.left_text, food.bar_percent], [true, '£60.00 over', '100.00']);
 });
 
 test('correcting the amount of a target that already ends keeps its end: a month whose target was removed does not get one back', () => {

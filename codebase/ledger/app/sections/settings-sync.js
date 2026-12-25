@@ -1,7 +1,14 @@
 import { state } from '../core/state.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc, runMode } from '../core/utils.js';
-import { card, message, button, facts, icon, showMsg, hideMsg } from '../core/ui.js';
+import { card, disclosure, message, button, facts, icon, showMsg, hideMsg } from '../core/ui.js';
+
+// What a card of Settings says about itself (0.46): behind a closed
+// disclosure at the foot of the card, under the server's name for it. `s` is
+// state.settings; until it has loaded nothing is drawn.
+export function about(s, lines) {
+  return disclosure({ label: s?.data?.about_label, lines });
+}
 
 // Settings → the Sync card: where the app is running, what the sheet and
 // Postgres hold, and Sync now, which starts the local job and follows the run
@@ -56,14 +63,17 @@ export function syncCard(s, y, mode) {
     .concat(c.rows.map(_syncRow))
     .concat(local && y.status === 'ok' ? y.data.rows.map(_syncRow) : []);
   // What the next sync will do to the window, when it will move it.
-  const due = typeof c.due_text === 'string' && c.due_text !== '' ? `<p class="hint sync-due">${esc(c.due_text)}</p>` : '';
   let foot = '';
-  if (!local) foot = `<p class="mut sync-note">${esc(m.note)}</p>`;
+  if (local === false) foot = '';
   else if (y.status === 'unavailable') foot = message('warn', c.unavailable_text) + button(c.retry, { id: 'syncRetry', iconName: 'sync' });
   else if (y.status === 'failed') foot = message('err', y.message) + button(c.retry, { id: 'syncRetry', iconName: 'sync' });
   else if (y.status !== 'ok') foot = `<p class="mut sync-note" role="status">${esc(c.checking_text)}</p>`;
   else foot = `<div class="ctl sync-go"><button type="button" class="primary" id="syncNow"${y.running ? ' disabled' : ''}>${icon('sync')}${esc(y.running ? c.running_text : c.button)}</button></div>`;
-  return card(c.title, `<p class="hint sync-sub">${esc(m.text)}</p>` + facts(rows) + due + foot + (local ? _syncSteps(y.steps) : ''));
+  // What the next sync will do to the window stays beside the button that does it; where the app
+  // runs, and on a phone where sync is run from, are behind the card's disclosure (0.46).
+  const dueText = typeof c.due_text === 'string' ? c.due_text : '';
+  const due = local && dueText !== '' ? `<p class="hint sync-due">${esc(dueText)}</p>` : '';
+  return card(c.title, facts(rows) + due + foot + (local ? _syncSteps(y.steps) : '') + about(s, [m.text, local ? '' : dueText, local ? '' : m.note]));
 }
 
 function _syncPaint() {

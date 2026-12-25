@@ -32,7 +32,10 @@ test('Debts draws the server\'s note under Monthly repayments and its sentence f
   const data = server().debts;
   assert.equal(debtsReadable(data), true);
   const html = debtsPage({ status: 'ok', data, message: '' });
-  assert.ok(html.includes('<span class="eyebrow">Monthly repayments</span><b>£200</b><small>10% of expected income; £50 to buy now pay later accounts is not counted: what is bought on them is already Spending</small>'));
+  // Under the figure, one short note; the whole sentence is behind the disclosure, in the server's words (0.46).
+  assert.ok(html.includes('<dt>Monthly repayments</dt><dd><b>£200</b><small>10% of expected income</small></dd>'));
+  assert.equal(data.figures[1].detail, '10% of expected income; £50 to buy now pay later accounts is not counted: what is bought on them is already Spending');
+  assert.ok(html.includes('<p>Monthly repayments: 10% of expected income; £50 to buy now pay later accounts is not counted: what is bought on them is already Spending.</p>'));
   assert.ok(html.includes('<p class="tl-free mut">its £50 a month is not in Monthly repayments \u2192 they stay at £200</p>'));
   // Whatever the server writes is drawn, escaped.
   data.figures[1].note = '<b>x</b> & more';
@@ -40,17 +43,22 @@ test('Debts draws the server\'s note under Monthly repayments and its sentence f
 });
 
 test('Budget draws the planned surplus with the server\'s sentence about repayments, and Recurring the note under Commitments', async () => {
-  const { plannedCard } = await load('app/sections/budget.js');
+  const { budgetStrip } = await load('app/sections/budget.js');
+  const { disclosure } = await load('_shared/components.js');
+  const { recurringPage } = await load('app/sections/recurring.js');
   const { budget, recurring } = server();
-  const html = plannedCard(budget.planned);
+  // The figure is in the strip; the sentence that reaches it and the one about repayments are behind the disclosure (0.46).
+  const html = budgetStrip(budget) + disclosure(budget.how).replace(/<p>/g, '<small>').replace(/<\/p>/g, '</small>');
   assert.ok(html.includes('<small>' + budget.planned.line + '</small>'));
   assert.equal(budget.planned.note, '£20 to buy now pay later accounts is left out: recurring spending on them is already a commitment. '
     + '£30 to buy now pay later accounts is a commitment, and £30 of the targets is bought on them, so it is counted once.');
   assert.ok(html.includes('<small>' + budget.planned.note + '</small>'));
   assert.ok(html.includes('>£1,680</b>'));   // 2,000 − (200 + 20 + 30) − (100 − 30)
-  assert.equal(recurring.figures.find(entry => entry.key === 'commitments').note, 'bills and debt repayments; £20 to buy now pay later accounts is already counted as bills');
+  const commitments = recurring.figures.find(entry => entry.key === 'commitments');
+  assert.deepEqual([commitments.note, commitments.detail], ['bills and debt repayments', 'bills and debt repayments; £20 to buy now pay later accounts is already counted as bills']);
+  assert.ok(recurring.how.lines.includes('Commitments: ' + commitments.detail + '.'));
   // Since 0.41 the three figures are the shared strip, which escapes each note.
-  assert.ok(read('app/sections/recurring.js').includes('statStrip(d.figures,') && read('_shared/components.js').includes('<small>${esc(note)}</small>'));
+  assert.ok(read('app/sections/recurring.js').includes('statStrip(d.figures,') && read('_shared/components.js').includes('<small>${esc(noteOf(item))}</small>') && read('app/sections/recurring.js').includes('disclosure(d.how)'));
 });
 
 test('no section works these figures out or holds their words: the new fields are not read in the browser', () => {

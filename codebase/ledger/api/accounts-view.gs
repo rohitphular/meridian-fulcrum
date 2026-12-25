@@ -150,10 +150,10 @@ function viewAccounts_() {
     if (contribution !== null) group.sum += contribution;
 
     const flags = [];
-    if (share < 100) flags.push({ key: 'joint', label: fieldText_(share) + '% yours', tone: '' });
-    if (typeKey === LIABILITY_TYPE && balance > 0) flags.push({ key: 'above_zero', label: 'Above zero', tone: 'warn' });
-    if (typeKey === CASH_BANK_TYPE && balance < 0) flags.push({ key: 'negative', label: 'Negative', tone: 'warn' });
-    if (limit !== null && -balance > limit) flags.push({ key: 'over_limit', label: 'Over limit', tone: 'warn' });
+    if (share < 100) flags.push({ key: 'joint', label: fieldText_(share) + '% yours', tone: 'info' });
+    if (typeKey === LIABILITY_TYPE && balance > 0) flags.push({ key: 'above_zero', label: 'Above zero', tone: 'warning' });
+    if (typeKey === CASH_BANK_TYPE && balance < 0) flags.push({ key: 'negative', label: 'Negative', tone: 'warning' });
+    if (limit !== null && -balance > limit) flags.push({ key: 'over_limit', label: 'Over limit', tone: 'danger' });
 
     const inDisplay = currency === display && share >= 100 ? ''
       : contribution === null ? 'no rate for ' + currency + ' yet'
@@ -256,7 +256,8 @@ function viewAccounts_() {
       // The closed accounts, under a fold: none of them is in a
       // total or on a form. `action` is what each row offers.
       closed:           { title: words.closed_title, hint: words.closed_hint, count_text: String(closed.length), action: { key: 'reopen', label: words.reopen_label, icon: 'undo' }, accounts: closed },
-      sub:              count === 0 ? '' : 'Tap an account to edit it.',
+      // One line of facts (0.46): how many accounts, and how many are closed.
+      sub:              count === 0 ? '' : screenFacts_([countText_(count, 'account', 'accounts'), closed.length === 0 ? '' : closed.length + ' closed']),
       net_worth:        { label: 'Net worth today', amount: amountText_(netWorth), text: money(netWorth, display, 0) },
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' yet, so those accounts are left out of the totals. Fetch today\u2019s rates in Settings.',
       actions:          actions.map(function(action) {

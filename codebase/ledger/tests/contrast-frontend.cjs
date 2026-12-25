@@ -11,7 +11,7 @@ const { test } = require('node:test');
 const ROOT = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const tokensCss = read('_shared/style-tokens.css');
-const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css')).replace(/\/\*[\s\S]*?\*\//g, '');
+const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css')).replace(/\/\*[\s\S]*?\*\//g, '');
 
 // The custom properties of each theme: the :root blocks, then the dark blocks over them.
 function tokens(theme) {
@@ -124,7 +124,8 @@ test('no text colour is written as a value in the stylesheet, and every token us
     assert.ok(css.includes(`.seg.kinds [data-kind="${kind}"][aria-pressed="true"]{background:var(--${fill});color:var(--on-${fill})}`), kind);
   }
   // A coloured badge has ink for its words; teal as text is the text teal.
-  for (const badge of ['income', 'warn', 'done']) assert.match(css, new RegExp(`\\.badge\\.${badge}\\{color:var\\(--ink\\)`));
+  for (const tone of ['positive', 'warning', 'info']) assert.match(css, new RegExp(`\\.badge\\.b-${tone}\\{[^}]*color:var\\(--ink\\)`));   // the one badge's tones (0.46)
+  assert.match(css, /\.badge\.b-danger\{background:var\(--neg-soft\);color:var\(--neg\)\}/);
   assert.match(css, /\.pos\{color:var\(--teal-text\)\}/);
   assert.match(css, /button\.link\{[^}]*color:var\(--teal-text\)/);
   // The shapes in the table are the ones the stylesheet draws with those tokens (0.35).

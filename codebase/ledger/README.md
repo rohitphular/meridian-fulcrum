@@ -115,14 +115,30 @@ words, are the server's (`primary` on the action; `view_accounts.add_action`).
 | Figures | Every amount is set in tabular numerals, right-aligned in its row. |
 | Corners and edges | `--r-ctl` (10px) for a control, `--r-card` (16px) for a surface, 99px for a pill; one hairline and one shadow. |
 | Home | The month's figures lead (Left over, the four tiles). What needs attention and the goals follow them on a phone, and stand beside them from 1280px; then where the money went. With nothing to attend to, the history stands beside the figures from 1500px. |
-| Insights | One insight at a time (0.45). From 1500px the dropdown and the periods share one row; under that the periods have a row of their own (on a phone it scrolls sideways). A chart over time has the full width with its table under it; a chart of bars or a ring has the table beside it from 1280px (the chart at least half, the table two fifths and up to the other half when its figures need it); a list of transactions is always under its chart. On a phone: finding, figures, chart (220px tall at the least), table. |
-| Recurring | From 900px the buttons of an item that is due (Confirm, Skip) stand at the end of its row in a column of their own, so every amount keeps the same right edge; an open item shows everything under its row. |
-| Payees | Under 1100px the list comes first and its three summaries after it. |
+| Insights | One insight at a time (0.45). Its two dropdowns, *Show* and *Period*, are one row at every width (0.46). A chart over time has the full width with its table under it; a chart of bars or a ring has the table beside it from 1280px (the chart at least half, the table two fifths and up to the other half when its figures need it); a list of transactions is always under its chart. On a phone: finding, figures, chart (220px tall at the least), table. |
+| Recurring | From 900px Confirm, on an item that is due, stands at the end of its row in a column of its own (Skip is on the opened row since 0.46), so every amount keeps the same right edge; an open item shows everything under its row. |
+| Payees | Under 1100px the list comes first and its three summaries after it; from 1280px to 1599px they stand under the list three to a row, so its seven columns have the body's width; from 1600px they stand beside it. |
 | Toast | While the phone's More sheet is open a toast is shown at the top, never over the sheet's tiles. |
 
 **0.44: forms use the width.** From 1100px a form that is a whole card (new transaction, account, recurring, goal) spans the body and lays its fields out four across, a wide field taking half; below 1100px it keeps the readable width `--form`. The small questions inside a list (new payee, bulk change, export, payee edit, import row) keep `--form` at every width.
 
 **0.45: Insights shows one thing at a time.** The six cards are gone. A *Show* dropdown chooses one of seven insights and the periods choose how far back; the screen then has one finding in a sentence, two to four figures, one large chart and the table of the same figures. A mark of the chart can be pointed at (its exact figures), selected, and opened to the level under it; the table can be sorted by any heading and marks what is selected in the chart. See *Insights: one insight at a time* below.
+
+**0.46: one system on every screen.** Every screen is drawn from the same few pieces, and the server says what goes in them (`api/app-screen.gs`):
+
+| Piece | Rule |
+|---|---|
+| Strip (`statStrip`) | A screen's figures: a label, a value in whole units, at most one note of 40 characters. Home, Accounts, Budget, Debts, Recurring, Goals and Insights use it; no screen has tiles of its own. On a phone an even number of figures is rows of two. |
+| Disclosure (`disclosure`) | "How this is worked out", shut until asked for, under the strip: the rules and the longer sentences that used to stand on the page. Settings cards have the same piece as "About this". A screen with nothing listed has none. |
+| Subtitle | One line of facts ("10 expected · 4 recorded · 2 to confirm"); no instruction. |
+| Badge (`badge`, `badges`) | One size and radius, five tones: neutral, positive, warning, danger, info. |
+| Card header (`cardHead`) | The title at the left, one fact or one action at the right. |
+| Table of records (`_shared/records.js`) | The server names the `columns` and each row carries `cells`. From 1280px the list is read under a row of headings (Transactions, Payees, Recurring, Budget); below that a row is its title, its line and its amount. A Payees heading sorts by its column. |
+| Rows | Two heights, as tokens: `--row-h` (64px) and `--row-h-compact` (44px). A row that opens ends in three dots; only Confirm stands beside a row without a tap. |
+| Amounts | A headline figure is in whole units; every amount down a list has two decimals. |
+| Bar (`progressBar`) | Budget has one on every line: of the target where there is one, else the line's share of the month's spending. |
+
+Budget's side column gains *Essential and discretionary* and *The month so far*. Insights' period is a second dropdown, and how the keyboard moves in a chart is said to a screen reader only. Settings shows the authenticator code as plain "Off". Home's net worth by month is one line while there is one month. The layout rules are checked end to end in `tests/e2e/system.e2e.cjs`, the pieces in `tests/system-frontend.cjs` and `tests/system-backend.cjs`.
 
 **0.43: what the 0.42 review and walkthrough left open.**
 
@@ -693,8 +709,8 @@ Since 0.35 every screen and state is held to WCAG 2.2 AA, and two tests keep it 
 ### Insights: one insight at a time
 
 The Insights screen (side navigation; under More on a phone) answers one question at
-a time since 0.45. Its header row has a **Show** dropdown (the insight) and the
-periods: the last 6 months (the default), the last 12, this year, and four short
+a time since 0.45. Its header row has a **Show** dropdown (the insight) and a
+**Period** dropdown (0.46; one row at every width): the last 6 months (the default), the last 12, this year, and four short
 ones (see *Periods of days* below). What is chosen is kept on the device as two
 names (`lg_insights`: view and period, no figures), so it is still chosen after a
 reload; another screen opens Insights on one by name with

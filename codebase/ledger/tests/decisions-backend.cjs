@@ -132,7 +132,7 @@ test('Insights has the same Left over as Home for the month, to the penny', () =
 test('Recurring and planned surplus: a recurring repayment is a commitment only for what is over the recurring interest added to that debt', () => {
   const s = book();
   const view = () => s.get({ action: 'view_recurring', month: '2026-12' });
-  const shown = () => { const v = view(); return [figureOf(v, 'commitments').amount, figureOf(v, 'left').amount, figureOf(v, 'commitments').note]; };
+  const shown = () => { const v = view(); return [figureOf(v, 'commitments').amount, figureOf(v, 'left').amount, figureOf(v, 'commitments').detail]; };
   s.recurring('Pay', 'monthly-pay', { to_account_id: s.ids.bank }, '2000');
   s.recurring('Rent', 'rent', { from_account_id: s.ids.bank }, '800');
   s.recurring('Loan', 'debt-repayment', { from_account_id: s.ids.bank, to_account_id: s.ids.loan }, '300');
@@ -243,6 +243,6 @@ test('view_transactions says which actions a narrow screen folds: all but Select
   view.actions_menu.keys.forEach(key => assert.ok(view.actions.some(action => action.key === key), key));
 });
 
-test('the version is 0.45', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.45');
+test('the version is 0.46', () => {
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.46');
 });

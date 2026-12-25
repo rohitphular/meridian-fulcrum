@@ -230,11 +230,11 @@ function viewDebts_(params) {
     }
 
     const flags = [];
-    if (share < 100) flags.push({ key: 'joint', label: fieldText_(share) + '% yours', tone: '' });
-    if (owed < 0) flags.push({ key: 'above_zero', label: 'Above zero', tone: 'warn' });
-    if (limit !== null && owed > limit) flags.push({ key: 'over_limit', label: 'Over limit', tone: 'warn' });
-    if (schedules.length === 0) flags.push({ key: 'no_schedule', label: 'No schedule', tone: '' });
-    else if (repaid[id] !== true) flags.push({ key: 'no_repayment_recorded', label: 'No repayment recorded', tone: 'warn' });
+    if (share < 100) flags.push({ key: 'joint', label: fieldText_(share) + '% yours', tone: 'info' });
+    if (owed < 0) flags.push({ key: 'above_zero', label: 'Above zero', tone: 'warning' });
+    if (limit !== null && owed > limit) flags.push({ key: 'over_limit', label: 'Over limit', tone: 'danger' });
+    if (schedules.length === 0) flags.push({ key: 'no_schedule', label: 'No schedule', tone: 'neutral' });
+    else if (repaid[id] !== true) flags.push({ key: 'no_repayment_recorded', label: 'No repayment recorded', tone: 'warning' });
 
     const available = limit === null ? 0 : roundMoney_(limit - owed);
     return {
@@ -325,10 +325,17 @@ function viewDebts_(params) {
   ].filter(function(part) { return part !== ''; }).join(' ');
 
   const percent = income > 0 ? Math.round(totalMonthly / income * 100) : null;
-  const monthlyNote = [
-    percent === null ? '' : (percent < 1 && totalMonthly > 0 ? '<1' : String(percent)) + '% of expected income',
+  // Under the figure, one short fact; why card repayments are not in it is behind the disclosure (0.46).
+  const monthlyNote = percent === null ? '' : (percent < 1 && totalMonthly > 0 ? '<1' : String(percent)) + '% of expected income';
+  // The whole of it (`detail`), said behind the disclosure.
+  const monthlyDetail = [
+    monthlyNote,
     totalCards > 0 ? money(totalCards, display, 0) + ' to ' + subtypeWords_(cardKinds) + ' is not counted: what is bought on them is already Spending' : '',
   ].filter(function(part) { return part !== ''; }).join('; ');
+  const cardsNote = monthlyDetail === '' ? '' : 'Monthly repayments: ' + monthlyDetail + '.';
+  const reportNote = debts.length === 0 ? ''
+    : reportAge.exists ? 'Interest and fees so far is the all-time figure from the report generated ' + reportAge.generated_text + '.' + (reportAge.old ? ' ' + reportAge.old_text : '')
+    : cutoff !== '' ? 'Interest and fees so far covers the months in the sheet. All-time figures appear after the next sync.' : '';
   const missing = Object.keys(noRate);
   const monthLabel = monthOption_(month).label;
   const figure = function(key, label, amount, note) {
@@ -342,11 +349,14 @@ function viewDebts_(params) {
       today:            today,
       display_currency: display,
       title:            'Debts',
-      sub:              'Costliest first: the order to overpay in. Still to pay is every payment to the end, not the settlement figure.',
+      // One line of facts (0.46); the rules are behind the disclosure.
+      sub:              debts.length === 0 ? '' : screenFacts_([countText_(debts.length, 'debt', 'debts'), debts.length > 1 ? 'costliest first' : '']),
+      how:              screenHow_(debts.length === 0 ? [] : ['Costliest first: the order to overpay in.',
+        'Still to pay is every payment to the end, not the settlement figure.', cardsNote, timelineNote, reportAge.old ? '' : reportNote]),
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       figures: [
         figure('owed', 'Total owed', totalOwed, ''),
-        figure('monthly', 'Monthly repayments', totalMonthly, monthlyNote),
+        Object.assign(figure('monthly', 'Monthly repayments', totalMonthly, monthlyNote), { detail: monthlyDetail }),
         figure('to_pay', 'Still to pay', totalToPay, 'debts with an end date'),
         figure('cost', 'Cost of debt', monthCost, monthLabel),
       ],
@@ -355,9 +365,7 @@ function viewDebts_(params) {
       report: {
         exists:   reportAge.exists,
         old:      reportAge.old,
-        note:     debts.length === 0 ? ''
-          : reportAge.exists ? 'Interest and fees so far is the all-time figure from the report generated ' + reportAge.generated_text + '.' + (reportAge.old ? ' ' + reportAge.old_text : '')
-          : cutoff !== '' ? 'Interest and fees so far covers the months in the sheet. All-time figures appear after the next sync.' : '',
+        note:     reportNote,
       },
       empty_text: 'No debts. Nothing is owed.',
       empty_icon: DEBT_EMPTY_ICON,
@@ -368,7 +376,9 @@ function viewDebts_(params) {
       }),
       timeline: {
         show:  timelineRows.length > 0 || later.length > 0,
-        title: 'When each debt ends, and what it frees up',
+        title: 'When each debt ends',
+        // The one fact at the right of the card's head: where the bars end.
+        meta:  edge === '' ? '' : 'to ' + monthOption_(edge.slice(0, 7)).label,
         rows:  timelineRows,
         note:  timelineNote,
       },

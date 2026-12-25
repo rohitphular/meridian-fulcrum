@@ -71,14 +71,18 @@ test('the page from a real answer: the title and its line, four figures, a card 
   const data = server().view();
   assert.equal(debtsReadable(data), true);
   const html = debtsPage(screen(data));
-  assert.ok(html.startsWith('<div class="ph"><h1>Debts</h1><p class="sub">Costliest first: the order to overpay in. Still to pay is every payment to the end, not the settlement figure.</p></div>'));
-  // Four tiles: a label, a figure in ink, and at most one note.
-  assert.equal((html.match(/<div class="stat">/g) || []).length, 4);
-  assert.ok(html.includes('<div class="stat"><span class="eyebrow">Total owed</span><b>£12,333</b></div>'));
-  assert.ok(html.includes('<div class="stat"><span class="eyebrow">Still to pay</span><b>£1,340</b><small>debts with an end date</small></div>'));
-  assert.ok(html.includes('<span class="eyebrow">Cost of debt</span><b>£20</b><small>November 2026</small>'));
+  // One line of facts under the title; the rules are behind the disclosure (0.46).
+  assert.ok(html.startsWith('<div class="ph"><h1>Debts</h1><p class="sub">3 debts · costliest first</p></div>'), html.slice(0, 160));
+  assert.ok(html.includes('<details class="how"><summary>How this is worked out</summary><div class="how-b"><p>Costliest first: the order to overpay in.</p><p>Still to pay is every payment to the end, not the settlement figure.</p>'));
+  // Four figures in the one strip: a label, a figure in ink, and at most one note.
+  assert.equal((html.match(/<dl class="strip debt-figures">/g) || []).length, 1);
+  assert.equal((html.match(/<div class="strip-i/g) || []).length, 4);
+  assert.equal(html.includes('class="stat"'), false);
+  assert.ok(html.includes('<div class="strip-i lead"><div><dt>Total owed</dt><dd><b>£12,333</b></dd></div></div>'));
+  assert.ok(html.includes('<div class="strip-i"><div><dt>Still to pay</dt><dd><b>£1,340</b><small>debts with an end date</small></dd></div></div>'));
+  assert.ok(html.includes('<dt>Cost of debt</dt><dd><b>£20</b><small>November 2026</small></dd>'));
   // One card per debt, costliest first; the name is escaped.
-  const cards = html.split('<div class="debts">')[1].split('<div class="card"><h2>')[0];
+  const cards = html.split('<div class="debts">')[1].split('<div class="card"><div class="card-h">')[0];
   assert.equal((cards.match(/<div class="card">/g) || []).length, 3);
   assert.ok(cards.indexOf('Loan &lt;A&gt;') < cards.indexOf('Card B') && cards.indexOf('Card B') < cards.indexOf('Family loan C'));
   assert.equal(html.includes('Loan <A>'), false);
@@ -87,15 +91,17 @@ test('the page from a real answer: the title and its line, four figures, a card 
   assert.ok(words.includes('Card B Credit Card £823.14 owed 34.9% interest Over limit No schedule £500 limit · −£323.14 available Interest and fees so far £20'));
   assert.ok(words.includes('Family loan C Personal Loan £10,000.00 owed No schedule'));
   // The rate is a badge in ink; a warning flag is amber; a plain one has no tone. What is owed is never red.
-  assert.ok(html.includes('<span class="badge rate">105.9% interest</span><span class="badge warn">No repayment recorded</span>'));
-  assert.ok(html.includes('<span class="badge warn">Over limit</span><span class="badge ">No schedule</span>'));
+  assert.ok(html.includes('<span class="badge b-info">105.9% interest</span><span class="badge b-warning">No repayment recorded</span>'));
+  assert.ok(html.includes('<span class="badge b-danger">Over limit</span><span class="badge b-neutral">No schedule</span>'));
   assert.equal(/class="[^"]*\bneg\b/.test(html), false);
   // The limit bar is drawn from the server's percentage, red only when over.
   assert.ok(html.includes('<div class="bar" role="img" aria-label="Share of the limit used"><i class="over" style="width:100.00%"></i></div><span class="m">£500 limit · −£323.14 available</span>'));
   assert.equal((html.match(/<div class="use">/g) || []).length, 1);
   // The timeline: a bar to the end month, and what that frees.
-  assert.ok(html.includes('<div class="card"><h2>When each debt ends, and what it frees up</h2><div class="tl"><span class="tl-n">Loan &lt;A&gt;</span><div class="track"><i style="width:100.00%"></i></div><span class="mut tl-e">Jun 2027</span></div>'
-    + '<p class="tl-free mut">frees £191 a month → Monthly repayments fall to £0</p><p class="hint tl-note">Bars are measured from 19 Nov 2026 to June 2027.</p></div>'));
+  assert.ok(html.includes('<div class="card"><div class="card-h"><h2>When each debt ends</h2><span class="card-m">to June 2027</span></div><div class="tl"><span class="tl-n">Loan &lt;A&gt;</span><div class="track"><i style="width:100.00%"></i></div><span class="mut tl-e">Jun 2027</span></div>'
+    + '<p class="tl-free mut">frees £191 a month → Monthly repayments fall to £0</p></div>'), html.slice(html.indexOf('When each debt ends') - 60, html.indexOf('When each debt ends') + 500));
+  // What the bars are measured from is behind the disclosure.
+  assert.ok(data.how.lines.includes('Bars are measured from 19 Nov 2026 to June 2027.'));
   // Nothing on this screen is a button: there is one primary action at most, and here none.
   assert.equal(html.includes('<button'), false);
 });
@@ -143,13 +149,14 @@ test('Debts is asked for again after every change and every change of month', ()
 
 test('every value from the server is escaped, and the section holds no lists, rules or sums of its own', () => {
   const source = read('app/sections/debts.js');
-  for (const field of ['figure.label', 'figure.text', 'figure.note', 'debt.rate_text', 'flag.tone', 'flag.label', 'debt.name', 'debt.subtype', 'debt.owed_text', 'debt.owed_label',
-    'limit.label', 'limit.percent', 'limit.text', 'debt.line', 'debt.more', 'row.name', 'row.percent', 'row.end_text', 'row.text', 'timeline.title', 'timeline.note']) {
+  for (const field of ['debt.name', 'debt.subtype', 'debt.owed_text', 'debt.owed_label',
+    'limit.text', 'debt.line', 'debt.more', 'row.name', 'row.percent', 'row.end_text', 'row.text']) {
     const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];
     assert.ok(uses.length > 0, field);
     for (const match of uses) assert.ok(match[1].includes('esc(') || /===/.test(match[1]), `${field}: ${match[0]}`);
   }
   // The shared pieces escape what they are given.
+  for (const use of ["statStrip(d.figures, { className: 'debt-figures' })", 'disclosure(d.how)', "badge(debt.rate_text, 'info') + badges(debt.flags)", 'cardHead(timeline.title,', "progressBar({ percent: limit.percent, tone: limit.over ? 'over' : '', label: limit.label })"]) assert.ok(source.includes(use), use);
   assert.ok(source.includes('pageHead(d.title, d.sub)') && source.includes("message('warn', d.note)") && source.includes('emptyState(d.empty_icon, d.empty_text)') && source.includes('chip(debt.icon)'));
   // The words that are rules or lists are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');
@@ -164,8 +171,8 @@ test('every value from the server is escaped, and the section holds no lists, ru
 });
 
 test('the styles Debts uses exist', () => {
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
-  for (const rule of ['.debts{', '.debts .card{', '.debts .row{', '.use{', '.facts{', '.badge.rate{', '.bar i.over{', '.tl{', '.tl .track{', '.tl .track i{', '.tl-free{', '.tl-note{', '.debt-fl{', '.stat small{'])
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
+  for (const rule of ['.debts{', '.debts .card{', '.debts .row{', '.use{', '.facts{', '.badge.b-info{', '.bar i.over{', '.tl{', '.tl .track{', '.tl .track i{', '.tl-free{', '.debt-fl{', '.strip{', '.how{'])
     assert.ok(css.includes(rule), rule);
 });
 

@@ -107,7 +107,7 @@ test('the buttons are the server\u2019s: Import opens its screen, Export opens t
   assert.match(screenActions({ actions }, true), /aria-expanded="true"/);
   assert.equal(exportPanel({ actions }), '');
   const open = exportPanel({ actions }, true);
-  assert.match(open, /<div class="card tx-exp" id="txExport"><h2>&lt;img/);
+  assert.match(open, /<div class="card tx-exp" id="txExport"><div class="card-h"><h2>&lt;img/);
   assert.match(open, /<button type="button" class="primary" data-scope="li&quot;st"><svg/);
   assert.match(open, /<button type="button" class="primary" data-scope="all"><svg[\s\S]*?<\/svg>Everything<\/button>/);
   assert.match(open, /<button type="button" id="txExportCancel"><svg/);
@@ -234,14 +234,14 @@ test('the screen holds no rule about the file: no column, no quoting, no sentenc
   const nav = read('app/core/nav.js');
   assert.ok(nav.includes('if (s.transactions.exporting === true) { s.transactions.exporting = false; return true; }'));
   // The two buttons sit on one line at any width, and are full height.
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   assert.ok(css.includes('.tx-act{justify-content:flex-end}') && css.includes('.tools-r>.ctl{margin:0}'));
   assert.match(css, /\nbutton\{[^}]*min-height:44px/);
   assert.ok(css.includes('@media(max-width:520px){.tx-exp .ctl>button{flex:1 1 100%}}'));
   // The page and its worker are the backend's version, and the worker keeps the new module.
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.45';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.45';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.45';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.46';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.46';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.46';/);
 });
 
 test('the list\u2019s own answer says what an export would ask for: the month and filter as the server understood them', async () => {

@@ -91,7 +91,7 @@ def test_the_sixth_step_writes_six_reports_to_postgres_and_the_sheet_and_no_scre
     assert live.get(action="view_report", report_key="monthly-summary")["error"] == "report_missing"
     before = live.get(action="view_home", month="2026-10")["data"]
     assert before["earlier_months"] == []
-    assert live.get(action="view_payees")["data"]["summary"] == "5 payees. Totals cover everything recorded."
+    assert live.get(action="view_payees")["data"]["covers_text"] == "Totals cover everything recorded."
 
     steps = _sync(live, connect)
     assert _statuses(steps) == ALL_DONE
@@ -247,7 +247,8 @@ def test_payee_totals_cover_months_that_have_left_the_sheet_and_a_merged_payee_c
 
     # The sheet shows its own window and, beside it, the all-time figure.
     view = live.get(action="view_payees")["data"]
-    assert view["summary"] == "5 payees. Totals cover the months in the sheet; all-time totals come from the report generated 19 Nov 2026."
+    assert view["summary"] == "5 payees"
+    assert view["covers_text"] == "Totals cover the months in the sheet; all-time totals come from the report generated 19 Nov 2026."
     by_name = {row["name"]: row for row in view["rows"]}
     assert (by_name["Corner Shop"]["spent"], by_name["Corner Shop"]["all_time"]["spent"], by_name["Corner Shop"]["all_time"]["used"]) == ("54.20", "65.00", 2)
     assert (by_name["Toy Shop"]["used"], by_name["Toy Shop"]["all_time"]["amount_text"]) == (0, "all time \u00a310.00")

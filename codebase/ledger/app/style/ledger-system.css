@@ -1,0 +1,202 @@
+/* =============================================================================
+   LEDGER: the shared pieces every screen is built from (0.46). One strip of
+   figures, one disclosure, one badge, one card head, one table of records, one
+   bar and one row density (_shared/components.js, _shared/records.js). Loaded
+   after ledger.css and ledger-additions.css: a rule here wins over one there.
+   Every colour is a token of _shared/style-tokens.css and every font size one
+   of its type scale.
+============================================================================= */
+
+/* ── Rows: one density, in two steps ──────────────────────────────────────────
+   A standard row (a tile, a title and a line: 64px) and a compact row (one
+   line: 44px, still a full tap target). No list sets a height of its own. */
+:root{--row-h:64px;--row-pad:11px;--row-h-compact:44px;--row-pad-compact:6px}
+.row{min-height:var(--row-h);padding:var(--row-pad) 2px}
+.row.compact,.compact>.row{min-height:var(--row-h-compact);padding:var(--row-pad-compact) 2px}
+/* What ends a row that opens on several actions: three dots, never a button of their own (the row is the button). */
+.row>.more{color:var(--muted);display:grid;place-items:center;width:28px;flex:none}
+@media(max-width:719px){.row>.more{width:20px;margin-left:-4px}}
+
+/* ── The strip ────────────────────────────────────────────────────────────────
+   A label, a figure in whole units, and at most one short note under it. */
+.strip dd{display:block}
+.strip dd b{display:block}
+.strip dd small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip-i>.ic{margin-top:15px}
+@media(max-width:719px){
+  .strip dd small{white-space:normal}
+  /* An even number of figures is rows of two with none left alone: the first has no row to itself then. */
+  .strip:has(>.strip-i:nth-child(even):last-child)>.strip-i.lead{grid-column:auto}
+  .strip:has(>.strip-i:nth-child(even):last-child)>.strip-i.lead dd b{font-size:var(--text-2xl);line-height:1.3}
+}
+
+/* ── The disclosure ───────────────────────────────────────────────────────────
+   How the figures are worked out, and the screen's rules: closed, quiet, under the strip. */
+.how{margin:-12px 2px -4px;font-size:var(--text-base);color:var(--muted)}
+.how summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:44px;padding:0 6px;margin-left:-6px;border-radius:8px;font-weight:500;list-style:none}
+.how summary::-webkit-details-marker{display:none}
+.how summary::before{content:"";width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:6px solid currentColor;flex:none}
+.how[open] summary::before{transform:rotate(90deg)}
+.how summary:hover{color:var(--ink)}
+.how-b{padding:2px 0 6px 12px;border-left:2px solid var(--hair-strong);margin:0 0 4px 3px;max-width:96ch}
+.how-b p{margin:0 0 6px;overflow-wrap:anywhere}
+.how-b p:last-child{margin-bottom:0}
+.card>.how{margin:8px 0 0}
+.card>.how:last-child{margin-bottom:-8px}
+
+/* ── The badge ────────────────────────────────────────────────────────────────
+   One size, one radius; five tones. */
+.badge{display:inline-block;font:600 var(--text-2xs)/1.5 var(--grotesk);padding:1px 8px;border-radius:99px;white-space:nowrap;background:var(--tile);color:var(--muted)}
+/* A badge reads as a label: its first letter is a capital, whatever the words were written for. */
+.badge::first-letter{text-transform:uppercase}
+.badge.b-positive{background:var(--teal-soft);color:var(--ink)}
+.badge.b-warning{background:var(--amber-soft);color:var(--ink)}
+.badge.b-danger{background:var(--neg-soft);color:var(--neg)}
+.badge.b-info{background:var(--tile);color:var(--ink);box-shadow:inset 0 0 0 1px var(--hair-strong)}
+
+/* ── The card head ────────────────────────────────────────────────────────────
+   The title at the left; one fact or one action at the right. */
+.card-h{display:flex;align-items:center;gap:10px;min-height:28px;margin:0 0 8px}
+.card-h>h2,.card-h>h3{margin:0;flex:1 1 auto;min-width:0}
+.card-h>.ic{color:var(--muted)}
+.card-m{flex:none;color:var(--muted);font-size:var(--text-base);white-space:nowrap;font-variant-numeric:tabular-nums}
+.card-h>button.link{min-height:44px;margin:-8px 0;padding:0 8px;font-size:var(--text-md);flex:none}
+.card-h+.row,.card-h+.list>.row:first-child{border-top:0}
+
+/* ── The bar ──────────────────────────────────────────────────────────────── */
+.bar i.share{background:var(--slate)}
+
+/* ── The table of records ─────────────────────────────────────────────────────
+   From 1280px a list whose server names its columns (.rt) is read across under a row of headings: the title with its detail
+   under it, the cells between, and what ends the row (the amount, or a bar) at the same right edge on every row. Below
+   1280px the headings and the cells are out of sight and a row is its tile, title, line and amount.
+   A list sets its own columns with --rt-grid (the title and the cells between) and --rt-end (what ends the row). */
+.rt-head,.rt-d,.rt-c{display:none}
+.rt-head+.row,.rt-head+.rec-item{border-top:0}
+@media(min-width:1280px){
+  .rt{--rt-grid:minmax(0,2.2fr) minmax(0,1.1fr) minmax(0,1.5fr);--rt-end:168px;--rt-lead:38px;--rt-acts:0px}
+  .rt .rt-head{display:flex;align-items:center;gap:12px;padding:2px 2px 10px;border-bottom:1px solid var(--hair);font:600 var(--text-xs)/1.4 var(--grotesk);color:var(--muted);letter-spacing:.02em}
+  .rt .rt-head:not(.has-lead)::before{content:"";flex:0 0 var(--rt-lead)}
+  .rt .rt-head-l{flex:0 0 var(--rt-lead);text-align:center}
+  .rt .rt-head.pick{gap:8px}
+  .rt .rt-head.pick::before{flex-basis:88px}
+  .rt .rt-head-b,.rt .row>.body{flex:1;min-width:0;display:grid;grid-template-columns:var(--rt-grid);column-gap:24px;align-items:center}
+  .rt .rt-head-a,.rt .row>.amt{flex:0 0 var(--rt-end);max-width:none;text-align:right}
+  .rt .rt-head-x{flex:0 0 var(--rt-acts)}
+  .rt .rt-head .n{text-align:right}
+  .rt .row>.body>.t{grid-column:1;grid-row:1}
+  .rt .row>.body>.m,.rt .row>.body>.fl{display:none}
+  .rt .row>.body>.m.rt-d{display:block;grid-column:1;grid-row:2}
+  .rt .row>.body>.m.rt-d:empty{display:none}
+  .rt .row>.body>.m.tx-why{display:block;grid-column:1/-1}
+  .rt .row>.body>.rt-c{display:block;grid-row:1/span 2;color:var(--muted);font-size:var(--text-base);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rt .row>.body>.rt-c.n{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink);font-size:var(--text-md)}
+  .rt .rt-head+.day{padding-top:14px}
+  /* A heading that sorts its column: the words are the button, the arrow hangs beside them. */
+  .rt .rt-head:has(.rt-sort){padding-top:0;padding-bottom:0}
+  .rt-sort{position:relative;display:flex;align-items:center;justify-content:flex-start;width:100%;min-width:44px;border:0;background:none;min-height:44px;padding:0;font:inherit;color:inherit;letter-spacing:inherit;border-radius:6px;white-space:nowrap}
+  .n>.rt-sort{justify-content:flex-end}
+  .rt-sort>.rt-arrow{position:static;margin:0 0 0 5px;flex:none}
+  .n>.rt-sort>.rt-arrow{order:-1;margin:0 5px 0 0}
+  .rt-sort:hover,.rt-sort[aria-pressed="true"]{color:var(--ink)}
+  .rt-arrow{width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid currentColor;opacity:0}
+  .rt-sort:hover .rt-arrow,.rt-sort:focus-visible .rt-arrow{opacity:.5}
+  .rt-arrow.up,.rt-arrow.down{opacity:1}
+  .rt-arrow.up{border-top:0;border-bottom:6px solid currentColor}
+}
+/* Under the list, the sentence that says what the small print under an amount is, when the display currency is not the account's. */
+.tx-conv{margin:10px 2px 0}
+
+/* ── Grids of cards ───────────────────────────────────────────────────────────
+   Cards in a row share its height, and a row is always filled: with fewer cards than columns each card is wider. */
+.cols,.debts,.goals{grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));align-items:stretch}
+.cols{grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
+
+/* ── The header bar ───────────────────────────────────────────────────────────
+   The same height on every screen, with the month picker or without it; what stands at the right keeps its place. */
+.top{min-height:calc(67px + var(--sat))}
+
+/* ── Home ─────────────────────────────────────────────────────────────────────
+   From 1500px the lead figure, the month's four figures and what needs attention are one row of one height: the strip
+   is two by two there, and each of the three fills the row. */
+@media(min-width:1500px){
+  .home-grid:not(.solo),.home-grid:not(.solo) .home-a{align-items:stretch}
+  .home-grid:not(.solo) .home-a{grid-template-rows:1fr;grid-auto-rows:auto}
+  .home-grid:not(.solo) .home-a>.strip.home-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;overflow:hidden;margin-bottom:14px}
+  .home-grid:not(.solo) .home-tiles>.strip-i{align-items:center;padding:12px 20px;border-left:0}
+  .home-grid:not(.solo) .home-tiles>.strip-i:nth-child(even){border-left:1px solid var(--hair)}
+  .home-grid:not(.solo) .home-tiles>.strip-i:nth-child(n+3){border-top:1px solid var(--hair)}
+  .home-grid:not(.solo) .home-tiles>.strip-i.lead dd b{font-size:var(--text-2xl);line-height:1.3}
+  .home-grid:not(.solo) .home-b{display:flex;flex-direction:column}
+  .home-grid:not(.solo) .home-b>.card:last-child{flex:1 1 auto}
+}
+
+/* With nothing under the figures yet (a new book), they have the body's width: no empty column beside them. */
+@media(min-width:1500px){.home-grid.solo:has(>.home-c:empty){grid-template-columns:minmax(0,1fr)}}
+
+/* ── Payees ───────────────────────────────────────────────────────────────── */
+@media(min-width:1280px){.rt.rt-payees{--rt-grid:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr) 52px minmax(84px,.9fr);--rt-end:136px;--rt-acts:28px}}
+/* Seven columns need the body's width: until 1600px the three summaries stand under the list, three to a row and of one
+   height; from there they stand beside it. */
+@media(min-width:1280px) and (max-width:1599px){
+  .pay-split{grid-template-columns:minmax(0,1fr)}
+  .pay-split>#payTop{grid-column:1;grid-row:2;margin-top:var(--gap)}
+  .pay-split .pay-cards{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+}
+.t>.badge{margin-left:4px;vertical-align:1px}
+
+/* ── Recurring ────────────────────────────────────────────────────────────────
+   One item is its row and what can be done with it. From 900px Confirm, on a row that is waiting for it, stands at the end
+   of the row in a column of its own, so every amount keeps the same right edge; an open item shows all it has under the row. */
+.rec-item{border-top:1px solid var(--hair);border-radius:8px}
+.rec-item:first-child,.rt-head+.rec-item{border-top:0}
+.rec-item>.row{border-top:0}
+@media(min-width:900px){
+  .rec-list{--acts:112px}
+  .rec-item{position:relative}
+  .rec-item>.row>.amt{margin-right:calc(var(--acts) + 12px)}
+  .rec-item:not(.open)>.row-acts.due{position:absolute;right:42px;top:50%;transform:translateY(-50%);width:var(--acts);padding:0;flex-wrap:nowrap;justify-content:flex-end}
+  .rec-item.open>.row-acts.due{padding-left:52px}
+}
+@media(min-width:1280px){
+  .rt.rt-recurring{--rt-grid:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.2fr) 96px;--rt-end:124px;--rt-acts:calc(var(--acts) + 40px)}
+  .rt.rt-recurring .rt-head-b,.rt.rt-recurring .row>.body{column-gap:18px}
+  .rt.rt-recurring .rt-head-l{text-align:left}
+}
+
+/* ── Budget ───────────────────────────────────────────────────────────────────
+   One table: a category, then its subcategories indented under it. What ends a row is its bar. Beside the list, three
+   small cards of the same width: the split by necessity, the month so far, and who the money was for. */
+.bud-none{margin:0}
+/* What a category spent on lines with no target is said under it at every width. */
+.bud>.body>.m.rt-d:not(:empty){display:block;white-space:normal;overflow-wrap:anywhere}
+.bud.bud-sub{border-top:0}
+.bud.bud-sub>.body>.t{font-weight:400;padding-left:16px}
+.bud.bud-sub>.body>.m{padding-left:16px}
+.bud>.amt{flex:0 0 96px;max-width:none}
+.bud>.amt>.bar{min-width:0}
+.bud .bar u{border-radius:1px}
+.bud-all-sub{margin:0 0 6px}
+.bud-side{display:grid;gap:var(--gap);align-content:start;min-width:0}
+.bud-side>.card{margin:0}
+.meters>.row{min-height:var(--row-h-compact)}
+.meters .bar{margin-top:6px}
+.bud-two{align-items:start}
+.bud-two:has(>.bud-side:empty){grid-template-columns:minmax(0,1fr)}
+@media(min-width:861px){.bud-two{grid-template-columns:minmax(0,1fr) minmax(300px,380px)}}
+@media(min-width:1280px) and (max-width:1599px){
+  .bud-two{grid-template-columns:minmax(0,1fr) 300px}
+  .rt.rt-budget .rt-head-b,.rt.rt-budget .row>.body{column-gap:16px}
+}
+@media(min-width:1280px){
+  .rt.rt-budget{--rt-grid:minmax(0,1.6fr) repeat(3,minmax(84px,.6fr));--rt-lead:0px}
+  .rt.rt-budget .rt-head::before{display:none}
+  .rt.rt-budget .rt-head-a,.rt.rt-budget .row>.amt{flex:0 1 22%;min-width:112px;text-align:left;margin-left:12px}
+  .rt.rt-budget .row>.body>.m.rt-d{padding-left:16px;white-space:normal}
+  .rt.rt-budget .bud:not(.bud-sub)>.body>.rt-c.n{font-weight:600}
+  .rt.rt-budget .bud>.body>.t{white-space:normal}
+}
+
+/* ── Categories ───────────────────────────────────────────────────────────────
+   In columns every column starts at the same height: the first group's heading has the room the others have. */
+@media(min-width:1100px){#catList .cat-group:first-child>.day:first-child{padding-top:16px}}

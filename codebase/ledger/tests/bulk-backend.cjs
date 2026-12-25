@@ -577,8 +577,8 @@ test('a goal\u2019s pace and what needs attention read the live rows: a restore 
 test('the version is 0.34, in the backend, the page and the worker', () => {
   const fs = require('node:fs'), path = require('node:path');
   const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.45';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.45';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.45';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.45');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.46';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.46';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.46';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.46');
 });

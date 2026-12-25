@@ -112,12 +112,12 @@ test('Debts: Monthly repayments leaves out what goes to cards and buy now pay la
   s.recurring('Card', 'debt-repayment', { from_account_id: s.ids.bank, to_account_id: s.ids.card }, '300');
   view = s.get({ action: 'view_debts' });
   assert.deepEqual([figureOf(view, 'monthly').amount, figureOf(view, 'monthly').text], ['200.00', '£200']);
-  assert.equal(figureOf(view, 'monthly').note, '10% of expected income; £300 to credit card accounts is not counted: what is bought on them is already Spending');
+  assert.equal(figureOf(view, 'monthly').detail, '10% of expected income; £300 to credit card accounts is not counted: what is bought on them is already Spending');
   assert.equal(view.debts.find(debt => debt.name === 'Barclaycard').line, '£300 a month');
 
   s.recurring('Klarna', 'debt-repayment', { from_account_id: s.ids.bank, to_account_id: s.ids.later }, '50', { end_on: '2027-03-15' });
   view = s.get({ action: 'view_debts' });
-  assert.equal(figureOf(view, 'monthly').note, '10% of expected income; £350 to credit card and buy now pay later accounts is not counted: what is bought on them is already Spending');
+  assert.equal(figureOf(view, 'monthly').detail, '10% of expected income; £350 to credit card and buy now pay later accounts is not counted: what is bought on them is already Spending');
   // Still to pay is every payment to the end of a debt, whatever kind it is.
   assert.equal(figureOf(view, 'to_pay').amount, (200 * 9 + 50 * 3).toFixed(2));
   // The timeline steps the same total down: a card's end takes nothing off it, and says why.
@@ -131,7 +131,7 @@ test('Debts: with no expected income the note is only about the cards, and with 
   const s = debtsBook();
   s.recurring('Card', 'debt-repayment', { from_account_id: s.ids.bank, to_account_id: s.ids.card }, '300');
   let view = s.get({ action: 'view_debts' });
-  assert.deepEqual([figureOf(view, 'monthly').amount, figureOf(view, 'monthly').note], ['0.00', '£300 to credit card accounts is not counted: what is bought on them is already Spending']);
+  assert.deepEqual([figureOf(view, 'monthly').amount, figureOf(view, 'monthly').detail], ['0.00', '£300 to credit card accounts is not counted: what is bought on them is already Spending']);
   // A card repayment that has not started is no part of anything monthly.
   const t = debtsBook();
   t.recurring('Card', 'debt-repayment', { from_account_id: t.ids.bank, to_account_id: t.ids.card }, '300', { start_on: '2027-02-01' });
@@ -144,7 +144,7 @@ test('Debts: with no expected income the note is only about the cards, and with 
 test('Recurring: a card repayment with no recurring spending on the card is a commitment, so Left after commitments no longer reads high', () => {
   const s = debtsBook();
   const view = () => s.get({ action: 'view_recurring', month: '2026-12' });
-  const shown = () => { const v = view(); return [figureOf(v, 'commitments').amount, figureOf(v, 'left').amount, figureOf(v, 'commitments').note]; };
+  const shown = () => { const v = view(); return [figureOf(v, 'commitments').amount, figureOf(v, 'left').amount, figureOf(v, 'commitments').detail]; };
   s.recurring('Pay', 'monthly-pay', { to_account_id: s.ids.bank }, '2000');
   s.recurring('Rent', 'rent', { from_account_id: s.ids.bank }, '800');
   s.recurring('Card', 'debt-repayment', { from_account_id: s.ids.bank, to_account_id: s.ids.card }, '300');
@@ -180,7 +180,7 @@ test('Recurring: the cover is worked out in the display currency, card by card, 
   s.recurring('Rupee card', 'debt-repayment', { from_account_id: rupees, to_account_id: icici }, '11500');   // ₹11,500 is £100
   const view = s.get({ action: 'view_recurring', month: '2026-12' });
   assert.deepEqual([figureOf(view, 'commitments').amount, figureOf(view, 'left').amount], ['100.00', '1900.00']);
-  assert.equal(figureOf(view, 'commitments').note, 'bills and debt repayments; £20 to credit card accounts is already counted as bills');
+  assert.equal(figureOf(view, 'commitments').detail, 'bills and debt repayments; £20 to credit card accounts is already counted as bills');
 });
 
 test('Budget: a card repayment that is a commitment pays for what the targets plan, so that much of the targets is not counted a second time, and the note says what was assumed', () => {
@@ -236,11 +236,11 @@ test('the sentences name the kinds of account by the labels in the sheet, in lis
   assert.equal(note(), '£100 paid to credit card and pay in 3 accounts is not counted here: what was bought on them is already in Spending.');
   s.recurring('Klarna', 'debt-repayment', { from_account_id: s.ids.bank, to_account_id: s.ids.later }, '80');
   s.recurring('Pay', 'monthly-pay', { to_account_id: s.ids.bank }, '2000');
-  assert.equal(figureOf(s.get({ action: 'view_debts' }), 'monthly').note, '0% of expected income; £80 to pay in 3 accounts is not counted: what is bought on them is already Spending');
+  assert.equal(figureOf(s.get({ action: 'view_debts' }), 'monthly').detail, '0% of expected income; £80 to pay in 3 accounts is not counted: what is bought on them is already Spending');
   assert.equal(s.get({ action: 'view_budget', month: '2026-12' }).planned.note, '£80 to pay in 3 accounts is a commitment: no recurring spending covers it.');
   // No file of the server names a kind of account in a sentence about repayments.
   const fs = require('node:fs'), path = require('node:path');
-  for (const file of ['home-core.gs', 'recurring-core.gs', 'recurring-view.gs', 'budgets-core.gs', 'debts-core.gs']) {
+  for (const file of ['home-core.gs', 'recurring-core.gs', 'recurring-view.gs', 'budgets-core.gs', 'budgets-plan.gs', 'debts-core.gs']) {
     const source = fs.readFileSync(path.join(__dirname, '..', 'api', file), 'utf8').split('\n').filter(line => !line.trim().startsWith('//')).join('\n');
     assert.equal(/'[^'\n]*\b(to|on) (the )?cards\b[^'\n]*'/.test(source), false, file);
     assert.equal(/credit-card|bnpl/.test(source), false, file);

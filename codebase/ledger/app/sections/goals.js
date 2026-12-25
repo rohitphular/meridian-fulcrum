@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, statStrip, card, chip, message, emptyState, button, icon, facts, showMsg } from '../core/ui.js';
+import { pageHead, statStrip, card, chip, message, emptyState, button, icon, facts, showMsg, badge, cardHead, progressBar, disclosure } from '../core/ui.js';
 import { newRequestId } from './add.js';
 
 // Answers that mean the goal on screen is out of date: the screen is loaded again.
@@ -78,6 +78,7 @@ export function goalsPage(g) {
   // server's count of goals by state in one strip, then the goals.
   return pageHead(d.title, d.sub, forming ? '' : button(d.add_label, { id: 'goalAdd', iconName: 'plus', variant: 'primary' }))
     + statStrip(d.figures, { className: 'goal-strip' })
+    + disclosure(d.how)
     + (forming ? _form(g, d) : '')
     + (d.goals.length === 0
       ? (forming ? '' : `<div class="card">${emptyState(d.icon, d.empty_text, button(d.add_label, { iconName: 'plus', data: { add: 'goal' } }))}</div>`)
@@ -98,8 +99,8 @@ export function goalCard(goal, g, d) {
   return `<div class="card goal">`
     + `<div class="row tap" tabindex="0" role="button" aria-expanded="${open}" data-open="${esc(goal.id)}">${chip(goal.icon, goal.tone)}`
     + `<div class="body"><div class="t">${esc(goal.name)}</div><div class="m">${esc(line)}</div></div>`
-    + `<div class="amt">${esc(goal.percent_text)}<small><span class="badge ${esc(goal.tone)}">${esc(goal.state_label)}</span></small></div></div>`
-    + `<div class="use"><div class="bar" role="img" aria-label="${esc(goal.bar_label)}: ${esc(goal.percent_text)}"><i class="${esc(goal.tone)}" style="width:${esc(goal.percent)}%"></i></div><span class="m">${esc(figures)}</span></div>`
+    + `<div class="amt">${esc(goal.percent_text)}<small>${badge(goal.state_label, goal.tone)}</small></div><span class="more">${icon('more')}</span></div>`
+    + `<div class="use">${progressBar({ percent: goal.percent, tone: goal.tone, label: `${goal.bar_label}: ${goal.percent_text}` })}<span class="m">${esc(figures)}</span></div>`
     + (goal.equivalent_text === '' ? '' : `<p class="facts mut">${esc(goal.equivalent_text)}</p>`)
     + `<p class="facts goal-says">${esc(goal.status_text)}</p>`
     + (open ? facts(goal.facts.map(fact => [fact.label, esc(fact.text)])) + (g.error_id === goal.id && g.error !== '' ? message('err', g.error) : '') + `<div class="row-acts goal-acts">${acts}</div>` : '')
@@ -127,14 +128,14 @@ function _closed(d, g) {
   const rows = d.closed.map(row => {
     const open = offered && g.open === row.id;
     const body = `${chip(row.icon)}<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.text)}</div></div>`
-      + `<div class="amt"><span class="badge ${esc(row.badge.tone)}">${esc(row.badge.label)}</span></div></div>`;
+      + `<div class="amt">${badge(row.badge.label, row.badge.tone)}</div></div>`;
     // From a server that offers nothing for a closed goal, the plain list it always was.
     if (!offered) return `<div class="row" role="listitem">${body}`;
     return `<div class="row tap${open ? ' open' : ''}" tabindex="0" role="button" aria-expanded="${open}" data-open="${esc(row.id)}">${body}`
       + (open ? `<div class="row-acts goal-acts">${g.error_id === row.id && g.error !== '' ? message('err', g.error) : ''}`
         + `${g.closing === row.id && g.asking === 'delete' ? _deleteAsk(d, row.id) : _deleteButton(d, row.id)}</div>` : '');
   }).join('');
-  return `<div class="card"><h2>${esc(d.closed_title)}</h2><div class="list"${offered ? '' : ' role="list"'}>${rows}</div></div>`;
+  return `<div class="card">${cardHead(d.closed_title, { meta: String(d.closed.length) })}<div class="list"${offered ? '' : ' role="list"'}>${rows}</div></div>`;
 }
 
 function _options(list, chosen) {
@@ -148,7 +149,7 @@ function _form(g, d) {
   const kind = chosenKind(info, draft);
   const none = kind.accounts.length === 0;
   const max = Number.isInteger(info.name_max) && info.name_max > 0 ? ` maxlength="${info.name_max}"` : '';
-  return `<form class="card acc-form" id="goalForm" novalidate autocomplete="off"><h2>${esc(f.id === null ? info.new_title : info.edit_title)}</h2>`
+  return `<form class="card acc-form" id="goalForm" novalidate autocomplete="off">${cardHead(f.id === null ? info.new_title : info.edit_title)}`
     + (f.error === '' ? '' : message('err', f.error))
     + '<div class="form">'
     + `<div class="field"><label for="goalName">${esc(info.name_label)}</label><input id="goalName" data-field="name" autocapitalize="sentences"${max} value="${esc(draft.name)}"></div>`

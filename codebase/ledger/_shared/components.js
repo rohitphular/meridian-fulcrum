@@ -39,23 +39,73 @@ export function toolbar(leftHtml, rightHtml = '', { id = '', className = '' } = 
     + (rightHtml === '' ? '' : `<div class="tools-r">${rightHtml}</div>`) + '</div>';
 }
 
-// The screen's figures in one compact line (0.41): each item is a label over
-// its value, with a rule between items; the first one leads. `items` is
-// [{ label, text, tone?, note?, icon? }], every word the server's; `note` is a
-// sentence or a list of them. An empty list draws nothing. `label` names the
-// group for a screen reader.
+// The screen's figures in one strip (0.41; the one summary of every screen
+// since 0.46): each item is a label over its value, with a rule between
+// items; the first one leads. `items` is [{ label, text, tone?, note?, icon? }],
+// every word the server's. An item has at most ONE short note: of a list of
+// them only the first is drawn, and anything longer belongs behind the
+// screen's disclosure (`disclosure` below). An empty list draws nothing.
+// `label` names the group for a screen reader.
 export function statStrip(items, { label = '', className = '' } = {}) {
   const list = Array.isArray(items) ? items.filter(item => item !== null && typeof item === 'object') : [];
   if (list.length === 0) return '';
+  const noteOf = item => (Array.isArray(item.note) ? item.note : [item.note]).find(note => typeof note === 'string' && note !== '') ?? '';
   return `<dl class="strip${className === '' ? '' : ' ' + esc(className)}"${label === '' ? '' : ` aria-label="${esc(label)}"`}>` + list.map((item, index) =>
     `<div class="strip-i${index === 0 ? ' lead' : ''}">${typeof item.icon === 'string' && item.icon !== '' ? icon(item.icon) : ''}<div><dt>${esc(item.label)}</dt>`
-    + `<dd>${item.text === '' ? '' : `<b${typeof item.tone === 'string' && item.tone !== '' ? ` class="${esc(item.tone)}"` : ''}>${esc(item.text)}</b>`}`
-    + (Array.isArray(item.note) ? item.note : [item.note]).filter(note => typeof note === 'string' && note !== '').map(note => `<small>${esc(note)}</small>`).join('')
+    + `<dd>${item.text === '' || item.text === undefined ? '' : `<b${typeof item.tone === 'string' && item.tone !== '' ? ` class="${esc(item.tone)}"` : ''}>${esc(item.text)}</b>`}`
+    + (noteOf(item) === '' ? '' : `<small>${esc(noteOf(item))}</small>`)
     + '</dd></div></div>').join('') + '</dl>';
 }
 
+// How a screen's figures are worked out, and its rules (0.46): one closed
+// disclosure under the strip, the same on every screen. `how` is the server's
+// { label, lines: [sentence] }; with no line nothing is drawn. Nothing that
+// needs doing is ever put in here: a warning stays a message on the page.
+export function disclosure(how, { id = '', className = '' } = {}) {
+  const lines = Array.isArray(how?.lines) ? how.lines.filter(line => typeof line === 'string' && line !== '') : [];
+  if (lines.length === 0 || typeof how.label !== 'string' || how.label === '') return '';
+  return `<details class="how${className === '' ? '' : ' ' + esc(className)}"${id === '' ? '' : ` id="${esc(id)}"`}><summary>${esc(how.label)}</summary>`
+    + `<div class="how-b">${lines.map(line => `<p>${esc(line)}</p>`).join('')}</div></details>`;
+}
+
+// The one badge (0.46): one size, one radius, and a tone from a fixed set. A
+// tone the set does not hold is drawn neutral, so a server can never invent a
+// new look. `label` is the server's word.
+export const BADGE_TONES = ['neutral', 'positive', 'warning', 'danger', 'info'];
+// The words a figure, a bar or a tile already carries its tone in (a goal's
+// state, a row that is over): each reads as one tone of the set.
+const TONE_WORDS = { ok: 'positive', done: 'positive', pos: 'positive', income: 'positive', warn: 'warning', neg: 'danger', over: 'danger', transfer: 'info' };
+export function badge(label, tone = 'neutral') {
+  if (typeof label !== 'string' || label === '') return '';
+  const known = BADGE_TONES.includes(tone) ? tone : Object.prototype.hasOwnProperty.call(TONE_WORDS, tone) ? TONE_WORDS[tone] : 'neutral';
+  return `<span class="badge b-${known}">${esc(label)}</span>`;
+}
+// Several of them, from the server's [{ label, tone }].
+export const badges = list => (Array.isArray(list) ? list : []).map(flag => badge(flag?.label, flag?.tone)).join('');
+
+// The one head of a card (0.46): its title at the left (with the group's icon
+// before it when it has one), and at the right one quiet fact (`meta`) or one
+// action (`actionHtml`), never a paragraph. `level` is the heading's (2, or 3
+// inside another card).
+export function cardHead(title, { iconName = '', meta = '', actionHtml = '', level = 2, id = '' } = {}) {
+  const h = level === 3 ? 'h3' : 'h2';
+  return `<div class="card-h">${iconName === '' ? '' : icon(iconName)}<${h}${id === '' ? '' : ` id="${esc(id)}"`}>${esc(title)}</${h}>`
+    + (meta === '' ? '' : `<span class="card-m">${esc(meta)}</span>`) + actionHtml + '</div>';
+}
+
+// The one progress bar (0.46). `bar` is the server's { percent, tone?, label?,
+// mark? }: how full it is (0 to 100), its tone ('' teal, 'over' red, 'warn'
+// amber, 'share' the quiet bar of a share of a whole), what it says to a
+// screen reader, and where a line is drawn across it (the pace of a month).
+export function progressBar(bar) {
+  if (bar === null || typeof bar !== 'object') return '';
+  const tone = ['over', 'warn', 'share'].includes(bar.tone) ? ` class="${bar.tone}"` : '';
+  const mark = typeof bar.mark === 'string' && bar.mark !== '' ? `<u style="left:${esc(bar.mark)}%"></u>` : '';
+  return `<div class="bar"${typeof bar.label === 'string' && bar.label !== '' ? ` role="img" aria-label="${esc(bar.label)}"` : ' aria-hidden="true"'}><i${tone} style="width:${esc(bar.percent)}%"></i>${mark}</div>`;
+}
+
 export function card(title, html) {
-  return `<div class="card">${title === '' ? '' : `<h2>${esc(title)}</h2>`}${html}</div>`;
+  return `<div class="card">${title === '' ? '' : cardHead(title)}${html}</div>`;
 }
 
 // tone: ok | err | warn

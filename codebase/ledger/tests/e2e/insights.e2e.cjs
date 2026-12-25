@@ -298,14 +298,14 @@ test('the insight and the period chosen are still chosen after a reload, and ano
   await page.reload();
   await app.signIn().catch(() => {});
   await app.open('insights');
-  await page.waitFor(`document.querySelector('#insView')?.value === 'debt' && document.querySelector('.ins-spans [aria-pressed="true"]')?.dataset.span === '30d' && document.querySelector('#insChart svg') !== null`, { message: 'Debt over 30 days to be shown again' });
+  await page.waitFor(`document.querySelector('#insView')?.value === 'debt' && document.querySelector('#insSpan')?.value === '30d' && document.querySelector('#insChart svg') !== null`, { message: 'Debt over 30 days to be shown again' });
   const again = await now();
   assert.deepEqual([again.view, again.span, again.finding, again.stats], [before.view, before.span, before.finding, before.stats]);
   // Nothing of the money is kept on the device: two names only.
   assert.equal(await page.eval(`localStorage.getItem('lg_insights')`), '{"view":"debt","span":"30d"}');
   // By name, as another screen would open it.
   await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'insights:flow:last_month' } }))`);
-  await page.waitFor(`document.querySelector('#insView')?.value === 'flow' && document.querySelector('.ins-spans [aria-pressed="true"]')?.dataset.span === 'last_month' && document.querySelector('#insChart svg') !== null`, { message: 'Insights to open on a view by name' });
+  await page.waitFor(`document.querySelector('#insView')?.value === 'flow' && document.querySelector('#insSpan')?.value === 'last_month' && document.querySelector('#insChart svg') !== null`, { message: 'Insights to open on a view by name' });
   await over('6m');
   await show('categories');
 }));

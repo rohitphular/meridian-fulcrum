@@ -158,12 +158,12 @@ test('Preview sends the kind and the file as it was read; the preview draws ever
   assert.equal(page.includes('<img'), false);
   assert.ok(page.includes('&lt;img src=x onerror=alert(1)&gt; &amp; &quot;Caf\u00e9&quot;'));
   // The rows in the server's order (refused first), each with its number in the file, its status and why.
-  const order = [...page.matchAll(/<tr class="imp-(\w+)"><td class="n">(\d+)<\/td><td><span class="badge (\w*)">([^<]+)<\/span><\/td><td class="imp-why">([^<]*)<\/td>/g)].map(match => [match[1], match[2], match[3], match[4]]);
-  assert.deepEqual(order, [['refused', '3', 'warn', 'Refused'], ['refused', '5', 'warn', 'Refused'], ['ok', '2', 'done', 'OK'], ['ok', '4', 'done', 'OK']]);
+  const order = [...page.matchAll(/<tr class="imp-(\w+)"><td class="n">(\d+)<\/td><td><span class="badge b-(\w*)">([^<]+)<\/span><\/td><td class="imp-why">([^<]*)<\/td>/g)].map(match => [match[1], match[2], match[3], match[4]]);
+  assert.deepEqual(order, [['refused', '3', 'warning', 'Refused'], ['refused', '5', 'warning', 'Refused'], ['ok', '2', 'positive', 'OK'], ['ok', '4', 'positive', 'OK']]);
   for (const row of t.rows) if (row.reason !== '') assert.ok(page.includes(row.reason.replace(/&/g, '&amp;')), row.reason);
   assert.match(page, /<button type="button" class="primary" data-act="commit-file"><svg[\s\S]*?<\/svg>Import 2 payees<\/button>/);
   // The list narrows to one status, by the server's keys.
-  assert.match(page, /<button type="button" data-filter="" aria-pressed="true">All <span class="badge">4<\/span><\/button><button type="button" data-filter="refused" aria-pressed="false">Refused <span class="badge">2<\/span>/);
+  assert.match(page, /<button type="button" data-filter="" aria-pressed="true">All <span class="badge b-neutral">4<\/span><\/button><button type="button" data-filter="refused" aria-pressed="false">Refused <span class="badge b-neutral">2<\/span>/);
   await ui.press({ dataset: { filter: 'ok' } });
   assert.deepEqual([...ui.html().matchAll(/<tr class="imp-(\w+)">/g)].map(match => match[1]), ['ok', 'ok']);
   assert.match(ui.html(), /data-filter="ok" aria-pressed="true"/);
@@ -257,7 +257,8 @@ test('Accounts, Payees, Recurring and Settings each offer the server\u2019s way 
   const { importCard } = await load('app/sections/settings.js');
   const s = server();
   const card = importCard({ status: 'ok', data: s.runtime.get({ action: 'view_settings' }).data });
-  assert.match(card, /^<div class="card" id="setImport"><h2>Import from CSV<\/h2><p class="hint">[^<]+<\/p><div class="ctl"[^>]*><button type="button" data-go="import:accounts"><svg[\s\S]*<\/svg>Import from CSV<\/button><\/div><\/div>$/);
+  // The card's header, its one button, and what it is for behind the card's disclosure (0.46).
+  assert.match(card, /^<div class="card" id="setImport"><div class="card-h"><h2>Import from CSV<\/h2><\/div><div class="ctl"><button type="button" data-go="import:accounts"><svg[\s\S]*<\/svg>Import from CSV<\/button><\/div><details class="how"><summary>About this<\/summary><div class="how-b"><p>[^<]+<\/p><\/div><\/details><\/div>$/);
   assert.equal(importCard({ status: 'ok', data: {} }), '');
   assert.equal(importCard({ status: 'loading', data: null }), '');
   assert.equal(/Import from CSV|import:accounts/.test(read('app/sections/settings.js')), false);
@@ -265,7 +266,7 @@ test('Accounts, Payees, Recurring and Settings each offer the server\u2019s way 
 
 test('the page lists the new module, the stylesheet keeps the preview inside the page, and the table section holds no rule and no words of its own', () => {
   assert.match(read('app/index.html'), /'sections\/import\.js', 'sections\/import-table\.js', /);
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   assert.ok(css.includes('.imp-table td,.imp-table th{white-space:nowrap}'));
   assert.ok(css.includes('.scroll{overflow-x:auto'));
   const source = read('app/sections/import-table.js');

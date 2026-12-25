@@ -3,7 +3,7 @@ import { draw, fill, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
-import { pageHead, card, message, emptyState, button, icon } from '../core/ui.js';
+import { pageHead, card, message, emptyState, button, icon, badge } from '../core/ui.js';
 import { saveFile } from './transactions-rows.js';
 import { chosenType, canPreviewTable, tableSetup, tableColumns, tablePreview, tableCommitBody, awaitsOther, settleTick } from './import-table.js';
 
@@ -189,12 +189,12 @@ function _row(p, imp, row) {
   const category = categoryOf(p, row, choice);
   const open = imp.open === row.n;
   const note = category !== undefined ? (awaitsOther(p, row, choice) && typeof p.other_required_text === 'string' ? category.label + ' \u00b7 ' + p.other_required_text : category.label) : row.reason !== '' ? row.reason : p.category_required_text;
-  const badge = row.status_text === '' ? '' : `<small><span class="badge warn">${esc(row.status_text)}</span></small>`;
+  const mark = row.status_text === '' ? '' : `<small>${badge(row.status_text, 'warning')}</small>`;
   return `<div class="imp-row${choice.selected ? '' : ' off'}">`
     + `<label class="imp-tick"><input type="checkbox" data-tick="${row.n}" aria-label="${esc(p.select_label)}"${choice.selected ? ' checked' : ''}${row.can_select === true ? '' : ' disabled'}></label>`
     + `<div class="row tap" tabindex="0" role="button" data-open="${row.n}" aria-expanded="${open}">`
     + `<div class="body"><div class="t">${esc(row.description === '' ? row.date_text : row.description)}</div><div class="m">${esc(row.date_text)} \u00b7 ${esc(note)}</div></div>`
-    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${badge}</div></div></div>`
+    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${mark}</div></div></div>`
     + (open ? _editor(p, row, choice) : '');
 }
 

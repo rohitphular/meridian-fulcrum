@@ -37,50 +37,56 @@ const people = { report_key: 'beneficiary-totals', period: 'all', payload: { dis
   { key: 'rohit', name: 'Rohit', relationship: 'self', spent: '250.00', by_year: { 2025: '100.00', 2026: '150.00' } },
   { key: 'reena', name: 'Reena', relationship: 'spouse', spent: '150.00', by_year: { 2026: '150.00' } }] } };
 
-test('Budget draws planned surplus between the form and the lists: the title, the figure and how it was reached, in the server\u2019s words', async () => {
-  const { budgetPage, plannedCard } = await load('app/sections/budget.js');
+test('Budget draws planned surplus first in the strip under the form: the title and the figure, and how it was reached behind the disclosure, in the server\u2019s words', async () => {
+  const { budgetPage, budgetStrip } = await load('app/sections/budget.js');
+  const { disclosure } = await load('_shared/components.js');
   const s = server();
   const data = s.budget();
   const html = budgetPage(screen(data), s.options());
-  const card = plannedCard(data.planned);
-  assert.ok(html.includes(card) && card !== '');
-  assert.ok(html.indexOf('bud-set') < html.indexOf('bud-plan') && html.indexOf('bud-plan') < html.indexOf('class="two"'));
-  assert.equal(text(card), 'Planned surplus £4,950 Expected income £6,400 − commitments £1,000 − targets £450. Rent: the recurring amount is a commitment, and only the rest of its target is counted.');
+  const strip = budgetStrip(data);
+  assert.ok(html.includes(strip) && strip !== '' && html.includes(disclosure(data.how)));
+  assert.ok(html.indexOf('bud-set') < html.indexOf('bud-figures') && html.indexOf('bud-figures') < html.indexOf('<details class="how"') && html.indexOf('<details class="how"') < html.indexOf('class="two'));
+  // The figure in whole units with one short note; the sentence that reaches it, and what was assumed, are behind the disclosure (0.46).
+  assert.match(strip, /^<dl class="strip bud-figures"><div class="strip-i lead"><div><dt>Planned surplus<\/dt><dd><b>£4,950<\/b><small>income − commitments − targets<\/small><\/dd>/);
+  assert.deepEqual(data.how.lines.slice(0, 2), ['Expected income £6,400 − commitments £1,000 − targets £450.', 'Rent: the recurring amount is a commitment, and only the rest of its target is counted.']);
+  assert.ok(text(disclosure(data.how)).startsWith('How this is worked out Expected income £6,400 − commitments £1,000 − targets £450. Rent: the recurring amount is a commitment, and only the rest of its target is counted.'));
   // The figure is in the ink of money: no colour unless the server says the plan is short.
-  assert.match(card, /<dt>Planned surplus<\/dt><dd><b>£4,950<\/b><small>/);   // one line since 0.41: the strip's label, figure and sentence
-  assert.doesNotMatch(card, /neg|pos/);
-  const short = plannedCard({ ...data.planned, tone: 'neg', text: '−£350' });
+  assert.doesNotMatch(strip.slice(0, strip.indexOf('</div></div>')), /neg|pos/);
+  const short = budgetStrip({ figures: [{ ...data.figures[0], tone: 'neg', text: '−£350' }] });
   assert.match(short, /<b class="neg">−£350<\/b>/);
 });
 
-test('with no expected income Budget shows the sentence and no figure; with nothing planned it shows no card', async () => {
-  const { budgetPage, plannedCard } = await load('app/sections/budget.js');
+test('with no expected income Budget shows a dash for the figure and the sentence behind the disclosure; with nothing planned it shows no such figure', async () => {
+  const { budgetPage, budgetStrip } = await load('app/sections/budget.js');
   const s = server({ income: false });
-  const card = plannedCard(s.budget().planned);
-  assert.equal(text(card), 'Planned surplus No income is expected in November 2026, so there is no planned surplus yet. Add your pay on Recurring.');
-  assert.doesNotMatch(card, /<b/);
+  const short = s.budget();
+  assert.match(budgetStrip(short), /<dt>Planned surplus<\/dt><dd><b>—<\/b><small>no income expected yet<\/small><\/dd>/);
+  assert.equal(short.how.lines[0], 'No income is expected in November 2026, so there is no planned surplus yet. Add your pay on Recurring.');
   const none = server({ income: false, targets: false, recurring: false });
   const data = none.budget();
-  assert.equal(plannedCard(data.planned), '');
-  assert.doesNotMatch(budgetPage(screen(data), none.options()), /bud-plan|Planned surplus/);
+  assert.equal(data.figures.some(figure => figure.key === 'planned'), false);
+  assert.doesNotMatch(budgetPage(screen(data), none.options()), /Planned surplus/);
   // With no targets but income, the figure and the line that says so.
-  assert.equal(text(plannedCard(server({ targets: false }).budget().planned)), 'Planned surplus £5,400 Expected income £6,400 − commitments £1,000. No target applies to November 2026 yet.');
+  const plain = server({ targets: false }).budget();
+  assert.deepEqual([plain.figures[0].text, plain.how.lines[0]], ['£5,400', 'Expected income £6,400 − commitments £1,000. No target applies to November 2026 yet.']);
 });
 
 test('a Budget answer without planned surplus, from an older server, still draws; nothing is worked out in the page', async () => {
-  const { budgetPage, plannedCard, peopleAllTime } = await load('app/sections/budget.js');
+  const { budgetPage, budgetStrip, peopleAllTime } = await load('app/sections/budget.js');
   const s = server();
   const data = s.budget();
   delete data.planned;
+  delete data.figures;
+  delete data.how;
   delete data.beneficiaries.all_time;
   const html = budgetPage(screen(data), s.options());
-  assert.ok(html.includes('By beneficiary') && !html.includes('bud-plan') && !html.includes('bud-all'));
-  for (const value of [undefined, null, 'x', {}, { show: false }]) { assert.equal(plannedCard(value), ''); assert.equal(peopleAllTime(value), ''); }
+  assert.ok(html.includes('By beneficiary') && !html.includes('bud-figures') && !html.includes('class="how"') && !html.includes('bud-all'));
+  for (const value of [undefined, null, 'x', {}, { show: false }]) { assert.equal(budgetStrip({ planned: value }), ''); assert.equal(peopleAllTime(value), ''); }
   // Whatever the server sends is escaped.
-  const card = plannedCard({ show: true, has_figure: true, title: '<i>T</i>', text: '<b>1</b>', tone: '"x', line: '<u>l</u>', note: '<s>n</s>' });
-  assert.ok(!/<i>|<u>|<s>|<b>1/.test(card) && card.includes('&lt;i&gt;T&lt;/i&gt;'));
-  const source = read('app/sections/budget.js');
-  assert.doesNotMatch(source, /parseFloat|Number\(|toFixed|Math\./);
+  const strip = budgetStrip({ figures: [{ label: '<i>T</i>', text: '<b>1</b>', tone: '"x', note: '<s>n</s>' }] });
+  assert.ok(!/<i>|<u>|<s>|<b>1/.test(strip) && strip.includes('&lt;i&gt;T&lt;/i&gt;'));
+  assert.doesNotMatch(read('app/sections/budget.js'), /parseFloat|toFixed|Math\./);
+  assert.doesNotMatch(read('app/sections/home.js'), /parseFloat|toFixed|Math\./);
 });
 
 test('By beneficiary gains an all-time list under the month\u2019s once a report exists, and not before', async () => {
@@ -115,8 +121,9 @@ test('Home draws net worth by month once a report exists: newest first, a bar th
   const html = homePage({ status: 'ok', data, message: '' });
   const card = worthCard(data.worth_by_month);
   assert.ok(html.includes(card) && card !== '');
-  assert.equal(text(card), 'Net worth by month What you owned minus what you owed at each month end, from the report generated 19 Nov 2026, 12:30. '
-    + 'Nov 2026, to 19 Nov £1,000 +£1,500 from Oct Oct 2026 −£500 −£2,500 from Sep Sep 2026 £2,000 First month recorded');
+  // The title with how many months beside it, the months, and what the card is behind its disclosure (0.46).
+  assert.equal(text(card), 'Net worth by month 3 months Nov 2026, to 19 Nov £1,000 +£1,500 from Oct Oct 2026 −£500 −£2,500 from Sep Sep 2026 £2,000 First month recorded '
+    + 'How this is worked out What you owned minus what you owed at each month end, from the report generated 19 Nov 2026, 12:30.');
   // The widths are the server's percentages, written as they came.
   assert.deepEqual([...card.matchAll(/style="width:([0-9.]+)%"/g)].map(match => match[1]), ['50.00', '25.00', '100.00']);
   assert.deepEqual(data.worth_by_month.rows.map(row => row.percent), ['50.00', '25.00', '100.00']);
@@ -140,21 +147,28 @@ test('a Home answer without the card, with it hidden, or with no rows draws no c
   assert.doesNotMatch(read('app/sections/home.js'), /parseFloat|toFixed|Math\./);
 });
 
-test('Payees says what its three summaries cover, in the server\u2019s words, and nothing when the server says nothing', async () => {
-  const { cardsNote } = await load('app/sections/payees.js');
-  assert.equal(cardsNote('The three summaries cover all time.'), '<p class="hint pay-cover">The three summaries cover all time.</p>');
-  for (const value of ['', undefined, null, 3]) assert.equal(cardsNote(value), '');
-  assert.equal(cardsNote('<b>x</b>'), '<p class="hint pay-cover">&lt;b&gt;x&lt;/b&gt;</p>');
+test('Payees says what its three summaries cover behind the disclosure, in the server\u2019s words, and nothing when the server says nothing', async () => {
+  const { disclosure } = await load('_shared/components.js');
+  assert.equal(disclosure({ label: 'How this is worked out', lines: ['The three summaries cover all time.'] }),
+    '<details class="how"><summary>How this is worked out</summary><div class="how-b"><p>The three summaries cover all time.</p></div></details>');
+  for (const value of ['', undefined, null, 3, {}, { label: 'x', lines: [] }, { label: '', lines: ['a'] }]) assert.equal(disclosure(value), '');
+  assert.ok(disclosure({ label: 'L', lines: ['<b>x</b>'] }).includes('<p>&lt;b&gt;x&lt;/b&gt;</p>'));
   const source = read('app/sections/payees.js');
-  assert.match(source, /el\('payTop'\)\.innerHTML = cardsNote\(d\.cards_note\) \+ `<div class="grid pay-cards">/);   // still right above the three cards (beside the list since 0.41)
-  // Before any sync the server sends an empty line.
-  assert.equal(server().view('view_payees').cards_note, '');
+  assert.match(source, /el\('payNotes'\)\.innerHTML = [^\n]*disclosure\(d\.how\);/);   // under the toolbar, above the list and the three cards (0.46)
+  // Before any sync the server sends an empty line, and the disclosure does not say it.
+  const view = server().view('view_payees');
+  assert.equal(view.cards_note, '');
+  // Once a report exists the line is one of the disclosure's.
+  const s = server();
+  s.reports([people]);
+  const after = s.view('view_payees');
+  assert.ok(after.cards_note === '' || after.how.lines.includes(after.cards_note));
 });
 
 test('the styles for the new pieces exist, and none of them sets a width that could push a phone sideways', () => {
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
-  for (const name of ['.bud-plan', '.bud-all', '.home-worth', '.pay-cover']) assert.ok(css.includes(name + '{') || css.includes(name + ' '), name);
-  const mine = css.split('\n').filter(line => /\.bud-plan|\.bud-all|\.home-worth|\.pay-cover/.test(line)).join('\n');
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
+  for (const name of ['.bud-all', '.home-worth', '.how']) assert.ok(css.includes(name + '{') || css.includes(name + ' ') || css.includes(name + ','), name);
+  const mine = css.split('\n').filter(line => /\.bud-all|\.home-worth|\.how[ {>,]/.test(line)).join('\n');
   assert.doesNotMatch(mine, /(^|[;{])width:\s*\d+px|min-width:\s*(1[3-9]\d|[2-9]\d\d)px/);
   // The lists under the form still sit flush when the planned surplus card is between them.
   assert.ok(css.includes('.bud-set~.two .card{margin-bottom:0}'));
@@ -196,6 +210,6 @@ test('the restore\u2019s words and its two switches are written the same in the 
 });
 
 test('the page and the backend are both version 0.34', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.45';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.45';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.46';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.46';/);
 });

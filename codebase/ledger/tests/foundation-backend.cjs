@@ -23,7 +23,7 @@ test('ping answers with environment, version, data version and server time', () 
   const runtime = gasRuntime();
   const response = runtime.get({ action: 'ping' });
   assert.equal(response.ok, true);
-  assert.deepEqual(Object.keys(response.data).sort(), ['data_version', 'environment', 'server_time', 'totp_enabled', 'version']);
+  assert.deepEqual(Object.keys(response.data).sort(), ['data_version', 'environment', 'server_time', 'totp_enabled', 'totp_text', 'version']);
   assert.equal(response.data.environment, 'prod');
   assert.equal(response.data.version, runtime.ctx.ping_().data.version);
   assert.equal(response.data.data_version, 0);

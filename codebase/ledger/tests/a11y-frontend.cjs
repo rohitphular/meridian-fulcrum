@@ -316,7 +316,7 @@ if (require.main === module) {
     }
     assert.deepEqual(failures, {});
     // One of the two navigations is on screen at a time: that is the stylesheet's doing.
-    const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+    const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
     assert.match(css, /\n\.dock\{display:none;/);
     assert.match(css, /@media\(max-width:719px\)\{\.side\{display:none\}[^\n]*\.app:not\(\.locked\) \.dock\{display:grid\}/);
   });
@@ -475,7 +475,7 @@ if (require.main === module) {
     assert.deepEqual([byId(shell, 'view').tag, byId(shell, 'view').attrs.tabindex], ['main', '-1']);
     for (const [id, role] of [['msgBanner', 'status'], ['versionBanner', 'status'], ['staleNote', 'status'], ['gateOffline', 'status'], ['pinErrorBox', 'alert'], ['announcer', 'status']]) assert.equal(byId(shell, id).attrs.role, role, id);
     for (const id of ['outboxDialog', 'attentionDialog']) assert.deepEqual([byId(shell, id).tag, byId(shell, id).attrs['aria-labelledby'] !== undefined], ['dialog', true]);
-    const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+    const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
     assert.match(css, /\.skip\{[^}]*transform:translateY\(-200%\)\}\n\.skip:focus\{transform:none;/);
     assert.match(css, /\.vh\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\)\}/);
 
@@ -521,7 +521,7 @@ if (require.main === module) {
   });
 
   test('what moves, and what is focused: every transition and animation stands down for reduced motion, and the focus ring is never taken away', () => {
-    const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css')).replace(/\/\*[\s\S]*?\*\//g, ''), tokens = read('_shared/style-tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css')).replace(/\/\*[\s\S]*?\*\//g, ''), tokens = read('_shared/style-tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
     // In ledger.css nothing moves outside a no-preference block.
     const outside = css.replace(/@media\(prefers-reduced-motion:no-preference\)\{(?:[^{}]*\{[^{}]*\})*\}/g, '');
     assert.deepEqual(outside.match(/(?<![-\w])(transition|animation|scroll-behavior)\s*:/g) ?? [], []);

@@ -25,7 +25,7 @@ function screen() {
   const svg = document.querySelector('#insChart svg');
   return {
     view: document.querySelector('#insView')?.value ?? '',
-    span: view.querySelector('.ins-spans [aria-pressed="true"]')?.dataset.span ?? '',
+    span: document.querySelector('#insSpan')?.value ?? '',
     sub: text(view.querySelector('.ph .sub')),
     finding: text(document.getElementById('insTitle')),
     crumbs: [...view.querySelectorAll('.ins-crumbs li')].map(text),
@@ -58,8 +58,9 @@ function insightsScreen(front) {
     await one.idle();
   }
   async function over(span, one = front()) {
-    if (await one.page.eval(`document.querySelector('.ins-spans [data-span="${span}"]').getAttribute('aria-pressed') !== 'true'`)) await one.page.click(`.ins-spans [data-span="${span}"]`);
-    await one.page.waitFor(`document.querySelector('.ins-spans [data-span="${span}"]')?.getAttribute('aria-pressed') === 'true' && ${drawn}`, { message: span + ' to be drawn' });
+    // The period is the second dropdown (0.46).
+    if (await one.page.eval(`document.querySelector('#insSpan').value !== '${span}'`)) await one.page.choose('#insSpan', span);
+    await one.page.waitFor(`document.querySelector('#insSpan')?.value === '${span}' && ${drawn}`, { message: span + ' to be drawn' });
     await one.idle();
   }
   // Up to the top of the insight in front, whatever was opened in it.

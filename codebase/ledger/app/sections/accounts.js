@@ -6,7 +6,7 @@ import { newRequestId } from './add.js';
 import { startReconcile } from './reconcile.js';
 import { importButton } from './import-table.js';
 import { loadOptions } from '../core/options.js';
-import { pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { cardHead, badge, badges, pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
 let _mount = null;
 // A change is on its way: nothing else is sent until it is answered, however
@@ -82,8 +82,8 @@ function _page() {
 function _closed(closed) {
   if (closed.accounts.length === 0) return '';
   const a = state.accounts;
-  return `<details class="card fold" id="accClosed"${a.closedOpen === true ? ' open' : ''}><summary>${esc(closed.title)} <span class="badge">${esc(closed.count_text)}</span></summary>`
-    + `<p class="sub">${esc(closed.hint)}</p><div class="list">${closed.accounts.map(row => _closedRow(row, closed.action)).join('')}</div></details>`;
+  return `<details class="card fold" id="accClosed"${a.closedOpen === true ? ' open' : ''}><summary>${esc(closed.title)} ${badge(closed.count_text)}</summary>`
+    + `<p class="hint acc-closed-hint">${esc(closed.hint)}</p><div class="list">${closed.accounts.map(row => _closedRow(row, closed.action)).join('')}</div></details>`;
 }
 
 function _closedRow(row, action) {
@@ -99,7 +99,7 @@ function _closedRow(row, action) {
 }
 
 function _group(group) {
-  return `<div class="card"><div class="head">${typeof group.type_icon === 'string' && group.type_icon !== '' ? icon(group.type_icon) : ''}<h2>${esc(group.type_value)}</h2>${typeof group.heading_text === 'string' ? `<span class="mut acc-n">${esc(group.heading_text)}</span>` : `<b>${esc(group.total_text)}</b>`}</div>`
+  return `<div class="card">${cardHead(group.type_value, { iconName: typeof group.type_icon === 'string' ? group.type_icon : '', meta: typeof group.heading_text === 'string' ? group.heading_text : group.total_text })}`
     + (group.accounts.length === 0 ? `<p class="mut acc-none">${esc(group.empty_text)}</p>` : group.accounts.map(_row).join('')) + '</div>';
 }
 
@@ -107,11 +107,11 @@ function _row(row) {
   const a = state.accounts;
   const valuing = a.valuing !== null && a.valuing.id === row.id;
   const open = a.open === row.id || valuing;
-  const flags = row.flags.map(flag => `<span class="badge ${esc(flag.tone)}">${esc(flag.label)}</span>`).join('');
+  const flags = badges(row.flags);
   return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
     + chip(row.icon)
     + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${_reconciled(row)}${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
-    + `<div class="amt${row.alert === true ? ' neg' : ''}">${esc(row.value_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div></div>`
+    + `<div class="amt${row.alert === true ? ' neg' : ''}">${esc(row.value_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div><span class="more">${icon('more')}</span></div>`
     + (open ? `<div class="row-acts">${valuing ? _valuation() : _actions(row)}</div>` : '');
 }
 
@@ -180,7 +180,7 @@ function _form() {
       + (f.id === null ? '' : `<span class="acc-end"><button type="button" id="accClose"${closable ? '' : ' disabled aria-describedby="accCloseWhy"'}>${icon('stop')}${esc(c.label)}</button></span>`);
   const why = f.id === null || closable || f.closing === true ? '' : `<span class="hint" id="accCloseWhy">${esc(row.close.reason)}</span>`;
 
-  return `<form class="card acc-form" id="accForm" novalidate autocomplete="off"><h2>${esc(f.id === null ? w.new_title : fill(w.edit_title, { name: row.name }))}</h2>`
+  return `<form class="card acc-form" id="accForm" novalidate autocomplete="off">${cardHead(f.id === null ? w.new_title : fill(w.edit_title, { name: row.name }))}`
     + (f.error === '' ? '' : message('err', f.error))
     + '<div class="form">'
     + `<div class="field"><label for="aName">Name</label><input id="aName" data-field="name"${maxLength(state.options.data.limits, 'name')} value="${esc(d.name)}"></div>`

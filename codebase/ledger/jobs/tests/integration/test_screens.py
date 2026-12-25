@@ -38,9 +38,9 @@ MEANT_TO_CHANGE = (
     r"/view_accounts/data/groups\[\d+\]/accounts\[\d+\]/locked_(fields|reason)",  # the opening balance is fixed once checkpointed
     r"/view_home:[^/]+/data/(earlier|earlier_months|worth_by_month)",  # cards that show the reports
     r"/view_budget:[^/]+/data/beneficiaries/all_time",
-    r"/view_debts:[^/]+/data/report",
+    r"/view_debts:[^/]+/data/(report|how)",  # what the figures cover is said behind the disclosure since 0.46
     r"/view_debts:[^/]+/data/debts\[\d+\]/(cost_source|more)",  # the same figure, now marked (all time)
-    r"/view_payees/data/(summary|cards_note|report)",
+    r"/view_payees/data/(summary|covers_text|how|cards_note|report)",
     # Whether a recurring amount is fixed is no longer here (it was, in 0.42): a transaction that stood for an
     # occurrence without Confirm leaves its day on the recurring row as it goes (recorded_on, 0.43), so
     # amount_locked and locked_reason read the same before and after the prune.

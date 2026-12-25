@@ -212,8 +212,8 @@ test('payeeFilter, payeeBody and mergeTargets: what the Payees screen sends, and
 
 test('the Payees screen escapes server text, holds no list of its own and filters nothing in the browser', () => {
   const source = read('app/sections/payees.js');
-  const fields = ['d.search_label', 'd.unset.label', 'd.area_placeholder', 'entry.title', 'entry.empty_text', 'row.label', 'row.amount_text', 'row.share_text',
-    'row.name', 'row.line', 'row.tone', 'row.small_text', 'row.merge.note', 'row.retire.ask', 'flag.tone', 'flag.label', 'o.value', 'o.label', 't.id', 't.name',
+  const fields = ['d.search_label', 'd.unset.label', 'd.area_placeholder', 'entry.empty_text', 'row.label', 'row.amount_text', 'row.share_text',
+    'row.name', 'row.line', 'row.tone', 'row.small_text', 'row.merge.note', 'row.retire.ask', 'o.value', 'o.label', 't.id', 't.name',
     'f.name', 'f.area', 'p.q'];
   for (const field of fields) {
     const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];
@@ -272,8 +272,8 @@ test('the search and the filter survive a reload; an open row does not', () => {
   const main = read('app/main.js');
   const body = main.split("addEventListener('lg:reload'")[1].split('});')[0];
   assert.ok(body.includes("state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' }"));
-  assert.ok(read('app/core/state.js').includes("payees: { status: 'idle', data: null, message: '', q: '', unset: false, open: null, mode: null, draft: null, kept: null, into: '', error: '' }"));
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  assert.ok(read('app/core/state.js').includes("payees: { status: 'idle', data: null, message: '', q: '', unset: false, sort: null, open: null, mode: null, draft: null, kept: null, into: '', error: '' }"));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   for (const rule of ['.pay-cards{', '.pay-filter button[aria-pressed="true"]{', '.pay-split{', '.pay-edit{']) assert.ok(css.includes(rule), rule);
 });
 

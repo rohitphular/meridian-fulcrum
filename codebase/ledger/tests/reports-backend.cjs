@@ -111,7 +111,7 @@ test('with no reports every screen answers as before: Home lists no earlier mont
   assert.deepEqual(home.earlier_months, []);
   assert.deepEqual([home.earlier.title, home.earlier.sub, home.earlier.old, home.earlier.note], ['Earlier months', '', false, '']);
   const payees = world.view('view_payees');
-  assert.equal(payees.summary, '3 payees. Totals cover everything recorded.');
+  assert.equal(payees.summary.split(' \u00b7 ')[0] + '. ' + payees.covers_text, '3 payees. Totals cover everything recorded.');
   assert.deepEqual(payees.report, { exists: false, old: false, note: 'All-time figures appear after the first sync.' });
   assert.equal(payees.rows.every(row => row.all_time === null), true);
   assert.equal(payeeRow(payees, 'Corner Shop').line.includes('all time'), false);
@@ -128,7 +128,7 @@ test('after a prune and before the first report, the screens say their totals co
   const home = world.view('view_home', { month: '2026-11' });
   assert.deepEqual(home.earlier_months, []);
   const payees = world.view('view_payees');
-  assert.equal(payees.summary, '3 payees. Totals cover the months in the sheet.');
+  assert.equal(payees.summary.split(' \u00b7 ')[0] + '. ' + payees.covers_text, '3 payees. Totals cover the months in the sheet.');
   assert.deepEqual(payees.report, { exists: false, old: false, note: 'All-time totals appear after the next sync.' });
   const debts = world.view('view_debts');
   assert.match(debtOf(debts, 'Card').more, /Interest and fees so far £5 \(months in the sheet\)$/);
@@ -334,7 +334,7 @@ test('view_payees shows the sheet\u2019s totals and, beside them, each payee\u20
   world.prune();
   world.write();
   const data = world.view('view_payees');
-  assert.equal(data.summary, '3 payees. Totals cover the months in the sheet; all-time totals come from the report generated 19 Nov 2026.');
+  assert.equal(data.summary.split(' \u00b7 ')[0] + '. ' + data.covers_text, '3 payees. Totals cover the months in the sheet; all-time totals come from the report generated 19 Nov 2026.');
   assert.deepEqual(data.report, { exists: true, old: false, note: '' });
   const shop = payeeRow(data, 'Corner Shop');
   assert.equal(shop.amount_text, '£54.20');

@@ -726,7 +726,7 @@ test('the pill counts what is waiting and the list shows each as it was typed, e
   local.values.delete('lg_outbox');
 
   // The pill and the list's buttons are 44px targets, and the list fits a 320px screen.
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   assert.match(css, /\.outbox-pill\{[^}]*min-height:44px/);
   assert.match(css, /^button\{[^}]*min-height:44px/m);
   assert.match(css, /dialog\.outbox\{width:min\(520px,calc\(100vw - 24px\)\)/);

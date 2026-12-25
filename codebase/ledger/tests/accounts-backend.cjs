@@ -126,7 +126,7 @@ test('a property worth ₹1,25,00,000 owned 50% is valued in full and contribute
   assert.equal(line.value_text, '₹1,25,00,000.00');
   assert.equal(line.contribution, (6250000 / 115).toFixed(2));
   assert.equal(line.small_text, '£54,348 in GBP');
-  assert.deepEqual(line.flags, [{ key: 'joint', label: '50% yours', tone: '' }]);
+  assert.deepEqual(line.flags, [{ key: 'joint', label: '50% yours', tone: 'info' }]);
   runtime.post({ action: 'update_setting', key: 'display_currency', value: 'INR' });
   line = shown(runtime, id);
   assert.equal(line.contribution, '6250000.00');

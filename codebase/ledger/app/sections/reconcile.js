@@ -3,7 +3,7 @@ import { draw, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { newRequestId } from './add.js';
-import { pageHead, card, message, button, icon, facts } from '../core/ui.js';
+import { pageHead, card, message, button, icon, facts, cardHead } from '../core/ui.js';
 
 let _mount = null;
 let _ticket = 0;
@@ -150,7 +150,7 @@ function _preview(r) {
     + replace
     + (links === '' && save === '' ? '' : `<div class="ctl rec-end">${links}${save}</div>`)
     + '</div>'
-    + `<div class="card narrow rec-list"><h2>${esc(p.list_title)}</h2>`
+    + `<div class="card narrow rec-list">${cardHead(p.list_title)}`
     + (_text(p.truncated_text) && p.truncated_text !== '' ? `<p class="hint">${esc(p.truncated_text)}</p>` : '')
     + edge(p.start)
     + (p.rows.length === 0 ? `<p class="mut rec-none">${esc(p.empty_text)}</p>` : p.rows.map(_row).join(''))

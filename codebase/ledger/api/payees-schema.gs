@@ -10,6 +10,8 @@ const PAYEE_KEY_COLUMNS = ['payee_type_key', 'merged_into_id'];
 
 // How a type, channel or place that has not been set is named in the summaries.
 const PAYEE_NOT_SET = 'Not set';
+// What a cell of the list says when there is nothing to say (0.46).
+const PAYEE_DASH = '\u2014';
 
 // The places card names this many; the rest are added up in one last row.
 const PAYEE_PLACES_SHOWN = 6;

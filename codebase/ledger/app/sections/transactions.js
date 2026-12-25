@@ -118,7 +118,7 @@ function _paint() {
   if (held !== '') el('txRoot').querySelector('.ph .sub').insertAdjacentHTML('beforeend', ` <b class="held-note">${esc(held)}</b>`);
   // Columns on a wide window, when the server names them (0.43).
   const columns = d.count > 0 ? columnHead(d, selecting(d)) : '';
-  el('txList').classList.toggle('tx-columns', columns !== '');
+  el('txList').classList.toggle('rt', columns !== '');
   el('txList').innerHTML =
     _filterChips(d)
     + (d.note === '' ? '' : message('warn', d.note))

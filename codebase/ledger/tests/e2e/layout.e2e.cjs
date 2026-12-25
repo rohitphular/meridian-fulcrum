@@ -92,7 +92,7 @@ test('on a phone the main button has a line of its own under the title, and noth
 // ── The toolbar and the strip ─────────────────────────────────────────────────
 
 // Since 0.42 the row holds from 1100px (the full side bar) up, not only from 1280px.
-test('from 1100px up the toolbar is one row: Transactions, Payees, Categories and Budget; Insights is one row from 1500px, and two tidy ones under that', attempt(() => app, async () => {
+test('from 1100px up the toolbar is one row: Transactions, Payees, Categories, Budget and Insights', attempt(() => app, async () => {
   for (const size of [[1100, 800], [1180, 800], ...WIDTHS]) {
     for (const key of ['transactions', 'payees', 'categories', 'budget', 'insights']) {
       const head = await at(app, size, key);
@@ -102,14 +102,7 @@ test('from 1100px up the toolbar is one row: Transactions, Payees, Categories an
       assert.ok(bar.tops.length >= 2, where + ': the toolbar holds its controls');
       assert.ok(bar.right <= head.viewRight + 1, where + ': the toolbar runs past the body');
       assert.equal(head.over, 0, where);
-      // Insights (0.45) has two controls: which insight, and seven periods. Under 1500px they do not fit one row, so
-      // the periods have the row below to themselves: two rows exactly, never a period left alone on a third.
-      if (key === 'insights' && size[0] < 1500) {
-        const rows = [...new Set(bar.tops.map(top => Math.round(top / 4)))].length;
-        assert.ok(rows === 2 && spread(bar.tops.slice(1)) <= 2, `${where}: the periods are not one row under the insight (${bar.tops.join(', ')})`);
-        assert.ok(bar.height <= 108, `${where}: the toolbar is ${bar.height}px tall`);
-        continue;
-      }
+      // (Insights has two dropdowns since 0.46, which insight and over which period, so it keeps the one rule too.)
       assert.ok(spread(bar.tops) <= 2, `${where}: the toolbar's controls are on more than one line (${bar.tops.join(', ')})`);
       assert.ok(bar.height <= 48, `${where}: the toolbar is ${bar.height}px tall`);
     }
@@ -131,16 +124,51 @@ test('from 1100px up the toolbar is one row: Transactions, Payees, Categories an
   await app.page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
 
-test('from 1280px up the figures are one strip of one row, no taller than 72px: Accounts, Budget and Recurring', attempt(() => app, async () => {
+// Insights' two dropdowns are one row at every width, a phone included, and stay one row when a scrollbar takes
+// 15px of the window (0.46): the seven period pills that wrapped under 1500px are gone.
+test('Insights: Show and Period are one row at 375, 768, 1100, 1280, 1500 and 2000px, with or without a scrollbar’s 15px', attempt(() => app, async () => {
+  const page = app.page;
+  for (const width of [375, 768, 1100, 1280, 1500, 2000]) {
+    for (const less of [0, 15]) {
+      await page.setViewport(width - less, 900);
+      await app.open('insights');
+      await app.idle();
+      const now = await page.eval(`(() => { const box = s => { const r = document.querySelector(s).getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), height: Math.round(r.height) }; };
+        const bar = document.querySelector('.tools.ins-tools');
+        return { wide: document.documentElement.clientWidth, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, show: box('#insView'), period: box('#insSpan'), bar: box('.tools.ins-tools'),
+          selects: bar.querySelectorAll('select').length, buttons: bar.querySelectorAll('button').length, labels: [...bar.querySelectorAll('label > span')].map(n => n.textContent.trim()),
+          periods: [...document.querySelectorAll('#insSpan option')].map(o => o.textContent.trim()), view: Math.round(document.getElementById('view').getBoundingClientRect().right) }; })()`);
+      const where = `Insights at ${width - less}px`;
+      assert.deepEqual([now.selects, now.buttons, now.labels], [2, 0, ['Show', 'Period']], where);
+      assert.deepEqual(now.periods, ['Last 7 days', 'Last week', 'Last 30 days', 'Last month', 'Last 6 months', 'Last 12 months', 'This year'], where);
+      assert.ok(Math.abs(now.show.top - now.period.top) <= 1, `${where}: the two dropdowns are on two rows (${now.show.top}, ${now.period.top})`);
+      assert.ok(now.show.right <= now.period.left, `${where}: the dropdowns overlap`);
+      assert.ok(now.period.right <= Math.min(now.wide, now.view) + 1 && now.over === 0, `${where}: the row runs past the screen (${now.period.right} of ${now.wide})`);
+      assert.ok(now.show.height >= 44 && now.period.height >= 44, `${where}: a dropdown is under 44px tall`);
+      assert.ok(now.show.width >= 120 && now.period.width >= 120, `${where}: a dropdown is too narrow to read (${now.show.width}, ${now.period.width})`);
+      assert.ok(now.bar.height <= (width < 720 ? 76 : 48), `${where}: the toolbar is ${now.bar.height}px tall`);
+    }
+  }
+  // How the keyboard moves in a chart is for a screen reader only: tied to the chart, and not on the page.
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+  await app.open('insights');
+  await app.idle();
+  const keys = await page.eval(`(() => { const p = document.getElementById('insKeys'), r = p.getBoundingClientRect(); return { words: p.textContent.trim(), width: Math.round(r.width), height: Math.round(r.height),
+    tied: document.querySelector('#insChart svg').getAttribute('aria-describedby'), clipped: getComputedStyle(p).clipPath, hint: document.querySelectorAll('.ins-keys').length }; })()`);
+  assert.deepEqual(keys, { words: 'Arrow keys move between the marks, Enter opens one, Escape goes back.', width: 1, height: 1, tied: 'insKeys', clipped: 'inset(50%)', hint: 0 });
+}));
+
+// A figure is its label, its value and at most one short note under it (0.46), so a strip with notes is three lines: 84px at most.
+test('from 1280px up the figures are one strip of one row, no taller than 84px: Accounts, Budget, Recurring and Debts', attempt(() => app, async () => {
   for (const size of WIDTHS) {
-    for (const [key, items] of [['accounts', 4], ['budget', 1], ['recurring', 3]]) {
+    for (const [key, items] of [['accounts', 4], ['budget', 4], ['recurring', 3], ['debts', 4]]) {
       const head = await at(app, size, key);
       const where = `${key} at ${size[0]}px`;
       assert.equal(head.strips.length, 1, where + ': one strip');
       const strip = head.strips[0];
       assert.equal(strip.items, items, where);
       assert.ok(spread(strip.tops) <= 1, where + ': the figures are on more than one row');
-      assert.ok(strip.height >= 60 && strip.height <= 72, `${where}: the strip is ${strip.height}px tall`);
+      assert.ok(strip.height >= 60 && strip.height <= 84, `${where}: the strip is ${strip.height}px tall`);
       assert.ok(strip.left <= head.viewLeft + 1 && strip.right >= head.viewRight - 1, where + ': the strip does not span the body');
     }
   }
@@ -153,7 +181,9 @@ test('from 1280px up the figures are one strip of one row, no taller than 72px: 
 // The most there may be, in px, between the top of the body and the first row
 // of the list. Each is under what the screen took before 0.41 (in brackets).
 // Transactions has the words over its columns before the first row since 0.43 (about 36px), from 1280px.
-const FILLED = { transactions: 208 /* 228 */, accounts: 195 /* 353 */, budget: 235 /* 289 */, recurring: 170 /* 262 */, payees: 180 /* about 370 */, categories: 180 /* 232 */, insights: 190 /* the insight and its periods are two rows under 1500px since 0.45 */ };
+// Since 0.46 Budget, Recurring and Payees have that row of headings too, and the disclosure ("How this is worked out",
+// one 44px line) stands between the figures and the list in place of the paragraphs that used to.
+const FILLED = { transactions: 208 /* 228 */, accounts: 205 /* 353; a group's title is the shared card header since 0.46 */, budget: 300 /* 289 before 0.41; since 0.46 the strip has a note line, the disclosure follows it and the list has its row of headings */, recurring: 245 /* 262 */, payees: 225 /* about 370 */, categories: 216 /* 232; every column starts at the same height since 0.46 */, insights: 190 };
 const EMPTY = { transactions: 140 /* 181 */, accounts: 160 /* 302 */, budget: 130 /* 152 */, recurring: 170 /* 262 */, goals: 115 /* 171 */, payees: 85 /* 125 */, insights: 190 };
 
 test('the list starts near the top of the body at 1280px and at 2000px, with rows and with none', attempt(() => app, async () => {
@@ -236,8 +266,8 @@ function insightsNow() {
   const svg = host === null ? null : host.querySelector('svg');
   const card = view.querySelector('.ins-chart');
   return {
-    pressed: [...view.querySelectorAll('.ins-spans button[aria-pressed="true"]')].map(b => b.dataset.span),
-    spans: [...view.querySelectorAll('.ins-spans button')].map(b => b.textContent.trim()),
+    pressed: [...view.querySelectorAll('#insSpan')].map(select => select.value),
+    spans: [...view.querySelectorAll('#insSpan option')].map(o => o.textContent.trim()),
     views: [...view.querySelectorAll('#insView option')].map(o => o.textContent.trim()),
     sub: view.querySelector('.ph .sub')?.textContent.trim() ?? '',
     finding: view.querySelector('#insTitle')?.textContent.trim() ?? '',
@@ -263,8 +293,8 @@ async function showInsight(one, label) {
 
 // The period `span` is pressed and drawn.
 async function showSpan(one, span, label) {
-  if (await one.page.eval(`document.querySelector('.ins-spans [data-span="${span}"]').getAttribute('aria-pressed') !== 'true'`)) await one.page.click(`.ins-spans [data-span="${span}"]`);
-  await one.page.waitFor(`document.querySelector('.ins-spans [data-span="${span}"]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('#insChart svg, #insBody .empty, #view .empty') !== null`, { message: label + ' to be drawn' });
+  if (await one.page.eval(`document.querySelector('#insSpan').value !== '${span}'`)) await one.page.choose('#insSpan', span);
+  await one.page.waitFor(`document.querySelector('#insSpan')?.value === '${span}' && document.querySelector('.ins-wait') === null && document.querySelector('#insChart svg, #insBody .empty, #view .empty') !== null`, { message: label + ' to be drawn' });
   await one.idle();
 }
 
@@ -324,9 +354,9 @@ test('Insights offers seven insights and seven periods, and each of the four sho
       assert.equal(now.chartOver, 0, `${name}, ${label} on a phone: the chart is wider than its card`);
       if (now.none === '') assert.ok(now.chartHeight >= 220, `${name}, ${label} on a phone: the chart is ${now.chartHeight}px tall`);
     }
-    // The periods are one row that scrolls sideways there: the one in use is in sight.
-    assert.equal(await page.eval(`(() => { const row = document.querySelector('.ins-spans').getBoundingClientRect(), on = document.querySelector('.ins-spans [aria-pressed="true"]').getBoundingClientRect();
-      return on.left >= row.left - 1 && on.right <= row.right + 1; })()`), true, label + ': the chosen period is scrolled out of sight');
+    // The period is a dropdown beside the first there too (0.46): both in one row, both inside the screen, both 44px.
+    assert.equal(await page.eval(`(() => { const a = document.querySelector('#insView').getBoundingClientRect(), b = document.querySelector('#insSpan').getBoundingClientRect();
+      return Math.abs(a.top - b.top) <= 1 && a.right <= b.left && b.right <= document.documentElement.clientWidth && a.height >= 44 && b.height >= 44 && document.querySelector('#insSpan').value === ${JSON.stringify(span)}; })()`), true, label + ': the two dropdowns are not one row');
     await assertSound(page, 'Insights, ' + label + ', phone, dark');
   }
   await page.setMedia({ dark: false });

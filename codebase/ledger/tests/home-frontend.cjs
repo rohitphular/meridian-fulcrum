@@ -81,14 +81,16 @@ test('the page from a real answer: the month as title, left over and net worth, 
   assert.ok(html.includes(`<div class="alloc" role="img" aria-label="${data.bar.label}">`));
   assert.ok(text(html).includes('Spending 50% Debt repaid 13% Invested 0% Left over 38%'));
   // Four tiles: a label and a figure, no icon, income in teal.
-  const tiles = [...html.matchAll(/<div class="stat"><span class="eyebrow">([^<]+)<\/span><b class="([a-z]*)">([^<]+)<\/b><\/div>/g)].map(m => [m[1], m[2], m[3]]);
+  // The four tiles are the one strip (0.46).
+  assert.equal((html.match(/<dl class="strip home-tiles">/g) ?? []).length, 1);
+  const tiles = [...html.matchAll(/<div class="strip-i(?: lead)?"><div><dt>([^<]+)<\/dt><dd><b(?: class="([a-z]*)")?>([^<]+)<\/b><\/dd><\/div><\/div>/g)].map(m => [m[1], m[2] ?? '', m[3]]);
   assert.deepEqual(tiles, [['Income', 'pos', '£2,000'], ['Spending', '', '£1,000'], ['Debt repaid', '', '£250'], ['Invested', '', '£0']]);
   assert.ok(html.includes('<div class="msg warn" role="status">') && html.includes('<b>£600 was borrowed this month.</b>'));
   // Where it went: the sentence, then rows with icon, name, bar, amount and share.
-  assert.ok(html.includes('<h2>Where it went</h2><p class="sub home-split">Of £1,000 spent, <b>£900</b> was essential and <b>£100</b> discretionary.</p>'));
-  const rows = [...html.matchAll(/<div class="row"><span class="chip ([a-z]*)">[\s\S]*?<div class="t">([^<]+?)(?: <span class="badge transfer">transfer<\/span>)?<\/div><div class="bar"><i class="b-([a-z]+)" style="width:([0-9.]+)%"><\/i><\/div><\/div><div class="amt">([^<]+)<small>([^<]+)<\/small><\/div><\/div>/g)].map(m => m.slice(1));
+  assert.ok(html.includes('<div class="card-h"><h2>Where it went</h2></div><p class="sub home-split">Of £1,000 spent, <b>£900</b> was essential and <b>£100</b> discretionary.</p>'));
+  const rows = [...html.matchAll(/<div class="row"><span class="chip ([a-z]*)">[\s\S]*?<div class="t">([^<]+?)(?: <span class="badge b-info">transfer<\/span>)?<\/div><div class="bar"><i class="b-([a-z]+)" style="width:([0-9.]+)%"><\/i><\/div><\/div><div class="amt">([^<]+)<small>([^<]+)<\/small><\/div><\/div>/g)].map(m => m.slice(1));
   assert.deepEqual(rows, [['spending', 'Housing', 'spending', '100.00', '£900', '45% of income'], ['transfer', 'Debt repaid', 'transfer', '27.78', '£250', '13% of income'], ['spending', 'Food', 'spending', '11.11', '£100', '5% of income']]);
-  assert.equal((html.match(/badge transfer/g) ?? []).length, 1);
+  assert.equal((html.match(/badge b-info/g) ?? []).length, 1);
 });
 
 test('a short month is red with its pill; an empty month shows zeros, the invitation and a way to add, never an empty card', async () => {
@@ -105,7 +107,7 @@ test('a short month is red with its pill; an empty month shows zeros, the invita
   assert.equal(homeReadable(data), true);
   html = homePage({ status: 'ok', data, message: '' });
   assert.ok(html.includes('<b class="big ">£0</b>') && !html.includes('class="pill'));
-  assert.equal((html.match(/<div class="stat">/g) ?? []).length, 4);
+  assert.equal((html.match(/<div class="strip-i/g) ?? []).length, 4);
   assert.equal((html.match(/>£0</g) ?? []).length, 5);   // left over and the four tiles; net worth is what the accounts hold
   assert.ok(html.includes('<p class="mut home-none">Nothing recorded in December 2026 yet. Add the first transaction to see where the money goes.</p>'));
   assert.ok(/<button type="button" id="homeAdd" class="primary">[\s\S]*?New transaction<\/button>/.test(html));
@@ -127,11 +129,11 @@ test('every value from the server is escaped, and the section holds no words, li
   const source = read('app/sections/home.js');
   // Each ${…} that carries a server field goes through esc(), or only chooses between two pieces of markup.
   for (const field of ['left.label', 'left.text', 'left.tone', 'left.status_text', 'worth.label', 'worth.text', 'worth.note', 'bar.label', 'bar.empty_text',
-    'part.key', 'part.percent', 'part.label', 'part.text', 'tile.label', 'tile.text', 'tile.tone', 'd.borrowed.title', 'd.borrowed.detail', 'where.title', 'piece.text',
-    'row.label', 'row.badge', 'row.tone', 'row.bar', 'row.text', 'row.share_text']) {
+    'part.key', 'part.percent', 'part.label', 'part.text', 'd.borrowed.title', 'd.borrowed.detail', 'where.title', 'piece.text',
+    'row.label', 'row.tone', 'row.bar', 'row.text', 'row.share_text']) {
     const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];
     assert.ok(uses.length > 0, field);
-    for (const match of uses) assert.ok(match[1].includes('esc(') || match[1].startsWith('chip(') || /===|\?/.test(match[1]), `${field}: ${match[0]}`);   // chip() escapes its tone
+    for (const match of uses) assert.ok(match[1].includes('esc(') || /^(chip|cardHead|badge)\(/.test(match[1]) || /===|\?/.test(match[1]), `${field}: ${match[0]}`);   // chip(), cardHead() and badge() escape what they are given
   }
   // The shared pieces escape what they are given.
   assert.ok(source.includes('pageHead(d.title)') && source.includes("message('warn', d.note)") && source.includes('button(bar.add_label,'));
@@ -161,8 +163,8 @@ test('Home is asked for again after every change and every change of month', () 
 });
 
 test('the styles Home uses exist, in the app\'s own colours', () => {
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
-  for (const rule of ['.hero{', '.hero-top{', '.big{', '.pill{', '.pill.neg{', '.alloc{', '.a-spending{', '.a-debt{', '.a-invest{', '.a-left{', '.legend{', '.stat{', '.bar i.b-transfer{', '.home-none{', '.home-split{', '.home-where .amt{'])
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
+  for (const rule of ['.hero{', '.hero-top{', '.big{', '.pill{', '.pill.neg{', '.alloc{', '.a-spending{', '.a-debt{', '.a-invest{', '.a-left{', '.legend{', '.strip{', '.bar i.b-transfer{', '.home-none{', '.home-split{', '.home-where .amt{'])
     assert.ok(css.includes(rule), rule);
   const home = css.split('/* home:')[1];
   assert.equal(/#[0-9a-fA-F]{3,6}\b|rgb\(/.test(home), false);

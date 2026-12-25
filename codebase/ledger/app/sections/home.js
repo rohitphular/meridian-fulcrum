@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc, runMode } from '../core/utils.js';
-import { pageHead, card, chip, message, button, icon } from '../core/ui.js';
+import { pageHead, card, chip, message, button, icon, statStrip, cardHead, badge, disclosure } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
 import { attentionCard, goalsCard, followItem, itemAt, openAttention, shownAttention } from '../core/attention.js';
 
@@ -36,7 +36,7 @@ export function homePage(h, attention = null) {
     + (d.note === '' ? '' : message('warn', d.note))
     + `<div class="home-grid${aside === '' ? ' solo' : ''}"><div class="home-a">`
     + _hero(d)
-    + `<div class="grid home-tiles">${d.tiles.map(_tile).join('')}</div>`
+    + statStrip(d.tiles, { className: 'home-tiles' })
     + cardsNote(d.cards_paid)
     + cardsNote(d.cost_repaid)
     + (d.borrowed.warning ? `<div class="msg warn" role="status">${icon('info')}<div><b>${esc(d.borrowed.title)}</b> ${esc(d.borrowed.detail)}</div></div>` : '')
@@ -64,10 +64,13 @@ export function worthCard(worth) {
   const rows = worth.rows.map(row => `<div class="row" role="listitem"><div class="body"><div class="t">${esc(row.label)}</div>`
     + `<div class="bar"><i${row.negative ? ' class="over"' : ''} style="width:${esc(row.percent)}%"></i></div></div>`
     + `<div class="amt${row.negative ? ' neg' : ''}">${esc(row.text)}<small>${esc(row.change_text)}</small></div></div>`).join('');
-  return `<div class="card home-worth"><h2>${esc(worth.title)}</h2><p class="sub">${esc(worth.sub)}</p>`
-    + (worth.old ? message('warn', worth.old_text) : '')
-    + (worth.note === '' ? '' : message('warn', worth.note))
-    + `<div class="list" role="list" aria-label="${esc(worth.label)}">${rows}</div></div>`;
+  const warns = (worth.old ? message('warn', worth.old_text) : '') + (worth.note === '' ? '' : message('warn', worth.note));
+  // One month is one line, not a list of one (0.46): the server's sentence for it.
+  if (typeof worth.single_text === 'string' && worth.single_text !== '') {
+    return `<div class="card home-worth home-worth-one">${cardHead(worth.title, { meta: typeof worth.meta === 'string' ? worth.meta : '' })}${warns}<p class="home-one">${esc(worth.single_text)}</p></div>`;
+  }
+  return `<div class="card home-worth">${cardHead(worth.title, { meta: typeof worth.meta === 'string' ? worth.meta : '' })}${warns}`
+    + `<div class="list" role="list" aria-label="${esc(worth.label)}">${rows}</div>${disclosure(worth.how)}</div>`;
 }
 
 // The months that have left the sheet, as the report has them. Drawn only on
@@ -79,7 +82,7 @@ export function earlierCard(d, mode) {
   if (mode === 'local' || rows.length === 0 || words === null || typeof words !== 'object') return '';
   const head = words.columns.map((label, i) => `<th${i === 0 ? '' : ' class="n"'} scope="col">${esc(label)}</th>`).join('');
   const body = rows.map(row => `<tr><th scope="row">${esc(row.label)}</th>${row.cells.map(cell => `<td class="n ${esc(cell.tone)}">${esc(cell.text)}</td>`).join('')}</tr>`).join('');
-  return `<div class="card home-earlier"><h2>${esc(words.title)}</h2><p class="sub">${esc(words.sub)}</p>`
+  return `<div class="card home-earlier">${cardHead(words.title)}<p class="hint home-earlier-sub">${esc(words.sub)}</p>`
     + (words.old ? message('warn', words.old_text) : '')
     + (words.note === '' ? '' : message('warn', words.note))
     + `<div class="scroll" tabindex="0" role="region" aria-label="${esc(words.title)}"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
@@ -103,19 +106,15 @@ function _hero(d) {
     + '</div>';
 }
 
-function _tile(tile) {
-  return `<div class="stat"><span class="eyebrow">${esc(tile.label)}</span><b class="${esc(tile.tone)}">${esc(tile.text)}</b></div>`;
-}
-
 function _where(where) {
   if (where.rows.length === 0) return '';
   const split = where.split.map(piece => (piece.strong ? `<b>${esc(piece.text)}</b>` : esc(piece.text))).join('');
-  return `<div class="card"><h2>${esc(where.title)}</h2>${split === '' ? '' : `<p class="sub home-split">${split}</p>`}<div class="list home-where">${where.rows.map(_whereRow).join('')}</div></div>`;
+  return `<div class="card">${cardHead(where.title)}${split === '' ? '' : `<p class="sub home-split">${split}</p>`}<div class="list home-where">${where.rows.map(_whereRow).join('')}</div></div>`;
 }
 
 function _whereRow(row) {
   return `<div class="row">${chip(row.icon, row.tone)}`
-    + `<div class="body"><div class="t">${esc(row.label)}${row.badge === '' ? '' : ` <span class="badge ${esc(row.tone)}">${esc(row.badge)}</span>`}</div>`
+    + `<div class="body"><div class="t">${esc(row.label)}${row.badge === '' ? '' : ' ' + badge(row.badge, row.tone)}</div>`
     + `<div class="bar"><i class="b-${esc(row.tone)}" style="width:${esc(row.bar)}%"></i></div></div>`
     + `<div class="amt">${esc(row.text)}${row.share_text === '' ? '' : `<small>${esc(row.share_text)}</small>`}</div></div>`;
 }

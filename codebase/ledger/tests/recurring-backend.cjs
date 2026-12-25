@@ -232,7 +232,7 @@ test('an occurrence with a matching transaction is done and shows the actual amo
   const tx = saved(post(confirm(ids, id, { from_amount: '1012.50', occurred_at: '2026-12-03T10:00' })));
   assert.equal(objects(runtime, 'transactions')[0].recurring_id, id);
   row = rowOf(view(runtime), 'Rent - OakHill');
-  assert.deepEqual([row.status, row.badge, row.amount_text, row.small_text, row.confirm], ['done', { label: 'done', tone: 'done' }, '−£1,000.00', 'actual £1,012.50', null]);
+  assert.deepEqual([row.status, row.badge, row.amount_text, row.small_text, row.confirm], ['done', { label: 'done', tone: 'positive' }, '−£1,000.00', 'actual £1,012.50', null]);
   assert.equal(runtime.ctx.matchOccurrence_({ id, frequency: 'monthly', subcategory_key: 'rent' }, '2026-12-01').id, tx.id);
   // Another month is not this one.
   assert.equal(runtime.ctx.matchOccurrence_({ id, frequency: 'monthly', subcategory_key: 'rent' }, '2026-11-01'), null);
@@ -257,7 +257,7 @@ test('an occurrence dated tomorrow is upcoming, today is due, and next month eve
   const data = view(runtime);
   assert.deepEqual(data.rows.map(row => [row.name, row.status]), [['Yesterday', 'due'], ['Today', 'due'], ['Tomorrow', 'upcoming']]);
   const tomorrow = rowOf(data, 'Tomorrow');
-  assert.deepEqual([tomorrow.badge, tomorrow.confirm, tomorrow.small_text], [{ label: 'upcoming', tone: '' }, null, 'expected']);
+  assert.deepEqual([tomorrow.badge, tomorrow.confirm, tomorrow.small_text], [{ label: 'upcoming', tone: 'neutral' }, null, 'expected']);
   // Confirmed today: the add form's When stays on now.
   assert.equal(rowOf(data, 'Today').confirm.prefill.occurred_at, '');
   assert.deepEqual(view(runtime, '2027-01').rows.map(row => row.status), ['upcoming', 'upcoming', 'upcoming']);
@@ -382,7 +382,7 @@ test('the figures: salary 6,400, rent 1,000, a repayment 500 and a transfer to s
     ['24', 'Salary - Vega', '+£6,400.00', 'pos', 'Monthly pay · Lloyds'],
     ['26', 'To savings', '£200.00', '', 'Move money · Lloyds → Marcus'],
   ]);
-  assert.deepEqual([data.count, data.month, data.month_label, data.sub], [4, '2026-12', 'December 2026', 'Nothing is posted until you confirm it.']);
+  assert.deepEqual([data.count, data.month, data.month_label, data.sub, data.how.lines[0]], [4, '2026-12', 'December 2026', '4 expected \u00b7 2 to confirm', 'Nothing is posted until you confirm it.']);   // facts on the line, the rule behind the disclosure (0.46)
   // A confirmed item still counts as expected, at its expected amount.
   saved(post(confirm(ids, itemOf(data, 'Rent - OakHill').id, { from_amount: '1040' })));
   assert.equal(figure(view(runtime), 'commitments').amount, '1500.00');
@@ -491,7 +491,7 @@ test('one whose category was retired or whose account was closed is flagged and 
   saved(post({ action: 'close_account', id: old, updated_at: runtime.ctx.readAccounts_().find(a => a.id === old).updated_at }));
   const data = view(runtime);
   const row = rowOf(data, 'Old rent');
-  assert.deepEqual([row.status, row.confirm, row.badge], ['due', null, { label: 'needs editing', tone: 'warn' }]);
+  assert.deepEqual([row.status, row.confirm, row.badge], ['due', null, { label: 'needs editing', tone: 'warning' }]);
   assert.match(itemOf(data, 'Old rent').note, /account.* closed/);
 });
 

@@ -59,7 +59,7 @@ test('a category with targets on some subcategories: spent, target, left and the
   w.spend('coffee-snacks', '10.50');
   const food = w.budget().groups.find(group => group.key === 'food');
   // £120 of £300, £180 left: the three agree with each other.
-  assert.deepEqual([food.spent, food.spent_text, food.target, food.of_text, food.left, food.left_text, food.over, food.bar_percent], ['120.00', '\u00a3120', '300.00', 'of \u00a3300', '180.00', '\u00a3180 left', false, '40.00']);
+  assert.deepEqual([food.spent, food.spent_text, food.target, food.of_text, food.left, food.left_text, food.over, food.bar_percent], ['120.00', '\u00a3120.00', '300.00', 'of \u00a3300.00', '180.00', '\u00a3180.00 left', false, '40.00']);
   assert.equal(Number(food.target) - Number(food.spent), Number(food.left));
   // What was spent where no target is set is not hidden: it is its own sentence, with the whole.
   assert.deepEqual([food.rest, food.total, food.total_text], ['90.50', '210.50', '\u00a3210.50']);
@@ -80,12 +80,12 @@ test('with every spent subcategory targeted, or with no target at all, there is 
   w.target('eating-out', '50');
   food = w.budget().groups.find(group => group.key === 'food');
   assert.deepEqual([food.spent, food.target, food.total, food.rest, food.rest_text, food.over], ['200.00', '350.00', '200.00', '0.00', '', false]);
-  assert.equal(food.left_text, '\u00a3150 left');
+  assert.equal(food.left_text, '\u00a3150.00 left');
   // Over on its targets: said as over, on the same basis.
   w.spend('eating-out', '200');
   w.spend('coffee-snacks', '5');
   food = w.budget().groups.find(group => group.key === 'food');
-  assert.deepEqual([food.spent, food.target, food.over, food.left_text, food.rest_text], ['400.00', '350.00', true, '\u00a350 over', 'Another \u00a35 was spent here on subcategories with no target: \u00a3405 in all.']);
+  assert.deepEqual([food.spent, food.target, food.over, food.left_text, food.rest_text], ['400.00', '350.00', true, '\u00a350.00 over', 'Another \u00a35.00 was spent here on subcategories with no target: \u00a3405.00 in all.']);
 });
 
 // ── B14: the target a subcategory has now ─────────────────────────────────────

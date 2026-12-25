@@ -125,13 +125,14 @@ test('a payee shows its total in the sheet and, under it, the all-time figure wh
   const row = data.rows[0];
   assert.equal(text(payeeAmount(row)), '£54.20 all time £134.20');
   assert.match(payeeAmount(row), /<small class="pay-all">all time £134\.20<\/small><\/div>$/);
-  assert.equal(data.summary, '1 payee. Totals cover the months in the sheet; all-time totals come from the report generated 19 Nov 2026.');
+  assert.equal(data.summary.split(' \u00b7 ')[0] + '. ' + data.covers_text, '1 payee. Totals cover the months in the sheet; all-time totals come from the report generated 19 Nov 2026.');
   assert.equal(reportNote(data.report), '');
   // Without a report the row is exactly as before, and a quiet line says why.
   const none = server({ reports: false }).view('view_payees');
   assert.equal(text(payeeAmount(none.rows[0])), '£54.20');
   assert.equal(payeeAmount(none.rows[0]).includes('pay-all'), false);
-  assert.equal(reportNote(none.report), '<p class="hint report-note">All-time totals appear after the next sync.</p>');
+  assert.equal(reportNote(none.report), '');
+  assert.ok(none.how.lines.includes('All-time totals appear after the next sync.'));   // behind the disclosure (0.46)
   // Only an all-time figure, and an answer with no report field at all.
   assert.equal(text(payeeAmount({ ...row, amount_text: '', small_text: '' })), 'all time £134.20');
   assert.equal(payeeAmount({ amount_text: '', small_text: '', tone: '', all_time: null }), '');
@@ -148,9 +149,11 @@ test('Debts says where interest and fees so far comes from, under the list, and 
   assert.equal(debtsReadable(data), true);
   const html = debtsPage({ status: 'ok', data, message: '' });
   assert.match(text(html), /Interest and fees so far £20 \(all time\)/);
-  assert.ok(html.endsWith('<p class="hint report-note">Interest and fees so far is the all-time figure from the report generated 19 Nov 2026, 12:30.</p>'));
+  // Where it comes from is behind the disclosure (0.46); only an old report is a warning on the page.
+  assert.ok(html.includes('<p>Interest and fees so far is the all-time figure from the report generated 19 Nov 2026, 12:30.</p></div></details>'));
+  assert.equal(html.includes('report-note'), false);
   const none = server({ reports: false }).view('view_debts');
-  assert.match(text(debtsPage({ status: 'ok', data: none, message: '' })), /Interest and fees so far £5 \(months in the sheet\).*All-time figures appear after the next sync\.$/);
+  assert.match(text(debtsPage({ status: 'ok', data: none, message: '' })), /How this is worked out.*All-time figures appear after the next sync\..*Interest and fees so far £5 \(months in the sheet\)/);
   const { report: _report, ...before } = data;
   assert.equal(debtsPage({ status: 'ok', data: before, message: '' }).includes('report-note'), false);
   assert.match(debtsPage({ status: 'ok', data: { ...data, report: { exists: true, old: true, note: 'Old.' } }, message: '' }), /<div class="msg warn"[^>]*>.*Old\./s);
@@ -164,6 +167,6 @@ test('the sections work no figure out and name no report: the words and numbers 
     }
   }
   assert.equal(/toFixed|parseFloat|Number\(/.test(code('app/sections/home.js')), false);
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
-  for (const rule of ['.home-earlier', '.report-note']) assert.ok(css.includes(rule), rule);
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
+  for (const rule of ['.home-earlier']) assert.ok(css.includes(rule), rule);
 });

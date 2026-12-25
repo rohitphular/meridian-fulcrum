@@ -8,7 +8,7 @@
 // never with every screen that is opened.
 import { state } from './state.js';
 import { el, esc } from './utils.js';
-import { icon, chip, trapTab } from './ui.js';
+import { icon, chip, trapTab, badge, cardHead, progressBar } from './ui.js';
 import { keepFocus } from './paint.js';
 import { LedgerAPI } from './api.js';
 
@@ -41,7 +41,7 @@ export function attentionRow(item, from, index) {
 export function attentionCard(data) {
   const home = data === null || typeof data !== 'object' ? null : data.home;
   if (home === null || typeof home !== 'object' || !Array.isArray(home.items) || home.items.length === 0) return '';
-  return `<div class="card home-att"><h2>${esc(home.title)}</h2><ul class="att-list">${home.items.map((item, i) => attentionRow(item, 'home', i)).join('')}</ul>`
+  return `<div class="card home-att">${cardHead(home.title)}<ul class="att-list">${home.items.map((item, i) => attentionRow(item, 'home', i)).join('')}</ul>`
     + (typeof home.more_text !== 'string' || home.more_text === '' ? '' : `<button type="button" class="link att-more" id="homeAttMore">${esc(home.more_text)}${icon('right')}</button>`)
     + '</div>';
 }
@@ -52,10 +52,10 @@ export function goalsCard(data) {
   const goals = data === null || typeof data !== 'object' ? null : data.goals;
   if (goals === null || typeof goals !== 'object' || !Array.isArray(goals.rows) || goals.rows.length === 0) return '';
   const rows = goals.rows.map(row => `<div class="row" role="listitem">${chip(row.icon, row.tone)}<div class="body">`
-    + `<div class="t">${esc(row.name)} <span class="badge ${esc(row.tone)}">${esc(row.state_label)}</span></div>`
-    + `<div class="bar" role="img" aria-label="${esc(row.bar_label)}: ${esc(row.percent_text)}"><i class="${esc(row.tone)}" style="width:${esc(row.percent)}%"></i></div>`
+    + `<div class="t">${esc(row.name)} ${badge(row.state_label, row.tone)}</div>`
+    + progressBar({ percent: row.percent, tone: row.tone, label: `${row.bar_label}: ${row.percent_text}` })
     + `<div class="m">${esc(row.progress_text)} \u00b7 ${esc(row.percent_text)}</div><div class="m goal-says">${esc(row.status_text)}</div></div></div>`).join('');
-  return `<div class="card home-goals"><div class="hg-head"><h2>${esc(goals.title)}</h2><button type="button" class="link" id="homeGoals">${esc(goals.link_label)}${icon('right')}</button></div>`
+  return `<div class="card home-goals">${cardHead(goals.title, { actionHtml: `<button type="button" class="link" id="homeGoals">${esc(goals.link_label)}${icon('right')}</button>` })}`
     + `<div class="list" role="list">${rows}</div>`
     + (typeof goals.more_text !== 'string' || goals.more_text === '' ? '' : `<p class="hint">${esc(goals.more_text)}</p>`)
     + '</div>';

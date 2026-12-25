@@ -38,7 +38,6 @@ export function renderInsights(mount) {
   _attachEvents();
   _drawChart();
   _watchSize();
-  _showChosen();
   if (s.status === 'idle') _load();
 }
 
@@ -94,9 +93,10 @@ function _tools(lists, s) {
   const chosenView = s.view !== '' && lists.views.some(view => view.key === s.view) ? s.view : (lists.views.find(view => view.selected === true)?.key ?? '');
   const chosenSpan = s.span !== '' && lists.spans.some(span => span.value === s.span) ? s.span : (lists.spans.find(span => span.selected === true)?.value ?? '');
   const views = lists.views.map(view => `<option value="${esc(view.key)}"${view.key === chosenView ? ' selected' : ''}>${esc(view.label)}</option>`).join('');
-  const spans = lists.spans.map(span => `<button type="button" data-span="${esc(span.value)}" aria-pressed="${span.value === chosenSpan}">${esc(span.label)}</button>`).join('');
+  // The period is a second select beside the first (0.46), so the two are one row at every width.
+  const spans = lists.spans.map(span => `<option value="${esc(span.value)}"${span.value === chosenSpan ? ' selected' : ''}>${esc(span.label)}</option>`).join('');
   return toolbar(`<label class="ins-pick" for="insView"><span>${esc(lists.view_label)}</span><select id="insView">${views}</select></label>`,
-    `<div class="chips ins-spans" role="group" aria-label="${esc(lists.span_label)}">${spans}</div>`, { className: 'ins-tools' });
+    `<label class="ins-pick ins-span" for="insSpan"><span>${esc(lists.span_label)}</span><select id="insSpan">${spans}</select></label>`, { className: 'ins-tools' });
 }
 
 export function insightsPage(s) {
@@ -149,7 +149,9 @@ export function insightBody(s) {
     : seriesLegend(chart, words.legend_label)
       + `<div class="ch-wrap ${esc(kind)}" id="insWrap"><div class="ch-host" id="insChart"></div>${kind === 'donut' ? donutLegend(chart, { selected: s.selected }) : ''}`
       + '<div class="ch-tip" role="tooltip" aria-hidden="true" hidden></div></div>'
-      + (chart.hint === '' ? '' : `<p class="hint ins-hint">${esc(chart.hint)} <span class="ins-keys">${esc(words.keys_hint)}</span></p>`);
+      + (chart.hint === '' ? '' : `<p class="hint ins-hint">${esc(chart.hint)}</p>`)
+      // How the keyboard moves in the chart: for a screen reader only (0.46), tied to the chart by _drawChart.
+      + `<p class="vh" id="insKeys">${esc(words.keys_hint)}</p>`;
   const notes = node.notes.map(note => `<p class="hint ins-note">${esc(note.text)}</p>`).join('');
   const figures = node.table === null ? '' : `<section class="card ins-figs"><h3 class="ins-h">${esc(words.table_title)}</h3>`
     + `<div id="insTable">${insightTable(node.table, { sort: s.sort, selected: s.selected, words })}</div></section>`;
@@ -177,6 +179,7 @@ function _drawChart() {
   host.innerHTML = what === _drawn ? svg : svg.replace('class="ch ', 'class="ch ch-anim ');
   _drawn = what;
   _width = width;
+  host.querySelector('svg')?.setAttribute('aria-describedby', 'insKeys');
   _markSelection(false);
   // A level was just left: the keyboard goes back to the mark that had opened it, which is drawn only now.
   const back = typeof s.back === 'string' ? s.back : '';
@@ -250,16 +253,23 @@ function _pick(key, { touch = false } = {}) {
   _markSelection(true);
 }
 
+// The period on screen: the one the answer is for, else the one asked for.
+const _spanNow = () => (state.insights.status === 'ok' ? state.insights.data.span : state.insights.span);
+
 function _attachEvents() {
   const root = el('insRoot');
-  root.addEventListener('change', e => { if (e.target.id === 'insView' && e.target.value !== state.insights.view) _choose({ view: e.target.value }, '#insView'); });
+  root.addEventListener('change', e => {
+    if (e.target.id === 'insView' && e.target.value !== state.insights.view) _choose({ view: e.target.value }, '#insView');
+    if (e.target.id === 'insSpan' && e.target.value !== _spanNow()) _choose({ span: e.target.value }, '#insSpan');
+  });
   root.addEventListener('click', e => {
     const s = state.insights;
     const b = e.target.closest('button');
     if (b !== null) {
       if (b.id === 'insRetry') { _load(); return; }
       if (b.id === 'insAdd') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } })); return; }
-      if (b.dataset.span !== undefined) { if (b.getAttribute('aria-pressed') !== 'true') _choose({ span: b.dataset.span }, '.ins-spans ' + byAttr('data-span', b.dataset.span)); return; }
+      // A period offered where there is nothing to draw: chosen as the select would choose it.
+      if (b.dataset.span !== undefined) { if (b.dataset.span !== _spanNow()) _choose({ span: b.dataset.span }, '#insSpan'); return; }
       if (s.status !== 'ok') return;
       const { path } = currentNode(s);
       if (b.dataset.tab !== undefined) { if (b.getAttribute('aria-pressed') !== 'true') _go({ tab: b.dataset.tab, path: [] }, '.ins-tabs ' + byAttr('data-tab', b.dataset.tab)); return; }
@@ -318,16 +328,6 @@ const _lists = data => ({ views: data.views, spans: data.spans, view_label: data
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
   if (state.section === 'insights' && _mount !== null) draw('insights', renderInsights, _mount);
-}
-
-// On a narrow screen the periods are one row that scrolls sideways: the one
-// in use is brought into sight, in the middle of the row. Only the row moves,
-// never the page.
-function _showChosen() {
-  const row = el('insRoot')?.querySelector?.('.ins-spans') ?? null;
-  const chosen = row?.querySelector('[aria-pressed="true"]') ?? null;
-  if (chosen === null || typeof row.getBoundingClientRect !== 'function' || !(row.scrollWidth > row.clientWidth)) return;
-  row.scrollLeft += chosen.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - chosen.getBoundingClientRect().width) / 2;
 }
 
 // Insights opened on a view (and a period) by name, from another screen: 'insights:debt', 'insights:flow:30d'.

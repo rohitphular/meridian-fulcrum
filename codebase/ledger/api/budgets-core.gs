@@ -33,7 +33,9 @@ function previousMonth_(month) {
   return number === 1 ? (year - 1) + '-12' : year + '-' + twoDigits_(number - 1);
 }
 
-// A whole amount without pennies, any other with them: '£250', '£12.40'.
+// A whole amount without pennies, any other with them: '£250', '£12.40'. For
+// an amount inside a sentence (the disclosure, a message) only: a row's amount
+// always has two decimals and a summary figure none (app-screen.gs, 0.46).
 function budgetMoney_(money, amount, currency) {
   return money(amount, currency, Number.isInteger(roundMoney_(amount)) ? 0 : MONEY_DECIMALS);
 }
@@ -131,139 +133,6 @@ function setBudget_(body) {
   return { ok: true, data: { subcategory_key: key, month: month, amount: removing ? '' : amountText_(amount), message: message } };
 }
 
-// ── Planned surplus ───────────────────────────────────────────────────────────
-
-// Planned surplus for `month`: expected income − commitments − the targets
-// of everything that is not already a commitment.
-//   expected income, commitments — what Recurring expects in that month. A
-//             repayment to a card is one only for the part that recurring
-//             spending on that card does not cover, and a repayment to any
-//             other debt only for what is over the recurring interest and
-//             fees added to that debt (monthPlan_)
-//   targets — the targets in force in that month; a subcategory that also has
-//             a recurring transaction in the month is counted once, as the
-//             commitment. A card repayment that is a commitment pays for
-//             things no recurring transaction expects, and those are what the
-//             targets plan for: so that much of the targets is taken to be
-//             bought on the cards and is not counted a second time. Which
-//             account a target is spent from is not known; the note says what
-//             was assumed.
-// Every amount is converted as everywhere else in the app: at the rate of the
-// day, and when that day has none, the latest one before it (rateOn_). For a
-// plan the day is today, so its income and commitments equal Recurring's.
-// With no expected income there is no figure, only a sentence; with nothing
-// planned at all the card is not shown.
-// `budgets` are the rows of readBudgets_; `noRate` collects currencies
-// that have no rate.
-function plannedSurplus_(month, monthLabel, budgets, categories, display, today, money, noRate) {
-  const inPlan = function(amount, currency) {
-    try {
-      return roundMoney_(convert_(amount, currency, display, today));
-    } catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return 0; }
-  };
-  const plan = monthPlan_(month, inPlan);
-  let targets = 0, counted = 0;
-  const twice = [];
-  budgets.forEach(function(budget) {
-    if (!budgetCovers_(budget, month)) return;
-    counted++;
-    // A target covers everything spent in its subcategory, the recurring
-    // transactions included: what is still to count is the rest of it.
-    const target = inPlan(roundMoney_(Number(budget.row.amount) || 0), textOf_(budget.row.currency_code));
-    const committed = Object.prototype.hasOwnProperty.call(plan.committed, budget.key) ? roundMoney_(plan.committed[budget.key]) : 0;
-    if (committed > 0) twice.push(Object.prototype.hasOwnProperty.call(categories, budget.key) ? textOf_(categories[budget.key].subcategory_value) : budget.key);
-    targets += Math.max(0, roundMoney_(target - committed));
-  });
-  // What the card repayments in commitments already pay for.
-  const onCards = Math.min(roundMoney_(targets), plan.cardsCounted);
-  targets = roundMoney_(targets - onCards);
-  const surplus = roundMoney_(plan.income - plan.commitments - targets);
-  const tidy = function(amount) { return budgetMoney_(money, amount, display); };
-  const hasFigure = plan.income > 0;
-  const symbols = {};
-  readLookup_('currencies').forEach(function(row) { symbols[textOf_(row.currency_code)] = textOf_(row.symbol); });
-  const notes = [];
-  if (hasFigure && twice.length > 0) {
-    notes.push(twice.length === 1 ? twice[0] + ': the recurring amount is a commitment, and only the rest of its target is counted.'
-      : twice.slice(0, -1).join(', ') + ' and ' + twice[twice.length - 1] + ': the recurring amounts are commitments, and only the rest of each target is counted.');
-  }
-  // Repayments to cards (monthPlan_): say what was counted, and as what.
-  if (hasFigure && plan.cards > 0) notes.push(tidy(plan.cards) + ' to ' + plan.cardsWords + ' is left out: recurring spending on them is already a commitment.');
-  if (hasFigure && plan.cardsCounted > 0) {
-    notes.push(tidy(plan.cardsCounted) + ' to ' + plan.cardsCountedWords + ' is a commitment'
-      + (onCards > 0 ? ', and ' + tidy(onCards) + ' of the targets is bought on them, so it is counted once.' : ': no recurring spending covers it.'));
-  }
-  // Repayments that pay recurring interest and fees added to a debt (monthPlan_).
-  if (hasFigure && plan.costRepaid > 0) notes.push(tidy(plan.costRepaid) + ' of repayments pays interest and fees already counted as a commitment.');
-  return {
-    show:        counted > 0 || plan.count > 0,
-    title:       'Planned surplus',
-    has_figure:  hasFigure,
-    amount:      hasFigure ? amountText_(surplus) : '',
-    text:        hasFigure ? tidy(surplus) : '',
-    // Red only when the plan does not cover itself.
-    tone:        hasFigure && surplus < 0 ? 'neg' : '',
-    income:      amountText_(plan.income),
-    commitments: amountText_(plan.commitments),
-    // Expected repayments to cards: `cards` is in no figure here,
-    // `cards_counted` is inside commitments, and `targets_on_cards` is the part
-    // of the targets left out because those repayments pay for it. The note
-    // says each.
-    cards:            amountText_(plan.cards),
-    cards_counted:    amountText_(plan.cardsCounted),
-    targets_on_cards: amountText_(onCards),
-    targets:     amountText_(targets),
-    // How it was worked out, or why there is no figure.
-    line:        !hasFigure ? 'No income is expected in ' + monthLabel + ', so there is no planned surplus yet. Add your pay on Recurring.'
-      : 'Expected income ' + tidy(plan.income) + ' \u2212 commitments ' + tidy(plan.commitments)
-        + (counted === 0 ? '. No target applies to ' + monthLabel + ' yet.' : ' \u2212 targets ' + tidy(targets) + '.'),
-    note:        notes.join(' '),
-  };
-}
-
-// What was spent for each beneficiary over the whole history, as the
-// beneficiary-totals report has it: largest first, in the currency the report
-// was made in. Not shown until a sync has written the report. `names` are the
-// names in use now; a key the sheet no longer knows keeps the report's name.
-function beneficiariesAllTime_(names, display, today, money) {
-  const report = reportOf_(REPORT_BENEFICIARIES, REPORT_PERIOD_ALL);
-  const none = { show: false, title: 'All time', sub: '', old: false, old_text: '', note: '', empty_text: '', rows: [] };
-  if (report === null) return none;
-  const age = reportAge_(report.generated_at, today);
-  const currency = reportCurrency_(report.payload, display);
-  const total = reportAmount_(report.payload.total);
-  const rows = (Array.isArray(report.payload.rows) ? report.payload.rows : []).filter(function(entry) {
-    return isPlainObject_(entry) && textOf_(entry.key) !== '' && reportAmount_(entry.spent) !== null;
-  }).map(function(entry) {
-    const key = textOf_(entry.key), spent = reportAmount_(entry.spent), relationship = textOf_(entry.relationship);
-    const share = total !== null && total > 0 ? spent / total * 100 : 0;
-    const years = isPlainObject_(entry.by_year) ? Object.keys(entry.by_year).filter(function(year) { return reportAmount_(entry.by_year[year]) !== null; }).sort().reverse() : [];
-    return {
-      key:          key,
-      name:         Object.prototype.hasOwnProperty.call(names, key) ? names[key] : textOf_(entry.name) === '' ? key : textOf_(entry.name),
-      icon:         BUDGET_BENEFICIARY_ICON,
-      // Each year's part, newest first, when there is more than one year.
-      line:         [relationship === '' ? 'Relationship not set' : relationshipLabel_(relationship)].concat(years.length < 2 ? [] : years.map(function(year) {
-        return year + ' ' + money(reportAmount_(entry.by_year[year]), currency.code, 0);
-      })).join(' \u00b7 '),
-      amount:       amountText_(spent),
-      text:         money(spent, currency.code, 0),
-      percent:      share.toFixed(2),
-      percent_text: (share > 0 && share < 1 ? '<1' : String(Math.round(share))) + '%',
-    };
-  });
-  return {
-    show:       true,
-    title:      'All time',
-    sub:        'Everything recorded up to the last sync, from the report generated ' + age.generated_text + '.',
-    old:        age.old,
-    old_text:   age.old_text,
-    note:       currency.text,
-    empty_text: 'No spending had been recorded when the report was made.',
-    rows:       rows,
-  };
-}
-
 // ── view_budget ───────────────────────────────────────────────────────────────
 
 // Spending against target for one month, in the display currency.
@@ -285,6 +154,10 @@ function viewBudget_(params) {
   const today = todayText_();
   const money = moneyFormatter_();
   const tidy = function(amount) { return budgetMoney_(money, amount, display); };
+  // A row's amount: always two decimals, so a column never mixes precisions (0.46).
+  const exact = function(amount) { return money(amount, display); };
+  // A summary figure: whole units.
+  const whole = function(amount) { return money(amount, display, 0); };
   const categories = categoryIndex_();
   const accountOf = {};
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
@@ -349,25 +222,41 @@ function viewBudget_(params) {
     const spent = has && against !== undefined ? against : shown;
     const rest = roundMoney_(shown - spent);
     const over = has && spent > target;
+    // A target of nothing is full the moment anything is spent.
+    const used = !has ? 0 : target > 0 ? Math.min(100, spent / target * 100) : spent > 0 ? 100 : 0;
+    // With no target the bar is the line's share of the month's spending.
+    const share = spending > 0 ? shown / spending * 100 : 0;
+    const shareText = (share > 0 && share < 1 ? '<1' : String(Math.round(share))) + '% of spending';
+    const restText = rest > 0 ? 'Another ' + exact(rest) + ' was spent here on subcategories with no target: ' + exact(shown) + ' in all.' : '';
     return {
       key:         key,
       name:        name,
       badge:       badge,
       spent:       amountText_(spent),
-      spent_text:  tidy(spent),
+      spent_text:  exact(spent),
       has_target:  has,
       target:      has ? amountText_(target) : '',
-      of_text:     has ? 'of ' + tidy(target) : '',
+      of_text:     has ? 'of ' + exact(target) : '',
       left:        has ? amountText_(target - spent) : '',
-      left_text:   !has ? '' : over ? tidy(spent - target) + ' over' : tidy(target - spent) + ' left',
+      left_text:   !has ? '' : over ? exact(spent - target) + ' over' : exact(target - spent) + ' left',
       over:        over,
       // Everything spent on the line, and the part of it no target covers.
       total:       amountText_(shown),
-      total_text:  tidy(shown),
+      total_text:  exact(shown),
       rest:        amountText_(rest),
-      rest_text:   rest > 0 ? 'Another ' + tidy(rest) + ' was spent here on subcategories with no target: ' + tidy(shown) + ' in all.' : '',
-      // A target of nothing is full the moment anything is spent.
-      bar_percent: !has ? '' : (target > 0 ? Math.min(100, spent / target * 100) : spent > 0 ? 100 : 0).toFixed(2),
+      rest_text:   restText,
+      bar_percent: !has ? '' : used.toFixed(2),
+      // The line as a row of the table (0.46): its line on a phone, its cells
+      // under the headings of a wide window, and its bar at every width.
+      line:        has ? exact(spent) + ' of ' + exact(target) + ' \u00b7 ' + (over ? exact(spent - target) + ' over' : exact(target - spent) + ' left') : exact(shown) + ' \u00b7 ' + shareText,
+      cells: {
+        detail: restText,
+        target: has ? exact(target) : BUDGET_DASH,
+        spent:  exact(spent),
+        left:   !has ? BUDGET_DASH : over ? { text: exact(spent - target) + ' over', tone: 'danger' } : exact(target - spent),
+      },
+      bar:         has ? screenBar_(used, over ? 'over' : '', 'Share of the target spent; the line is how much of the month has gone', (pace * 100).toFixed(2))
+                       : screenBar_(share, 'share', shareText),
     };
   };
 
@@ -375,7 +264,7 @@ function viewBudget_(params) {
   // or a target; retired subcategories included, since history is history.
   const groups = [];
   const groupOf = {};
-  let lines = 0;
+  let lines = 0, targetTotal = 0, targetSpent = 0;
   bySortOrder_(Object.keys(categories).map(function(key) { return categories[key]; })).forEach(function(row) {
     const key = textOf_(row.subcategory_key);
     const hasSpending = Object.prototype.hasOwnProperty.call(spentOf, key);
@@ -392,6 +281,7 @@ function viewBudget_(params) {
     if (hasTarget) { group.target = (group.target === null ? 0 : group.target) + targetOf[key]; group.targeted += spent; }
     group.rows.push(line(key, textOf_(row.subcategory_value), spent, hasTarget ? targetOf[key] : null,
       textOf_(row.necessity) === BUDGET_DISCRETIONARY ? 'Discretionary' : ''));
+    if (hasTarget) { targetTotal += targetOf[key]; targetSpent += spent; }
     lines++;
   });
 
@@ -409,6 +299,21 @@ function viewBudget_(params) {
   const planned = plannedSurplus_(month, monthLabel, budgets, categories, display, today, money, noRate);
   const missing = Object.keys(noRate);
   const anyTarget = Object.keys(targetOf).length > 0;
+  targetTotal = roundMoney_(targetTotal); targetSpent = roundMoney_(targetSpent);
+  const dayOfMonth = month === thisMonth ? Number(today.slice(8, 10)) : month < thisMonth ? daysInMonth : 0;
+  const percentText = function(share) { return (share > 0 && share < 1 ? '<1' : String(Math.round(share))) + '%'; };
+  const ofSpending = function(amount) { return spending > 0 ? amount / spending * 100 : 0; };
+  // The strip (0.46): the plan, what was spent, the targets and how far the month has gone. A month with nothing spent
+  // and no target has no figures to show: the screen is its form and the sentence that says how to start.
+  const bare = groups.length === 0;
+  const figures = [];
+  if (planned.show) figures.push(screenStat_('planned', planned.title, planned.has_figure ? planned.text : BUDGET_DASH,
+    { amount: planned.amount, tone: planned.tone, note: planned.has_figure ? 'income \u2212 commitments \u2212 targets' : 'no income expected yet' }));
+  figures.push(screenStat_('spent', 'Spent', whole(spending), { amount: amountText_(spending), note: monthLabel }));
+  figures.push(anyTarget
+    ? screenStat_('targets', 'Targets', whole(targetTotal), { amount: amountText_(targetTotal), note: whole(targetSpent) + ' of them spent' })
+    : screenStat_('targets', 'Targets', 'None', { note: 'set the first one above' }));
+  figures.push(screenStat_('pace', 'Month gone', percentText(pace * 100), { note: 'day ' + dayOfMonth + ' of ' + daysInMonth }));
   return {
     ok: true,
     data: {
@@ -417,7 +322,33 @@ function viewBudget_(params) {
       today:            today,
       display_currency: display,
       title:            'Budget',
-      sub:              anyTarget ? 'The line on each bar is how far through the month you are.' : '',
+      // One line of facts (0.46).
+      sub:              lines === 0 ? '' : screenFacts_([countText_(lines, 'subcategory', 'subcategories'), anyTarget ? countText_(Object.keys(targetOf).length, 'target', 'targets') : 'no targets yet']),
+      figures:          bare && !planned.show ? [] : figures,
+      // How the figures are reached, and the screen's rules, behind the disclosure.
+      how:              screenHow_(bare && !planned.show ? [] : [planned.show ? planned.line : '', planned.show ? planned.note : '',
+        anyTarget ? 'The line on each bar is how far through the month you are.' : 'With no target, a bar is the line\u2019s share of the month\u2019s spending.',
+        'A category\u2019s target is the sum of its subcategories\u2019 targets.',
+        people.length === 0 ? '' : 'By beneficiary comes from the beneficiary split on each spending transaction.']),
+      columns: [
+        screenColumn_('category', 'Category'), screenColumn_('target', 'Target', { numeric: true }), screenColumn_('spent', 'Spent', { numeric: true }),
+        screenColumn_('left', 'Left', { numeric: true }), screenColumn_('progress', 'Progress'),
+      ],
+      // Beside the list (0.46): the month's spending by necessity, and how far the month and its targets have gone.
+      split: {
+        title: 'Essential and discretionary',
+        empty_text: bare ? '' : 'No spending in ' + monthLabel + ' yet.',
+        rows: spending > 0 ? [
+          { key: 'essential', label: 'Essential', text: exact(essential), small: percentText(ofSpending(essential)), bar: screenBar_(ofSpending(essential), '', 'Essential, share of the month\u2019s spending') },
+          { key: 'discretionary', label: 'Discretionary', text: exact(discretionary), small: percentText(ofSpending(discretionary)), bar: screenBar_(ofSpending(discretionary), 'share', 'Discretionary, share of the month\u2019s spending') },
+        ] : [],
+      },
+      progress: {
+        title: 'The month so far',
+        rows: bare ? [] : [{ key: 'month', label: 'Month gone', text: percentText(pace * 100), small: 'day ' + dayOfMonth + ' of ' + daysInMonth, bar: screenBar_(pace * 100, 'share', 'Share of the month gone') }]
+          .concat(anyTarget ? [{ key: 'targets', label: 'Targets spent', text: percentText(targetTotal > 0 ? targetSpent / targetTotal * 100 : 0), small: exact(targetSpent) + ' of ' + exact(targetTotal),
+            bar: screenBar_(targetTotal > 0 ? targetSpent / targetTotal * 100 : (targetSpent > 0 ? 100 : 0), targetSpent > targetTotal ? 'over' : '', 'Share of all targets spent', (pace * 100).toFixed(2)) }] : []),
+      },
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.',
       pace:             pace.toFixed(4),
       pace_percent:     (pace * 100).toFixed(2),
@@ -431,7 +362,7 @@ function viewBudget_(params) {
         // takes it: choosing one that has a target shows what it is now.
         targets:           targetFields,
       },
-      spending:   { amount: amountText_(spending), text: tidy(spending) },
+      spending:   { amount: amountText_(spending), text: whole(spending) },
       planned:    planned,
       count:      lines,
       // No target anywhere yet: the list still shows the spending, with this above it.
@@ -457,13 +388,13 @@ function viewBudget_(params) {
             relationship:      person.relationship,
             relationship_text: person.relationship === '' ? 'Relationship not set' : relationshipLabel_(person.relationship),
             amount:            amountText_(person.amount),
-            text:              tidy(person.amount),
+            text:              exact(person.amount),
             percent:           share.toFixed(2),
             percent_text:      (share > 0 && share < 1 ? '<1' : String(Math.round(share))) + '%',
           };
         }),
-        essential:     { label: 'Essential', amount: amountText_(essential), text: tidy(essential) },
-        discretionary: { label: 'Discretionary', amount: amountText_(discretionary), text: tidy(discretionary) },
+        essential:     { label: 'Essential', amount: amountText_(essential), text: exact(essential) },
+        discretionary: { label: 'Discretionary', amount: amountText_(discretionary), text: exact(discretionary) },
         split_text:    spending > 0 ? 'Essential ' + tidy(essential) + ' \u00b7 discretionary ' + tidy(discretionary) + '.' : '',
         // The same people over the whole history, from the report; not shown until there is one.
         all_time:      beneficiariesAllTime_(names, display, today, money),

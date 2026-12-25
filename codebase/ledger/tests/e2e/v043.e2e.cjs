@@ -29,17 +29,17 @@ function columnsOf() {
   const seen = node => { const r = node.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const left = node => Math.round(node.getBoundingClientRect().left);
   const right = node => Math.round(node.getBoundingClientRect().right);
-  const head = document.querySelector('#txList .tx-cols');
+  const head = document.querySelector('#txList .rt-head');
   const rows = [...document.querySelectorAll('#txList .card > .row.tap')].filter(row => row.dataset.waiting === undefined);
   return {
     head: head !== null && seen(head),
-    words: head === null ? [] : [...head.querySelectorAll('.tx-cols-b > span, .tx-cols-a')].map(node => node.textContent.trim()),
-    headLefts: head === null ? [] : [...head.querySelectorAll('.tx-cols-b > span')].map(left),
-    headRight: head === null ? 0 : right(head.querySelector('.tx-cols-a')),
+    words: head === null ? [] : [...head.querySelectorAll('.rt-head-b > span, .rt-head-a')].map(node => node.textContent.trim()),
+    headLefts: head === null ? [] : [...head.querySelectorAll('.rt-head-b > span')].map(left),
+    headRight: head === null ? 0 : right(head.querySelector('.rt-head-a')),
     rows: rows.map(row => ({
-      lefts: [left(row.querySelector('.t')), ...[...row.querySelectorAll('.tx-c')].map(left)],
-      cells: [...row.querySelectorAll('.tx-c')].filter(seen).map(node => node.textContent.trim()),
-      line: [...row.querySelectorAll('.body > .m:not(.tx-d)')].filter(seen).length,
+      lefts: [left(row.querySelector('.t')), ...[...row.querySelectorAll('.rt-c')].map(left)],
+      cells: [...row.querySelectorAll('.rt-c')].filter(seen).map(node => node.textContent.trim()),
+      line: [...row.querySelectorAll('.body > .m:not(.rt-d)')].filter(seen).length,
       right: right(row.querySelector('.amt')),
       height: Math.round(row.getBoundingClientRect().height),
     })),
@@ -71,12 +71,12 @@ test('Transactions is read in columns from 1280px, under the server\u2019s words
   // Ticking rows keeps the columns under their words.
   await size(page, DESKTOP);
   await page.click('#txRoot button[data-mode]');
-  await page.locate('#txList .tx-cols.pick');
-  const picking = await page.eval(`(() => { const l = n => Math.round(n.getBoundingClientRect().left); const head = [...document.querySelectorAll('#txList .tx-cols-b > span')].map(l);
-    const row = document.querySelector('#txList .row.tx-pick'); return { head, row: [l(row.querySelector('.t')), ...[...row.querySelectorAll('.tx-c')].map(l)] }; })()`);
+  await page.locate('#txList .rt-head.pick');
+  const picking = await page.eval(`(() => { const l = n => Math.round(n.getBoundingClientRect().left); const head = [...document.querySelectorAll('#txList .rt-head-b > span')].map(l);
+    const row = document.querySelector('#txList .row.tx-pick'); return { head, row: [l(row.querySelector('.t')), ...[...row.querySelectorAll('.rt-c')].map(l)] }; })()`);
   assert.deepEqual(picking.row, picking.head, 'a selection\u2019s rows are under the same words');
   await page.press('Escape');
-  await page.waitFor('document.querySelector("#txList .tx-cols.pick") === null', { message: 'the selection to be left' });
+  await page.waitFor('document.querySelector("#txList .rt-head.pick") === null', { message: 'the selection to be left' });
   assert.equal(await focused(page), 'button[data-mode=select]', 'Escape leaves the selection and the keyboard is back on Select');
 
   await size(page, PHONE);
@@ -140,11 +140,12 @@ test('after a save the keyboard is on what was used, not on the page: an Insight
   const page = app.page;
   await size(page, DESKTOP);
   await app.open('insights');
-  await page.eval(`document.querySelector('.ins-spans [data-span="7d"]').focus()`);
-  await page.press('Enter');
-  await page.waitFor(`document.querySelector('.ins-spans [data-span="7d"]')?.getAttribute('aria-pressed') === 'true'`, { message: 'the range to be chosen' });
+  // The range is a dropdown since 0.46: chosen with the keyboard on it, and the keyboard is still on it when the answer is drawn.
+  await page.eval(`document.getElementById('insSpan').focus()`);
+  await page.choose('#insSpan', '7d');
+  await page.waitFor(`document.querySelector('#insSpan')?.value === '7d' && document.querySelector('.ins-wait') === null`, { message: 'the range to be chosen' });
   await app.idle();
-  assert.equal(await focused(page), 'button[data-span=7d]');
+  assert.equal(await page.eval('document.activeElement?.id ?? ""'), 'insSpan');
 
   await app.open('budget');
   await page.eval(`document.getElementById('budAmount').focus()`);

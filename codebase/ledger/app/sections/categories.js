@@ -1,9 +1,9 @@
 import { state } from '../core/state.js';
-import { draw } from '../core/paint.js';
+import { draw, fill } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { searchCategories } from '../core/category-search.js';
-import { pageHead, toolbar, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { disclosure, badge, badges, pageHead, toolbar, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 
 // Row actions that work. A row's `actions_later` names the ones the server
 // says are not offered on that row (a retired one).
@@ -58,6 +58,7 @@ function _page() {
   return pageHead('Categories', ' ')
     + toolbar(`<div class="search">${icon('search')}<input id="catQ" type="search" autocomplete="off" aria-label="Search categories" placeholder="Search categories" value="${esc(c.q)}"></div>`,
       `<div class="chips cat-kinds" id="catKinds" role="group" aria-label="Kind">${kinds.map(k => `<button type="button" data-kind="${esc(k.kind_key)}" aria-pressed="false">${esc(k.kind_value)}</button>`).join('')}</div>`, { className: 'cat-tools' })
+    + disclosure(c.data.how)
     + '<div class="card" id="catList"></div>'
     + `<details class="card fold"><summary>Account groups</summary><p class="sub">A category names a group; the form then offers only the accounts in it.</p>`
     + `<div class="scroll"><table><thead><tr><th>Group</th><th>Kinds of account</th><th>Your accounts</th></tr></thead><tbody>${c.data.scopes.map(s => `<tr><td>${esc(s.scope_value)}</td><td class="mut">${esc(s.subtypes_text)}</td><td class="mut">${esc(s.accounts_text)}</td></tr>`).join('')}</tbody></table></div></details>`;
@@ -70,8 +71,8 @@ function _paintList() {
   const narrowed = c.q.trim() !== '' || c.kind !== '';
   const rows = searchCategories(c.data.rows.filter(row => c.kind === '' || row.kind_key === c.kind), c.q);
 
-  el('catRoot').querySelector('.ph .sub').textContent =
-    `${narrowed ? `${rows.length} of ${c.data.total} subcategories` : c.data.summary}. Tap one for its actions.`;
+  // One line of facts (0.46), the server's words: how many there are, or how many of them are shown.
+  el('catRoot').querySelector('.ph .sub').textContent = narrowed && typeof c.data.narrowed_text === 'string' ? fill(c.data.narrowed_text, { shown: rows.length }) : c.data.summary;
   el('catKinds').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === c.kind)));
 
   if (rows.length === 0) {
@@ -87,17 +88,18 @@ function _paintList() {
   });
   // A group is one block (0.43): where the list runs in columns, a heading is never parted from its rows.
   el('catList').innerHTML = groups.map(group =>
-    `<div class="cat-group"><div class="day"><span>${esc(group[0].category_value)} <span class="badge ${esc(group[0].kind_key)}">${esc(group[0].kind_value)}</span></span><span>${group.length}</span></div>`
+    `<div class="cat-group"><div class="day"><span>${esc(group[0].category_value)} ${badge(group[0].kind_value, group[0].kind_tone)}</span><span>${group.length}</span></div>`
     + group.map(_row).join('') + '</div>').join('');
 }
 
 function _row(row) {
   const open = state.categories.open === row.subcategory_key;
-  const line = [row.accounts_text, row.necessity].filter(part => part !== '').join(' · ');
-  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.subcategory_key)}" role="button" tabindex="0" aria-expanded="${open}">`
+  // Only what differs from the rest of its kind (0.46): the server's line, and its badges.
+  const line = typeof row.line === 'string' ? row.line : '';
+  return `<div class="row compact tap${open ? ' open' : ''}" data-open="${esc(row.subcategory_key)}" role="button" tabindex="0" aria-expanded="${open}">`
     + chip(row.icon, row.kind_key)
-    + `<div class="body"><div class="t">${esc(row.subcategory_value)}${row.is_active === true ? '' : ' <span class="badge">retired</span>'}</div><div class="m">${esc(line)}</div></div>`
-    + `<span class="more" aria-hidden="true">${icon('more')}</span></div>`
+    + `<div class="body"><div class="t">${esc(row.subcategory_value)} ${badges(row.badges)}</div>${line === '' ? '' : `<div class="m">${esc(line)}</div>`}</div>`
+    + `<span class="more">${icon('more')}</span></div>`
     + (open ? `<div class="row-acts">${_actions(row)}</div>` : '');
 }
 

@@ -1,6 +1,6 @@
 import { state } from '../core/state.js';
 import { el, esc } from '../core/utils.js';
-import { chip } from '../core/ui.js';
+import { chip, badge } from '../core/ui.js';
 import { waiting } from '../core/outbox.js';
 import { WORDS, waitingWords } from '../core/offline.js';
 
@@ -19,7 +19,7 @@ export function waitingListRow(entry) {
   return `<div class="row tap tx-wait" data-waiting="${esc(entry.body.request_id)}" role="button" tabindex="0" title="${esc(WORDS.waiting_open)}">`
     + chip('sync')
     + `<div class="body"><div class="t">${esc(words)}</div><div class="m">${esc(when === '' ? WORDS.waiting_line : when + ' \u00b7 ' + WORDS.waiting_line)}</div>`
-    + `<div class="fl"><span class="badge ${entry.refused === '' ? 'warn' : 'neg'}">${esc(WORDS.waiting)}</span></div></div>`
+    + `<div class="fl">${badge(WORDS.waiting, entry.refused === '' ? 'warning' : 'danger')}</div></div>`
     + `<div class="amt">${esc(amount)}</div></div>`;
 }
 

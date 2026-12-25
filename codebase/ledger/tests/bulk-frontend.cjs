@@ -134,7 +134,7 @@ test('the toast can carry one action: a real button, shown only with one, that r
   }
   // In the page it is a button between the text and Dismiss: reached with Tab, read with the message.
   assert.match(read('app/index.html'), /<div id="msgText"><\/div>\s*<button type="button" id="msgAction" hidden><\/button>\s*<button type="button" id="msgClose"/);
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   assert.ok(css.includes('.toast button{border:0;background:none;min-height:44px;'), 'every button of the toast is 44px tall');
   assert.match(css, /\.toast #msgAction\{width:auto;padding:0 12px;/);
   // The label is set as text, never as HTML.
@@ -550,7 +550,7 @@ test('a payee used before fills in its category, account and people, says so in 
   // A choice made by hand after the fill takes the offer to undo it all away.
   assert.equal(source.split('a.filled = null;').length >= 4, true);
   assert.ok(source.includes("if (b.id === 'addFillUndo') {") && source.includes('_dropFilled();'));
-  assert.match((read('app/style/ledger.css') + read('app/style/ledger-additions.css')), /\.add-filled button\.link,\.add-kept button\.link\{min-height:44px;/);
+  assert.match((read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css')), /\.add-filled button\.link,\.add-kept button\.link\{min-height:44px;/);
 });
 
 test('entering several in a row: the amount has the keyboard when the form opens and after each save, with a decimal keypad; the date starts at now and the last one is a press away', async () => {
@@ -581,7 +581,7 @@ test('entering several in a row: the amount has the keyboard when the form opens
 });
 
 test('the stylesheet: the bar stays in sight, every new control is 44px, nothing new has a colour of its own; and the version is the new one', () => {
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   const block = css.slice(css.indexOf('/* bulk edit, undo and faster entry (0.34)'), css.indexOf('/* Goals (0.33)'));
   assert.ok(block.length > 500);
   assert.ok(block.includes('.tx-sel{position:sticky;top:calc(var(--sat) + 66px);'));
@@ -591,6 +591,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '0\.45';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.45';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.46';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.46';/);
 });

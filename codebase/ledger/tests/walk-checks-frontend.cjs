@@ -67,7 +67,7 @@ test('a recorded occurrence is drawn done in the server\u2019s word, with no Con
   const data = s.view();
   const row = data.rows.find(entry => entry.id === id);
   let html = recurringPage(screen(data), s.options());
-  assert.ok(html.includes('<span class="badge done">recorded</span>'));
+  assert.ok(html.includes('<span class="badge b-positive">recorded</span>'));
   assert.ok(html.includes('<small>actual \u00a31,000.00</small>'));
   assert.equal(html.includes('data-confirm='), false);
   assert.equal(html.includes('data-act="skip"'), false);
@@ -88,12 +88,15 @@ test('a due row shows Confirm and Skip without a tap; a skipped row shows its ba
   let data = s.view();
   let row = data.rows.find(entry => entry.id === id);
   let html = recurringPage(screen(data), s.options());
-  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${row.key}">(?:<svg[\\s\\S]*?</svg>)?Confirm</button><button type="button" data-act="skip" data-id="${id}" data-date="2026-12-01">(?:<svg[\\s\\S]*?</svg>)?Skip</button></div>`).test(html));
+  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${row.key}">(?:<svg[\\s\\S]*?</svg>)?Confirm</button></div>`).test(html));
+  // One action rule (0.46): Confirm is what the row is waiting for; Skip is one tap away, on the opened row, beside it.
+  assert.equal(html.includes('data-act="skip"'), false);
+  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${row.key}">(?:<svg[\\s\\S]*?</svg>)?Confirm</button><button type="button" data-act="skip" data-id="${id}" data-date="2026-12-01">(?:<svg[\\s\\S]*?</svg>)?Skip</button>`).test(recurringPage(screen(data, { open: row.key }), s.options())));
   s.post({ action: 'skip_recurring', id, date: '2026-12-01' });
   data = s.view();
   row = data.rows.find(entry => entry.id === id);
   html = recurringPage(screen(data), s.options());
-  assert.ok(html.includes('<span class="badge ">skipped</span>'));
+  assert.ok(html.includes('<span class="badge b-neutral">skipped</span>'));
   assert.ok(html.includes('<small>not expected</small>'));
   assert.equal(html.includes('data-confirm=') || html.includes('data-act="unskip"'), false);
   assert.ok(text(html).includes('1 skipped in December 2026 is left out of the figures.'));
@@ -215,12 +218,14 @@ test('a category line shows the server\u2019s second sentence under what is left
   const { budgetPage } = await load('app/sections/budget.js');
   const s = budgetServer();
   const html = budgetPage(budgetScreen(s.budget()), s.options());
-  assert.ok(html.includes('<div class="bud-left bud-rest">Another \u00a310.50 was spent here on subcategories with no target: \u00a3130.50 in all.</div>'));
-  assert.equal((html.match(/bud-rest/g) ?? []).length, 1);
-  assert.ok(text(html).includes('Food \u00a3120 of \u00a3345.50 \u00a3225.50 left Another \u00a310.50 was spent here'));
+  // The row's detail line since 0.46 (every row amount to two decimals); every other line's is empty.
+  assert.ok(html.includes('<div class="m rt-d">Another \u00a310.50 was spent here on subcategories with no target: \u00a3130.50 in all.</div>'));
+  assert.equal((html.match(/<div class="m rt-d">[^<]/g) ?? []).length, 1);
+  assert.ok(text(html).includes('Food \u00a3120.00 of \u00a3345.50 \u00b7 \u00a3225.50 left Another \u00a310.50 was spent here'));
   // The sentence is the server's and escaped; an older answer without it draws the line as before.
   const source = read('app/sections/budget.js');
-  assert.ok(source.includes("const rest = typeof line.rest_text === 'string' && line.rest_text !== '' ? `<div class=\"bud-left bud-rest\">${esc(line.rest_text)}</div>` : '';"));
+  assert.ok(source.includes('recordCells(line, columns)') && read('_shared/records.js').includes('<${tag} class="m rt-d">${_cell(cells.detail ?? \'\')}</${tag}>'));
+  assert.equal(budgetPage(budgetScreen({ ...s.budget(), columns: undefined }), s.options()).includes('rt-d'), false);
   assert.equal(source.replace(/^\s*\/\/.*$/gm, '').includes('no target'), false);
 });
 

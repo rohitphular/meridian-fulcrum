@@ -105,7 +105,9 @@ test('the header badge says Local or Online (the server\u2019s word for anywhere
 test('on a phone the card shows the sheet\u2019s figure and a sentence that sync runs from your machine, and no Sync now', async () => {
   const { syncCard } = await load('app/sections/settings.js');
   const html = syncCard(settings(), idle, 'phone');
-  assert.equal(text(html), 'Sync Opened from GitHub Pages. Reads and writes the sheet only: the current month and the three before it. Running as Online Sheet holds from The start: nothing has left it yet Transactions in the sheet 0 Frozen Nothing yet Reports None yet. All-time figures appear after the first sync. The first sync that finds history before 1 Aug 2026 moves it out of the sheet: it stays in Postgres, and each account keeps its balance. Sync runs from your machine: open the app there and press Sync now.');
+  // The facts first; where the app runs, what the first sync will do and where it is run from are behind the card's disclosure (0.46).
+  assert.equal(text(html), 'Sync Running as Online Sheet holds from The start: nothing has left it yet Transactions in the sheet 0 Frozen Nothing yet Reports None yet. All-time figures appear after the first sync. About this Opened from GitHub Pages. Reads and writes the sheet only: the current month and the three before it. The first sync that finds history before 1 Aug 2026 moves it out of the sheet: it stays in Postgres, and each account keeps its balance. Sync runs from your machine: open the app there and press Sync now.');
+  assert.match(html, /<details class="how"><summary>About this<\/summary>/);
   assert.equal(html.includes('<button'), false);
   assert.equal(html.includes('id="syncNow"'), false);
   // Even if a local answer were somehow in state, a phone never draws it.
@@ -116,10 +118,10 @@ test('on a phone the card shows the sheet\u2019s figure and a sentence that sync
 test('in Local the card adds the job\u2019s figures and Sync now once the job has answered', async () => {
   const { syncCard } = await load('app/sections/settings.js');
   const s = settings();
-  assert.match(text(syncCard(s, idle, 'local')), /Running as Local Sheet holds from The start: nothing has left it yet Transactions in the sheet 0 Frozen Nothing yet Reports None yet\. All-time figures appear after the first sync\. The first sync .* keeps its balance\. Looking for the local job\u2026$/);
+  assert.match(text(syncCard(s, idle, 'local')), /Running as Local Sheet holds from The start: nothing has left it yet Transactions in the sheet 0 Frozen Nothing yet Reports None yet\. All-time figures appear after the first sync\. The first sync .* keeps its balance\. Looking for the local job\u2026 About this Opened on your machine\. Entries still go to the sheet; any month can be read from Postgres; Sync now copies the sheet there and keeps the sheet to its window\.$/);
   assert.equal(syncCard(s, idle, 'local').includes('<button'), false);
   const html = syncCard(s, job(), 'local');
-  assert.match(text(html), /^Sync Opened on your machine\. Entries still go to the sheet; any month can be read from Postgres; Sync now copies the sheet there and keeps the sheet to its window\. Running as Local Sheet holds from The start: nothing has left it yet Transactions in the sheet 0 Frozen Nothing yet Reports None yet\. All-time figures appear after the first sync\. In Postgres 57 Waiting to sync 2 transactions Last synced Tue 22 Dec 2026, 10:04 The first sync .* keeps its balance\. Sync now$/);
+  assert.match(text(html), /^Sync Running as Local Sheet holds from The start: nothing has left it yet Transactions in the sheet 0 Frozen Nothing yet Reports None yet\. All-time figures appear after the first sync\. In Postgres 57 Waiting to sync 2 transactions Last synced Tue 22 Dec 2026, 10:04 The first sync .* keeps its balance\. Sync now About this Opened on your machine\. Entries still go to the sheet; any month can be read from Postgres; Sync now copies the sheet there and keeps the sheet to its window\.$/);   // what the next sync will do stays beside the button that does it
   assert.match(html, /<button type="button" class="primary" id="syncNow">/);
   assert.equal(html.includes('disabled'), false);
 });
@@ -129,7 +131,7 @@ test('while a sync runs the button is off and each step shows as the job reports
   const s = settings();
   const running = syncCard(s, job({ running: true, steps: [{ key: 'pull', name: 'Pull', status: 'done', text: '3 changed rows copied to Postgres (2 transactions)' }, { key: 'verify', name: 'Verify', status: 'running', text: 'Running\u2026' }] }), 'local');
   assert.match(running, /id="syncNow" disabled>/);
-  assert.match(text(running), /Syncing\u2026 Pull 3 changed rows copied to Postgres \(2 transactions\) Verify Running\u2026$/);
+  assert.match(text(running), /Syncing\u2026 Pull 3 changed rows copied to Postgres \(2 transactions\) Verify Running\u2026 About this Opened on your machine\. Entries still go to the sheet; any month can be read from Postgres; Sync now copies the sheet there and keeps the sheet to its window\.$/);
   assert.match(running, /<tr data-step="done"><td>Pull<\/td><td><div class="sync-res pos">/);
 
   const failed = syncCard(s, job({ steps: [{ key: 'pull', name: 'Pull', status: 'failed', text: 'transactions row 4: from_amount is not an amount' }, { key: 'verify', name: 'Verify', status: 'not_run', text: 'Not run' }] }), 'local');
@@ -144,11 +146,11 @@ test('when the local job does not answer the card says sync is unavailable and o
   const { syncCard } = await load('app/sections/settings.js');
   const s = settings();
   const down = syncCard(s, { ...idle, status: 'unavailable' }, 'local');
-  assert.match(text(down), /Transactions in the sheet 0 Frozen Nothing yet Reports None yet\. All-time figures appear after the first sync\. The first sync .* keeps its balance\. Sync is unavailable: the local job is not answering\. Start it with make serve in codebase\/ledger\/jobs, then try again\. Try again$/);
+  assert.match(text(down), /Transactions in the sheet 0 Frozen Nothing yet Reports None yet\. All-time figures appear after the first sync\. The first sync .* keeps its balance\. Sync is unavailable: the local job is not answering\. Start it with make serve in codebase\/ledger\/jobs, then try again\. Try again About this Opened on your machine\. Entries still go to the sheet; any month can be read from Postgres; Sync now copies the sheet there and keeps the sheet to its window\.$/);
   assert.equal(down.includes('id="syncNow"'), false);
   assert.match(down, /id="syncRetry"/);
   const refused = syncCard(s, { ...idle, status: 'failed', message: 'Postgres could not be reached. Start it, check its settings, then try again.' }, 'local');
-  assert.match(text(refused), /Postgres could not be reached\. Start it, check its settings, then try again\. Try again$/);
+  assert.match(text(refused), /Postgres could not be reached\. Start it, check its settings, then try again\. Try again About this Opened on your machine\. Entries still go to the sheet; any month can be read from Postgres; Sync now copies the sheet there and keeps the sheet to its window\.$/);
   assert.equal(refused.includes('id="syncNow"'), false);
 });
 
@@ -178,7 +180,7 @@ test('Settings holds no words, figures or step list of its own, asks the local j
   assert.match(main, /state\.sync = \{ \.\.\.state\.sync, status: 'idle', data: null, message: '' \};/);
   // Only api.js talks to the network, the local job included.
   for (const file of fs.readdirSync(path.join(ROOT, 'app/sections'))) assert.equal(read('app/sections/' + file).includes('LOCAL_API_URL'), false, file);
-  assert.match((read('app/style/ledger.css') + read('app/style/ledger-additions.css')), /\.sync-res\.pos span\{color:var\(--ink\)\}/);
+  assert.match((read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css')), /\.sync-res\.pos span\{color:var\(--ink\)\}/);
 });
 
 test('the two icons the card uses exist, and the section list is unchanged', async () => {

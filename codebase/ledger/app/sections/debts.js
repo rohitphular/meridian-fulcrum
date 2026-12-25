@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, card, chip, message, emptyState, button } from '../core/ui.js';
+import { pageHead, statStrip, disclosure, badge, badges, cardHead, progressBar, card, chip, message, emptyState, button } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -35,7 +35,8 @@ export function debtsPage(s) {
   const d = s.data;
   return pageHead(d.title, d.sub)
     + (d.note === '' ? '' : message('warn', d.note))
-    + `<div class="grid">${d.figures.map(_figure).join('')}</div>`
+    + statStrip(d.figures, { className: 'debt-figures' })
+    + disclosure(d.how)
     + (d.debts.length === 0
       ? `<div class="card">${emptyState(d.empty_icon, d.empty_text)}</div>`
       : `<div class="debts">${d.debts.map(_debt).join('')}</div>`)
@@ -46,24 +47,20 @@ export function debtsPage(s) {
 // Where interest and fees so far comes from, once the sheet is a window.
 function _source(report) {
   if (report === null || typeof report !== 'object' || typeof report.note !== 'string' || report.note === '') return '';
-  return report.old === true ? message('warn', report.note) : `<p class="hint report-note">${esc(report.note)}</p>`;
-}
-
-function _figure(figure) {
-  return `<div class="stat"><span class="eyebrow">${esc(figure.label)}</span><b>${esc(figure.text)}</b>${figure.note === '' ? '' : `<small>${esc(figure.note)}</small>`}</div>`;
+  // An old report is a warning; where a current one comes from is said behind the disclosure (0.46).
+  return report.old === true ? message('warn', report.note) : '';
 }
 
 // Name and what is owed; the rate and the flags; for a card the limit used;
 // then the line about its repayments and the muted line under it.
 function _debt(debt) {
-  const badges = (debt.rate_text === '' ? '' : `<span class="badge rate">${esc(debt.rate_text)}</span>`)
-    + debt.flags.map(flag => `<span class="badge ${esc(flag.tone)}">${esc(flag.label)}</span>`).join('');
+  const flags = badge(debt.rate_text, 'info') + badges(debt.flags);
   const limit = debt.limit;
   return `<div class="card"><div class="row">${chip(debt.icon)}`
     + `<div class="body"><div class="t">${esc(debt.name)}</div><div class="m">${esc(debt.subtype)}</div></div>`
     + `<div class="amt">${esc(debt.owed_text)}<small>${esc(debt.owed_label)}</small></div></div>`
-    + (badges === '' ? '' : `<div class="fl debt-fl">${badges}</div>`)
-    + (limit === null ? '' : `<div class="use"><div class="bar" role="img" aria-label="${esc(limit.label)}"><i${limit.over ? ' class="over"' : ''} style="width:${esc(limit.percent)}%"></i></div><span class="m">${esc(limit.text)}</span></div>`)
+    + (flags === '' ? '' : `<div class="fl debt-fl">${flags}</div>`)
+    + (limit === null ? '' : `<div class="use">${progressBar({ percent: limit.percent, tone: limit.over ? 'over' : '', label: limit.label })}<span class="m">${esc(limit.text)}</span></div>`)
     + (debt.line === '' ? '' : `<p class="facts">${esc(debt.line)}</p>`)
     + (debt.more === '' ? '' : `<p class="facts mut">${esc(debt.more)}</p>`)
     + '</div>';
@@ -74,7 +71,7 @@ function _timeline(timeline) {
   if (!timeline.show) return '';
   const rows = timeline.rows.map(row => `<div class="tl"><span class="tl-n">${esc(row.name)}</span><div class="track"><i style="width:${esc(row.percent)}%"></i></div><span class="mut tl-e">${esc(row.end_text)}</span></div>`
     + `<p class="tl-free mut">${esc(row.text)}</p>`).join('');
-  return `<div class="card"><h2>${esc(timeline.title)}</h2>${rows}${timeline.note === '' ? '' : `<p class="hint tl-note">${esc(timeline.note)}</p>`}</div>`;
+  return `<div class="card">${cardHead(timeline.title, { meta: typeof timeline.meta === 'string' ? timeline.meta : '' })}${rows}</div>`;
 }
 
 // ── Events and loading ────────────────────────────────────────────────────────

@@ -128,7 +128,7 @@ export const state = {
   // the payee chosen to merge into, `error` the refusal shown in the row.
   // `mode` 'new' with no row open is the form of a new payee: `draft` then
   // also holds the request_id its save is sent with.
-  payees: { status: 'idle', data: null, message: '', q: '', unset: false, open: null, mode: null, draft: null, kept: null, into: '', error: '' },
+  payees: { status: 'idle', data: null, message: '', q: '', unset: false, sort: null, open: null, mode: null, draft: null, kept: null, into: '', error: '' },
 
   // Import statement (view_import in `data`). `account` is the account chosen,
   // `fileName` and `text` the file as it was read. `preview` is what

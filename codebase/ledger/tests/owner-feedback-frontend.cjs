@@ -19,7 +19,7 @@ const { sectionSource } = require('./support/section-source.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const load = file => import(path.join(ROOT, file));
-const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
 const tokens = read('_shared/style-tokens.css');
 // Every declaration block of a selector, outside any @media, in file order.
 const rules = selector => css.split('\n').filter(line => line.startsWith(selector + '{')).map(line => line.slice(selector.length + 1, line.indexOf('}')));
@@ -49,7 +49,7 @@ test('lists and card grids use the width: account groups and settings gain colum
   assert.ok(css.includes('.cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));align-items:start;margin-bottom:14px}'));
   assert.ok(css.includes('.set-cols{columns:440px;column-gap:14px}'));
   assert.ok(css.includes('.set-cols>*{break-inside:avoid}'));
-  assert.ok(css.includes('.bud.sub{max-width:none}'));
+  assert.equal(/\.bud(\.[\w-]+)*(>[.\w-]+)*\{[^}]*max-width:\d+ch/.test(css), false);   // one table of records since 0.46: nothing holds a row to a line of prose
   // min(…,100%) keeps one column from being wider than a phone.
   assert.equal(/minmax\(4\d\dpx,1fr\)/.test(css.slice(css.indexOf(':root{--form:680px}'))), false);
   assert.ok(read('app/sections/accounts.js').includes('<div class="cols">'));

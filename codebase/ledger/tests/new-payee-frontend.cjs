@@ -129,7 +129,7 @@ test('with no payees the screen still offers the button, in the action colour, w
   assert.deepEqual([p.state.payees.mode, p.state.payees.open, p.state.payees.error], ['new', null, '']);
   assert.match(p.state.payees.draft.request_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   const form = p.form();
-  assert.match(form, /^<div class="card pay-new"><h2>New payee<\/h2><p class="hint">Only the name is needed\. The rest can be set now or later\.<\/p><form class="pay-edit" id="payForm" novalidate autocomplete="off">/);
+  assert.match(form, /^<div class="card pay-new"><div class="card-h"><h2>New payee<\/h2><\/div><p class="hint">Only the name is needed\. The rest can be set now or later\.<\/p><form class="pay-edit" id="payForm" novalidate autocomplete="off">/);
   assert.match(form, /<input id="payName" data-field="name" autocapitalize="words" maxlength="80" value="">/);
   assert.match(form, /<input id="payArea" data-field="area" autocapitalize="words" maxlength="80" placeholder="No single place" value="">/);
   // Every list is the server's, each starting on its empty choice.
@@ -311,7 +311,7 @@ test('the section holds no word, list or limit of its own for the new payee, and
   const source = read('app/sections/payees.js');
   for (const word of ['New payee', 'Add payee', 'Only the name', 'Already saved', 'Added ', 'is back in', 'Use that one', 'was merged', 'No payees yet']) assert.equal(source.includes(word), false, word);
   assert.equal(/maxlength="\d|getElementById|\bfetch\(|loadAll/.test(source), false);
-  for (const use of ['esc(words.title)', 'esc(words.hint)', 'esc(words.save_label)', 'button(words.cancel_label,', "button(d.add.label, { id: 'payNew', iconName: 'plus', variant: 'primary' })",
+  for (const use of ['cardHead(words.title)', 'esc(words.hint)', 'esc(words.save_label)', 'button(words.cancel_label,', "button(d.add.label, { id: 'payNew', iconName: 'plus', variant: 'primary' })",
     "maxLength(d.limits, 'name')", "maxLength(d.limits, 'area')", 'state.payees.data.add.beneficiaries', 'state.payees.data.add.debts']) assert.ok(source.includes(use), use);
   // One call, in _create, behind the same guard as every other change of the screen; it never calls a loader.
   assert.equal(source.split('LedgerAPI.createPayee(').length, 2);
@@ -328,7 +328,7 @@ test('the section holds no word, list or limit of its own for the new payee, and
   // Every keystroke in the new form reaches the draft, as in the edit form.
   assert.ok(source.includes("if ((p.mode === 'edit' || p.mode === 'new') && el('payForm') !== null)"));
   // The button is a 44px target in the action colour and keeps to the row at any width.
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   assert.match(css, /button\{[^}]*min-height:44px/);
   assert.match(css, /button\.primary\{background:var\(--ember\)/);
   assert.match(css, /\.ctl\{display:flex;gap:8px;align-items:center;flex-wrap:wrap\}/);

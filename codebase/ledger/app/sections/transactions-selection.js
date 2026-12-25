@@ -1,7 +1,7 @@
 import { state } from '../core/state.js';
 import { fill } from '../core/paint.js';
 import { esc } from '../core/utils.js';
-import { kindChip, message, button, icon } from '../core/ui.js';
+import { kindChip, message, button, icon, cardHead } from '../core/ui.js';
 import { listColumns, rowCells, amountNotes } from './transactions-cells.js';
 
 // The Transactions list as a selection (since 0.34): what the server offers,
@@ -80,7 +80,7 @@ export function bulkForm(form) {
         `<optgroup label="${esc(group.label)}">${group.options.map(option => `<option value="${esc(option.value)}"${option.value === form.value ? ' selected' : ''}>${esc(option.label)}</option>`).join('')}</optgroup>`).join('')}</select></div>`
       : `<div class="field"><label for="txBulkValue">${esc(f.label)}</label><input id="txBulkValue" list="txBulkNames" autocomplete="off" ${Number.isInteger(f.max_length) ? ` maxlength="${f.max_length}"` : ''} placeholder="${esc(f.placeholder ?? '')}" value="${esc(form.value)}">`
         + `<datalist id="txBulkNames">${(Array.isArray(f.options) ? f.options : []).map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist></div>`;
-  return `<form class="card tx-bulk" id="txBulk" novalidate autocomplete="off"><h2>${esc(d.title)}</h2>`
+  return `<form class="card tx-bulk" id="txBulk" novalidate autocomplete="off">${cardHead(d.title)}`
     + (form.error === '' ? '' : message('err', form.error))
     + (blocked ? message('warn', d.blocked_text) : `<p class="hint">${esc(d.hint)}</p>`)
     + field

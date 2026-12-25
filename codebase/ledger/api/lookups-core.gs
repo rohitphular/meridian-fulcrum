@@ -218,6 +218,7 @@ function buildCategoriesView_() {
       kind_value:        row.kind_value,
       icon:              row.icon,
       accounts_text:     accounts,
+      kind_tone:         kindBadgeTone_(row.kind_key),
       necessity:         row.necessity,
       description:       row.description,
       is_active:         isActive_(row),
@@ -228,10 +229,37 @@ function buildCategoriesView_() {
     };
   });
 
+  // What a row says (0.46): only what differs from the rest of its kind. The
+  // accounts most rows of a kind use are that kind's default, said once behind
+  // the disclosure; a row names its accounts only when they are others. Its
+  // necessity is a badge.
+  const usual = {};
+  kinds.forEach(function(kind) {
+    const counts = {};
+    let best = '';
+    rows.forEach(function(row) {
+      if (row.kind_key !== kind.kind_key || row.accounts_text === '') return;
+      counts[row.accounts_text] = (counts[row.accounts_text] || 0) + 1;
+      if (best === '' || counts[row.accounts_text] > counts[best]) best = row.accounts_text;
+    });
+    usual[kind.kind_key] = best;
+  });
+  rows.forEach(function(row) {
+    const necessity = textOf_(row.necessity);
+    row.line = row.accounts_text === usual[row.kind_key] ? '' : row.accounts_text;
+    row.badges = (necessity === '' ? [] : [screenBadge_(necessity, necessity === BUDGET_DISCRETIONARY ? 'info' : 'neutral')])
+      .concat(row.is_active ? [] : [screenBadge_('retired', 'warning')]);
+  });
+
   const categoryCount = Object.keys(categoryKeys).length;
   return {
     total:   rows.length,
     summary: rows.length + (rows.length === 1 ? ' subcategory in ' : ' subcategories in ') + categoryCount + (categoryCount === 1 ? ' category' : ' categories'),
+    // The subtitle while the list is narrowed: {shown} of them.
+    narrowed_text: '{shown} of ' + rows.length + (rows.length === 1 ? ' subcategory' : ' subcategories'),
+    how: screenHow_(kinds.filter(function(kind) { return usual[kind.kind_key] !== ''; }).map(function(kind) {
+      return kind.kind_value + ': ' + usual[kind.kind_key].replace(/^(From|Into): /, function(whole, word) { return word.toLowerCase() + ' '; }) + ', unless a row says otherwise.';
+    }).concat(['A row opens on what can be done with it.'])),
     kinds:   kinds,
     actions: actions.map(function(action) { return { key: action.key, label: action.label, icon: action.icon }; }),
     rows:    rows,

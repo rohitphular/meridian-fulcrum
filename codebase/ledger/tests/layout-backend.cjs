@@ -73,7 +73,7 @@ test('Accounts names its main button, says its line only when there is an accoun
   assert.equal(empty.sub, '');
   assert.deepEqual(empty.groups.map(group => [group.type_value, group.type_icon]), [['Cash & Bank', 'wallet'], ['Investments', 'pie'], ['Liabilities', 'down']]);
   s.account('Lloyds', 'current');
-  assert.equal(s.get({ action: 'view_accounts' }).sub, 'Tap an account to edit it.');
+  assert.equal(s.get({ action: 'view_accounts' }).sub, '1 account');   // one line of facts (0.46)
   // A type nobody has named an icon for still gets one.
   assert.equal(s.runtime.ctx.accountTypeIcon_('something-new'), 'wallet');
 });

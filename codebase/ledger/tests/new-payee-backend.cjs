@@ -75,7 +75,7 @@ test('a payee with no transactions is drawn properly: zero totals, not used, Edi
   const { runtime, post, spend } = setup();
   const made = saved(post(make({ name: "Fred's Bakery" })));
   let data = view(runtime);
-  assert.deepEqual([data.count, data.summary], [1, '1 payee. Totals cover everything recorded.']);
+  assert.deepEqual([data.count, data.summary, data.covers_text], [1, '1 payee', 'Totals cover everything recorded.']);
   const row = data.rows[0];
   assert.deepEqual([row.id, row.name, row.line, row.used, row.spent, row.received, row.amount_text, row.small_text, row.tone, row.is_active, row.all_time],
     [made.id, "Fred's Bakery", 'No type \u00b7 not used', 0, '0.00', '0.00', '', '', '', true, null]);
@@ -297,5 +297,5 @@ test('the router knows create_payee as a signed-in POST under the lock; each new
   saved(post(make({ name: 'Yellow Door' })));
   assert.equal(runtime.logs.some(line => /zebra|yellow|quayside/i.test(line)), false);
   assert.ok(runtime.logs.some(line => /^createPayee_: created=[0-9a-f-]{36}$/.test(line)) && runtime.logs.some(line => /^createPayee_: revived=[0-9a-f-]{36}$/.test(line)));
-  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.45');
+  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.46');
 });

@@ -234,8 +234,8 @@ test('the Beneficiaries card renders view_beneficiaries: unset values show as No
 test('the Settings card hardcodes no relationship or yes-or-no list, saves on change, and stays open across the reload', () => {
   const source = sectionSource('settings');
   for (const word of ['partner', 'child', 'parent', 'relative', 'friend', 'Not set', '>Yes<', '>No<', "'self'"]) assert.equal(source.includes(word), false, word);
-  for (const use of ['esc(d.summary)', 'esc(row.name)', 'esc(row.line)', 'esc(row.note)', 'esc(row.retire.ask)', 'esc(row.relationship_text)', 'esc(d.add.label)', 'esc(d.add.button)',
-    'esc(f.beneficiary_value)', 'esc(f.birth_year)', 'esc(d.not_set)', 'esc(o.label)', 'esc(flag.label)', "message('err', b.error)", "message('err', b.addError)"]) assert.ok(source.includes(use), use);
+  for (const use of ['about(state.settings, [d.summary])', 'badges(row.flags)', 'esc(row.name)', 'esc(row.line)', 'esc(row.note)', 'esc(row.retire.ask)', 'esc(row.relationship_text)', 'esc(d.add.label)', 'esc(d.add.button)',
+    'esc(f.beneficiary_value)', 'esc(f.birth_year)', 'esc(d.not_set)', 'esc(o.label)', "message('err', b.error)", "message('err', b.addError)"]) assert.ok(source.includes(use), use);
   // A field changed: that one value goes to the server.
   assert.ok(/addEventListener\('change'[\s\S]*?const field = e\.target\.dataset\.benField;[\s\S]*?LedgerAPI\.updateBeneficiary\(beneficiaryBody\(row, field, value\)\)/.test(source));
   // A success says so briefly and reloads; nothing is loaded directly.
@@ -249,7 +249,7 @@ test('the Settings card hardcodes no relationship or yes-or-no list, saves on ch
   assert.equal(/state\.beneficiaries = \{[^}]*open:/.test(reload), false);
   assert.ok(read('app/core/state.js').includes("beneficiaries: { status: 'idle', data: null, message: '', open: null, draft: null, error: '', retiring: false, name: '', addError: '' }"));
   // Tap targets and wrapping come from the shared chip and field styles.
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   assert.ok(css.includes('.chips{display:flex;gap:8px;flex-wrap:wrap}') && css.includes('.chips button{min-height:44px'));
 });
 

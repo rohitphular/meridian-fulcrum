@@ -15,7 +15,7 @@ const { sectionSource } = require('./support/section-source.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const load = file => import(path.join(ROOT, file));
-const sheets = ['app/style/ledger.css', 'app/style/ledger-additions.css'];
+const sheets = ['app/style/ledger.css', 'app/style/ledger-additions.css', 'app/style/ledger-system.css'];
 const css = sheets.map(read).join('');
 const tokens = read('_shared/style-tokens.css');
 
@@ -27,14 +27,14 @@ test('the words over the columns are the server\u2019s, in its order; a server t
   stubDom();
   const { columnHead, listColumns, rowCells, amountNotes } = await load('app/sections/transactions-cells.js');
   assert.equal(columnHead({ columns: COLUMNS }),
-    '<div class="tx-cols" aria-hidden="true"><span class="tx-cols-b"><span>Payee or description</span><span>Category</span><span>Account</span></span><span class="tx-cols-a">Amount</span></div>');
-  assert.ok(columnHead({ columns: COLUMNS }, true).startsWith('<div class="tx-cols pick"'));
+    '<div class="rt-head" aria-hidden="true"><span class="rt-head-b"><span>Payee or description</span><span>Category</span><span>Account</span></span><span class="rt-head-a"><span>Amount</span></span></div>');   // the shared table of records since 0.46
+  assert.ok(columnHead({ columns: COLUMNS }, true).startsWith('<div class="rt-head pick"'));
   for (const none of [{}, { columns: null }, { columns: [] }, { columns: [{ key: 'what' }] }, { columns: [{ key: 'what', label: 'One' }] }]) assert.equal(columnHead(none), '', JSON.stringify(none));
   assert.deepEqual(listColumns({ columns: 'no' }), []);
 
   const row = { cells: { what: 'Corner <Grocer>', detail: 'Weekly & more', category: 'Groceries', account: 'Everyday' }, small_text: '', converted_text: '\u2248 \u00a310.60' };
-  assert.equal(rowCells(row, COLUMNS), '<div class="m tx-d">Weekly &amp; more</div><div class="tx-c">Groceries</div><div class="tx-c">Everyday</div>');
-  assert.equal(rowCells(row, COLUMNS, 'span'), '<span class="m tx-d">Weekly &amp; more</span><span class="tx-c">Groceries</span><span class="tx-c">Everyday</span>');
+  assert.equal(rowCells(row, COLUMNS), '<div class="m rt-d">Weekly &amp; more</div><div class="rt-c">Groceries</div><div class="rt-c">Everyday</div>');
+  assert.equal(rowCells(row, COLUMNS, 'span'), '<span class="m rt-d">Weekly &amp; more</span><span class="rt-c">Groceries</span><span class="rt-c">Everyday</span>');
   assert.equal(rowCells({ cells: null }, COLUMNS), '');
   assert.equal(rowCells(row, []), '');
   // Under the amount: what arrived in the other currency, then about what it was in the display currency.
@@ -46,14 +46,15 @@ test('the words over the columns are the server\u2019s, in its order; a server t
 test('the list holds no column name, and the stylesheet alone decides by the window\u2019s width whether a row is read across or stacked', () => {
   const source = sectionSource('transactions');
   for (const word of ['Category', 'Account<', 'Amount<', 'Payee or description', 'Totals are in']) assert.equal(source.includes(word), false, word);
-  assert.ok(source.includes("el('txList').classList.toggle('tx-columns', columns !== '');"));
+  assert.ok(source.includes("el('txList').classList.toggle('rt', columns !== '');"));
   assert.ok(source.includes('<p class="hint tx-conv">${esc(d.converted_note)}</p>'));
   assert.equal(/innerWidth|matchMedia/.test(source), false);
   // Out of sight below 1280px; a grid from there.
-  assert.ok(css.includes('.tx-cols,.tx-d,.tx-c{display:none}'));
-  const wide = css.slice(css.indexOf('@media(min-width:1280px){\n  #txList.tx-columns{'));
-  assert.ok(wide.startsWith('@media(min-width:1280px){\n  #txList.tx-columns{--tx-grid:minmax(0,2.2fr) minmax(0,1.1fr) minmax(0,1.5fr);--tx-amt:168px}'));
-  assert.ok(wide.includes('#txList.tx-columns .tx-cols-a,#txList.tx-columns .tx-cols~.row>.amt{flex:0 0 var(--tx-amt);max-width:none;text-align:right}'));
+  // (The table of records every list shares since 0.46; Transactions keeps the widths it had.)
+  assert.ok(css.includes('\n.rt-head,.rt-d,.rt-c{display:none}\n'));
+  const wide = css.slice(css.indexOf('@media(min-width:1280px){\n  .rt{'));
+  assert.ok(wide.startsWith('@media(min-width:1280px){\n  .rt{--rt-grid:minmax(0,2.2fr) minmax(0,1.1fr) minmax(0,1.5fr);--rt-end:168px;'));
+  assert.ok(wide.includes('.rt .rt-head-a,.rt .row>.amt{flex:0 0 var(--rt-end);max-width:none;text-align:right}'));
 });
 
 // ── What is waiting to be sent ────────────────────────────────────────────────
@@ -66,8 +67,8 @@ test('a transaction saved offline is a row of the list, marked as waiting and as
   const html = waitingListRow(entry);
   assert.ok(html.startsWith('<div class="row tap tx-wait" data-waiting="r-1" role="button" tabindex="0"'), html);
   assert.ok(html.includes('<div class="t">Lunch &lt;b&gt;</div>') && html.includes('<div class="amt">12.50</div>') && html.includes('2026-12-15 12:30'));
-  assert.ok(html.includes(`<span class="badge warn">${WORDS.waiting}</span>`));
-  assert.ok(waitingListRow({ ...entry, refused: 'No.' }).includes('<span class="badge neg">'));
+  assert.ok(html.includes(`<span class="badge b-warning">${WORDS.waiting}</span>`));
+  assert.ok(waitingListRow({ ...entry, refused: 'No.' }).includes('<span class="badge b-danger">'));
   assert.equal(waitingBlock([]), '');
   const block = waitingBlock([entry, { ...entry, body: { ...entry.body, request_id: 'r-2' } }]);
   assert.ok(block.startsWith('<div class="card tx-waiting" id="txWaiting">') && block.includes('data-waiting="r-2"') && block.includes(`2 ${WORDS.pill}`));
@@ -142,7 +143,7 @@ test('a save says where the keyboard goes, and the first draw that has it gives 
 test('each save that used to leave the keyboard on the page names where it goes; Escape closes an open row and the form', () => {
   const wishes = {
     'app/sections/budget.js': "focusNext('#budAmount');",
-    'app/sections/insights.js': "_choose({ span: b.dataset.span }, '.ins-spans ' + byAttr('data-span', b.dataset.span));",
+    'app/sections/insights.js': "_choose({ span: e.target.value }, '#insSpan');",   // the period is a dropdown since 0.46: the keyboard stays on it
     'app/sections/payees.js': "focusNext('.row.tap' + byAttr('data-open', id));",
     'app/sections/settings.js': "focusNext('button' + byAttr('data-edit', key));",
     'app/sections/settings-beneficiaries.js': "'.row.tap' + byAttr('data-ben', row.beneficiary_key)",
@@ -216,7 +217,7 @@ test('every font size in both stylesheets is one of the type scale; no size is a
   for (const file of sheets) {
     const sheet = read(file);
     const sizes = [...sheet.matchAll(/font-size:([^;}]+)/g)].map(match => match[1].trim());
-    assert.ok(sizes.length > 10, file);
+    assert.ok(sizes.length > (file.endsWith('ledger-system.css') ? 3 : 10), file);   // the shared sheet sets most sizes through `font:`
     // 0 hides the words of a button that is only its icon; inherit and 1em follow the parent.
     for (const size of sizes) assert.ok(/^var\(--text-[a-z0-9]+\)$/.test(size) || ['0', 'inherit', '1em'].includes(size), `${file}: font-size:${size}`);
     const shorthand = [...sheet.matchAll(/font:([^;}]+)/g)].map(match => match[1]);

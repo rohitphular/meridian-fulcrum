@@ -67,7 +67,7 @@ test('a transaction with the same category, account and amount within three days
   const paid = w.add({ occurred_at: '2026-12-03T10:00' });
   assert.equal(objects(w.runtime, 'transactions')[0].recurring_id, '');
   row = w.row(id);
-  assert.deepEqual([row.status, row.badge, row.confirm, row.transaction_id, row.acts], ['done', { label: 'recorded', tone: 'done' }, null, paid.id, [{ key: 'unlink', label: 'Not this one', icon: 'x' }]]);   // its way out, since 0.43
+  assert.deepEqual([row.status, row.badge, row.confirm, row.transaction_id, row.acts], ['done', { label: 'recorded', tone: 'positive' }, null, paid.id, [{ key: 'unlink', label: 'Not this one', icon: 'x' }]]);   // its way out, since 0.43
   assert.equal(row.small_text, 'actual \u00a31,000.00');
   assert.equal(row.note, 'Recorded on 3 Dec 2026 without Confirm: a transaction on the same account for the same amount. If that was something else, press Not this one.');
   // Nothing was written to make it so: the transaction still carries no id.
@@ -161,7 +161,7 @@ test('link_recurring ties the transaction that is there to the occurrence: it ga
   const rows = objects(w.runtime, 'transactions');
   assert.deepEqual([rows.length, rows[0].recurring_id, rows[0].from_amount], [1, id, 1025]);
   const row = w.row(id);
-  assert.deepEqual([row.status, row.badge, row.small_text, row.confirm], ['done', { label: 'done', tone: 'done' }, 'actual \u00a31,025.00', null]);
+  assert.deepEqual([row.status, row.badge, row.small_text, row.confirm], ['done', { label: 'done', tone: 'positive' }, 'actual \u00a31,025.00', null]);
   assert.equal(w.attention().count, 0);
 });
 
@@ -199,7 +199,7 @@ test('skip_recurring leaves one occurrence out: its row says skipped, nothing as
   assert.ok(w.runtime.ctx.dataVersion_() > version);
   assert.equal(objects(w.runtime, 'transactions').length, 0);
   let row = w.row(id);
-  assert.deepEqual([row.status, row.badge, row.small_text, row.confirm, row.acts], ['skipped', { label: 'skipped', tone: '' }, 'not expected', null, [{ key: 'unskip', label: 'Expect again', icon: 'undo' }]]);
+  assert.deepEqual([row.status, row.badge, row.small_text, row.confirm, row.acts], ['skipped', { label: 'skipped', tone: 'neutral' }, 'not expected', null, [{ key: 'unskip', label: 'Expect again', icon: 'undo' }]]);
   assert.equal(row.note, 'Skipped: it is not expected this time and is left out of the figures above.');
   // Only that one: November's is still due.
   assert.equal(w.row(id, '2026-11').status, 'due');
@@ -240,16 +240,18 @@ test('a skipped occurrence is left out of Expected income, Commitments and Left 
   const rent = w.recurring();
   const pay = w.recurring({ name: 'Pay', subcategory_key: 'monthly-pay', from_account_id: '', to_account_id: w.ids.bank, amount: '2500', day_of_month: '24' });
   assert.deepEqual(w.figures(), { income: '2500.00', commitments: '1000.00', left: '1500.00' });
-  const sub = w.view().sub;
+  assert.equal(w.view().sub, '2 expected \u00b7 1 to confirm');   // one line of facts (0.46)
   saved(w.post({ action: 'skip_recurring', id: rent, date: '2026-12-01' }));
   assert.deepEqual(w.figures(), { income: '2500.00', commitments: '0.00', left: '2500.00' });
-  assert.equal(w.view().sub, sub + ' 1 skipped in December 2026 is left out of the figures.');
+  assert.equal(w.view().sub, '1 expected \u00b7 1 skipped');
+  assert.ok(w.view().how.lines.includes('1 skipped in December 2026 is left out of the figures.'));   // the sentence is behind the disclosure
   saved(w.post({ action: 'skip_recurring', id: pay, date: '2026-12-24' }));
   assert.deepEqual(w.figures(), { income: '0.00', commitments: '0.00', left: '0.00' });
-  assert.equal(w.view().sub, sub + ' 2 skipped in December 2026 are left out of the figures.');
+  assert.equal(w.view().sub, '0 expected \u00b7 2 skipped');
+  assert.ok(w.view().how.lines.includes('2 skipped in December 2026 are left out of the figures.'));
   // Another month is untouched.
   assert.deepEqual(w.figures('2027-01'), { income: '2500.00', commitments: '1000.00', left: '1500.00' });
-  assert.equal(w.view('2027-01').sub, sub);
+  assert.equal(w.view('2027-01').sub, '2 expected');
 });
 
 test('skips are kept in a column of the recurring tab that came after the tab was first made (0.43 added two more after it); editing the item keeps them', () => {

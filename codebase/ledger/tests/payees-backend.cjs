@@ -345,7 +345,7 @@ test('retire a payee: absent from get_options; its transactions still show its n
   assert.deepEqual(options(runtime).add_form.payees.map(row => row.name), ['Aldi']);
   assert.deepEqual(listed(runtime).map(row => row.title).sort(), ['Aldi', 'Tesco']);
   const row = view(runtime).rows.find(entry => entry.name === 'Tesco');
-  assert.deepEqual([row.is_active, row.flags, row.actions.map(action => action.key)], [false, [{ label: 'Retired', tone: '' }], ['edit', 'merge']]);
+  assert.deepEqual([row.is_active, row.flags, row.actions.map(action => action.key)], [false, [{ label: 'Retired', tone: 'neutral' }], ['edit', 'merge']]);
   // An edit of its old transaction keeps it, by name or by id, and it stays retired.
   const was = stored(runtime)[0];
   const edit = fields => ({ action: 'update_transaction', id: was.id, expected_updated_at: stored(runtime)[0].updated_at, occurred_at: '2026-12-20T18:30',
@@ -446,7 +446,7 @@ test('view_payees summaries: unset type, place and channel are grouped as Not se
   assert.equal(card('type').rows[0].amount_text, '£90');
   // Every card adds up to all spending with a payee.
   for (const entry of data.cards) assert.equal(entry.rows.reduce((sum, row) => sum + Number(row.amount), 0), 100);
-  assert.equal(data.summary, '4 payees. Totals cover everything recorded.');
+  assert.equal(data.summary.split(' \u00b7 ')[0] + '. ' + data.covers_text, '4 payees. Totals cover everything recorded.');
   assert.deepEqual(data.unset, { label: 'No type set (1)', count: 1 });
 });
 

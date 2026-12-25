@@ -3,9 +3,7 @@
    Tokens come from _shared/style-tokens.css. */
 /* version 0.23: the browser review */
 /* a long word or name never widens the page: it breaks where it must */
-h1,h2,h3,.msg>div,.toast>div,.acc-ask,.tx-ask,.hint,.sub,.bud-n,.held-text,.empty p{overflow-wrap:anywhere;min-width:0}
-.bud-v{max-width:100%}
-@media(max-width:399px){.bud-v{white-space:normal;overflow-wrap:anywhere;text-align:right}}
+h1,h2,h3,.msg>div,.toast>div,.acc-ask,.tx-ask,.hint,.sub,.held-text,.empty p{overflow-wrap:anywhere;min-width:0}
 .acc-form h2,.row-acts .tx-ask{max-width:100%}
 /* the first stop of the keyboard: out of sight until it has the focus, then over the header */
 .skip{position:absolute;left:8px;top:calc(8px + var(--sat));z-index:60;padding:11px 16px;min-height:44px;border-radius:10px;background:var(--panel);color:var(--ink);border:1px solid var(--field-edge);font-weight:600;text-decoration:none;transform:translateY(-200%)}
@@ -98,7 +96,6 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .tx-sel .hint.warn{color:var(--neg)}
 
 /* Goals (0.33): one card per goal; the bar carries the server's tone, and its figures are beside it as text */
-.badge.ok{color:var(--ink);background:var(--teal-soft)}
 .chip.ok{--c:var(--teal);--cb:var(--teal-soft)}
 .chip.warn{--c:var(--amber);--cb:var(--amber-soft)}
 .bar i.warn{background:var(--amber)}
@@ -117,10 +114,8 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .att-row>span:not(.chip){flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .att-row>.ic{flex:none;width:16px;height:16px;color:var(--muted)}
 .att-row:hover{background:var(--row-hover)}
-button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-size:var(--text-md)}
+button.link.att-more{min-height:44px;padding:0 8px;font-size:var(--text-md)}
 .home-att h2{margin-bottom:4px}
-.hg-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.hg-head h2{margin:0}
 .home-goals .row{align-items:flex-start}
 .home-goals .bar{margin:8px 0 6px}
 .home-goals .m,.goals .m{white-space:normal;overflow-wrap:anywhere}
@@ -162,8 +157,6 @@ button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-siz
 /* forms and questions keep a readable width, from the left */
 .acc-form,.pay-new,.tx-bulk,.tx-exp,.pay-edit,.imp-edit{max-width:var(--form)}
 .imp-edit{max-width:calc(var(--form) + 46px)}
-/* a subcategory's line in Budget is a row of the list, not a line of prose */
-.bud.sub{max-width:none}
 /* tiles gain columns instead of growing: the groups of Accounts, the cards of Settings */
 .cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));align-items:start;margin-bottom:14px}
 .cols>.card{margin:0}
@@ -172,8 +165,6 @@ button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-siz
 /* a long list of short rows (Categories) runs in columns on a wide window; a row keeps its actions under it */
 @media(min-width:1100px){.wrap{padding-left:max(24px,var(--sal));padding-right:max(24px,var(--sar))}
   #catList{columns:440px;column-gap:36px}#catList .row,#catList .row-acts{break-inside:avoid}#catList .day{break-after:avoid;break-inside:avoid}#catList .row-acts{break-before:avoid}}
-/* on a very wide window a row of Transactions or Payees reads across: its name, then its line, then the amount */
-@media(min-width:1500px){#txList .row .body,#payList .row .body{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);column-gap:24px;align-items:baseline}#payList .row .body>.fl{grid-column:1/-1}}
 
 /* one head on every screen (0.41) */
 /* The title row: the h1 with its line on the left, what the screen can start on the right of the same row (the main button last, at the far right). */
@@ -221,7 +212,7 @@ button:not(.icb):not(.link)>.ic:first-child:not(:only-child){margin-left:-2px}
 :root{--r-ctl:10px;--r-card:16px;--gap:14px}
 .strip,.tx-sel,dialog.outbox{border-radius:var(--r-card)}
 /* Money never changes width as it changes: every figure is set in tabular numerals. */
-.amt,.big,.stat b,.strip dd b,.hero-side b,.head b,.bud-v,td.n,th.n,.legend b,.ob-what b,.tl-e,.pay-cards td{font-variant-numeric:tabular-nums}
+.amt,.big,.strip dd b,.hero-side b,.head b,td.n,th.n,.legend b,.ob-what b,.tl-e,.pay-cards td{font-variant-numeric:tabular-nums}
 /* The button hierarchy: primary (filled, one to a screen or form), secondary (the outline), quiet (.link, words alone),
    destructive (.danger). Each answers the pointer and the press; a disabled one answers neither. */
 @media(hover:hover){
@@ -230,7 +221,7 @@ button:not(.icb):not(.link)>.ic:first-child:not(:only-child){margin-left:-2px}
   button.danger:where(:not(:disabled)):hover{background:var(--neg-soft)}
   button.link:where(:not(:disabled)):hover{text-decoration:underline;text-underline-offset:3px}
   .chips button:where(:not(:disabled,[aria-pressed="true"])):hover{border-color:var(--field-edge)}
-  .list>.row:not(.tap):hover,.rec-item:hover,.bud:hover{background:var(--row-hover)}
+  .list>.row:not(.tap):hover,.rec-item:hover{background:var(--row-hover)}
 }
 @media(prefers-reduced-motion:no-preference){button:where(:not(:disabled)):active{transform:translateY(1px)}}
 button.danger{background:none}
@@ -240,7 +231,6 @@ input::placeholder{color:var(--muted);opacity:1}
 /* The strip: every label on one line, every figure on the next, whatever each one's note. */
 .strip-i{align-items:flex-start}
 .strip-i>.ic{margin-top:15px}
-.bud-plan dd small{max-width:120ch}
 /* The toolbar is one row from 720px up: nothing in it wraps. What narrows the list gives way (the search shrinks, a row of
    choices scrolls inside itself); what else can be done keeps its place at the right, as icons alone until there is room for words. */
 @media(min-width:720px){
@@ -255,20 +245,6 @@ input::placeholder{color:var(--muted);opacity:1}
 @media(min-width:720px) and (max-width:1439px){
   .tx-act>button{font-size:0;gap:0;width:44px;padding:0}
   .tx-act>button>.ic:first-child:not(:only-child){margin-left:0}
-}
-/* Lists read across on a wide window: the name, then its line, then the amount, so the eye is led along the row. */
-@media(min-width:1100px){.rec-list .row .body{display:grid;grid-template-columns:minmax(0,1fr) 104px;column-gap:16px}.rec-list .row .body>.t,.rec-list .row .body>.m{grid-column:1}.rec-list .row .body>.fl{grid-column:2;grid-row:1/span 2;margin:0;align-self:center}}
-/* Recurring: one item is its row and what can be done with it. From 900px the buttons of an item that is due stand at the
-   end of its row, in a column of their own so every amount keeps the same right edge; an open item shows all it has under the row. */
-.rec-item{border-top:1px solid var(--hair);border-radius:8px}
-.rec-item:first-child{border-top:0}
-.rec-item>.row{border-top:0}
-@media(min-width:900px){
-  .rec-list{--acts:232px}
-  .rec-item{display:grid;grid-template-columns:minmax(0,1fr) var(--acts);align-items:center;column-gap:12px}
-  .rec-item>.row-acts{grid-column:1/-1}
-  .rec-item:not(.open)>.row-acts.due{grid-column:2;grid-row:1;padding:0 2px;flex-wrap:nowrap;justify-content:flex-end}
-  .rec-item.open>.row-acts.due{padding-left:52px}
 }
 /* Home: the month's figures lead. On a wide window what needs doing stands beside them instead of over them. */
 .home-grid{display:grid;grid-template-columns:minmax(0,1fr);column-gap:var(--gap);align-items:start}
@@ -285,8 +261,6 @@ input::placeholder{color:var(--muted);opacity:1}
 }
 /* Payees on a narrow window: the list first, its three summaries after it. */
 @media(max-width:1099px){.pay-split{display:flex;flex-direction:column}.pay-split>#payTop{order:2;margin-top:var(--gap)}}
-/* Budget: the sentence about spending with no target is part of its line. */
-.bud-rest{margin-top:2px}
 #addPossible{margin-bottom:14px}
 /* A toast never lies over the More sheet's tiles: while the sheet is open it is shown at the top. */
 body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px)}
@@ -297,28 +271,6 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 /* ── 0.43: what the review and the walkthrough left open ──────────────────────
    Sizes come from the type scale (--text-*, _shared/style-tokens.css) throughout both stylesheets since this version. */
 
-/* Transactions in columns, from 1280px, when the server names them (#txList.tx-columns): the words over them, then each row read
-   across — what it was with its detail under it, the category, the account, the amount. Every row gives the amount the same
-   width, so the columns line up under their words. Below 1280px the cells are out of sight and a row is title, line, amount. */
-.tx-cols,.tx-d,.tx-c{display:none}
-@media(min-width:1280px){
-  #txList.tx-columns{--tx-grid:minmax(0,2.2fr) minmax(0,1.1fr) minmax(0,1.5fr);--tx-amt:168px}
-  #txList.tx-columns .tx-cols{display:flex;align-items:center;gap:12px;padding:2px 2px 10px;border-bottom:1px solid var(--hair);font:600 var(--text-xs)/1.4 var(--grotesk);color:var(--muted);letter-spacing:.02em}
-  #txList.tx-columns .tx-cols::before{content:"";flex:0 0 38px}
-  #txList.tx-columns .tx-cols.pick{gap:8px}
-  #txList.tx-columns .tx-cols.pick::before{flex-basis:88px}
-  #txList.tx-columns .tx-cols-b,#txList.tx-columns .tx-cols~.row>.body,#txList.tx-columns .tx-cols~.row.tx-pick>.body{flex:1;min-width:0;display:grid;grid-template-columns:var(--tx-grid);column-gap:24px;align-items:center}
-  #txList.tx-columns .tx-cols-a,#txList.tx-columns .tx-cols~.row>.amt{flex:0 0 var(--tx-amt);max-width:none;text-align:right}
-  #txList.tx-columns .tx-cols~.row>.body>.t{grid-column:1;grid-row:1}
-  #txList.tx-columns .tx-cols~.row>.body>.m{display:none}
-  #txList.tx-columns .tx-cols~.row>.body>.m.tx-d{display:block;grid-column:1;grid-row:2}
-  #txList.tx-columns .tx-cols~.row>.body>.m.tx-d:empty{display:none}
-  #txList.tx-columns .tx-cols~.row>.body>.m.tx-why{display:block;grid-column:1/-1}
-  #txList.tx-columns .tx-cols~.row>.body>.tx-c{display:block;grid-row:1/span 2;color:var(--muted);font-size:var(--text-base);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #txList.tx-columns .tx-cols+.day{padding-top:14px}
-}
-/* Under the list, the sentence that says what the small print under an amount is, when the display currency is not the account's. */
-.tx-conv{margin:10px 2px 0}
 /* What is waiting on this device to be sent, over the list: marked, and in no total. */
 .tx-waiting{margin-bottom:12px;border-style:dashed}
 .tx-wait .amt{color:var(--muted)}

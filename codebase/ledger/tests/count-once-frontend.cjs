@@ -32,7 +32,7 @@ test('the sentence about cards is drawn once, straight after the tiles, in quiet
   const html = homePage({ status: 'ok', data, message: '' });
   const note = '<p class="sub home-cards">£100 paid to credit card accounts is not counted here: what was bought on them is already in Spending.</p>';
   assert.equal(html.split(note).length, 2);
-  assert.ok(html.includes('Invested</span><b class="">£0</b></div></div>' + note));
+  assert.ok(html.includes('<dt>Invested</dt><dd><b>£0</b></dd></div></div></dl>' + note), html.slice(html.indexOf('Invested'), html.indexOf('Invested') + 200));   // the tiles are the one strip (0.46)
   assert.ok(text(html).includes('Spending 5% Debt repaid 3% Invested 0% Left over 93%'));
   assert.ok(html.includes('<b class="big pos">£1,850</b>'));
   // Quiet: not a warning, not red.
@@ -63,7 +63,7 @@ test('the sentence is escaped, and the section works no figure out for it', asyn
 });
 
 test('the sentence fits a 320px phone: it wraps, takes the full width and has no fixed width', () => {
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   const rule = /\.home-cards\{([^}]*)\}/.exec(css);
   assert.ok(rule !== null);
   assert.ok(rule[1].includes('overflow-wrap:anywhere') && rule[1].includes('max-width:none'));

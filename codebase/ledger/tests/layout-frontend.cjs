@@ -16,7 +16,7 @@ const { sectionSource } = require('./support/section-source.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const load = file => import(path.join(ROOT, file));
-const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
 const NASTY = '<img src=x onerror=alert(1)> & "Caf\u00e9"';
 const SAFE = '&lt;img src=x onerror=alert(1)&gt; &amp; &quot;Caf\u00e9&quot;';
 const sourceOf = name => (name === 'transactions' ? sectionSource('transactions') : read(`app/sections/${name}.js`));
@@ -56,9 +56,9 @@ test('the title row is one line on a wide window, wraps rather than overflows, a
   assert.ok(css.includes('.ph-t{flex:1 1 260px;min-width:0}'));
   assert.ok(css.includes('.ph-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;flex:0 1 auto;min-width:0}'));
   assert.ok(css.includes('@media(max-width:479px){.ph-t{flex-basis:100%}.ph-acts{flex:1 1 100%;justify-content:flex-start}'));
-  // The plain head is untouched, so Debts looks as it did.
+  // The plain head is untouched; under it Debts has the one strip like every other screen (0.46), and still no toolbar.
   assert.ok(css.includes('\n.ph{margin-bottom:18px}\n'));
-  assert.ok(read('app/sections/debts.js').includes('pageHead(') && !/toolbar\(|statStrip\(/.test(read('app/sections/debts.js')));
+  assert.ok(read('app/sections/debts.js').includes('pageHead(') && !/toolbar\(/.test(read('app/sections/debts.js')) && read('app/sections/debts.js').includes("statStrip(d.figures, { className: 'debt-figures' })"));
 });
 
 // ── 2. The toolbar ────────────────────────────────────────────────────────────
@@ -86,8 +86,9 @@ test('each screen that narrows its list does it in the toolbar: Transactions, Pa
   assert.equal(read('app/sections/categories.js').includes('search full'), false);
   assert.match(read('app/sections/payees.js'), /toolbar\(`<div class="search">[\s\S]*?id="payUnset"[\s\S]*?\{ className: 'pay-filter' \}\)/);
   assert.match(read('app/sections/budget.js'), /toolbar\(`<select id="budSub"[\s\S]*?variant: 'primary' \}\)\s*, '', \{ className: 'bud-set' \}\)/);
-  // Insights (0.45): which insight on the left, over which period on the right, and nothing else.
-  assert.match(read('app/sections/insights.js'), /toolbar\(`<label class="ins-pick" for="insView">[\s\S]*?`<div class="chips ins-spans" role="group"[\s\S]*?\{ className: 'ins-tools' \}\)/);
+  // Insights: which insight, then over which period, two dropdowns side by side (0.46) and nothing else.
+  assert.match(read('app/sections/insights.js'), /toolbar\(`<label class="ins-pick" for="insView">[\s\S]*?`<label class="ins-pick ins-span" for="insSpan">[\s\S]*?\{ className: 'ins-tools' \}\)/);
+  assert.ok(read('app/style/ledger-insights.css').includes('.tools.ins-tools{flex-wrap:nowrap;'));
 });
 
 // ── 3. The summary strip ──────────────────────────────────────────────────────
@@ -100,9 +101,9 @@ test('the strip is a list of labelled figures in one line: the first leads, ever
   assert.match(html, /<div class="strip-i"><svg class="ic"[\s\S]*?<\/svg><div><dt>Cash &amp; Bank<\/dt><dd><b>\u00a39,382<\/b><\/dd><\/div><\/div>/);
   assert.ok(html.endsWith('<div class="strip-i"><div><dt>Owed</dt><dd><b class="neg">\u2212\u00a34,058</b><small>two debts</small></dd></div></div></dl>'));
   assert.equal(html.match(/strip-i lead/g).length, 1);
-  // A figure with no value is its label and sentence; several sentences are one <small> each.
-  assert.equal(statStrip([{ label: 'Planned surplus', text: '', note: ['One.', '', 'Two.'] }], { className: 'one' }),
-    '<dl class="strip one"><div class="strip-i lead"><div><dt>Planned surplus</dt><dd><small>One.</small><small>Two.</small></dd></div></div></dl>');
+  // A figure with no value is its label and its note; a figure has one note at most (0.46): of several, the first that says something.
+  assert.equal(statStrip([{ label: 'Planned surplus', text: '', note: ['', 'One.', 'Two.'] }], { className: 'one' }),
+    '<dl class="strip one"><div class="strip-i lead"><div><dt>Planned surplus</dt><dd><small>One.</small></dd></div></div></dl>');
   const nasty = statStrip([{ label: NASTY, text: NASTY, tone: NASTY, note: NASTY }], { label: NASTY });
   assert.equal(nasty.includes('<img'), false);
   assert.equal(nasty.split(SAFE).length - 1, 5);
@@ -112,7 +113,8 @@ test('Accounts, Recurring, Goals and Budget each draw the server\u2019s figures 
   assert.ok(read('app/sections/accounts.js').includes("statStrip([{ label: d.net_worth.label, text: d.net_worth.text }, ...d.groups.map(g => ({ label: g.type_value, text: g.total_text, icon: g.type_icon }))], { className: 'acc-strip' })"));
   assert.ok(read('app/sections/recurring.js').includes("statStrip(d.figures, { className: 'rec-figures' })"));
   assert.ok(read('app/sections/goals.js').includes("statStrip(d.figures, { className: 'goal-strip' })"));
-  assert.ok(read('app/sections/budget.js').includes("note: [planned.line, planned.note] }], { className: 'one bud-plan' })"));
+  assert.ok(read('app/sections/budget.js').includes("statStrip(d.figures, { className: 'bud-figures' })"));
+  assert.ok(read('app/sections/debts.js').includes("statStrip(d.figures, { className: 'debt-figures' })") && read('app/sections/home.js').includes("statStrip(d.tiles, { className: 'home-tiles' })"));
   assert.equal(/class="card hero"|class="minis"|class="mini"/.test(read('app/sections/accounts.js')), false);
   assert.equal(/\.minis\{|\.mini\{/.test(css), false);
   // One row on a wide window, at most 72px tall with one line of figures; two to a row on a phone, the first across.

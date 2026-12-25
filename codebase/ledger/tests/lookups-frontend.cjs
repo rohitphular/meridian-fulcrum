@@ -39,7 +39,7 @@ test('the Categories section escapes server text, uses the shared search and har
   // Every value from the payload that reaches markup goes through esc().
   for (const field of ['subcategory_value', 'category_value', 'kind_value', 'scope_value', 'subtypes_text', 'action.label', 'subcategory_key']) {
     for (const match of source.matchAll(new RegExp('\\$\\{([^}]*' + field.replace('.', '\\.') + '[^}]*)\\}', 'g'))) {
-      assert.ok(/^esc\(|=== |\? /.test(match[1].trim()) || match[1].includes('esc('), `${field}: ${match[0]}`);
+      assert.ok(/^esc\(|^badge\(|=== |\? /.test(match[1].trim()) || match[1].includes('esc('), `${field}: ${match[0]}`);   // badge() escapes its label
     }
   }
   for (const word of ['essential', 'discretionary', 'Spending', 'Income', 'Budget target', 'Recurring']) assert.equal(source.includes(word), false, word);

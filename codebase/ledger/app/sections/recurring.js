@@ -4,7 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { loadOptions } from '../core/options.js';
 import { importButton } from './import-table.js';
-import { pageHead, statStrip, card, kindChip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { pageHead, statStrip, disclosure, badge, badges, card, kindChip, message, emptyState, button, icon, showMsg, listColumns, recordHead, recordCells, cardHead } from '../core/ui.js';
 import { chosenSides, blocked, needsSecond, payeeList, startConfirm, newRequestId } from './add.js';
 
 // Answers that mean the form on screen is out of date: the screen is loaded again.
@@ -100,13 +100,14 @@ export function recurringPage(r, options) {
   const offer = r.form === null && categories.length > 0;
   const head = pageHead('Recurring', d.sub, offer ? button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action) : '')
     + (d.note === '' ? '' : message('warn', d.note))
-    + statStrip(d.figures, { className: 'rec-figures' });
+    + statStrip(d.figures, { className: 'rec-figures' })
+    + disclosure(d.how);
   // Without the category lists there is nothing a recurring transaction could be.
   if (categories.length === 0) return head + card('', emptyState(d.empty_icon, d.form.empty_text));
   return head
     + (r.form === null ? '' : _form(r, d, addForm, categories, options.data.limits))
-    + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text, r.form === null ? button(d.add_label, { iconName: 'plus', data: { add: 'recurring' } }) : '') : `<div class="list rec-list">${d.rows.map(row => _row(row, r, d)).join('')}</div>`}</div>`
-    + (d.all.items.length === 0 ? '' : `<details class="card fold" id="recAll"${r.allOpen ? ' open' : ''}><summary>${esc(d.all.title)} <span class="badge">${esc(d.all.count_text)}</span></summary>`
+    + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text, r.form === null ? button(d.add_label, { iconName: 'plus', data: { add: 'recurring' } }) : '') : `<div class="list rec-list${listColumns(d).length < 2 ? '' : ' rt rt-recurring'}">${recordHead(d)}${d.rows.map(row => _row(row, r, d)).join('')}</div>`}</div>`
+    + (d.all.items.length === 0 ? '' : `<details class="card fold" id="recAll"${r.allOpen ? ' open' : ''}><summary>${esc(d.all.title)} ${badge(d.all.count_text)}</summary>`
       + `<div class="list">${d.all.items.map(item => _itemRow(item, r, d)).join('')}</div></details>`);
 }
 
@@ -122,14 +123,16 @@ export function occurrenceActs(row) {
 }
 
 // One expected item: the day, the name over one muted line, its status, and
-// the expected amount with the actual under it once done. A row the server
-// offers Confirm on shows it and the row's own actions (Skip) without a tap; a tap adds the server's sentence about the
-// row (how it came to be done, or what to look at first) and the row's actions.
+// the expected amount with the actual under it once done. One rule for what
+// can be done with a row (0.46): a tap, or Enter, opens it on the server's
+// sentence about it and everything it can do (skip it, edit it, untie it); the
+// three dots at its end say so. Only what the row is waiting for stands
+// beside it without a tap: Confirm, on a row that is due.
 function _row(row, r, d) {
   const open = r.open === row.key;
   const confirm = row.confirm === null ? '' : button(row.confirm.label, { iconName: row.confirm.icon, data: { confirm: row.key } });
   const item = _item(d, row.id);
-  const own = row.confirm !== null || open ? occurrenceActs(row) : '';
+  const own = open ? occurrenceActs(row) : '';
   const note = open && typeof row.note === 'string' && row.note !== '' ? `<span class="tx-ask">${esc(row.note)}</span>` : '';
   const acts = open && item !== undefined ? _acts(item.actions, d, row.id) : '';
   // The way to the transaction that stands for it (0.43), in the server's words.
@@ -138,8 +141,8 @@ function _row(row, r, d) {
   // One item (0.42): the row and, beside it on a wide window, what can be done with it.
   return `<div class="rec-item${open ? ' open' : ''}"><div class="row tap${open ? ' open' : ''}" data-open="${esc(row.key)}" role="button" tabindex="0" aria-expanded="${open}">`
     + `<span class="datechip" title="${esc(row.day_label)}"><b>${esc(row.day)}</b>${esc(row.month_short)}</span>`
-    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${row.badge === null ? '' : `<div class="fl"><span class="badge ${esc(row.badge.tone)}">${esc(row.badge.label)}</span></div>`}</div>`
-    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}<small>${esc(row.small_text)}</small></div></div>`
+    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${row.badge === null ? '' : `<div class="fl">${badge(row.badge.label, row.badge.tone)}</div>`}${recordCells(row, listColumns(d))}</div>`
+    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}<small>${esc(row.small_text)}</small></div><span class="more">${icon('more')}</span></div>`
     + (all === '' ? '' : `<div class="row-acts${confirm === '' ? '' : ' due'}">${all}</div>`) + '</div>';
 }
 
@@ -147,11 +150,11 @@ function _row(row, r, d) {
 function _itemRow(item, r, d) {
   const key = 'all:' + item.id;
   const open = r.open === key;
-  const flags = item.flags.map(flag => `<span class="badge ${esc(flag.tone)}">${esc(flag.label)}</span>`).join('');
+  const flags = badges(item.flags);
   return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(key)}" role="button" tabindex="0" aria-expanded="${open}">`
     + kindChip(item.icon, { key: item.kind_key, label: item.kind_value, icon: item.kind_icon })
     + `<div class="body"><div class="t">${esc(item.name)}</div><div class="m">${esc(item.line)}</div>${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
-    + `<div class="amt ${esc(item.tone)}">${esc(item.amount_text)}</div></div>`
+    + `<div class="amt ${esc(item.tone)}">${esc(item.amount_text)}</div><span class="more">${icon('more')}</span></div>`
     + (open ? `<div class="row-acts">${_acts(item.actions, d, item.id)}</div>` : '');
 }
 
@@ -198,7 +201,7 @@ function _form(r, d, addForm, categories, limits) {
     : `<button type="submit" class="primary" id="recSave"${off}>${icon(f.id === null ? 'plus' : 'check')}${f.id === null ? 'Add' : 'Save changes'}</button>${button('Cancel', { id: 'recCancel', iconName: 'x' })}`
       + (item !== null && item.can_stop === true ? `<span class="acc-end">${button(item.stop.label, { id: 'recStop', iconName: 'stop' })}</span>` : '');
 
-  return `<form class="card acc-form" id="recForm" novalidate autocomplete="off"><h2>${f.id === null ? esc(d.add_label) : `Edit ${esc(item === null ? '' : item.name)}`}</h2>`
+  return `<form class="card acc-form" id="recForm" novalidate autocomplete="off">${cardHead(f.id === null ? d.add_label : `Edit ${item === null ? '' : item.name}`)}`
     + (f.error === '' ? '' : message('err', f.error))
     + (item === null || item.note === '' ? '' : message('warn', item.note))
     + '<div class="form">'

@@ -90,11 +90,14 @@ test('the page is one insight: the title and its line, a dropdown of the server\
   assert.equal(insightsReadable(data), true);
   const html = insightsPage(screen(data));
   assert.ok(html.startsWith('<div class="ph'), html.slice(0, 80));
-  assert.ok(text(html).startsWith('Insights Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec. Show Spending by category Income and spending over time Where the money went Top payees Net worth over time Debt What changed Last 7 days Last week Last 30 days Last month Last 6 months Last 12 months This year'));
+  assert.ok(text(html).startsWith('Insights Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec. Show Spending by category Income and spending over time Where the money went Top payees Net worth over time Debt What changed Period Last 7 days Last week Last 30 days Last month Last 6 months Last 12 months This year'));
   // The dropdown: the server's list, in its order, with its choice chosen and its own label.
-  assert.deepEqual([...html.matchAll(/<option value="([a-z]+)"( selected)?>/g)].map(match => [match[1], match[2] !== undefined]), VIEWS.map(key => [key, key === 'categories']));
+  assert.deepEqual([...html.split('<select id="insView">')[1].split('</select>')[0].matchAll(/<option value="([a-z]+)"( selected)?>/g)].map(match => [match[1], match[2] !== undefined]), VIEWS.map(key => [key, key === 'categories']));
   assert.ok(html.includes('<label class="ins-pick" for="insView"><span>Show</span><select id="insView">'));
-  assert.ok(html.includes('<div class="chips ins-spans" role="group" aria-label="Period">') && html.includes('data-span="6m" aria-pressed="true"') && count(html, 'aria-pressed="true"') === 1);
+  // The period is a second dropdown beside the first (0.46): the server's list, in its order, with its choice chosen and its own label.
+  assert.ok(html.includes('<label class="ins-pick ins-span" for="insSpan"><span>Period</span><select id="insSpan">') && html.includes('<option value="6m" selected>Last 6 months</option>'));
+  assert.deepEqual([...html.split('<select id="insSpan">')[1].split('</select>')[0].matchAll(/<option value="(\w+)"( selected)?>/g)].map(match => [match[1], match[2] !== undefined]), data.spans.map(span => [span.value, span.value === '6m']));
+  assert.equal(html.includes('ins-spans'), false);
   // One of each, in reading order: the finding, the figures, the chart, the table.
   assert.deepEqual([count(html, 'id="insTitle"'), count(html, '<dl class="strip ins-strip"'), count(html, 'class="card ins-chart"'), count(html, 'id="insChart"'), count(html, 'class="card ins-figs"'), count(html, '<table')], [1, 1, 1, 1, 1, 1]);
   const order = ['id="insTitle"', '<dl class="strip ins-strip"', 'class="card ins-chart"', 'class="card ins-figs"'].map(piece => html.indexOf(piece));
@@ -236,8 +239,8 @@ test('Insights has no rules of its own: other insights, words, periods and numbe
   node.chart.items = [{ key: 'h1', label: 'North herd', value: 91, text: '91 stripes', note: '', slot: 4, drill: '', tip: { title: 'North herd', rows: [], hint: '' } }];
   node.table = { caption: 'Herds', columns: [{ label: 'Herd', numeric: false }, { label: 'Stripes', numeric: true }], rows: [{ key: 'h1', mark: 'h1', drill: '', slot: 4, cells: [{ text: 'North herd', sort: 'North herd', tone: '' }, { text: '91', sort: 91, tone: 'pos' }] }], foot: null, sort: { column: 1, dir: 'down' }, more_text: '' };
   const html = insightsPage(screen(other));
-  assert.ok(text(html).startsWith('Trends') && html.includes('<span>Look at</span>') && html.includes('aria-label="Over"'));
-  assert.ok(html.includes('<option value="zebra" selected>Stripes by herd</option>') && html.includes('data-span="3w" aria-pressed="true">Three weeks</button>'));
+  assert.ok(text(html).startsWith('Trends') && html.includes('<label class="ins-pick" for="insView"><span>Look at</span>') && html.includes('<label class="ins-pick ins-span" for="insSpan"><span>Over</span>'));
+  assert.ok(html.includes('<option value="zebra" selected>Stripes by herd</option>') && html.includes('<option value="3w" selected>Three weeks</option>'));
   assert.ok(html.includes('>Seven herds, 91 stripes.</h2>') && html.includes('A view nobody wrote the page for.') && html.includes('<b class="neg">7</b><small>all counted</small>'));
   assert.ok(html.includes('<h3 class="ins-h">In numbers</h3>') && html.includes('<i class="ch-sw ch-s4"></i><span>North herd</span>') && html.includes('<td class="n pos">91</td>'));
   // No name of a view, a period or a tab is written in the page's own files.
@@ -260,8 +263,8 @@ test('an empty book: the server\u2019s sentence with its icon and the way to add
   const html = insightsPage(screen(data));
   assert.ok(html.includes('<div class="card"><div class="empty">') && text(html).includes('Nothing to show yet.'));
   assert.ok(html.includes('<button type="button" id="insAdd" class="primary">') && text(html).includes('New transaction'));
-  assert.deepEqual([count(html, 'id="insBody"'), count(html, 'id="insChart"'), count(html, '<option value="worth" selected>'), count(html, '<option ')], [0, 0, 1, 7]);
-  assert.ok(html.includes('data-span="6m" aria-pressed="true"'));
+  assert.deepEqual([count(html, 'id="insBody"'), count(html, 'id="insChart"'), count(html, '<option value="worth" selected>'), count(html.split('<select id="insView">')[1].split('</select>')[0], '<option ')], [0, 0, 1, 7]);
+  assert.ok(html.includes('<option value="6m" selected>'));
 });
 
 test('loading, a failure with Try again, and an answer that cannot be read; the two controls stay while another choice is on its way', async () => {
@@ -276,7 +279,7 @@ test('loading, a failure with Try again, and an answer that cannot be read; the 
   // While "Debt over 12 months" is on its way, the dropdown already says Debt and the pressed period is 12 months.
   const lists = { views: data.views, spans: data.spans, view_label: data.view_label, span_label: data.span_label };
   const waiting = insightsPage({ ...base, status: 'loading', lists, view: 'debt', span: '12m' });
-  assert.ok(waiting.includes('<option value="debt" selected>') && waiting.includes('data-span="12m" aria-pressed="true"') && count(waiting, ' selected>') === 1 && waiting.includes('role="status"'));
+  assert.ok(waiting.includes('<option value="debt" selected>') && waiting.includes('<option value="12m" selected>') && count(waiting, ' selected>') === 2 && waiting.includes('role="status"'));
   // What is kept on the device is two names and nothing else; anything odd is forgotten.
   assert.deepEqual([keptChoice('{"view":"debt","span":"12m"}'), keptChoice('{"view":"<x>","span":7}'), keptChoice('nonsense'), keptChoice(null), keptChoice('[]')],
     [{ view: 'debt', span: '12m' }, { view: '', span: '' }, { view: '', span: '' }, { view: '', span: '' }, { view: '', span: '' }]);
@@ -314,9 +317,10 @@ test('choosing an insight or a period asks the server once, with both; a drill, 
       const button = { id, dataset, getAttribute: name => (name === 'aria-pressed' ? pressed : null) };
       for (const fn of root().listeners.click.slice()) fn({ target: { closest: selector => (selector === 'button' ? button : null) } });
     };
-    const choose = value => { for (const fn of root().listeners.change.slice()) fn({ target: { id: 'insView', value } }); };
-    // The period on screen is not asked for again.
-    click({ span: '6m' }, 'true');
+    const choose = (value, id = 'insView') => { for (const fn of root().listeners.change.slice()) fn({ target: { id, value } }); };
+    // The period on screen is not asked for again: not from the dropdown, and not from a button that offers it.
+    choose('6m', 'insSpan');
+    click({ span: '6m' });
     await settle();
     assert.equal(seen.length, 1);
     // Another insight: one request, carrying it.
@@ -326,10 +330,10 @@ test('choosing an insight or a period asks the server once, with both; a drill, 
     assert.deepEqual(seen.at(-1), { action: 'view_insight', view: 'flow' });
     assert.ok(dom.mount.innerHTML.includes('You kept 51% of your income over 4 months'));
     // Another period: one request, carrying both.
-    click({ span: '12m' });
+    choose('12m', 'insSpan');
     await settle();
     assert.deepEqual([seen.length, seen.at(-1)], [3, { action: 'view_insight', view: 'flow', span: '12m' }]);
-    assert.ok(dom.mount.innerHTML.includes('data-span="12m" aria-pressed="true"'));
+    assert.ok(dom.mount.innerHTML.includes('<option value="12m" selected>'));
     assert.equal([...KEPT.entries()].find(([key]) => key.includes('insights'))?.[1], '{"view":"flow","span":"12m"}');
     // A drill, the way back, a sort: all from the answer in hand.
     const before = seen.length;
@@ -403,7 +407,7 @@ test('the screen keeps to the page\u2019s rules: one stylesheet of its own from 
   const css = read('app/style/ledger-insights.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = selector => { const at = css.indexOf(selector + '{'); assert.ok(at !== -1, selector); return css.slice(at + selector.length + 1, css.indexOf('}', at)); };
   // The old cards are gone from the other sheets.
-  assert.equal(/\.ins-(col|plot|slot|bar|stack|srow|grid|fig|legend|t-)/.test(read('app/style/ledger.css') + read('app/style/ledger-additions.css')), false);
+  assert.equal(/\.ins-(col|plot|slot|bar|stack|srow|grid|fig|legend|t-)/.test(read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css')), false);
   assert.ok(rule('.ins-sort').includes('min-height:44px') && rule('.ch-key').includes('min-height:44px') && rule('.ins-back').includes('width:44px;height:44px'));
   assert.ok(rule('.ins-table button.ins-open').includes('min-height:44px') && rule('.ins-crumbs button.link').includes('min-height:44px'));
   // The chart can never be wider than its card, and is at least 220px tall.

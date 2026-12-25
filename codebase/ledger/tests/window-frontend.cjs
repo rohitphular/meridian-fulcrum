@@ -114,7 +114,7 @@ test('the Sync card says where the sheet starts, what is frozen, what the next s
   s.data.sync.due_text = 'A new month has started since the last sync: the next sync moves the cut-off to 1 Sep 2026.';
   const job = check => ({ status: 'ok', data: { rows: [{ label: 'In Postgres', text: '10' }, check], tables: [], sync: { running: false, steps: [], message: '' } }, message: '', running: false, steps: [] });
   const html = syncCard(s, job({ label: 'Balance check', text: 'Sheet and Postgres agree on every account', tone: 'pos' }), 'local');
-  assert.match(text(html), /Running as Local Sheet holds from 1 Aug 2026 Transactions in the sheet 3 Frozen Anything before 1 Aug 2026 cannot be added, edited or deleted In Postgres 10 Balance check Sheet and Postgres agree on every account A new month has started since the last sync: the next sync moves the cut-off to 1 Sep 2026\. Sync now$/);
+  assert.match(text(html), /Running as Local Sheet holds from 1 Aug 2026 Transactions in the sheet 3 Frozen Anything before 1 Aug 2026 cannot be added, edited or deleted In Postgres 10 Balance check Sheet and Postgres agree on every account A new month has started since the last sync: the next sync moves the cut-off to 1 Sep 2026\. Sync now About this Opened on your machine\..*$/);   // where the app runs is behind the card's disclosure (0.46)
   assert.match(html, /<span class="sync-res pos"><svg[\s\S]*?<\/svg><span>Sheet and Postgres agree on every account<\/span><\/span>/);
   const bad = syncCard(s, job({ label: 'Balance check', text: '<b>Bank</b> differs', tone: 'neg" onclick="x' }), 'local');
   assert.equal(bad.includes('<b>Bank'), false);
@@ -133,6 +133,6 @@ test('after a sync everything is asked for again, so the header\u2019s note abou
   assert.equal(source.match(/_syncEnd\(/g).length, 4, 'the definition, the answer itself, and the two ways a lost answer is followed');
   for (const word of ['Sheet holds from', 'Frozen', 'Balance check', 'cut-off', 'agree']) assert.equal(sectionFiles('settings').map(code).join('\n').includes(word), false, word);
   assert.match(sectionSource('add'), /form\.earliest_at !== '' \? ` min="\$\{esc\(form\.earliest_at\)\}"` : ''/);
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   for (const rule of ['.sync-due', '.held-text', '.held-hint', '.held-note']) assert.ok(css.includes(rule), rule);
 });

@@ -4,7 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { importButton } from './import-table.js';
-import { pageHead, toolbar, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { pageHead, toolbar, card, cardHead, chip, message, emptyState, button, icon, showMsg, disclosure, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
 // Answers that mean the row on screen is out of date: the list is loaded again.
@@ -95,11 +95,12 @@ function _page() {
     + '<div class="pay-split"><div id="payTop"></div><div id="payList"></div></div>';
 }
 
-// What the server says about the all-time figures: a quiet line, or a warning
-// when the report is old or in another currency.
+// What the server says about the all-time figures: a warning when the report
+// is old or in another currency. Where they are when there are none yet is
+// not a warning: it is said behind the disclosure (0.46).
 export function reportNote(report) {
   if (report === null || typeof report !== 'object' || typeof report.note !== 'string' || report.note === '') return '';
-  return report.exists === true ? message('warn', report.note) : `<p class="hint report-note">${esc(report.note)}</p>`;
+  return report.exists === true ? message('warn', report.note) : '';
 }
 
 // A payee's total in the sheet and, under it, the same payee over the whole
@@ -110,16 +111,10 @@ export function payeeAmount(row) {
   return `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}${all === '' ? '' : `<small class="pay-all">${esc(all)}</small>`}</div>`;
 }
 
-// What the three summaries cover, in the server's words, once the sheet holds
-// only the last months. Nothing before that, or from a server that says nothing.
-export function cardsNote(text) {
-  return typeof text !== 'string' || text === '' ? '' : `<p class="hint pay-cover">${esc(text)}</p>`;
-}
-
 function _card(entry) {
   const rows = entry.rows.map(row =>
     `<tr><td${row.unset ? ' class="mut"' : ''}>${esc(row.label)}</td><td class="n">${esc(row.amount_text)}</td><td class="n mut">${esc(row.share_text)}</td></tr>`).join('');
-  return `<div class="card"><h2>${esc(entry.title)}</h2>${entry.rows.length === 0 ? `<p class="mut pay-none">${esc(entry.empty_text)}</p>` : `<table><tbody>${rows}</tbody></table>`}</div>`;
+  return `<div class="card">${cardHead(entry.title)}${entry.rows.length === 0 ? `<p class="mut pay-none">${esc(entry.empty_text)}</p>` : `<table><tbody>${rows}</tbody></table>`}</div>`;
 }
 
 // Draws everything but the search box, so typing is never interrupted.
@@ -128,22 +123,29 @@ function _paint() {
   if (el('payAdd') !== null) el('payAdd').innerHTML = state.payees.mode === 'new' && canAdd(d) ? tieHints(_new()) : '';
   if (el('payList') === null) return;
   el('payRoot').querySelector('.ph .sub').textContent = d.summary;
-  el('payNotes').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report);
-  el('payTop').innerHTML = cardsNote(d.cards_note) + `<div class="grid pay-cards">${d.cards.map(_card).join('')}</div>`;
+  el('payNotes').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report) + disclosure(d.how);
+  el('payTop').innerHTML = `<div class="grid pay-cards">${d.cards.map(_card).join('')}</div>`;
   const unset = el('payUnset');
   unset.setAttribute('aria-pressed', String(d.filter.unset_only === true));
   unset.textContent = d.unset.label;
-  el('payList').innerHTML = tieHints(`<div class="card">${d.rows.length === 0 ? emptyState('search', d.empty_text) : d.rows.map(_row).join('')}</div>`);
+  // The list in the server's columns (0.46), in the order the heading pressed asks for.
+  const columns = listColumns(d);
+  const sort = state.payees.sort ?? null;
+  const rows = sortRecords(d.rows, sort);
+  el('payList').innerHTML = tieHints(`<div class="card${columns.length < 2 ? '' : ' rt rt-payees'}">${d.rows.length === 0 ? emptyState('search', d.empty_text) : recordHead(d, { sort }) + rows.map(row => _row(row, columns)).join('')}</div>`);
 }
 
-function _row(row) {
+// One payee: its tile, name and line, its cells for a wide window, its total,
+// and the three dots that say the row opens on several actions.
+function _row(row, columns) {
   const p = state.payees;
   const open = p.open === row.id;
-  const flags = row.flags.map(flag => `<span class="badge ${esc(flag.tone)}">${esc(flag.label)}</span>`).join('');
+  const flags = badges(row.flags);
   return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
     + chip(row.icon)
-    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
-    + payeeAmount(row)
+    + `<div class="body"><div class="t">${esc(row.name)}${flags === '' ? '' : ' ' + flags}</div><div class="m">${esc(row.line)}</div>${recordCells(row, columns)}</div>`
+    + (payeeAmount(row) || '<div class="amt"></div>')
+    + `<span class="more">${icon('more')}</span>`
     + '</div>'
     + (!open ? '' : p.mode === 'edit' ? _edit(row) : p.mode === 'merge' ? _merge(row) : `<div class="row-acts">${p.mode === 'retire' ? _retire(row) : _actions(row)}</div>`);
 }
@@ -182,7 +184,7 @@ function _edit(row) {
 // title and hint, then the fields.
 function _new() {
   const words = state.payees.data.add;
-  return `<div class="card pay-new"><h2>${esc(words.title)}</h2><p class="hint">${esc(words.hint)}</p>${_edit(null)}</div>`;
+  return `<div class="card pay-new">${cardHead(words.title)}<p class="hint">${esc(words.hint)}</p>${_edit(null)}</div>`;
 }
 
 // The first press opened this; the second, on the button that says how many
@@ -203,6 +205,8 @@ function _retire(row) {
 }
 
 const _find = id => state.payees.data.rows.find(row => row.id === id);
+// The heading that was pressed keeps the keyboard after the list is drawn again.
+const byAttrFocus = key => [...el('payList').querySelectorAll('.rt-sort')].find(node => node.dataset.sort === key)?.focus({ preventScroll: true });
 
 // ── Typed values ──────────────────────────────────────────────────────────────
 
@@ -333,6 +337,13 @@ function _attachEvents() {
     if (b !== null && b.id === 'payRetry') { _load(); return; }
     if (p.status !== 'ok') return;
     if (b !== null && b.id === 'payUnset') { p.unset = !p.unset; _refresh(); return; }
+    // A heading of the list: the rows in that column's order, the other way on a second press.
+    if (b !== null && b.dataset.sort !== undefined) {
+      p.sort = nextSort(listColumns(p.data), p.sort ?? null, b.dataset.sort);
+      _paint();
+      byAttrFocus(b.dataset.sort);
+      return;
+    }
     if (b !== null && (b.id === 'payNew' || b.dataset.add !== undefined)) { _openNew(); return; }
     if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (b !== null && b.dataset.act === 'cancel-new') { _closeNew(); return; }

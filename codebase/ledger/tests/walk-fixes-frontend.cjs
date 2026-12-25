@@ -107,7 +107,7 @@ test('Accounts lists the closed accounts under a fold, in the server\u2019s word
     await p.show();
     const closed = p.state.accounts.data.closed;
     const html = strip(p.html());
-    assert.ok(html.includes(`<details class="card fold" id="accClosed"><summary>${closed.title} <span class="badge">2</span></summary><p class="sub">${closed.hint}</p><div class="list">`));
+    assert.ok(html.includes(`<details class="card fold" id="accClosed"><summary>${closed.title} <span class="badge b-neutral">2</span></summary><p class="hint acc-closed-hint">${closed.hint}</p><div class="list">`));
     // After the groups, and each closed account once, with its last line.
     assert.ok(html.indexOf('id="accClosed"') > html.indexOf('<div class="cols">'));
     const fold = html.slice(html.indexOf('id="accClosed"'));

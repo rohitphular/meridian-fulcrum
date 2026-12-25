@@ -78,7 +78,9 @@ function viewRecurring_(params) {
     };
   };
 
-  let income = 0, commitments = 0, skippedCount = 0;
+  let income = 0, commitments = 0, skippedCount = 0, doneCount = 0, dueCount = 0;
+  const frequencyLabel = {};
+  frequencies.forEach(function(entry) { frequencyLabel[entry.value] = entry.label; });
   const repaidBy = {}, spentBy = {}, loanRepaidBy = {}, costBy = {};
   const rows = [];
   const recurring = readRecurring_();
@@ -106,6 +108,8 @@ function viewRecurring_(params) {
       const skipped = found.state === 'skipped';
       const status = match !== null ? 'done' : skipped ? 'skipped' : date <= today ? 'due' : 'upcoming';
       // One that was skipped is not expected: it is in none of the figures.
+      if (status === 'done') doneCount++;
+      if (status === 'due') dueCount++;
       if (skipped) skippedCount++;
       else {
         if (item.kind === INCOME_KIND) income += inDisplay(item.amount, item.currency);
@@ -135,9 +139,20 @@ function viewRecurring_(params) {
         status:      status,
         // A due row has no badge: it shows Confirm instead. `recorded` is one a
         // transaction saved without Confirm stands for (occurrenceBook_).
-        badge:       found.state === 'confirmed' ? { label: 'done', tone: 'done' } : found.state === 'recorded' ? { label: 'recorded', tone: 'done' }
-          : skipped ? { label: 'skipped', tone: '' } : status === 'upcoming' ? { label: 'upcoming', tone: '' }
-          : item.usable ? null : { label: 'needs editing', tone: 'warn' },
+        badge:       found.state === 'confirmed' ? screenBadge_('done', 'positive') : found.state === 'recorded' ? screenBadge_('recorded', 'positive')
+          : skipped ? screenBadge_('skipped', 'neutral') : status === 'upcoming' ? screenBadge_('upcoming', 'neutral')
+          : item.usable ? null : screenBadge_('needs editing', 'warning'),
+        // The row in the columns of a wide window (0.46). Its status is always
+        // said there, a due one included.
+        cells: {
+          detail:    item.endText,
+          category:  item.subcategory,
+          account:   item.accountsText,
+          frequency: Object.prototype.hasOwnProperty.call(frequencyLabel, textOf_(row.frequency)) ? frequencyLabel[textOf_(row.frequency)] : '',
+          status:    found.state === 'confirmed' ? screenBadgeCell_('Done', 'positive') : found.state === 'recorded' ? screenBadgeCell_('Recorded', 'positive')
+            : skipped ? screenBadgeCell_('Skipped', 'neutral') : status === 'upcoming' ? screenBadgeCell_('Upcoming', 'neutral')
+            : item.usable ? screenBadgeCell_('Due', 'warning') : screenBadgeCell_('Needs editing', 'warning'),
+        },
         amount_text: item.amountText,
         small_text:  status === 'done' ? 'actual ' + actualText : skipped ? 'not expected' : 'expected',
         tone:        item.tone,
@@ -214,7 +229,7 @@ function viewRecurring_(params) {
       kind_value:  kindMark_(item.category).kind_value,
       kind_icon:   kindMark_(item.category).kind_icon,
       line:        [item.subcategory, item.accountsText, scheduleText_(row), item.endText].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
-      flags:       ended(item) ? [{ label: 'ended', tone: '' }] : !isActive_(row) ? [{ label: 'off', tone: '' }] : [],
+      flags:       ended(item) ? [screenBadge_('ended', 'neutral')] : !isActive_(row) ? [screenBadge_('off', 'neutral')] : [],
       amount_text: item.amountText,
       tone:        item.tone,
       actions:     recurringActions_().map(function(action) { return action.key; }),
@@ -251,6 +266,9 @@ function viewRecurring_(params) {
   });
 
   const missing = Object.keys(noRate);
+  // What Commitments is made of, and what is left out of it so that it is counted once.
+  const commitmentsDetail = 'bills and debt repayments' + (split.cards > 0 ? '; ' + money(split.cards, display, 0) + ' to ' + split.words + ' is already counted as bills' : '')
+    + (costRepaid > 0 ? '; ' + money(costRepaid, display, 0) + ' of the repayments pays interest and fees already counted as bills' : '');
   const figure = function(key, label, amount, tone, note) {
     return { key: key, label: label, amount: amountText_(amount), text: money(amount, display, 0), tone: tone, note: note };
   };
@@ -261,12 +279,23 @@ function viewRecurring_(params) {
       month_label:      monthOption.label,
       today:            today,
       display_currency: display,
-      sub:              'Nothing is posted until you confirm it.' + (skippedCount === 0 ? '' : ' ' + skippedCount + ' skipped in ' + monthOption.label + (skippedCount === 1 ? ' is' : ' are') + ' left out of the figures.'),
+      // One line of facts (0.46): how many are expected, and where they stand.
+      sub:              rows.length === 0 ? '' : screenFacts_([rows.length - skippedCount + ' expected', doneCount === 0 ? '' : doneCount + ' recorded',
+        dueCount === 0 ? '' : dueCount + ' to confirm', skippedCount === 0 ? '' : skippedCount + ' skipped']),
+      // The rules and how the figures are reached, behind the disclosure.
+      how:              screenHow_(all.length === 0 ? [] : ['Nothing is posted until you confirm it.',
+        'The figures are a plan: what is expected in ' + monthOption.label + ', in ' + display + ' at the latest rate.',
+        'Commitments: ' + commitmentsDetail + '.',
+        skippedCount === 0 ? '' : skippedCount + ' skipped in ' + monthOption.label + (skippedCount === 1 ? ' is' : ' are') + ' left out of the figures.']),
+      columns: [
+        screenColumn_('date', 'Date', { kind: 'lead' }), screenColumn_('name', 'Name'), screenColumn_('category', 'Category'), screenColumn_('account', 'Account'),
+        screenColumn_('frequency', 'Frequency'), screenColumn_('status', 'Status'), screenColumn_('amount', 'Amount', { numeric: true }), screenColumn_('actions', 'Actions', { kind: 'actions' }),
+      ],
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       figures: [
         figure('income', 'Expected income', income, 'pos', ''),
-        figure('commitments', 'Commitments', commitments, '', 'bills and debt repayments' + (split.cards > 0 ? '; ' + money(split.cards, display, 0) + ' to ' + split.words + ' is already counted as bills' : '')
-          + (costRepaid > 0 ? '; ' + money(costRepaid, display, 0) + ' of the repayments pays interest and fees already counted as bills' : '')),
+        // Under the figure, its few words; the whole sentence (`detail`) is said behind the disclosure (0.46).
+        Object.assign(figure('commitments', 'Commitments', commitments, '', 'bills and debt repayments'), { detail: commitmentsDetail }),
         // Red only when what is expected does not cover what is committed.
         figure('left', 'Left after commitments', left, left < 0 ? 'neg' : '', ''),
       ],

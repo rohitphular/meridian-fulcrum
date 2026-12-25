@@ -158,7 +158,7 @@ test('Recurring and Budget count it once too: a recurring card repayment is left
   recurring('Rupee card', 'debt-repayment', { from_account_id: s.ids.rupees, to_account_id: s.ids.icici }, '11500');
   view = s.ok(s.runtime.get({ action: 'view_recurring', month: '2026-12' }));
   assert.deepEqual([figure('income').amount, figure('commitments').amount, figure('left').amount], ['2000.00', '1400.00', '600.00']);
-  assert.equal(figure('commitments').note, 'bills and debt repayments; £10 to credit card accounts is already counted as bills');
+  assert.equal(figure('commitments').detail, 'bills and debt repayments; £10 to credit card accounts is already counted as bills');
   // Both are still expected, with Confirm, like any other.
   assert.deepEqual(view.rows.map(row => row.name).sort(), ['Card', 'Loan', 'Netflix', 'Pay', 'Rent', 'Rupee card']);
   assert.equal(view.rows.find(row => row.name === 'Card').confirm.prefill.subcategory_key, 'debt-repayment');

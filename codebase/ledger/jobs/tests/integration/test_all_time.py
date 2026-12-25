@@ -61,7 +61,7 @@ def test_every_payees_all_time_figures_and_the_three_summaries_are_what_the_shee
         row = _payees(live)[1][name]
         assert live.post(action="update_payee", id=row["id"], expected_updated_at=row["updated_at"], **{**row["form"], **fields})["ok"] is True
     before, rows_before = _payees(live)
-    assert before["summary"] == "5 payees. Totals cover everything recorded." and before["cards_note"] == ""
+    assert before["summary"] == "5 payees \u00b7 \u00a3140 spent" and before["covers_text"] == "Totals cover everything recorded." and before["cards_note"] == ""
     assert all(len(card["rows"]) > 1 for card in before["cards"])
     assert _figures(rows_before["Toy Shop"]) == (1, "10.00", "0.00")
 

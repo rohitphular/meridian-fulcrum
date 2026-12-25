@@ -396,7 +396,7 @@ test('the screen holds no rule of its own: no arithmetic on money, no comparison
   const markup = source.split('// \u2500\u2500 Loading and sending')[0].split('// \u2500\u2500 Markup')[1];
   const loose = [...new Set([...markup.matchAll(/\$\{([^}]*)\}/g)].map(match => match[1]).filter(inner => !/^esc\(/.test(inner)))].sort();
   // Each of these is markup made by a helper that escapes, a fixed word, or a fixed class: none is a value put in raw.
-  assert.deepEqual(loose, ["back", "button(d.again_label, { id: 'recAgain', iconName: 'check' ", "fact.tone === 'warn' ? 'neg' : ''", "icon('check')", "icon('search')", "links",
+  assert.deepEqual(loose, ["back", "button(d.again_label, { id: 'recAgain', iconName: 'check' ", "cardHead(p.list_title)", "fact.tone === 'warn' ? 'neg' : ''", "icon('check')", "icon('search')", "links",
     "message('ok', r.done)", "message(p.tone === 'ok' ? 'ok' : 'warn', p.status_text)", "r.busy ? ' disabled' : ''", "r.error === '' ? '' : message('err', r.error)", "r.replace === true ? ' checked' : ''", "save"]);
   const accounts = read('app/sections/accounts.js');
   assert.ok(accounts.includes('<span>${esc(note.text)}</span>'));
@@ -404,7 +404,7 @@ test('the screen holds no rule of its own: no arithmetic on money, no comparison
   // After a save the page asks for everything again; it never edits what it holds.
   assert.ok(source.includes("document.dispatchEvent(new CustomEvent('lg:reload'));"));
   // The controls are full height and the layout breaks rather than overflows.
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   assert.ok(css.includes('.rec-check{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}'));
   assert.ok(css.includes('@media(max-width:520px){.rec-end>button{flex:1 1 100%}}'));
   assert.ok(css.includes('.row .m.acc-rec{display:flex;gap:5px;align-items:flex-start;white-space:normal;overflow:visible;overflow-wrap:anywhere}'));

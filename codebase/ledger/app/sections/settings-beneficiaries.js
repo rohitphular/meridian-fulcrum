@@ -3,7 +3,8 @@ import { tieHints, focusNext, takeFocus, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
-import { card, chip, message, emptyState, button, icon, showMsg, hideMsg } from '../core/ui.js';
+import { card, badges, chip, message, emptyState, button, icon, showMsg, hideMsg } from '../core/ui.js';
+import { about } from './settings-sync.js';
 
 // Settings → the Beneficiaries card: who spending can be for. The rows, the
 // fields of the open one (each saved as it is changed), adding and retiring.
@@ -26,16 +27,15 @@ export function beneficiariesCard(b) {
   if (b.status === 'failed') return card(title, message('err', b.message) + button('Try again', { id: 'benRetry', iconName: 'sync', variant: 'primary' }));
   if (b.status !== 'ok') return card(title, '<p class="mut" role="status">Loading beneficiaries…</p>');
   const d = b.data;
-  return card(title, `<p class="hint ben-sub">${esc(d.summary)}</p>`
-    + (d.rows.length === 0 ? emptyState('users', d.empty_text) : d.rows.map(row => _benRow(b, row)).join(''))
+  return card(title, (d.rows.length === 0 ? emptyState('users', d.empty_text) : d.rows.map(row => _benRow(b, row)).join(''))
     + `<form class="ben-add" id="benAdd" novalidate autocomplete="off">${b.addError === '' ? '' : message('err', b.addError)}`
     + `<div class="ctl"><input id="benName" aria-label="${esc(d.add.label)}" autocapitalize="words"${maxLength(d.limits, 'name')} placeholder="${esc(d.add.label)}" value="${esc(b.name)}">`
-    + `<button type="submit" id="benAddSave">${icon('plus')}${esc(d.add.button)}</button></div></form>`);
+    + `<button type="submit" id="benAddSave">${icon('plus')}${esc(d.add.button)}</button></div></form>` + about(state.settings, [d.summary]));
 }
 
 function _benRow(b, row) {
   const open = b.open === row.beneficiary_key;
-  const flags = row.flags.map(flag => `<span class="badge ${esc(flag.tone)}">${esc(flag.label)}</span>`).join('');
+  const flags = badges(row.flags);
   return `<div class="row tap${open ? ' open' : ''}" data-ben="${esc(row.beneficiary_key)}" role="button" tabindex="0" aria-expanded="${open}">`
     + chip(row.icon)
     + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div></div>`

@@ -253,7 +253,7 @@ for (const seed of SEEDS) {
       same(display + ' Recurring income', figure('income'), expected.income);
       same(display + ' Recurring commitments', figure('commitments'), expected.commitments);
       same(display + ' Recurring left', figure('left'), expected.income - expected.commitments);
-      assert.ok(recurring.figures.find(entry => entry.key === 'commitments').note.endsWith('; ' + money(expected.cards / 100, display, 0) + ' to credit card accounts is already counted as bills'));
+      assert.ok(recurring.figures.find(entry => entry.key === 'commitments').detail.endsWith('; ' + money(expected.cards / 100, display, 0) + ' to credit card accounts is already counted as bills'));
       assert.equal(recurring.rows.length, w.plan.length);
 
       // Net worth today: each account at the latest rates, to the penny, then added.

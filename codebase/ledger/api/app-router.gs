@@ -449,6 +449,8 @@ function ping_() {
       version:      APP_VERSION,
       data_version: dataVersion_(),
       totp_enabled: totpEnabled_(),
+      // What Settings says about the authenticator code. Off is a choice, said plainly (0.46).
+      totp_text:    totpEnabled_() ? 'Required at sign-in' : 'Off',
       server_time:  nowIso_(),
     },
   };
