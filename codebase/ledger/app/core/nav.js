@@ -204,6 +204,16 @@ const _LAYERS = {
     if (s.beneficiaries.retiring === true) { s.beneficiaries.retiring = false; return true; }
     return false;
   },
+  // Insights (0.45): what was opened inside a view is left one level at a time; the keyboard goes back to the mark that was opened.
+  insights: s => {
+    const i = s.insights;
+    if (!Array.isArray(i.path) || i.path.length === 0) return false;
+    const left = i.path[i.path.length - 1];
+    // `back` names what was left: the chart is drawn after the screen, and puts the keyboard on that mark (insights.js).
+    Object.assign(i, { path: i.path.slice(0, -1), selected: '', sort: null, back: left });
+    focusNext('#insTitle');
+    return true;
+  },
   add: s => (s.add.pick === true ? (s.add.pick = false, s.add.q = '', true) : false),
 };
 
@@ -246,6 +256,8 @@ export function layerOpen(s) {
   if (s.section === 'goals') return s.goals.form !== null;
   if (s.section === 'payees') return s.payees.mode !== null;
   if (s.section === 'settings') return s.settings.editing !== null;
+  // A node opened inside a view of Insights: Back leaves it first.
+  if (s.section === 'insights') return Array.isArray(s.insights.path) && s.insights.path.length > 0;
   return false;
 }
 

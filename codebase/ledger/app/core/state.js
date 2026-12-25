@@ -104,9 +104,15 @@ export const state = {
   // Debts as of today, with the cost of debt for `month` (view_debts).
   debts: { status: 'idle', data: null, message: '' },
 
-  // Insights (view_insights). `span` is the period chosen from the server's
-  // list ('' until one is chosen: the server's default); it survives a reload.
-  insights: { status: 'idle', data: null, message: '', span: '' },
+  // Insights (view_insight, since 0.45): one insight at a time. `view` and
+  // `span` are the insight and the period chosen from the server's lists (''
+  // until one is chosen: the server's default); both survive a reload and are
+  // kept on this device. `tab` is the node of the tab chosen inside the view
+  // ('' for the view's own), `path` the nodes opened under it by drilling,
+  // `selected` the chart mark that is marked, `sort` null or { column, dir }
+  // for the table. `lists` (added when first needed) is the two lists as last
+  // sent, shown while another choice is on its way.
+  insights: { status: 'idle', data: null, message: '', span: '', view: '', tab: '', path: [], selected: '', sort: null },
 
   // Budget for `month` (view_budget). `sub` is the subcategory chosen in the
   // set-target row ('' until one is chosen: the first in the list), `amount`

@@ -91,7 +91,7 @@ from three shared pieces in `_shared/components.js` (`pageHead`, `toolbar`,
 | Piece | What it holds |
 |---|---|
 | Title row | The `h1` with its one line, and on the same row, at the right, what the screen can start: its main button first (New transaction, Add account, Add recurring transaction, New goal, New payee), then Import where there is one. The main button is the first thing the keyboard reaches after the title. |
-| Toolbar | One row under the title: what narrows the list from the left (Transactions: kind and search; Payees: search and *No type set*; Categories: search; Budget: the set-target row; Insights: the periods), what else can be done from the right (Transactions: Import statement, Export, Select, Recently deleted; Categories: the kinds). The search takes the spare width, up to 520px. |
+| Toolbar | One row under the title: what narrows the list from the left (Transactions: kind and search; Payees: search and *No type set*; Categories: search; Budget: the set-target row; Insights: the *Show* dropdown, then the periods), what else can be done from the right (Transactions: Import statement, Export, Select, Recently deleted; Categories: the kinds). The search takes the spare width, up to 520px. |
 | Summary strip | The screen's figures in one line about 66px tall, a rule between them, the first a little larger: net worth and the three totals on Accounts, the three figures on Recurring, the planned surplus on Budget, how many goals stand in each state on Goals. |
 
 From 720px up the toolbar is one row and nothing in it wraps (since 0.42; it was
@@ -115,12 +115,14 @@ words, are the server's (`primary` on the action; `view_accounts.add_action`).
 | Figures | Every amount is set in tabular numerals, right-aligned in its row. |
 | Corners and edges | `--r-ctl` (10px) for a control, `--r-card` (16px) for a surface, 99px for a pill; one hairline and one shadow. |
 | Home | The month's figures lead (Left over, the four tiles). What needs attention and the goals follow them on a phone, and stand beside them from 1280px; then where the money went. With nothing to attend to, the history stands beside the figures from 1500px. |
-| Insights | Two columns of cards from 1500px. A chart's columns keep a readable width and start from the left; the label of a stacked bar is as wide as the longest label, so a week's dates are never drawn over. |
+| Insights | One insight at a time (0.45). From 1500px the dropdown and the periods share one row; under that the periods have a row of their own (on a phone it scrolls sideways). A chart over time has the full width with its table under it; a chart of bars or a ring has the table beside it from 1280px (the chart at least half, the table two fifths and up to the other half when its figures need it); a list of transactions is always under its chart. On a phone: finding, figures, chart (220px tall at the least), table. |
 | Recurring | From 900px the buttons of an item that is due (Confirm, Skip) stand at the end of its row in a column of their own, so every amount keeps the same right edge; an open item shows everything under its row. |
 | Payees | Under 1100px the list comes first and its three summaries after it. |
 | Toast | While the phone's More sheet is open a toast is shown at the top, never over the sheet's tiles. |
 
 **0.44: forms use the width.** From 1100px a form that is a whole card (new transaction, account, recurring, goal) spans the body and lays its fields out four across, a wide field taking half; below 1100px it keeps the readable width `--form`. The small questions inside a list (new payee, bulk change, export, payee edit, import row) keep `--form` at every width.
+
+**0.45: Insights shows one thing at a time.** The six cards are gone. A *Show* dropdown chooses one of seven insights and the periods choose how far back; the screen then has one finding in a sentence, two to four figures, one large chart and the table of the same figures. A mark of the chart can be pointed at (its exact figures), selected, and opened to the level under it; the table can be sorted by any heading and marks what is selected in the chart. See *Insights: one insight at a time* below.
 
 **0.43: what the 0.42 review and walkthrough left open.**
 
@@ -688,22 +690,61 @@ Since 0.35 every screen and state is held to WCAG 2.2 AA, and two tests keep it 
   and the themes as drawn are checked in a real browser by `make ledger-e2e`
   (`keyboard.e2e.cjs`, `smoke.e2e.cjs`); reflow at 320px is checked on screen.
 
-### Insights: the months together
+### Insights: one insight at a time
 
-Since 0.31 the Insights screen (side navigation; under More on a phone) shows trends
-over a period the server offers: the last 6 months (the default), the last 12, or
-this year, and since 0.41 four short ones (see *Periods of days* below). It is one GET, `view_insights` with `span`, and it is drawn exactly as
-sent: every figure, sentence, colour name and bar position is worked out in
-`api/insights-core.gs`; `app/sections/insights.js` adds nothing up.
+The Insights screen (side navigation; under More on a phone) answers one question at
+a time since 0.45. Its header row has a **Show** dropdown (the insight) and the
+periods: the last 6 months (the default), the last 12, this year, and four short
+ones (see *Periods of days* below). What is chosen is kept on the device as two
+names (`lg_insights`: view and period, no figures), so it is still chosen after a
+reload; another screen opens Insights on one by name with
+`lg:open` and `insights:<view>[:<period>]`.
 
-| Card | What it shows |
-|---|---|
-| Am I spending less than I earn? | Income, Spending and Left over for each month as bars, with Home's own definitions (a repayment to a card is counted once), and the savings rate, `(Income − Spending) ÷ Income`, per month and for the period. |
-| Where is the money going? | Spending by category (the top-level one) for each month: the five largest by name, the rest as Everything else, with the period's total and share of each. |
-| What changed this month? | This month so far against the average of the earlier months, per category, as sentences. It needs two earlier months with figures. |
-| Who gets the money? | The largest payees and the people the spending was for, with amount and share. |
-| Is my net worth growing? | Net worth at each month end, the change over the period, and how much of it came from saving (Income − Spending) and how much from everything else. |
-| Debt | What was owed at each month end and the interest and fees in each month. |
+It is one GET per insight and period, `view_insight` with `view` and `span`, kept in
+memory like every other view; the answer holds every level a click can open, so
+pointing, selecting, sorting and opening ask the server nothing. The list of
+insights (key, label, icon, description), the periods, every figure as text, every
+sentence, the kind of chart and the colour slot of each series are the server's
+(`api/insight-view.gs`, with `insight-spending.gs`, `insight-time.gs` and
+`insight-changes.gs`, on the facts of `api/insights-core.gs`);
+`app/sections/insights.js` adds nothing up. The six-card answer of 0.31,
+`view_insights`, is still served and no longer drawn.
+
+| Insight | What it shows | A click opens |
+|---|---|---|
+| Spending by category | A bar per top-level category, largest first, with its share and number of transactions. | The category's subcategories, then a subcategory's transactions with a column per month, week or day. |
+| Income and spending over time | Income and Spending as two columns per month (week, day) and Left over as a line, with Home's definitions and the savings rate. | What was spent in that column, by category, then its transactions. |
+| Where the money went | A ring: essential against discretionary. A second tab: who it was for. | The categories of a slice, then their transactions. |
+| Top payees | A bar per payee, the twelve largest and the rest as one bar; the table lists every payee. | The payee's transactions. |
+| Net worth over time | Net worth at each month end as a line; a second tab stacks it by kind of account. It says how much of the change came from saving. | The accounts behind a point, each with its balance that day. |
+| Debt | What is owed at each month end; a second tab: what was repaid and what it cost in interest and fees. Each pound is counted once, and the sentence under the chart says where. | The accounts owed on at that point. |
+| What changed | Spending against the period of the same length just before, per category: what rose (amber, hatched) and what fell (teal), from a centre line. Over six or twelve months with too little history it says so and offers Last month and Last 30 days. | The category's subcategories, compared the same way. |
+
+**Using it.** Pointing at a mark, or moving the keyboard to it, shows its exact
+figures in a tooltip. A click or Enter opens the level under it, or selects it when
+there is nothing under it; the breadcrumb, its Back arrow and Escape go back one
+level and the keyboard returns to the mark that was opened. The chart is one Tab
+stop and the arrow keys move between its marks. On a touch screen the first tap
+selects a mark and keeps its figures up, the second opens it. A selected mark is
+marked in the table and a selected row in the chart. A heading of the table sorts
+by its column, and again turns it round. The table is the chart's text alternative:
+every mark also carries its figures as an `aria-label`.
+
+**The charts** are hand-written SVG with no library: `app/core/charts-scale.js`
+(scales, ticks, paths, arcs), `charts-bars.js` (horizontal bars, also from a centre
+line, and the ring), `charts-xy.js` (columns, stacks, lines and areas over time) and
+`charts-tip.js` (tooltip, keys, selection). They are pure functions from the server's
+payload and a width to a string of SVG, drawn again when the width changes. Colours
+come from the tokens through six series slots in `app/style/ledger-insights.css`;
+slots also differ by pattern (plain, hatched, dotted, lined) and every series is
+named in a legend or labelled directly, so nothing is told by colour alone. Marks
+grow in over a third of a second, and not at all under `prefers-reduced-motion`.
+
+**With little or nothing to show.** An empty book has one sentence and a *New
+transaction* button under the dropdown, whatever is chosen. When the records start
+inside the period the page says so under the insight ("Records start in October
+2026, so 3 months are shown"). A month with no figures is drawn as a gap, never as
+zero.
 
 **Periods of days (since 0.41).** Four more periods, listed before the three of
 months; the list, the labels and all the date arithmetic are the server's
@@ -716,16 +757,11 @@ months; the list, the labels and all the date arithmetic are the server's
 | Last 30 days | The thirty days ending today | Week by week, Monday to Sunday; the first and last week are cut to the period |
 | Last month | The calendar month before this one | Week by week, the same way |
 
-What each card does with a short period:
-
-| Card | Over days |
-|---|---|
-| Am I spending less than I earn? | A column per day or week. With no income, spending or left over anywhere in the period it says so in a sentence and draws no chart. |
-| Where is the money going? | A bar per day or week, or a sentence when nothing was spent. |
-| What changed this month? | Compares a month with earlier months, so it says it needs a period of months and draws nothing. |
-| Who gets the money? | Payees and people for exactly the days of the period. |
-| Is my net worth growing? | Net worth at the end of each day or week. The change is measured from the evening before the period began, so the first day's income and spending are part of it. |
-| Debt | What was owed at the end of each day or week; interest and fees per day or week, or a sentence when there were none. |
+Over a short period every insight is drawn day by day or week by week instead of
+month by month. Net worth and Debt are then what was owned and owed at the end of
+each day or week, and the change is measured from the evening before the period
+began. What changed compares the period with the same number of days just before it
+(Last month: with the calendar month before).
 
 The sheet holds this month and the three before it, so a short period is always
 worked out from the sheet, each amount at the rate of its own day (or the latest one
@@ -861,6 +897,8 @@ on a temporary profile, and stops both when it ends, pass or fail.
 | `offline.e2e.cjs` | With the network gone: the page still opens from the service worker and the lock screen says it needs a connection; signed in, a seen screen is shown with the offline notice and an unseen one says why it cannot be; a new transaction waits in the outbox (the pill says 1) and is sent on reconnecting. Cache Storage holds the app's own files only, never an answer of the backend |
 | `session.e2e.cjs` | Lock now leaves no figure anywhere in the page and ends the session on the server. A second tab has no session; locking one tab leaves the other. A newer version: the banner while signed in, the quiet reload at the lock screen, and no loop. An error thrown in the page reaches the server scrubbed and is listed under Settings → App problems after a reload |
 | `keyboard.e2e.cjs` | Keys only: Tab reaches the skip link first and it goes to the main region; a transaction is added from Transactions' New transaction button and saved without the mouse; Escape closes the picker, the bell's list, a form and the More sheet, and the focus goes back to what opened each |
+| `insights.e2e.cjs` | Insights on the sample book put in through Import: the dropdown's seven insights, one request each and none for one already seen; changing the period; the tooltip on pointing (no request); click to open and back by breadcrumb, Back and Escape; the keyboard alone (arrows, Enter, Escape, sorting by a heading); selection both ways between chart and table; a phone (order, chart height, no sideways scroll, tap then tap); less motion; redraw on resize; the choice kept through a reload; an empty book at three widths. |
+| `insights-money.e2e.cjs` | Every figure of every insight against the same figure worked out from the sample CSV files alone (`support/samples-book.cjs`): categories, subcategories and transactions; each month's income, spending and left over; payees; net worth, owned and owed, by kind of account; debt owed, repaid and its cost; last month against the month before. |
 | `v043.e2e.cjs` | What 0.43 added: Transactions in columns under the server's words at 1280px and 2000px (cells under their words, also while selecting) and stacked on a phone; another currency said under the amount, and search by amount and account; Escape on an open row and in the form; focus after a save (Insights range, Budget target, a setting); Undo one Tab away; Tab kept inside the bell's list; waiting transactions in the list and Edit while offline; an import's reason under its row at 375px; Not this one with Undo, and Show the transaction; the month kept through a reload; Categories groups and Home at 2000px. |
 
 **Not covered here** (and why): the real Apps Script backend, Google Sheets and real

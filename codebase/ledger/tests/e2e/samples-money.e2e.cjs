@@ -185,18 +185,32 @@ test('Insights and Debts: the months together, net worth and what is owed', atte
   needImport();
   const sums = book.months.map(key => book.month(key));
   const total = name => sums.reduce((sum, month) => sum + month[name], 0);
+  // Insights shows one insight at a time (0.45): each is chosen in the dropdown and read by its words.
+  // (tests/e2e/insights.e2e.cjs goes through every one of them, row by row.)
   await app.open('insights');
-  const over = `Over ${book.months.length} months: income ${whole(total('income'))}, spending ${whole(total('spending'))}, left over ${whole(total('leftOver'))}.`;
-  const text = await reads('#view', over);
-  assert.equal((/Over \d+ months: income [^ ]+ spending [^ ]+ left over [^ ]+/.exec(text) ?? [text])[0], over, 'Insights, the months together');
-  assert.ok(text.includes(`${whole(total('cardPaid'))} paid to credit card accounts is not taken off Left over`), `Insights, card repayments: ${text}`);
+  const insight = async (label, words) => {
+    if (await app.page.eval(`document.querySelector('#insView').selectedOptions[0].textContent.trim() !== ${JSON.stringify(label)}`)) await app.page.choose('#insView', label);
+    await app.page.waitFor(`document.querySelector('#insView')?.selectedOptions[0].textContent.trim() === ${JSON.stringify(label)} && document.querySelector('#insChart svg') !== null`, { message: label + ' to be drawn' });
+    return reads('#view', words);
+  };
+  const flow = await insight('Income and spending over time', `${whole(total('income'))} came in and ${whole(total('spending'))} was spent.`);
+  assert.ok(flow.includes(`over ${book.months.length} months: ${whole(total('income'))} came in and ${whole(total('spending'))} was spent.`), `Insights, the months together: ${flow}`);
+  // (The strip alone: in the chart's own words "Left over" is a name in the legend, with the axis after it.)
+  assertFigure(await app.text('.ins-strip'), 'Left over', whole(total('leftOver')), 'Insights');
+  assert.ok(flow.includes(`${whole(total('cardPaid'))} paid to credit card accounts is not taken off Left over`), `Insights, card repayments: ${flow}`);
   for (const [index, key] of book.months.entries()) {
-    const line = `${monthName(key)}: Income ${whole(sums[index].income)}, Spending ${whole(sums[index].spending)}, Left over ${whole(sums[index].leftOver)}`;
-    assert.equal((new RegExp(`${monthName(key)}: Income [^ ]+ Spending [^ ]+ Left over ${MONEY}`).exec(text) ?? [text])[0], line, `Insights, ${monthName(key)}`);
+    const name = `${monthName(key).slice(0, 3)} ${key.slice(0, 4)}`;
+    const line = `${name} ${whole(sums[index].income)} ${whole(sums[index].spending)} ${whole(sums[index].leftOver)}`;
+    assert.equal((new RegExp(`${name} ${MONEY} ${MONEY} ${MONEY}`).exec(flow) ?? [flow])[0], line, `Insights, ${monthName(key)}`);
   }
-  assertFigure(text, `${monthName(book.months.at(-1))}: Net worth`, whole(book.netWorth), 'Insights');
-  assertFigure(text, 'You owe', whole(book.owed), 'Insights');
-  assertFigure(text, `${monthName(book.months.at(-1))}: Owed`, whole(book.owed), 'Insights');
+  const worth = await insight('Net worth over time', 'Net worth');
+  assertFigure(await app.text('.ins-strip'), 'Net worth', whole(book.netWorth), 'Insights');
+  assertFigure(await app.text('.ins-strip'), 'Owed', whole(book.owed), 'Insights');
+  assert.ok(worth.includes(`to ${whole(book.netWorth)}.`), `Insights, net worth: ${worth}`);
+  const debt = await insight('Debt', 'You owe');
+  assertFigure(debt, 'You owe', whole(book.owed), 'Insights');
+  assertFigure(await app.text('.ins-strip'), 'Owed', whole(book.owed), 'Insights');
+  await insight('Spending by category', 'spent over');
 
   await app.open('debts');
   const debts = await reads('#view', `Total owed ${whole(book.owed)}`);

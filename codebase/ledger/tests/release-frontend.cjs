@@ -79,9 +79,9 @@ test('every action button in a section carries an icon beside its words', () => 
       assert.match(call, /iconName/, `${file}: ${call.slice(0, 80)}`);
     }
     // A button written out by hand starts with its icon too. Chips that only switch something on or off
-    // (aria-pressed) and rows of a pick list are choices, not actions.
+    // (aria-pressed) and rows of a pick list are choices, not actions; nor is a table heading that sorts its column (0.45).
     for (const match of source.matchAll(/<button\b([^>]*)>(?!\$\{icon\()([^<$]{1,40})/g)) {
-      assert.match(match[1], /aria-pressed|data-pick|data-kind/, `${file}: ${match[0].slice(0, 80)}`);
+      assert.match(match[1], /aria-pressed|data-pick|data-kind|data-sort/, `${file}: ${match[0].slice(0, 80)}`);
     }
   }
   assert.ok(seen >= 30, `${seen} button calls read`);

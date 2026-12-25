@@ -156,37 +156,6 @@ button.link.att-more,.hg-head button.link{min-height:44px;padding:0 8px;font-siz
 .rec-list .row .m,.rec-list .row .t{white-space:normal;overflow-wrap:anywhere}
 .rec-none{margin:8px 2px}
 @media(max-width:520px){.rec-end>button{flex:1 1 100%}}
-/* insights (0.31): one card per question. Columns and stacked bars are drawn from the server's percents; a tone is one of the tokens below */
-.ins-note{margin:-4px 2px 12px;overflow-wrap:anywhere}
-.ins .sub{margin-bottom:10px;max-width:none}
-.ins-line,.ins-needs,.ins-none{margin:0 0 8px;overflow-wrap:anywhere}
-.ins-legend{margin:6px 0 12px}
-.ins-h{font:600 var(--text-base)/1.4 var(--grotesk);margin:16px 0 8px}
-.ins-t-teal{background:var(--teal)}.ins-t-ember{background:var(--ember)}.ins-t-slate{background:var(--slate)}.ins-t-amber{background:var(--amber)}.ins-t-ink{background:var(--ink)}.ins-t-muted{background:var(--muted)}.ins-t-neg{background:var(--neg)}
-.ins-scroll{padding:2px 2px 6px}
-.ins-chart{display:flex;gap:4px;align-items:stretch;min-width:max-content}
-.ins-col{flex:1 0 max(38px,calc(var(--n,1)*12px + 2px));display:flex;flex-direction:column;gap:4px;min-width:0}
-.ins-plot{position:relative;height:140px;display:flex;gap:2px;align-items:stretch;justify-content:center}
-.ins-slot{position:relative;flex:1 1 0;max-width:22px}
-.ins-bar{position:absolute;left:0;right:0;border-radius:2px}
-.ins-plot u{position:absolute;left:0;right:0;height:1px;background:var(--hair-strong)}
-.ins-col.gap .ins-plot,.ins-srow.gap .ins-sbar{border:1px dashed var(--hair-strong);border-radius:6px;align-items:center}
-.ins-gap{font-size:var(--text-xs);color:var(--muted)}
-.ins-col .ins-gap{writing-mode:vertical-rl}
-.ins-x{font:500 var(--text-xs)/1.3 var(--grotesk);color:var(--muted);text-align:center;min-height:31px}
-.ins-x small{display:block;font-size:var(--text-2xs)}
-.ins-stack{display:flex;flex-direction:column;gap:9px;margin:6px 0 4px}
-.ins-srow{display:grid;grid-template-columns:66px minmax(0,1fr) minmax(58px,auto);gap:10px;align-items:center}
-.ins-sl{font-size:var(--text-base);color:var(--muted);white-space:nowrap}
-.ins-sbar .alloc{height:14px;background:none;min-width:3px}
-.ins-srow.gap .ins-sbar{padding:1px 8px}
-.ins-sv{font:600 var(--text-md) var(--grotesk);font-variant-numeric:tabular-nums;text-align:right}
-.ins .row .t{white-space:normal;font-weight:500;overflow-wrap:anywhere}
-.ins .row .amt{flex:none}
-.ins-fig{margin-top:12px;border-top:1px solid var(--hair)}
-.ins-fig summary{cursor:pointer;font-weight:600;padding:10px 0;line-height:24px}
-.ins-fig th[scope=row]{color:var(--ink);font:inherit;font-weight:500;border-bottom:1px solid var(--hair);padding:10px;white-space:nowrap}
-.ins-fig tr:last-child th{border-bottom:0}
 
 /* full-width bodies (0.39) */
 :root{--form:680px}
@@ -252,7 +221,7 @@ button:not(.icb):not(.link)>.ic:first-child:not(:only-child){margin-left:-2px}
 :root{--r-ctl:10px;--r-card:16px;--gap:14px}
 .strip,.tx-sel,dialog.outbox{border-radius:var(--r-card)}
 /* Money never changes width as it changes: every figure is set in tabular numerals. */
-.amt,.big,.stat b,.strip dd b,.hero-side b,.head b,.bud-v,.ins-sv,td.n,th.n,.legend b,.ob-what b,.tl-e,.pay-cards td{font-variant-numeric:tabular-nums}
+.amt,.big,.stat b,.strip dd b,.hero-side b,.head b,.bud-v,td.n,th.n,.legend b,.ob-what b,.tl-e,.pay-cards td{font-variant-numeric:tabular-nums}
 /* The button hierarchy: primary (filled, one to a screen or form), secondary (the outline), quiet (.link, words alone),
    destructive (.danger). Each answers the pointer and the press; a disabled one answers neither. */
 @media(hover:hover){
@@ -314,14 +283,6 @@ input::placeholder{color:var(--muted);opacity:1}
   .home-grid.solo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .home-grid.solo .home-a,.home-grid.solo .home-c{grid-row:1}.home-grid.solo .home-c{grid-column:2}
 }
-/* Insights: two cards side by side on a wide window; a chart's columns keep a readable width and start from the left
-   instead of being spread thin; the label of a stacked bar is as wide as the longest of them. */
-.ins-grid{display:grid;grid-template-columns:minmax(0,1fr);column-gap:var(--gap);align-items:start}
-@media(min-width:1500px){.ins-grid{display:block;columns:2;column-gap:var(--gap)}.ins-grid>.card{break-inside:avoid}}
-.ins-col{flex:1 1 max(38px,calc(var(--n,1)*12px + 2px));max-width:96px}
-.ins-slot{max-width:28px}
-.ins-stack{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:9px 10px;align-items:center}
-.ins-srow{display:contents}
 /* Payees on a narrow window: the list first, its three summaries after it. */
 @media(max-width:1099px){.pay-split{display:flex;flex-direction:column}.pay-split>#payTop{order:2;margin-top:var(--gap)}}
 /* Budget: the sentence about spending with no target is part of its line. */

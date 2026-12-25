@@ -201,6 +201,12 @@ function _get(params, quiet = false) {
     // month it is for: it is the answer to the question that names that month
     // too, which is how the screen asks once the month list has arrived.
     if (!('month' in params) && /^\d{4}-\d{2}$/.test(response.data.month)) _memory.set(_memoryKey({ ...params, month: response.data.month }), entry);
+    // The same for one insight asked for without its name or its period (the server's own): it is the answer
+    // to the question that names them, which is how the screen asks once something else has been chosen.
+    if (params.action === 'view_insight' && Array.isArray(response.data.views) && Array.isArray(response.data.spans)) {
+      const view = response.data.views.find(one => one.selected === true)?.key, span = response.data.spans.find(one => one.selected === true)?.value;
+      if (typeof view === 'string' && typeof span === 'string') _memory.set(_memoryKey({ ...params, view, span }), entry);
+    }
     return response;
   });
 }
@@ -372,6 +378,10 @@ export const LedgerAPI = {
   // Insights, since 0.31: trends over a span of months. `span` is one of the
   // values the server offers; '' means the server's own default.
   viewInsights: span => _get(_filled({ action: 'view_insights', span })),
+  // One insight at a time, since 0.45: `view` is one of the server's views,
+  // `span` one of its periods; '' for either asks for the server's own. The
+  // answer holds every level a click can open, so nothing more is asked for.
+  viewInsight: (view, span) => _get(_filled({ action: 'view_insight', view, span })),
 
   // Reports (task 17). `period` is yyyy-MM or 'all'; '' means the report's
   // own default. The answer is the report as the last sync wrote it.

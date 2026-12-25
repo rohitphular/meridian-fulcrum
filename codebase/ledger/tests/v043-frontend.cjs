@@ -142,7 +142,7 @@ test('a save says where the keyboard goes, and the first draw that has it gives 
 test('each save that used to leave the keyboard on the page names where it goes; Escape closes an open row and the form', () => {
   const wishes = {
     'app/sections/budget.js': "focusNext('#budAmount');",
-    'app/sections/insights.js': "focusNext('.ins-spans ' + byAttr('data-span', b.dataset.span));",
+    'app/sections/insights.js': "_choose({ span: b.dataset.span }, '.ins-spans ' + byAttr('data-span', b.dataset.span));",
     'app/sections/payees.js': "focusNext('.row.tap' + byAttr('data-open', id));",
     'app/sections/settings.js': "focusNext('button' + byAttr('data-edit', key));",
     'app/sections/settings-beneficiaries.js': "'.row.tap' + byAttr('data-ben', row.beneficiary_key)",

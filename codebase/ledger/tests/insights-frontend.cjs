@@ -1,7 +1,10 @@
-// Version 0.31, browser side: Insights draws what view_insights sends and
-// works nothing out. Every word, figure, tone and bar position on the screen
-// is the server's; every chart says its figures again in words and has them
-// as a table; nothing a person typed reaches the page unescaped.
+// Insights, browser side (0.45): ONE insight at a time. The page draws what
+// view_insight sends and works nothing out: every name in the dropdown, every
+// period, sentence, figure and row is the server's; a chart is drawn from the
+// numbers it sent and says each mark again in words; the table under it has
+// the same figures and sorts by the server's keys; a drill, a tab and a
+// tooltip ask the server nothing; nothing a person typed reaches the page
+// unescaped.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,10 +15,13 @@ const { stubDom } = require('./support/stub-dom.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const load = file => import(path.join(ROOT, file));
+// What the app keeps on the device, for this file: the view and the period chosen are kept there.
+const KEPT = new Map();
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: key => (KEPT.has(key) ? KEPT.get(key) : null), setItem: (key, value) => { KEPT.set(key, String(value)); }, removeItem: key => { KEPT.delete(key); } } });
 const settle = async (turns = 12) => { for (let n = 0; n < turns; n++) await new Promise(resolve => setImmediate(resolve)); };
 
 // A seeded server on 23 December 2026 with (unless empty) four months of
-// income and spending, a card, a loan and a payee whose name has markup in it.
+// income and spending, a card and a payee whose name has markup in it.
 function server({ empty = false } = {}) {
   const clock = { now: Date.parse('2026-12-23T12:00:00Z') };
   const runtime = gasRuntime({ clock });
@@ -32,14 +38,15 @@ function server({ empty = false } = {}) {
     }
     tx({ subcategory_key: 'flights', from_account_id: ids.bank, from_amount: '2600', occurred_at: '2026-10-11T09:00', payee_name: 'Air India', beneficiaries: ['reena'] });
   }
-  return { runtime, ids, post, view: (span = '') => runtime.get({ action: 'view_insights', ...(span === '' ? {} : { span }) }).data };
+  const view = (name = '', span = '') => runtime.get({ action: 'view_insight', ...(name === '' ? {} : { view: name }), ...(span === '' ? {} : { span }) }).data;
+  return { runtime, ids, post, view };
 }
-const text = html => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-const screen = data => ({ status: 'ok', data, message: '', span: '' });
+const text = html => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const screen = (data, more = {}) => ({ status: 'ok', data, message: '', span: '', view: '', tab: '', path: [], selected: '', sort: null, ...more });
 const count = (html, piece) => html.split(piece).length - 1;
-const cardHtml = (html, key) => html.split(`<section class="card ins" data-card="${key}">`)[1].split('</section>')[0];
+const VIEWS = ['categories', 'flow', 'split', 'payees', 'worth', 'debt', 'changes'];
 
-test('the api has viewInsights: a GET carrying the period, or nothing for the server\u2019s own', async () => {
+test('the api has viewInsight: a GET carrying the insight and the period, or neither for the server\u2019s own', async () => {
   const { LedgerAPI } = await load('app/core/api.js');
   const realFetch = globalThis.fetch;
   const seen = [];
@@ -48,10 +55,10 @@ test('the api has viewInsights: a GET carrying the period, or nothing for the se
     LedgerAPI.setSession({ token: 'tok', expires_at: new Date(Date.now() + 60000).toISOString() });
     globalThis.fetch = async (url, options) => { seen.push({ url, options }); return { ok: true, json: async () => ({ ok: true, data: {} }) }; };
     const query = () => Object.fromEntries(new URL(seen.at(-1).url).searchParams);
-    await LedgerAPI.viewInsights('12m');
-    assert.deepEqual([seen.at(-1).options.method, query()], ['GET', { action: 'view_insights', span: '12m', token: 'tok' }]);
-    await LedgerAPI.viewInsights('');
-    assert.deepEqual(query(), { action: 'view_insights', token: 'tok' });
+    await LedgerAPI.viewInsight('debt', '12m');
+    assert.deepEqual([seen.at(-1).options.method, query()], ['GET', { action: 'view_insight', view: 'debt', span: '12m', token: 'tok' }]);
+    await LedgerAPI.viewInsight('', '');
+    assert.deepEqual(query(), { action: 'view_insight', token: 'tok' });
   } finally {
     globalThis.fetch = realFetch;
     LedgerAPI.setSession(null);
@@ -77,198 +84,205 @@ test('Insights is a section after Recurring, under More on a phone, not a month 
   assert.ok(read('app/index.html').includes("'sections/insights.js'"));
 });
 
-test('the page from a real answer: the title and its line, the periods, and one card per question in the server\u2019s order', async () => {
+test('the page is one insight: the title and its line, a dropdown of the server\u2019s insights, its periods, then one finding, its figures, one chart and one table', async () => {
   const { insightsPage, insightsReadable } = await load('app/sections/insights.js');
   const data = server().view();
   assert.equal(insightsReadable(data), true);
   const html = insightsPage(screen(data));
-  assert.ok(html.startsWith('<div class="ph"><h1>Insights</h1><p class="sub">Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec.</p></div>'));
-  // The periods are the server's list; the one it used is pressed.
-  assert.ok(html.includes('<div class="tools ins-tools"><div class="tools-l"><div class="chips ins-spans" role="group" aria-label="Period">'
-    + '<button type="button" data-span="7d" aria-pressed="false">Last 7 days</button><button type="button" data-span="last_week" aria-pressed="false">Last week</button>'
-    + '<button type="button" data-span="30d" aria-pressed="false">Last 30 days</button><button type="button" data-span="last_month" aria-pressed="false">Last month</button>'
-    + '<button type="button" data-span="6m" aria-pressed="true">Last 6 months</button>'
-    + '<button type="button" data-span="12m" aria-pressed="false">Last 12 months</button><button type="button" data-span="year" aria-pressed="false">This year</button></div></div></div>'));
-  assert.ok(html.includes('<p class="hint ins-note">Records start in September 2026, so 4 months are shown.</p>'));
-  assert.deepEqual([...html.matchAll(/<section class="card ins" data-card="(\w+)"><h2>([^<]+)<\/h2>/g)].map(match => [match[1], match[2]]), data.cards.map(card => [card.key, card.title]));
-  assert.equal(data.cards.length, 6);
-  const words = text(html);
-  for (const card of data.cards) {
-    for (const line of card.lines) assert.ok(words.includes(text(`<p>${line.text.replace(/&/g, '&amp;')}</p>`)), line.text);
-    if (card.sub !== '') assert.ok(html.includes(`<p class="sub">${card.sub.replace(/&/g, '&amp;').replace(/'/g, '&#39;')}</p>`), card.sub);
+  assert.ok(html.startsWith('<div class="ph'), html.slice(0, 80));
+  assert.ok(text(html).startsWith('Insights Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec. Show Spending by category Income and spending over time Where the money went Top payees Net worth over time Debt What changed Last 7 days Last week Last 30 days Last month Last 6 months Last 12 months This year'));
+  // The dropdown: the server's list, in its order, with its choice chosen and its own label.
+  assert.deepEqual([...html.matchAll(/<option value="([a-z]+)"( selected)?>/g)].map(match => [match[1], match[2] !== undefined]), VIEWS.map(key => [key, key === 'categories']));
+  assert.ok(html.includes('<label class="ins-pick" for="insView"><span>Show</span><select id="insView">'));
+  assert.ok(html.includes('<div class="chips ins-spans" role="group" aria-label="Period">') && html.includes('data-span="6m" aria-pressed="true"') && count(html, 'aria-pressed="true"') === 1);
+  // One of each, in reading order: the finding, the figures, the chart, the table.
+  assert.deepEqual([count(html, 'id="insTitle"'), count(html, '<dl class="strip ins-strip"'), count(html, 'class="card ins-chart"'), count(html, 'id="insChart"'), count(html, 'class="card ins-figs"'), count(html, '<table')], [1, 1, 1, 1, 1, 1]);
+  const order = ['id="insTitle"', '<dl class="strip ins-strip"', 'class="card ins-chart"', 'class="card ins-figs"'].map(piece => html.indexOf(piece));
+  assert.deepEqual(order, order.slice().sort((a, b) => a - b));
+  assert.ok(html.includes('<h2 id="insTitle" class="ins-headline" tabindex="-1">\u00a34,000 spent over 4 months, most of it on Travel (65%).</h2>'));
+  assert.ok(text(html).includes('What the money was spent on.') && text(html).includes('Spent \u00a34,000 Largest \u00a32,600 Travel \u00b7 65% Categories 3 A day on average \u00a335'));
+  assert.ok(html.includes('<h3 class="ins-h">The figures</h3>'));
+  // A breakdown has its table beside it on a wide window; a chart over time has it underneath.
+  assert.ok(html.includes('<div class="ins-main ins-beside">'));
+  assert.ok(insightsPage(screen(server().view('flow'))).includes('<div class="ins-main ins-over">'));
+  // A list of transactions is mostly words: under its chart too. Five columns beside a chart share the width evenly.
+  const leaf = server().view('flow');
+  assert.ok(insightsPage(screen(leaf, { path: ['flow/2026-10', 'flow/2026-10/travel'] })).includes('<div class="ins-main ins-over">'));
+  assert.ok(insightsPage(screen(leaf, { path: ['flow/2026-10'] })).includes('<div class="ins-main ins-beside">'));
+  // Every view draws, from its own answer, and says something different.
+  const findings = new Set();
+  for (const key of VIEWS) {
+    const page = insightsPage(screen(server().view(key, 'last_month')));
+    assert.deepEqual([count(page, 'id="insTitle"'), count(page, `<option value="${key}" selected>`)], [1, 1], key);
+    findings.add(page.match(/<h2 id="insTitle"[^>]*>([^<]+)</)[1]);
   }
-  // A period is the only thing to press, and the figures open under each chart.
-  assert.equal(count(html, '<button'), 7);   // the four periods of days joined the three of months in 0.41
-  assert.equal(/class="primary"/.test(html), false);
+  assert.equal(findings.size, VIEWS.length);
 });
 
-test('a chart is drawn from the server\u2019s positions and tones, and says every column in words', async () => {
-  const { insightsPage } = await load('app/sections/insights.js');
-  const data = server().view();
-  const html = insightsPage(screen(data));
-  const earning = cardHtml(html, 'earning');
-  const chart = data.cards[0].charts[0];
-  assert.ok(earning.includes('<div class="scroll ins-scroll" tabindex="0" role="region" aria-label="Income, spending and what was left over, month by month"><div class="ins-chart" role="list" style="--n:3">'));
-  for (const column of chart.columns) {
-    const bars = column.bars.map(bar => `<span class="ins-slot"><i class="ins-bar ins-t-${bar.tone}" style="bottom:${bar.from}%;height:${bar.size}%"></i></span>`).join('');
-    assert.ok(earning.includes(`<div class="ins-col" role="listitem" title="${column.text}"><div class="ins-plot" aria-hidden="true">${bars}<u style="bottom:${chart.zero}%"></u></div>`
-      + `<span class="ins-x" aria-hidden="true">${column.label}<small>${column.year}</small></span><span class="vh">${column.text}</span></div>`), column.month);
-  }
-  assert.equal(chart.columns[1].text, 'October 2026: Income \u00a32,000, Spending \u00a32,887, Left over \u2212\u00a3887');
-  assert.ok(earning.includes('class="ins-bar ins-t-neg"'), 'a month that was short is in the warning tone the server sent');
-  // The legend names each tone in words, with its total.
-  assert.ok(earning.includes('<div class="legend ins-legend"><span><i class="ins-t-teal"></i>Income <b>\u00a38,200</b></span><span><i class="ins-t-ember"></i>Spending <b>'));
-  // Spending by group: one bar per month, as long and as divided as the server says.
-  const groups = cardHtml(html, 'groups');
-  const stack = data.cards[1].stack;
-  assert.ok(groups.includes('<div class="ins-stack" role="list" aria-label="Spending by category, month by month">'));
-  for (const row of stack.rows) {
-    const segments = row.segments.map(part => `<i class="ins-t-${part.tone}" style="flex:${part.percent}" title="${part.label} ${part.text}"></i>`).join('');
-    assert.ok(groups.includes(`<div class="ins-srow" role="listitem"><span class="ins-sl" aria-hidden="true">${row.label}</span><div class="ins-sbar" aria-hidden="true"><div class="alloc" style="width:${row.percent}%">${segments}</div></div>`
-      + `<span class="ins-sv" aria-hidden="true">${row.total_text}</span><span class="vh">${row.text}</span></div>`), row.month);
-  }
-  assert.ok(groups.includes('<span><i class="ins-t-ember"></i>Travel <b>\u00a32,600</b> 65%</span>'));
+test('the chart is drawn from the server\u2019s numbers at the width it is given, and every mark says its figures in words', async () => {
+  const { chartSvg, markOf, currentNode } = await load('app/sections/insights.js');
+  const flow = server().view('flow');
+  const node = currentNode(screen(flow)).node;
+  const svg = chartSvg(node.chart, { width: 900, prefix: flow.words.axis_prefix });
+  assert.ok(svg.startsWith('<svg class="ch ch-xy" width="900" height="380"') && svg.includes('aria-label="' + node.chart.label));
+  assert.equal(count(svg, '<g class="ch-mark'), 4);
+  assert.ok(svg.includes('aria-label="October 2026: Income \u00a32,000, Spending \u00a32,887, Left over \u2212\u00a3887, Savings rate \u221244%. Select to see what the spending was."'), svg.match(/aria-label="October[^"]*"/)?.[0]);
+  assert.ok(svg.includes('>\u00a32k</text>') && svg.includes('>\u2212\u00a31k</text>'), 'the axis is written with the server\u2019s sign');
+  // A phone gets a shorter chart; a breakdown is as tall as its rows; a donut is a ring.
+  assert.ok(chartSvg(node.chart, { width: 311, prefix: '\u00a3' }).includes('height="260"'));
+  const bars = chartSvg(server().view('categories').nodes.categories.chart, { width: 600 });
+  assert.ok(bars.includes('class="ch ch-hbar"') && count(bars, '<g class="ch-mark') === 3 && bars.includes('data-drill="categories/travel"'));
+  assert.ok(chartSvg(server().view('split').nodes.split.chart, { width: 280 }).includes('class="ch ch-donut" width="280" height="240"'));
+  // A mark by its key, whatever the chart.
+  assert.equal(markOf(node.chart, '2026-10').drill, 'flow/2026-10');
+  assert.equal(markOf(server().view('split').nodes.split.chart, 'essential').label, 'Essential');
+  assert.deepEqual([markOf(node.chart, 'nope'), markOf(null, 'x')], [null, null]);
 });
 
-test('every chart has its figures as text: each column in words, and a table that opens under it', async () => {
-  const { insightsPage } = await load('app/sections/insights.js');
-  const data = server().view();
-  const html = insightsPage(screen(data));
-  let charts = 0;
-  for (const card of data.cards) {
-    const part = cardHtml(html, card.key);
-    const drawn = card.charts.length + (card.stack === null ? 0 : 1);
-    charts += drawn;
-    assert.equal(count(part, 'class="scroll ins-scroll"') + count(part, 'class="ins-stack"'), drawn, card.key);
-    // A card that draws a chart has the same figures in a table.
-    if (drawn > 0) assert.ok(card.tables.length > 0 && count(part, '<details class="ins-fig"><summary>Show the figures</summary>') === card.tables.length, card.key);
-    for (const chart of card.charts) for (const column of chart.columns) assert.ok(part.includes(`<span class="vh">${column.text}</span>`), column.text);
-    for (const table of card.tables) {
-      assert.ok(part.includes(`<div class="scroll" tabindex="0" role="region" aria-label="${table.caption}"><table><caption class="vh">${table.caption}</caption><thead><tr><th scope="col">${table.head[0]}</th>`), table.caption);
-      for (const row of table.rows) assert.ok(part.includes(`<tr><th scope="row">${row.label}</th>${row.cells.map(cell => `<td class="n ${cell.tone}">${cell.text}</td>`).join('')}</tr>`), row.label);
-    }
-  }
-  assert.equal(charts, 5);   // earning, groups, worth, and two for debt
-  // The picture itself is hidden from a screen reader; the words are not.
-  assert.equal(count(html, '<div class="ins-plot" aria-hidden="true">'), count(html, '<div class="ins-col'));
-  assert.equal(count(html, '<span class="vh">'), data.cards.flatMap(card => card.charts).flatMap(chart => chart.columns).length + data.cards[1].stack.rows.length);
+test('the table is the chart in text: the server\u2019s rows and totals, a heading that sorts, and the row of the chosen mark marked', async () => {
+  const { insightTable, sortRows, nextSort } = await load('app/sections/insights-table.js');
+  const data = server().view('categories');
+  const table = data.nodes.categories.table;
+  const html = insightTable(table, { words: data.words });
+  assert.ok(html.startsWith('<div class="scroll" tabindex="0" role="region" aria-label="Spending by category"><table class="ins-table"><caption class="vh">Spending by category</caption>'));
+  assert.equal(text(html), 'Spending by category Category Spent Share Transactions Travel \u00a32,600 65% 1 Food \u00a31,376 34% 4 Cost of debt \u00a324 <1% 4 Total \u00a34,000 100% 9'.replace('<1%', '&lt;1%'));
+  // The column sorted by says so; each heading is a button that sorts.
+  assert.deepEqual([...html.matchAll(/<th scope="col"( class="n")? aria-sort="(\w+)"><button type="button" class="ins-sort" data-sort="(\d)" title="([^"]+)">/g)].map(match => match.slice(1)),
+    [[undefined, 'none', '0', 'Sort by Category'], [' class="n"', 'descending', '1', 'Sort by Spent'], [' class="n"', 'none', '2', 'Sort by Share'], [' class="n"', 'none', '3', 'Sort by Transactions']]);
+  assert.equal(count(html, 'class="ins-arrow down"'), 1);
+  // A row that opens something has a button, so the keyboard reaches it; the total opens nothing.
+  assert.ok(html.includes('<tr data-row="travel" data-mark="travel" data-drill="categories/travel" class=" drill"><th scope="row"><div class="ins-name"><button type="button" class="link ins-open" data-drill="categories/travel">Travel</button></div></th><td class="n ">\u00a32,600</td>'));
+  assert.equal(count(html, 'class="link ins-open"'), 3);
+  assert.ok(html.includes('<tfoot><tr><th scope="row"><div class="ins-name"><span>Total</span></div></th>'));
+  assert.ok(insightTable(table, { selected: 'food', words: data.words }).includes('<tr data-row="food" data-mark="food" data-drill="categories/food" class="sel drill">'));
+  // Sorting uses the server's keys, never the words on screen: £24 is less than £1,376.
+  const keys = (column, dir) => sortRows(table.rows, column, dir).map(row => row.key);
+  assert.deepEqual([keys(1, 'up'), keys(1, 'down'), keys(0, 'up'), keys(3, 'down')], [['cost-of-debt', 'food', 'travel'], ['travel', 'food', 'cost-of-debt'], ['cost-of-debt', 'food', 'travel'], ['food', 'cost-of-debt', 'travel']]);
+  assert.deepEqual(table.rows.map(row => row.key), ['travel', 'food', 'cost-of-debt'], 'what was sent is not put in another order');
+  // Nothing to sort by goes last either way; ties keep the order sent.
+  const rows = [['a', null], ['b', 2], ['c', null], ['d', 1], ['e', 2]].map(([key, sort]) => ({ key, cells: [{ sort: key }, { sort }] }));
+  assert.deepEqual([sortRows(rows, 1, 'up').map(row => row.key).join(''), sortRows(rows, 1, 'down').map(row => row.key).join('')], ['dbeac', 'bedac']);
+  // A click on the sorted column turns it round; on another, figures start largest first and names A to Z.
+  assert.deepEqual([nextSort(table, table.sort, 1), nextSort(table, table.sort, 2), nextSort(table, table.sort, 0), nextSort(table, { column: 0, dir: 'up' }, 0), nextSort(table, null, 3)],
+    [{ column: 1, dir: 'up' }, { column: 2, dir: 'down' }, { column: 0, dir: 'up' }, { column: 0, dir: 'down' }, { column: 3, dir: 'down' }]);
+  const turned = insightTable(table, { sort: { column: 1, dir: 'up' }, words: data.words });
+  assert.ok(turned.includes('aria-sort="ascending"') && turned.indexOf('data-row="cost-of-debt"') < turned.indexOf('data-row="travel"'));
+  // A list cut short says so in the server's words.
+  assert.ok(insightTable({ ...table, more_text: 'The 200 most recent are listed.' }).includes('<p class="hint ins-more">The 200 most recent are listed.</p>'));
+  assert.equal(insightTable(null), '');
 });
 
-test('the lists: a sentence or a name, a bar only when the server sends its length, the amount and its share', async () => {
-  const { insightsPage } = await load('app/sections/insights.js');
-  const data = server().view();
-  const html = insightsPage(screen(data));
-  const changes = cardHtml(html, 'changes');
-  assert.ok(changes.includes('<h3 class="ins-h">More than usual</h3>') && changes.includes('<h3 class="ins-h">Less than usual</h3>'));
-  assert.ok(text(changes).includes('Food \u00a3455, \u00a3148 more than your usual \u00a3307 +\u00a3148'));
-  assert.ok(text(changes).includes('Nothing on Travel so far, against your usual \u00a3867 \u2212\u00a3867'));
-  assert.equal(changes.includes('class="bar"'), false);
-  const people = cardHtml(html, 'people');
-  const [payees, who] = data.cards[3].lists;
-  for (const row of payees.rows.concat(who.rows)) assert.ok(people.includes(`<div class="bar"><i style="width:${row.percent}%"></i></div></div><div class="amt">${row.amount_text}<small>${row.share_text.replace('<', '&lt;')}</small></div></div>`), row.text);
-  // A share too small to round to one is said as less than one, not as nothing.
-  assert.deepEqual([payees.rows.at(-1).text, payees.rows.at(-1).share_text], ['No payee recorded', '<1%']);
-  assert.ok(text(people).includes('Top payees Air India \u00a32,600 65%'));
-  assert.ok(text(people).includes('Who it was for Reena \u00a32,600 65%'));
-  // A list with nothing in it says so in the server's words.
-  const none = insightsPage(screen({ ...data, cards: [{ ...data.cards[2], lists: [{ ...data.cards[2].lists[0], rows: [] }] }] }));
-  assert.ok(none.includes('<p class="mut ins-none">Nothing is running above its usual level.</p>'));
+test('a drill and a tab are places in the answer already here: a breadcrumb back, the node\u2019s own finding, and nothing asked of the server', async () => {
+  const { insightBody, currentNode } = await load('app/sections/insights.js');
+  const data = server().view('categories');
+  const at = screen(data, { path: ['categories/food', 'categories/food/groceries'] });
+  assert.deepEqual([currentNode(at).tab, currentNode(at).node.id], ['categories', 'categories/food/groceries']);
+  const html = insightBody(at);
+  assert.ok(html.startsWith('<nav class="ins-crumbs" aria-label="' + data.words.crumbs_label + '"><button type="button" class="ins-back" data-up="1" aria-label="' + data.words.back_label + '"'));
+  assert.deepEqual([...html.matchAll(/<li><button type="button" class="link" data-up="(\d)">([^<]+)<\/button><\/li>/g)].map(match => [match[1], match[2]]), [['0', 'Spending by category'], ['1', 'Food']]);
+  assert.ok(html.includes('<li aria-current="page">Groceries</li>'));
+  assert.ok(html.includes('>4 transactions on Groceries came to \u00a31,376, \u00a3344 each on average.</h2>'));
+  assert.ok(html.includes('data-node="categories/food/groceries"') && text(html).includes('5 Dec 2026 Tesco <b>Extra</b> Groceries \u00a3455.00'.replace('<b>', '&lt;b&gt;').replace('</b>', '&lt;/b&gt;')));
+  // The view's own line is for the view; a level down has the crumbs instead.
+  assert.equal(html.includes('ins-desc'), false);
+  // A node the answer no longer has (another period came) is dropped with everything under it.
+  assert.equal(currentNode(screen(data, { path: ['categories/food', 'gone', 'categories/food/groceries'] })).node.id, 'categories/food');
+  assert.equal(currentNode(screen(data, { tab: 'gone' })).node.id, 'categories');
+  // Tabs: two ways of cutting the same view, each its own node.
+  const split = server().view('split');
+  const first = insightBody(screen(split));
+  assert.deepEqual([...first.matchAll(/data-tab="([^"]+)" aria-pressed="(\w+)">([^<]+)</g)].map(match => match.slice(1)), [['split', 'true', 'Essential or not'], ['split/who', 'false', 'Who it was for']]);
+  const who = insightBody(screen(split, { tab: 'split/who' }));
+  assert.ok(who.includes('data-tab="split/who" aria-pressed="true"') && who.includes('>Most of the \u00a34,000 spent from Sep 2026 to Dec 2026 was for Reena: \u00a32,600 (65%).</h2>'));
+  // The donut has its names beside it, for the eye only: the table says them to a screen reader.
+  assert.ok(who.includes('<ul class="ch-keys" aria-hidden="true"><li class="ch-key drill" data-key="reena">'));
+  // No request is made for any of it.
+  const source = read('app/sections/insights.js');
+  assert.equal(count(source, 'LedgerAPI.'), 1);
 });
 
 test('nothing a person typed reaches the page unescaped, wherever the server puts it', async () => {
-  const { insightsPage } = await load('app/sections/insights.js');
-  const data = server().view();
-  // The payee's own name, from a real answer.
-  const html = insightsPage(screen(data));
-  assert.ok(html.includes('Tesco &lt;b&gt;Extra&lt;/b&gt;'));
-  assert.equal(html.includes('<b>Extra</b>'), false);
-  // And every string of the answer replaced by markup: none of it is ever a tag or closes an attribute.
-  const EVIL = '"><img src=x onerror="alert(1)">\'';
-  const soak = node => (typeof node === 'string' ? EVIL : Array.isArray(node) ? node.map(soak) : node !== null && typeof node === 'object' ? Object.fromEntries(Object.entries(node).map(([key, value]) => [key, soak(value)])) : node);
-  for (const answer of [soak(data), soak(server({ empty: true }).view())]) {
-    const soaked = insightsPage(screen(answer));
-    assert.equal(soaked.includes('<img'), false);
-    assert.equal(/onerror="|'/.test(soaked), false);
-    assert.equal(soaked.includes(EVIL.slice(0, 6)), false);
-    assert.ok(soaked.includes('&quot;&gt;&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&#39;'));
+  const { insightsPage, chartSvg } = await load('app/sections/insights.js');
+  const { donutLegend } = await load('app/core/charts-bars.js');
+  const { tipHtml } = await load('app/core/charts-tip.js');
+  const data = server().view('payees');
+  const payee = data.nodes.payees.chart.items[1];
+  assert.equal(payee.label, 'Tesco <b>Extra</b>');
+  const pieces = [insightsPage(screen(data)), insightsPage(screen(data, { path: [payee.drill] })), chartSvg(data.nodes.payees.chart, { width: 700 }), chartSvg(data.nodes.payees.chart, { width: 300 }),
+    chartSvg(data.nodes[payee.drill].chart, { width: 700 }), tipHtml(payee.tip), donutLegend({ slices: [payee] })];
+  for (const piece of pieces) {
+    assert.equal(piece.includes('<b>Extra'), false);
+    assert.ok(piece.includes('Tesco &lt;b&gt;') || !piece.includes('Tesco'), piece.slice(0, 200));
   }
-  const source = read('app/sections/insights.js');
-  // Every ${…} that is not a piece built by this file goes through esc().
-  for (const match of source.matchAll(/\$\{([^{}]+)\}/g)) {
-    const inner = match[1].trim();
-    if (/^(esc\(|icon\(|chip\(|button\(|message\(|emptyState\(|insightsPage\(|_\w+\(|\w+\.map\(|columns|rows|bars|segments|options|head|body|chart\.series\.length|d\.cards\.map\(insightCard\))/.test(inner)) continue;
-    assert.ok(/esc\(/.test(inner) || /^\w+(\.\w+)* === (''|true|null|0) \?/.test(inner) || /^column\.gap === true \?/.test(inner) || /^row\.gap === true \?/.test(inner) || /^option\.selected === true$/.test(inner), 'not escaped: ' + inner);
-  }
-  assert.equal(/getElementById/.test(source), false);
+  assert.ok(pieces.slice(0, 3).every(piece => piece.includes('Tesco &lt;b&gt;Extra&lt;/b&gt;')));
+  // Words from anywhere in an answer are escaped alike: a hostile server gets no markup in.
+  const evil = '"><img src=x onerror=alert(1)>';
+  const twisted = JSON.parse(JSON.stringify(data).split('Top payees').join(evil.replace(/"/g, '\\"')).split('Air India').join(evil.replace(/"/g, '\\"')));
+  const page = insightsPage(screen(twisted)) + chartSvg(twisted.nodes.payees.chart, { width: 700 });
+  assert.equal(page.includes('<img'), false);
+  assert.ok(page.includes('&quot;&gt;&lt;img'));
 });
 
-test('Insights has no rules of its own: other words, tones and numbers from the server are drawn as they are', async () => {
-  const { insightsPage } = await load('app/sections/insights.js');
-  const data = JSON.parse(JSON.stringify(server().view()));
-  data.title = 'Trends'; data.span_label = 'Zeitraum';
-  data.spans = [{ value: 'q', label: 'This quarter', selected: false }, { value: 'all', label: 'Everything', selected: true }];
-  const chart = data.cards[0].charts[0];
-  chart.zero = '12.50'; chart.series.push({ key: 'x', label: 'X', tone: 'zzz' });
-  chart.columns[0].bars[0] = { key: 'income', label: 'Income', amount: '1.00', text: 'one', tone: 'zzz', from: '12.50', size: '77.70' };
-  chart.columns[0].text = 'The server said this'; chart.columns[0].label = 'Sept'; chart.columns[0].year = 'MMXXVI';
-  data.cards[0].tables[0].toggle_label = 'Zahlen zeigen';
-  data.cards[0].tables[0].rows[0].cells[0] = { text: 'elf', tone: 'neg' };
-  data.cards[1].stack.rows[0].segments[0] = { key: 'k', label: 'Anything', tone: 'qqq', text: 'much', percent: '3.21' };
-  data.cards[1].stack.rows[0].percent = '45.60';
-  const html = insightsPage(screen(data));
-  assert.ok(html.startsWith('<div class="ph"><h1>Trends</h1>'));
-  assert.ok(html.includes('<div class="chips ins-spans" role="group" aria-label="Zeitraum"><button type="button" data-span="q" aria-pressed="false">This quarter</button><button type="button" data-span="all" aria-pressed="true">Everything</button></div>'));
-  assert.ok(html.includes('<div class="ins-chart" role="list" style="--n:4"><div class="ins-col" role="listitem" title="The server said this"><div class="ins-plot" aria-hidden="true"><span class="ins-slot"><i class="ins-bar ins-t-zzz" style="bottom:12.50%;height:77.70%"></i></span>'));
-  assert.ok(html.includes('<u style="bottom:12.50%"></u></div><span class="ins-x" aria-hidden="true">Sept<small>MMXXVI</small></span><span class="vh">The server said this</span>'));
-  assert.ok(html.includes('<summary>Zahlen zeigen</summary>') && html.includes('<td class="n neg">elf</td>'));
-  assert.ok(html.includes('<div class="alloc" style="width:45.60%"><i class="ins-t-qqq" style="flex:3.21" title="Anything much"></i>'));
-  // Nothing is counted, added, compared or formatted in the browser, and no period, word or sign of money is written in it.
-  const source = read('app/sections/insights.js').replace(/\/\/.*$/gm, '');
-  assert.equal(/Math\.|\.reduce\(|toFixed|parseFloat|parseInt|Number\(|\.sort\(|\.filter\(|Intl\.|toLocale/.test(source), false);
-  assert.equal(/'6m'|'12m'|'year'|Last \d+ months|\u00a3|teal|ember|amber|slate/.test(source), false);
-  assert.equal(/[<>]=?\s*\d|\d\s*[<>]/.test(source.replace(/=>/g, '').replace(/<\/?\w[^`]*?>/g, '')), false, 'no figure is compared');
+test('Insights has no rules of its own: other insights, words, periods and numbers from the server are drawn as they are', async () => {
+  const { insightsPage, insightBody } = await load('app/sections/insights.js');
+  const data = server().view('categories');
+  const other = JSON.parse(JSON.stringify(data));
+  other.title = 'Trends'; other.view_label = 'Look at'; other.span_label = 'Over';
+  other.views = [{ key: 'zebra', label: 'Stripes by herd', icon: 'flag', description: 'A view nobody wrote the page for.', selected: true }];
+  other.spans = [{ value: '3w', label: 'Three weeks', selected: true }];
+  other.words.table_title = 'In numbers';
+  const node = other.nodes.categories;
+  Object.assign(node, { headline: 'Seven herds, 91 stripes.', stats: [{ label: 'Herds', text: '7', note: 'all counted', tone: 'neg' }] });
+  node.chart.items = [{ key: 'h1', label: 'North herd', value: 91, text: '91 stripes', note: '', slot: 4, drill: '', tip: { title: 'North herd', rows: [], hint: '' } }];
+  node.table = { caption: 'Herds', columns: [{ label: 'Herd', numeric: false }, { label: 'Stripes', numeric: true }], rows: [{ key: 'h1', mark: 'h1', drill: '', slot: 4, cells: [{ text: 'North herd', sort: 'North herd', tone: '' }, { text: '91', sort: 91, tone: 'pos' }] }], foot: null, sort: { column: 1, dir: 'down' }, more_text: '' };
+  const html = insightsPage(screen(other));
+  assert.ok(text(html).startsWith('Trends') && html.includes('<span>Look at</span>') && html.includes('aria-label="Over"'));
+  assert.ok(html.includes('<option value="zebra" selected>Stripes by herd</option>') && html.includes('data-span="3w" aria-pressed="true">Three weeks</button>'));
+  assert.ok(html.includes('>Seven herds, 91 stripes.</h2>') && html.includes('A view nobody wrote the page for.') && html.includes('<b class="neg">7</b><small>all counted</small>'));
+  assert.ok(html.includes('<h3 class="ins-h">In numbers</h3>') && html.includes('<i class="ch-sw ch-s4"></i><span>North herd</span>') && html.includes('<td class="n pos">91</td>'));
+  // No name of a view, a period or a tab is written in the page's own files.
+  const own = read('app/sections/insights.js') + read('app/sections/insights-table.js') + ['scale', 'bars', 'xy', 'tip'].map(name => read(`app/core/charts-${name}.js`)).join('');
+  for (const word of ["'categories'", "'flow'", "'split'", "'payees'", "'worth'", "'debt'", "'changes'", "'6m'", "'12m'", "'last_month'", 'Net worth', 'Spending by', 'Essential', '\u00a3'])
+    assert.equal(own.replace(/^\s*\/\/.*$/gm, '').includes(word), false, word);
+  // No sums either: nothing is added up or turned into money here.
+  assert.equal(/\.reduce\(|toLocaleString|toFixed\(2\)|Intl\./.test(read('app/sections/insights.js') + read('app/sections/insights-table.js')), false);
+  // A node with no chart says why in the server's words, and offers what the server offers.
+  const none = server().view('changes');
+  const bare = insightBody(screen(none));
+  assert.ok(text(bare).includes('Nothing to compare with yet.') && /<button type="button" data-span="last_month">.*?Last month<\/button>/.test(bare) && /<button type="button" data-span="30d">.*?Last 30 days<\/button>/.test(bare), bare.slice(bare.indexOf('data-span') - 60, bare.indexOf('data-span') + 200));
+  assert.deepEqual([count(bare, 'id="insChart"'), count(bare, '<table')], [0, 0]);
 });
 
-test('a month with no figures is a marked gap that says so, with no bars; a card that needs more history says which', async () => {
-  const { insightsPage } = await load('app/sections/insights.js');
-  const data = JSON.parse(JSON.stringify(server().view()));
-  const chart = data.cards[0].charts[0];
-  chart.columns[1] = { month: '2026-10', label: 'Oct', year: '', gap: true, gap_text: 'No figures', text: 'October 2026: No figures', bars: [] };
-  data.cards[1].stack.rows[1] = { month: '2026-10', label: 'Oct 2026', gap: true, gap_text: 'No figures', text: 'October 2026: No figures', total_text: '', percent: '0.00', segments: [] };
-  data.notes = [{ tone: 'warn', text: 'No figures for Oct 2026.' }, { tone: '', text: 'From the report.' }];
-  data.cards[2] = { ...data.cards[2], needs_text: 'Not enough history yet.', sub: '', lists: [] };
-  const html = insightsPage(screen(data));
-  assert.ok(html.includes('<div class="ins-col gap" role="listitem" title="October 2026: No figures"><div class="ins-plot" aria-hidden="true"><span class="ins-gap">No figures</span></div>'
-    + '<span class="ins-x" aria-hidden="true">Oct<small></small></span><span class="vh">October 2026: No figures</span></div>'));
-  assert.ok(html.includes('<div class="ins-srow gap" role="listitem"><span class="ins-sl" aria-hidden="true">Oct 2026</span><div class="ins-sbar" aria-hidden="true"><span class="ins-gap">No figures</span></div>'
-    + '<span class="ins-sv" aria-hidden="true"></span><span class="vh">October 2026: No figures</span></div>'));
-  assert.ok(html.includes('<div class="msg warn" role="status">') && text(html).includes('No figures for Oct 2026.'));
-  assert.ok(html.includes('<p class="hint ins-note">From the report.</p>'));
-  assert.ok(cardHtml(html, 'changes').includes('<p class="mut ins-needs">Not enough history yet.</p>'));
-  assert.equal(cardHtml(html, 'changes').includes('ins-list'), false);
-});
-
-test('an empty book: the server\u2019s sentence with its icon and the way to add a transaction, and no cards', async () => {
+test('an empty book: the server\u2019s sentence with its icon and the way to add a transaction; the dropdown and the periods are still there', async () => {
   const { insightsPage, insightsReadable } = await load('app/sections/insights.js');
-  const data = server({ empty: true }).view();
+  const data = server({ empty: true }).view('worth');
   assert.equal(insightsReadable(data), true);
   const html = insightsPage(screen(data));
-  assert.ok(html.includes('<div class="card"><div class="empty">') && text(html).includes('Nothing to show yet. Trends appear here once transactions are recorded.'));
+  assert.ok(html.includes('<div class="card"><div class="empty">') && text(html).includes('Nothing to show yet.'));
   assert.ok(html.includes('<button type="button" id="insAdd" class="primary">') && text(html).includes('New transaction'));
-  assert.equal(html.includes('class="card ins"'), false);
+  assert.deepEqual([count(html, 'id="insBody"'), count(html, 'id="insChart"'), count(html, '<option value="worth" selected>'), count(html, '<option ')], [0, 0, 1, 7]);
   assert.ok(html.includes('data-span="6m" aria-pressed="true"'));
 });
 
-test('loading, a failure with Try again, and an answer that cannot be read', async () => {
-  const { insightsPage, insightsReadable } = await load('app/sections/insights.js');
-  assert.ok(text(insightsPage({ status: 'loading', data: null, message: '', span: '' })).includes('Loading the trends'));
-  const failed = insightsPage({ status: 'failed', data: null, message: 'Something <went> wrong.', span: '' });
+test('loading, a failure with Try again, and an answer that cannot be read; the two controls stay while another choice is on its way', async () => {
+  const { insightsPage, insightsReadable, keptChoice } = await load('app/sections/insights.js');
+  const base = { data: null, message: '', span: '', view: '', tab: '', path: [], selected: '', sort: null };
+  assert.ok(text(insightsPage({ ...base, status: 'loading' })).includes('Loading'));
+  const failed = insightsPage({ ...base, status: 'failed', message: 'Something <went> wrong.' });
   assert.ok(failed.includes('Something &lt;went&gt; wrong.') && failed.includes('id="insRetry" class="primary"'));
   const data = server().view();
-  for (const broken of [null, {}, { ...data, cards: null }, { ...data, spans: 'x' }, { ...data, notes: null }, { ...data, empty: undefined }, { ...data, sub: undefined }, { ...data, title: 7 }]) assert.equal(insightsReadable(broken), false);
+  for (const broken of [null, {}, { ...data, nodes: null }, { ...data, views: 'x' }, { ...data, spans: null }, { ...data, notes: null }, { ...data, empty: undefined }, { ...data, sub: undefined }, { ...data, title: 7 }, { ...data, words: null },
+    { ...data, root: 'gone' }, { ...data, nodes: { ...data.nodes, bad: { id: 'bad' } } }]) assert.equal(insightsReadable(broken), false);
+  // While "Debt over 12 months" is on its way, the dropdown already says Debt and the pressed period is 12 months.
+  const lists = { views: data.views, spans: data.spans, view_label: data.view_label, span_label: data.span_label };
+  const waiting = insightsPage({ ...base, status: 'loading', lists, view: 'debt', span: '12m' });
+  assert.ok(waiting.includes('<option value="debt" selected>') && waiting.includes('data-span="12m" aria-pressed="true"') && count(waiting, ' selected>') === 1 && waiting.includes('role="status"'));
+  // What is kept on the device is two names and nothing else; anything odd is forgotten.
+  assert.deepEqual([keptChoice('{"view":"debt","span":"12m"}'), keptChoice('{"view":"<x>","span":7}'), keptChoice('nonsense'), keptChoice(null), keptChoice('[]')],
+    [{ view: 'debt', span: '12m' }, { view: '', span: '' }, { view: '', span: '' }, { view: '', span: '' }, { view: '', span: '' }]);
 });
 
-test('choosing another period asks the server again with it; the pressed one asks for nothing; the choice survives a reload', async () => {
+test('choosing an insight or a period asks the server once, with both; a drill, a tab and a sort ask nothing; the choice survives a reload', async () => {
   const s = server();
   const main = await load('app/main.js');
   const dom = stubDom([...read('app/index.html').matchAll(/ id="([\w-]+)"/g)].map(match => match[1]));
@@ -284,35 +298,75 @@ test('choosing another period asks the server again with it; the pressed one ask
     return { ok: true, json: async () => JSON.parse(JSON.stringify(s.runtime.get(query))) };
   };
   try {
-    const [{ state }, { LedgerAPI }, { renderInsights }] = await Promise.all([load('app/core/state.js'), load('app/core/api.js'), load('app/sections/insights.js')]);
+    const [{ state }, { LedgerAPI }, { renderInsights, openInsight }] = await Promise.all([load('app/core/state.js'), load('app/core/api.js'), load('app/sections/insights.js')]);
     LedgerAPI.onBusy(() => {}, () => {});
     LedgerAPI.setSession({ token: 'tok', expires_at: new Date(Date.now() + 3600000).toISOString(), meta: {} });
     LedgerAPI.forget();
     Object.assign(state, { locked: false, section: 'insights' });
-    state.insights = { status: 'idle', data: null, message: '', span: '' };
+    const fresh = () => ({ status: 'idle', data: null, message: '', span: '', view: '', tab: '', path: [], selected: '', sort: null });
+    state.insights = fresh();
     renderInsights(dom.mount);
     await settle();
-    assert.deepEqual(seen, [{ action: 'view_insights' }]);
-    assert.equal(state.insights.status, 'ok');
-    assert.ok(dom.mount.innerHTML.includes('data-span="6m" aria-pressed="true"'));
-    const press = (span, pressed) => {
-      const button = { id: '', dataset: { span }, getAttribute: name => (name === 'aria-pressed' ? pressed : null) };
-      for (const fn of dom.document.getElementById('insRoot').listeners.click.slice()) fn({ target: { closest: () => button } });
+    assert.deepEqual(seen, [{ action: 'view_insight' }]);
+    assert.deepEqual([state.insights.status, state.insights.data.view, state.insights.data.span], ['ok', 'categories', '6m']);
+    const root = () => dom.document.getElementById('insRoot');
+    const click = (dataset, pressed = 'false', id = '') => {
+      const button = { id, dataset, getAttribute: name => (name === 'aria-pressed' ? pressed : null) };
+      for (const fn of root().listeners.click.slice()) fn({ target: { closest: selector => (selector === 'button' ? button : null) } });
     };
-    press('6m', 'true');
+    const choose = value => { for (const fn of root().listeners.change.slice()) fn({ target: { id: 'insView', value } }); };
+    // The period on screen is not asked for again.
+    click({ span: '6m' }, 'true');
     await settle();
-    assert.equal(seen.length, 1, 'the period on screen is not asked for again');
-    press('12m', 'false');
+    assert.equal(seen.length, 1);
+    // Another insight: one request, carrying it.
+    choose('flow');
+    assert.ok(dom.mount.innerHTML.includes('<option value="flow" selected>') && dom.mount.innerHTML.includes('role="status"'), 'the dropdown shows what was asked for while it loads');
     await settle();
-    assert.deepEqual(seen.at(-1), { action: 'view_insights', span: '12m' });
-    assert.deepEqual([state.insights.status, state.insights.span, state.insights.data.span], ['ok', '12m', '12m']);
+    assert.deepEqual(seen.at(-1), { action: 'view_insight', view: 'flow' });
+    assert.ok(dom.mount.innerHTML.includes('You kept 51% of your income over 4 months'));
+    // Another period: one request, carrying both.
+    click({ span: '12m' });
+    await settle();
+    assert.deepEqual([seen.length, seen.at(-1)], [3, { action: 'view_insight', view: 'flow', span: '12m' }]);
     assert.ok(dom.mount.innerHTML.includes('data-span="12m" aria-pressed="true"'));
-    // Everything the server sent is forgotten on a change; the period chosen is not.
+    assert.equal([...KEPT.entries()].find(([key]) => key.includes('insights'))?.[1], '{"view":"flow","span":"12m"}');
+    // A drill, the way back, a sort: all from the answer in hand.
+    const before = seen.length;
+    click({ drill: 'flow/2026-10' });
+    assert.deepEqual(state.insights.path, ['flow/2026-10']);
+    assert.ok(dom.mount.innerHTML.includes('was spent in October 2026') && dom.mount.innerHTML.includes('<li aria-current="page">Oct 2026</li>'));
+    click({ drill: 'flow/2026-10/travel' });
+    assert.deepEqual(state.insights.path, ['flow/2026-10', 'flow/2026-10/travel']);
+    click({ drill: 'nowhere' });
+    assert.equal(state.insights.path.length, 2, 'a node that is not in the answer opens nothing');
+    click({ up: '1' });
+    assert.deepEqual(state.insights.path, ['flow/2026-10']);
+    click({ sort: '0' });
+    assert.deepEqual(state.insights.sort, { column: 0, dir: 'up' });
+    click({ up: '0' });
+    assert.deepEqual([state.insights.path, state.insights.sort], [[], null]);
+    assert.equal(seen.length, before, 'none of it asked the server anything');
+    // The same insight and period again is answered from memory (core/api.js remembers a view_* by what was asked).
+    choose('categories');
+    await settle();
+    choose('flow');
+    await settle();
+    assert.equal(seen.filter(query => query.view === 'flow' && query.span === '12m').length, 1);
+    // Everything the server sent is forgotten on a change; what was chosen is not.
     main.forgetData(state);
-    assert.deepEqual(state.insights, { status: 'idle', data: null, message: '', span: '12m' });
-    // An answer for a period that is no longer wanted is dropped.
-    main.refreshViews(state);
-    assert.equal(state.insights.span, '12m');
+    assert.deepEqual([state.insights.status, state.insights.data, state.insights.view, state.insights.span], ['idle', null, 'flow', '12m']);
+    // A reload: a new page reads the two names back and asks for them first.
+    state.insights = fresh();
+    LedgerAPI.forget();
+    renderInsights(dom.mount);
+    await settle();
+    assert.deepEqual(seen.at(-1), { action: 'view_insight', view: 'flow', span: '12m' });
+    // Opened by name from another screen.
+    openInsight(state, 'debt', '30d');
+    assert.deepEqual([state.insights.status, state.insights.view, state.insights.span, state.insights.path], ['idle', 'debt', '30d', []]);
+    openInsight(state, '<bad>', '');
+    assert.equal(state.insights.view, 'debt');
   } finally {
     globalThis.fetch = realFetch;
     globalThis.document = realDocument;
@@ -321,49 +375,46 @@ test('choosing another period asks the server again with it; the pressed one ask
   }
 });
 
-test('Insights is asked for again after every change, is drawn through the guarded draw, and the app remembers its answers like any view', () => {
+test('Insights is asked for again after every change, is drawn through the guarded draw, and Escape goes up one level before it leaves', () => {
   const main = read('app/main.js');
   const body = event => main.split(`addEventListener('${event}'`)[1].split('});')[0];
   assert.ok(body('lg:reload').includes("state.insights = { ...state.insights, status: 'idle', data: null, message: '' };"));
   assert.match(main, /const VIEWS = \[[^\]]*'insights'[^\]]*\];/);
-  assert.ok(read('app/core/state.js').includes("insights: { status: 'idle', data: null, message: '', span: '' },"));
+  assert.ok(main.includes("if (key === 'insights') openInsight(state, rest[0], rest[1]);"));
+  assert.ok(read('app/core/state.js').includes("insights: { status: 'idle', data: null, message: '', span: '', view: '', tab: '', path: [], selected: '', sort: null },"));
   const source = read('app/sections/insights.js');
-  assert.ok(source.includes("if (state.insights.status === 'idle') _load();"));
-  assert.ok(source.includes('LedgerAPI.viewInsights(state.insights.span)') && source.includes('if (ticket !== _ticket) return;'));
+  assert.ok(source.includes("if (s.status === 'idle') _load();"));
+  assert.ok(source.includes('LedgerAPI.viewInsight(state.insights.view, state.insights.span)') && source.includes('if (ticket !== _ticket) return;'));
   assert.ok(source.includes("if (state.section === 'insights' && _mount !== null) draw('insights', renderInsights, _mount);"));
-  // innerHTML first, then the events; one listener on the root.
+  // innerHTML first, then the events; no handler written into the markup.
   assert.ok(source.indexOf('mount.innerHTML =') < source.indexOf('_attachEvents();'));
-  assert.equal(source.split('addEventListener(').length - 1, 1);
-  // A view_* action: core/api.js remembers it by its action and its period.
-  assert.ok(read('app/core/api.js').includes("viewInsights: span => _get(_filled({ action: 'view_insights', span })),"));
+  assert.equal(/ on[a-z]+="/.test(source), false);
+  // A view_* action: core/api.js remembers it by what was asked.
+  assert.ok(read('app/core/api.js').includes("viewInsight: (view, span) => _get(_filled({ action: 'view_insight', view, span })),"));
+  // Escape (and Back) climb out of a drill one level at a time (core/nav.js).
+  const nav = read('app/core/nav.js');
+  assert.match(nav, /insights: s => \{\s*const i = s\.insights;/);
+  assert.ok(nav.includes("if (s.section === 'insights') return Array.isArray(s.insights.path) && s.insights.path.length > 0;"));
+  // No hover is needed for anything: a tap marks, shows the figures and then opens.
+  assert.ok(read('app/core/charts-tip.js').includes("e.pointerType === 'touch'") && source.includes('(!touch || s.selected === key)'));
 });
 
-test('every tone the server can send is a design token with a fill of its own, and the card keeps to the page\u2019s rules', () => {
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css'));
-  const tokens = read('_shared/style-tokens.css');
-  const data = server().view('12m');
-  const sent = new Set();
-  const walk = node => {
-    if (Array.isArray(node)) { node.forEach(walk); return; }
-    if (node === null || typeof node !== 'object') return;
-    if (typeof node.tone === 'string' && ('from' in node || 'percent' in node && 'label' in node && 'key' in node && !('icon' in node) || 'share_text' in node && !('icon' in node))) sent.add(node.tone);
-    Object.values(node).forEach(walk);
-  };
-  walk(data.cards.map(card => [card.legend, card.charts, card.stack]));
-  const backend = read('api/insights-core.gs') + '\n' + read('api/insights-cards.gs');
-  for (const tone of [...backend.matchAll(/tone: '([a-z]+)'/g)].map(match => match[1]).concat(['ember', 'slate', 'amber', 'teal', 'ink', 'neg']).filter(tone => !['warn', 'mut'].includes(tone))) sent.add(tone);
-  assert.ok(sent.size >= 6, [...sent].join(' '));
-  for (const tone of sent) {
-    assert.ok(css.includes(`.ins-t-${tone}{background:var(--${tone})}`), tone);
-    assert.match(tokens, new RegExp(`--${tone}:\\s+#[0-9A-Fa-f]{6}`), tone);
-  }
-  const own = css.slice(css.indexOf('/* insights (0.31)'));
-  // No colour of its own: tokens only. Text is ink or muted.
-  assert.equal(/#[0-9A-Fa-f]{3,8}\b|rgb\(/.test(own), false);
-  assert.deepEqual([...new Set([...own.matchAll(/(?<![-\w])color:var\(--([\w-]+)\)/g)].map(match => match[1]))].sort(), ['ink', 'muted']);
-  // A chart wider than its card scrolls inside it; the line that opens the figures is 44px tall.
-  assert.ok(css.includes('.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}'));
-  assert.ok(own.includes('.ins-chart{display:flex;gap:4px;align-items:stretch;min-width:max-content}'));
-  assert.ok(own.includes('.ins-fig summary{cursor:pointer;font-weight:600;padding:10px 0;line-height:24px}'));
-  assert.ok(css.includes('.chips button{min-height:44px;'));
+test('the screen keeps to the page\u2019s rules: one stylesheet of its own from tokens, tap targets, a phone that never scrolls sideways, less motion when asked', () => {
+  const css = read('app/style/ledger-insights.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = selector => { const at = css.indexOf(selector + '{'); assert.ok(at !== -1, selector); return css.slice(at + selector.length + 1, css.indexOf('}', at)); };
+  // The old cards are gone from the other sheets.
+  assert.equal(/\.ins-(col|plot|slot|bar|stack|srow|grid|fig|legend|t-)/.test(read('app/style/ledger.css') + read('app/style/ledger-additions.css')), false);
+  assert.ok(rule('.ins-sort').includes('min-height:44px') && rule('.ch-key').includes('min-height:44px') && rule('.ins-back').includes('width:44px;height:44px'));
+  assert.ok(rule('.ins-table button.ins-open').includes('min-height:44px') && rule('.ins-crumbs button.link').includes('min-height:44px'));
+  // The chart can never be wider than its card, and is at least 220px tall.
+  assert.ok(rule('.ch-host').includes('overflow:hidden') && rule('.ch-host').includes('min-height:220px') && rule('.ch').includes('max-width:100%'));
+  assert.ok(rule('.ins-main').includes('grid-template-columns:minmax(0,1fr)') && rule('.ins-main>.card').includes('min-width:0'));
+  // Side by side only from 1280px.
+  assert.ok(css.includes('@media(min-width:1280px){.ins-main.ins-beside{grid-template-columns:minmax(50%,1fr) minmax(40%,max-content)}}'));
+  assert.ok(css.includes('@media(prefers-reduced-motion:reduce){') && css.includes('animation:none'));
+  // Red is for a warning or a figure below nothing only; ember for nothing here but its palette place.
+  assert.equal(count(css, 'var(--neg)'), 0);
+  assert.equal(count(css, 'var(--ember)'), 1);
+  // The tooltip never takes the pointer, so it cannot sit between a finger and a mark.
+  assert.ok(rule('.ch-tip').includes('pointer-events:none'));
 });

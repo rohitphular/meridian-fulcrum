@@ -86,7 +86,8 @@ test('each screen that narrows its list does it in the toolbar: Transactions, Pa
   assert.equal(read('app/sections/categories.js').includes('search full'), false);
   assert.match(read('app/sections/payees.js'), /toolbar\(`<div class="search">[\s\S]*?id="payUnset"[\s\S]*?\{ className: 'pay-filter' \}\)/);
   assert.match(read('app/sections/budget.js'), /toolbar\(`<select id="budSub"[\s\S]*?variant: 'primary' \}\)\s*, '', \{ className: 'bud-set' \}\)/);
-  assert.match(read('app/sections/insights.js'), /toolbar\(`<div class="chips ins-spans" role="group"/);
+  // Insights (0.45): which insight on the left, over which period on the right, and nothing else.
+  assert.match(read('app/sections/insights.js'), /toolbar\(`<label class="ins-pick" for="insView">[\s\S]*?`<div class="chips ins-spans" role="group"[\s\S]*?\{ className: 'ins-tools' \}\)/);
 });
 
 // ── 3. The summary strip ──────────────────────────────────────────────────────

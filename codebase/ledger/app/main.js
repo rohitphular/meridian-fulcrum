@@ -14,6 +14,7 @@ import { initReporting } from './core/report.js';
 import { endEdit, endConfirm } from './sections/add.js';
 import { endSelection } from './sections/transactions.js';
 import { openImport } from './sections/import.js';
+import { openInsight } from './sections/insights.js';
 import { SECTIONS } from './sections/sections.js';
 import { FORMS } from './sections/forms.js';
 
@@ -173,6 +174,8 @@ function init() {
   // ('import:accounts': Import, on a file of accounts); Import alone is the statement.
   document.addEventListener('lg:open', e => {
     const [key, ...rest] = String(e.detail.section).split(':');
+    // Insights on a view, and a period, by name: 'insights:debt', 'insights:flow:30d'.
+    if (key === 'insights') openInsight(state, rest[0], rest[1]);
     if (key === 'import') openImport(state, rest.join(':'));
     showSection(key);
     window.scrollTo(0, 0);
@@ -202,6 +205,8 @@ function init() {
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endConfirm(state.add); });
   // Transactions was left with rows ticked, or on Recently deleted: it opens as the month's list again.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'transactions') endSelection(state); });
+  // Insights was left: it opens on the view itself again, not on what was opened inside it.
+  document.addEventListener('lg:leave', e => { if (e.detail.section === 'insights') Object.assign(state.insights, { path: [], selected: '', sort: null }); });
   // And the keyboard is no longer waiting to go back to its New transaction button.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'transactions') state.transactions.focusNew = false; });
 
@@ -255,7 +260,7 @@ function init() {
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null };
     state.debts = { status: 'idle', data: null, message: '' };
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
-    // The same period stays chosen.
+    // The same view and period stay chosen, and so does the place in the view.
     state.insights = { ...state.insights, status: 'idle', data: null, message: '' };
     // The list comes back on the same month and filter.
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false };

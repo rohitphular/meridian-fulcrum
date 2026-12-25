@@ -181,6 +181,13 @@ function viewInsights_(params) {
 }
 
 function buildInsightsView_(spanValue, display, today) {
+  return insightCardsPage_(insightFacts_(spanValue, display, today));
+}
+
+// Everything the cards (and, since 0.45, the single views of insight-view.gs)
+// are put together from: the pieces of the period, their income, spending and
+// net worth, and what the reader should be told first.
+function insightFacts_(spanValue, display, today) {
   const has = function(object, key) { return Object.prototype.hasOwnProperty.call(object, key); };
   const spans = insightSpans_();
   const span = spans.filter(function(entry) { return entry.value === spanValue; })[0]
@@ -239,7 +246,8 @@ function buildInsightsView_(spanValue, display, today) {
       const groups = {};
       Object.keys(sum.byCategory).forEach(function(key) { groups[key] = { label: sum.byCategory[key].label, amount: roundMoney_(sum.byCategory[key].amount) }; });
       Object.keys(sum.cardKinds).forEach(function(key) { cardKinds[key] = true; });
-      return { month: month, gap: false, source: 'sheet', count: sum.count, income: sum.income, spending: sum.spending, left: sum.left, cards: sum.cards, groups: groups };
+      return { month: month, gap: false, source: 'sheet', count: sum.count, income: sum.income, spending: sum.spending, left: sum.left, cards: sum.cards, groups: groups,
+        essential: sum.essential, discretionary: sum.discretionary, repaid: sum.repaid, invested: sum.invested };
     }
     const report = has(monthly, month) ? monthly[month] : null;
     const payload = report === null ? null : report.payload;
@@ -255,7 +263,8 @@ function buildInsightsView_(spanValue, display, today) {
       groups[textOf_(entry.key)] = { label: textOf_(entry.label) === '' ? textOf_(entry.key) : textOf_(entry.label), amount: reportAmount_(entry.amount) };
     });
     const cards = reportAmount_(payload.paid_to_cards);
-    return { month: month, gap: false, source: 'report', count: Number(payload.count) || 0, income: income, spending: spending, left: left, cards: cards === null ? 0 : cards, groups: groups };
+    return { month: month, gap: false, source: 'report', count: Number(payload.count) || 0, income: income, spending: spending, left: left, cards: cards === null ? 0 : cards, groups: groups,
+      essential: reportAmount_(payload.essential), discretionary: null, repaid: reportAmount_(payload.debt_repaid), invested: reportAmount_(payload.invested) };
   });
   const known = flows.filter(function(flow) { return !flow.gap; });
 
@@ -304,6 +313,7 @@ function buildInsightsView_(spanValue, display, today) {
   const worthOn = function(day) {
     const isToday = day === today;
     let net = 0, owed = 0;
+    const types = {}, parts = [];
     accounts.forEach(function(row) {
       const type = accountTypeKey_(row);
       if (type === '') return;
@@ -316,17 +326,20 @@ function buildInsightsView_(spanValue, display, today) {
       const currency = textOf_(row.currency_code), share = Number(row.ownership_percent);
       try {
         const value = isToday ? valueOf_(row, today) : valueAt(row, day);
-        net += roundMoney_(convert_(value * share / 100, currency, display, day));
+        const worth = roundMoney_(convert_(value * share / 100, currency, display, day));
+        net += worth;
+        types[type] = roundMoney_((has(types, type) ? types[type] : 0) + worth);
+        parts.push({ id: String(row.id), name: textOf_(row.name), type: type, amount: worth });
         if (type === LIABILITY_TYPE) owed += roundMoney_(convert_(roundMoney_(-value * share / 100), currency, display, day));
       } catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; }
     });
-    return { net: roundMoney_(net), owed: roundMoney_(owed) };
+    return { net: roundMoney_(net), owed: roundMoney_(owed), types: types, accounts: parts };
   };
   const worths = months.map(function(month) {
     if (inSheet(month)) {
       const day = short ? insightPeriod_(month).to : month === current ? today : monthEnd_(month);
       const worth = worthOn(day);
-      return { month: month, gap: false, net: worth.net, owed: worth.owed };
+      return { month: month, gap: false, net: worth.net, owed: worth.owed, types: worth.types, accounts: worth.accounts };
     }
     const report = has(worthReport, month) ? worthReport[month] : null;
     const net = report === null ? null : reportAmount_(report.payload.net_worth), owed = report === null ? null : reportAmount_(report.payload.owed);
@@ -334,7 +347,7 @@ function buildInsightsView_(spanValue, display, today) {
     if (net === null || owed === null) return { month: month, gap: true };
     if (report.generated_at > reportAt) reportAt = report.generated_at;
     if (Array.isArray(report.payload.missing_rates) && report.payload.missing_rates.length > 0) reportRates = true;
-    return { month: month, gap: false, net: net, owed: owed };
+    return { month: month, gap: false, net: net, owed: owed, types: null, accounts: null };
   });
   // Over a period of days the change is measured from the evening before it
   // began, so the first day's own income and spending are part of it.
@@ -375,20 +388,8 @@ function buildInsightsView_(spanValue, display, today) {
   });
   listTotal = roundMoney_(listTotal);
 
-  // ── The page ───────────────────────────────────────────────────────────────
   const empty = firstInSheet === '' && known.every(function(flow) { return flow.source !== 'report'; });
-  const range = insightRange_(months);
-  const todayWords = shortDay_(today).split(' ').slice(0, 2).join(' ');
-  const cards = empty ? [] : [
-    insightEarning_(months, flows, known, cardKinds, whole, unit),
-    insightGroups_(months, flows, known, whole, unit),
-    short ? insightChangesShort_(spans) : insightChanges_(flows, current, whole),
-    insightPeople_(listMonths, months, spentWith, spentFor, noPayee, listTotal, names, whole, unit),
-    insightWorth_(months, worths, flows, Object.keys(noRate).length > 0 || reportRates, today, whole, unit, opening),
-    insightDebt_(months, worths, flows, whole, unit, opening),
-  ];
-
-  // What the reader should know before reading the cards.
+  // What the reader should know before reading the figures.
   const missing = Object.keys(noRate);
   const flowGaps = flows.filter(function(flow) { return flow.gap; }).map(function(flow) { return insightPeriod_(flow.month).short_label; });
   const worthGaps = worths.filter(function(worth, i) { return worth.gap && !flows[i].gap; }).map(function(worth) { return insightPeriod_(worth.month).short_label; });
@@ -406,10 +407,40 @@ function buildInsightsView_(spanValue, display, today) {
   }
   if (!empty && trimmed > 0 && months.length > 0) notes.push({ tone: '', text: 'Records start in ' + monthOption_(months[0]).label + ', so ' + countText_(months.length, 'month is', 'months are') + ' shown.' });
 
+
+  return {
+    spans: spans, span: span, short: short, unit: unit, months: months, flows: flows, known: known, worths: worths, opening: opening,
+    listMonths: listMonths, spentWith: spentWith, spentFor: spentFor, noPayee: noPayee, listTotal: listTotal, names: names, cardKinds: cardKinds,
+    ratesMissing: Object.keys(noRate).length > 0 || reportRates, empty: empty, notes: notes, display: display, today: today, current: current,
+    whole: whole, money: money, categories: categories, accountOf: accountOf, inSheet: inSheet, keyOf: keyOf, firstInSheet: firstInSheet,
+    selfKey: selfKey, worthOn: worthOn, cardLike: cardLike, monthly: monthly, transactions: transactions,
+  };
+}
+
+// The line under the page title: the period, the currency and how far today has got.
+function insightSub_(f) {
+  if (f.empty) return '';
+  const range = insightRange_(f.months), unit = f.unit;
+  const todayWords = shortDay_(f.today).split(' ').slice(0, 2).join(' ');
+  return f.short ? range + ', in ' + f.display + ', ' + unit.by + (unit.key === 'week' ? ' (Monday to Sunday)' : '') + '.' + (insightPeriod_(f.months[f.months.length - 1]).to === f.today ? ' Today, ' + todayWords + ', is not over.' : '')
+    : range + ', in ' + f.display + '. ' + monthOption_(f.current).label.split(' ')[0] + ' is up to today, ' + todayWords + '.';
+}
+
+// The page of six cards (view_insights), from the facts.
+function insightCardsPage_(f) {
+  const spans = f.spans, span = f.span, short = f.short, unit = f.unit, months = f.months, flows = f.flows, known = f.known, empty = f.empty;
+  const display = f.display, today = f.today, current = f.current, whole = f.whole, notes = f.notes;
+  const cards = empty ? [] : [
+    insightEarning_(months, flows, known, f.cardKinds, whole, unit),
+    insightGroups_(months, flows, known, whole, unit),
+    short ? insightChangesShort_(spans) : insightChanges_(flows, current, whole),
+    insightPeople_(f.listMonths, months, f.spentWith, f.spentFor, f.noPayee, f.listTotal, f.names, whole, unit),
+    insightWorth_(months, f.worths, flows, f.ratesMissing, today, whole, unit, f.opening),
+    insightDebt_(months, f.worths, flows, whole, unit, f.opening),
+  ];
   return {
     title:            'Insights',
-    sub:              empty ? '' : short ? range + ', in ' + display + ', ' + unit.by + (unit.key === 'week' ? ' (Monday to Sunday)' : '') + '.' + (insightPeriod_(months[months.length - 1]).to === today ? ' Today, ' + todayWords + ', is not over.' : '')
-      : range + ', in ' + display + '. ' + monthOption_(current).label.split(' ')[0] + ' is up to today, ' + todayWords + '.',
+    sub:              insightSub_(f),
     display_currency: display,
     today:            today,
     span:             span.value,

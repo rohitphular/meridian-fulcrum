@@ -109,7 +109,7 @@ function sampleBook({ rates, today }) {
   const entries = [];
   for (const row of named(readSample('4-transactions-all-accounts.csv'))) {
     const amount = pence(row.Amount);
-    const entry = { day: row.Date, type: row.Type, group: row['Category group'], category: row.Category, payee: row.Payee, description: row.Description, account: row.Account, amount, other: row['Other account'], otherAmount: 0 };
+    const entry = { day: row.Date, type: row.Type, group: row['Category group'], category: row.Category, payee: row.Payee, description: row.Description, account: row.Account, who: row.For ?? '', amount, other: row['Other account'], otherAmount: 0 };
     // A transfer names the other account; what arrives there is Other amount when the currencies differ.
     if (row.Type === 'Transfer') entry.otherAmount = (row['Other amount'] === '' ? Math.abs(amount) : pence(row['Other amount'])) * (amount < 0 ? 1 : -1);
     entries.push(entry);
@@ -183,7 +183,11 @@ function sampleBook({ rates, today }) {
   };
 
   const months = [...new Set(entries.map(entry => entry.day.slice(0, 7)))].sort();
-  return { accounts, groups, netWorth, owed, worthOf: worth, statement, statementAccount, months, month, counts: { accounts: accounts.length, payees: named(readSample('2-payees.csv')).length, recurring: named(readSample('3-recurring.csv')).length, transactions: named(readSample('4-transactions-all-accounts.csv')).length } };
+  // Every piece of spending, in the display currency at its own day's rate: what Insights breaks down
+  // by category, by payee and by day. `from` and `to` (yyyy-MM-dd, both counted) keep a part of it.
+  const spent = (from = '', to = '9999-12-31') => entries.filter(entry => entry.type === 'Spending' && entry.day >= from && entry.day <= to)
+    .map(entry => ({ day: entry.day, group: entry.group, category: entry.category, payee: entry.payee, who: entry.who ?? '', amount: converted(Math.abs(entry.amount) / 100, account(entry.account).currency, entry.day) }));
+  return { accounts, groups, netWorth, owed, worthOf: worth, statement, statementAccount, months, month, spent, counts: { accounts: accounts.length, payees: named(readSample('2-payees.csv')).length, recurring: named(readSample('3-recurring.csv')).length, transactions: named(readSample('4-transactions-all-accounts.csv')).length } };
 }
 
 module.exports = { sampleBook, money, dayWords, parseCsv, SAMPLES };

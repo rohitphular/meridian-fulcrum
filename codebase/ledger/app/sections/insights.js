@@ -1,146 +1,319 @@
 import { state } from '../core/state.js';
-import { draw, focusNext, byAttr } from '../core/paint.js';
+import { draw, focusNext, byAttr, keepFocus } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
-import { el, esc } from '../core/utils.js';
-import { pageHead, toolbar, card, chip, message, emptyState, button } from '../core/ui.js';
+import { el, esc, store } from '../core/utils.js';
+import { icon, pageHead, toolbar, card, chip, statStrip, message, emptyState, button } from '../core/ui.js';
+import { hbarChart, donutChart, donutLegend, seriesLegend, tipWords } from '../core/charts-bars.js';
+import { xyChart } from '../core/charts-xy.js';
+import { wireChart } from '../core/charts-tip.js';
+import { insightTable, nextSort } from './insights-table.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
+const KEPT = 'insights';          // the view and the period chosen, kept on this device
+const NAME = /^[a-z0-9_]{1,24}$/;
 
 let _mount = null;
 let _ticket = 0;
+let _observer = null;
+let _width = 0;       // the width the chart on screen was drawn at
+let _drawn = '';      // what the chart on screen shows: it grows in only when that changes
 
-// Trends over several months, exactly as view_insights sends them: one card
-// per question, in the server's order. Every figure, sentence, tone, bar
-// position and bar size is the server's; a chart is drawn from the numbers it
-// is given and says them again in words. Nothing is added up or compared here.
+// Insights (0.45): ONE insight at a time, chosen from the server's list, over
+// one of its periods. view_insight answers with the view as a small tree of
+// nodes (the view, and everything a click can open in it), so a drill, a tab
+// or a tooltip asks the server nothing. Every sentence, figure and row is the
+// server's; a chart is drawn from the numbers it sent (core/charts-*.js) and
+// the table under it says the same in text. Nothing is added up here.
 export function renderInsights(mount) {
   _mount = mount;
-  mount.innerHTML = `<div id="insRoot">${insightsPage(state.insights)}</div>`;
+  const s = state.insights;
+  // The view and the period on screen when the app was last used are shown again (kept as two names, no figures).
+  if (s.kept !== true) {
+    const kept = keptChoice(store.get(KEPT));
+    if (s.view === '') s.view = kept.view;
+    if (s.span === '') s.span = kept.span;
+    s.kept = true;
+  }
+  mount.innerHTML = `<div id="insRoot">${insightsPage(s)}</div>`;
   _attachEvents();
+  _drawChart();
+  _watchSize();
   _showChosen();
-  if (state.insights.status === 'idle') _load();
+  if (s.status === 'idle') _load();
 }
 
 // ── Pure pieces (tested without a page) ───────────────────────────────────────
 
+// What was kept on this device, as { view, span }; '' for what was not, or cannot be read.
+export function keptChoice(text) {
+  let kept = null;
+  try { kept = JSON.parse(text ?? 'null'); } catch (_) { kept = null; }
+  const name = value => (typeof value === 'string' && NAME.test(value) ? value : '');
+  return kept !== null && typeof kept === 'object' ? { view: name(kept.view), span: name(kept.span) } : { view: '', span: '' };
+}
+
+const _isNode = node => node !== null && typeof node === 'object' && typeof node.id === 'string' && typeof node.crumb === 'string' && typeof node.headline === 'string'
+  && Array.isArray(node.stats) && Array.isArray(node.tabs) && Array.isArray(node.notes) && Array.isArray(node.suggest);
+
 export function insightsReadable(data) {
-  return data !== null && typeof data === 'object' && typeof data.title === 'string' && typeof data.sub === 'string'
-    && typeof data.empty === 'boolean' && Array.isArray(data.spans) && Array.isArray(data.notes) && Array.isArray(data.cards);
+  return data !== null && typeof data === 'object' && typeof data.title === 'string' && typeof data.sub === 'string' && typeof data.empty === 'boolean'
+    && Array.isArray(data.views) && Array.isArray(data.spans) && Array.isArray(data.notes) && data.words !== null && typeof data.words === 'object'
+    && data.nodes !== null && typeof data.nodes === 'object' && typeof data.root === 'string'
+    && (data.empty || (_isNode(data.nodes[data.root]) && Object.values(data.nodes).every(_isNode)));
+}
+
+// Where the screen is in the view: the tab chosen (the view's own node when
+// there is none), the nodes opened under it, and the node in front. A node
+// the answer no longer has (another period was chosen) is dropped with all
+// under it.
+export function currentNode(s) {
+  const nodes = s.data.nodes;
+  const tab = typeof s.tab === 'string' && s.tab !== '' && nodes[s.tab] !== undefined ? s.tab : s.data.root;
+  const path = [];
+  for (const id of Array.isArray(s.path) ? s.path : []) { if (nodes[id] === undefined) break; path.push(id); }
+  return { tab, path, node: nodes[path.length > 0 ? path[path.length - 1] : tab] };
+}
+
+// The chart of a node as SVG, `width` px wide. A phone gets a shorter one.
+export function chartSvg(chart, { width, selected = '', prefix = '' } = {}) {
+  if (chart.kind === 'hbar') return hbarChart(chart, { width, selected, minHeight: 220 });
+  if (chart.kind === 'donut') return donutChart(chart, { width, selected, height: width < 300 ? 240 : 280 });
+  return xyChart(chart, { width, selected, prefix, height: width < 520 ? 260 : width < 900 ? 320 : 380 });
+}
+
+// The mark `key` of a chart, whatever its kind.
+export function markOf(chart, key) {
+  if (chart === null || typeof chart !== 'object') return null;
+  return (chart.items ?? chart.slices ?? chart.buckets ?? []).find(item => item.key === key) ?? null;
+}
+
+// The two controls of the screen: which insight, over which period. Both
+// lists, and which entry is chosen, are the server's; while another choice is
+// on its way they stay, showing what was asked for.
+function _tools(lists, s) {
+  const chosenView = s.view !== '' && lists.views.some(view => view.key === s.view) ? s.view : (lists.views.find(view => view.selected === true)?.key ?? '');
+  const chosenSpan = s.span !== '' && lists.spans.some(span => span.value === s.span) ? s.span : (lists.spans.find(span => span.selected === true)?.value ?? '');
+  const views = lists.views.map(view => `<option value="${esc(view.key)}"${view.key === chosenView ? ' selected' : ''}>${esc(view.label)}</option>`).join('');
+  const spans = lists.spans.map(span => `<button type="button" data-span="${esc(span.value)}" aria-pressed="${span.value === chosenSpan}">${esc(span.label)}</button>`).join('');
+  return toolbar(`<label class="ins-pick" for="insView"><span>${esc(lists.view_label)}</span><select id="insView">${views}</select></label>`,
+    `<div class="chips ins-spans" role="group" aria-label="${esc(lists.span_label)}">${spans}</div>`, { className: 'ins-tools' });
 }
 
 export function insightsPage(s) {
+  const lists = s.status === 'ok' ? s.data : s.lists ?? null;
+  const tools = lists === null ? '' : _tools(lists, s);
   if (s.status === 'failed') {
-    return pageHead('Insights') + card('', message('err', s.message) + button('Try again', { id: 'insRetry', iconName: 'sync', variant: 'primary' }));
+    return pageHead('Insights') + tools + card('', message('err', s.message) + button('Try again', { id: 'insRetry', iconName: 'sync', variant: 'primary' }));
   }
-  if (s.status !== 'ok') return pageHead('Insights') + card('', '<p class="mut" role="status">Loading the trends…</p>');
+  if (s.status !== 'ok') return pageHead('Insights') + tools + '<div class="card ins-wait"><p class="mut" role="status">Loading\u2026</p></div>';
   const d = s.data;
-  return pageHead(d.title, d.sub)
-    + _spans(d)
-    + d.notes.map(note => (note.tone === 'warn' ? message('warn', note.text) : `<p class="hint ins-note">${esc(note.text)}</p>`)).join('')
+  // A warning is said before the figures it is about; a plain remark about the period goes under them.
+  return pageHead(d.title, d.sub) + tools
+    + d.notes.filter(note => note.tone === 'warn').map(note => message('warn', note.text)).join('')
     + (d.empty
       ? `<div class="card">${emptyState(d.empty_icon, d.empty_text, button(d.add_label, { id: 'insAdd', iconName: 'plus', variant: 'primary' }))}</div>`
-      : `<div class="ins-grid">${d.cards.map(insightCard).join('')}</div>`);
+      : `<div id="insBody">${insightBody(s)}</div>`)
+    + d.notes.filter(note => note.tone !== 'warn').map(note => `<p class="hint ins-note ins-foot">${esc(note.text)}</p>`).join('');
 }
 
-// The periods the server offers; the one it used is pressed.
-function _spans(d) {
-  const options = d.spans.map(option => `<button type="button" data-span="${esc(option.value)}" aria-pressed="${option.selected === true}">${esc(option.label)}</button>`).join('');
-  // The screen's toolbar (0.41): the periods, in one row.
-  return toolbar(`<div class="chips ins-spans" role="group" aria-label="${esc(d.span_label)}">${options}</div>`, '', { className: 'ins-tools' });
+// Where the table goes on a wide window. Under the chart when the chart runs over time (it wants the width) and
+// when the table is mostly words (a list of transactions: date, payee, category); beside it otherwise, sharing
+// the width evenly when it has five columns.
+function _placing(kind, table) {
+  if (table === null || kind === 'xy' || kind === 'none') return 'ins-over';
+  if (table.columns.filter(column => column.numeric !== true).length > 2) return 'ins-over';
+  return table.columns.length > 4 ? 'ins-beside ins-wide' : 'ins-beside';
 }
 
-// One question: its sentences, then whatever the server sent to draw, then
-// the same figures as a table.
-export function insightCard(c) {
-  return `<section class="card ins" data-card="${esc(c.key)}"><h2>${esc(c.title)}</h2>`
-    + (c.sub === '' ? '' : `<p class="sub">${esc(c.sub)}</p>`)
-    + (c.needs_text === '' ? '' : `<p class="mut ins-needs">${esc(c.needs_text)}</p>`)
-    + c.lines.map(line => `<p class="ins-line">${esc(line.text)}</p>`).join('')
-    + _legend(c.legend)
-    + c.charts.map(columnChart).join('')
-    + (c.stack === null ? '' : stackChart(c.stack))
-    + c.lists.map(_list).join('')
-    + c.tables.map(figureTable).join('')
-    + '</section>';
+// One node: where it is, its finding in a sentence, its key figures, its
+// chart and the table of the same figures.
+export function insightBody(s) {
+  const d = s.data, words = d.words;
+  const { tab, path, node } = currentNode(s);
+  const view = d.views.find(entry => entry.selected === true) ?? null;
+  const trail = [d.nodes[tab]].concat(path.map(id => d.nodes[id]));
+  const crumbs = path.length === 0 ? '' : `<nav class="ins-crumbs" aria-label="${esc(words.crumbs_label)}">`
+    + `<button type="button" class="ins-back" data-up="${path.length - 1}" aria-label="${esc(words.back_label)}" title="${esc(words.back_label)}">${icon('left')}</button><ol>`
+    + trail.map((entry, i) => (i < trail.length - 1 ? `<li><button type="button" class="link" data-up="${i}">${esc(entry.crumb)}</button></li>` : `<li aria-current="page">${esc(entry.crumb)}</li>`)).join('') + '</ol></nav>';
+  // The finding is the heading: the sentence with its number. A node with nothing to say is headed by its name.
+  const head = `<div class="ins-head">${path.length === 0 && view !== null ? chip(view.icon) : ''}<div class="ins-head-t">`
+    + `<h2 id="insTitle" class="ins-headline" tabindex="-1">${esc(node.headline === '' ? node.title : node.headline)}</h2>`
+    + (path.length === 0 && view !== null ? `<p class="mut ins-desc">${esc(view.description)}</p>` : '') + '</div></div>';
+  const tabs = node.tabs.length === 0 ? '' : `<div class="chips ins-tabs" role="group" aria-label="${esc(node.title)}">`
+    + node.tabs.map(entry => `<button type="button" data-tab="${esc(entry.node)}" aria-pressed="${entry.selected === true}">${esc(entry.label)}</button>`).join('') + '</div>';
+  const chart = node.chart;
+  const kind = chart === null ? 'none' : chart.kind;
+  const offers = node.suggest.map(offer => button(offer.label, { iconName: 'calendar', data: { span: offer.span } })).join('');
+  const drawing = chart === null
+    ? emptyState(node.empty_icon === '' ? 'bars' : node.empty_icon, node.empty_text, offers === '' ? '' : `<div class="ctl">${offers}</div>`)
+    : seriesLegend(chart, words.legend_label)
+      + `<div class="ch-wrap ${esc(kind)}" id="insWrap"><div class="ch-host" id="insChart"></div>${kind === 'donut' ? donutLegend(chart, { selected: s.selected }) : ''}`
+      + '<div class="ch-tip" role="tooltip" aria-hidden="true" hidden></div></div>'
+      + (chart.hint === '' ? '' : `<p class="hint ins-hint">${esc(chart.hint)} <span class="ins-keys">${esc(words.keys_hint)}</span></p>`);
+  const notes = node.notes.map(note => `<p class="hint ins-note">${esc(note.text)}</p>`).join('');
+  const figures = node.table === null ? '' : `<section class="card ins-figs"><h3 class="ins-h">${esc(words.table_title)}</h3>`
+    + `<div id="insTable">${insightTable(node.table, { sort: s.sort, selected: s.selected, words })}</div></section>`;
+  return crumbs + head + statStrip(node.stats, { label: node.title, className: 'ins-strip' })
+    + `<div class="ins-main ${_placing(kind, node.table)}">`
+    + `<section class="card ins-chart" data-node="${esc(node.id)}"${chart === null ? '' : ` aria-label="${esc(chart.label)}"`}>${tabs}${node.sub === '' ? '' : `<p class="sub">${esc(node.sub)}</p>`}${drawing}${notes}</section>`
+    + figures + '</div>';
 }
 
-// What each tone stands for, in words, with its total.
-function _legend(legend) {
-  if (legend.length === 0) return '';
-  return `<div class="legend ins-legend">${legend.map(entry => `<span><i class="ins-t-${esc(entry.tone)}"></i>${esc(entry.label)} <b>${esc(entry.text)}</b>${entry.share_text === '' ? '' : ` ${esc(entry.share_text)}`}</span>`).join('')}</div>`;
+// ── Drawing the chart ─────────────────────────────────────────────────────────
+
+// The chart is drawn at the width its place on the page has, so its words
+// are never stretched or squeezed; a place that changes width draws it again.
+function _drawChart() {
+  const host = el('insChart');
+  const s = state.insights;
+  if (host === null || s.status !== 'ok') return;
+  const width = Math.floor(host.clientWidth ?? 0);
+  if (!(width > 0)) return;
+  const { node } = currentNode(s);
+  if (node.chart === null) return;
+  const svg = chartSvg(node.chart, { width, selected: s.selected, prefix: s.data.words.axis_prefix ?? '' });
+  const what = `${s.data.view}|${s.data.span}|${node.id}`;
+  // It grows in when it is new, not every time the same chart is drawn again.
+  host.innerHTML = what === _drawn ? svg : svg.replace('class="ch ', 'class="ch ch-anim ');
+  _drawn = what;
+  _width = width;
+  _markSelection(false);
+  // A level was just left: the keyboard goes back to the mark that had opened it, which is drawn only now.
+  const back = typeof s.back === 'string' ? s.back : '';
+  s.back = '';
+  const mark = back === '' ? null : host.querySelector('.ch-mark' + byAttr('data-drill', back));
+  if (mark === null) return;
+  for (const one of host.querySelectorAll('.ch-mark')) one.setAttribute('tabindex', one === mark ? '0' : '-1');
+  mark.focus({ preventScroll: true });
 }
 
-// Columns, one per month. Each bar starts and ends where the server says
-// (percent of the plot's height). A month with no figures is a marked gap.
-// Every column says its figures in words; the picture itself is hidden from a
-// screen reader. Wider than the card, it scrolls inside it with its labels.
-export function columnChart(chart) {
-  const columns = chart.columns.map(column => {
-    const bars = column.bars.map(bar => `<span class="ins-slot"><i class="ins-bar ins-t-${esc(bar.tone)}" style="bottom:${esc(bar.from)}%;height:${esc(bar.size)}%"></i></span>`).join('');
-    return `<div class="ins-col${column.gap === true ? ' gap' : ''}" role="listitem" title="${esc(column.text)}">`
-      + `<div class="ins-plot" aria-hidden="true">${column.gap === true ? `<span class="ins-gap">${esc(column.gap_text)}</span>` : `${bars}<u style="bottom:${esc(chart.zero)}%"></u>`}</div>`
-      + `<span class="ins-x" aria-hidden="true">${esc(column.label)}<small>${esc(column.year)}</small></span>`
-      + `<span class="vh">${esc(column.text)}</span></div>`;
-  }).join('');
-  return (chart.title === '' ? '' : `<h3 class="ins-h">${esc(chart.title)}</h3>`)
-    + `<div class="scroll ins-scroll" tabindex="0" role="region" aria-label="${esc(chart.label)}"><div class="ins-chart" role="list" style="--n:${chart.series.length}">${columns}</div></div>`;
+function _watchSize() {
+  if (_observer !== null) { _observer.disconnect(); _observer = null; }
+  const host = el('insChart');
+  if (host === null || typeof globalThis.ResizeObserver !== 'function') return;
+  _observer = new globalThis.ResizeObserver(() => { const width = Math.floor(host.clientWidth); if (width > 0 && width !== _width) _drawChart(); });
+  _observer.observe(host);
 }
 
-// One bar per month, as long as the server says, cut into the parts it names.
-export function stackChart(stack) {
-  const rows = stack.rows.map(row => {
-    const segments = row.segments.map(part => `<i class="ins-t-${esc(part.tone)}" style="flex:${esc(part.percent)}" title="${esc(part.label)} ${esc(part.text)}"></i>`).join('');
-    return `<div class="ins-srow${row.gap === true ? ' gap' : ''}" role="listitem"><span class="ins-sl" aria-hidden="true">${esc(row.label)}</span>`
-      + `<div class="ins-sbar" aria-hidden="true">${row.gap === true ? `<span class="ins-gap">${esc(row.gap_text)}</span>` : `<div class="alloc" style="width:${esc(row.percent)}%">${segments}</div>`}</div>`
-      + `<span class="ins-sv" aria-hidden="true">${esc(row.total_text)}</span><span class="vh">${esc(row.text)}</span></div>`;
-  }).join('');
-  return `<div class="ins-stack" role="list" aria-label="${esc(stack.label)}">${rows}</div>`;
-}
-
-// A list of rows: a sentence or a name, a bar when the server sends its
-// length, and the amount with its share.
-function _list(list) {
-  const rows = list.rows.map(row => `<div class="row">${chip(row.icon, row.tone)}`
-    + `<div class="body"><div class="t">${esc(row.text)}</div>${row.percent === '' ? '' : `<div class="bar"><i style="width:${esc(row.percent)}%"></i></div>`}</div>`
-    + `<div class="amt">${esc(row.amount_text)}${row.share_text === '' ? '' : `<small>${esc(row.share_text)}</small>`}</div></div>`).join('');
-  return `<h3 class="ins-h">${esc(list.title)}</h3>`
-    + (list.rows.length === 0 ? `<p class="mut ins-none">${esc(list.empty_text)}</p>` : `<div class="list ins-list">${rows}</div>`);
-}
-
-// The figures behind a chart, as a table that opens under it.
-export function figureTable(table) {
-  const head = table.head.map((label, i) => `<th${i === 0 ? '' : ' class="n"'} scope="col">${esc(label)}</th>`).join('');
-  const body = table.rows.map(row => `<tr><th scope="row">${esc(row.label)}</th>${row.cells.map(cell => `<td class="n ${esc(cell.tone)}">${esc(cell.text)}</td>`).join('')}</tr>`).join('');
-  return `<details class="ins-fig"><summary>${esc(table.toggle_label)}</summary>`
-    + `<div class="scroll" tabindex="0" role="region" aria-label="${esc(table.caption)}"><table><caption class="vh">${esc(table.caption)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></details>`;
+// The mark chosen is marked in the chart, in the legend and in the table,
+// and (for a donut) named in its middle. Classes only: nothing is drawn again.
+function _markSelection(announce) {
+  const root = el('insRoot'), s = state.insights;
+  if (root === null || s.status !== 'ok' || typeof root.querySelectorAll !== 'function') return;
+  const key = s.selected;
+  const { node } = currentNode(s);
+  root.querySelector('#insChart svg')?.classList.toggle('has-sel', key !== '');
+  for (const mark of root.querySelectorAll('.ch-mark')) mark.classList.toggle('sel', key !== '' && mark.dataset.mark === key);
+  for (const line of root.querySelectorAll('.ch-key')) line.classList.toggle('sel', key !== '' && line.dataset.key === key);
+  for (const row of root.querySelectorAll('#insTable tbody tr')) row.classList.toggle('sel', key !== '' && row.dataset.mark === key);
+  const item = markOf(node.chart, key);
+  if (node.chart !== null && node.chart.kind === 'donut' && node.chart.center !== null && typeof node.chart.center === 'object') {
+    const label = root.querySelector('.ch-mid-l'), text = root.querySelector('.ch-mid-t');
+    if (label !== null) label.textContent = item === null ? node.chart.center.label : item.label;
+    if (text !== null) text.textContent = item === null ? node.chart.center.text : item.text;
+  }
+  if (announce && item !== null && el('announcer') !== null) el('announcer').textContent = `${s.data.words.selected_text}: ${tipWords(item.tip)}`;
 }
 
 // ── Events and loading ────────────────────────────────────────────────────────
 
+function _keep() {
+  store.set(KEPT, JSON.stringify({ view: state.insights.view, span: state.insights.span }));
+}
+
+// Another view or period: the server works it out; the place in the old one is left.
+function _choose(change, focus) {
+  Object.assign(state.insights, change, { tab: '', path: [], selected: '', sort: null });
+  _keep();
+  focusNext(focus);
+  _load();
+}
+
+// A place in the view that is already here: another tab, a node opened or left.
+function _go(change, focus) {
+  Object.assign(state.insights, { selected: '', sort: null }, change);
+  focusNext(focus);
+  _repaint();
+}
+
+// A mark was pressed. One that opens something opens it; a tap first marks it
+// (and shows its figures: a finger has no hover), and the second tap opens it.
+function _pick(key, { touch = false } = {}) {
+  const s = state.insights;
+  if (s.status !== 'ok') return;
+  const { path, node } = currentNode(s);
+  const item = markOf(node.chart, key);
+  if (item === null) return;
+  const drill = typeof item.drill === 'string' && s.data.nodes[item.drill] !== undefined ? item.drill : '';
+  if (drill !== '' && (!touch || s.selected === key)) { _go({ path: path.concat([drill]) }, '#insTitle'); return; }
+  s.selected = s.selected === key && drill === '' ? '' : key;
+  _markSelection(true);
+}
+
 function _attachEvents() {
-  el('insRoot').addEventListener('click', e => {
+  const root = el('insRoot');
+  root.addEventListener('change', e => { if (e.target.id === 'insView' && e.target.value !== state.insights.view) _choose({ view: e.target.value }, '#insView'); });
+  root.addEventListener('click', e => {
+    const s = state.insights;
     const b = e.target.closest('button');
-    if (b === null) return;
-    if (b.id === 'insRetry') { _load(); return; }
-    if (b.id === 'insAdd') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } })); return; }
-    // Another period: the server works everything out again for it.
-    if (b.dataset.span !== undefined && b.getAttribute('aria-pressed') !== 'true') { state.insights.span = b.dataset.span; focusNext('.ins-spans ' + byAttr('data-span', b.dataset.span)); _load(); }
+    if (b !== null) {
+      if (b.id === 'insRetry') { _load(); return; }
+      if (b.id === 'insAdd') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } })); return; }
+      if (b.dataset.span !== undefined) { if (b.getAttribute('aria-pressed') !== 'true') _choose({ span: b.dataset.span }, '.ins-spans ' + byAttr('data-span', b.dataset.span)); return; }
+      if (s.status !== 'ok') return;
+      const { path } = currentNode(s);
+      if (b.dataset.tab !== undefined) { if (b.getAttribute('aria-pressed') !== 'true') _go({ tab: b.dataset.tab, path: [] }, '.ins-tabs ' + byAttr('data-tab', b.dataset.tab)); return; }
+      // Up to a level above: the keyboard goes back to the mark that was opened.
+      if (b.dataset.up !== undefined) { const depth = Number(b.dataset.up); _go({ path: path.slice(0, depth), back: path[depth] ?? '' }, '#insTitle'); return; }
+      if (b.dataset.drill !== undefined) { if (s.data.nodes[b.dataset.drill] !== undefined) _go({ path: path.concat([b.dataset.drill]) }, '#insTitle'); return; }
+      if (b.dataset.sort !== undefined) { _sort(Number(b.dataset.sort)); return; }
+      return;
+    }
+    // A row of the table: it opens what its name opens, or marks its mark in the chart.
+    const row = e.target.closest('#insTable tbody tr');
+    if (row === null || s.status !== 'ok') return;
+    if (row.dataset.drill !== undefined && s.data.nodes[row.dataset.drill] !== undefined) { _go({ path: currentNode(s).path.concat([row.dataset.drill]) }, '#insTitle'); return; }
+    if (row.dataset.mark === '') return;
+    s.selected = s.selected === row.dataset.mark ? '' : row.dataset.mark;
+    _markSelection(true);
   });
+  // The pointer over a row lights its mark in the chart.
+  const light = (target, on) => {
+    const row = typeof target?.closest === 'function' ? target.closest('#insTable tbody tr') : null;
+    if (row === null || row.dataset.mark === '') return;
+    for (const mark of root.querySelectorAll('.ch-mark')) mark.classList.toggle('hot', on && mark.dataset.mark === row.dataset.mark);
+  };
+  root.addEventListener('mouseover', e => light(e.target, true));
+  root.addEventListener('mouseout', e => light(e.target, false));
+  const wrap = el('insWrap');
+  if (wrap !== null) wireChart(wrap, { tipOf: key => (state.insights.status === 'ok' ? markOf(currentNode(state.insights).node.chart, key)?.tip ?? null : null), pick: _pick });
+}
+
+// The table in another order: only the table is drawn again, and the heading pressed keeps the keyboard.
+function _sort(column) {
+  const s = state.insights, host = el('insTable');
+  const { node } = currentNode(s);
+  if (host === null || node.table === null) return;
+  s.sort = nextSort(node.table, s.sort ?? node.table.sort, column);
+  keepFocus(host, () => { host.innerHTML = insightTable(node.table, { sort: s.sort, selected: s.selected, words: s.data.words }); });
 }
 
 async function _load() {
   const ticket = ++_ticket;
-  state.insights = { ...state.insights, status: 'loading', data: null, message: '' };
+  const s = state.insights;
+  state.insights = { ...s, status: 'loading', data: null, message: '', lists: s.status === 'ok' ? _lists(s.data) : s.lists ?? null };
   _repaint();
-  const response = await LedgerAPI.viewInsights(state.insights.span);
-  // The period was changed while this was on its way: the newer request draws the screen.
+  const response = await LedgerAPI.viewInsight(state.insights.view, state.insights.span);
+  // Another view or period was chosen while this was on its way: the newer request draws the screen.
   if (ticket !== _ticket) return;
   const data = response.ok === true ? response.data : null;
   state.insights = insightsReadable(data)
-    ? { ...state.insights, status: 'ok', data, message: '' }
+    ? { ...state.insights, status: 'ok', data, message: '', lists: _lists(data) }
     : { ...state.insights, status: 'failed', data: null, message: response.ok === true ? UNREADABLE : response.message };
   _repaint();
 }
+
+const _lists = data => ({ views: data.views, spans: data.spans, view_label: data.view_label, span_label: data.span_label });
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
@@ -155,4 +328,12 @@ function _showChosen() {
   const chosen = row?.querySelector('[aria-pressed="true"]') ?? null;
   if (chosen === null || typeof row.getBoundingClientRect !== 'function' || !(row.scrollWidth > row.clientWidth)) return;
   row.scrollLeft += chosen.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - chosen.getBoundingClientRect().width) / 2;
+}
+
+// Insights opened on a view (and a period) by name, from another screen: 'insights:debt', 'insights:flow:30d'.
+export function openInsight(s, view = '', span = '') {
+  const kept = keptChoice(JSON.stringify({ view, span }));
+  if (kept.view === '' && kept.span === '') return;
+  s.insights = { ...s.insights, status: 'idle', data: null, message: '', tab: '', path: [], selected: '', sort: null, kept: true,
+    view: kept.view === '' ? s.insights.view : kept.view, span: kept.span === '' ? s.insights.span : kept.span };
 }

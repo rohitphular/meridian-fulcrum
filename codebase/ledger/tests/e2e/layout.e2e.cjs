@@ -1,7 +1,7 @@
 // One head on every screen (0.41), end to end in a real browser against the
 // stand-in: the main button shares the title's row, the controls under it are
 // one row, the figures are one strip, the list starts near the top, every row
-// says its kind, and Insights draws each of its four short periods.
+// says its kind, and Insights draws each of its insights over each of its four short periods.
 //
 // Widths are measured against document.documentElement.clientWidth: the
 // width the page can use, without a scrollbar.
@@ -28,7 +28,7 @@ function headOf() {
   const h1 = view.querySelector('h1'), main = view.querySelector('.ph-acts > button.primary');
   const reach = [...view.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')].filter(node => seen(node) && !node.disabled);
   const list = document.getElementById('payList');
-  const first = [...(list !== null && seen(list) && list.children.length > 0 ? list : view).querySelectorAll('.row, .bud, .empty, section.ins, .goals .card')].filter(seen)
+  const first = [...(list !== null && seen(list) && list.children.length > 0 ? list : view).querySelectorAll('.row, .bud, .empty, .ins-head, .goals .card')].filter(seen)
     .filter(node => node.closest('.strip, .ph, .tools') === null)[0];
   return {
     width: document.documentElement.clientWidth,
@@ -92,7 +92,7 @@ test('on a phone the main button has a line of its own under the title, and noth
 // ── The toolbar and the strip ─────────────────────────────────────────────────
 
 // Since 0.42 the row holds from 1100px (the full side bar) up, not only from 1280px.
-test('from 1100px up the toolbar is one row: Transactions, Payees, Categories, Budget and Insights', attempt(() => app, async () => {
+test('from 1100px up the toolbar is one row: Transactions, Payees, Categories and Budget; Insights is one row from 1500px, and two tidy ones under that', attempt(() => app, async () => {
   for (const size of [[1100, 800], [1180, 800], ...WIDTHS]) {
     for (const key of ['transactions', 'payees', 'categories', 'budget', 'insights']) {
       const head = await at(app, size, key);
@@ -100,10 +100,18 @@ test('from 1100px up the toolbar is one row: Transactions, Payees, Categories, B
       assert.equal(head.tools.length, 1, where + ': one toolbar');
       const bar = head.tools[0];
       assert.ok(bar.tops.length >= 2, where + ': the toolbar holds its controls');
-      assert.ok(spread(bar.tops) <= 2, `${where}: the toolbar's controls are on more than one line (${bar.tops.join(', ')})`);
-      assert.ok(bar.height <= 48, `${where}: the toolbar is ${bar.height}px tall`);
       assert.ok(bar.right <= head.viewRight + 1, where + ': the toolbar runs past the body');
       assert.equal(head.over, 0, where);
+      // Insights (0.45) has two controls: which insight, and seven periods. Under 1500px they do not fit one row, so
+      // the periods have the row below to themselves: two rows exactly, never a period left alone on a third.
+      if (key === 'insights' && size[0] < 1500) {
+        const rows = [...new Set(bar.tops.map(top => Math.round(top / 4)))].length;
+        assert.ok(rows === 2 && spread(bar.tops.slice(1)) <= 2, `${where}: the periods are not one row under the insight (${bar.tops.join(', ')})`);
+        assert.ok(bar.height <= 108, `${where}: the toolbar is ${bar.height}px tall`);
+        continue;
+      }
+      assert.ok(spread(bar.tops) <= 2, `${where}: the toolbar's controls are on more than one line (${bar.tops.join(', ')})`);
+      assert.ok(bar.height <= 48, `${where}: the toolbar is ${bar.height}px tall`);
     }
   }
   // Transactions: the kind and the search from the left edge, the four other actions from the right edge.
@@ -145,8 +153,8 @@ test('from 1280px up the figures are one strip of one row, no taller than 72px: 
 // The most there may be, in px, between the top of the body and the first row
 // of the list. Each is under what the screen took before 0.41 (in brackets).
 // Transactions has the words over its columns before the first row since 0.43 (about 36px), from 1280px.
-const FILLED = { transactions: 208 /* 228 */, accounts: 195 /* 353 */, budget: 235 /* 289 */, recurring: 170 /* 262 */, payees: 180 /* about 370 */, categories: 180 /* 232 */, insights: 160 /* 158 */ };
-const EMPTY = { transactions: 140 /* 181 */, accounts: 160 /* 302 */, budget: 130 /* 152 */, recurring: 170 /* 262 */, goals: 115 /* 171 */, payees: 85 /* 125 */, insights: 126 /* 125 */ };
+const FILLED = { transactions: 208 /* 228 */, accounts: 195 /* 353 */, budget: 235 /* 289 */, recurring: 170 /* 262 */, payees: 180 /* about 370 */, categories: 180 /* 232 */, insights: 190 /* the insight and its periods are two rows under 1500px since 0.45 */ };
+const EMPTY = { transactions: 140 /* 181 */, accounts: 160 /* 302 */, budget: 130 /* 152 */, recurring: 170 /* 262 */, goals: 115 /* 171 */, payees: 85 /* 125 */, insights: 190 };
 
 test('the list starts near the top of the body at 1280px and at 2000px, with rows and with none', attempt(() => app, async () => {
   for (const size of [WIDTHS[0], WIDTHS[3]]) {
@@ -221,29 +229,43 @@ test('every row of Transactions and of Recurring says its kind: a marker on its 
 
 // ── Insights over days ────────────────────────────────────────────────────────
 
-// What Insights shows for the period in front. Runs in the page.
+// What Insights shows for the insight and the period in front. Runs in the page.
 function insightsNow() {
   const view = document.getElementById('view');
-  const card = key => view.querySelector(`section.ins[data-card="${key}"]`);
-  const columns = key => (card(key) === null ? [] : [...card(key).querySelector('.ins-chart')?.querySelectorAll('.ins-col') ?? []]);
+  const host = document.getElementById('insChart');
+  const svg = host === null ? null : host.querySelector('svg');
+  const card = view.querySelector('.ins-chart');
   return {
-    sub: view.querySelector('.ph .sub')?.textContent.trim() ?? '',
     pressed: [...view.querySelectorAll('.ins-spans button[aria-pressed="true"]')].map(b => b.dataset.span),
     spans: [...view.querySelectorAll('.ins-spans button')].map(b => b.textContent.trim()),
-    cards: [...view.querySelectorAll('section.ins')].map(s => s.dataset.card),
-    earning: columns('earning').map(c => c.querySelector('.ins-x').textContent.trim()),
-    bars: columns('earning').reduce((n, c) => n + [...c.querySelectorAll('.ins-bar')].filter(b => b.getBoundingClientRect().height > 0.5).length, 0),
-    earningNeeds: card('earning')?.querySelector('.ins-needs')?.textContent.trim() ?? '',
-    worth: columns('worth').length,
-    worthBars: columns('worth').reduce((n, c) => n + [...c.querySelectorAll('.ins-bar')].filter(b => b.getBoundingClientRect().height > 0.5).length, 0),
-    stack: card('groups') === null ? 0 : card('groups').querySelectorAll('.ins-srow').length,
-    groupsNeeds: card('groups')?.querySelector('.ins-needs')?.textContent.trim() ?? '',
-    changes: card('changes')?.querySelector('.ins-needs')?.textContent.trim() ?? '',
-    changesLists: card('changes') === null ? 0 : card('changes').querySelectorAll('.list, .ins-none').length,
-    lines: [...view.querySelectorAll('section.ins .ins-line')].map(p => p.textContent.trim()),
+    views: [...view.querySelectorAll('#insView option')].map(o => o.textContent.trim()),
+    sub: view.querySelector('.ph .sub')?.textContent.trim() ?? '',
+    finding: view.querySelector('#insTitle')?.textContent.trim() ?? '',
+    kind: svg === null ? '' : [...svg.classList].find(name => /^ch-(xy|hbar|donut)$/.test(name)) ?? '',
+    marks: svg === null ? 0 : svg.querySelectorAll('.ch-mark').length,
+    drawn: svg === null ? 0 : [...svg.querySelectorAll('.ch-bar, .ch-dot')].filter(b => b.getBoundingClientRect().height > 0.5).length,
+    chartHeight: svg === null ? 0 : Math.round(svg.getBoundingClientRect().height),
+    chartOver: svg === null || card === null ? 0 : Math.max(0, Math.round(svg.getBoundingClientRect().right - card.getBoundingClientRect().right)),
+    none: view.querySelector('.ins-chart .empty')?.textContent.trim() ?? '',
+    rows: view.querySelectorAll('#insTable tbody tr').length,
+    strip: view.querySelectorAll('.ins-strip .strip-i').length,
     over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     words: view.innerText,
   };
+}
+
+// The insight called `label` is chosen in the dropdown and drawn.
+async function showInsight(one, label) {
+  if (await one.page.eval(`document.querySelector('#insView').selectedOptions[0].textContent.trim() !== ${JSON.stringify(label)}`)) await one.page.choose('#insView', label);
+  await one.page.waitFor(`document.querySelector('#insView')?.selectedOptions[0].textContent.trim() === ${JSON.stringify(label)} && document.querySelector('#insChart svg, #insBody .empty, #view .empty') !== null`, { message: label + ' to be drawn' });
+  await one.idle();
+}
+
+// The period `span` is pressed and drawn.
+async function showSpan(one, span, label) {
+  if (await one.page.eval(`document.querySelector('.ins-spans [data-span="${span}"]').getAttribute('aria-pressed') !== 'true'`)) await one.page.click(`.ins-spans [data-span="${span}"]`);
+  await one.page.waitFor(`document.querySelector('.ins-spans [data-span="${span}"]')?.getAttribute('aria-pressed') === 'true' && document.querySelector('#insChart svg, #insBody .empty, #view .empty') !== null`, { message: label + ' to be drawn' });
+  await one.idle();
 }
 
 // The stand-in's today is Tuesday 15 December 2026.
@@ -253,58 +275,55 @@ const SHORT = [
   ['30d', 'Last 30 days', 5, '16 Nov to 15 Dec 2026, in GBP, week by week (Monday to Sunday). Today, 15 Dec, is not over.'],
   ['last_month', 'Last month', 6, '1 Nov to 30 Nov 2026, in GBP, week by week (Monday to Sunday).'],
 ];
+const INSIGHTS = ['Spending by category', 'Income and spending over time', 'Where the money went', 'Top payees', 'Net worth over time', 'Debt', 'What changed'];
 
-test('Insights offers seven periods, and each of the four short ones draws every card with figures that make sense', attempt(() => app, async () => {
+test('Insights offers seven insights and seven periods, and each of the four short periods draws every insight with figures that make sense', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
   await app.open('insights');
-  await app.idle();
+  await showInsight(app, INSIGHTS[0]);
+  await showSpan(app, '6m', 'six months');
   const start = await page.call(insightsNow);
   assert.deepEqual(start.spans, ['Last 7 days', 'Last week', 'Last 30 days', 'Last month', 'Last 6 months', 'Last 12 months', 'This year']);
+  assert.deepEqual(start.views, INSIGHTS);
   assert.deepEqual(start.pressed, ['6m']);
-  const charted = [];
   for (const [span, label, pieces, sub] of SHORT) {
-    await page.click(`.ins-spans [data-span="${span}"]`);
-    await page.waitFor(`document.querySelector('.ins-spans [data-span="${span}"]')?.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('section.ins').length === 6`, { message: label + ' to be drawn' });
-    await app.idle();
-    const now = await page.call(insightsNow);
-    if (now.earningNeeds === '') charted.push(span);
-    assert.deepEqual(now.pressed, [span], label);
-    assert.equal(now.sub, sub, label);
-    assert.deepEqual(now.cards, ['earning', 'groups', 'changes', 'people', 'worth', 'debt'], label);
-    // Net worth: one column for each day, or each week, none missing, and a bar in every one.
-    assert.equal(now.worth, pieces, label + ': net worth has a column for each piece');
-    assert.equal(now.worthBars, pieces, label + ': net worth has a bar in every column');
-    // Income and spending: a named column for each piece with bars in it, or, when the period has
-    // neither, a sentence that says so. Never a chart of empty columns.
-    if (now.earningNeeds === '') {
-      assert.equal(now.earning.length, pieces, `${label}: ${now.earning.join(' | ')}`);
-      assert.ok(now.earning.every(name => name !== ''), label);
-      assert.ok(now.bars >= 1, `${label}: a chart with no bars`);
-      assert.match(now.lines[0], new RegExp(`^Over (${pieces} days|the \\d+ days from \\d+ \\w+( \\d{4})? to \\d+ \\w+ \\d{4}): income \u00a3[\\d,]+, spending \u00a3[\\d,]+, left over \u2212?\u00a3[\\d,]+\\.$`), label);
-    } else {
-      assert.match(now.earningNeeds, /^(Nothing|No income or spending) was recorded in \d+ \w{3} to \d+ \w{3} 2026\.$/, label);
-      assert.equal(now.earning.length, 0, label + ': a chart is drawn beside the sentence that says there is nothing');
+    await showSpan(app, span, label);
+    for (const name of INSIGHTS) {
+      await showInsight(app, name);
+      const now = await page.call(insightsNow);
+      const where = `${name}, ${label}`;
+      assert.deepEqual(now.pressed, [span], where);
+      assert.equal(now.sub, sub, where);
+      // One finding, and either its chart with its table or a sentence that says why there is none. Never an empty chart.
+      assert.ok(now.finding !== '', where + ': no heading');
+      if (now.none === '') {
+        assert.ok(now.finding.length > 10 && /\d/.test(now.finding), `${where}: no finding with a number in it: ${now.finding}`);
+        assert.ok(now.marks >= 1 && now.drawn >= 1, `${where}: a chart with nothing in it (${now.marks} marks, ${now.drawn} drawn)`);
+        assert.ok(now.rows >= 1, where + ': no table under the chart');
+        assert.ok(now.strip >= 2 && now.strip <= 4, `${where}: ${now.strip} figures in the strip`);
+        assert.ok(now.chartHeight >= 220, `${where}: the chart is ${now.chartHeight}px tall`);
+        assert.equal(now.chartOver, 0, where + ': the chart is wider than its card');
+        // Over time, there is a mark for each day or each week of the period, none missing.
+        if (now.kind === 'ch-xy') assert.equal(now.marks, pieces, where + ': a mark for each piece of the period');
+      } else assert.ok(now.none.length > 20 && now.rows === 0, `${where}: ${now.none}`);
+      assert.equal(/NaN|undefined|Invalid|\[object|Infinity|null/.test(now.words), false, where);
+      assert.equal(now.over, 0, where);
     }
-    // Spending by category: a bar for each piece, or, when nothing was spent in the period, a sentence that says so.
-    if (now.groupsNeeds === '') assert.equal(now.stack, pieces, label + ': spending by category has a bar for each piece');
-    else assert.deepEqual([now.groupsNeeds, now.stack], [`No spending has been recorded in these ${pieces === 7 ? 'days' : 'weeks'}.`, 0], label);
-    assert.ok(now.lines.some(line => /^Net worth (rose|fell) by \u00a3[\d,]+ between \d+ \w{3} and (today, )?\d+ \w{3}, to \u00a3[\d,]+\.$/.test(line) || /^Net worth is the same as at/.test(line)), `${label}: ${now.lines.join(' / ')}`);
-    // The card that compares months says so, and draws no list.
-    assert.match(now.changes, /^This compares a month with the average of the months before it, so it needs a period of months\./, label);
-    assert.equal(now.changesLists, 0, label);
-    assert.equal(/NaN|undefined|Invalid|\[object|Infinity/.test(now.words), false, label);
-    assert.equal(now.over, 0, label);
     await assertSound(page, 'Insights, ' + label);
   }
-  // Each of them on a phone and in the dark: nothing pushed sideways, every control still 44px.
+  // Each of them on a phone and in the dark: nothing pushed sideways, every control still 44px, the chart never cut.
   await page.setViewport(PHONE.width, PHONE.height);
   await page.setMedia({ dark: true });
   for (const [span, label] of SHORT) {
-    await page.click(`.ins-spans [data-span="${span}"]`);
-    await page.waitFor(`document.querySelector('.ins-spans [data-span="${span}"]')?.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('section.ins').length === 6`, { message: label + ' to be drawn on a phone' });
-    await app.idle();
-    assert.equal((await page.call(insightsNow)).over, 0, label + ' on a phone');
+    await showSpan(app, span, label + ' on a phone');
+    for (const name of [INSIGHTS[1], INSIGHTS[4], INSIGHTS[0]]) {
+      await showInsight(app, name);
+      const now = await page.call(insightsNow);
+      assert.equal(now.over, 0, `${name}, ${label} on a phone`);
+      assert.equal(now.chartOver, 0, `${name}, ${label} on a phone: the chart is wider than its card`);
+      if (now.none === '') assert.ok(now.chartHeight >= 220, `${name}, ${label} on a phone: the chart is ${now.chartHeight}px tall`);
+    }
     // The periods are one row that scrolls sideways there: the one in use is in sight.
     assert.equal(await page.eval(`(() => { const row = document.querySelector('.ins-spans').getBoundingClientRect(), on = document.querySelector('.ins-spans [aria-pressed="true"]').getBoundingClientRect();
       return on.left >= row.left - 1 && on.right <= row.right + 1; })()`), true, label + ': the chosen period is scrolled out of sight');
@@ -312,30 +331,33 @@ test('Insights offers seven periods, and each of the four short ones draws every
   }
   await page.setMedia({ dark: false });
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  // The sample book has income and spending in three of the four: those draw their charts.
-  assert.deepEqual(charted, ['last_week', '30d', 'last_month']);
-  // Back to months: the card that compares months compares again.
-  await page.click('.ins-spans [data-span="6m"]');
-  await page.waitFor(`document.querySelector('.ins-spans [data-span="6m"]')?.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('section.ins').length === 6`, { message: 'six months to be drawn again' });
-  await app.idle();
+  // Back to months.
+  await showSpan(app, '6m', 'six months again');
+  await showInsight(app, INSIGHTS[0]);
   const back = await page.call(insightsNow);
-  assert.equal(back.changes.startsWith('This compares a month'), false);
   assert.match(back.sub, /^\w{3} 2026 to Dec 2026, in GBP\. December is up to today, 15 Dec\.$/);
+  assert.equal(back.kind, 'ch-hbar');
 }));
 
-test('a new book shows the empty state for a short period too, with the way to add a transaction beside the words', attempt(() => bare, async () => {
+test('a new book shows the empty state for every insight and a short period too, with the way to add a transaction beside the words', attempt(() => bare, async () => {
   const page = bare.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
   await bare.open('insights');
   await bare.idle();
   for (const [span, label] of SHORT) {
-    await page.click(`.ins-spans [data-span="${span}"]`);
-    await page.waitFor(`document.querySelector('.ins-spans [data-span="${span}"]')?.getAttribute('aria-pressed') === 'true'`, { message: label + ' to be chosen' });
-    await bare.idle();
-    assert.equal(await page.eval('document.querySelectorAll("section.ins").length'), 0, label);
+    await showSpan(bare, span, label);
+    assert.equal(await page.eval('document.querySelectorAll("#insChart, #insTable").length'), 0, label);
     assert.equal(await page.eval('document.querySelector("#view .empty button")?.textContent.trim() ?? ""'), 'New transaction', label);
     await assertSound(page, 'Insights, empty, ' + label);
   }
+  for (const name of INSIGHTS) {
+    await showInsight(bare, name);
+    assert.equal(await page.eval('document.querySelectorAll("#insChart, #insTable").length'), 0, name);
+    assert.ok((await page.eval('document.querySelector("#view .empty").textContent')).includes('Nothing to show yet.'), name);
+    assert.equal(await page.eval('document.querySelectorAll("#insView option").length'), 7, name);
+  }
+  await showInsight(bare, INSIGHTS[0]);
+  await showSpan(bare, '6m', 'six months');
 }));
 
 // ── The design review (0.42) ──────────────────────────────────────────────────
@@ -405,30 +427,40 @@ test('Home leads with the month\u2019s figures; what needs attention stands besi
   await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
 
-test('Insights is two columns of cards at 2000px and one at 1280px; a chart\u2019s columns are never spread thin, and a week\u2019s label is never drawn over', attempt(() => app, async () => {
+test('Insights: a breakdown has its table beside its chart from 1280px and under it below that; a chart over time always has the width to itself', attempt(() => app, async () => {
   const page = app.page;
-  const shape = () => page.eval(`(() => { const cards = [...document.querySelectorAll('section.ins')].map(c => Math.round(c.getBoundingClientRect().left));
-    const cols = [...document.querySelectorAll('.ins-col')].map(c => Math.round(c.getBoundingClientRect().width));
-    const rows = [...document.querySelectorAll('.ins-srow')].map(r => { const l = r.querySelector('.ins-sl'), b = r.querySelector('.ins-sbar'); return Math.round(b.getBoundingClientRect().left - l.getBoundingClientRect().right); });
-    const cut = [...document.querySelectorAll('.ins-sl')].filter(l => l.scrollWidth > l.clientWidth + 1).length;
-    return { lefts: [...new Set(cards)].length, widest: Math.max(0, ...cols), gaps: rows, cut, over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
-  for (const [width, columns] of [[1280, 1], [2000, 2]]) {
+  const shape = () => page.eval(`(() => { const box = s => { const n = document.querySelector(s); if (n === null) return null; const r = n.getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), width: Math.round(r.width) }; };
+    const svg = box('#insChart svg'), host = box('#insChart');
+    const labels = [...document.querySelectorAll('#insChart svg .ch-x')].map(t => t.getBoundingClientRect()).sort((a, b) => a.left - b.left);
+    return { chart: box('.ins-chart'), figs: box('.ins-figs'), svg, host, view: box('#view'),
+      touching: labels.filter((r, i) => i > 0 && r.left < labels[i - 1].right - 0.5).length,
+      over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+  await app.open('insights');
+  await showSpan(app, '6m', 'six months');
+  for (const [width, beside] of [[1024, false], [1280, true], [2000, true]]) {
     await page.setViewport(width, 1000);
-    await app.open('insights');
+    await showInsight(app, 'Spending by category');
+    const split = await shape();
+    const where = `${width}px`;
+    if (beside) {
+      assert.ok(split.figs.left >= split.chart.right && Math.abs(split.figs.top - split.chart.top) <= 1, `${where}: the table is not beside the chart ${JSON.stringify(split)}`);
+      assert.ok(split.chart.width > split.figs.width, where + ': the chart is the wider of the two');
+    } else assert.ok(split.figs.top >= split.chart.bottom && split.figs.left === split.chart.left, `${where}: the table is not under the chart`);
+    assert.ok(split.figs.right <= split.view.right + 1 && split.svg.width <= split.host.width + 1, where);
+    assert.equal(split.over, 0, where);
     for (const span of ['6m', '30d']) {
-      await page.click(`.ins-spans [data-span="${span}"]`);
-      await page.waitFor(`document.querySelector('.ins-spans [data-span="${span}"]')?.getAttribute('aria-pressed') === 'true' && document.querySelectorAll('section.ins').length === 6`, { message: span + ' to be drawn' });
-      await app.idle();
-      const now = await shape();
-      assert.equal(now.lefts, columns, `${width}px ${span}`);
-      assert.ok(now.widest <= 96, `${width}px ${span}: a column is ${now.widest}px wide`);
-      assert.ok(now.gaps.length > 0 && now.gaps.every(gap => gap >= 8), `${width}px ${span}: a bar starts ${Math.min(...now.gaps)}px from its label`);
-      assert.equal(now.cut, 0, `${width}px ${span}`);
-      assert.equal(now.over, 0, `${width}px ${span}`);
+      await showSpan(app, span, span);
+      await showInsight(app, 'Income and spending over time');
+      const time = await shape();
+      assert.ok(time.figs.top >= time.chart.bottom && time.figs.left === time.chart.left && time.figs.width === time.chart.width, `${where} ${span}: the table is not under the chart, as wide as it`);
+      // The chart is drawn at the width its card has: its words are never stretched, and no two names under the axis touch.
+      assert.ok(time.svg.width <= time.host.width + 1 && time.svg.width >= time.host.width - 2, `${where} ${span}: the chart is ${time.svg.width}px in a place of ${time.host.width}px`);
+      assert.equal(time.touching, 0, `${where} ${span}: names under the axis run into each other`);
+      assert.equal(time.over, 0, `${where} ${span}`);
     }
-    await page.click('.ins-spans [data-span="6m"]');
-    await app.idle();
+    await showSpan(app, '6m', 'six months');
   }
+  await showInsight(app, 'Spending by category');
   await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
 

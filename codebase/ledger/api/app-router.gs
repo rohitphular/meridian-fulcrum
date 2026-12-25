@@ -31,6 +31,7 @@ function getActions_() {
     view_report: viewReport_,
     view_import: viewImport_,
     view_insights: viewInsights_,
+    view_insight: viewInsight_,
     export_transactions: exportTransactions_,
     view_reconcile: viewReconcile_,
     view_goals: viewGoals_,
