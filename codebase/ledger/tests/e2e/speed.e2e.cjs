@@ -98,7 +98,9 @@ test('after a change, only what was made from the tab it wrote to is asked for a
   const again = [...new Set(app.standIn.calls.slice(from + 1).map(call => call.action))];
   assert.ok(again.includes('view_budget'), again.join(', '));
   for (const action of ['view_home', 'view_transactions', 'view_accounts', 'view_insight', 'view_recurring', 'view_payees']) assert.equal(again.includes(action), false, action + ' was not made from the budgets tab, and was asked for again');
-  // Accounts is still what the server says, and is drawn without a wait.
+  // Accounts is still what the server says, and is drawn without a wait. (Budget itself was asked for again and
+  // may have said Loading while it was: that is not what is counted here.)
+  await page.eval('window.__loadings = 0');
   await app.open('accounts');
   assert.ok((await app.text('#accRoot')).includes(backend('view_accounts').net_worth.text));
   assert.equal(await page.eval('window.__loadings'), 0);
