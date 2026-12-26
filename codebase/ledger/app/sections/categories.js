@@ -56,7 +56,7 @@ function _page() {
   const kinds = [{ kind_key: '', kind_value: 'All' }, ...c.data.kinds];
   // One row (0.41): the search from the left, the kinds from the right.
   return pageHead('Categories', ' ')
-    + toolbar(`<div class="search">${icon('search')}<input id="catQ" type="search" autocomplete="off" aria-label="Search categories" placeholder="Search categories" value="${esc(c.q)}"></div>`,
+    + toolbar(`<div class="search">${icon('search')}<input id="catQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="Search categories" placeholder="Search categories" value="${esc(c.q)}"></div>`,
       `<div class="chips cat-kinds" id="catKinds" role="group" aria-label="Kind">${kinds.map(k => `<button type="button" data-kind="${esc(k.kind_key)}" aria-pressed="false">${esc(k.kind_value)}</button>`).join('')}</div>`, { className: 'cat-tools' })
     + disclosure(c.data.how)
     + '<div class="card" id="catList"></div>'

@@ -385,6 +385,8 @@ function viewPayees_(params) {
       filtered:     filtered,
       filter:       { q: search, unset_only: unsetOnly },
       search_label: 'Search payees',
+      // What a heading that sorts says to a screen reader: what it does, and which way the list is in order now (0.50).
+      sort_words:   { label: 'Sort by', up: 'ascending', down: 'descending' },
       limits:       textLimits_(),
       unset:        { label: 'No type set (' + unsetCount + ')', count: unsetCount },
       empty_text:   filtered ? 'No payee matches.' : 'No payees yet. Add one here, or type a name in the Payee field when you add a transaction.',

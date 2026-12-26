@@ -122,7 +122,8 @@ function _wireToast(banner, button) {
     if (action !== null) action.run();
   });
   const hold = () => clearTimeout(showMsg._t);
-  const release = () => { if (_toastAction !== null) _leaveLater(banner, _toastAction.ms); };
+  // Any message that goes away by itself waits while it is in hand, and goes that long after it is let go (0.50).
+  const release = () => { if (_leaveMs !== null) _leaveLater(banner, _leaveMs); };
   for (const type of ['focusin', 'pointerenter']) banner.addEventListener(type, hold);
   for (const type of ['focusout', 'pointerleave']) banner.addEventListener(type, release);
 }
@@ -176,9 +177,33 @@ export function trapTab(dialog) {
   });
 }
 
+// How long the message on screen stays once nothing holds it; null for one that stays until dismissed.
+let _leaveMs = null;
+
+// The message goes, and the keyboard with it when it was on one of its buttons:
+// back to where Tab took it from, else to the page's main region, never to the
+// top of the document (0.50).
+function _putAway(banner) {
+  const active = document.activeElement ?? null;
+  const inside = active !== null && typeof banner.contains === 'function' && banner.contains(active);
+  const back = _tabFrom;
+  _toastAction = null;
+  _tabOffer = false;
+  _tabFrom = null;
+  banner.classList.add('hidden');
+  if (!inside) return;
+  const target = back !== null && back.isConnected !== false && typeof back.focus === 'function' ? back : document.querySelector('main[tabindex]');
+  if (target !== null && typeof target.focus === 'function') target.focus({ preventScroll: true });
+}
+
 function _leaveLater(banner, ms) {
   clearTimeout(showMsg._t);
-  showMsg._t = setTimeout(() => { _toastAction = null; _tabOffer = false; banner.classList.add('hidden'); }, ms);
+  showMsg._t = setTimeout(() => {
+    // While the keyboard is on it, it stays: it goes once the keyboard has left (`release`).
+    const active = document.activeElement ?? null;
+    if (active !== null && typeof banner.contains === 'function' && banner.contains(active)) return;
+    _putAway(banner);
+  }, ms);
 }
 
 // type: success | warn. Text is set with textContent, never as HTML.
@@ -205,17 +230,17 @@ export function showMsg(text, type = 'success', action = null) {
   if (button !== null) {
     button.textContent = offered ? action.label : '';
     button.hidden = !offered;
-    if (offered) { _wireToast(banner, button); _wireTab(button); }
+    _wireToast(banner, button);
+    if (offered) _wireTab(button);
   }
   _tabOffer = offered;
   _tabFrom = null;
-  if (offered) _leaveLater(banner, _toastAction.ms);
-  else if (!warn) showMsg._t = setTimeout(() => banner.classList.add('hidden'), TOAST_MS);
+  _leaveMs = offered ? _toastAction.ms : warn ? null : TOAST_MS;
+  if (_leaveMs !== null) _leaveLater(banner, _leaveMs);
 }
 
 export function hideMsg() {
   clearTimeout(showMsg._t);
-  _toastAction = null;
-  _tabOffer = false;
-  document.getElementById('msgBanner').classList.add('hidden');
+  _leaveMs = null;
+  _putAway(document.getElementById('msgBanner'));
 }

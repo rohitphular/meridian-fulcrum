@@ -25,7 +25,7 @@ let _mount = null;
 let _ticket = 0;
 let _typing = null;
 let _sending = false;
-let _moreWas = false;   // the folded actions were shown by the last draw
+let _moreWas = false, _exportWas = false;   // the folded actions, and Export's choices, were shown by the last draw
 
 // A month of rows, newest first, as the server sends them. The kind filter,
 // the search and the subcategory chip are sent to the server, which narrows
@@ -48,10 +48,12 @@ export function renderTransactions(mount) {
   _attachEvents();
   // The folded actions were put away (Escape, or one of them was chosen) and
   // took the keyboard with them: it goes back to the button that showed them.
-  const more = state.transactions.more === true;
-  // (Not when Export was chosen from them: its choices take the keyboard, _intoExport.)
-  const opener = _moreWas && !more && state.transactions.exporting !== true ? el('txRoot').querySelector('button[data-more]') : null;
-  _moreWas = more;
+  const more = state.transactions.more === true, exporting = state.transactions.exporting === true;
+  // (Not when Export was chosen from them: its choices take the keyboard, _intoExport. When Export's choices are
+  // put away, to its own button, or to the one it is folded under on a phone: 0.50.)
+  const opener = exporting || !((_moreWas && !more) || _exportWas) ? null
+    : [...el('txRoot').querySelectorAll(_exportWas ? 'button[data-export], button[data-more]' : 'button[data-more]')].find(node => typeof node.getClientRects !== 'function' || node.getClientRects().length > 0) ?? null;
+  _moreWas = more; _exportWas = exporting;
   if (opener !== null && !el('txRoot').contains(document.activeElement)) opener.focus({ preventScroll: true });
   // The form was left (Cancel, or a save): the keyboard is back on the button that opens it.
   if (state.transactions.focusNew === true && state.transactions.status !== 'idle' && state.transactions.status !== 'loading') {
@@ -87,7 +89,7 @@ function _page() {
   return pageHead('Transactions', ' ', primaryAction(d))
     + (selecting(d) ? selectionBar(d, state.selection) : '')
     + toolbar(`<select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>`
-      + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div>`,
+      + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div>`,
       screenActions(d, t.exporting === true, t.more === true), { className: 'tx-filter' })
     + exportPanel(d, t.exporting === true)
     + '<div id="txList"></div>';

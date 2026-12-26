@@ -37,11 +37,16 @@ export function columnParts(columns) {
 export function recordHead(data, { tick = false, sort = null } = {}) {
   const { lead, actions, main, between } = columnParts(listColumns(data));
   if (main.length < 2) return '';
+  const words = data?.sort_words !== null && typeof data?.sort_words === 'object' ? data.sort_words : {};
+  const said = text => (typeof text === 'string' ? text : '');
   const word = column => {
     const cls = column.numeric === true ? ' class="n"' : '';
     if (column.sort !== true) return `<span${cls}>${esc(column.label)}</span>`;
     const on = sort !== null && sort.key === column.key;
-    return `<span${cls}><button type="button" class="rt-sort" data-sort="${esc(column.key)}" aria-pressed="${on}">${esc(column.label)}<i class="rt-arrow${on ? ' ' + (sort.dir === 'up' ? 'up' : 'down') : ''}" aria-hidden="true"></i></button></span>`;
+    // The way the list is in order is said in words too, the server's (`sort_words`): the arrow alone is not read out.
+    const way = on ? said(sort.dir === 'up' ? words.up : words.down) : '';
+    return `<span${cls}><button type="button" class="rt-sort" data-sort="${esc(column.key)}" aria-pressed="${on}"${said(words.label) === '' ? '' : ` title="${esc(`${words.label} ${column.label}`)}"`}>${esc(column.label)}`
+      + `${way === '' ? '' : `<span class="vh">, ${esc(way)}</span>`}<i class="rt-arrow${on ? ' ' + (sort.dir === 'up' ? 'up' : 'down') : ''}" aria-hidden="true"></i></button></span>`;
   };
   const sortable = main.some(column => column.sort === true);
   return `<div class="rt-head${tick ? ' pick' : ''}${lead === null ? '' : ' has-lead'}"${sortable ? '' : ' aria-hidden="true"'}>${lead === null ? '' : `<span class="rt-head-l">${esc(lead.label)}</span>`}`

@@ -353,7 +353,8 @@ function _attachEvents() {
       if (b.id === 'accCancel') { a.form = null; _repaint(); return; }
       // The question is asked only of an account the server says can be closed.
       if (b.id === 'accClose' && _account(a.form.id).close.allowed !== true) return;
-      if (b.id === 'accClose' || b.id === 'accCloseNo') { a.form.closing = b.id === 'accClose'; a.form.error = ''; _repaint(); return; }
+      // The question takes the keyboard, on the answer that changes nothing; that answer gives it back to the button that asked (0.50).
+      if (b.id === 'accClose' || b.id === 'accCloseNo') { a.form.closing = b.id === 'accClose'; a.form.error = ''; _repaint(); el(a.form.closing ? 'accCloseNo' : 'accClose')?.focus({ preventScroll: true }); return; }
       if (b.id === 'accCloseYes') { _close(); return; }
       if (b.id === 'valSave') { _saveValuation(); return; }
       if (b.id === 'valCancel') { a.valuing = null; _repaint(); return; }

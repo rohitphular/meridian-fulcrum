@@ -341,8 +341,13 @@ function _attachEvents() {
       if (b.id === 'goalCancel') { g.form = null; _repaint(); return; }
       const { act, id } = b.dataset;
       if (act === 'edit') { _openForm(id); return; }
-      if (act === 'close' || act === 'close-no') { g.closing = act === 'close' ? id : null; g.asking = 'close'; g.error = ''; _repaint(); return; }
-      if (act === 'delete' || act === 'delete-no') { g.closing = act === 'delete' ? id : null; g.asking = 'delete'; g.error = ''; _repaint(); return; }
+      // A question takes the keyboard, on the answer that changes nothing; that answer gives it back to the button that asked (0.50).
+      const ask = ['close', 'delete'].find(word => act === word || act === word + '-no');
+      if (ask !== undefined) {
+        g.closing = act === ask ? id : null; g.asking = ask; g.error = ''; _repaint();
+        [...el('goalRoot').querySelectorAll(`button[data-act="${act === ask ? ask + '-no' : ask}"]`)].find(node => node.dataset.id === id)?.focus({ preventScroll: true });
+        return;
+      }
       if (act === 'close-yes') _close(id);
       if (act === 'delete-yes') _delete(id);
       return;

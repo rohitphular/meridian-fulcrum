@@ -89,7 +89,7 @@ function _page() {
   // three summaries beside it on a wide window and over it on a narrow one.
   return pageHead('Payees', ' ', acts)
     + top
-    + toolbar(`<div class="search">${icon('search')}<input id="payQ" type="search" autocomplete="off" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(p.q)}"></div>`
+    + toolbar(`<div class="search">${icon('search')}<input id="payQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(p.q)}"></div>`
       + `<button type="button" id="payUnset" aria-pressed="${d.filter.unset_only === true}">${esc(d.unset.label)}</button>`, '', { className: 'pay-filter' })
     + '<div id="payNotes"></div>'
     + '<div class="pay-split"><div id="payTop"></div><div id="payList"></div></div>';

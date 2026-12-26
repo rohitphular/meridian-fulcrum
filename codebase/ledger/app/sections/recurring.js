@@ -247,6 +247,8 @@ function _settle() {
 // Copies what is in the fields into the draft, so a redraw (another
 // subcategory, account or frequency; a refused save) never loses what was typed.
 function _capture() {
+  // (The fold is as the page shows it, whether or not its `toggle` has been heard yet: 0.50.)
+  if (typeof el('recAll')?.open === 'boolean') state.recurring.allOpen = el('recAll').open;
   const f = state.recurring.form;
   if (f === null || f.draft === null || el('recForm') === null) return;
   el('recForm').querySelectorAll('[data-field]').forEach(input => { f.draft[input.dataset.field] = input.value.trim(); });
@@ -413,7 +415,8 @@ function _attachEvents() {
       if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
       if (b.id === 'recAdd' || b.dataset.add !== undefined) { _openForm(null); return; }
       if (b.id === 'recCancel') { r.form = null; _repaint(); return; }
-      if (b.id === 'recStop' || b.id === 'recStopNo') { r.form.stopping = b.id === 'recStop'; r.form.error = ''; _repaint(); return; }
+      // (The question takes the keyboard, on Keep; Keep gives it back to the button that asked: 0.50.)
+      if (b.id === 'recStop' || b.id === 'recStopNo') { r.form.stopping = b.id === 'recStop'; r.form.error = ''; _repaint(); el(r.form.stopping ? 'recStopNo' : 'recStop')?.focus({ preventScroll: true }); return; }
       if (b.id === 'recStopYes') { _stop(); return; }
       if (b.dataset.confirm !== undefined) { _confirm(b.dataset.confirm); return; }
       if (b.dataset.show !== undefined) { _show(b.dataset.show); return; }

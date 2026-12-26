@@ -23,7 +23,7 @@ const { findChrome, CANDIDATES } = require('./browser.cjs');
 
 const dir = path.join(__dirname, '..');
 const only = process.argv.slice(2);
-const AS_LINUX = ['layout.e2e.cjs', 'review.e2e.cjs', 'system.e2e.cjs'];
+const AS_LINUX = ['keys.e2e.cjs', 'layout.e2e.cjs', 'phone.e2e.cjs', 'review.e2e.cjs', 'system.e2e.cjs'];
 const names = fs.readdirSync(dir).filter(name => name.endsWith('.e2e.cjs') && (only.length === 0 || only.some(word => name.includes(word)))).sort();
 const files = names.map(name => ({ name, linux: false })).concat(process.env.LEDGER_E2E_LINUX === '1' ? [] : names.filter(name => AS_LINUX.includes(name)).map(name => ({ name, linux: true })));
 const totals = { tests: 0, pass: 0, fail: 0, skipped: 0 };

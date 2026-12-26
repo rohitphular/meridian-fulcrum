@@ -591,6 +591,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '0\.49';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.49';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.50';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.50';/);
 });

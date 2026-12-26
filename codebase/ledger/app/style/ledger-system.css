@@ -263,3 +263,23 @@
      whatever font the computer has (Linux and Windows set this text wider than a Mac does). */
   .rt.rt-recurring .row>.body>.rt-c:nth-last-child(2),.rt.rt-recurring .row>.body>.rt-c:nth-last-child(3),.rt.rt-recurring .row>.body>.rt-c:nth-last-child(4),.rt.rt-recurring .row>.body>.t{white-space:normal;overflow-wrap:anywhere;overflow:hidden;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
 }
+
+/* ── A phone, and a keyboard (0.50) ───────────────────────────────────────────
+   What has the keyboard is never under the bar at the top or the dock: the page scrolls it clear of both. */
+html{scroll-padding-top:calc(75px + var(--sat))}
+@media(max-width:719px){html{scroll-padding-bottom:calc(var(--dock) + var(--sab) + 12px)}}
+/* A phone on its side: the bar at the top scrolls away with the page (it and the dock would take half the window),
+   and the side bar keeps clear of the notch, which then takes nothing more from the page beside it. */
+@media(max-height:480px){.top{position:static}.tx-sel{top:0}html{scroll-padding-top:8px}}
+@media(min-width:720px){.side{width:calc(236px + var(--sal));padding-left:calc(12px + var(--sal))}.top,.wrap{padding-left:16px}}
+@media(min-width:720px) and (max-width:1099px){.side{width:calc(76px + var(--sal));padding-left:calc(10px + var(--sal))}}
+@media(min-width:1100px){.wrap{padding-left:24px}}
+/* The sheet and the lists over the page scroll inside themselves, and the page behind them stays where it is. */
+.sheet-in{max-height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+dialog.outbox{overscroll-behavior:contain}
+/* Neighbours in a bar are 8px apart on the narrowest phones too. */
+@media(max-width:399px){.top:has(.monthbox select:not([hidden])){gap:8px}}
+@media(max-width:719px){.tx-sel .ctl{gap:8px}.tools+.how,.tools+#payNotes>.how:first-child{margin-top:-4px}}
+@media(max-width:359px){.tx-act{gap:8px}.dock button[aria-current="page"]{font-weight:500}}
+/* A folded phone (280px): the month is still read whole. */
+@media(max-width:319px){.top,.top:has(.monthbox select:not([hidden])){gap:6px;padding-left:8px;padding-right:8px}.monthbox select{font-size:var(--text-md)}}

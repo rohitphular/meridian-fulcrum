@@ -181,13 +181,14 @@ const _LAYERS = {
   accounts: s => {
     const a = s.accounts;
     if (a.valuing !== null) { a.valuing = null; return true; }
-    if (a.form !== null && a.form.closing === true) { a.form.closing = false; return true; }
+    if (a.form !== null && a.form.closing === true) { a.form.closing = false; focusNext('#accClose'); return true; }
     if (a.form !== null) { a.form = null; return true; }
     return false;
   },
   recurring: s => {
     const r = s.recurring;
-    if (r.form !== null && r.form.stopping === true) { r.form.stopping = false; return true; }
+    // (The question is put away: the keyboard is back on the button that asked it, 0.50.)
+    if (r.form !== null && r.form.stopping === true) { r.form.stopping = false; focusNext('#recStop'); return true; }
     if (r.form !== null) { r.form = null; return true; }
     return false;
   },
