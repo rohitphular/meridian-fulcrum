@@ -347,5 +347,6 @@ function commitImport_(body) {
     + ' unticked=' + left.unticked + ' payees_added=' + payeesAdded);
   const data = importResult_(account, transactions.length, left, payeesAdded, 'Imported ');
   rememberRequest_('commit_import', request.id, data);
-  return { ok: true, data: data };
+  // Dates before the first rate the sheet holds get theirs now (rates-backfill.gs).
+  return { ok: true, data: withBackfilledRates_(data) };
 }

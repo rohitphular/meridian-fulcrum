@@ -110,8 +110,9 @@ def test_a_reset_empties_every_table_and_data_tab_and_keeps_the_schema_and_the_h
     for tab in SHEET_EMPTIED:
         assert tab not in after or after[tab] == [], tab
         assert removed["sheet"][tab] == len(sheet.get(tab, [])), tab
+    # (A kept tab nothing was ever written to is not there, before or after: a read makes no tab since 0.47.)
     for tab in SHEET_KEPT:
-        assert after[tab] == sheet[tab], tab
+        assert after.get(tab, []) == sheet.get(tab, []), tab
     for tab in LOOKUPS:
         assert len(after[tab]) > 0, tab
     assert live.get(action="check_lookups")["ok"] is True

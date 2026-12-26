@@ -17,6 +17,25 @@ function fakeDate(clock) {
 
 const API = path.resolve(__dirname, '../../api');
 
+// Every call the backend makes to a Google service, counted by kind since the
+// last reset (0.47). Apps Script's cost is the number of these calls, not the
+// JavaScript between them, so a test can hold a request to a budget:
+//   open         SpreadsheetApp.getActiveSpreadsheet
+//   sheet_lookup getSheetByName, getSheets
+//   sheet_read   getValues on any range
+//   sheet_meta   getLastRow, getLastColumn, getMaxRows, getMaxColumns, getSpreadsheetTimeZone
+//   sheet_write  appendRow, setValues, setValue, deleteRows, insertSheet, setName, setFrozenRows, insert…After
+//   flush        SpreadsheetApp.flush
+//   props_read / props_write, cache_read / cache_write (one per call, however many keys), lock, fetch
+// `tabs` names the tabs whose values were read, `written` those written to.
+const KINDS = ['open', 'sheet_lookup', 'sheet_read', 'sheet_meta', 'sheet_write', 'flush', 'props_read', 'props_write', 'cache_read', 'cache_write', 'lock', 'fetch'];
+const tally = { tabs: [], written: [] };
+// The tabs written to since a request began, whatever a test has reset meanwhile.
+const touched = new Set();
+function resetTally() { for (const kind of KINDS) tally[kind] = 0; tally.tabs = []; tally.written = []; }
+resetTally();
+const snapshotTally = () => ({ ...tally, tabs: tally.tabs.slice(), written: tally.written.slice(), sheet: tally.open + tally.sheet_lookup + tally.sheet_read + tally.sheet_meta + tally.sheet_write + tally.flush });
+
 function memoryProperties(initial = {}) {
   const store = new Map(Object.entries(initial));
   const writes = [];
@@ -25,23 +44,49 @@ function memoryProperties(initial = {}) {
   return {
     store, writes, counts,
     service: { getScriptProperties: () => ({
-      getProperty: key => { counts.reads++; return store.has(key) ? store.get(key) : null; },
-      getKeys: () => [...store.keys()],
-      setProperty: (key, value) => { writes.push([key, value]); store.set(key, String(value)); },
-      deleteProperty: key => { writes.push([key, null]); store.delete(key); },
+      getProperty: key => { counts.reads++; tally.props_read++; return store.has(key) ? store.get(key) : null; },
+      // Every property in one call: one read, however many there are.
+      getProperties: () => { counts.reads++; tally.props_read++; return Object.fromEntries(store); },
+      getKeys: () => { tally.props_read++; return [...store.keys()]; },
+      setProperty: (key, value) => { tally.props_write++; writes.push([key, value]); store.set(key, String(value)); },
+      setProperties: values => { tally.props_write++; for (const [key, value] of Object.entries(values)) { writes.push([key, value]); store.set(key, String(value)); } },
+      deleteProperty: key => { tally.props_write++; writes.push([key, null]); store.delete(key); },
     }) },
   };
 }
 
+// As CacheService: a value over 100 KB is refused (it throws), and so is a key
+// over 250 characters. `fail.read` / `fail.write` make every read or write
+// throw, as the service does when it is down; given a function of a key, only
+// a call that names such a key does.
+const CACHE_VALUE_MAX_BYTES = 100 * 1024;
 function memoryCache() {
   const store = new Map();
   const puts = [];
+  const fail = { read: false, write: false };
+  const down = (flag, keys) => { if (typeof flag === 'function' ? keys.some(flag) : flag) throw new Error('fake cache: down'); };
+  const put = (key, value, ttl) => {
+    if (typeof value !== 'string') throw new Error('fake cache: a value is text');
+    if (key.length > 250) throw new Error('Argument too large: key');
+    const bytes = Buffer.byteLength(value, 'utf8');
+    if (bytes > CACHE_VALUE_MAX_BYTES) throw new Error('Argument too large: value');
+    puts.push({ key, bytes, ttl }); store.set(key, value);
+  };
   return {
-    store, puts,
+    store, puts, fail,
     service: { getScriptCache: () => ({
-      get: key => (store.has(key) ? store.get(key) : null),
-      put: (key, value, ttl) => { puts.push({ key, bytes: Buffer.byteLength(value, 'utf8'), ttl }); store.set(key, value); },
-      remove: key => store.delete(key),
+      get: key => { tally.cache_read++; down(fail.read, [key]); return store.has(key) ? store.get(key) : null; },
+      getAll: keys => { tally.cache_read++; down(fail.read, keys); return Object.fromEntries(keys.filter(key => store.has(key)).map(key => [key, store.get(key)])); },
+      put: (key, value, ttl) => { tally.cache_write++; down(fail.write, [key]); put(key, value, ttl); },
+      // All or nothing, as one call is: a value that is too large refuses the whole call.
+      putAll: (values, ttl) => {
+        tally.cache_write++;
+        down(fail.write, Object.keys(values));
+        for (const value of Object.values(values)) if (Buffer.byteLength(String(value), 'utf8') > CACHE_VALUE_MAX_BYTES) throw new Error('Argument too large: value');
+        for (const [key, value] of Object.entries(values)) put(key, value, ttl);
+      },
+      remove: key => { tally.cache_write++; if (fail.write) throw new Error('fake cache: down'); store.delete(key); },
+      removeAll: keys => { tally.cache_write++; if (fail.write) throw new Error('fake cache: down'); for (const key of keys) store.delete(key); },
     }) },
   };
 }
@@ -87,38 +132,48 @@ class Sheet {
     if (FORMULA_START.test(value)) { this.formulas++; return value; }
     return typedValue(value);
   }
+  wrote() { tally.sheet_write++; touched.add(this.name); if (!tally.written.includes(this.name)) tally.written.push(this.name); }
   getName() { return this.name; }
-  setName(name) { this.name = name; }
-  getLastRow() { return this.rows.length; }
+  setName(name) { this.wrote(); this.name = name; }
+  getLastRow() { tally.sheet_meta++; return this.rows.length; }
   // The grid is as long as its data plus `spare` blank rows (none by default:
   // the hardest case for deleteRows).
-  getMaxRows() { return this.rows.length + (this.spare ?? 0); }
-  insertRowsAfter(after, count) { if (after !== this.getMaxRows()) throw new Error('fake sheet: rows can only be added at the end'); this.spare = (this.spare ?? 0) + count; }
+  maxRows() { return this.rows.length + (this.spare ?? 0); }
+  getMaxRows() { tally.sheet_meta++; return this.maxRows(); }
+  insertRowsAfter(after, count) { if (after !== this.maxRows()) throw new Error('fake sheet: rows can only be added at the end'); this.wrote(); this.spare = (this.spare ?? 0) + count; }
   // As Sheets does: the rows go and those below move up; it refuses to delete
   // every row under the frozen header.
   deleteRows(start, count) {
     if (start < 2 || start + count - 1 > this.rows.length) throw new Error('fake sheet: rows out of range');
-    if (count >= this.getMaxRows() - 1) throw new Error('Sorry, it is not possible to delete all non-frozen rows.');
-    this.writes++; this.deletes = (this.deletes ?? 0) + 1;
+    if (count >= this.maxRows() - 1) throw new Error('Sorry, it is not possible to delete all non-frozen rows.');
+    this.wrote(); this.writes++; this.deletes = (this.deletes ?? 0) + 1;
     this.rows.splice(start - 1, count);
   }
-  getLastColumn() { return Math.max(0, ...this.rows.map(row => row.length)); }
+  lastColumn() { return Math.max(0, ...this.rows.map(row => row.length)); }
+  getLastColumn() { tally.sheet_meta++; return this.lastColumn(); }
   // A new sheet is 26 columns wide; `columns` narrows or widens the grid for a test.
-  getMaxColumns() { return Math.max(this.columns ?? 26, this.getLastColumn()); }
-  insertColumnsAfter(after, count) { if (after !== this.getMaxColumns()) throw new Error('fake sheet: columns can only be added at the end'); this.columns = after + count; }
-  getDataRange() { return { getValues: () => { this.reads++; return this.rows.map(row => row.slice()); } }; }
-  setFrozenRows() {}
-  appendRow(row) { this.writes++; this.rows.push(row.map(value => this.entered(value))); }
+  maxColumns() { return Math.max(this.columns ?? 26, this.lastColumn()); }
+  getMaxColumns() { tally.sheet_meta++; return this.maxColumns(); }
+  insertColumnsAfter(after, count) { if (after !== this.maxColumns()) throw new Error('fake sheet: columns can only be added at the end'); this.wrote(); this.columns = after + count; }
+  // As Sheets: every row as wide as the widest, and one empty cell for an empty tab.
+  getDataRange() {
+    return { getValues: () => {
+      this.reads++; tally.sheet_read++; if (!tally.tabs.includes(this.name)) tally.tabs.push(this.name);
+      return this.rows.map(row => row.slice());
+    } };
+  }
+  setFrozenRows() { this.wrote(); }
+  appendRow(row) { this.wrote(); this.writes++; this.rows.push(row.map(value => this.entered(value))); }
   getRange(start, column, count = 1, width = 1) {
     const write = values => {
-      this.writes++;
+      this.wrote(); this.writes++;
       values.forEach((row, offset) => {
         while (this.rows.length < start + offset) this.rows.push([]);
         row.forEach((value, index) => { this.rows[start - 1 + offset][column - 1 + index] = this.entered(value); });
       });
     };
     return {
-      getValues: () => Array.from({ length: count }, (_, o) => Array.from({ length: width }, (_, i) => this.rows[start - 1 + o]?.[column - 1 + i] ?? '')),
+      getValues: () => { tally.sheet_read++; return Array.from({ length: count }, (_, o) => Array.from({ length: width }, (_, i) => this.rows[start - 1 + o]?.[column - 1 + i] ?? '')); },
       setValues: write,
       setValue: value => write([[value]]),
     };
@@ -127,10 +182,10 @@ class Sheet {
 
 function spreadsheet(sheets) {
   return {
-    getSheets: () => sheets,
-    getSheetByName: name => sheets.find(sheet => sheet.name === name) || null,
-    insertSheet: name => { const sheet = new Sheet(name); sheets.push(sheet); return sheet; },
-    getSpreadsheetTimeZone: () => 'Europe/London',
+    getSheets: () => { tally.sheet_lookup++; return sheets; },
+    getSheetByName: name => { tally.sheet_lookup++; return sheets.find(sheet => sheet.name === name) || null; },
+    insertSheet: name => { const sheet = new Sheet(name); sheets.push(sheet); sheet.wrote(); return sheet; },
+    getSpreadsheetTimeZone: () => { tally.sheet_meta++; return 'Europe/London'; },
   };
 }
 
@@ -172,8 +227,8 @@ function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock =
   const ctx = vm.createContext({
     console: { log: (...args) => logs.push(args.join(' ')), warn: (...args) => logs.push('WARN ' + args.join(' ')), error: (...args) => logs.push('ERR ' + args.join(' ')) },
     PropertiesService: props.service, CacheService: cache.service,
-    SpreadsheetApp: { getActiveSpreadsheet: () => ss },
-    LockService: { getScriptLock: () => ({ tryLock: () => { lock.attempts++; return lock.free; }, releaseLock() { lock.releases++; } }) },
+    SpreadsheetApp: { getActiveSpreadsheet: () => { tally.open++; return ss; }, flush: () => { tally.flush++; } },
+    LockService: { getScriptLock: () => ({ tryLock: () => { tally.lock++; lock.attempts++; return lock.free; }, releaseLock() { lock.releases++; } }) },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
       // Only the two patterns the app uses are honoured (a day, and a local date-time); anything else is ISO.
@@ -201,14 +256,55 @@ function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock =
   const list = files || fs.readdirSync(API).filter(file => file.endsWith('.gs')).sort();
   for (const file of list) vm.runInContext(fs.readFileSync(path.join(API, file), 'utf8'), ctx, { filename: file });
   const read = output => JSON.parse(output.getContent());
-  const rawGet = parameter => read(ctx.doGet({ parameter }));
-  const rawPost = body => read(ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }));
+  // A test that changes a tab's rows itself is a person editing the sheet by
+  // hand, and Google then runs the backend's onEdit (a simple trigger). So
+  // before every request each tab is held against what it was after the last
+  // one, and onEdit is run for every tab that is no longer the same.
+  const seenTabs = new Map();
+  const noteTabs = () => { seenTabs.clear(); for (const sheet of sheets) seenTabs.set(sheet.name, JSON.stringify(sheet.rows)); };
+  const handEdits = () => {
+    if (typeof ctx.onEdit !== 'function') return;
+    const names = new Set([...seenTabs.keys(), ...sheets.map(sheet => sheet.name)]);
+    const kept = snapshotTally();
+    for (const name of names) {
+      const sheet = sheets.find(one => one.name === name);
+      if (sheet !== undefined && seenTabs.get(name) === JSON.stringify(sheet.rows)) continue;
+      ctx.onEdit({ range: { getSheet: () => ({ getName: () => name }) } });
+    }
+    // What the trigger cost is not part of the request that follows.
+    for (const kind of KINDS) tally[kind] = kept[kind];
+  };
+  // Two rules every request of every test is held to (0.47), whatever the test is about:
+  //   - a GET writes to no tab (the sign-in log apart: a refused sign-in is counted there);
+  //   - a tab a POST wrote to has another version when the POST ends, so nothing kept from before it is used again.
+  const versionOf = name => {
+    let stored = {};
+    try { stored = JSON.parse(props.store.get('LEDGER_TAB_VERSIONS') ?? '{}'); } catch (_) { stored = {}; }
+    return `${stored.e ?? 0}.${stored.t?.[name] ?? 0}`;
+  };
+  const held = (method, run) => {
+    if (typeof ctx.commitVersions_ !== 'function') return run();
+    touched.clear();
+    const was = name => { let stored = {}; try { stored = JSON.parse(before ?? '{}'); } catch (_) { stored = {}; } return `${stored.e ?? 0}.${stored.t?.[name] ?? 0}`; };
+    const before = props.store.get('LEDGER_TAB_VERSIONS');
+    const answer = run();
+    const written = [...touched].filter(name => name !== 'audit_access');
+    if (method === 'GET' && written.length > 0) throw new Error(`a GET wrote to ${written.join(', ')}`);
+    for (const name of written) if (was(name) === versionOf(name)) throw new Error(`a POST wrote to ${name} and left its version where it was`);
+    return answer;
+  };
+  const within = (method, run) => { handEdits(); try { return held(method, run); } finally { noteTabs(); } };
+  const rawGet = parameter => within('GET', () => read(ctx.doGet({ parameter })));
+  const rawPost = body => within('POST', () => read(ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } })));
   const token = signedIn && typeof ctx.createSession_ === 'function' ? ctx.createSession_().token : null;
   const sign = fields => (token === null || typeof fields !== 'object' || fields === null || 'token' in fields ? fields : { ...fields, token });
   const get = parameter => rawGet(sign(parameter));
   const post = body => rawPost(sign(body));
   const anon = { get: rawGet, post: rawPost };
-  return { ctx, props, cache, logs, lock, sheets, Sheet, get, post, anon, token };
+  // What one request cost: `services.reset()` before it, `services.read()` after.
+  noteTabs();
+  const services = { reset: resetTally, read: snapshotTally };
+  return { ctx, props, cache, logs, lock, sheets, Sheet, get, post, anon, token, services };
 }
 
-module.exports = { API, Sheet, gasRuntime, memoryCache, memoryProperties, parseCsv, typedValue };
+module.exports = { API, Sheet, gasRuntime, memoryCache, memoryProperties, parseCsv, typedValue, KINDS };

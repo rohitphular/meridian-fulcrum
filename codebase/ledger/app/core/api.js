@@ -2,6 +2,7 @@
 // Every call resolves to { ok: true, data } or { ok: false, error, message }:
 // it never throws, so a screen can always show `message` as it is.
 import { report } from './report.js';
+import { batcher } from './batch.js';
 
 const GET_TIMEOUT_MS  = 30000;
 const POST_TIMEOUT_MS = 60000;
@@ -124,7 +125,9 @@ async function _guard(send) {
 // once and looked up again behind what is on screen. In memory only: nothing
 // here is ever written to the device, and it is gone with the session (forget).
 //   key   — the question: the action and everything sent with it but the session
-//   entry — { token, response, at (when it arrived), checked, asking }
+//   entry — { token, response, at (when it arrived), checked, asking, tabs }
+// `tabs` is what the server said the answer was made from (view_batch, 0.47), or null: a change says which
+// tabs it wrote to (`changed`), and only the answers made from those are forgotten (_drop).
 // An entry that is `checked` has been asked for since the last recheck() and
 // is answered as it is. One that is not is answered as it is too, and asked
 // for again behind it; main.js is told how that went (onRemembered):
@@ -137,6 +140,11 @@ const _memory = new Map();
 let _visit = 0;        // raised by recheck(): an answer about an earlier screen says nothing about this one
 let _forgotten = 0;    // raised by forget(): an answer asked for before it is not remembered after it
 let _rememberedHook = null;
+let _batch = null;       // set by batchReads(): questions asked in the same moment go as one request (core/batch.js)
+let _quietly = false;    // inside quietly(): nothing asked raises the loader, nothing remembered is asked for again
+let _preciseAt = 0;      // when a change last said exactly what it wrote to
+const _flying = new Map();   // key → the answer on its way, so the same question is never asked twice at once
+const PRECISE_MS = 3000;
 
 const _remembers = params => params.action === 'get_options' || String(params.action).startsWith('view_');
 const _memoryKey = params => JSON.stringify(Object.keys(params).sort().map(name => [name, String(params[name])]));
@@ -145,6 +153,17 @@ const _signedIn = () => _session !== null && Date.now() < Date.parse(_session.ex
 function _forget() {
   _forgotten++;
   _memory.clear();
+  _flying.clear();
+}
+
+const _tabsOf = response => (Array.isArray(response.tabs) ? response.tabs : null);
+
+// A change wrote to these tabs ('*' is all of them): every answer made from one of them is forgotten, and so is
+// one that does not say what it was made from. Nothing asked before the change is remembered after it.
+function _drop(changed) {
+  _forgotten++;
+  _flying.clear();
+  for (const [key, kept] of _memory) if (changed.includes('*') || kept.tabs === null || kept.tabs.some(tab => changed.includes(tab))) _memory.delete(key);
 }
 
 function _tell(outcome, at) {
@@ -163,7 +182,7 @@ function _recheck(key, kept, ask) {
     const current = visit === _visit;
     if (response.ok === true) {
       const changed = JSON.stringify(response.data) !== JSON.stringify(kept.response.data);
-      _memory.set(key, { token: kept.token, response, at: Date.now(), checked: current, asking: false });
+      _memory.set(key, { token: kept.token, response, at: Date.now(), checked: current, asking: false, tabs: _tabsOf(response) });
       if (current) _tell(changed ? 'changed' : 'same');
     } else if (UNREACHED.includes(response.error)) {
       if (current) _tell('unreached', kept.at);
@@ -180,22 +199,29 @@ function _recheck(key, kept, ask) {
 function _get(params, quiet = false) {
   const url = _scriptUrl();
   if (url === null) return Promise.resolve(_fail('not_configured'));
-  const ask = send => _guard(() => send(`${url}?${new URLSearchParams(_signed(params)).toString()}`, { method: 'GET' }));
-  const first = quiet ? _requestNow : _request;
-  if (!_remembers(params) || !_signedIn()) return ask(first);
+  const remembers = _remembers(params) && _signedIn();
+  const one = send => send(`${url}?${new URLSearchParams(_signed(params)).toString()}`, { method: 'GET' });
+  // In a batch the loader shows from the asking, not from the sending a moment later: the app never looks idle in between.
+  const ask = send => _guard(() => (!remembers || _batch === null ? one(send) : send === _requestNow ? _batch(params, true) : _busy(() => _batch(params, false), 'read')));
+  const first = quiet || _quietly ? _requestNow : _request;
+  if (!remembers) return ask(first);
   const key = _memoryKey(params);
   const kept = _memory.get(key);
   // Only ever this session's: forget() runs when the session changes, and the token is looked at as well.
   if (kept !== undefined && kept.token === _session.token) {
     // Looked up again with the thin bar showing, so it is seen to be refreshing.
-    if (!kept.checked && !kept.asking) _recheck(key, kept, () => ask(_request));
+    if (!kept.checked && !kept.asking && !_quietly) _recheck(key, kept, () => ask(_request));
     return Promise.resolve(kept.response);
   }
+  // Already on its way (asked ahead of time, or by another part of the screen): that answer is this one's.
+  const flying = _flying.get(key);
+  if (flying !== undefined) return first === _request ? _busy(() => flying, 'read') : flying;
   const token = _session.token;
   const forgotten = _forgotten;
-  return ask(first).then(response => {
+  const answer = ask(first).then(response => {
+    if (_flying.get(key) === answer) _flying.delete(key);
     if (response.ok !== true || forgotten !== _forgotten) return response;
-    const entry = { token, response, at: Date.now(), checked: true, asking: false };
+    const entry = { token, response, at: Date.now(), checked: true, asking: false, tabs: _tabsOf(response) };
     _memory.set(key, entry);
     // Asked with no month (the server's current one) and answered with the
     // month it is for: it is the answer to the question that names that month
@@ -209,6 +235,15 @@ function _get(params, quiet = false) {
     }
     return response;
   });
+  _flying.set(key, answer);
+  return answer;
+}
+
+// What core/batch.js sends with: one question, or several as view_batch.
+function _askNow(params, quiet) {
+  const url = _scriptUrl();
+  if (url === null || _session === null) return Promise.resolve(_fail(url === null ? 'not_configured' : 'signed_out'));
+  return (quiet ? _requestNow : _request)(`${url}?${new URLSearchParams(_signed(params)).toString()}`, { method: 'GET' });
 }
 
 const _filled = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== '' && value !== undefined && value !== null));
@@ -225,8 +260,16 @@ function _send(body, quiet = false) {
   return (quiet ? _requestNow : _request)(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
 }
 
+// A change that says what it wrote to (`changed`, 0.47) takes only the answers made from those tabs out of
+// what is remembered. One whose answer was lost may have been saved: everything is forgotten.
 function _post(body, quiet = false) {
-  return _guard(() => _send(_signed(body), quiet));
+  return _guard(() => _send(_signed(body), quiet)).then(response => {
+    // A problem report is sent behind the screen and is no change of the user's.
+    const own = body.action !== 'log_client_error';
+    if (response.ok === true && Array.isArray(response.changed)) { _drop(response.changed); if (own) _preciseAt = Date.now(); }
+    else if (response.ok !== true && own) { _preciseAt = 0; if (LOST_ANSWERS.includes(response.error) || response.error === 'request_failed') _forget(); }
+    return response;
+  });
 }
 
 // The local job behind Sync now. Its address is set only when the page itself
@@ -276,6 +319,12 @@ export const LedgerAPI = {
   // lock or a sign-out nothing remembered is shown again.
   recheck:      () => { _visit++; for (const kept of _memory.values()) kept.checked = false; },
   forget:       _forget,
+  // After a change (lg:reload): when it has just said what it wrote to, what had to go is gone; otherwise everything goes.
+  afterChange:  () => { const precise = _preciseAt !== 0 && Date.now() - _preciseAt < PRECISE_MS; _preciseAt = 0; if (!precise) _forget(); },
+  // From here on, questions asked in the same moment go as one request.
+  batchReads:   later => { _batch = batcher(questions => _askNow({ action: 'view_batch', q: JSON.stringify(questions) }, true), params => _askNow(params, true), later); },
+  // Runs `fn`; what it asks for is asked behind the screen (core/prefetch.js).
+  quietly:      fn => { _quietly = true; try { return fn(); } finally { _quietly = false; } },
   onRemembered: fn => { _rememberedHook = typeof fn === 'function' ? fn : null; },
 
   clientMeta:  () => _busy(_clientMeta, 'read'),

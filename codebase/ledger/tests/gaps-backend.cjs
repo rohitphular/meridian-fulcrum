@@ -269,7 +269,10 @@ test('only a tab without Ledger\u2019s own columns is the old app\u2019s: that o
   const old = new Sheet('transactions', [['id', 'date', 'amount', 'updated_at'], ['t1', '2025-01-01', 5, '2025-01-01T00:00:00Z']]);
   const runtime = gasRuntime({ clock: { now: NOON }, sheets: [old] });
   runtime.post({ action: 'seed_lookups' });
+  // A read writes nothing (0.47): the first change that writes a transaction sets the tab aside.
   assert.equal(runtime.get({ action: 'view_months' }).ok, true);
+  assert.equal(old.name, 'transactions');
+  ok(runtime.post(spend({ bank: add(runtime, {}) })));
   assert.equal(old.name, 'old_transactions');
   assert.deepEqual(old.rows[1], ['t1', '2025-01-01', 5, '2025-01-01T00:00:00Z']);
 });

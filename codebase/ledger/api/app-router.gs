@@ -43,7 +43,7 @@ function getActions_() {
 function postActions_() {
   return {
     seed_lookups: seedLookups_,
-    fetch_rates_today: fetchRatesToday_,
+    fetch_rates_today: fetchRatesNow_,
     update_setting: updateSetting_,
     install_triggers: installTriggers_,
     create_account: createAccount_,
@@ -116,21 +116,24 @@ function postLogs_() {
 
 function doGet(e) {
   try {
-    newExecution_();
+    newExecution_('read');
     const params = e !== null && e !== undefined && e.parameter ? e.parameter : {};
     const refused = refuseUnlessSignedIn_(extractMeta(params), params.token);
     if (refused !== null) return fail_(refused);
-    const handler = lookupAction_(getActions_(), params.action);
-    if (handler === null) return fail_('unknown_action');
-    return json(withMessage_(handler(params)));
+    // Several questions in one request (app-read.gs).
+    if (params.action === 'view_batch') return json(withMessage_(viewBatch_(params)));
+    if (lookupAction_(getActions_(), params.action) === null) return fail_('unknown_action');
+    return json(withMessage_(answerReads_([params])[0]));
   } catch (error) {
     return requestFailure_('doGet', error);
+  } finally {
+    newExecution_(null);
   }
 }
 
 function doPost(e) {
   try {
-    newExecution_();
+    newExecution_('write');
     let body;
     try { body = JSON.parse(e.postData.contents); }
     catch (_) { return fail_('invalid_json'); }
@@ -146,7 +149,11 @@ function doPost(e) {
     if (body.action === 'sign_out') { endSession_(body.token); return json({ ok: true }); }
 
     const reader = lookupAction_(postReads_(), body.action);
-    if (reader !== null) return json(withMessage_(reader(body)));
+    if (reader !== null) {
+      // A read like any other: each tab once, from the cache when it has it, and nothing written.
+      EXECUTION_.mode = 'read';
+      return json(withMessage_(readWithTabs_(function() { return reader(body); })));
+    }
 
     const logger = lookupAction_(postLogs_(), body.action);
     if (logger !== null) return underLock_(function() { return logger(body); }, false);
@@ -156,14 +163,19 @@ function doPost(e) {
     return underLock_(function() { return handler(body); }, true);
   } catch (error) {
     return requestFailure_('doPost', error);
+  } finally {
+    newExecution_(null);
   }
 }
 
 // The error code to answer with, or null when the request may go ahead.
 // The order is fixed: a locked address is refused before its session is looked at.
+// Both are answered from one read of the cache (authCache_ in app-auth.gs):
+// the session, and whether this address was lately seen not to be locked.
 function refuseUnlessSignedIn_(meta, token) {
-  if (checkLocked(meta.ip)) return 'locked';
-  if (!checkSession_(token)) return 'auth';
+  const known = authCache_(meta.ip, token);
+  if (checkLocked(meta.ip, known)) return 'locked';
+  if (!checkSession_(token, known)) return 'auth';
   return null;
 }
 
@@ -193,11 +205,19 @@ function devRead_(body, meta) {
     if (typeof params[key] !== 'string') return { ok: false, error: 'invalid_request' };
     text[key] = params[key];
   }
-  const handler = lookupAction_(getActions_(), body.read);
-  if (handler === null) return { ok: false, error: 'unknown_action' };
+  if (body.read !== 'view_batch' && lookupAction_(getActions_(), body.read) === null) return { ok: false, error: 'unknown_action' };
   console.log('devRead_: read=' + body.read);
   text.action = body.read;
-  return handler(text);
+  // Answered the way the page's own GET is (app-read.gs), so what is measured
+  // is what the page waits for. `timings` says where the time went
+  // (app-timing.gs): it is added here and nowhere else, so it never reaches the page.
+  EXECUTION_.mode = 'read';
+  const result = body.read === 'view_batch' ? viewBatch_(text) : answerReads_([text])[0];
+  if (result === null || typeof result !== 'object') return result;
+  const answer = Object.assign({}, result);
+  timed_('serialise', function() { answer.bytes = JSON.stringify(result).length; });
+  answer.timings = timingsReport_();
+  return answer;
 }
 
 // Says why the key is off (names and lengths, never a value), so it can be
@@ -214,16 +234,27 @@ function devKeyOff_(stored) {
 
 // One write at a time: two phones cannot interleave writes to a tab.
 // `changesData` bumps the data version after a success, which drops cached views.
+// When it ends, the version of every tab it wrote to moves (commitVersions_
+// in app-versions.gs), whether it succeeded, was refused half way or threw. A
+// change that succeeded and wrote something answers with `changed`: the names
+// of those tabs, which tell the page what it remembers that is no longer true.
 function underLock_(fn, changesData) {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return fail_('busy_retry');
+  let held = false;
+  timed_('lock', function() { held = lock.tryLock(10000); });
+  if (!held) return fail_('busy_retry');
   try {
+    recoverUnfinishedWrite_();
     const result = fn();
-    if (changesData && result !== null && typeof result === 'object' && result.ok === true) bumpDataVersion_();
+    const saved = changesData && result !== null && typeof result === 'object' && result.ok === true;
+    const changed = commitVersions_(saved, false);
+    // What the page must forget: the tabs written to, or '*' when the handler moved everything.
+    const answered = result !== null && typeof result === 'object' && result.ok === true;
+    if (answered && (changed.length > 0 || EXECUTION_.all)) result.changed = EXECUTION_.all ? ['*'] : changed;
     return json(withMessage_(result));
   } catch (error) {
-    // A handler may have written rows before throwing; invalidate to be safe.
-    if (changesData) { try { bumpDataVersion_(); } catch (_) { console.error('doPost: error=data_version_bump_failed'); } }
+    // A handler may have written rows before throwing; what it wrote to is invalidated.
+    try { commitVersions_(changesData, false); } catch (_) { console.error('doPost: error=data_version_bump_failed'); }
     return requestFailure_('doPost', error);
   } finally {
     lock.releaseLock();
@@ -431,12 +462,16 @@ function errorMessage_(code) {
 // Unexpected errors are logged by handler name only and never returned raw.
 // A failure raised with knownFailure_ carries its own code and sentence.
 function requestFailure_(handler, error) {
+  return json(withMessage_(failureResult_(handler, error)));
+}
+
+function failureResult_(handler, error) {
   if (error !== undefined && error !== null && error.ledgerFailure !== undefined && error.ledgerFailure !== null) {
     console.error(handler + ': error=' + error.ledgerFailure.error);
-    return json(withMessage_({ ok: false, error: error.ledgerFailure.error, message: error.ledgerFailure.message }));
+    return { ok: false, error: error.ledgerFailure.error, message: error.ledgerFailure.message };
   }
   console.error(handler + ': error=request_failed');
-  return fail_('request_failed');
+  return { ok: false, error: 'request_failed' };
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────
@@ -448,9 +483,9 @@ function ping_() {
       environment:  APP_ENVIRONMENT,
       version:      APP_VERSION,
       data_version: dataVersion_(),
-      totp_enabled: totpEnabled_(),
+      totp_enabled: versions_().totp,
       // What Settings says about the authenticator code. Off is a choice, said plainly (0.46).
-      totp_text:    totpEnabled_() ? 'Required at sign-in' : 'Off',
+      totp_text:    versions_().totp ? 'Required at sign-in' : 'Off',
       server_time:  nowIso_(),
     },
   };

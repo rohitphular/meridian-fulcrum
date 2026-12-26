@@ -1,86 +1,13 @@
 // =============================================================================
 // LEDGER — Utils: sheet access, response wrapper, and the row helpers every
-// later task builds on (sync columns, soft delete, staleness, view cache).
+// later task builds on (sync columns, soft delete, staleness). Reaching a tab
+// is in app-sheets.gs, versions in app-versions.gs, the cache in app-cache.gs.
 // =============================================================================
 
 function json(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
-}
-
-// The one way to reach a tab. Creates it with its header row when missing, and
-// appends any expected column the tab does not have yet (a column a later
-// version added goes after the last one, whatever rows the tab already has).
-// Existing columns and data are never moved or rewritten; all reads and writes
-// go by header name.
-// `options.sync === false` is for logs (audit_access): no sync columns.
-// `options.keyColumns` names the columns a Ledger tab must have. A tab of this
-// name that has a header row without them is one of two things:
-//   - the old app's tab (it has no Ledger sync columns): it is renamed with
-//     OLD_SHEET_PREFIX, untouched, and a new tab is created in its place;
-//   - a Ledger tab whose header row was damaged by hand: it is never renamed
-//     or written to. The request fails with `sheet_header_damaged` until the
-//     column name is put back, because a fresh tab would hide every row.
-function getOrCreateSheet(name, columns, options) {
-  const withSync = !(options !== undefined && options !== null && options.sync === false);
-  const keyColumns = options !== undefined && options !== null && Array.isArray(options.keyColumns) ? options.keyColumns : [];
-  const expected = withSync ? columns.concat(SYNC_COLUMNS.filter(function(col) { return columns.indexOf(col) === -1; })) : columns.slice();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(name);
-  if (sheet && keyColumns.length > 0) {
-    const found = sheetHeaders_(sheet).filter(function(h) { return String(h).trim() !== ''; });
-    const missing = keyColumns.filter(function(col) { return found.indexOf(col) === -1; });
-    if (found.length > 0 && missing.length > 0) {
-      if (LEDGER_TAB_COLUMNS.every(function(col) { return found.indexOf(col) !== -1; })) {
-        console.error('getOrCreateSheet: error=sheet_header_damaged sheet=' + name + ' missing=' + missing.join(','));
-        throw knownFailure_('sheet_header_damaged', 'The header row of the ' + name + ' tab has been changed: the app cannot find the column '
-          + missing.join(', ') + '. Nothing was read or written. Put the name back in row 1 of that tab, then try again.');
-      }
-      let parked = OLD_SHEET_PREFIX + name;
-      for (let n = 2; ss.getSheetByName(parked) !== null; n++) parked = OLD_SHEET_PREFIX + name + '_' + n;
-      sheet.setName(parked);
-      console.log('getOrCreateSheet: renamed=' + name + ' to=' + parked);
-      sheet = null;
-    }
-  }
-  if (!sheet) {
-    sheet = ss.insertSheet(name);
-    sheet.appendRow(expected);
-    sheet.setFrozenRows(1);
-    console.log('getOrCreateSheet: created=' + name + ' columns=' + expected.length);
-    return sheet;
-  }
-  const headers = sheetHeaders_(sheet);
-  const absent = expected.filter(function(col) { return headers.indexOf(col) === -1; });
-  if (absent.length > 0) {
-    // The grid may end at the last header: make room before writing past it.
-    const room = sheet.getMaxColumns() - headers.length;
-    if (room < absent.length) sheet.insertColumnsAfter(sheet.getMaxColumns(), absent.length - room);
-    sheet.getRange(1, headers.length + 1, 1, absent.length).setValues([absent]);
-    console.log('getOrCreateSheet: sheet=' + name + ' columns_added=' + absent.length);
-  }
-  return sheet;
-}
-
-// A failure a handler cannot answer in the usual way because it is found deep
-// inside a read (getOrCreateSheet). The router answers with this code and
-// sentence instead of the general `request_failed`.
-function knownFailure_(code, message) {
-  const error = new Error(code);
-  error.ledgerFailure = { ok: false, error: code, message: message };
-  return error;
-}
-
-// A tab that a later task creates, or null while it does not exist. Never
-// creates one: for code that must work before and after that task.
-function existingSheet_(name) {
-  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
-}
-
-function sheetHeaders_(sheet) {
-  const lastCol = sheet.getLastColumn();
-  return lastCol > 0 ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
 }
 
 // Rows as objects keyed by header. `_row` is the 1-based sheet row.
@@ -224,59 +151,48 @@ function checkFresh_(row, expectedUpdatedAt) {
   return { ok: false, error: 'stale_write' };
 }
 
-// ── Data version and view cache ───────────────────────────────────────────────
+// ── One execution ─────────────────────────────────────────────────────────────
 
-// What one execution has already read and need not read again: the data
-// version (a Script Property) and the settings tab. A screen that converts
-// hundreds of rows asks for both on every row. Apps Script starts every
-// request with fresh globals; the router also calls newExecution_ first, so
-// the same holds wherever several requests share one scope (the tests).
-let EXECUTION_ = { version: null, settings: null };
-
-function newExecution_() {
-  EXECUTION_ = { version: null, settings: null };
+// What one execution has in hand and need not ask a Google service for again
+// (0.47). Apps Script starts every request with fresh globals; the router
+// calls newExecution_ first, so the same holds wherever several requests share
+// one scope (the tests).
+//   mode      'read' (a GET, a preview, a developer read: tabs are read once,
+//             from the cache when it has them, and nothing can be written),
+//             'write' (a change, under the lock) or null (outside the router:
+//             a trigger, the editor)
+//   versions  the Script Properties read once (app-versions.gs)
+//   settings  the settings tab's values (settings-core.gs)
+//   ss, zone  the spreadsheet and its timezone, asked for once
+//   tabs      a read: each tab's values by name, however often it is asked for
+//   fresh     a read: the tabs that came from the sheet, to be cached
+//   asked     a read: the tabs the cache has already been asked for
+//   seen      a read: the tabs the answer in hand has looked at
+//   sheets    a change: the tabs already reached, with their header row checked
+//   dirty     the tabs written to, whose versions move when it ends
+//   flagged   this execution has said "a change is being written"
+//   uncached  a read that leaves the cache alone (a change is being written somewhere)
+function freshExecution_(mode) {
+  return { mode: mode === undefined ? null : mode, versions: null, settings: null, ss: null, zone: null,
+    tabs: {}, fresh: {}, asked: {}, seen: {}, sheets: {}, dirty: {}, flagged: false, all: false, uncached: false,
+    // Where the time went (app-timing.gs): when it started, milliseconds and calls per phase, the phases in hand.
+    timings: { started: Date.now(), phases: {}, stack: [] } };
 }
 
-function dataVersion_() {
-  if (EXECUTION_.version !== null) return EXECUTION_.version;
-  const stored = PropertiesService.getScriptProperties().getProperty(DATA_VERSION_PROPERTY);
-  const n = Number(stored);
-  EXECUTION_.version = stored !== null && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
-  return EXECUTION_.version;
+let EXECUTION_ = freshExecution_(null);
+
+// Everything read "once per execution" is read again from here on, the
+// in-memory indexes included (Apps Script would have started them empty).
+function newExecution_(mode) {
+  EXECUTION_ = freshExecution_(mode);
+  forgetIndexes_();
 }
 
-// Called once by the router after every successful mutation, and by a handler
-// that removes rows before it starts (prune_before). The stored value is read
-// again, never taken from this execution's copy, and the copy then follows
-// it: everything read "once per data version" is read again from here on.
-function bumpDataVersion_() {
-  EXECUTION_.version = null;
-  const next = dataVersion_() + 1;
-  PropertiesService.getScriptProperties().setProperty(DATA_VERSION_PROPERTY, String(next));
-  EXECUTION_.version = next;
-  return next;
-}
-
-// Returns fn()'s result, cached until the next mutation. A cache failure never
-// fails the request: the view is simply computed.
-function cachedView_(key, fn) {
-  const cacheKey = 'lg:v' + dataVersion_() + ':' + key;
-  let cache = null;
-  try {
-    cache = CacheService.getScriptCache();
-    const hit = cache.get(cacheKey);
-    if (hit !== null && hit !== undefined) return JSON.parse(hit);
-  } catch (_) {
-    console.warn('cachedView_: cache_read_failed key=' + key);
-  }
-  const value = fn();
-  try {
-    const text = JSON.stringify(value);
-    if (cache !== null && text !== undefined && text.length <= VIEW_CACHE_MAX_BYTES) cache.put(cacheKey, text, VIEW_CACHE_TTL_SECONDS);
-  } catch (_) {
-    console.warn('cachedView_: cache_write_failed key=' + key);
-  }
-  return value;
+// What was worked out from the tabs and kept in memory is worked out again.
+function forgetIndexes_() {
+  EXECUTION_.settings = null;
+  RATE_INDEX_ = null;
+  Object.keys(ACCOUNT_MEMO_).forEach(function(key) { delete ACCOUNT_MEMO_[key]; });
 }
 
 // ── One-time setup ────────────────────────────────────────────────────────────

@@ -416,7 +416,7 @@ test('a month cell that Sheets turned into a date, or that was typed as yyyy-MM,
   assert.deepEqual(['2026-09', '2026-10', '2026-11', '2026-12'].map(month => target(view(month), 'groceries')), [undefined, '250.00', '250.00', undefined]);
 });
 
-test('set_budget is a POST behind sign-in that bumps the data version; view_budget is a GET that writes nothing and is never cached; the version is task 14 or later', () => {
+test('set_budget is a POST behind sign-in that bumps the data version; view_budget is a GET that writes nothing to the sheet and is kept only until the next change; the version is task 14 or later', () => {
   const { runtime, set, saved, spend, view } = setup();
   const [major, minor] = runtime.get({ action: 'ping' }).data.version.split('.').map(Number);
   assert.ok(major > 0 || minor >= 14);
@@ -435,7 +435,11 @@ test('set_budget is a POST behind sign-in that bumps the data version; view_budg
   view(); view('2026-10');
   assert.equal(runtime.ctx.dataVersion_(), version);
   assert.equal(runtime.sheets.reduce((sum, sheet) => sum + sheet.writes, 0), writes);
-  assert.equal(runtime.cache.puts.filter((put, i) => i >= puts && put.key.includes('view_budget')).length, 0);
+  // Since 0.47: December's answer came from the cache (asked just before), October's is kept now. A change drops both.
+  assert.equal(runtime.cache.puts.filter((put, i) => i >= puts && put.key.includes('view_budget')).length, 1);
+  const was = JSON.stringify(view());
+  spend('groceries', '5');
+  assert.notEqual(JSON.stringify(view()), was);
   // No amount is logged.
   assert.equal(runtime.logs.some(entry => /setBudget_.*250/.test(entry.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ''))), false);
   // Conversion stays in convert_, and the tab is reached only through getOrCreateSheet.

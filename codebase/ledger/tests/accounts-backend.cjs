@@ -224,7 +224,8 @@ test('closing at a balance of zero keeps the row, marks it closed and takes it o
   assert.deepEqual(runtime.get({ action: 'get_options' }).data.accounts.map(a => a.id), [id, keep]);
   const before = stored(runtime, id).updated_at;
   const response = runtime.post({ action: 'close_account', id, updated_at: before });
-  assert.deepEqual(response, { ok: true, data: { id, closed_on: TODAY, message: 'Lloyds Bank is closed. Its history stays.' } });
+  // Since 0.47 a change also says which tabs it wrote to (`changed`), so the page forgets only what was made from them.
+  assert.deepEqual(response, { ok: true, data: { id, closed_on: TODAY, message: 'Lloyds Bank is closed. Its history stays.' }, changed: ['accounts'] });
   const row = stored(runtime, id);
   assert.deepEqual([row.is_active, row.closed_on, row.deleted_at], [false, TODAY, '']);
   assert.ok(row.updated_at > before);
@@ -333,6 +334,8 @@ test('flags: joint, above zero, negative and over the limit', () => {
     { from_account_id: bank, from_amount: 25, to_account_id: loan, to_amount: 25, deleted_at: '' },
     { from_account_id: '', from_amount: '', to_account_id: card, to_amount: 200, deleted_at: '' },
   ];
+  // The function was swapped under the server: nothing told it the sheet changed (0.47), so say so.
+  runtime.ctx.bumpDataVersion_();
   assert.deepEqual([keys(bank), keys(card), keys(loan)], [['negative'], [], ['joint', 'above_zero']]);   // the card owes exactly its limit
   assert.equal(shown(runtime, bank).alert, true);
   for (const flag of shown(runtime, loan).flags) assert.ok(flag.label.length > 0);

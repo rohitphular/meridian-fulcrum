@@ -178,7 +178,8 @@ test('write_checkpoints replaces every row in one write and changes no balance; 
   const { runtime, ids, tab, objects, balances, checkpoint, job, checkpointsAt } = world;
   const before = balances();
   const response = checkpoint();
-  assert.deepEqual(response, { ok: true, data: { checkpoint_on: CUTOFF, written: 3 } });
+  // Since 0.47 a change also says which tabs it wrote to (`changed`), so the page forgets only what was made from them.
+  assert.deepEqual(response, { ok: true, data: { checkpoint_on: CUTOFF, written: 3 }, changed: ['account_checkpoints'] });
   const rows = objects('account_checkpoints');
   assert.deepEqual(rows.map(row => [row.account_id, row.checkpoint_on, row.balance]), [[ids.bank, CUTOFF, 2599.9], [ids.rupees, CUTOFF, 87950.55], [ids.card, CUTOFF, -494.2]]);
   assert.ok(rows.every(row => /^[0-9a-f-]{36}$/.test(row.id) && row.created_at === row.updated_at && row.deleted_at === ''));
@@ -345,7 +346,8 @@ test('prune: July is gone from the sheet, deleted rows and beneficiary rows with
   const worth = runtime.get({ action: 'view_accounts' }).data.net_worth.amount;
   assert.equal(checkpoint().ok, true);
   const response = prune();
-  assert.deepEqual(response, { ok: true, data: { cutoff: CUTOFF, removed: { transaction_beneficiaries: 5, transactions: 6, exchange_rates: 4 }, live_transactions: 5 } });
+  // Since 0.47 a change also says what it wrote to (`changed`): a prune moves every tab's version, so everything.
+  assert.deepEqual(response, { ok: true, data: { cutoff: CUTOFF, removed: { transaction_beneficiaries: 5, transactions: 6, exchange_rates: 4 }, live_transactions: 5 }, changed: ['*'] });
   assert.deepEqual(objects('transactions').map(row => row.id), [tx.firstMinute, tx.augRepay, tx.novShop]);
   // Every spend carries who it was for: the two August and November spends keep theirs.
   assert.deepEqual(objects('transaction_beneficiaries').map(row => row.transaction_id), [tx.firstMinute, tx.novShop, tx.novShop]);
@@ -440,7 +442,8 @@ test('write_rates adds whole sets for days that have none, as source local, in o
   const set = (rate_on, rates = { GBP: '70.12345678', INR: '8200.1' }) => ({ rate_on, rates });
   const writes = tab('exchange_rates').writes;
   const response = job({ action: 'write_rates', sets: [set('2026-11-17'), set('2026-11-16', { GBP: '1', INR: '1' }), set('2026-11-19')] });
-  assert.deepEqual(response, { ok: true, data: { added: ['2026-11-17', '2026-11-19'], rows: 4, skipped: 1 } });
+  // Since 0.47 a change also says which tabs it wrote to (`changed`), so the page forgets only what was made from them.
+  assert.deepEqual(response, { ok: true, data: { added: ['2026-11-17', '2026-11-19'], rows: 4, skipped: 1 }, changed: ['exchange_rates'] });
   assert.equal(tab('exchange_rates').writes, writes + 1);
   const added = objects('exchange_rates').filter(row => row.source === 'local');
   assert.deepEqual(added.map(row => [row.rate_on, row.currency_code, row.rate]), [

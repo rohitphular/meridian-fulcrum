@@ -680,7 +680,7 @@ test('an old report is said to be old, and months before the first report are no
 
 // ── How it is served ──────────────────────────────────────────────────────────
 
-test('view_insights is a GET behind sign-in that writes nothing, is never cached, and reads each tab at most once', () => {
+test('view_insights is a GET behind sign-in that writes nothing to the sheet, is never stale, and reads each tab at most once', () => {
   const w = book();
   assert.equal(w.runtime.post({ action: 'view_insights' }).error, 'unknown_action');
   assert.equal(w.runtime.anon.get({ action: 'view_insights' }).error, 'auth');
@@ -695,8 +695,9 @@ test('view_insights is a GET behind sign-in that writes nothing, is never cached
     assert.equal(sheet.writes, before[sheet.name][1], sheet.name + ' was written');
   }
   assert.deepEqual(w.runtime.sheets.filter(sheet => sheet.name !== 'audit_access').map(sheet => sheet.name).sort(), tabs.map(sheet => sheet.name).sort(), 'no tab was made');
-  assert.equal(w.runtime.cache.puts.filter(put => put.key.includes('view_insights') || put.key.includes('insights')).length, 0);
-  assert.equal(w.runtime.cache.puts.length, puts);
+  // Since 0.47 the answer and its tabs are kept until the next change: one entry for the answer.
+  assert.equal(w.runtime.cache.puts.slice(puts).filter(put => put.key.includes('view_insights')).length, 1);
+  assert.ok(w.runtime.cache.puts.slice(puts).every(put => /^lg:[qt]:/.test(put.key)));
   assert.equal(w.runtime.ctx.dataVersion_(), version);
   // A cell changed by hand in the sheet shows at the next request.
   const sheet = w.runtime.sheets.find(entry => entry.name === 'transactions');
@@ -706,7 +707,7 @@ test('view_insights is a GET behind sign-in that writes nothing, is never cached
   w.runtime.ctx.forgetTransactions_();
   assert.equal(bar(cardOf(w.insights('12m'), 'earning').charts[0], '2026-12', 'income').amount, '2300.00');
   assert.equal(bar(cardOf(first, 'earning').charts[0], '2026-12', 'income').amount, '2200.00');
-  assert.equal(w.runtime.get({ action: 'ping' }).data.version, '0.46');
+  assert.equal(w.runtime.get({ action: 'ping' }).data.version, '0.47');
 });
 
 test('a year of months is answered well inside the time a request has, from a sheet holding its window', () => {

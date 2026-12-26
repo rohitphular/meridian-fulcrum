@@ -327,10 +327,11 @@ test('the memory is dropped by a change, a lock and another session; an answer a
   const asks = async () => { const before = net.seen.length; await LedgerAPI.viewAccounts(); return net.seen.length - before; };
   assert.equal(await asks(), 1);
   assert.equal(await asks(), 0);
-  // lg:reload (after every saved change) forgets.
-  LedgerAPI.forget();
+  // lg:reload (after every saved change) forgets: everything, unless the change has just said which tabs
+  // it wrote to (0.47, tests/cache-frontend.cjs), and no change has said so here.
+  LedgerAPI.afterChange();
   assert.equal(await asks(), 1);
-  assert.match(read('app/main.js'), /document\.addEventListener\('lg:reload', e => \{[\s\S]*?const open = openForms\(state\);\n\s+\/\/ Nothing remembered from before the change is shown as current\.\n\s+LedgerAPI\.forget\(\);/);
+  assert.match(read('app/main.js'), /document\.addEventListener\('lg:reload', e => \{[\s\S]*?const open = openForms\(state\);\n\s+\/\/ Nothing remembered from before the change is shown as current\.\n\s+LedgerAPI\.afterChange\(\);/);
   // Locking forgets (lg:lock calls forgetData).
   main.forgetData(state);
   assert.equal(await asks(), 1);
@@ -475,7 +476,7 @@ function server() {
   const runtime = gasRuntime({ clock });
   runtime.post({ action: 'seed_lookups' });
   const bank = runtime.post({ action: 'create_account', name: 'Lloyds', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '5000' }).data.id;
-  const rows = () => { const [headers, ...lines] = runtime.sheets.find(sheet => sheet.name === 'transactions').rows; return lines.map(line => Object.fromEntries(headers.map((h, i) => [h, line[i]]))); };
+  const rows = () => { const [headers, ...lines] = (runtime.sheets.find(sheet => sheet.name === 'transactions') ?? { rows: [[]] }).rows; return lines.map(line => Object.fromEntries(headers.map((h, i) => [h, line[i]]))); };
   return { runtime, clock, bank, rows };
 }
 

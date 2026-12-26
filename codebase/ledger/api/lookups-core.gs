@@ -108,7 +108,7 @@ function checkLookups_() {
 // ── get_options ───────────────────────────────────────────────────────────────
 
 function getOptions_() {
-  return { ok: true, data: cachedView_('get_options', buildOptions_) };
+  return { ok: true, data: buildOptions_() };
 }
 
 // Each scope with its display name and its subtypes, in account-type order.
@@ -183,7 +183,7 @@ function buildOptions_() {
 // ── view_categories ───────────────────────────────────────────────────────────
 
 function viewCategories_() {
-  return { ok: true, data: cachedView_('view_categories', buildCategoriesView_) };
+  return { ok: true, data: buildCategoriesView_() };
 }
 
 // Every subcategory, retired ones included, with the words the screen shows.

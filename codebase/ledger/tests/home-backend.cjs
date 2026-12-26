@@ -254,12 +254,13 @@ test('an amount with no rate on its day is left out with a note instead of faili
   assert.ok(d.note.includes('INR') && !d.note.includes('GBP'));
 });
 
-test('view_home is never cached: a cell changed by hand in the sheet shows at once, and so does a change of day or currency', () => {
+test('view_home is never stale: a cell changed by hand in the sheet shows at once, and so does a change of day or currency', () => {
   const { runtime, ids, post, clock } = fixture();
   const sheet = tab(runtime, 'transactions');
   const first = home(runtime);
   assert.deepEqual(home(runtime), first);
-  assert.deepEqual([...runtime.cache.store.keys()].filter(key => key.includes('view_home')), []);
+  // Since 0.47 the answer is kept, under the versions of the tabs it was made from: one entry so far.
+  assert.equal([...runtime.cache.store.keys()].filter(key => key.includes('view_home')).length, 1);
   // An amount edited straight in the sheet moves no data version: the next answer has it all the same.
   const before = tile(first, 'spending').amount;
   const at = sheet.rows[0].indexOf('from_amount'), kind = sheet.rows[0].indexOf('subcategory_key');
@@ -277,7 +278,7 @@ test('view_home is never cached: a cell changed by hand in the sheet shows at on
   // Net worth is as of today: tomorrow it is worked out for tomorrow.
   clock.now += 86400000;
   assert.equal(runtime.ctx.viewHome_({ month: MONTH }).ok, true);   // the handler itself: the session has run out by then
-  assert.deepEqual([...runtime.cache.store.keys()].filter(key => key.includes('view_home')), []);
+  // (That an answer kept yesterday is not given today is shown in tests/cache-backend.cjs.)
 });
 
 test('no month, or one that is not a month, means this month', () => {

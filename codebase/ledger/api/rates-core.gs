@@ -48,6 +48,14 @@ function deriveRates_(codes) {
   return rates;
 }
 
+// What Settings' button does: today's set, then the earlier dates the book
+// needs a rate for and has none (rates-backfill.gs).
+function fetchRatesNow_() {
+  const result = fetchRatesToday_();
+  if (result.ok === true) withBackfilledRates_(result.data);
+  return result;
+}
+
 // Adds today's set when it is missing: the whole set in one write, or nothing.
 function fetchRatesToday_() {
   const today = todayText_();
@@ -80,13 +88,20 @@ function fetchRatesToday_() {
 function dailyRates() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) { console.warn('dailyRates: error=busy_retry'); return; }
+  let added = false;
   try {
+    newExecution_('write');
+    recoverUnfinishedWrite_();
     const result = fetchRatesToday_();
-    if (result.ok === true && result.data.added > 0) bumpDataVersion_();
+    added = result.ok === true && result.data.added > 0;
     if (result.ok !== true) console.warn('dailyRates: error=' + result.error);
+    // And the earlier dates the book needs a rate for (rates-backfill.gs).
+    if (backfillRates_().added > 0) added = true;
   } catch (error) {
     console.error('dailyRates: error=request_failed');
   } finally {
+    // Whatever was written, its tab's version moves.
+    try { commitVersions_(added, false); } catch (_) { console.error('dailyRates: error=data_version_bump_failed'); }
     lock.releaseLock();
   }
 }
@@ -102,6 +117,8 @@ function installTriggers_() {
     catch (error) { console.warn('installTriggers_: error=triggers_not_authorized'); return { ok: false, error: 'triggers_not_authorized' }; }
   }
   PropertiesService.getScriptProperties().setProperty(RATES_TRIGGER_PROPERTY, 'true');
+  // Settings says whether the daily fetch is on: what it showed is out of date.
+  markDirty_(SETTINGS_SHEET);
   console.log('installTriggers_: installed=' + (found ? 0 : 1));
   return { ok: true, data: { installed: found ? 0 : 1 } };
 }

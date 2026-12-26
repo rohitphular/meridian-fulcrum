@@ -238,5 +238,6 @@ function commitImportFile_(body) {
   console.log('commitImportFile_: type=' + type.key + ' imported=' + accepted.length + ' exists=' + plan.counts.exists + ' refused=' + plan.counts.refused + ' payees_added=' + written.payeesAdded);
   const data = { type: type.key, imported: accepted.length, left_out: { exists: plan.counts.exists, refused: plan.counts.refused }, payees_added: written.payeesAdded, message: summary, summary: summary };
   rememberRequest_('commit_import_file', request.id, data);
-  return { ok: true, data: data };
+  // Dates before the first rate the sheet holds get theirs now (rates-backfill.gs).
+  return { ok: true, data: withBackfilledRates_(data) };
 }

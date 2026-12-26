@@ -233,7 +233,7 @@ function retireBeneficiary_(body) {
 // ── view_beneficiaries ────────────────────────────────────────────────────────
 
 function viewBeneficiaries_() {
-  return { ok: true, data: cachedView_('view_beneficiaries', buildBeneficiariesView_) };
+  return { ok: true, data: buildBeneficiariesView_() };
 }
 
 // 'true' | 'false' | '' for a yes-or-no cell, whatever Sheets handed back.

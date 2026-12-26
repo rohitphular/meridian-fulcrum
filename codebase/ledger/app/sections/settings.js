@@ -177,7 +177,8 @@ function _attachEvents() {
     if (b.id === 'setCancel') { state.settings.editing = null; state.settings.draft = null; _repaint(); return; }
     if (b.id === 'setSave') { _save(b.dataset.key); return; }
     if (b.id === 'settingsRetry') { state.settings.status = 'idle'; _repaint(); return; }
-    if (b.id === 'ratesFetch') { _run(LedgerAPI.fetchRatesToday, data => (data.added > 0 ? 'Today\u2019s rates are in.' : 'Today\u2019s rates were already there.')); return; }
+    // The server's own sentence follows when it also fetched the rates of earlier dates (0.47).
+    if (b.id === 'ratesFetch') { _run(LedgerAPI.fetchRatesToday, data => (data.added > 0 ? 'Today\u2019s rates are in.' : 'Today\u2019s rates were already there.') + (typeof data.message === 'string' && data.message !== '' ? ' ' + data.message : '')); return; }
     if (b.id === 'ratesDaily') { _run(LedgerAPI.installTriggers, () => 'The daily fetch is on.'); return; }
     if (b.id === 'syncRetry') { _loadSync(); return; }
     // App problems: Clear asks first; the answer goes back to the button that asked.

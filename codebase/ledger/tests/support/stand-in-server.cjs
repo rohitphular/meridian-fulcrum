@@ -57,29 +57,53 @@ window.CONFIG = { SCRIPT_URL: ${JSON.stringify(STAND_IN_URL)}, IS_LOCAL: false, 
 
 // Starts the stand-in. `port` 0 takes any free port. `clock` ({ now }) fixes
 // the backend's "today". Answers { url, pageUrl, runtime, ids, calls, serve, close }:
-//   calls — every backend request, in order: { method, action, body } (a sign-in's body is not kept)
+//   calls — every question the backend was asked, in order: { method, action, body, services } (a sign-in's
+//           body is not kept). The questions of one view_batch request are each listed, with `batch`: the
+//           number of that request in `requests`. `services` is what the request cost (gas-runtime.cjs).
+//   requests — every request as it arrived: { method, action, services }
 //   serve — what the next answers are changed by, for a test:
 //           serve.version: the LEDGER_VERSION a request that asks for the page
 //           afresh (cache: 'no-store') is told, so the page finds "a newer version"
 //           serve.down: true drops every connection unanswered, as a network that has gone does
+//           serve.delay: how long (ms) the backend takes to answer, as the real one takes seconds
 function startStandIn({ port = 0, clock = null, seed = seedSample, quiet = true } = {}) {
   const runtime = gasRuntime({ clock });
   const ids = seed(runtime);
   const calls = [];
-  const serve = { version: null, down: false };
+  const requests = [];
+  const serve = { version: null, down: false, delay: 0 };
   // A sign-in here is a real session of the backend, so Lock now really ends it.
   const signedIn = () => ({ ok: true, data: runtime.ctx.createSession_() });
+
+  // Runs one request against the backend and notes what it cost.
+  function counted(entries, request, run) {
+    runtime.services.reset();
+    const answer = run();
+    request.services = runtime.services.read();
+    entries.forEach(entry => { entry.services = request.services; });
+    return answer;
+  }
 
   function backend(method, url, text) {
     if (method === 'POST') {
       const body = JSON.parse(text);
-      calls.push({ method, action: body.action, body: body.action === 'verify' ? null : body });
+      const entry = { method, action: body.action, body: body.action === 'verify' ? null : body };
+      const request = { method, action: body.action };
+      calls.push(entry);
+      requests.push(request);
       if (body.action === 'verify') return body.pin === PIN && body.totp === CODE ? signedIn() : { ok: false, error: 'auth', message: 'That PIN or code is not right.' };
-      return runtime.anon.post(body);
+      return counted([entry], request, () => runtime.anon.post(body));
     }
     const params = Object.fromEntries(url.searchParams);
-    calls.push({ method, action: params.action, body: params });
-    return runtime.anon.get(params);
+    const request = { method, action: params.action };
+    requests.push(request);
+    let questions = null;
+    if (params.action === 'view_batch') { try { questions = JSON.parse(params.q); } catch (_) { questions = null; } }
+    const entries = Array.isArray(questions)
+      ? questions.map(question => ({ method, action: question?.action, body: question, batch: requests.length - 1 }))
+      : [{ method, action: params.action, body: params }];
+    calls.push(...entries);
+    return counted(entries, request, () => runtime.anon.get(params));
   }
 
   function file(url, request) {
@@ -107,7 +131,8 @@ function startStandIn({ port = 0, clock = null, seed = seedSample, quiet = true 
         try { answer = backend(request.method, url, text); }
         catch (error) { answer = { ok: false, error: 'stand_in_crash', message: String(error) }; }
         if (!quiet) console.log(`${request.method} ${calls.at(-1)?.action ?? '?'} → ${answer.ok ? 'ok' : answer.error}`);
-        send(200, 'application/json', JSON.stringify(answer));
+        const reply = () => send(200, 'application/json', JSON.stringify(answer));
+        if (serve.delay > 0) setTimeout(reply, serve.delay); else reply();
         return;
       }
       if (url.pathname === '/') { send(302, 'text/plain', '', { Location: PAGE_PATH }); return; }
@@ -122,7 +147,7 @@ function startStandIn({ port = 0, clock = null, seed = seedSample, quiet = true 
     server.listen(port, '127.0.0.1', () => {
       const url = `http://127.0.0.1:${server.address().port}`;
       const close = () => new Promise(done => { server.closeAllConnections(); server.close(() => done()); });
-      resolve({ url, pageUrl: url + PAGE_PATH, runtime, ids, calls, serve, close });
+      resolve({ url, pageUrl: url + PAGE_PATH, runtime, ids, calls, requests, serve, close });
     });
   });
 }

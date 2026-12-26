@@ -313,7 +313,7 @@ test('a currency with no rate is left out of the figures and named in a note, an
   assert.equal(debt(data, 'Rupee card').owed_text, '₹25,000.00');
 });
 
-test('view_debts is a GET behind sign-in that writes nothing and is never cached; the version is task 13 or later', () => {
+test('view_debts is a GET behind sign-in that writes nothing to the sheet; the version is task 13 or later', () => {
   const { runtime, view } = fixture();
   const [major, minor] = runtime.get({ action: 'ping' }).data.version.split('.').map(Number);
   assert.ok(major > 0 || minor >= 13);
@@ -325,7 +325,8 @@ test('view_debts is a GET behind sign-in that writes nothing and is never cached
   view();
   assert.equal(runtime.ctx.dataVersion_(), version);
   assert.equal(JSON.stringify(runtime.sheets.map(sheet => sheet.rows)), before);
-  assert.equal(runtime.cache.puts.filter(put => put.key.includes('view_debts')).length, puts);
+  // Since 0.47 the answer is kept until the next change (tests/cache-backend.cjs shows a change drops it).
+  assert.equal(runtime.cache.puts.filter(put => put.key.includes('view_debts')).length, puts + 1);
   // The screen adds no tab of its own.
   assert.equal(runtime.sheets.some(sheet => /debt/.test(sheet.name)), false);
   const source = fs.readFileSync(path.join(API, 'debts-core.gs'), 'utf8');

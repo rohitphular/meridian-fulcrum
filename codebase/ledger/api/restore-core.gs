@@ -183,6 +183,8 @@ function restoreData_(body) {
     if (entry.done) { skipped.push(entry.name); return; }
     written[entry.name] = entry.tab.rows.length;
     rows += entry.tab.rows.length;
+    // A restored sheet has every tab, the empty ones too.
+    if (typeof entry.sheet.make === 'function') entry.sheet.make();
     if (entry.tab.rows.length === 0) return;
     // By header name, through cellValue_, exactly as every other write: what a
     // person typed goes back as text, and everything else as the app made it.

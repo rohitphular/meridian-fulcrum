@@ -106,7 +106,8 @@ test('rateOn_ ignores deleted rows and unusable rates', () => {
 test('fetch_rates_today writes one row per active currency except gold', () => {
   const { runtime, source } = setup();
   const response = runtime.post({ action: 'fetch_rates_today' });
-  assert.deepEqual(response, { ok: true, data: { rate_on: '2026-12-21', added: 2 } });
+  // Since 0.47 a change also says which tabs it wrote to (`changed`), so the page forgets only what was made from them.
+  assert.deepEqual(response, { ok: true, data: { rate_on: '2026-12-21', added: 2 }, changed: ['exchange_rates'] });
   const rows = objects(runtime, 'exchange_rates');
   assert.deepEqual(rows.map(r => [r.rate_on, r.currency_code, r.source]), [['2026-12-21', 'GBP', 'script'], ['2026-12-21', 'INR', 'script']]);
   const perGram = 3634.6 / 31.1034768;

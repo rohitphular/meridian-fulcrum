@@ -117,7 +117,13 @@ function extractMeta(source) {
 // Audit — one row per address, running totals
 // -----------------------------------------------------------------------------
 
+// On a read the tab is looked at as it is, straight from the sheet and never
+// from the cache (it is a log the cache does not follow), and is not made.
 function auditSheet_() {
+  if (EXECUTION_.mode === 'read') {
+    const values = sheetValues_(AUDIT_SHEET);
+    return snapshotSheet_(AUDIT_SHEET, values === null || values.length === 0 ? [AUDIT_COLUMNS] : values);
+  }
   return getOrCreateSheet(AUDIT_SHEET, AUDIT_COLUMNS, { sync: false });
 }
 
@@ -131,13 +137,51 @@ function auditRowFor_(rows, ip) {
   return rows.find(function(row) { return String(row.ip) === ip; });
 }
 
-function checkLocked(ip) {
+// `known` is what authCache_ read, for a request that carries a session: an
+// address seen not to be locked in the last UNLOCKED_SECONDS is not looked up
+// in the sheet again. Only "not locked" is ever remembered, and it is
+// forgotten the moment a sign-in from that address fails (recordAccess), so a
+// lock always holds at once; a sign-in and a developer read pass no `known`
+// and always read the sheet.
+function checkLocked(ip, known) {
   _authAuditSnapshot = null;
   if (!ip || ip === 'unknown') return false;
+  if (known !== undefined && known !== null && known[unlockedKey_(ip)] === '1') return false;
   const sheet = auditSheet_();
   const rows  = sheetToObjects(sheet);
   _authAuditSnapshot = { ip: ip, sheet: sheet, rows: rows };
-  return rows.some(function(row) { return String(row.ip) === ip && row.is_locked === true; });
+  const locked = rows.some(function(row) { return String(row.ip) === ip && row.is_locked === true; });
+  if (!locked && known !== undefined && known !== null) {
+    try { CacheService.getScriptCache().put(unlockedKey_(ip), '1', UNLOCKED_SECONDS); }
+    catch (_) { console.warn('checkLocked: cache_write_failed'); }
+  }
+  return locked;
+}
+
+const UNLOCKED_SECONDS = 21600;
+
+// Under the version of the audit tab, which moves when the tab is edited by
+// hand (onEdit): a lock set or lifted there holds from the next request.
+function unlockedKey_(ip) {
+  return 'lg:unlocked:' + tabVersion_(AUDIT_SHEET) + ':' + ip;
+}
+
+// One read of the cache for both checks a request with a session needs: its
+// session, and its address. {} when the cache could not be read (the sheet
+// and the cache are then asked one by one, as before).
+function authCache_(ip, token) {
+  const keys = [];
+  if (validToken_(token)) keys.push(sessionKey_(token));
+  if (ip && ip !== 'unknown') keys.push(unlockedKey_(ip));
+  if (keys.length === 0) return {};
+  try {
+    let found = null;
+    timed_('auth', function() { found = CacheService.getScriptCache().getAll(keys); });
+    return found !== null && typeof found === 'object' ? Object.assign({ read: true }, found) : {};
+  } catch (_) {
+    console.warn('authCache_: cache_read_failed');
+    return {};
+  }
 }
 
 // Called once per sign-in attempt. failure_count counts consecutive failures:
@@ -153,6 +197,12 @@ function recordAccess(meta, success) {
   const rows  = snapshot !== null ? snapshot.rows : sheetToObjects(sheet);
   const now   = new Date().toISOString();
   const count = function(value) { const n = Number(value); return Number.isFinite(n) ? n : 0; };
+
+  // What was remembered about this address is forgotten: the sheet is asked again.
+  if (!success) {
+    try { CacheService.getScriptCache().remove(unlockedKey_(ip)); }
+    catch (_) { console.warn('recordAccess: cache_write_failed'); }
+  }
 
   const row = auditRowFor_(rows, ip);
   if (row !== undefined) {
@@ -218,9 +268,10 @@ function createSession_() {
   return { token: token, expires_at: expiresAt };
 }
 
-function checkSession_(token) {
+// `known` is what authCache_ read: the session is taken from it when it was read.
+function checkSession_(token, known) {
   if (!validToken_(token)) return false;
-  const expiresAt = CacheService.getScriptCache().get(sessionKey_(token));
+  const expiresAt = known !== undefined && known !== null && known.read === true ? known[sessionKey_(token)] : CacheService.getScriptCache().get(sessionKey_(token));
   return expiresAt !== null && expiresAt !== undefined && new Date(expiresAt).getTime() > Date.now();
 }
 

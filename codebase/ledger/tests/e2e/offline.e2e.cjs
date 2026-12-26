@@ -79,10 +79,15 @@ test('offline while signed in: a seen screen is remembered, a new transaction wa
   assert.match(await app.says('#staleNote', 'You are offline.'), /^Showing what was loaded at \d\d:\d\d\. You are offline\.$/);
   await assertSound(page, 'Transactions, remembered while offline');
 
-  // A screen that was never seen has nothing to show, and says why.
-  await page.click('#tabNav [data-section="insights"]');
+  // A screen that was never seen has nothing to show, and says why. (Goals: since 0.47 Insights is asked for
+  // ahead of time, behind the first screen, so it is remembered like one that was seen.)
+  await page.click('#tabNav [data-section="goals"]');
   await app.says('#view .msg.err', 'This device is offline. Check the connection and try again.');
-  await assertSound(page, 'Insights, never seen, offline');
+  await assertSound(page, 'Goals, never seen, offline');
+  // And one asked for ahead of time is drawn from what is remembered, though it was never opened.
+  await page.click('#tabNav [data-section="insights"]');
+  await page.waitFor(`document.querySelector('#view h1') !== null && document.querySelector('#view .msg.err') === null`, { message: 'Insights to be drawn from what is remembered' });
+  assert.match(await app.says('#staleNote', 'You are offline.'), /^Showing what was loaded at \d\d:\d\d\. You are offline\.$/);
 
   // A new transaction is kept on this device: the form stays, and says so (there is no row to show in the list yet).
   await app.newTransaction();

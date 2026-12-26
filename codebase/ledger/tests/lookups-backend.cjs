@@ -65,7 +65,8 @@ test('the embedded seed is the seed CSVs, cell for cell', () => {
 test('seed_lookups on empty sheets adds every row, with id and timestamps', () => {
   const runtime = gasRuntime();
   const response = runtime.post({ action: 'seed_lookups' });
-  assert.deepEqual(response, { ok: true, data: { added: COUNTS } });
+  // Since 0.47 a change also says which tabs it wrote to (`changed`), so the page forgets only what was made from them.
+  assert.deepEqual(response, { ok: true, data: { added: COUNTS }, changed: ['account_types', 'account_scopes', 'categories', 'currencies', 'beneficiaries'] });
   const tables = plain(runtime.ctx.lookupTables_());
   for (const name of TABLES) {
     assert.deepEqual(plain(tab(runtime, name).rows[0]), [...tables[name].columns, 'id', 'created_at', 'updated_at', 'deleted_at'], name);
@@ -258,7 +259,8 @@ test('before seeding, the views answer empty and write no rows', () => {
   const view = runtime.get({ action: 'view_categories' });
   assert.deepEqual([view.ok, view.data.total, view.data.rows.length], [true, 0, 0]);
   assert.equal(runtime.get({ action: 'get_options' }).data.categories.length, 0);
-  for (const name of ['categories', 'account_types', 'account_scopes']) assert.equal(tab(runtime, name).rows.length, 1, name);
+  // A read writes nothing, not even an empty tab (0.47).
+  assert.deepEqual(runtime.sheets.map(sheet => sheet.name), []);
   // After seeding the cached empty answer is gone.
   runtime.post({ action: 'seed_lookups' });
   assert.equal(runtime.get({ action: 'view_categories' }).data.total, 66);

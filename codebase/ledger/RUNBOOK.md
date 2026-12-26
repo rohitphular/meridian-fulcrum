@@ -138,6 +138,10 @@ there. Ctrl-C stops it; every start is a fresh sheet.
 `make ledger-dev-read READ=view_home PARAMS='month=2026-12'` prints the backend's JSON
 answer. `READ` is any read action; the key reaches no action that writes. Needs the
 developer key (section 5). `make ledger-logs` opens the Apps Script executions page.
+Since 0.47 the answer ends with `timings`: the total, the spreadsheet's share, and
+milliseconds and calls per phase (each tab by name). Run it twice to see a slow screen's
+cost after a change and its cost when kept.
+[README → Speed](README.md#speed-what-is-kept-and-when-it-is-forgotten-047).
 
 ## 4. Checks
 
@@ -252,8 +256,20 @@ Property `LEDGER_JOB_SECRET`. [README → A sync failed halfway](README.md#a-syn
 **Rates are missing for a day.** The header shows *rates as of …* and Settings marks the
 date red once the latest rates are more than two days old; figures use the last known
 rate meanwhile. Settings → **Fetch today's rates** adds today. Earlier days are filled
-by a sync (the Rates step). If the daily fetch has stopped, check the editor's Triggers
+by a sync (the Rates step). Since 0.47 dates that no rate reaches at all (a statement
+imported from before the first rate) are fetched by the server itself: after every
+import, with the daily fetch, and by that same button, which says how many days it
+added and how many are still missing (`make ledger-logs`: `backfillRates_: …`). If the daily fetch has stopped, check the editor's Triggers
 page for one `dailyRates` trigger and `make ledger-logs` for `dailyRates: error=…`.
+
+**A screen shows something other than the sheet.** Since 0.47 the server keeps what it
+read and what it answered until a change is saved through the app. A cell typed by
+hand is noticed (`onEdit`) and the tab is read again. Not noticed: rows deleted,
+inserted or sorted by hand, a tab renamed or restored from version history, a paste
+by a script, the spreadsheet's timezone changed. After any of those, run the function
+`forgetCache` in the Apps Script editor. Nothing kept outlives six hours. The two
+Script Properties behind it, `LEDGER_TAB_VERSIONS` and `LEDGER_WRITING`, are the
+app's own: leave them; deleting them is harmless and forgets everything.
 
 **The outbox has an item that will not send.** Tap the pill in the header (*N waiting
 to send*). Each entry shows the server's sentence if it was refused, with **Send now**
@@ -289,8 +305,11 @@ resort: remove `lg_outbox` from the site's local storage in the browser.
   needs a new permission scope).
 - **A currency switched on later has no earlier rates.** A transaction dated before
   its first rate is shown, left out of the totals, and the screen names the currency.
-  Nothing fetches the earlier rates. To count it, add that currency's rate for an
-  earlier day to `exchange_rates` by hand (units per gram of gold, like the other
+  Since 0.47 the server fetches earlier days for it after an import, with the daily
+  fetch and on Settings → Fetch today's rates: whole days the sheet has no rate for,
+  from a week before the transaction, at most 800 days a run. It never adds a currency
+  to a day that already has rates. To count a transaction it could not cover, add that
+  currency's rate for an earlier day to `exchange_rates` by hand (units per gram of gold, like the other
   rows, with its own `id` and an `updated_at`: `cicd/README.md`, *Editing a row by hand*).
 - **A transaction counts in full** whatever share of the account is yours; the share
   is for balances, net worth and Total owed.

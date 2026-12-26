@@ -11,6 +11,7 @@ import { sendWaiting } from './core/outbox.js';
 import { initOffline, paintGate, paintNotice, paintPill, closeList, sentText } from './core/offline.js';
 import { initAttention, loadAttention, paintBell } from './core/attention.js';
 import { initReporting } from './core/report.js';
+import { prefetchSoon, stopPrefetch } from './core/prefetch.js';
 import { endEdit, endConfirm } from './sections/add.js';
 import { endSelection } from './sections/transactions.js';
 import { openImport } from './sections/import.js';
@@ -132,6 +133,8 @@ function init() {
   // A change covers the page until it is answered (after a moment, and with a
   // way to stop waiting); a read only shows that the app is working.
   LedgerAPI.onBusy(showLoading, hideLoading);
+  // What a screen, the header, the month list and the bell ask in the same moment goes as one request (0.47).
+  LedgerAPI.batchReads();
   onLoadingCancel(() => LedgerAPI.cancelWrites());
 
   // What goes wrong from here on is noted for the owner (Settings → App problems).
@@ -216,6 +219,7 @@ function init() {
   // again until someone signs in.
   document.addEventListener('lg:lock', () => {
     state.locked = true;
+    stopPrefetch();
     state.moreOpen = false;
     for (const node of document.querySelectorAll('#appShell > .skip, #appShell > .side, #appShell > .main')) node.inert = false;
     el('moreSheet').hidden = true;
@@ -245,7 +249,7 @@ function init() {
     if (state.locked) return;
     const open = openForms(state);
     // Nothing remembered from before the change is shown as current.
-    LedgerAPI.forget();
+    LedgerAPI.afterChange();
     paintNotice(null);
     state.connection = { status: 'idle', data: null, message: '' };
     state.categories = { ...state.categories, status: 'idle', data: null, message: '', open: null };
@@ -287,6 +291,8 @@ function init() {
     showSection(state.section ?? store.get('section'));
     // Signed in again: what waited on this device is sent.
     if (signedIn) sendOutbox();
+    // The screens likely to be opened next are asked for behind this one.
+    prefetchSoon();
   });
 
   // The last line of defence: something threw where no draw could catch it (a
@@ -297,6 +303,8 @@ function init() {
 
   // Nothing is drawn or requested until there is a session.
   if (startAuth()) { state.locked = false; paintPill(); loadSettings(); loadAttention(); showSection(store.get('section')); sendOutbox(); }
+  // The screens likely to be opened next are asked for behind the first one.
+  if (!state.locked) prefetchSoon();
 }
 
 if (globalThis.document !== undefined) {

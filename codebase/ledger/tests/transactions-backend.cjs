@@ -36,6 +36,8 @@ function add(runtime, fields) {
 }
 const tab = (runtime, name) => runtime.sheets.find(sheet => sheet.name === name);
 const objects = (runtime, name) => {
+  // A tab is made by the first write to it (0.47): until then it has no rows.
+  if (!tab(runtime, name)) return [];
   const [headers, ...rows] = tab(runtime, name).rows;
   return rows.map(row => Object.fromEntries(headers.map((h, i) => [h, row[i]])));
 };
@@ -456,10 +458,16 @@ test('a tab named transactions left by the old app is set aside, untouched', () 
   const old = new Sheet('transactions', [['date', 'type', 'amount', 'account', 'category'], ['2025-01-01', 'money-out', 5, 'Lloyds', 'Food']]);
   const runtime = gasRuntime({ clock: { now: NOON }, sheets: [old] });
   runtime.post({ action: 'seed_lookups' });
+  // A read writes nothing (0.47): the old tab reads as an empty one, and stays where it is.
   assert.deepEqual(runtime.get({ action: 'view_months' }).data.months.map(m => m.month), ['2026-12']);
+  assert.equal(old.name, 'transactions');
+  // The first change that writes a transaction sets it aside.
+  const bank = add(runtime, {});
+  saved(runtime.post(tx({ subcategory_key: 'groceries', from_account_id: bank, from_amount: '20.00' })));
   assert.equal(old.name, 'old_transactions');
   assert.deepEqual(old.rows[1], ['2025-01-01', 'money-out', 5, 'Lloyds', 'Food']);
   assert.equal(tab(runtime, 'transactions').rows[0].includes('from_account_id'), true);
+  assert.equal(stored(runtime).length, 1);
 });
 
 test('typed text that Sheets would read as a formula is stored as text and read back unchanged', () => {

@@ -55,8 +55,11 @@ Rules that are settled (the reasons are in `specification/progress.md`, 0.38):
   it.** There is no fixed rate anywhere. When a currency has no rate on or before a
   day (it was switched on in the sheet after that day), nothing is guessed: the row is
   shown in its own currency, left out of the totals, and the screen names the currency.
-  Nothing fetches earlier rates for a currency switched on later: the daily fetch and
-  the sync's Rates step add whole days that have no rate at all. Switching a currency
+  The daily fetch and the sync's Rates step add whole days that have no rate at all,
+  and never add a currency to a day that has rates. Since 0.47 the server also fetches
+  the days before a transaction that no rate reaches (after an import, with the daily
+  fetch, and on Fetch today's rates: *Speed*, below), again only whole days the sheet
+  has no rate for. Switching a currency
   on is itself an edit in the sheet; rates typed into `exchange_rates` at the same time
   are used like any other, and each such row needs its own `id` and an `updated_at`
   (as in `cicd/README.md`, *Editing a row by hand*), or Pull stops and names the row.
@@ -617,9 +620,11 @@ thin bar showing; if the new answer differs the screen is drawn again in place,
 keeping the focus, the caret, what is typed and the scroll position, and if it is
 the same nothing is redrawn. If the server cannot be reached the screen stays, under
 the notice "Showing what was loaded at HH:MM. You are offline.". Nothing remembered
-is written to `localStorage`, `sessionStorage`, IndexedDB or Cache Storage. It is
-all dropped after every saved change (`lg:reload`), when the app is locked, and when
-the session changes, so nothing from before a change is shown as current.
+is written to `localStorage`, `sessionStorage`, IndexedDB or Cache Storage. After a
+saved change (`lg:reload`) what was made from a tab the change wrote to is dropped
+(since 0.47 the server says which; everything, when it does not or its answer was
+lost), and all of it when the app is locked and when the session changes, so nothing
+from before a change is shown as current.
 
 **The outbox.** If saving a new transaction fails because the server was not reached
 or its answer was lost (not because the server refused it), the transaction is kept
@@ -705,6 +710,94 @@ Since 0.35 every screen and state is held to WCAG 2.2 AA, and two tests keep it 
   every text and non-text colour pair from the tokens. Focus order, focus return
   and the themes as drawn are checked in a real browser by `make ledger-e2e`
   (`keyboard.e2e.cjs`, `smoke.e2e.cjs`); reflow at 320px is checked on screen.
+
+### Speed: what is kept, and when it is forgotten (0.47)
+
+A request to Apps Script costs about two seconds before any code of ours runs, and
+after that its cost is the number of calls it makes to Google's services. Before 0.47
+a view made 30 to 90 calls to the spreadsheet and took 5 to 9 seconds; the first
+screen was four such requests one after the other.
+
+**A read never writes.** Every GET (and every preview) runs in read mode
+(`api/app-sheets.gs`): the spreadsheet is opened once, each tab is found and read once
+(`getDataRange().getValues()`) however many helpers ask for it, and nothing is created,
+checked or written: no header check, no missing tab made, no audit row for a ping, no
+flag written by Accounts. A missing tab reads as empty and is made by the first
+change that writes to it. A change runs in write mode: the same single open, plus a
+record of every tab it wrote to.
+
+**What the server keeps (CacheService, six hours at most).**
+
+| Kept | Key | Used for |
+|---|---|---|
+| A tab's values | `lg:t:<tab>:<epoch>.<tab version>` | Any read that needs the tab |
+| A whole answer | `lg:q:<action>:<hash of app version, action, parameters, the versions of every tab the action may read>` | Every `view_*` action and `get_options` (the plans are in `api/app-read.gs`) |
+| The session and the lock state of the address | one `getAll` | Signing a request in: one cache read |
+
+A value over 90,000 characters is kept in pieces (CacheService takes 100 KB per key)
+with a mark that makes a half-kept value read as nothing; over twelve pieces it is not
+kept. Never kept as an answer: `ping`, `check_lookups`, `check_balances`,
+`match_payee`, `get_transaction`, `export_transactions`, and anything answered
+`ok: false`. An answer also records the day (home timezone) it was made on,
+and is worked out again on another day. If the cache cannot be read or written the
+request is answered from the sheet as before.
+
+**How it is forgotten.** One Script Property, `LEDGER_TAB_VERSIONS`, holds a number per
+tab and an epoch. A change, inside the script lock it already holds and before it
+answers, adds one to every tab it wrote to (`commitVersions_`, `api/app-versions.gs`).
+The keys above contain those numbers, so what was kept from before the change is
+never asked for again: nothing has to be deleted. Before its first write a change sets
+`LEDGER_WRITING`; while that is set every read goes to the sheet. A change that was
+killed half way leaves it set: the next change, or the first read seven minutes later,
+moves the epoch, which forgets everything. A reset, a restore and a prune move the
+epoch too. A cell changed by hand moves its tab's number (`onEdit`); see the runbook
+for what a hand edit cannot report. No figure from before a change can be shown after
+it: `tests/cache-changes-backend.cjs` makes every kind of change the app can send and
+after each compares every screen with the same question answered with the cache off,
+and the test runtime fails any test in which a read writes, or a change writes a tab
+without moving its number.
+
+**One request for several questions.** `view_batch` (GET, `q` = a JSON list of up to
+twelve questions) answers each as its own action would, in one request, and says for
+each kept answer which tabs it was made from. Every successful change says which tabs
+it wrote to (`changed`; `['*']` when it moved everything).
+
+**The page** (`app/core/api.js`, `core/batch.js`, `core/prefetch.js`). Questions asked in
+the same moment go as one `view_batch`: the first screen is one request, not four. A
+moment after the first screen, and after every change, the screens most likely to be
+opened next (Transactions, Accounts, Insights, Recurring, Budget, Payees, and the
+forms' lists) are asked for behind it, in two requests, without the loader. A screen
+that is remembered is drawn at once and looked up again behind what is shown, as since
+0.30. After a change the page forgets only the answers made from a tab the change
+wrote to; if the change did not say, or its answer was lost, it forgets everything.
+What is remembered is in memory only: nothing the server answered is written to the
+device, as before. A backend older than 0.47 answers `unknown_action` to `view_batch`
+once and is then asked one question at a time.
+
+**Rates for imported dates.** After an import is committed, with the daily fetch, and
+on Settings → Fetch today's rates, the server looks for transactions dated on a day no
+rate reaches (none on or before it) and fetches those days itself
+(`api/rates-backfill.gs`): one request per symbol for the whole span, from a week
+before the first such day, at most 800 days a run. It writes only whole days, never
+changes a rate that exists, never fails the import, and says in the import's message
+how many days it added and how many are still missing. The rule is unchanged: the rate
+of the day, else the latest earlier one.
+
+**Reading the timings.** `make ledger-dev-read READ=view_home PARAMS='month=2026-12'`
+(developer key) adds `timings` to the answer: `total_ms`, `sheet_ms` (the spreadsheet's
+share), `tabs_read`, and `phases`, slowest first, each with its milliseconds and its
+number of calls (`auth`, `versions`, `cache_read`, `open`, `zone`, `tab:<name>`,
+`handler:<action>`, `cache_write`, `serialise`). Run it twice: the first is the cost
+after a change, the second (`tabs_read: 0`) the cost of a kept answer. The executions
+log says the same in one line (`answerReads_: action=… answer=computed|kept`).
+`timings` is never sent to the page.
+
+**Tests.** `tests/cache-backend.cjs` (a budget of calls for every GET action: one
+open, one read per tab, no write, none at all when kept; pieces over 100 KB; a cache
+that fails), `tests/cache-changes-backend.cjs`, `tests/cache-frontend.cjs`,
+`tests/rates-backfill-backend.cjs`, `tests/e2e/speed.e2e.cjs` (the first screen is one
+request; a prefetched screen is drawn before the backend answers and never says
+Loading; after a change the figures on screen are the new ones).
 
 ### Insights: one insight at a time
 

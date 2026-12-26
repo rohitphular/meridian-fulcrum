@@ -30,8 +30,10 @@ const WIDE = { width: 1920, height: 1080 };
 // has to work without them; any other outside host fails the test.
 const EXPECTED_OUTSIDE = ['fonts.googleapis.com', 'fonts.gstatic.com', 'ipapi.co'];
 
-// True in the page while no request is on its way and no screen says "Loading…".
+// True in the page while no request is on its way and no screen says "Loading…": none that shows, and (since
+// 0.47) none behind the screen for the screens likely to be opened next (core/prefetch.js).
 const IDLE = `() => ['busyBar', 'loadingOverlay'].every(id => { const n = document.getElementById(id); return n === null || n.classList.contains('hidden'); })
+  && document.documentElement.dataset.prefetch !== 'busy'
   && ![...document.querySelectorAll('#view p.mut[role="status"]')].some(p => p.textContent.trim().startsWith('Loading'))`;
 
 // `seed` names the sheet the stand-in starts with: 'sample' (stand-in-seed.cjs),

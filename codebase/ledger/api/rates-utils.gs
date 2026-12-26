@@ -9,7 +9,7 @@ function dayText_(value) {
   if (value === null || value === undefined || value === '') return '';
   if (Object.prototype.toString.call(value) === '[object Date]') {
     if (isNaN(value.getTime())) return '';
-    return Utilities.formatDate(value, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+    return Utilities.formatDate(value, sheetZone_(), 'yyyy-MM-dd');
   }
   const text = String(value).trim().slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : '';
@@ -21,7 +21,7 @@ const WALL_TIME_PATTERN = "yyyy-MM-dd'T'HH:mm:ss";
 function wallTimeText_(value) {
   if (Object.prototype.toString.call(value) === '[object Date]') {
     if (isNaN(value.getTime())) return '';
-    return Utilities.formatDate(value, SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone(), WALL_TIME_PATTERN);
+    return Utilities.formatDate(value, sheetZone_(), WALL_TIME_PATTERN);
   }
   return cleanTrackingFrom_(value);
 }

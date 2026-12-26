@@ -318,7 +318,10 @@ test('asking writes nothing: no cell, no tab, no data version; and each tab is r
   const data = w.view();
   assert.equal(data.count, 9);
   assert.deepEqual([snapshot(w.runtime), w.runtime.ctx.dataVersion_(), JSON.stringify(w.runtime.sheets.map(sheet => sheet.writes)), w.runtime.sheets.length], [before.sheets, before.version, before.writes, before.tabs]);
-  assert.deepEqual([w.runtime.cache.puts.length, w.runtime.props.writes.length], [puts, properties]);
+  // Since 0.47 the answer and the tabs it was made from are kept in the cache (one putAll); no property is written.
+  assert.equal(w.runtime.props.writes.length, properties);
+  assert.equal(w.runtime.cache.puts.slice(puts).filter(put => put.key.startsWith('lg:q:view_attention:')).length, 1);
+  assert.ok(w.runtime.cache.puts.slice(puts).every(put => /^lg:[qt]:/.test(put.key)));
   w.runtime.sheets.forEach((sheet, i) => assert.ok(sheet.reads - reads[i] <= 1, `${sheet.name} was read ${sheet.reads - reads[i]} times`));
   // And it is the same answer when asked again.
   assert.deepEqual(w.view(), data);
