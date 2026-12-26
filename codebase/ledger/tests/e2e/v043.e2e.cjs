@@ -98,7 +98,10 @@ test('a row in another currency keeps its own amount and says about what it was 
   assert.equal(row.amount, '\u2212\u20b91,250.00');
   assert.equal(row.small.length, 1);
   assert.match(row.small[0], /^\u2248 \u00a3[\d,]+\.\d\d$/);
-  assert.equal(await app.text('#txList .tx-conv'), 'Totals are in GBP. A row in another currency shows its own amount, with about what that was in GBP on its day under it.');
+  // Behind the disclosure over the list since 0.48, shut until asked for; no loose paragraph under the list.
+  assert.equal(await page.eval(`document.querySelector('#txList details.how .how-b').textContent.trim()`), 'Totals are in GBP. A row in another currency shows its own amount, with about what that was in GBP on its day under it.');
+  assert.equal(await page.eval(`document.querySelector('#txList details.how').open`), false);
+  assert.equal(await page.eval(`document.querySelector('#txList .tx-conv')`), null);
   // A row in the display currency says nothing more.
   assert.equal(await page.eval(`[...document.querySelectorAll('#txList .row.tap')].find(r => r.textContent.includes('Market Hall')).querySelectorAll('.amt small').length`), 0);
   // Search by the amount and by the account (the server's search).

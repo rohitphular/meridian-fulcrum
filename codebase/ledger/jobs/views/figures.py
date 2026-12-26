@@ -141,6 +141,8 @@ class Book:
         negative = float(amount) < 0 and float(".".join(parts)) != 0
         parts[0] = _group(parts[0], code in INDIAN_GROUPING)
         symbol = self.symbols[code] if code in self.symbols else f"{code} "
+        if code == GOLD_CODE:  # a weight: the unit follows the figure, as moneyFormatter_ writes it (0.48)
+            return ("\u2212" if negative else "") + ".".join(parts) + "\u00a0" + symbol
         return ("\u2212" if negative else "") + symbol + ".".join(parts)
 
     def rate_on(self, currency: str, day: date) -> float:

@@ -308,6 +308,7 @@ function viewTransactions_(params) {
   const count = rows.length;
   const truncated = count > TRANSACTION_LIST_CAP;
   const monthLabel = monthOption_(month).label;
+  const convertedNote = converted ? 'Totals are in ' + display + '. A row in another currency shows its own amount, with about what that was in ' + display + ' on its day under it.' : '';
   return {
     ok: true,
     data: {
@@ -333,7 +334,9 @@ function viewTransactions_(params) {
       search_label:     TRANSACTION_SEARCH_LABEL,
       columns:          transactionColumns_(),
       // Said once over the list when a row is not in the display currency (0.43).
-      converted_note:   converted ? 'Totals are in ' + display + '. A row in another currency shows its own amount, with about what that was in ' + display + ' on its day under it.' : '',
+      converted_note:   convertedNote,
+      // The same sentence behind the screen's disclosure (0.48), where every screen keeps its rules; none when there is nothing to say.
+      how:              screenHow_([convertedNote]),
       // What can be started from this screen: each opens a section of the app.
       // `export` instead of a section: the choices of what to export, each
       // sent back as export_transactions' `scope` (export-core.gs). `mode`

@@ -244,6 +244,10 @@ function viewReconcile_(params) {
     data: {
       title: words.title,
       intro: reconcileFill_(words.intro, { account: textOf_(account.name) }),
+      // The line under the title is facts (0.48): which account, and in what. (Where it stands is the first line
+      // of the card.) What the screen is for is behind its disclosure, as on every screen.
+      summary: screenFacts_([textOf_(account.name), currency]),
+      how: { label: words.about_label, lines: [reconcileFill_(words.intro, { account: textOf_(account.name) })] },
       account: { id: String(account.id), name: textOf_(account.name), currency_code: currency },
       // The date the form starts on, and the days it takes.
       date: { label: words.date_label, value: suggested, earliest_on: earliest, latest_on: today },

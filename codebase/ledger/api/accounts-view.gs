@@ -126,6 +126,7 @@ function viewAccounts_() {
   });
 
   const noRate = {};
+  const heldIn = {};
   let count = 0;
   const order = function(row) { const s = subtypes[textOf_(row.subtype_key)]; return s === undefined ? 9999 : Number(s.sort_order); };
   everyAccount.filter(isActive_).sort(function(a, b) {
@@ -148,6 +149,8 @@ function viewAccounts_() {
     try { contribution = netWorthContribution_(row, today, display); }
     catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; }
     if (contribution !== null) group.sum += contribution;
+    // What is owned, by the currency it is held in (0.48): your share, in the display currency.
+    if (contribution !== null && typeKey !== LIABILITY_TYPE && contribution > 0) heldIn[currency] = roundMoney_((heldIn[currency] || 0) + contribution);
 
     const flags = [];
     if (share < 100) flags.push({ key: 'joint', label: fieldText_(share) + '% yours', tone: 'info' });
@@ -272,6 +275,8 @@ function viewAccounts_() {
         earliest_on: currentCutoff_() === '' ? EARLIEST_DAY : currentCutoff_(),
         hint: currentCutoff_() === '' ? '' : 'On or after ' + cutoffLabel_(currentCutoff_()) + ': earlier history has left the sheet.',
       },
+      // Small cards beside the groups (0.48): what is owned by group and by currency, and what is owed against it.
+      side:             accountsSide_(groups, heldIn, money, display),
       groups:           groups.map(function(group) {
         return {
           type_key:    group.type_key,
@@ -287,6 +292,32 @@ function viewAccounts_() {
       }),
     },
   };
+}
+
+// The small cards beside the groups of accounts: each { title, rows: [{ label, bar, text, small }] }, drawn as
+// Budget's are, with their pence as Budget's have; a share is of everything owned. A card with nothing to
+// compare (one currency, nothing owed, nothing owned) is left out.
+function accountsSide_(groups, heldIn, money, display) {
+  const owned = groups.filter(function(group) { return group.type_key !== LIABILITY_TYPE && group.sum > 0; });
+  let total = 0;
+  owned.forEach(function(group) { total = roundMoney_(total + group.sum); });
+  if (total <= 0) return [];
+  const row = function(label, amount, small) {
+    const share = amount / total * 100;
+    return { label: label, bar: screenBar_(share, 'share', label + ': ' + wholePercentText_(share) + ' of what you own'), text: money(amount, display), small: small === undefined ? wholePercentText_(share) : small };
+  };
+  const cards = [{ key: 'owned', title: 'What you own', rows: owned.map(function(group) { return row(group.type_value, group.sum); }) }];
+  const currencies = Object.keys(heldIn).sort(function(a, b) { return heldIn[b] - heldIn[a] || (a < b ? -1 : 1); });
+  if (currencies.length > 1) cards.push({ key: 'currency', title: 'Held in', rows: currencies.map(function(code) { return row(code, heldIn[code]); }) });
+  let owed = 0;
+  groups.forEach(function(group) { if (group.type_key === LIABILITY_TYPE) owed = roundMoney_(owed - group.sum); });
+  if (owed > 0) cards.push({ key: 'owed', title: 'What you owe', rows: [row('Against what you own', owed, wholePercentText_(owed / total * 100) + ' of it')] });
+  return cards;
+}
+
+// "62%", "<1%": a share in whole per cent.
+function wholePercentText_(share) {
+  return share > 0 && share < 0.5 ? '<1%' : Math.round(share) + '%';
 }
 
 // ── check_balances ────────────────────────────────────────────────────────────

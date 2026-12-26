@@ -3,7 +3,7 @@ import { draw, fill, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
-import { pageHead, card, message, emptyState, button, icon, badge } from '../core/ui.js';
+import { pageHead, card, message, emptyState, button, icon, badge, disclosure } from '../core/ui.js';
 import { saveFile } from './transactions-rows.js';
 import { chosenType, canPreviewTable, tableSetup, tableColumns, tablePreview, tableCommitBody, awaitsOther, settleTick } from './import-table.js';
 
@@ -121,6 +121,12 @@ function _picker(d, type) {
   return `<div class="field wide"><label for="impType">${esc(d.type_label)}</label><select id="impType">${_options(types, type.key)}</select><p class="hint">${esc(d.order_text)}</p></div>`;
 }
 
+// The head of the first step: the title, one line of facts and, behind the disclosure, what the import does (0.48).
+// A server that sends no facts keeps its sentence under the title.
+function _head(title, words) {
+  return typeof words.summary === 'string' ? pageHead(title, words.summary) + disclosure(words.how) : pageHead(title, words.intro);
+}
+
 function _page() {
   const imp = state.import;
   const type = imp.status === 'ok' ? chosenType(imp.data, imp.type) : null;
@@ -136,16 +142,16 @@ function _page() {
   const picker = type === null ? '' : _picker(d, type);
   const chosen = imp.fileName === '' ? '' : `<p class="hint imp-wrap" id="impChosen">${esc(fill(d.file_chosen_text, { name: imp.fileName }))}</p>`;
   if (type !== null && type.needs_account !== true) {
-    return pageHead(title, type.intro) + done
+    return _head(title, type) + done
       + `<div class="card narrow imp">${error}<div class="form">${picker}${tableSetup(d, { ...type, back_label: back.label, back_section: back.section }, imp, chosen)}</div></div>`
       + tableColumns(d, type);
   }
   if (d.accounts.length === 0) {
-    return pageHead(title, d.intro) + done
+    return _head(title, d) + done
       + (picker === '' ? '' : `<div class="card narrow imp"><div class="form">${picker}</div></div>`)
       + card('', emptyState('wallet', d.account_empty_text) + `<div class="ctl imp-mid">${button(d.accounts_link, { iconName: 'wallet', variant: 'primary', data: { go: d.accounts_section } })}</div>`);
   }
-  return pageHead(title, d.intro) + done
+  return _head(title, d) + done
     + `<div class="card narrow imp">${error}<div class="form">${picker}`
     + `<div class="field wide"><label for="impAccount">${esc(d.account_label)}</label><select id="impAccount">${_options(d.accounts, imp.account)}</select></div>`
     + `<div class="field wide"><label for="impFile">${esc(d.file_label)}</label><input id="impFile" type="file" accept="${esc(d.accept)}">${chosen}<p class="hint">${esc(d.file_hint)}</p></div>`

@@ -104,6 +104,17 @@ export function progressBar(bar) {
   return `<div class="bar"${typeof bar.label === 'string' && bar.label !== '' ? ` role="img" aria-label="${esc(bar.label)}"` : ' aria-hidden="true"'}><i${tone} style="width:${esc(bar.percent)}%"></i>${mark}</div>`;
 }
 
+// A small card of measures beside a list (Budget since 0.46, Accounts since
+// 0.48): each a name, a bar and its figure, all the server's. Nothing is drawn
+// from a server that sends none.
+export function meterCard(entry) {
+  if (entry === null || typeof entry !== 'object' || !Array.isArray(entry.rows)) return '';
+  if (entry.rows.length === 0 && (typeof entry.empty_text !== 'string' || entry.empty_text === '')) return '';
+  const rows = entry.rows.map(row => `<div class="row"><div class="body"><div class="t">${esc(row.label)}</div>${progressBar(row.bar)}</div>`
+    + `<div class="amt">${esc(row.text)}<small>${esc(row.small)}</small></div></div>`).join('');
+  return `<div class="card">${cardHead(entry.title)}${entry.rows.length === 0 ? `<p class="mut bud-none">${esc(entry.empty_text)}</p>` : `<div class="list meters">${rows}</div>`}</div>`;
+}
+
 export function card(title, html) {
   return `<div class="card">${title === '' ? '' : cardHead(title)}${html}</div>`;
 }

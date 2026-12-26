@@ -248,14 +248,21 @@ test('Budget is asked for again after every change and every change of month, an
 
 test('every value from the server is escaped, and the section holds no lists, rules or sums of its own', () => {
   const source = read('app/sections/budget.js');
-  for (const field of ['group.label', 'option.value', 'option.label', 'form.subcategory_label', 'form.amount_label', 'form.hint', 'b.amount', 'line.name', 'line.line', 'row.label', 'row.text', 'row.small', 'entry.empty_text',
+  for (const field of ['group.label', 'option.value', 'option.label', 'form.subcategory_label', 'form.amount_label', 'form.hint', 'b.amount', 'line.name', 'line.line',
     'person.name', 'person.relationship_text', 'person.text', 'person.percent_text', 'people.empty_text']) {
     const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];
     assert.ok(uses.length > 0, field);
     for (const match of uses) assert.ok(match[1].includes('esc(') || /===/.test(match[1]), `${field}: ${match[0]}`);
   }
+  // The small card of measures is a shared piece since 0.48 (_shared/components.js): its fields are escaped there.
+  const shared = read('_shared/components.js');
+  for (const field of ['row.label', 'row.text', 'row.small', 'entry.empty_text']) {
+    const uses = [...shared.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];
+    assert.ok(uses.length > 0, field);
+    for (const match of uses) assert.ok(match[1].includes('esc('), `${field}: ${match[0]}`);
+  }
   // The shared pieces escape what they are given.
-  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'progressBar(row.bar)', 'cardHead(people.title)', 'cardHead(entry.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'disclosure(d.how)', 'recordHead(d)', 'pageHead(d.title, d.sub, `<span class="hint bud-hint" id="budHint">${esc(d.form.hint)}</span>`)', "message('warn', d.note)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })"])
+  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'meterCard(d.split)', 'meterCard(d.progress)', 'cardHead(people.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'disclosure(d.how)', 'recordHead(d)', 'pageHead(d.title, d.sub, `<span class="hint bud-hint" id="budHint">${esc(d.form.hint)}</span>`)', "message('warn', d.note)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })"])
     assert.ok(source.includes(use), use);
   // The words that are rules or lists are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');

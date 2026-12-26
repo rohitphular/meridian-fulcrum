@@ -297,5 +297,5 @@ test('the router knows create_payee as a signed-in POST under the lock; each new
   saved(post(make({ name: 'Yellow Door' })));
   assert.equal(runtime.logs.some(line => /zebra|yellow|quayside/i.test(line)), false);
   assert.ok(runtime.logs.some(line => /^createPayee_: created=[0-9a-f-]{36}$/.test(line)) && runtime.logs.some(line => /^createPayee_: revived=[0-9a-f-]{36}$/.test(line)));
-  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.47');
+  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.48');
 });

@@ -237,6 +237,7 @@ function viewDebts_(params) {
     else if (repaid[id] !== true) flags.push({ key: 'no_repayment_recorded', label: 'No repayment recorded', tone: 'warning' });
 
     const available = limit === null ? 0 : roundMoney_(limit - owed);
+    const owedInDisplay = currency === display ? owed : exchange(owed, currency, display, today);
     return {
       id:            id,
       name:          textOf_(row.name),
@@ -247,7 +248,8 @@ function viewDebts_(params) {
       rate_text:     rate === null ? '' : rateText_(rate) + '% interest',
       owed:          amountText_(owed),
       owed_text:     money(owed, currency),
-      owed_label:    'owed',
+      // A debt in another currency also says what it is in the display currency today, as Accounts does (0.48).
+      owed_label:    currency === display || owedInDisplay === 0 ? 'owed' : 'owed \u00b7 ' + money(owedInDisplay, display, 0) + ' in ' + display,
       flags:         flags,
       // The share of the limit that is used, for the bar; red only when over it.
       limit:         limit === null ? null : {

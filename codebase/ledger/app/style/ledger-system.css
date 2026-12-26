@@ -104,8 +104,8 @@
   .rt-arrow.up,.rt-arrow.down{opacity:1}
   .rt-arrow.up{border-top:0;border-bottom:6px solid currentColor}
 }
-/* Under the list, the sentence that says what the small print under an amount is, when the display currency is not the account's. */
-.tx-conv{margin:10px 2px 0}
+/* (What the small print under an amount in another currency is stands behind the list's disclosure since 0.48.) */
+#txList>.how{margin:-8px 2px 0}
 
 /* ── Grids of cards ───────────────────────────────────────────────────────────
    Cards in a row share its height, and a row is always filled: with fewer cards than columns each card is wider. */
@@ -200,3 +200,63 @@
 /* ── Categories ───────────────────────────────────────────────────────────────
    In columns every column starts at the same height: the first group's heading has the room the others have. */
 @media(min-width:1100px){#catList .cat-group:first-child>.day:first-child{padding-top:16px}}
+
+/* ── A screen being asked for again (0.48) ────────────────────────────────────
+   After a save or a change of month the screen keeps what it shows until the fresh answer replaces it in place
+   (core/paint.js): dimmed after a moment, so a quick answer changes nothing to the eye, and not to be pressed. */
+#view[aria-busy="true"]>*{opacity:.55;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){#view>*{transition:opacity .15s linear}#view[aria-busy="true"]>*{transition-delay:.25s}}
+
+/* ── Accounts (0.48) ──────────────────────────────────────────────────────────
+   Beside the groups, small cards of what is owned and owed (the server's `side`), as Budget has: a column of their own
+   from 1500px, so a book with few accounts does not end a third of the way down a wide window; under the groups below
+   that, side by side where there is room. */
+.acc-two{display:grid;grid-template-columns:minmax(0,1fr);gap:0 var(--gap);align-items:start}
+.acc-two>*{min-width:0}
+.acc-side{display:grid;gap:var(--gap);grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));align-items:stretch;margin-bottom:var(--gap)}
+.acc-side>.card{margin:0}
+@media(min-width:1500px){
+  .acc-two:has(>.acc-side){grid-template-columns:minmax(0,1fr) minmax(300px,380px)}
+  .acc-side{grid-template-columns:minmax(0,1fr);align-content:start}
+}
+
+/* ── What the 0.48 review changed ─────────────────────────────────────────────
+   The strip is one height on every screen from 720px, with a note under its figures or without: a strip with no
+   note sets its figures in the middle of that height, so the row under the title is where it is on the next screen. */
+@media(min-width:720px){
+  .strip{min-height:82px}
+  .strip:not(:has(small))>.strip-i{align-items:center}
+  .strip:not(:has(small))>.strip-i>.ic{margin-top:0}
+}
+
+/* Home from 1500px: the sentences under the month's figures have rows of their own, so what needs attention is as tall
+   as the two cards beside it and no taller. (A column of the grid inside a column: the rows are the outer grid's.) */
+@media(min-width:1500px){
+  .home-grid:not(.solo) .home-a{grid-row:1/span 4;grid-template-rows:subgrid}
+  .home-grid:not(.solo) .home-b{grid-row:1}
+  .home-grid:not(.solo) .home-c{grid-row:5}
+  /* Where the money went, alone under the figures, is read in two columns: a bar is never the whole width of a wide window. */
+  .home-grid:not(.solo) .home-c>.card:only-child>.list{columns:2;column-gap:40px}
+  .home-grid:not(.solo) .home-c>.card:only-child>.list>.row{break-inside:avoid}
+}
+
+/* Goals: a card that is opened grows alone; the cards beside it keep their own height. */
+.goals:has(.row[aria-expanded="true"]){align-items:start}
+
+/* The transaction form from 1100px. An account's name is read whole: its field and When take half the form each.
+   An open list of categories runs down beside the fields that follow, instead of holding a gap open under Amount. */
+@media(min-width:1100px){
+  .add-form .field:has(>select[data-field="from"]),.add-form .field:has(>select[data-field="to"]),.add-form .field:has(>#addWhen){grid-column:span 2}
+  .add-form .field.wide:has(>#addPick[aria-expanded="true"]){grid-row:span 5}
+}
+
+/* Recurring in columns: Confirm stands where the status is said, on the row that is waiting for it, so every amount
+   ends at the same edge, beside the three dots. An account (or the two of a transfer) may take a second line. */
+@media(min-width:1280px){
+  .rt.rt-recurring{--rt-grid:minmax(0,1.5fr) minmax(0,1.1fr) minmax(0,1.5fr) 88px var(--acts);--rt-end:116px;--rt-acts:28px}
+  .rt.rt-recurring .rec-item>.row>.amt{margin-right:0}
+  .rt.rt-recurring .rec-item:not(.open)>.row-acts.due{right:calc(2px + 28px + 12px + var(--rt-end) + 12px);justify-content:flex-start}
+  .rt.rt-recurring .rec-item:not(.open):has(>.row-acts.due)>.row>.body>.rt-c:last-child>.badge{visibility:hidden}
+  .rt.rt-recurring .row>.body>.rt-c:nth-last-child(3){white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .rt.rt-recurring .row>.body>.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

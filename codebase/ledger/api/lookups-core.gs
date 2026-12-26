@@ -263,6 +263,8 @@ function buildCategoriesView_() {
     kinds:   kinds,
     actions: actions.map(function(action) { return { key: action.key, label: action.label, icon: action.icon }; }),
     rows:    rows,
+    // The fold under the list (0.48): its title, its one sentence and the headings of its table.
+    scopes_fold: { title: 'Account groups', text: 'A category names a group; the form then offers only the accounts in it.', columns: ['Group', 'Kinds of account', 'Your accounts'] },
     scopes:  scopes.map(function(scope) {
       const eligible = eligibleAccountIds_(scope, accounts).length;
       return {

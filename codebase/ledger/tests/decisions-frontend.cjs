@@ -177,7 +177,7 @@ test('Home draws the server\u2019s sentence about interest already in Spending, 
 });
 
 test('the page, the worker and the backend are version 0.47', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.47';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.47';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.47';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.48';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.48';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.48';/);
 });

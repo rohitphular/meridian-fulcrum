@@ -219,9 +219,9 @@ test('shown in gold, every figure keeps two places: a total is not rounded to a 
   s.ok(s.post({ action: 'update_setting', key: 'display_currency', value: 'XAU' }));
   const d = s.home();
   // £30 is 0.44 g: before 0.38 the tile said g0.
-  assert.deepEqual([tile(d, 'income').text, tile(d, 'spending').text, d.left_over.text, d.where.rows[0].text], ['g43.85', 'g0.44', 'g43.41', 'g0.44']);
+  assert.deepEqual([tile(d, 'income').text, tile(d, 'spending').text, d.left_over.text, d.where.rows[0].text], ['43.85\u00a0g', '0.44\u00a0g', '43.41\u00a0g', '0.44\u00a0g']);
   adds(d);
-  assert.equal(s.get({ action: 'view_transactions', month: MONTH }).summary, '2 transactions \u00b7 in g43.85 \u00b7 out g0.44');
+  assert.equal(s.get({ action: 'view_transactions', month: MONTH }).summary, '2 transactions \u00b7 in 43.85\u00a0g \u00b7 out 0.44\u00a0g');
   // Pounds and rupees are as they were: totals without pennies.
   s.ok(s.post({ action: 'update_setting', key: 'display_currency', value: 'GBP' }));
   assert.equal(tile(s.home(), 'spending').text, '£30');
@@ -244,5 +244,5 @@ test('view_transactions says which actions a narrow screen folds: all but Select
 });
 
 test('the version is 0.47', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.47');
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.48');
 });

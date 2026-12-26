@@ -98,7 +98,7 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
 .ch .ch-tick{font-size:var(--text-xs);fill:var(--muted);dominant-baseline:central;font-variant-numeric:tabular-nums}
 .ch-x{font-size:var(--text-xs);font-weight:500}
 .ch .ch-x2,.ch .ch-gap{font-size:var(--text-2xs);fill:var(--muted)}
-.ch-dl{font-size:var(--text-xs);font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
+.ch-dl{font-size:var(--text-xs);font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none;paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
 .ch-grid{stroke:var(--hair);stroke-width:1}
 .ch-zero{stroke:var(--hair-strong);stroke-width:1.5}
 .ch-bar{fill:var(--c)}
@@ -142,7 +142,7 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
 
 /* The donut with its names beside it; under it on a narrow card. */
 .ch-wrap.donut{display:grid;grid-template-columns:minmax(0,1fr);gap:8px 28px;align-items:center}
-@media(min-width:900px){.ch-wrap.donut{grid-template-columns:minmax(240px,300px) minmax(0,1fr)}}
+@media(min-width:900px){.ch-wrap.donut{grid-template-columns:minmax(200px,260px) minmax(0,1fr);column-gap:20px}}
 .ch-wrap.donut .ch-host{min-height:240px}
 .ch-keys{list-style:none;margin:0;padding:0;min-width:0;max-width:440px}
 .ch-key{display:grid;grid-template-columns:11px minmax(0,1fr) auto minmax(34px,auto);gap:10px;align-items:center;min-height:44px;padding:0 8px;border-bottom:1px solid var(--hair);border-radius:8px}
@@ -179,4 +179,16 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
   .ins-figs{padding-left:10px;padding-right:10px}
   .ins-figs .ins-h{padding:0 6px}
   .strip.ins-strip .strip-i.lead{grid-column:auto}
+}
+
+/* On a phone a table of five columns is read without moving it sideways (0.48): less room around a figure, a heading
+   that may take two lines, and a first column as narrow as its words allow. */
+@media(max-width:719px){
+  .ins-table tbody th,.ins-table tfoot th{padding:10px 4px;min-width:64px;font-size:var(--text-md)}
+  .ins-table td{padding-left:4px;padding-right:4px;font-size:var(--text-md)}
+  .ins-table .ins-sort{padding:6px 4px;white-space:normal;text-align:left;line-height:1.25;font-size:var(--text-sm)}
+  .ins-table th.n .ins-sort{text-align:right}
+  .ins-table:has(thead th:nth-child(5)) :is(td,tbody th,tfoot th){font-size:var(--text-base);padding-left:3px;padding-right:3px}
+  .ins-table:has(thead th:nth-child(5)) .ins-sort{padding:6px 3px}
+  .ins-table:has(thead th:nth-child(5)) :is(tbody,tfoot) th{min-width:56px}
 }

@@ -1,4 +1,4 @@
 export { showLoading, hideLoading, showMsg, hideMsg, onLoadingCancel, trapTab } from '../../_shared/ui.js';
 export { icon } from '../../_shared/icons.js';
-export { pageHead, toolbar, statStrip, disclosure, badge, badges, cardHead, progressBar, card, chip, kindChip, message, emptyState, button, listRow, facts } from '../../_shared/components.js';
+export { pageHead, toolbar, statStrip, disclosure, badge, badges, cardHead, progressBar, meterCard, card, chip, kindChip, message, emptyState, button, listRow, facts } from '../../_shared/components.js';
 export { listColumns, recordHead, recordCells, sortRecords, nextSort } from '../../_shared/records.js';

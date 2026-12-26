@@ -362,6 +362,7 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
     count = len(entries)
     truncated = count > LIST_CAP
     label = month_label(month)
+    converted_note = f"Totals are in {display}. A row in another currency shows its own amount, with about what that was in {display} on its day under it." if converted else ""
     return {
         "month": month,
         "month_label": label,
@@ -382,7 +383,9 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
         "kinds": kinds,
         "search_label": "Search payee, description, category, account or amount",
         "columns": [{"key": "what", "label": "Payee or description"}, {"key": "category", "label": "Category"}, {"key": "account", "label": "Account"}, {"key": "amount", "label": "Amount"}],
-        "converted_note": f"Totals are in {display}. A row in another currency shows its own amount, with about what that was in {display} on its day under it." if converted else "",
+        "converted_note": converted_note,
+        # The same sentence behind the screen's disclosure (0.48), as transactions-view.gs sends it.
+        "how": {"label": "How this is worked out", "lines": [converted_note] if converted_note != "" else []},
         "truncated": truncated,
         "truncated_text": f"Showing the newest {LIST_CAP} of {count}. Narrow the list to see the rest." if truncated else "",
         "totals": {"income": {"amount": amount_text(income), "text": book.money(income, display, 0)}, "spending": {"amount": amount_text(spending), "text": book.money(spending, display, 0)}},

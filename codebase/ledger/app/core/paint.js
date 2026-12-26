@@ -338,15 +338,57 @@ function _formErrors(element) {
   try { return [...element.querySelectorAll(_FORM_ERRORS)]; } catch (_) { return []; }
 }
 
+// ── A screen that is being asked for again keeps what it shows (0.48) ─────────
+
+// A save, or another month, has a section draw "Loading…" until the fresh
+// answer is there. When the same section is on screen with real content, that
+// content stays where it is instead (dimmed by the stylesheet, `aria-busy`),
+// and the next draw replaces it in place: the page does not collapse to one
+// line and grow back. Nothing in it answers a press or a key meanwhile: it is
+// what was true before the change, not something to act on.
+const _WAIT = /<p class="mut" role="status">Loading[^<]*<\/p>/;
+const _wholeWait = html => _WAIT.test(html) && html.split('class="card').length <= 2;
+const _refusal = html => html.includes('id="failRoot"') || (html.includes('role="alert"') && html.split('class="card').length <= 2);
+const _KEPT_EVENTS = ['click', 'keydown', 'keypress', 'input', 'change', 'submit', 'pointerdown'];
+
+function _guardKept(element) {
+  if (typeof element?.addEventListener !== 'function') return;
+  for (const type of _KEPT_EVENTS) {
+    element.addEventListener(type, event => {
+      if (element.getAttribute('aria-busy') !== 'true') return;
+      // (Tab still leaves the screen: the navigation and the header answer as always.)
+      if (type === 'keydown' && event.key === 'Tab') return;
+      event.stopImmediatePropagation();
+      event.preventDefault();
+    }, true);
+  }
+}
+
+// True when `html` is a section's whole-screen "Loading…" and the same section
+// is on `element` with its content: that content is kept, and marked busy.
+// Otherwise notes what is about to be shown, for the next time.
+function _keepShown(element, html) {
+  const data = element?.dataset;
+  if (typeof html !== 'string' || data === null || typeof data !== 'object' || typeof element.setAttribute !== 'function') return false;
+  const key = String(state.section);
+  if (_wholeWait(html) && data.shown === key && data.whole === '1' && (element.firstElementChild ?? null) !== null) { element.setAttribute('aria-busy', 'true'); return true; }
+  element.removeAttribute('aria-busy');
+  data.shown = key;
+  data.whole = _wholeWait(html) || _refusal(html) ? '0' : '1';
+  return false;
+}
+
 // ── The mount every section draws on ──────────────────────────────────────────
 
 // A stand-in for the page's own element: setting innerHTML keeps the focus,
 // and does nothing while the app is locked. Everything else is the element's.
 export function viewMount(element) {
+  _guardKept(element);
   return {
     get innerHTML() { return element.innerHTML; },
     set innerHTML(html) {
       if (state.locked === true) return;
+      if (_keepShown(element, html)) return;
       const before = _formErrors(element).map(node => node.textContent).join('\n');
       keepFocus(element, () => { element.innerHTML = tieHints(html); });
       // A save was refused: the sentence that says why takes the focus (it is

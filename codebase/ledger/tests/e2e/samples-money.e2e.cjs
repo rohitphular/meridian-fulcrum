@@ -128,7 +128,15 @@ test('Accounts: every balance, each group\u2019s total and net worth are what th
   await app.open('accounts');
   const text = await reads('#view', `Net worth today ${whole(book.netWorth)}`);
   assertFigure(text, 'Net worth today', whole(book.netWorth), 'Accounts');
-  for (const [group, total] of Object.entries(book.groups)) assertFigure(text, group, whole(total), 'Accounts');
+  // The strip and the groups' cards: all of the screen but the small cards beside the groups (0.48).
+  const main = (await app.text('#view .acc-strip')) + ' ' + (await app.text('#view .acc-two > .cols'));
+  for (const [group, total] of Object.entries(book.groups)) assertFigure(main, group, whole(total), 'Accounts');
+  // The small cards say the same totals to the penny: what is owned by group, and what is owed against it.
+  const side = await app.text('#view .acc-side');
+  for (const [group, total] of Object.entries(book.groups)) {
+    if (total > 0) assertFigure(side, group, money(total, 'GBP'), 'Accounts, beside the groups');
+    else assertFigure(side, 'Against what you own', money(-total, 'GBP'), 'Accounts, beside the groups');
+  }
   for (const entry of book.accounts) {
     // The first amount after the account's name is its balance, in its own currency.
     const found = new RegExp(`${escaped(entry.name)} [^\u00a3\u20b9\u2212]*?(${MONEY})(?: (${MONEY}) (in GBP|yours))?`).exec(text);

@@ -248,4 +248,4 @@ def test_debt_by_debt_never_more_than_was_repaid_and_a_card_is_unchanged():
 def test_gold_keeps_two_places_in_a_total():
     book = _book()
     book.symbols["XAU"] = "g"
-    assert (book.money(0.44, "XAU", 0), book.money(43.85, "XAU", 0), book.money(30, "GBP", 0)) == ("g0.44", "g43.85", "\u00a330")
+    assert (book.money(0.44, "XAU", 0), book.money(43.85, "XAU", 0), book.money(30, "GBP", 0)) == ("0.44\u00a0g", "43.85\u00a0g", "\u00a330")

@@ -3,7 +3,7 @@ import { draw, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { newRequestId } from './add.js';
-import { pageHead, card, message, button, icon, facts, cardHead } from '../core/ui.js';
+import { pageHead, card, message, button, icon, facts, cardHead, disclosure } from '../core/ui.js';
 
 let _mount = null;
 let _ticket = 0;
@@ -116,6 +116,11 @@ export function saveBody(r) {
 
 // ── Markup ────────────────────────────────────────────────────────────────────
 
+// The title, one line of facts about the account and, behind the disclosure, what reconciling is (0.48).
+function _head(d) {
+  return typeof d.summary === 'string' ? pageHead(d.title, d.summary) + disclosure(d.how) : pageHead(d.title, d.intro);
+}
+
 function _page() {
   const r = state.reconcile;
   const title = r.data?.title ?? '';
@@ -124,9 +129,9 @@ function _page() {
   const d = r.data;
   const back = button(d.back.label, { iconName: 'left', data: { go: d.back.section } });
   if (r.done !== '') {
-    return pageHead(d.title, d.intro) + `<div class="card narrow rec">${message('ok', r.done)}<div class="ctl rec-end">${back}${button(d.again_label, { id: 'recAgain', iconName: 'check' })}</div></div>`;
+    return _head(d) + `<div class="card narrow rec">${message('ok', r.done)}<div class="ctl rec-end">${back}${button(d.again_label, { id: 'recAgain', iconName: 'check' })}</div></div>`;
   }
-  return pageHead(d.title, d.intro)
+  return _head(d)
     + `<form class="card narrow rec" id="recForm" novalidate autocomplete="off">${r.error === '' ? '' : message('err', r.error)}`
     + d.notes.map(note => (note.tone === 'warn' ? message('warn', note.text) : `<p class="hint">${esc(note.text)}</p>`)).join('')
     + '<div class="form">'

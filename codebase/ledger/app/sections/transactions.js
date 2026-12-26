@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw, fill, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, toolbar, card, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { pageHead, toolbar, card, message, emptyState, button, icon, showMsg, disclosure } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
 import { newRequestId, startRepeat } from './add.js';
 import { bulkOffer, selecting, _rows, _only, chosenRows, stillThere, tickAll, selectionBar, bulkReadable, bulkChange, undoAction, _pickDay } from './transactions-selection.js';
@@ -128,7 +128,7 @@ function _paint() {
       : d.filtered ? emptyState('search', d.empty_text)
       : emptyState('list', d.empty_text, held === '' ? primaryAction(d, '') : ''))
     + '</div>'
-    + (typeof d.converted_note === 'string' && d.converted_note !== '' ? `<p class="hint tx-conv">${esc(d.converted_note)}</p>` : '')
+    + disclosure(d.how)   // what the small print under an amount in another currency is (0.48); under the list, so no row moves down
     + (d.truncated ? `<p class="hint tx-more">${esc(d.truncated_text)}</p>` : '');
   if (selecting(d)) _syncSelection();
 }

@@ -22,6 +22,7 @@ const RECONCILE_LIST_CAP = 400;
 function reconcileWords_() {
   return {
     title:         RECONCILE_TITLE,
+    about_label:   'About this',
     intro:         'Check that {account} in Ledger agrees with the statement from the bank on a date, and record that it did.',
     date_label:    'Statement closing date',
     balance_label: 'Closing balance ({currency})',

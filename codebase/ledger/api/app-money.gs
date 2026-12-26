@@ -122,7 +122,7 @@ function groupDigits_(digits, indian) {
 }
 
 // Returns money(amount, currencyCode, places): "£127.91", "−£1,510.00",
-// "₹1,25,00,000". `places` defaults to two; totals pass 0, which gold (the
+// "₹1,25,00,000", "1,477.71 g". `places` defaults to two; totals pass 0, which gold (the
 // display currency XAU, in grams) does not follow. The currencies tab
 // is read once, when the formatter is made.
 function moneyFormatter_() {
@@ -136,6 +136,9 @@ function moneyFormatter_() {
     const negative = Number(amount) < 0 && Number(parts.join('.')) !== 0;
     parts[0] = groupDigits_(parts[0], INDIAN_GROUPING_CURRENCIES.indexOf(code) !== -1);
     const symbol = Object.prototype.hasOwnProperty.call(symbolOf, code) ? symbolOf[code] : code + ' ';
+    // Gold is a weight, not a currency with a sign: its unit follows the figure ("1,477.71 g", 0.48), tied to it
+    // by a space that never breaks.
+    if (code === GOLD_CODE) return (negative ? '\u2212' : '') + parts.join('.') + '\u00a0' + symbol;
     return (negative ? '\u2212' : '') + symbol + parts.join('.');
   };
 }

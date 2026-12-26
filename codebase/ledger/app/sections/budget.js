@@ -3,7 +3,7 @@ import { draw, focusNext } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { loadOptions } from '../core/options.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, toolbar, statStrip, disclosure, badge, cardHead, progressBar, card, chip, message, emptyState, button, showMsg, listColumns, recordHead, recordCells } from '../core/ui.js';
+import { pageHead, toolbar, statStrip, disclosure, badge, cardHead, progressBar, card, chip, message, emptyState, button, showMsg, listColumns, recordHead, recordCells, meterCard } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -95,15 +95,8 @@ export function budgetStrip(d) {
   return statStrip([{ label: planned.title, text: planned.has_figure ? planned.text : '', tone: planned.tone }], { className: 'bud-figures' });
 }
 
-// A small card of measures beside the list (0.46): each a name, a bar and its
-// figure, all the server's. Nothing is drawn from a server that sends none.
-export function meterCard(entry) {
-  if (entry === null || typeof entry !== 'object' || !Array.isArray(entry.rows)) return '';
-  if (entry.rows.length === 0 && (typeof entry.empty_text !== 'string' || entry.empty_text === '')) return '';
-  const rows = entry.rows.map(row => `<div class="row"><div class="body"><div class="t">${esc(row.label)}</div>${progressBar(row.bar)}</div>`
-    + `<div class="amt">${esc(row.text)}<small>${esc(row.small)}</small></div></div>`).join('');
-  return `<div class="card">${cardHead(entry.title)}${entry.rows.length === 0 ? `<p class="mut bud-none">${esc(entry.empty_text)}</p>` : `<div class="list meters">${rows}</div>`}</div>`;
-}
+// (The small card of measures beside the list is `meterCard`, shared with Accounts since 0.48: _shared/components.js.)
+export { meterCard };
 
 // Choose a subcategory, type an amount, Set target. What was chosen and typed
 // is drawn back in, so a refusal keeps both.

@@ -64,6 +64,16 @@ function importSizeText_() {
   return (IMPORT_MAX_CHARS / 1000000) + ' MB';
 }
 
+// The line under the title (0.48): facts about what the screen takes, not an instruction.
+function importSummary_() {
+  return screenFacts_(['CSV file', 'up to ' + importSizeText_(), IMPORT_MAX_ROWS + ' rows at most']);
+}
+
+// What the import does, behind the screen's disclosure: the sentence that used to stand under the title.
+function importHow_(intro) {
+  return { label: 'About this', lines: [intro] };
+}
+
 // Every word of the screen. `{name}` places are filled in by the server
 // before a sentence is sent, except `commit_label`, whose {count} the screen
 // fills with the number of rows ticked.

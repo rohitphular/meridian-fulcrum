@@ -23,7 +23,7 @@ function viewImport_() {
   return {
     ok: true,
     data: {
-      title: words.title, intro: words.intro,
+      title: words.title, intro: words.intro, summary: importSummary_(), how: importHow_(words.intro),
       account_label: words.account_label, account_empty_text: words.account_empty_text, accounts_link: words.accounts_link,
       // Only accounts of a type that has statements (statementAccountOptions_, accounts-view.gs).
       accounts: statementAccountOptions_().map(function(account) {

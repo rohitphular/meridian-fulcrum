@@ -253,7 +253,7 @@ function importTypeOptions_() {
   const words = importTableWords_();
   const lists = importLists_();
   return importTypeDefs_().map(function(type) {
-    const out = { key: type.key, label: type.label, title: type.title, intro: type.intro, back_label: type.back_label, back_section: type.back_section,
+    const out = { key: type.key, label: type.label, title: type.title, intro: type.intro, summary: importSummary_(), how: importHow_(type.intro), back_label: type.back_label, back_section: type.back_section,
       needs_account: type.key === IMPORT_TYPE_STATEMENT, columns: null, template: null };
     if (out.needs_account) return out;
     const columns = importColumns_(type.key, lists);

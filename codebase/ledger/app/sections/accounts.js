@@ -6,7 +6,7 @@ import { newRequestId } from './add.js';
 import { startReconcile } from './reconcile.js';
 import { importButton } from './import-table.js';
 import { loadOptions } from '../core/options.js';
-import { cardHead, badge, badges, pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { cardHead, badge, badges, pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg, meterCard } from '../core/ui.js';
 
 let _mount = null;
 // A change is on its way: nothing else is sent until it is answered, however
@@ -73,9 +73,12 @@ function _page() {
     + (d.note === '' ? '' : message('warn', d.note))
     + statStrip([{ label: d.net_worth.label, text: d.net_worth.text }, ...d.groups.map(g => ({ label: g.type_value, text: g.total_text, icon: g.type_icon }))], { className: 'acc-strip' })
     + (a.form === null ? '' : _form())
-    + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text, button(add.label, { iconName: add.icon, data: { add: 'account' } }))) : '') : `<div class="cols">${d.groups.map(_group).join('')}</div>`)
+    + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text, button(add.label, { iconName: add.icon, data: { add: 'account' } }))) : '') : `<div class="acc-two"><div class="cols">${d.groups.map(_group).join('')}</div>${_side(d.side)}</div>`)
     + _closed(d.closed);
 }
+
+// The small cards beside the groups (0.48), each the server's: what is owned by group and by currency, what is owed.
+const _side = side => (Array.isArray(side) && side.length > 0 ? `<div class="acc-side">${side.map(meterCard).join('')}</div>` : '');
 
 // The closed accounts, as the server lists them: folded until asked for. A row
 // opens to the one thing it offers (Reopen), or to the server's reason why not.

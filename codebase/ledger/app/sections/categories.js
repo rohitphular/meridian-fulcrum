@@ -60,8 +60,16 @@ function _page() {
       `<div class="chips cat-kinds" id="catKinds" role="group" aria-label="Kind">${kinds.map(k => `<button type="button" data-kind="${esc(k.kind_key)}" aria-pressed="false">${esc(k.kind_value)}</button>`).join('')}</div>`, { className: 'cat-tools' })
     + disclosure(c.data.how)
     + '<div class="card" id="catList"></div>'
-    + `<details class="card fold"><summary>Account groups</summary><p class="sub">A category names a group; the form then offers only the accounts in it.</p>`
-    + `<div class="scroll"><table><thead><tr><th>Group</th><th>Kinds of account</th><th>Your accounts</th></tr></thead><tbody>${c.data.scopes.map(s => `<tr><td>${esc(s.scope_value)}</td><td class="mut">${esc(s.subtypes_text)}</td><td class="mut">${esc(s.accounts_text)}</td></tr>`).join('')}</tbody></table></div></details>`;
+    + _scopes(c.data);
+}
+
+// The groups of accounts a category can name, folded under the list. Its title, sentence and headings are the
+// server's (`scopes_fold`, 0.48); without them nothing is drawn.
+function _scopes(data) {
+  const fold = data.scopes_fold;
+  if (fold === null || typeof fold !== 'object' || typeof fold.title !== 'string' || !Array.isArray(fold.columns)) return '';
+  return `<details class="card fold"><summary>${esc(fold.title)}</summary><p class="sub">${esc(fold.text ?? '')}</p>`
+    + `<div class="scroll"><table><thead><tr>${fold.columns.map(label => `<th>${esc(label)}</th>`).join('')}</tr></thead><tbody>${data.scopes.map(s => `<tr><td>${esc(s.scope_value)}</td><td class="mut">${esc(s.subtypes_text)}</td><td class="mut">${esc(s.accounts_text)}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
 // Draws the parts that change while searching, leaving the search box alone so

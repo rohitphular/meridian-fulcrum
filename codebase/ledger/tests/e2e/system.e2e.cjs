@@ -217,7 +217,8 @@ test('what explains a screen is behind the one disclosure, shut until asked for;
       if (main.length === 1 && size === DESKTOP) withHow.push(key);
     }
   }
-  assert.deepEqual(withHow, ['budget', 'debts', 'recurring', 'payees', 'categories']);
+  // (Transactions since 0.48: the sample book has a row in rupees, and what its small print is stands here.)
+  assert.deepEqual(withHow, ['transactions', 'budget', 'debts', 'recurring', 'payees', 'categories']);
   // Asked for, it says its sentences; it is reached and opened with the keyboard alone.
   await at(app, DESKTOP, 'recurring');
   await page.eval(`document.querySelector('#view details.how > summary').focus()`);
