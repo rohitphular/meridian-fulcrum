@@ -484,7 +484,7 @@ test('the limits: one megabyte of text and 500 rows, each refused with a sentenc
 test('every new failure has a sentence of its own, and the import module logs counts only', () => {
   const { runtime } = setup();
   const codes = ['import_account_invalid', 'import_account_no_statement', 'import_file_empty', 'import_too_large', 'import_too_many_rows', 'import_unreadable', 'import_mapping_invalid', 'import_preview_stale',
-    'import_choices_invalid', 'import_nothing_chosen', 'import_row_invalid'];
+    'import_choices_invalid', 'import_nothing_chosen', 'import_row_invalid', 'import_not_text'];
   const fallback = runtime.ctx.errorMessage_('no_such_code_at_all');
   for (const code of codes) assert.notEqual(runtime.ctx.errorMessage_(code), fallback, code);
   const source = ['import-core.gs', 'import-parse.gs', 'import-rows.gs'].map(file => fs.readFileSync(path.join(API, file), 'utf8')).join('\n');
@@ -528,7 +528,7 @@ test('property: no mutation of a statement makes the server throw, write on a pr
     }
     return out;
   };
-  const known = new Set(['import_file_empty', 'import_unreadable', 'import_row_invalid', 'import_nothing_chosen', 'import_mapping_invalid', 'import_too_many_rows']);
+  const known = new Set(['import_file_empty', 'import_unreadable', 'import_not_text', 'import_row_invalid', 'import_nothing_chosen', 'import_mapping_invalid', 'import_too_many_rows']);
   let previews = 0, imports = 0, written = 0;
   for (let round = 0; round < 400; round++) {
     const text = mutate(seeds[whole(seeds.length)]);

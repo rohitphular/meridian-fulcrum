@@ -415,7 +415,9 @@ test('offline, a remembered screen stays with the time it was loaded; nothing ab
   const { noticeText, clockTime, WORDS } = await load('app/core/offline.js');
   const at = new Date(2026, 11, 23, 9, 5).getTime();
   assert.equal(clockTime(at), '09:05');
-  assert.equal(noticeText(at), 'Showing what was loaded at 09:05. You are offline.');
+  assert.equal(noticeText(at, false), 'Showing what was loaded at 09:05. You are offline.');
+  // Online, and the server still could not be reached: it does not say the device is offline (0.51).
+  assert.equal(noticeText(at, true), 'Showing what was loaded at 09:05. The server could not be reached just now.');
   assert.equal(WORDS.gate, 'You are offline. Ledger needs a connection to unlock.');
 });
 
@@ -538,8 +540,8 @@ test('a new transaction that cannot be sent is kept on the device, said plainly,
   assert.deepEqual({ ...body, request_id: 'x' }, { action: 'create_transaction', subcategory_key: 'groceries', occurred_at: '2026-12-20T13:00', description: 'lunch <b>', from_account_id: s.bank, from_amount: '12.50', payee_name: '', beneficiaries: body.beneficiaries, request_id: 'x' });
   assert.match(body.request_id, /^[0-9a-f-]{36}$/);
   // Said in the page's own sentence; the amount and description are cleared, the account and category stay.
-  assert.ok(text(p.html()).includes('Saved on this device. It will be sent when you are back online.'));
-  assert.deepEqual(p.state.add.flash, { text: 'Saved on this device. It will be sent when you are back online.', warn: '', waiting: true });
+  assert.ok(text(p.html()).includes('Saved on this device: the server did not answer. It is sent again by itself in a moment, and is never saved twice.'));
+  assert.deepEqual(p.state.add.flash, { text: 'Saved on this device: the server did not answer. It is sent again by itself in a moment, and is never saved twice.', warn: '', waiting: true });
   assert.deepEqual([p.state.add.draft.amount, p.state.add.draft.description, p.state.add.draft.when, p.state.add.draft.from, p.state.add.sub, p.state.add.error, p.state.add.requestId], ['', '', '', s.bank, 'groceries', '', null]);
   // Nothing reached the server: no screen is asked for again, and what the app remembers stays.
   assert.deepEqual(p.events, []);
@@ -593,7 +595,7 @@ test('with storage switched off the form keeps the entry and says the save faile
     p.type({ amount: '12.50', description: 'lunch' });
     await p.save();
     assert.deepEqual([p.stored().length, p.state.add.draft.amount, p.state.add.draft.description], [0, '12.50', 'lunch']);
-    assert.ok(p.state.add.error.includes('could not be reached'));
+    assert.ok(p.state.add.error.includes('cannot tell whether this was saved'));
     assert.equal(typeof p.state.add.requestId, 'string', 'the same id goes with the next try');
   } finally {
     local.setItem = set;

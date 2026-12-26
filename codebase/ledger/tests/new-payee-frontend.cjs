@@ -219,12 +219,12 @@ test('a lost answer keeps the form through the reload; saving again sends the sa
   p.net.lost = 'create_payee';
   await p.save();
   assert.deepEqual(p.events, [{ keepForms: true }]);
-  assert.equal(p.state.payees.error, 'The server could not be reached. Check the connection and try again.');
+  assert.equal(p.state.payees.error, 'The server did not answer, so the app cannot tell whether this was saved. Look for it before you try again.');
   await p.reload(true);
   // The list is fresh and has the payee; the form is still there with what was typed.
   assert.ok(p.state.payees.data.rows.some(row => row.name === 'Corner Shop'));
   assert.deepEqual([p.state.payees.mode, p.state.payees.draft.name, p.state.payees.draft.request_id], ['new', 'Corner Shop', id]);
-  assert.ok(p.form().includes('value="Corner Shop"') && p.form().includes('The server could not be reached.'));
+  assert.ok(p.form().includes('value="Corner Shop"') && p.form().includes('cannot tell whether this was saved'));
   await p.save();
   assert.deepEqual(p.seen.filter(body => body.action === 'create_payee').map(body => body.request_id), [id, id]);
   assert.deepEqual([p.toast(), p.events], ['Already saved.', [{ keepForms: true }, null]]);

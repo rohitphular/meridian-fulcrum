@@ -8,6 +8,13 @@ export function esc(s) {
   );
 }
 
+// localStorage or sessionStorage by name, or null. A browser that blocks site
+// data throws on the very mention of either: the app then opens all the same
+// and runs without remembering, where it used to stop at a blank page.
+export function storageOf(name) {
+  try { return globalThis[name] ?? null; } catch (_) { return null; }
+}
+
 // Namespaced storage: store.get('theme') reads 'lg_theme'. Storage can be
 // unavailable (private mode); the app then runs without remembering.
 export function createStore(slug, storage) {

@@ -183,7 +183,7 @@ function viewDebts_(params) {
     const rate = terms === null || textOf_(terms.interest_rate) === '' || !Number.isFinite(Number(terms.interest_rate)) ? null : Number(terms.interest_rate);
     const limit = terms === null || textOf_(terms.credit_limit) === '' || !(Number(terms.credit_limit) > 0) ? null : Number(terms.credit_limit);
     const owed = roundMoney_(-balanceOf_(row));
-    const share = Number(row.ownership_percent);
+    const share = ownershipOf_(row);
     const schedules = Object.prototype.hasOwnProperty.call(schedulesOf, id) ? schedulesOf[id] : [];
 
     // Schedules paid from accounts in different currencies are added up in the debt's own.

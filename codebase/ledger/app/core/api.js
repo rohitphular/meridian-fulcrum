@@ -3,6 +3,7 @@
 // it never throws, so a screen can always show `message` as it is.
 import { report } from './report.js';
 import { batcher } from './batch.js';
+import { MESSAGES, lostChange } from './api-words.js';
 
 const GET_TIMEOUT_MS  = 30000;
 const POST_TIMEOUT_MS = 60000;
@@ -13,17 +14,6 @@ const GEO_TIMEOUT_MS  = 3000;
 let _session = null;
 let _authErrorHandler = null;
 const AUTH_ERRORS = ['auth', 'locked'];
-
-const MESSAGES = {
-  not_configured:   'The app has not been pointed at its backend yet. Set SCRIPT_URL in app/config.js.',
-  offline:          'This device is offline. Check the connection and try again.',
-  request_timeout:  'The server took too long to answer. Try again.',
-  connection_error: 'The server could not be reached. Check the connection and try again.',
-  invalid_response: 'The server sent an answer the app could not read. Try again.',
-  local_unavailable: 'Sync runs only when the app is opened on your machine.',
-  request_cancelled: 'Stopped waiting for the server. The change may still have been saved: check before you try again.',
-  signed_out:        'Your session ended. Unlock again.',
-};
 
 // What a change answers when nobody can say whether it was saved: the request
 // went out and no readable answer came back. A form that gets one of these
@@ -135,7 +125,7 @@ async function _guard(send) {
 //   'same'      — it says the same: nothing to do
 //   'unreached' — the server could not be reached: what is on screen stays,
 //                 with the time it was loaded
-const UNREACHED = ['offline', 'connection_error', 'request_timeout'];
+const UNREACHED = ['offline', 'connection_error', 'request_timeout', 'invalid_response'];
 const _memory = new Map();
 let _visit = 0;        // raised by recheck(): an answer about an earlier screen says nothing about this one
 let _forgotten = 0;    // raised by forget(): an answer asked for before it is not remembered after it
@@ -268,7 +258,7 @@ function _post(body, quiet = false) {
     const own = body.action !== 'log_client_error';
     if (response.ok === true && Array.isArray(response.changed)) { _drop(response.changed); if (own) _preciseAt = Date.now(); }
     else if (response.ok !== true && own) { _preciseAt = 0; if (LOST_ANSWERS.includes(response.error) || response.error === 'request_failed') _forget(); }
-    return response;
+    return own ? lostChange(response) : response;
   });
 }
 

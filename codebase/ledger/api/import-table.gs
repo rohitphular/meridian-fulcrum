@@ -44,6 +44,7 @@ function importTableInput_(body) {
   if (typeof body.text !== 'string') return { ok: false, error: 'import_table_empty' };
   if (body.text.length > IMPORT_MAX_CHARS + 1) return { ok: false, error: 'import_too_large' };
   const text = (body.text.charCodeAt(0) === 0xfeff ? body.text.slice(1) : body.text).replace(/\r\n?/g, '\n');
+  if (!importIsText_(text)) return { ok: false, error: 'import_not_text' };
   if (text.length > IMPORT_MAX_CHARS) return { ok: false, error: 'import_too_large' };
   if (text.trim() === '') return { ok: false, error: 'import_table_empty' };
   const grid = importGrid_(text);

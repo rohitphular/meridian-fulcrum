@@ -44,7 +44,8 @@ function _connectionCard() {
     return card('Connection', facts(rows) + `<div class="ctl" style="margin-top:12px">${button('Lock now', { id: 'lockNow', iconName: 'lock' })}</div>`);
   }
   if (c.status === 'failed') {
-    return card('Connection', message('err', c.message) + button('Try again', { id: 'connectionRetry', iconName: 'sync', variant: 'primary' }));
+    // Lock now is here whatever the server says: a device that is offline can still be locked (0.51).
+    return card('Connection', message('err', c.message) + `<div class="ctl">${button('Try again', { id: 'connectionRetry', iconName: 'sync', variant: 'primary' })}${button('Lock now', { id: 'lockNow', iconName: 'lock' })}</div>`);
   }
   return card('Connection', '<p class="mut" role="status">Checking the connection…</p>');
 }

@@ -1,4 +1,4 @@
-import { el, esc, createStore, dockLayout } from '../../_shared/utils.js';
+import { el, esc, createStore, storageOf, dockLayout } from '../../_shared/utils.js';
 
 export { el, esc, dockLayout };
 
@@ -9,7 +9,7 @@ export { el, esc, dockLayout };
 export const maxLength = (limits, key) => (Number.isInteger(limits?.[key]) && limits[key] > 0 ? ` maxlength="${limits[key]}"` : '');
 
 // Remembered on this device: lg_theme, lg_section.
-export const store = createStore('lg', globalThis.localStorage);
+export const store = createStore('lg', storageOf('localStorage'));
 
 // Where the app was opened from: 'local' on this computer, 'phone' anywhere
 // else (GitHub Pages). The server sends the words for both; this picks.

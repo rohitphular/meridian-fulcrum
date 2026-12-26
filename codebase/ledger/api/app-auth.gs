@@ -265,7 +265,8 @@ function createSession_() {
   const token     = Utilities.getUuid() + Utilities.getUuid();
   const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString();
   CacheService.getScriptCache().put(sessionKey_(token), expiresAt, SESSION_TTL_SECONDS);
-  return { token: token, expires_at: expiresAt };
+  // ttl_seconds: how long it lasts, for a device whose clock is not the server's (0.51).
+  return { token: token, expires_at: expiresAt, ttl_seconds: SESSION_TTL_SECONDS };
 }
 
 // `known` is what authCache_ read: the session is taken from it when it was read.

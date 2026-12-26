@@ -26,8 +26,10 @@ export const WAITS = ['offline', ...LOST_ANSWERS];
 // still out of reach, or nobody is signed in.
 const STOPS = [...WAITS, 'auth', 'locked', 'signed_out', 'not_configured'];
 
+// An entry that names any other action was not put here by the app (0.51): it is not listed and never sent.
 const _entry = value => value !== null && typeof value === 'object' && typeof value.refused === 'string'
-  && value.body !== null && typeof value.body === 'object' && typeof value.body.request_id === 'string' && value.body.request_id !== '';
+  && value.body !== null && typeof value.body === 'object' && typeof value.body.request_id === 'string' && value.body.request_id !== ''
+  && value.body.action === ACTION;
 
 // Everything that is waiting, oldest first. A list that cannot be read is empty.
 export function waiting() {
@@ -93,4 +95,32 @@ export async function sendWaiting(only = null) {
   // The forms that are open stay open: this ran behind whatever is on screen.
   if (result.sent > 0 && globalThis.document !== undefined) document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
   return result;
+}
+
+// ── Trying again while online ─────────────────────────────────────────────────
+
+// An entry can wait on a device that is online: its answer was lost, the
+// server was slow, or Stop waiting was pressed. Nothing else would send it
+// (the device never "comes back online"), so while one waits that the server
+// has not refused, the outbox is tried again by itself: after RETRY_MS, then
+// twice as long each time, up to RETRY_MAX_MS. Sending again is safe: the
+// server saves a request_id once. `send` is main.js's sendOutbox; `later`
+// is setTimeout unless a test gives its own. True when a try was booked.
+export const RETRY_MS = 15000;
+export const RETRY_MAX_MS = 300000;
+let _retry = null;
+let _tries = 0;
+
+export function retrySoon(send, later = (fn, ms) => setTimeout(fn, ms)) {
+  const due = state.locked !== true && globalThis.navigator?.onLine !== false && waiting().some(entry => entry.refused === '');
+  if (!due) { if (_retry === null) _tries = 0; return false; }
+  if (_retry !== null) return false;
+  const wait = Math.min(RETRY_MS * 2 ** _tries, RETRY_MAX_MS);
+  _tries++;
+  _retry = later(async () => {
+    _retry = null;
+    if (state.locked !== true && globalThis.navigator?.onLine !== false) await send();
+    retrySoon(send, later);
+  }, wait) ?? true;
+  return true;
 }

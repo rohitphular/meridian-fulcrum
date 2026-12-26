@@ -227,8 +227,18 @@ function valuationCarry_(accountId, valuedOn) {
 // convert_ does.
 function netWorthContribution_(account, date, displayCurrency) {
   const display = displayCurrency === undefined ? settingValue_('display_currency') : displayCurrency;
-  const share = valueOf_(account, date) * Number(account.ownership_percent) / 100;
+  const share = valueOf_(account, date) * ownershipOf_(account) / 100;
   return roundMoney_(convert_(share, textOf_(account.currency_code), display, date));
+}
+
+// Your share of an account, as a number. A cell that holds text (typed by hand
+// in the sheet) counts as the whole account, never as "not a number": no
+// figure made from it can be NaN, and the sheet check says which row it is
+// (sheet-check.gs, 0.51). Every number is used as it is, as before and as the
+// job reads it from Postgres (jobs/views/figures.py): an empty cell is 0.
+function ownershipOf_(account) {
+  const share = Number(account.ownership_percent);
+  return Number.isFinite(share) ? share : 100;
 }
 
 // ── Mutations ─────────────────────────────────────────────────────────────────

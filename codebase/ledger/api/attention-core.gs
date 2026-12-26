@@ -2,7 +2,9 @@
 // LEDGER — Needs attention: the one list of things to act on, shown by the
 // bell in the header, at the top of Home and as the installed app's badge.
 //   view_attention   the list, its count, Home's first few, and Home's Goals card
-// Four kinds, in this order:
+// Five kinds, in this order:
+//   sheet     a row of the sheet that was changed by hand into something the
+//             screens cannot count (sheet-check.gs, 0.51)
 //   overdue   a recurring transaction whose day has passed and is still
 //             expected: not confirmed, not recorded, not skipped (most overdue
 //             first; one item each, saying how many of its days are waiting)
@@ -141,7 +143,8 @@ function viewAttention_() {
   const recurring = !started || existingSheet_(RECURRING_SHEET) === null ? [] : readRecurring_();
   const open = started ? openGoals_({ accounts: accounts, recurring: recurring, money: money }) : [];
 
-  const items = (started ? attentionRecurring_(recurring, accounts, today, money) : [])
+  // A row of the sheet the screens cannot count as it stands comes first (sheet-check.gs, 0.51).
+  const items = (started ? attentionSheet_().concat(attentionRecurring_(recurring, accounts, today, money)) : [])
     .concat(attentionAccounts_(accounts, money), attentionGoals_(open))
     .sort(function(a, b) {
       if (a._rank !== b._rank) return a._rank - b._rank;

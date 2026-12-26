@@ -14,10 +14,15 @@ import { waiting, discard, sendWaiting } from './outbox.js';
 export const WORDS = {
   gate:        'You are offline. Ledger needs a connection to unlock.',
   notice:      'Showing what was loaded at {time}. You are offline.',
+  // The device is online and the server still gave no answer the app could use (0.51).
+  notice_online: 'Showing what was loaded at {time}. The server could not be reached just now.',
   kept:        'Saved on this device. It will be sent when you are back online.',
+  kept_online: 'Saved on this device: the server did not answer. It is sent again by itself in a moment, and is never saved twice.',
+  // An edit whose answer was lost, and which the server then says was changed (0.51).
+  edit_lost:   'Your earlier save may have gone through after all: its answer was lost. The form now shows what the server has. Check it, and save again only if something is still to change.',
   pill:        'waiting to send',
   list_title:  'Waiting to send',
-  list_hint:   'Saved on this device only. Each is sent when you are back online and signed in.',
+  list_hint:   'Saved on this device only. Each is sent when the server can be reached and you are signed in.',
   no_text:     'No description',
   send:        'Send now',
   discard:     'Discard',
@@ -53,7 +58,9 @@ export function clockTime(at) {
   return String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
 }
 
-export const noticeText = at => fill(WORDS.notice, { time: clockTime(at) });
+export const noticeText = (at, online = globalThis.navigator?.onLine !== false) => fill(online ? WORDS.notice_online : WORDS.notice, { time: clockTime(at) });
+// What the add form says about an entry it has just kept for later.
+export const keptText = (online = globalThis.navigator?.onLine !== false) => (online ? WORDS.kept_online : WORDS.kept);
 
 // `at` is when the answer on screen arrived; null takes the notice away.
 export function paintNotice(at) {

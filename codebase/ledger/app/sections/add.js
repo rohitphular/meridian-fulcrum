@@ -1,12 +1,12 @@
 import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
-import { LedgerAPI } from '../core/api.js';
+import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el } from '../core/utils.js';
 import { loadOptions } from '../core/options.js';
 import { nowIn } from '../core/clock.js';
 import { showMsg } from '../core/ui.js';
 import { keep, WAITS } from '../core/outbox.js';
-import { WORDS } from '../core/offline.js';
+import { WORDS, keptText } from '../core/offline.js';
 import { newRequestId, draftRequestId, _category, twoCurrencies, rateLine, transactionBody, whenSent, chosenWho, whoChips, toggleWho, splitHint, editDraft, endEdit, endConfirm, rememberSent, correctionLost, correctSaved, CORRECTION_TEXT } from './add-draft.js';
 import { payeePrefill, applyPayeeMemory, undoPayeeMemory } from './add-payee.js';
 import { _now, UNREADABLE, _page, _stored, _paintPicks } from './add-form.js';
@@ -280,7 +280,7 @@ async function _save(more = false) {
     if (confirming === null) { a.split = null; a.filled = null; _wantAmount = true; }
     a.error = '';
     // `waiting` marks the line as one about the outbox: it goes when the entry has been sent (core/outbox.js).
-    a.flash = { text: WORDS.kept, warn: '', waiting: true };
+    a.flash = { text: keptText(), warn: '', waiting: true };
     window.scrollTo(0, 0);
     _repaint();
     return;
@@ -397,6 +397,11 @@ async function _saveEdit(body) {
   // Deleted somewhere else: there is nothing left to edit.
   if (response.error === 'transaction_not_found') { showMsg(response.message, 'warn'); _leaveEdit(true); return; }
   a.error = response.message;
+  // No answer came back: the change may have been saved all the same (0.51).
+  if (LOST_ANSWERS.includes(response.error)) e.lost = true;
+  // After a save whose answer was lost, a stale_write is most likely the mark
+  // of that very save: the sentence says so instead of pointing at another device.
+  if (response.error === 'stale_write' && e.lost === true) { a.error = WORDS.edit_lost; e.lost = false; }
   // Changed somewhere else: the form is filled again with what is there now.
   if (response.error === 'stale_write') e.status = 'idle';
   _repaint();

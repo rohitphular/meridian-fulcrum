@@ -154,6 +154,7 @@ function importInput_(body) {
   const text = (body.text.charCodeAt(0) === 0xfeff ? body.text.slice(1) : body.text).replace(/\r\n?/g, '\n');
   if (text.length > IMPORT_MAX_CHARS) return { ok: false, error: 'import_too_large' };
   if (text.trim() === '') return { ok: false, error: 'import_file_empty' };
+  if (!importIsText_(text)) return { ok: false, error: 'import_not_text' };
   const grid = importGrid_(text);
   if (grid === null) return { ok: false, error: 'import_unreadable' };
   const header = importHeader_(grid);
@@ -206,4 +207,13 @@ function importMappingComplete_(mapping) {
 // account, the columns and the file.
 function importPreviewId_(input, mapping) {
   return importHex_(JSON.stringify([String(input.account.id), IMPORT_ROLES.map(function(role) { return mapping[role]; }), mapping.date_format, mapping.flip, input.text]));
+}
+
+// False for a file that is not text: a spreadsheet (.xlsx), a PDF, or text in
+// an encoding the page could not read. Such a file holds characters no CSV
+// has (NUL and the other control characters, or the mark a decoder leaves for
+// bytes it could not read). It is refused whole, with a sentence that says
+// what to do, where it used to come back as rows of unreadable dates (0.51).
+function importIsText_(text) {
+  return !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffd]/.test(text);
 }

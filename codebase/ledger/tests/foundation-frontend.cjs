@@ -170,7 +170,7 @@ test('a stored session is used until it expires; a damaged or expired one is cle
 test('the PIN is never stored, logged or put in an address', () => {
   const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
   const auth = read('_shared/auth.js');
-  assert.match(auth, /const session = \{ token: res\.data\.token, expires_at: res\.data\.expires_at, meta \};/);
+  assert.match(auth, /const session = \{ token: res\.data\.token, expires_at: expiryOf\(res\.data\), meta \};/);
   assert.equal(/localStorage/.test(auth + read('app/core/auth.js')), false);
   assert.equal(/console\./.test(auth + read('app/core/auth.js') + read('app/core/api.js')), false);
   assert.match(read('app/core/api.js'), /verify:\s+fields => _send\(/, 'sign-in is a POST body, not a query string');

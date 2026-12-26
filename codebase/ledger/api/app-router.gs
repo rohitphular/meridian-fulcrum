@@ -405,6 +405,7 @@ function errorMessage_(code) {
     import_file_empty:          'Choose a statement file first: a CSV file from your bank with at least one row.',
     import_too_large:           'That file is larger than ' + importSizeText_() + '. Split it into smaller files, for example one per month, and import them one at a time.',
     import_too_many_rows:       'That file has more than ' + IMPORT_MAX_ROWS + ' rows. Split it into smaller files, for example one per month, and import them one at a time.',
+    import_not_text:            'That file is not plain text: it looks like a spreadsheet, a PDF or a file saved in another encoding. Save or download it as CSV (UTF-8), then choose it again.',
     import_unreadable:          'That file could not be read as a CSV statement. Download it again from your bank as CSV, then choose it again.',
     import_mapping_invalid:     'Choose the date column, the description column, and either one amount column or the money out and money in columns. No column can be used twice.',
     import_preview_stale:       'The file or its columns changed since the preview. Preview it again, then import.',

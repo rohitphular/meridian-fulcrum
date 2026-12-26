@@ -243,6 +243,18 @@ async function _load() {
   _repaint();
 }
 
+// The bytes of a file as text. A file saved as "Unicode text" (UTF-16, which
+// Excel and some banks write) starts with a two-byte mark and is read as
+// that; every other file is read as UTF-8, as before. Read any other way such
+// a file arrived as rows of unreadable characters (0.51).
+export function fileText(bytes) {
+  if (typeof bytes === 'string') return bytes;
+  if (!(bytes instanceof ArrayBuffer)) return '';
+  const head = new Uint8Array(bytes.slice(0, 2));
+  const encoding = head[0] === 0xff && head[1] === 0xfe ? 'utf-16le' : head[0] === 0xfe && head[1] === 0xff ? 'utf-16be' : 'utf-8';
+  try { return new TextDecoder(encoding).decode(bytes); } catch (_) { return ''; }
+}
+
 // The file chosen, read as text. Nothing in it is looked at here.
 function _read(file) {
   const imp = state.import;
@@ -251,16 +263,19 @@ function _read(file) {
   const reader = new globalThis.FileReader();
   reader.onerror = () => fail(imp.data.file_failed_text);
   reader.onload = () => {
+    const content = fileText(reader.result);
     // A file with nothing in it says so, instead of a button that stays off (0.49).
-    if (String(reader.result ?? '').trim() === '') { fail(typeof imp.data.file_empty_text === 'string' && imp.data.file_empty_text !== '' ? imp.data.file_empty_text : imp.data.file_failed_text); return; }
+    if (content.trim() === '') { fail(typeof imp.data.file_empty_text === 'string' && imp.data.file_empty_text !== '' ? imp.data.file_empty_text : imp.data.file_failed_text); return; }
     const hadNote = state.import.error !== '' || state.import.done !== '';
-    state.import = { ...state.import, fileName: file.name, text: String(reader.result ?? ''), error: '', done: '', requestId: null };
+    state.import = { ...state.import, fileName: file.name, text: content, error: '', done: '', requestId: null };
     // The field itself shows the file's name, and loses it when drawn again:
     // only the button changes, unless a message has to go.
     if (hadNote || el('impPreview') === null) _repaint();
     else el('impPreview').disabled = false;
   };
-  reader.readAsText(file);
+  // The bytes, so a UTF-16 file can be told from a UTF-8 one (fileText).
+  if (typeof reader.readAsArrayBuffer === 'function') reader.readAsArrayBuffer(file);
+  else reader.readAsText(file);
 }
 
 // The kind of file the screen is on, when it is a file of named columns; else null.

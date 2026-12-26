@@ -215,6 +215,40 @@ commit is on `main`, wait ten minutes, and confirm the three version numbers are
 3. `make ledger-logs` shows the backend's side. Reproduce on `make ledger-stand-in`
    before changing anything. **Clear** in App problems empties the list.
 
+**The bell says "In the sheet, row N of the … tab …".** Since 0.51 the app names a row
+it cannot count as it stands: an amount, a share, an opening balance or a rate that is
+not a number; a date it cannot read; an account, category, currency or type that is not
+in the sheet; an id that is missing or there twice. Such a row only comes from a cell
+changed by hand. Until it is put right the row is left out or miscounted exactly as the
+sentence says, so the figures are off by that row. Open the sheet, go to the tab and
+row named (row 1 is the header), correct the cell, and open Home again: the item goes.
+Five rows are named at a time and the rest are counted. If you cannot tell what the
+cell held, File → Version history shows it. Nothing is repaired for you.
+
+**"The header row of the … tab has been changed".** A column name in row 1 was renamed
+or removed. Nothing was read or written. Put the name the sentence gives back in row 1
+of that tab (Version history shows where it was) and try again. Since 0.51 this also
+covers `occurred_at`, `from_amount` and `to_amount` on `transactions` and
+`currency_code` on `accounts`.
+
+**"The server did not answer, so the app cannot tell whether this was saved."** A change
+went out and no readable answer came back. It may have been saved. Look for it (the
+list is loaded again for you) before doing it a second time. A new transaction never
+needs this: it waits in the outbox and cannot be saved twice.
+
+**The app opens but forgets the theme, the screen and the session on reload.** The
+browser is blocking site data for the app's address (a private window, or a setting).
+The app still works; the outbox cannot keep a transaction, so the form keeps it and
+says so. Allow site data for the address to get them back.
+
+**"Your session ended" straight after signing in.** Before 0.51 this happened on a
+device whose clock was hours ahead. It should not now; if it does, check the device's
+date and time, and `make ledger-logs` for the sign-in.
+
+**Import says "That file is not plain text".** The file is a spreadsheet, a PDF, or
+text in an encoding the app could not read. Download it from the bank as CSV, or in
+the spreadsheet program choose Save as → CSV (UTF-8), then choose that file.
+
 **The sheet is damaged or lost.**
 
 1. First choice: Google's own File → Version history → restore a version.
@@ -274,8 +308,14 @@ app's own: leave them; deleting them is harmless and forgets everything.
 **The outbox has an item that will not send.** Tap the pill in the header (*N waiting
 to send*). Each entry shows the server's sentence if it was refused, with **Send now**
 and **Discard** (asks first). A refused entry never blocks the others. Sending twice is
-safe: each entry carries its own request id and the server saves an id once. Last
-resort: remove `lg_outbox` from the site's local storage in the browser.
+safe: each entry carries its own request id and the server saves an id once. Since
+0.51 an entry the server has not refused is tried again by itself while the app is
+open, online and unlocked (after 15 seconds, then less often, up to every 5 minutes),
+so one that waits for long means the server is not answering: see the next entry.
+While it waits, the Transactions list can show it twice (the waiting entry, and the
+row the server saved when only the answer was lost); it becomes one when it is sent.
+Do not delete the saved row to tidy up: discard the waiting entry instead, or wait.
+Last resort: remove `lg_outbox` from the site's local storage in the browser.
 
 **Apps Script is slow, busy or out of quota.**
 

@@ -323,7 +323,7 @@ function insightFacts_(spanValue, display, today) {
         if (tracked !== '' && tracked > day) return;
         if (closed !== '' ? closed <= day : !isActive_(row)) return;
       }
-      const currency = textOf_(row.currency_code), share = Number(row.ownership_percent);
+      const currency = textOf_(row.currency_code), share = ownershipOf_(row);
       try {
         const value = isToday ? valueOf_(row, today) : valueAt(row, day);
         const worth = roundMoney_(convert_(value * share / 100, currency, display, day));

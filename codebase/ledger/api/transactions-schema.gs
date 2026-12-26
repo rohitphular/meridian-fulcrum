@@ -16,7 +16,10 @@ const TRANSACTION_COLUMNS = ['occurred_at', 'timezone', 'subcategory_key', 'from
 // What a request_id looks like: a UUID, as crypto.randomUUID() makes one.
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // A tab named `transactions` without these belongs to the old app (see getOrCreateSheet).
-const TRANSACTION_KEY_COLUMNS = ['subcategory_key', 'from_account_id', 'to_account_id'];
+// Since 0.51 the three columns every figure is made from are among them: a
+// header renamed by hand answers sheet_header_damaged, naming the column,
+// where every transaction used to vanish from the screens without a word.
+const TRANSACTION_KEY_COLUMNS = ['subcategory_key', 'from_account_id', 'to_account_id', 'occurred_at', 'from_amount', 'to_amount'];
 
 const INCOME_KIND   = 'income';
 const SPENDING_KIND = 'spending';

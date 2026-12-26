@@ -7,7 +7,7 @@ import { nameSections, initPress } from './core/paint.js';
 import { startAuth } from './core/auth.js';
 import { loadSettings, paintHeader } from './core/header.js';
 import { initMonths } from './core/months.js';
-import { sendWaiting } from './core/outbox.js';
+import { sendWaiting, retrySoon } from './core/outbox.js';
 import { initOffline, paintGate, paintNotice, paintPill, closeList, sentText } from './core/offline.js';
 import { initAttention, loadAttention, paintBell } from './core/attention.js';
 import { initReporting } from './core/report.js';
@@ -168,6 +168,9 @@ function init() {
     redrawRemembered();
   });
   globalThis.addEventListener('offline', paintGate);
+  // An entry that waits while the device is online (its answer was lost) is tried again by itself (0.51).
+  document.addEventListener('lg:outbox', () => retrySoon(sendOutbox));
+  retrySoon(sendOutbox);
   // The app is in front again (a phone woken up): the same as being opened.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !state.locked) sendOutbox(); });
 

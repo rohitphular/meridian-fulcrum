@@ -99,7 +99,8 @@ function shortDay_(day) {
 
 // A stored number as the text a form field holds.
 function fieldText_(value) {
-  return textOf_(value) === '' ? '' : String(Number(value));
+  // A cell that is not a number (typed by hand in the sheet) fills the field with nothing, never with "NaN".
+  return textOf_(value) === '' || !Number.isFinite(Number(value)) ? '' : String(Number(value));
 }
 
 // Not cached: it depends on today and on the latest rates.
@@ -138,7 +139,7 @@ function viewAccounts_() {
     if (subtype === undefined || group === undefined) return;   // its subtype was removed from the sheet
 
     const currency = textOf_(row.currency_code);
-    const share = Number(row.ownership_percent);
+    const share = ownershipOf_(row);
     const balance = balanceOf_(row);
     const valuation = latestValuation_(row, today);
     const value = valuation === null ? balance : valuedAt_(row, valuation);

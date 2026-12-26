@@ -66,12 +66,16 @@ window.CONFIG = { SCRIPT_URL: ${JSON.stringify(STAND_IN_URL)}, IS_LOCAL: false, 
 //           afresh (cache: 'no-store') is told, so the page finds "a newer version"
 //           serve.down: true drops every connection unanswered, as a network that has gone does
 //           serve.delay: how long (ms) the backend takes to answer, as the real one takes seconds
+//           serve.chaos: (method, action) => what goes wrong with that request to the backend, or null for an
+//           honest answer (0.51). 'drop': the connection is cut before the backend sees it. 'lost': the
+//           backend does what was asked and its answer breaks off as it starts. 'cut': it does it and half the answer
+//           arrives. 'html': Google's own page comes back instead (a 200, nothing done). 'error': a 500, nothing done.
 function startStandIn({ port = 0, clock = null, seed = seedSample, quiet = true } = {}) {
   const runtime = gasRuntime({ clock });
   const ids = seed(runtime);
   const calls = [];
   const requests = [];
-  const serve = { version: null, down: false, delay: 0 };
+  const serve = { version: null, down: false, delay: 0, chaos: null };
   // A sign-in here is a real session of the backend, so Lock now really ends it.
   const signedIn = () => ({ ok: true, data: runtime.ctx.createSession_() });
 
@@ -127,11 +131,23 @@ function startStandIn({ port = 0, clock = null, seed = seedSample, quiet = true 
     request.on('end', () => {
       const send = (status, type, body, extra = {}) => { response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-cache', ...extra }); response.end(body); };
       if (url.pathname === '/exec') {
+        let wrong = null;
+        if (typeof serve.chaos === 'function') {
+          let action = url.searchParams.get('action');
+          if (request.method === 'POST') { try { action = JSON.parse(text).action; } catch (_) { action = null; } }
+          wrong = serve.chaos(request.method, action) ?? null;
+        }
+        if (wrong === 'drop') { request.socket.destroy(); return; }
+        if (wrong === 'html') { send(200, 'text/html; charset=utf-8', '<!DOCTYPE html><html><head><title>Error</title></head><body><p>Sorry, unable to open the file at this time.</p></body></html>'); return; }
+        if (wrong === 'error') { send(500, 'text/html; charset=utf-8', '<html><body>Internal error</body></html>'); return; }
         let answer;
         try { answer = backend(request.method, url, text); }
         catch (error) { answer = { ok: false, error: 'stand_in_crash', message: String(error) }; }
         if (!quiet) console.log(`${request.method} ${calls.at(-1)?.action ?? '?'} → ${answer.ok ? 'ok' : answer.error}`);
-        const reply = () => send(200, 'application/json', JSON.stringify(answer));
+        // The answer starts and never ends. (A connection cut before any answer is one a browser may quietly
+        // send again by itself, so the backend would be asked more than once; this way it is asked exactly once.)
+        if (wrong === 'lost') { response.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': 4096 }); response.write('{"ok":'); setTimeout(() => request.socket.destroy(), 50); return; }
+        const reply = () => send(200, 'application/json', wrong === 'cut' ? JSON.stringify(answer).slice(0, Math.ceil(JSON.stringify(answer).length / 2)) : JSON.stringify(answer));
         if (serve.delay > 0) setTimeout(reply, serve.delay); else reply();
         return;
       }

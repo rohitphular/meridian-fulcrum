@@ -4,7 +4,7 @@
 //
 // The page provides these elements: pinOverlay, pinForm, pinInput, totpInput,
 // pinSubmit, pinErrorBox, pinError, appShell, view.
-import { el } from './utils.js';
+import { el, storageOf } from './utils.js';
 
 // What verifyFn answers when the request did not reach the server.
 const UNSENT = ['offline', 'connection_error', 'not_configured'];
@@ -14,18 +14,33 @@ const UNSENT = ['offline', 'connection_error', 'not_configured'];
 // so the app can put away what is on it. `reloadEvent` after sign-in carries
 // detail.signedIn = true: the same person is back, and what they had open
 // (a half-filled form) is still theirs.
-export function createAuthModule({ sessionKey, verifyFn, signOutFn, metaFn, onSession, reloadEvent, lockEvent = '', storage = globalThis.sessionStorage, now = () => Date.now() }) {
+export function createAuthModule({ sessionKey, verifyFn, signOutFn, metaFn, onSession, reloadEvent, lockEvent = '', storage = storageOf('sessionStorage'), now = () => Date.now() }) {
   let submitting = false;
   let expiryTimer = null;
+  // The session, when the browser would not store it (site data blocked): it then lasts as long as the page.
+  let held = null;
 
   function writeSession(session) {
-    try { storage.setItem(sessionKey, JSON.stringify(session)); } catch (_) { /* stays signed in for this page only */ }
+    const text = JSON.stringify(session);
+    held = null;
+    try { storage.setItem(sessionKey, text); } catch (_) { held = text; /* stays signed in for this page only */ }
+  }
+
+  // When this session runs out, on this device's own clock. The server says
+  // how long a session lasts (ttl_seconds); its own time of day (expires_at)
+  // is compared with nothing here, so a device whose clock is hours out can
+  // still sign in. A server that does not say how long falls back to its time.
+  function expiryOf(data) {
+    const seconds = Number(data.ttl_seconds);
+    return Number.isFinite(seconds) && seconds > 0 ? new Date(now() + seconds * 1000).toISOString() : data.expires_at;
   }
 
   // The stored session, or null when there is none, it is damaged or it has expired.
   function readSession() {
     try {
-      const raw = storage.getItem(sessionKey);
+      let raw = null;
+      try { raw = storage.getItem(sessionKey); } catch (_) { /* storage is blocked */ }
+      if (!raw) raw = held;
       if (!raw) return null;
       const s = JSON.parse(raw);
       const expires = Date.parse(s?.expires_at);
@@ -42,6 +57,7 @@ export function createAuthModule({ sessionKey, verifyFn, signOutFn, metaFn, onSe
 
   function clearSession() {
     clearTimeout(expiryTimer);
+    held = null;
     try { storage.removeItem(sessionKey); } catch (_) { /* nothing stored */ }
     onSession(null);
   }
@@ -130,7 +146,7 @@ export function createAuthModule({ sessionKey, verifyFn, signOutFn, metaFn, onSe
       const unsent = res.ok !== true && UNSENT.includes(res.error);
       if (!unsent) el('totpInput').value = '';           // a code is used once
       if (res.ok === true && typeof res.data?.token === 'string') {
-        const session = { token: res.data.token, expires_at: res.data.expires_at, meta };
+        const session = { token: res.data.token, expires_at: expiryOf(res.data), meta };
         writeSession(session);
         useSession(session);
         el('pinInput').value = '';
