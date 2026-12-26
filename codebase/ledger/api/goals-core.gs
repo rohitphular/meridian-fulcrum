@@ -99,7 +99,14 @@ function goalContext_(goals, shared) {
   // `skipped` (0.43): per debt, the months after this one in which a schedule
   // was skipped (skip_recurring), each with what that month then does not
   // repay, so the projected month waits for it as Debts' payments left do.
-  const scheduled = {}, skipped = {};
+  // `due` (0.52): per debt, what its schedules still pay this month: a payment
+  // whose day is today or later and that no transaction stands for yet
+  // (occurrenceBook_: not confirmed, not recorded, and no repayment between
+  // the same accounts this month that may be it). The projection then counts
+  // from this month; one already made, or whose day has passed, is in the
+  // balance or missed, so that schedule counts from next month.
+  const scheduled = {}, skipped = {}, due = {};
+  let book = null;
   const wanted = goals.some(function(row) { return textOf_(row.kind) === GOAL_PAYOFF; });
   (!wanted ? [] : given.recurring === undefined ? readRecurring_() : given.recurring).forEach(function(row) {
     const debtId = textOf_(row.to_account_id);
@@ -109,6 +116,12 @@ function goalContext_(goals, shared) {
     try {
       const amount = convert_(roundMoney_(Number(row.amount) || 0), textOf_(payer.currency_code), textOf_(accountOf[debtId].currency_code), today);
       scheduled[debtId] = (scheduled[debtId] || 0) + amount;
+      const coming = expectedDays_(row, today.slice(0, 7)).filter(function(day) { return day >= today; });
+      if (coming.length > 0) {
+        if (book === null) book = occurrenceBook_(given.recurring === undefined ? readRecurring_() : given.recurring);
+        const still = function(day) { const found = book.of(row, day); return found.state === 'open' && found.possible === null; };
+        if (coming.some(still)) due[debtId] = (due[debtId] || 0) + amount;
+      }
       skippedDays_(row).forEach(function(day) {
         const month = day.slice(0, 7);
         // Only a day it falls on and is no longer expected on (expectedDays_), in a month still to come.
@@ -121,7 +134,7 @@ function goalContext_(goals, shared) {
     }
   });
 
-  return { today: today, month: today.slice(0, 7), display: display, accountOf: accountOf, changes: changes, scheduled: scheduled, skipped: skipped,
+  return { today: today, month: today.slice(0, 7), display: display, accountOf: accountOf, changes: changes, scheduled: scheduled, skipped: skipped, due: due,
     cutoff: currentCutoff_(), money: given.money === undefined ? moneyFormatter_() : given.money, states: goalStates_(), words: goalWords_() };
 }
 
@@ -134,7 +147,8 @@ function goalContext_(goals, shared) {
 function goalPace_(row, account, ctx) {
   const id = String(account.id);
   if (textOf_(row.kind) === GOAL_PAYOFF && ctx.scheduled[id] > 0) {
-    return { known: true, monthly: roundMoney_(ctx.scheduled[id]), months: [], source: 'schedule', skipped: ctx.skipped !== undefined && Object.prototype.hasOwnProperty.call(ctx.skipped, id) ? ctx.skipped[id] : {} };
+    const own = function(table) { return table !== undefined && Object.prototype.hasOwnProperty.call(table, id); };
+    return { known: true, monthly: roundMoney_(ctx.scheduled[id]), months: [], source: 'schedule', skipped: own(ctx.skipped) ? ctx.skipped[id] : {}, due: own(ctx.due) ? roundMoney_(ctx.due[id]) : 0 };
   }
   const tracking = wallTimeText_(account.tracking_from).slice(0, 10);
   const floor = ctx.cutoff > tracking ? ctx.cutoff : tracking;
@@ -149,13 +163,16 @@ function goalPace_(row, account, ctx) {
   return { known: true, monthly: roundMoney_(sum / months.length), months: months, source: 'recent' };
 }
 
-// How many months from `month` the pace takes to cover `needed`. A month in
+// How many months after `month` the pace takes to cover `needed`. A month in
 // which a schedule was skipped (pace.skipped: { month: what it does not
 // repay }) repays that much less, so the goal is reached that much later.
+// What a schedule still pays this month (pace.due) comes off first, so a
+// payment still to come counts as this month's: 0 when it alone covers it.
 function goalMonthsToGo_(needed, pace, month) {
   const skipped = pace.skipped === undefined ? {} : pace.skipped;
-  if (Object.keys(skipped).length === 0) return Math.ceil(needed / pace.monthly);
-  let left = needed, months = 0;
+  let left = roundMoney_(needed - (pace.due === undefined ? 0 : pace.due)), months = 0;
+  if (left <= 0) return 0;
+  if (Object.keys(skipped).length === 0) return Math.ceil(left / pace.monthly);
   for (let at = nextMonth_(month); left > 0 && months <= GOAL_MONTHS_CAP; at = nextMonth_(at)) {
     months++;
     left = roundMoney_(left - Math.max(0, pace.monthly - (Object.prototype.hasOwnProperty.call(skipped, at) ? skipped[at] : 0)));
@@ -177,7 +194,8 @@ function goalMonthsText_(months) {
 //   pay-off  progress = what was owed at the start − what is owed now, of
 //            (owed at the start − what may still be owed); reached when what
 //            is owed now ≤ what may still be owed
-//   needed each month = what is still needed ÷ the months to the target date
+//   needed each month = what is still needed (less a scheduled repayment
+//            still to come this month) ÷ the months to the target date
 //            (this month to its month, at least one)
 //   on track when the pace is at least that; behind when it is not, when the
 //            date has passed, or (with no date) when nothing is being added
@@ -212,11 +230,12 @@ function goalStanding_(row, ctx) {
   const andNeed = pace.source === 'schedule' ? ' and you need ' : ' and need ';
   const stillWords = payoff ? 'on balance nothing was repaid over ' + period : 'the balance has not grown over ' + period;
   // The month the pace gets there, or '' when it never does within the cap.
-  const monthsToGo = pace.known && pace.monthly > 0 && needed > 0 ? goalMonthsToGo_(needed, pace, ctx.month) : 0;
-  const projected = monthsToGo > 0 && monthsToGo <= GOAL_MONTHS_CAP ? monthOption_(goalAddMonths_(ctx.month, monthsToGo)).short_label : '';
+  const monthsToGo = pace.known && pace.monthly > 0 && needed > 0 ? goalMonthsToGo_(needed, pace, ctx.month) : -1;
+  const projected = monthsToGo >= 0 && monthsToGo <= GOAL_MONTHS_CAP ? monthOption_(goalAddMonths_(ctx.month, monthsToGo)).short_label : '';
   const reach = projected === '' ? 'at this pace it takes more than ' + (GOAL_MONTHS_CAP / 12) + ' years' : 'at this pace you reach it in ' + projected;
   const monthsLeft = targetOn === '' ? 0 : Math.max(1, goalMonthsBetween_(ctx.month, targetOn.slice(0, 7)));
-  const monthlyNeeded = targetOn === '' || needed === 0 ? 0 : roundMoney_(needed / monthsLeft);
+  // What a schedule still pays this month is taken off first, as the projection does.
+  const monthlyNeeded = targetOn === '' || needed === 0 ? 0 : roundMoney_(Math.max(0, needed - (pace.due === undefined ? 0 : pace.due)) / monthsLeft);
 
   let state, text;
   if (!open) {
@@ -444,6 +463,7 @@ function viewGoals_() {
         date_hint:    words.date_hint,
         date_min:     goalTomorrow_(today),
         date_max:     LATEST_DAY,
+        add_save_label: words.add_save_label,
         save_label:   words.save_label,
         cancel_label: words.cancel_label,
         note:         words.sharing_text,

@@ -52,7 +52,8 @@ test('a saved transaction says which month it is in, so the list can show it', (
 test('the form\u2019s second save is the server\u2019s word, and every screen that offers a new transaction says New transaction', () => {
   const s = setup();
   assert.equal(s.get({ action: 'get_options' }).add_form.save_more_label, 'Save and add another');
-  assert.equal(s.get({ action: 'view_home', month: '2026-12' }).bar.add_label, 'New transaction');
+  // (This book has no account yet: since 0.52 Home then offers the account a transaction needs first. round5-speed-backend.cjs has both.)
+  assert.equal(s.get({ action: 'view_home', month: '2026-12' }).bar.add_label, 'New account');
   assert.equal(s.get({ action: 'view_insights' }).add_label, 'New transaction');
   // One constant, used by all of them; "Add transaction" is written nowhere in the backend.
   assert.match(read('api/transactions-schema.gs'), /const NEW_TRANSACTION_TITLE = 'New transaction';/);
@@ -61,8 +62,8 @@ test('the form\u2019s second save is the server\u2019s word, and every screen th
 });
 
 test('the version is 0.47, in the backend, the page and the worker', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.51');
-  assert.match(read('api/app-config.gs'), /^const APP_VERSION {5}= '0\.51';$/m);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.51';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.51';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.52');
+  assert.match(read('api/app-config.gs'), /^const APP_VERSION {5}= '0\.52';$/m);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.52';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.52';/);
 });

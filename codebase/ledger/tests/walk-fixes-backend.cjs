@@ -167,8 +167,8 @@ test('the sentence about the monthly payment is under the terms of a loan only; 
 test('view_accounts carries the words of its form, and every change answers with the sentence the screen shows', () => {
   const s = setup();
   const data = s.view();
-  assert.deepEqual(JSON.parse(JSON.stringify(data.form)), { new_title: 'Add account', edit_title: 'Edit {name}', save_label: 'Save changes', cancel_label: 'Cancel', added_text: 'Account added.' });
-  assert.equal(data.add_action.label, 'Add account');
+  assert.deepEqual(JSON.parse(JSON.stringify(data.form)), { new_title: 'New account', edit_title: 'Edit {name}', add_label: 'Add account', save_label: 'Save changes', cancel_label: 'Cancel', added_text: 'Account added.' });
+  assert.equal(data.add_action.label, 'New account');
   const id = s.add({});
   assert.equal(s.ok(s.post({ action: 'update_account', id, updated_at: s.open(id).updated_at, name: 'Renamed', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0' })).message, 'Changes saved.');
   const fund = s.add({ name: 'Fund', subtype_key: 'pension' });

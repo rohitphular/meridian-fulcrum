@@ -273,7 +273,7 @@ test('the form is drawn from the server\u2019s lists: the kinds, the fields and 
   assert.deepEqual([...html.matchAll(/<input id="goal-(\w+)" data-field="(\w+)" inputmode="decimal"/g)].map(match => match[2]), save.fields.map(field => field.key));
   for (const field of save.fields) assert.ok(html.includes(`<label for="goal-${field.key}">${esc(field.label)}</label>`) && html.includes(`<span class="hint">${esc(field.hint)}</span>`));
   assert.ok(html.includes(`<input id="goalDate" data-field="target_on" type="date" min="${form.date_min}" max="${form.date_max}" value="">`));
-  assert.ok(html.includes(`<span class="hint">${esc(form.note)}</span>`) && html.includes(`${esc(form.save_label)}</button>`) && html.includes(`${esc(form.cancel_label)}</button>`));
+  assert.ok(html.includes(`<span class="hint">${esc(form.note)}</span>`) && html.includes(`${esc(form.add_save_label)}</button>`) && html.includes(`${esc(form.cancel_label)}</button>`));
   // The other kind: its own accounts and its own fields, and what was typed stays.
   p.type({ name: 'Card gone', target_on: '2027-09-30' });
   await p.pick(payoff.key);

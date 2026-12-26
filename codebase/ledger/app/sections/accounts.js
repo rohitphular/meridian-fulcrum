@@ -179,7 +179,7 @@ function _form() {
   const closable = row !== null && row.close.allowed === true;
   const ends = f.closing === true
     ? `<span class="acc-ask">${esc(c.ask)}</span>${button(c.yes_label, { id: 'accCloseYes', iconName: 'check', variant: 'danger' })}${button(c.no_label, { id: 'accCloseNo', iconName: 'x' })}`
-    : `<button type="submit" class="primary" id="accSave">${icon(f.id === null ? 'plus' : 'check')}${esc(f.id === null ? state.accounts.data.add_action.label : w.save_label)}</button>${button(w.cancel_label, { id: 'accCancel', iconName: 'x' })}`
+    : `<button type="submit" class="primary" id="accSave">${icon(f.id === null ? 'plus' : 'check')}${esc(f.id === null ? w.add_label : w.save_label)}</button>${button(w.cancel_label, { id: 'accCancel', iconName: 'x' })}`
       + (f.id === null ? '' : `<span class="acc-end"><button type="button" id="accClose"${closable ? '' : ' disabled aria-describedby="accCloseWhy"'}>${icon('stop')}${esc(c.label)}</button></span>`);
   const why = f.id === null || closable || f.closing === true ? '' : `<span class="hint" id="accCloseWhy">${esc(row.close.reason)}</span>`;
 

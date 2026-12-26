@@ -35,6 +35,9 @@ export function nameSections(sections) {
   _labels = Object.fromEntries(sections.map(section => [section.key, section.label]));
 }
 
+// What a section is called: the heading of a screen whose own title the server has not sent yet (0.52).
+export const labelOf = key => _labels[key] ?? '';
+
 // Puts the failed screen on `mount` for the section `key`. Whatever was open
 // in that section is put away: the next draw starts from the list.
 export function failSection(key, mount) {

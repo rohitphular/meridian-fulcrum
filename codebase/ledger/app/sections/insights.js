@@ -1,6 +1,7 @@
 import { state } from '../core/state.js';
 import { draw, focusNext, byAttr, keepFocus } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
+import { prefetchNear } from '../core/prefetch.js';
 import { el, esc, store } from '../core/utils.js';
 import { icon, pageHead, toolbar, card, chip, statStrip, message, emptyState, button } from '../core/ui.js';
 import { hbarChart, donutChart, donutLegend, seriesLegend, tipWords } from '../core/charts-bars.js';
@@ -321,6 +322,8 @@ async function _load() {
     ? { ...state.insights, status: 'ok', data, message: '', lists: _lists(data) }
     : { ...state.insights, status: 'failed', data: null, message: response.ok === true ? UNREADABLE : response.message };
   _repaint();
+  // The other insights over this period are asked for behind the one shown (core/prefetch.js).
+  if (state.insights.status === 'ok') prefetchNear();
 }
 
 const _lists = data => ({ views: data.views, spans: data.spans, view_label: data.view_label, span_label: data.span_label });

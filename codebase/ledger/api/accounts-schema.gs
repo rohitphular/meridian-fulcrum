@@ -73,7 +73,8 @@ function statementTypes_() {
 // Every word of the Accounts screen's own form and of its closed accounts.
 function accountWords_() {
   return {
-    new_title:      'Add account',
+    new_title:      'New account',
+    add_label:      'Add account',
     edit_title:     'Edit {name}',
     save_label:     'Save changes',
     cancel_label:   'Cancel',

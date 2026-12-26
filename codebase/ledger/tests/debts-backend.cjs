@@ -267,7 +267,7 @@ test('two schedules for one debt: their sum is the monthly amount, and the later
   // One with no end: the debt has no end either.
   recur({ name: 'Extra', subcategory_key: 'debt-repayment', from_account_id: bank, to_account_id: loan, amount: '10' });
   row = debt(view(), 'Loan');
-  assert.deepEqual([row.monthly, row.ends_on, row.payments_left, row.still_to_pay, row.line], ['80.50', '', '', '', '£80.50 a month']);
+  assert.deepEqual([row.monthly, row.ends_on, row.payments_left, row.still_to_pay, row.line], ['80.50', '', '', '', '£80.50 a month across 3 schedules']);
   assert.equal(view().timeline.show, false);
 });
 

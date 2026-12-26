@@ -446,18 +446,17 @@ function _bulkValue(value) {
   form.requestId = newRequestId();
 }
 
-// Asks the server for the month with the filter as it stands. Returns false
-// when a newer request has taken over.
+// Asks the server for the month with the filter as it stands. Returns false when a newer request has taken over.
 async function _ask(quiet = false) {
   const ticket = ++_ticket;
   clearTimeout(_typing);
+  if (quiet) el('txList')?.setAttribute('aria-busy', 'true');   // a search is on its way: the list it will replace is dimmed (0.52)
   const t = state.transactions;
   // A month the sheet no longer holds is read from Postgres by the local job.
   const response = isOlder() ? await LedgerAPI.localTransactions(state.month, listFilter(t)) : await LedgerAPI.viewTransactions(state.month ?? '', listFilter(t), quiet);
-  // The month or the filter was changed while this was on its way: the newer request draws the screen.
-  if (ticket !== _ticket) return false;
+  if (ticket !== _ticket) return false;   // the month or the filter was changed meanwhile: the newer request draws the screen
   const data = response.ok === true ? response.data : null;
-  const now = state.transactions;
+  const now = state.transactions; el('txList')?.removeAttribute('aria-busy');
   state.transactions = listReadable(data)
     // `openNext`: the row another screen asked to be shown open (Recurring, Show the transaction), once.
     ? { ...now, status: 'ok', data, message: '', open: typeof now.openNext === 'string' && _rows(data).some(row => row.id === now.openNext) ? now.openNext : null, openNext: null, deleting: null }

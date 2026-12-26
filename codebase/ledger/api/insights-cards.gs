@@ -34,6 +34,7 @@ function insightEarning_(months, flows, known, cardKinds, whole, unit) {
       lines: cards > 0 ? [cardsLine] : [], legend: [], charts: [], stack: null, lists: [], tables: [] };
   }
   const kept = roundMoney_(income - spending);
+  const short = shortAfterKeeping_(income, spending, left, whole);
   return {
     key:   'earning',
     title: 'Am I spending less than I earn?',
@@ -43,6 +44,7 @@ function insightEarning_(months, flows, known, cardKinds, whole, unit) {
       { text: 'Over ' + over + ': income ' + whole(income) + ', spending ' + whole(spending) + ', left over ' + whole(left) + '.' },
       { text: !(income > 0) ? 'No income was recorded, so there is no savings rate.'
         : rate === '' ? 'You spent ' + whole(-kept) + ' more than came in. With so little income in the period, a savings rate would mean nothing.'
+        : short !== null ? 'Spending took ' + short.took + ' of your income; after debt repayments and investing you were ' + short.short + ' short.'
         : kept >= 0 ? 'You kept ' + rate + ' of your income: ' + whole(kept) + ' more came in than was spent.'
         : 'You spent ' + whole(-kept) + ' more than came in: a savings rate of ' + rate + '.' },
     ].concat(cards > 0 ? [cardsLine] : []),

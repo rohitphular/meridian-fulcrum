@@ -3,7 +3,7 @@ import { el, esc, store, dockLayout } from './utils.js';
 import { icon, pageHead, card, button } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
 import { FORMS, dockKeys } from '../sections/forms.js';
-import { showMonth, isOlder, chooseCurrent } from './months.js';
+import { showMonth, isOlder, chooseCurrent, monthsAgain } from './months.js';
 import { draw, onDraw, keepFocus, viewMount, failSection, forgetOpeners, focusNext } from './paint.js';
 
 const _byKey = key => SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key);
@@ -384,5 +384,5 @@ export function initNav() {
     if (out !== null && out.closest('[inert]') === null) { e.preventDefault(); out.click(); }
   });
   globalThis.addEventListener?.('popstate', _onPop);
-  onDraw(() => { _syncLayer(); _syncTitle(); });
+  onDraw(() => { _syncLayer(); _syncTitle(); const shown = state[state.section]; if (shown?.status === 'ok') monthsAgain(shown.data); });
 }

@@ -48,7 +48,7 @@ test('every screen with a main button puts it in the title row, first, so the ke
   for (const gone of ['.acc-add', '.goal-add', '.pay-act', '.tx-act>.primary']) assert.equal(css.includes(gone + '{'), false, gone);
   for (const name of ['accounts', 'recurring', 'goals', 'payees', 'transactions']) assert.equal(/class="ctl (acc-add|goal-add|pay-act)"/.test(sourceOf(name)), false, name);
   // The main button's words are the server's: Accounts asks for them since 0.41.
-  assert.match(read('api/accounts-view.gs'), /add_action:\s+\{ key: 'add', label: 'Add account', icon: 'plus', primary: true \}/);
+  assert.match(read('api/accounts-view.gs'), /add_action:\s+\{ key: 'add', label: 'New account', icon: 'plus', primary: true \}/);
 });
 
 test('the title row is one line on a wide window, wraps rather than overflows, and stacks on a phone', () => {

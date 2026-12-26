@@ -4,6 +4,7 @@
 import { report } from './report.js';
 import { batcher } from './batch.js';
 import { MESSAGES, lostChange } from './api-words.js';
+import { follow } from './follow.js';
 
 const GET_TIMEOUT_MS  = 30000;
 const POST_TIMEOUT_MS = 60000;
@@ -133,6 +134,8 @@ let _rememberedHook = null;
 let _batch = null;       // set by batchReads(): questions asked in the same moment go as one request (core/batch.js)
 let _quietly = false;    // inside quietly(): nothing asked raises the loader, nothing remembered is asked for again
 let _preciseAt = 0;      // when a change last said exactly what it wrote to
+let _listing = null;     // inside questionsOf(): what is asked is listed, not sent
+let _first = null;       // the sign-in's own `then` and its answers, until its session is set
 const _flying = new Map();   // key → the answer on its way, so the same question is never asked twice at once
 const PRECISE_MS = 3000;
 
@@ -189,7 +192,9 @@ function _recheck(key, kept, ask) {
 function _get(params, quiet = false) {
   const url = _scriptUrl();
   if (url === null) return Promise.resolve(_fail('not_configured'));
+  if (_listing !== null) { _listing.push(params); return Promise.resolve(_fail('signed_out')); }
   const remembers = _remembers(params) && _signedIn();
+  if (remembers && !quiet && !_quietly) follow.asked(params);
   const one = send => send(`${url}?${new URLSearchParams(_signed(params)).toString()}`, { method: 'GET' });
   // In a batch the loader shows from the asking, not from the sending a moment later: the app never looks idle in between.
   const ask = send => _guard(() => (!remembers || _batch === null ? one(send) : send === _requestNow ? _batch(params, true) : _busy(() => _batch(params, false), 'read')));
@@ -211,22 +216,17 @@ function _get(params, quiet = false) {
   const answer = ask(first).then(response => {
     if (_flying.get(key) === answer) _flying.delete(key);
     if (response.ok !== true || forgotten !== _forgotten) return response;
-    const entry = { token, response, at: Date.now(), checked: true, asking: false, tabs: _tabsOf(response) };
-    _memory.set(key, entry);
-    // Asked with no month (the server's current one) and answered with the
-    // month it is for: it is the answer to the question that names that month
-    // too, which is how the screen asks once the month list has arrived.
-    if (!('month' in params) && /^\d{4}-\d{2}$/.test(response.data.month)) _memory.set(_memoryKey({ ...params, month: response.data.month }), entry);
-    // The same for one insight asked for without its name or its period (the server's own): it is the answer
-    // to the question that names them, which is how the screen asks once something else has been chosen.
-    if (params.action === 'view_insight' && Array.isArray(response.data.views) && Array.isArray(response.data.spans)) {
-      const view = response.data.views.find(one => one.selected === true)?.key, span = response.data.spans.find(one => one.selected === true)?.value;
-      if (typeof view === 'string' && typeof span === 'string') _memory.set(_memoryKey({ ...params, view, span }), entry);
-    }
+    _keep(params, response, token);
     return response;
   });
   _flying.set(key, answer);
   return answer;
+}
+
+// Remembers `response` as the answer to `params`, and to the same question asked in full (core/follow.js).
+function _keep(params, response, token) {
+  const entry = { token, response, at: Date.now(), checked: true, asking: false, tabs: _tabsOf(response) };
+  for (const asked of [params, ...follow.sameAs(params, response.data)]) _memory.set(_memoryKey(asked), entry);
 }
 
 // What core/batch.js sends with: one question, or several as view_batch.
@@ -244,19 +244,23 @@ const _filled = fields => Object.fromEntries(Object.entries(fields).filter(([, v
 // answers a second save of the same draft with the row it already has. The
 // same holds for a new recurring item, account, beneficiary and payee.
 // `quiet` is for a change sent behind the screen (the outbox): nothing covers the page.
-function _send(body, quiet = false) {
+// `then` is what the page asks next (core/follow.js): questions only, so they go in the address, as a GET's do.
+function _send(body, quiet = false, then = []) {
   const url = _scriptUrl();
   if (url === null) return Promise.resolve(_fail('not_configured'));
-  return (quiet ? _requestNow : _request)(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
+  return (quiet ? _requestNow : _request)(then.length === 0 ? url : `${url}?${new URLSearchParams({ then: JSON.stringify(then) })}`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) });
 }
 
 // A change that says what it wrote to (`changed`, 0.47) takes only the answers made from those tabs out of
 // what is remembered. One whose answer was lost may have been saved: everything is forgotten.
 function _post(body, quiet = false) {
-  return _guard(() => _send(_signed(body), quiet)).then(response => {
-    // A problem report is sent behind the screen and is no change of the user's.
-    const own = body.action !== 'log_client_error';
+  // A problem report is sent behind the screen and is no change of the user's.
+  const own = body.action !== 'log_client_error';
+  // What the page would ask next is answered with the change (core/follow.js); a preview changes nothing.
+  const then = own && _session !== null && !String(body.action).startsWith('preview_') ? follow.questions() : [], token = _session?.token, ticket = own ? follow.begin() : undefined;
+  return _guard(() => _send(_signed(body), quiet, then)).then(response => {
     if (response.ok === true && Array.isArray(response.changed)) { _drop(response.changed); if (own) _preciseAt = Date.now(); }
+    if (response.ok === true && Array.isArray(response.then)) { _preciseAt = Date.now(); for (const [params, answer] of follow.answered(then, response.then, ticket)) _keep(params, answer, token); }
     else if (response.ok !== true && own) { _preciseAt = 0; if (LOST_ANSWERS.includes(response.error) || response.error === 'request_failed') _forget(); }
     return own ? lostChange(response) : response;
   });
@@ -297,7 +301,13 @@ async function _clientMeta() {
 
 export const LedgerAPI = {
   // Another session (or none) never sees what this one was answered.
-  setSession:  session => { if ((session?.token ?? null) !== (_session?.token ?? null)) _forget(); _session = session; },
+  setSession:  session => {
+    if ((session?.token ?? null) !== (_session?.token ?? null)) { _forget(); follow.forget(); }
+    _session = session;
+    // The sign-in answered the first screen's questions with the session itself.
+    if (_first !== null && session !== null && session.token === _first.token) { _preciseAt = Date.now(); for (const [params, answer] of _first.answers) _keep(params, answer, session.token); }
+    _first = null;
+  },
   onAuthError: fn => { _authErrorHandler = typeof fn === 'function' ? fn : null; },
   onBusy:      (start, end) => { _busyHooks = { start, end }; },
 
@@ -307,7 +317,7 @@ export const LedgerAPI = {
   // The last answers (see above). recheck: a screen is being opened, so what
   // is remembered is shown and asked for again. forget: after a change, a
   // lock or a sign-out nothing remembered is shown again.
-  recheck:      () => { _visit++; for (const kept of _memory.values()) kept.checked = false; },
+  recheck:      () => { _visit++; follow.visit(); for (const kept of _memory.values()) kept.checked = false; },
   forget:       _forget,
   // After a change (lg:reload): when it has just said what it wrote to, what had to go is gone; otherwise everything goes.
   afterChange:  () => { const precise = _preciseAt !== 0 && Date.now() - _preciseAt < PRECISE_MS; _preciseAt = 0; if (!precise) _forget(); },
@@ -320,7 +330,12 @@ export const LedgerAPI = {
   clientMeta:  () => _busy(_clientMeta, 'read'),
 
   // Sign-in. The PIN and code go in the request body, never in the address.
-  verify:  fields => _send({ action: 'verify', ...fields }),
+  // `then` is what the first screen will ask (core/prefetch.js): answered with the session, in one round trip.
+  verify:  (fields, then = []) => _send({ action: 'verify', ...fields }, false, then).then(response => {
+    if (response.ok === true) _first = { token: response.data.token, answers: follow.answered(then, response.then) };
+    return response;
+  }),
+  questionsOf: fn => { _listing = []; try { fn(); return _listing; } finally { _listing = null; } },   // what `fn` asks, listed and not sent
   // Ends a session on the server. Sent with that session's own token.
   signOut: session => _send({ action: 'sign_out', token: session.token, ...(session.meta ?? {}) }),
 
@@ -414,9 +429,6 @@ export const LedgerAPI = {
   // Debts (task 13). `month` is yyyy-MM; '' means this month.
   viewDebts: month => _get(_filled({ action: 'view_debts', month })),
 
-  // Insights, since 0.31: trends over a span of months. `span` is one of the
-  // values the server offers; '' means the server's own default.
-  viewInsights: span => _get(_filled({ action: 'view_insights', span })),
   // One insight at a time, since 0.45: `view` is one of the server's views,
   // `span` one of its periods; '' for either asks for the server's own. The
   // answer holds every level a click can open, so nothing more is asked for.
@@ -485,6 +497,3 @@ export const LedgerAPI = {
   // drops first, Settings follows the run through localStatus instead.
   localSync:   () => _guard(() => _local('/sync', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ token: _session.token }), noTimeout: true })),
 };
-
-// Used by later tasks; kept here so no other file ever builds a request.
-export const _transport = { get: _get, post: _post };

@@ -101,6 +101,18 @@ function savingsRate_(income, spending) {
   return (percent < 0 ? '\u2212' : '') + Math.abs(percent) + '%';
 }
 
+// The finding when more came in than was spent and yet Left over is below
+// zero (0.52): debt repayments and investing took more than what was kept.
+// "You kept 9% of your income" beside Left over −£339 would read as a
+// contradiction, so the one sentence says both: the share of income that
+// spending took (100% less the savings rate shown beside it) and how far
+// short the period ended. Answers the two as text, { took, short }, for the
+// card's line and the view's headline; null when that is not the case.
+function shortAfterKeeping_(income, spending, left, whole) {
+  if (!(income > 0) || spending > income || !(left < 0)) return null;
+  return { took: (100 - Math.round((income - spending) / income * 100)) + '%', short: whole(-left) };
+}
+
 // Whether a savings rate means anything for these two figures: there was
 // income, and spending was at most twice it.
 function savingsRateMeans_(income, spending) {

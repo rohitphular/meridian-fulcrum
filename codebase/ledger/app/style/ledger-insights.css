@@ -202,3 +202,12 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
   .ins-table .ins-sort{min-width:0;overflow-wrap:anywhere}
   .ins-table .ins-name{flex-wrap:wrap}
 }
+
+/* Round 5: on a phone the two dropdowns stand one over the other, so what each one shows is read whole. */
+@media(max-width:479px){
+  .tools.ins-tools{flex-wrap:wrap}
+  .ins-tools .tools-l,.ins-tools .tools-r{flex:1 1 100%}
+  /* What each shows says what it is (an insight, a period): its word is kept for a screen reader and gives its room to the value. */
+  .ins-pick>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .ins-pick select{--select-inset:8px;padding-left:8px;font-weight:500}
+}

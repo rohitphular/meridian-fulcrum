@@ -173,11 +173,12 @@ test('Home draws the server\u2019s sentence about interest already in Spending, 
   const { cardsNote } = await load('app/sections/home.js');
   assert.equal(cardsNote({ amount: '100.00', text: '£100', show: true, note: '£100 <of> the repayments' }), '<p class="sub home-cards">£100 &lt;of&gt; the repayments</p>');
   assert.deepEqual([cardsNote({ show: false, note: '' }), cardsNote(undefined), cardsNote(null)], ['', '', '']);
-  assert.ok(read('app/sections/home.js').includes('+ cardsNote(d.cards_paid)\n    + cardsNote(d.cost_repaid)\n'));
+  // Since review round 5 it is a line of `how`, behind the disclosure under the tiles (round5-rules-frontend.cjs).
+  assert.ok(read('app/sections/home.js').includes("+ cardsNote(d.cards_paid)\n    + cardsNote(d.rounding)\n    + disclosure(d.how, { className: 'home-how' })\n"));
 });
 
 test('the page, the worker and the backend are version 0.47', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.51';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.51';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.51';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.52';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.52';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.52';/);
 });

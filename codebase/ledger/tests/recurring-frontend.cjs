@@ -91,7 +91,7 @@ test('the page from a real answer: three figures, the rows by date with status, 
   const tiles = [...html.matchAll(/<div class="strip-i(?: lead)?"><div><dt>([^<]+)<\/dt><dd><b(?: class="([a-z]*)")?>([^<]+)<\/b>(?:<small>([^<]+)<\/small>)?<\/dd><\/div><\/div>/g)].map(m => m.slice(1));
   assert.deepEqual(tiles, [['Expected income', 'pos', '£6,400', undefined], ['Commitments', undefined, '£1,240', 'bills and debt repayments'], ['Left after commitments', undefined, '£5,161', undefined]]);
   assert.equal(html.split('<dl class="strip rec-figures">').length, 2);
-  assert.ok(/<button type="button" id="recAdd" class="primary">[\s\S]*?Add recurring transaction<\/button>/.test(html));
+  assert.ok(/<button type="button" id="recAdd" class="primary">[\s\S]*?New recurring transaction<\/button>/.test(html));
   // Rows: the day chip, the name (escaped), one muted line, the amount with "expected" under it.
   const rows = [...html.matchAll(/<div class="row tap" data-open="([^"]+)" role="button" tabindex="0" aria-expanded="false"><span class="datechip" title="[^"]+"><b>(\d+)<\/b>Dec<\/span><div class="body"><div class="t">([^<]+)<\/div><div class="m">([^<]+)<\/div>(?:<div class="fl"><span class="badge b-([a-z]*)">([^<]+)<\/span><\/div>)?(?:<div class="(?:m rt-d|rt-c[^"]*)">(?:<span class="badge b-\w+">[^<]*<\/span>|[^<]*)<\/div>)*<\/div><div class="amt ([a-z]*)">([^<]+)<small>([^<]+)<\/small><\/div><span class="more">[\s\S]*?<\/span><\/div>/g)].map(m => m.slice(2));
   assert.deepEqual(rows, [
@@ -173,7 +173,7 @@ test('the new form: the server\'s lists, the account fields of the chosen subcat
   const form = draft => recurringPage(screen(data, { form: { id: null, sub: null, draft, error: '', stopping: false, endTouched: false } }), options);
   // Spending: Paid from only, the amount labelled with that account's currency, the payee field, day of month.
   let html = form(newDraft(data.form, categories, 'rent'));
-  assert.ok(html.includes('<form class="card acc-form" id="recForm" novalidate autocomplete="off"><div class="card-h"><h2>Add recurring transaction</h2></div>'));
+  assert.ok(html.includes('<form class="card acc-form" id="recForm" novalidate autocomplete="off"><div class="card-h"><h2>New recurring transaction</h2></div>'));
   assert.equal(html.includes('id="recAdd"'), false);
   assert.ok(html.includes('<label for="rec_from">Paid from</label>') && !html.includes('id="rec_to"'));
   assert.ok(html.includes('<label for="recAmount">Expected amount (GBP)</label>'));
@@ -204,7 +204,7 @@ test('the new form: the server\'s lists, the account fields of the chosen subcat
   assert.equal(chosenFrequency(data.form, { frequency: 'hourly' }).value, 'monthly');
   // A refusal shows above the fields and the fields keep what was typed.
   html = recurringPage(screen(data, { form: { id: null, sub: null, draft: { ...blank, name: 'Gym <x>', amount: 'abc' }, error: 'Enter an expected amount greater than zero.', stopping: false, endTouched: false } }), options);
-  assert.ok(/<h2>Add recurring transaction<\/h2><\/div><div class="msg err" role="alert">[\s\S]*?Enter an expected amount greater than zero\./.test(html));
+  assert.ok(/<h2>New recurring transaction<\/h2><\/div><div class="msg err" role="alert">[\s\S]*?Enter an expected amount greater than zero\./.test(html));
   assert.ok(html.includes('value="Gym &lt;x&gt;"') && html.includes('value="abc"'));
 });
 

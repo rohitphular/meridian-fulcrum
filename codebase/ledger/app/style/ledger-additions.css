@@ -293,10 +293,7 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 /* Accounts: a group's heading says how many accounts; its total is in the strip. */
 .acc-n{font-size:var(--text-base);white-space:nowrap}
 
-/* Recurring on a narrow window: a long line is cut to one line with an ellipsis, and read whole once the row is tapped. */
-@media(max-width:719px){
-  .rec-list .rec-item:not(.open) .row .m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
-}
+/* (Recurring on a narrow window: a long line takes a second line since round 5, as on every list; ledger-system.css.) */
 
 /* Home from 1500px: what needs doing stands beside the month's figures, and where the money went runs under both, its
    cards side by side, so no column ends long before the other. */

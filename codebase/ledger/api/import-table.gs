@@ -164,7 +164,7 @@ function previewImportFile_(body) {
   const input = plan.input, type = input.type, counts = plan.counts;
   const shown = input.columns.filter(function(column) { return Object.prototype.hasOwnProperty.call(input.index, column.key); });
   const order = [IMPORT_ROW_REFUSED, IMPORT_ROW_OK, IMPORT_ROW_EXISTS];
-  const tones = { ok: 'done', exists: '', refused: 'warn' };
+  const tones = { ok: 'done', exists: '', refused: 'neg' };
   const rows = plan.rows.slice().sort(function(a, b) { return order.indexOf(a.status) - order.indexOf(b.status) || a.n - b.n; }).map(function(row) {
     const cells = input.rows[row.n].cells;
     return {

@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw, UNREADABLE } from '../core/paint.js';
+import { draw, labelOf, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { newRequestId } from './add.js';
@@ -123,7 +123,7 @@ function _head(d) {
 
 function _page() {
   const r = state.reconcile;
-  const title = r.data?.title ?? '';
+  const title = r.data?.title ?? labelOf('reconcile');
   if (r.status === 'failed') return pageHead(title) + card('', message('err', r.message) + button('Try again', { id: 'recRetry', iconName: 'sync', variant: 'primary' }));
   if (r.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading\u2026</p>');
   const d = r.data;

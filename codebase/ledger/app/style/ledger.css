@@ -210,7 +210,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:719px){.side{display:none}.app{grid-template-columns:minmax(0,1fr)}.top .brand{display:flex}.app:not(.locked) .dock{display:grid}.wrap{padding-bottom:calc(var(--dock) + var(--sab) + 40px)}.tl{grid-template-columns:104px 1fr 56px}.card{padding:14px}.big{font-size:var(--text-8xl)}h1{font-size:var(--text-5xl)}.grid{grid-template-columns:1fr 1fr}.grid>:last-child:nth-child(odd){grid-column:1/-1}}
 @media(max-width:399px){.dock button{letter-spacing:-.02em}}
 @media(max-width:359px){.wrap{padding-left:12px;padding-right:12px}.row{gap:10px}.chip,.datechip{width:34px;height:34px}.row-acts.due{padding-left:46px}}
-@media(prefers-reduced-motion:no-preference){button,.row.tap{transition:background-color .15s,color .15s}}
+@media(prefers-reduced-motion:no-preference){button,.row.tap{transition:background-color var(--dur),color var(--dur)}}
 
 /* toast banner (core/ui.js showMsg) */
 .hidden{display:none!important}

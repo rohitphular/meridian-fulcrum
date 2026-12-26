@@ -439,7 +439,7 @@ test('opening a section draws what it showed last and keeps every open form; a r
   // The lists every form draws from and the header are not asked for again: the add form works from them offline.
   assert.deepEqual([s.options.status, s.settings.status], ['ok', 'ok']);
   const source = read('app/main.js');
-  assert.match(source, /onOpen\(\(\) => \{ paintNotice\(null\); LedgerAPI\.recheck\(\); refreshViews\(state\); \}\);/);
+  assert.match(source, /onOpen\(\(\) => \{ paintNotice\(null\); LedgerAPI\.recheck\(\); refreshViews\(state\); prefetchNear\(\); \}\);/);
   assert.match(source, /document\.addEventListener\('lg:month', \(\) => \{\n\s+paintNotice\(null\);\n\s+LedgerAPI\.recheck\(\);/);
 
   // A field with the focus, a draw that takes it away (Loading…), and a draw that brings it back, all in one turn.

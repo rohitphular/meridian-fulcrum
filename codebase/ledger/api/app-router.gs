@@ -140,7 +140,9 @@ function doPost(e) {
     if (body === null || typeof body !== 'object' || Array.isArray(body)) return fail_('invalid_request');
 
     const meta = extractMeta(body);
-    if (body.action === 'verify') return underLock_(function() { return verify_(body, meta); }, false);
+    // What the page asks next, sent in the address (0.52): answered after the change, in the same request.
+    let then = null; try { then = JSON.parse(e.parameter.then); } catch (_) { then = null; }
+    if (body.action === 'verify') return underLock_(function() { return verify_(body, meta); }, false, then);
 
     if (body.action === 'dev_read') return underLock_(function() { return devRead_(body, meta); }, false);
 
@@ -160,7 +162,7 @@ function doPost(e) {
 
     const handler = lookupAction_(postActions_(), body.action);
     if (handler === null) return fail_('unknown_action');
-    return underLock_(function() { return handler(body); }, true);
+    return underLock_(function() { return handler(body); }, true, then);
   } catch (error) {
     return requestFailure_('doPost', error);
   } finally {
@@ -238,11 +240,16 @@ function devKeyOff_(stored) {
 // in app-versions.gs), whether it succeeded, was refused half way or threw. A
 // change that succeeded and wrote something answers with `changed`: the names
 // of those tabs, which tell the page what it remembers that is no longer true.
-function underLock_(fn, changesData) {
+function underLock_(fn, changesData, then) {
+  // What the page would ask next is answered in the same round trip (0.52, thenAnswered_ in app-read.gs).
+  return json(withMessage_(thenAnswered_(lockedResult_(fn, changesData), then)));
+}
+
+function lockedResult_(fn, changesData) {
   const lock = LockService.getScriptLock();
   let held = false;
   timed_('lock', function() { held = lock.tryLock(10000); });
-  if (!held) return fail_('busy_retry');
+  if (!held) return { ok: false, error: 'busy_retry' };
   try {
     recoverUnfinishedWrite_();
     const result = fn();
@@ -251,11 +258,11 @@ function underLock_(fn, changesData) {
     // What the page must forget: the tabs written to, or '*' when the handler moved everything.
     const answered = result !== null && typeof result === 'object' && result.ok === true;
     if (answered && (changed.length > 0 || EXECUTION_.all)) result.changed = EXECUTION_.all ? ['*'] : changed;
-    return json(withMessage_(result));
+    return result;
   } catch (error) {
     // A handler may have written rows before throwing; what it wrote to is invalidated.
     try { commitVersions_(changesData, false); } catch (_) { console.error('doPost: error=data_version_bump_failed'); }
-    return requestFailure_('doPost', error);
+    return failureResult_('doPost', error);
   } finally {
     lock.releaseLock();
   }
@@ -307,7 +314,7 @@ function errorMessage_(code) {
     account_name_taken:         'Another active account already has this name.',
     account_subtype_invalid:    'Choose a type from the list.',
     account_currency_invalid:   'Choose a currency from the list.',
-    account_ownership_invalid:  'Your share is a number between 0 and 100.',
+    account_ownership_invalid:  'Your share is a number above 0, up to 100.',
     account_tracking_invalid:   'Enter the day the opening balance was true. It cannot be in the future.',
     account_opening_invalid:    'Opening balance must be a number.',
     account_opened_invalid:     'The opening date is not a valid date.',

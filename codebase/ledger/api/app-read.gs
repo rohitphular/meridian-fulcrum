@@ -197,16 +197,48 @@ function readWithTabs_(fn) {
 function viewBatch_(params) {
   let questions = null;
   try { questions = JSON.parse(params.q); } catch (_) { questions = null; }
-  if (!Array.isArray(questions) || questions.length === 0 || questions.length > READ_BATCH_MAX) return { ok: false, error: 'invalid_request' };
-  const valid = questions.every(function(question) {
+  if (!batchReadable_(questions)) return { ok: false, error: 'invalid_request' };
+  return { ok: true, data: { answers: batchAnswers_(questions) } };
+}
+
+// True for a list of questions one request may carry: 1 to READ_BATCH_MAX of { action, …text fields }.
+function batchReadable_(questions) {
+  if (!Array.isArray(questions) || questions.length === 0 || questions.length > READ_BATCH_MAX) return false;
+  return questions.every(function(question) {
     return question !== null && typeof question === 'object' && !Array.isArray(question) && typeof question.action === 'string' && question.action !== 'view_batch'
       && Object.keys(question).every(function(name) { return typeof question[name] === 'string' && READ_META_FIELDS.indexOf(name) === -1 || name === 'action'; });
   });
-  if (!valid) return { ok: false, error: 'invalid_request' };
-  const answers = answerWork_(questions).map(function(item) {
+}
+
+function batchAnswers_(questions) {
+  return answerWork_(questions).map(function(item) {
     const answer = Object.assign({}, withMessage_(item.result));
     if (item.tabs !== null && answer.ok === true) answer.tabs = item.tabs.slice();
     return answer;
   });
-  return { ok: true, data: { answers: answers } };
+}
+
+// ── A change that answers what the page asks next (0.52) ──────────────────────
+
+// A change (or a sign-in) may carry `then`: the questions the page would send
+// the moment it is answered (the screen in front, the header, the bell). They
+// are answered here, after the change has been written, its versions have
+// moved and the lock is released: a read like any other, in an execution of
+// its own, so each answer is exactly what a GET sent next would have been
+// told. One round trip to Google instead of two. Only a change that succeeded
+// is followed; a `then` that cannot be read, or a read that fails, leaves the
+// change's own answer as it is (the page then asks for itself, as before).
+function thenAnswered_(result, then) {
+  if (result === null || typeof result !== 'object' || result.ok !== true || !batchReadable_(then)) return result;
+  // Only what a screen is drawn from: nothing that is a file or a check.
+  const views = then.every(function(question) { return question.action === 'get_options' || question.action.indexOf('view_') === 0; });
+  if (!views) return result;
+  try {
+    newExecution_('read');
+    result.then = batchAnswers_(then);
+  } catch (_) {
+    console.error('thenAnswered_: error=request_failed');
+    delete result.then;
+  }
+  return result;
 }

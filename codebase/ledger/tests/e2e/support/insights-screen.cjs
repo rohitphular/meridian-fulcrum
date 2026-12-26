@@ -74,7 +74,12 @@ function insightsScreen(front) {
   const opened = depth => front().page.waitFor(`document.querySelectorAll('.ins-crumbs li').length === ${depth} && document.querySelector('#insChart svg, #insBody .empty') !== null`, { message: `level ${depth} to be drawn` });
   // The middle of a mark of the chart, in the window.
   const markAt = key => front().page.eval(`(() => { const hit = document.querySelector('#insChart .ch-mark[data-mark=${JSON.stringify(key)}] .ch-hit'); hit.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = hit.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-  const asked = () => front().calls('view_insight').length;
+  // How often the screen itself asked for an insight. Since 0.52 the other insights of the period on screen are
+  // asked for behind it, several in one request (core/prefetch.js): those are not the screen's own and are not counted.
+  const asked = () => {
+    const calls = front().calls('view_insight');
+    return calls.filter(call => calls.filter(other => other.batch === call.batch && other.services === call.services).length === 1).length;
+  };
   return { now, show, over, top, opened, markAt, asked };
 }
 

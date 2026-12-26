@@ -81,6 +81,8 @@ test('the sample files are imported in order, and the statement offers the rows 
   await page.click('#setImport [data-go]');
   await app.says('#view h1', 'Import');
   const choose = async type => {
+    // The heading is there before the answer (0.52): wait for the form itself, or for the way back to it.
+    await page.waitFor('document.getElementById("impFile") !== null || document.querySelector(\'[data-act="reset"]\') !== null', { message: 'Import to be drawn' });
     if (await page.eval('document.getElementById("impFile") === null')) await page.click('[data-act="reset"]');
     await page.choose('#impType', type);
     await page.locate('#impFile');
@@ -169,8 +171,10 @@ test('Home: each month\u2019s Income, Spending, Debt repaid, Invested and Left o
       // The two sentences that say what was counted once.
       if (sum.cardPaid > 0) assert.ok(text.includes(`${whole(sum.cardPaid)} paid to credit card accounts is not counted here`), `${where}, card repayments: ${text}`);
       else assert.ok(!text.includes('is not counted here'), `${where}: no card was repaid, and it says one was: ${text}`);
-      if (sum.costRepaid > 0) assert.ok(text.includes(`${whole(sum.costRepaid)} of the repayments paid interest and fees that were added to the debt`), `${where}, interest repaid: ${text}`);
-      else assert.ok(!text.includes('of the repayments paid interest'), `${where}: no interest was repaid, and it says some was: ${text}`);
+      // (Since review round 5 the second is behind "How this is worked out" under the tiles: it is opened, then read.)
+      const how = await app.page.eval(`(() => { const d = document.querySelector('#homeRoot details.home-how'); if (d === null) return ''; d.open = true; return d.innerText.replace(/\\s+/g, ' ').trim(); })()`);
+      if (sum.costRepaid > 0) assert.ok(how.includes(`${whole(sum.costRepaid)} of the repayments paid interest and fees that were added to the debt`), `${where}, interest repaid: ${how} | ${text}`);
+      else assert.ok(!how.includes('of the repayments paid interest') && !text.includes('of the repayments paid interest'), `${where}: no interest was repaid, and it says some was: ${how} | ${text}`);
     }
   } finally { await showMonth(TODAY.slice(0, 7)).catch(() => {}); }
 }));

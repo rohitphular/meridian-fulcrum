@@ -106,7 +106,9 @@ function validateAccount_(body, existing, context) {
 
   // numeric
   const ownership = textOf_(body.ownership_percent) === '' ? 100 : parseNumber_(body.ownership_percent);
-  if (ownership === null || ownership < 0 || ownership > 100) return fail('account_ownership_invalid');
+  // Above 0 (0.52): an account of which nothing is yours adds nothing to any
+  // figure and is not yours to list. Create, update and import all pass here.
+  if (ownership === null || !(ownership > 0) || ownership > 100) return fail('account_ownership_invalid');
   const openingTyped = moneyField_(body.opening_balance, 'account_opening_invalid');
   if (openingTyped.ok !== true) return openingTyped;
   const opening = openingTyped.value;

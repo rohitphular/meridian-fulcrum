@@ -91,12 +91,16 @@ function startStandIn({ port = 0, clock = null, seed = seedSample, quiet = true 
   function backend(method, url, text) {
     if (method === 'POST') {
       const body = JSON.parse(text);
-      const entry = { method, action: body.action, body: body.action === 'verify' ? null : body };
+      let then = null;
+      try { then = JSON.parse(url.searchParams.get('then')); } catch (_) { then = null; }
+      // `then`: the questions the change was asked to answer besides itself (0.52), or null.
+      const entry = { method, action: body.action, body: body.action === 'verify' ? null : body, then };
       const request = { method, action: body.action };
       calls.push(entry);
       requests.push(request);
-      if (body.action === 'verify') return body.pin === PIN && body.totp === CODE ? signedIn() : { ok: false, error: 'auth', message: 'That PIN or code is not right.' };
-      return counted([entry], request, () => runtime.anon.post(body));
+      // As the backend's own sign-in does (0.52), the first screen's questions are answered with the session.
+      if (body.action === 'verify') return body.pin === PIN && body.totp === CODE ? counted([entry], request, () => runtime.ctx.thenAnswered_(signedIn(), then)) : { ok: false, error: 'auth', message: 'That PIN or code is not right.' };
+      return counted([entry], request, () => runtime.anon.post(body, { then: url.searchParams.get('then') ?? undefined }));
     }
     const params = Object.fromEntries(url.searchParams);
     const request = { method, action: params.action };

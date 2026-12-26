@@ -159,7 +159,7 @@ test('Preview sends the kind and the file as it was read; the preview draws ever
   assert.ok(page.includes('&lt;img src=x onerror=alert(1)&gt; &amp; &quot;Caf\u00e9&quot;'));
   // The rows in the server's order (refused first), each with its number in the file, its status and why.
   const order = [...page.matchAll(/<tr class="imp-(\w+)"><td class="n">(\d+)<\/td><td><span class="badge b-(\w*)">([^<]+)<\/span><\/td><td class="imp-why">([^<]*)<\/td>/g)].map(match => [match[1], match[2], match[3], match[4]]);
-  assert.deepEqual(order, [['refused', '3', 'warning', 'Refused'], ['refused', '5', 'warning', 'Refused'], ['ok', '2', 'positive', 'OK'], ['ok', '4', 'positive', 'OK']]);
+  assert.deepEqual(order, [['refused', '3', 'danger', 'Refused'], ['refused', '5', 'danger', 'Refused'], ['ok', '2', 'positive', 'OK'], ['ok', '4', 'positive', 'OK']]);
   for (const row of t.rows) if (row.reason !== '') assert.ok(page.includes(row.reason.replace(/&/g, '&amp;')), row.reason);
   assert.match(page, /<button type="button" class="primary" data-act="commit-file"><svg[\s\S]*?<\/svg>Import 2 payees<\/button>/);
   // The list narrows to one status, by the server's keys.

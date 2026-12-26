@@ -86,9 +86,15 @@ export function xyChart(chart, { width, height = 320, selected = '', prefix = ''
     const dots = lines.map(n => {
       const value = bucket.values[n];
       if (value === null || value === undefined) return '';
-      // The figure sits over its point, or under it where the line dips there, so the line never runs through it.
+      // The figure sits over its point, on the clear side of the line where there is one: over a peak (both lines
+      // leave downwards), under a trough (both leave upwards, when there is room above the axis). Where the line
+      // runs through either place, it is under the point when the point is below its neighbours and over it if not;
+      // on a level line it is over the point.
       const near = [buckets[i - 1], buckets[i + 1]].map(other => (other === undefined || other.gap === true ? null : other.values[n])).filter(other => typeof other === 'number');
-      const dips = near.length > 0 && value < near.reduce((sum, other) => sum + other, 0) / near.length && y(value) + 24 < plotBottom;
+      const half = Math.min(x.step, textWidth(typeof texts[n] === 'string' ? texts[n] : '', 12) / 2 + 2) / Math.max(1, x.step);
+      const reach = near.map(other => (y(other) - y(value)) * half);
+      const overHit = reach.some(d => d < -5), underHit = reach.some(d => d > 5), room = y(value) + 24 < plotBottom;
+      const dips = room && (overHit !== underHit ? overHit : overHit && value < near.reduce((sum, other) => sum + other, 0) / near.length);
       const label = L.direct && bars.length === 0 && typeof texts[n] === 'string' && texts[n] !== ''
         ? `<text class="ch-dl" x="${_n(x.mid(i))}" y="${_n(y(value) + (dips ? 21 : -12))}" text-anchor="middle">${esc(texts[n])}</text>` : '';
       return `<circle class="ch-dot ch-s${slotOf(series[n].slot)}" cx="${_n(x.mid(i))}" cy="${_n(y(value))}" r="4.5"/>${label}`;

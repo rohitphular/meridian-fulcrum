@@ -21,7 +21,7 @@ function insightFlowView_(f) {
     nodes[root] = insBare_(root, crumb, (count === 0 ? 'Nothing was recorded ' : 'No income or spending was recorded ') + insIn_(months) + '.');
     return { root: root, nodes: nodes };
   }
-  const rate = savingsRate_(income, spending), kept = roundMoney_(income - spending);
+  const rate = savingsRate_(income, spending), kept = roundMoney_(income - spending), short = shortAfterKeeping_(income, spending, left, whole);
   const over = insightOver_(months, known.length, unit);
   const listed = insightListed_(f);
   const rows = insightSpendRows_(f, listed.pieceOf);
@@ -34,6 +34,7 @@ function insightFlowView_(f) {
   const rateOf = function(flow) { const text = savingsRate_(flow.income, flow.spending); return text === '' ? '\u2013' : text; };
   nodes[root] = insNode_(root, crumb, {
     headline: !(income > 0) ? whole(spending) + ' was spent over ' + over + ', and no income was recorded.'
+      : short !== null ? 'Spending took ' + short.took + ' of your income, and after debt repayments and investing you were ' + short.short + ' short over ' + over + ': ' + whole(income) + ' came in and ' + whole(spending) + ' was spent.'
       : kept >= 0 ? 'You kept ' + (rate === '' ? whole(kept) : rate) + ' of your income over ' + over + ': ' + whole(income) + ' came in and ' + whole(spending) + ' was spent.'
       : 'You spent ' + whole(-kept) + ' more than came in over ' + over + ': ' + whole(income) + ' came in and ' + whole(spending) + ' was spent.',
     stats: [

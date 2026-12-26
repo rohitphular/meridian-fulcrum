@@ -96,10 +96,65 @@ function sheetProblems_() {
   return found;
 }
 
+// A tab the book cannot be read without is no longer in the sheet (0.52). A
+// read never makes a tab and reads a missing one as empty, which is right for
+// a new book and silently wrong for one whose tab was deleted or renamed by
+// hand: every screen then reads as if nothing had been recorded. A missing
+// tab is told from a new book by what else the sheet holds, never by a guess:
+//   accounts      any tab whose rows each belong to an account has rows
+//   transactions  transaction_beneficiaries or account_checkpoints has rows:
+//                 the first is written with every spending transaction, the
+//                 second when history leaves the sheet
+//   categories    accounts or transactions has rows (the lists are seeded
+//                 together, before the first account can be made)
+// A book with accounts and no transaction yet has no transactions tab, and
+// that is in order. The settings tab is not looked for: it first appears with
+// the first setting changed, so a book without one cannot be told from one
+// that lost it. Nothing is written, made or repaired here.
+function sheetMissingTabs_() {
+  const rows = {};
+  // -1 for no such tab, otherwise how many rows it has under its header.
+  const count = function(name) {
+    if (!Object.prototype.hasOwnProperty.call(rows, name)) {
+      const sheet = existingSheet_(name);
+      rows[name] = sheet === null ? -1 : Math.max(0, sheet.getLastRow() - 1);
+    }
+    return rows[name];
+  };
+  const some = function(names) { return names.some(function(name) { return count(name) > 0; }); };
+  const ofAccounts = [TRANSACTIONS_SHEET, TRANSACTION_BENEFICIARIES_SHEET, ACCOUNT_TERMS_SHEET, ACCOUNT_VALUATIONS_SHEET, RECURRING_SHEET, GOALS_SHEET, RECONCILIATIONS_SHEET, ACCOUNT_CHECKPOINTS_SHEET];
+  const found = [];
+  if (count(ACCOUNTS_SHEET) === -1 && some(ofAccounts)) {
+    found.push({ tab: ACCOUNTS_SHEET, section: 'accounts', what: 'so every screen reads as if there were no accounts' });
+  }
+  if (count(TRANSACTIONS_SHEET) === -1 && some([TRANSACTION_BENEFICIARIES_SHEET, ACCOUNT_CHECKPOINTS_SHEET])) {
+    found.push({ tab: TRANSACTIONS_SHEET, section: 'transactions', what: 'so every screen reads as if nothing had been recorded' });
+  }
+  if (count(CATEGORIES_SHEET) === -1 && some([ACCOUNTS_SHEET, TRANSACTIONS_SHEET])) {
+    found.push({ tab: CATEGORIES_SHEET, section: 'categories', what: 'so no transaction has a category and the totals leave them all out' });
+  }
+  return found;
+}
+
 // The same as items for the bell and Home (attention-core.gs): the first few
 // row by row, the rest counted. A check that fails says nothing: it is never
 // the reason a screen does not load.
 function attentionSheet_() {
+  const item = function(key, text, section, at) {
+    return { key: 'sheet:' + key, kind: 'sheet', tone: 'warn', icon: 'alert', text: text, section: section, open: '', month: '', _rank: -1, _date: String(1000 + at), _name: '' };
+  };
+  // A tab that is gone is said alone (0.52): rows that name what was in it
+  // (a transaction's account, its category) are its consequence, not more faults.
+  let missing = [];
+  try { missing = sheetMissingTabs_(); }
+  catch (error) { console.warn('attentionSheet_: error=missing_tabs_failed'); }
+  if (missing.length > 0) {
+    console.warn('attentionSheet_: missing_tabs=' + missing.length);
+    return missing.map(function(tab, at) {
+      return item('missing:' + tab.tab, 'The ' + tab.tab + ' tab is missing from the sheet, ' + tab.what
+        + '. Restore it from the sheet\u2019s version history (File, Version history) before you record anything new, or give the tab its name back if it was renamed.', tab.section, at);
+    });
+  }
   let found = [];
   try { found = sheetProblems_(); }
   catch (error) {
@@ -108,9 +163,6 @@ function attentionSheet_() {
     return [];
   }
   if (found.length > 0) console.warn('attentionSheet_: problems=' + found.length);
-  const item = function(key, text, section, at) {
-    return { key: 'sheet:' + key, kind: 'sheet', tone: 'warn', icon: 'alert', text: text, section: section, open: '', month: '', _rank: -1, _date: String(1000 + at), _name: '' };
-  };
   const items = found.slice(0, SHEET_CHECK_SHOWN).map(function(problem, at) {
     return item(problem.tab + ':' + problem.row + ':' + at,
       'In the sheet, row ' + problem.row + ' of the ' + problem.tab + ' tab ' + problem.what + '. Correct it in the sheet.', problem.section, at);

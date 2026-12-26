@@ -246,6 +246,7 @@ test('the Accounts form\u2019s title, its buttons and every toast are the server
     // The main button, and the button of the empty screen, say what add_action says.
     data.add_action.label = NASTY;
     data.form.new_title = `${NASTY} title`;
+    data.form.add_label = NASTY;   // round 5: the form's own button (Add account) is the form's word, not the main button's (New account)
     await p.show();
     assert.ok(strip(p.html()).includes(`<button type="button" id="accAdd" class="primary">${ESCAPED}</button>`));
     await p.press({ id: 'accAdd' });
@@ -259,7 +260,7 @@ test('the Accounts form\u2019s title, its buttons and every toast are the server
     assert.deepEqual([p.sent('update_account').length, p.toast().text, p.events], [1, 'Changes saved.', [null]]);
   } finally { p.done(); }
   const source = read('app/sections/accounts.js');
-  for (const words of ['Add account', 'Save changes', 'Close account', 'Close this account', 'Yes, close', 'Account closed', 'Account added', 'Changes saved', 'Valuation saved', 'Tap an account', 'Closed accounts', 'open again']) {
+  for (const words of ['Add account', 'New account', 'Save changes', 'Close account', 'Close this account', 'Yes, close', 'Account closed', 'Account added', 'Changes saved', 'Valuation saved', 'Tap an account', 'Closed accounts', 'open again']) {
     assert.equal(source.includes(words), false, words);
   }
   assert.equal(/add_action[^\n]*\?[^\n]*:\s*\{ label:/.test(source), false);   // no stand-in for the server's button

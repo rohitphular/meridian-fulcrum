@@ -244,5 +244,5 @@ test('view_transactions says which actions a narrow screen folds: all but Select
 });
 
 test('the version is 0.47', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.51');
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.52');
 });

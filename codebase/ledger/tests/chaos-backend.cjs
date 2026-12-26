@@ -158,7 +158,7 @@ test('the sheet check reads through the app’s own readers, writes nothing and 
   const source = fs.readFileSync(path.join(API, 'sheet-check.gs'), 'utf8');
   const code = source.split('\n').filter(line => !/^\s*\/\//.test(line)).join('\n');
   assert.doesNotMatch(code, /getSheetByName|appendRow|setValue|appendObject_|updateObject_|PropertiesService|CacheService/);
-  for (const line of code.split('\n').filter(text => /console\./.test(text))) assert.match(line, /console\.warn\('attentionSheet_: (error=sheet_check_failed'|problems=' \+ found\.length)\)/);
+  for (const line of code.split('\n').filter(text => /console\./.test(text))) assert.match(line, /console\.warn\('attentionSheet_: (error=sheet_check_failed'|error=missing_tabs_failed'|problems=' \+ found\.length|missing_tabs=' \+ missing\.length)\)/);
   // The bell still answers when the check itself cannot run.
   const w = world();
   w.runtime.ctx.sheetProblems_ = () => { throw new Error('boom'); };

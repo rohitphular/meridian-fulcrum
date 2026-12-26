@@ -295,11 +295,12 @@ function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock =
   };
   const within = (method, run) => { handEdits(); try { return held(method, run); } finally { noteTabs(); } };
   const rawGet = parameter => within('GET', () => read(ctx.doGet({ parameter })));
-  const rawPost = body => within('POST', () => read(ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } })));
+  // `parameter` is what the address carried (`then`, 0.52).
+  const rawPost = (body, parameter = {}) => within('POST', () => read(ctx.doPost({ parameter, postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } })));
   const token = signedIn && typeof ctx.createSession_ === 'function' ? ctx.createSession_().token : null;
   const sign = fields => (token === null || typeof fields !== 'object' || fields === null || 'token' in fields ? fields : { ...fields, token });
   const get = parameter => rawGet(sign(parameter));
-  const post = body => rawPost(sign(body));
+  const post = (body, parameter) => rawPost(sign(body), parameter);
   const anon = { get: rawGet, post: rawPost };
   // What one request cost: `services.reset()` before it, `services.read()` after.
   noteTabs();

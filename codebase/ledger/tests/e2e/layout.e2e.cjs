@@ -55,7 +55,7 @@ async function at(one, [width, height], key) {
 
 // ── The title row ─────────────────────────────────────────────────────────────
 
-const MAIN = { transactions: 'New transaction', accounts: 'Add account', recurring: 'Add recurring transaction', goals: 'New goal', payees: 'New payee' };
+const MAIN = { transactions: 'New transaction', accounts: 'New account', recurring: 'New recurring transaction', goals: 'New goal', payees: 'New payee' };
 
 test('from 1280px up the main button shares the title\u2019s row, at its right, and is the first thing the keyboard reaches', attempt(() => app, async () => {
   for (const size of WIDTHS) {
@@ -141,12 +141,16 @@ test('Insights: Show and Period are one row at 375, 768, 1100, 1280, 1500 and 20
       const where = `Insights at ${width - less}px`;
       assert.deepEqual([now.selects, now.buttons, now.labels], [2, 0, ['Show', 'Period']], where);
       assert.deepEqual(now.periods, ['Last 7 days', 'Last week', 'Last 30 days', 'Last month', 'Last 6 months', 'Last 12 months', 'This year'], where);
-      assert.ok(Math.abs(now.show.top - now.period.top) <= 1, `${where}: the two dropdowns are on two rows (${now.show.top}, ${now.period.top})`);
-      assert.ok(now.show.right <= now.period.left, `${where}: the dropdowns overlap`);
+      // Round 5: under 480px the two stand one over the other, each as wide as the screen, so what each shows is read whole.
+      if (now.wide < 480) assert.ok(now.period.top >= now.show.top + now.show.height && Math.abs(now.show.width - now.period.width) <= 1, `${where}: the two dropdowns are not one over the other (${now.show.top}, ${now.period.top})`);
+      else {
+        assert.ok(Math.abs(now.show.top - now.period.top) <= 1, `${where}: the two dropdowns are on two rows (${now.show.top}, ${now.period.top})`);
+        assert.ok(now.show.right <= now.period.left, `${where}: the dropdowns overlap`);
+      }
       assert.ok(now.period.right <= Math.min(now.wide, now.view) + 1 && now.over === 0, `${where}: the row runs past the screen (${now.period.right} of ${now.wide})`);
       assert.ok(now.show.height >= 44 && now.period.height >= 44, `${where}: a dropdown is under 44px tall`);
       assert.ok(now.show.width >= 120 && now.period.width >= 120, `${where}: a dropdown is too narrow to read (${now.show.width}, ${now.period.width})`);
-      assert.ok(now.bar.height <= (width < 720 ? 76 : 48), `${where}: the toolbar is ${now.bar.height}px tall`);
+      assert.ok(now.bar.height <= (now.wide < 480 ? 100 : width < 720 ? 76 : 48), `${where}: the toolbar is ${now.bar.height}px tall`);
     }
   }
   // How the keyboard moves in a chart is for a screen reader only: tied to the chart, and not on the page.
@@ -200,19 +204,21 @@ test('the list starts near the top of the body at 1280px and at 2000px, with row
   await bare.page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
 
-test('an empty list is one line with what to do about it beside the words, and the button opens the form', attempt(() => bare, async () => {
+test('an empty list is one line of words; what to do about it is the main button beside the title, said once, and it opens the form', attempt(() => bare, async () => {
   const page = bare.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  for (const [key, words, opens] of [['accounts', 'Add account', '#accForm, .acc-form'], ['goals', 'New goal', '#view form, #view .goal-form'], ['payees', 'New payee', '#payForm']]) {
+  for (const [key, words, opens] of [['accounts', 'New account', '#accForm, .acc-form'], ['goals', 'New goal', '#view form, #view .goal-form'], ['payees', 'New payee', '#payForm']]) {
     await bare.open(key);
     await bare.idle();
-    const empty = await page.eval(`(() => { const n = document.querySelector('#view .empty'); if (n === null) return null; const b = n.querySelector('button');
-      return { height: Math.round(n.getBoundingClientRect().height), words: b === null ? '' : b.textContent.trim() }; })()`);
+    // Round 5: the head's main button is the one next action; the empty line does not show a second one with the same words.
+    const empty = await page.eval(`(() => { const n = document.querySelector('#view .empty'); if (n === null) return null; const b = document.querySelector('#view .ph-acts button.primary');
+      return { height: Math.round(n.getBoundingClientRect().height), words: b === null ? '' : b.textContent.trim(), shown: [...n.querySelectorAll('button')].filter(x => x.getBoundingClientRect().width > 0).length }; })()`);
     assert.ok(empty !== null, key + ': no empty state');
     assert.equal(empty.words, words, key);
+    assert.equal(empty.shown, 0, key + ': the empty line repeats the main button');
     assert.ok(empty.height <= 60, `${key}: the empty state is ${empty.height}px tall`);
     await assertSound(page, key + ', empty');
-    await page.click('#view .empty button');
+    await page.click('#view .ph-acts button.primary');
     await page.locate(opens);
     await bare.idle();
     await assertSound(page, key + ', empty, form open');
@@ -356,7 +362,7 @@ test('Insights offers seven insights and seven periods, and each of the four sho
     }
     // The period is a dropdown beside the first there too (0.46): both in one row, both inside the screen, both 44px.
     assert.equal(await page.eval(`(() => { const a = document.querySelector('#insView').getBoundingClientRect(), b = document.querySelector('#insSpan').getBoundingClientRect();
-      return Math.abs(a.top - b.top) <= 1 && a.right <= b.left && b.right <= document.documentElement.clientWidth && a.height >= 44 && b.height >= 44 && document.querySelector('#insSpan').value === ${JSON.stringify(span)}; })()`), true, label + ': the two dropdowns are not one row');
+      return (document.documentElement.clientWidth < 480 ? b.top >= a.bottom : Math.abs(a.top - b.top) <= 1 && a.right <= b.left) && b.right <= document.documentElement.clientWidth && a.height >= 44 && b.height >= 44 && document.querySelector('#insSpan').value === ${JSON.stringify(span)}; })()`), true, label + ': the two dropdowns are not one row');
     await assertSound(page, 'Insights, ' + label + ', phone, dark');
   }
   await page.setMedia({ dark: false });

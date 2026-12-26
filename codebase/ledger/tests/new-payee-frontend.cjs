@@ -86,7 +86,8 @@ test('the api has createPayee: a signed POST that carries the fields and the dra
     LedgerAPI.setSession({ token: 'tok', expires_at: new Date(Date.now() + 60000).toISOString() });
     globalThis.fetch = async (url, options) => { seen.push({ url, options }); return { ok: true, json: async () => ({ ok: true, data: {} }) }; };
     await LedgerAPI.createPayee({ name: 'Corner Shop', payee_type_key: '', request_id: ID });
-    assert.deepEqual([seen[0].url, seen[0].options.method, JSON.parse(seen[0].options.body)],
+    // (The address also carries what the page asks next, since 0.52: questions only.)
+    assert.deepEqual([seen[0].url.split('?')[0], seen[0].options.method, JSON.parse(seen[0].options.body)],
       ['https://script.example/exec', 'POST', { action: 'create_payee', name: 'Corner Shop', payee_type_key: '', request_id: ID, token: 'tok' }]);
   } finally {
     globalThis.fetch = realFetch;

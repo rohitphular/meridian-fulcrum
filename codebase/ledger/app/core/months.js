@@ -106,6 +106,20 @@ export function showMonth(wanted) {
   if (wanted && (state.months.status === 'idle' || state.months.status === 'failed')) _load();
 }
 
+// The list failed (an answer that could not be read, at boot) and a month
+// screen has since drawn an answer of its own: the server is answering again,
+// so the list is asked for again by itself and its retry button goes once it
+// loads (0.52). Once per answer a screen draws (`answer`: what the screen was
+// drawn from), so a list that keeps failing is not asked for with every draw.
+let _againFor = null;
+export function monthsAgain(answer) {
+  if (!_wanted || state.months.status !== 'failed' || answer === null || answer === undefined || answer === _againFor) return false;
+  _againFor = answer;
+  _load();
+  paintMonth();
+  return true;
+}
+
 // Pure: view_months' answer can be drawn as it is.
 export function monthsReadable(answer) {
   return answer !== null && typeof answer === 'object' && typeof answer.current === 'string' && Array.isArray(answer.months)

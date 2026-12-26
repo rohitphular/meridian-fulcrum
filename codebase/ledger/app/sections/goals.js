@@ -165,7 +165,7 @@ function _form(g, d) {
     + `<div class="field"><label for="goalDate">${esc(info.date_label)}</label><input id="goalDate" data-field="target_on" type="date" min="${esc(info.date_min)}" max="${esc(info.date_max)}" value="${esc(draft.target_on)}">`
     + `<span class="hint">${esc(info.date_hint)}</span></div>`
     + `<div class="field wide"><span class="hint">${esc(info.note)}</span><div class="ctl">`
-    + `<button type="submit" class="primary" id="goalSave"${none ? ' disabled' : ''}>${icon('check')}${esc(info.save_label)}</button>${button(info.cancel_label, { id: 'goalCancel', iconName: 'x' })}</div></div>`
+    + `<button type="submit" class="primary" id="goalSave"${none ? ' disabled' : ''}>${icon(f.id === null ? 'plus' : 'check')}${esc(f.id === null ? info.add_save_label : info.save_label)}</button>${button(info.cancel_label, { id: 'goalCancel', iconName: 'x' })}</div></div>`
     + '</div></form>';
 }
 
@@ -225,7 +225,7 @@ function _saved(text) {
   document.dispatchEvent(new CustomEvent('lg:reload'));
 }
 
-export const GOAL_CORRECTION_TEXT = 'This was already saved the first time, before you changed it. Your changes are still here: press Save goal to apply them.';
+export const GOAL_CORRECTION_TEXT = 'This was already saved the first time, before you changed it. Your changes are still here: press Save changes to apply them.';
 
 // Pure: true when the server answered "already saved" for a new goal whose
 // form has been changed since it was first sent.

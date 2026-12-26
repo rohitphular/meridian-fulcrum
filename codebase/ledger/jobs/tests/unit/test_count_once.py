@@ -222,6 +222,21 @@ def test_interest_added_to_a_loan_and_a_repayment_to_it():
     assert (figures["repaid"], figures["cost_repaid"], figures["left"]) == (400.0, 100.0, 2500.0)
 
 
+def test_the_sentence_about_interest_repaid_is_a_line_of_how_as_view_home_sends_it():
+    """Review round 5: Home draws it behind the disclosure under the tiles (home-core.gs `how`)."""
+    book = _book()
+    _pay(book)
+    _add(book, "interest-charged", 5, "loan", "100")
+    _repay(book, "bank", "loan", "500", 20)
+    home = home_view(book, "2026-11")
+    assert home["how"] == {"label": "How this is worked out", "lines": ["\u00a3100" + COST]}
+    assert home["how"]["lines"] == [home["cost_repaid"]["note"]]
+    # Nothing repaid interest: no line, and so no disclosure.
+    plain = _book()
+    _pay(plain)
+    assert home_view(plain, "2026-11")["how"] == {"label": "How this is worked out", "lines": []}
+
+
 def test_interest_paid_from_the_bank_changes_nothing():
     book = _book()
     _pay(book)
@@ -267,3 +282,15 @@ def test_whole_pound_figures_that_are_one_apart_come_with_the_sum_to_the_penny()
 
 def test_whole_pound_figures_that_add_up_come_with_nothing():
     assert _first_case("GBP")["rounding"] == {"show": False, "note": ""}
+
+
+def test_home_of_a_book_with_no_account_offers_the_account_first():
+    """As the app's own view_home since 0.52: a transaction needs an account to be recorded in."""
+    book = _book()
+    bar = home_view(book, "2026-11")["bar"]
+    assert (bar["add_label"], bar["add_section"]) == ("New transaction", "add")
+    assert bar["empty_text"].startswith("Nothing recorded in November 2026 yet.")
+    book.accounts = []
+    bar = home_view(book, "2026-11")["bar"]
+    assert (bar["add_label"], bar["add_section"]) == ("New account", "accounts")
+    assert bar["empty_text"] == "There is no account yet. Add your first account, then record what comes in and goes out."

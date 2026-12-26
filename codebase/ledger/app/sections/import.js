@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw, fill, UNREADABLE } from '../core/paint.js';
+import { draw, fill, labelOf, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
@@ -130,7 +130,7 @@ function _head(title, words) {
 function _page() {
   const imp = state.import;
   const type = imp.status === 'ok' ? chosenType(imp.data, imp.type) : null;
-  const title = type?.title ?? imp.data?.title ?? '';
+  const title = type?.title ?? imp.data?.title ?? labelOf('import');
   if (imp.status === 'failed') return pageHead(title) + card('', message('err', imp.message) + button('Try again', { id: 'impRetry', iconName: 'sync', variant: 'primary' }));
   if (imp.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status" aria-busy="true">\u2026</p>');
   const d = imp.data;

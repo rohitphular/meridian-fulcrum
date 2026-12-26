@@ -250,25 +250,25 @@ test('a debt with a running monthly repayment schedule is paced by the schedule,
   const g = w.goal(w.made.loan);
   assert.equal(-balance(w.runtime, w.ids.loan), 5000);
   assert.deepEqual([g.progress, g.total, g.needed, g.pace, g.pace_source], ['0.00', '4000.00', '4000.00', '200.00', 'schedule']);   // down to 1,000: 4,000 to repay
-  assert.equal(4000 / 200, 20);                  // December 2026 and 20 months: August 2028
-  assert.deepEqual([g.state, g.status_text], ['on_track', 'At \u00a3200 a month you reach it in Aug 2028.']);
-  assert.deepEqual(g.facts.slice(3), [{ label: 'Owe no more than', text: '\u00a31,000.00' }, { label: 'Repayment schedule', text: '\u00a3200 a month, from Recurring' }, { label: 'At this pace', text: 'Aug 2028' }]);
+  assert.equal(4000 / 200, 20);                  // 20 payments, December's (the 25th, still to come on the 21st) the first: July 2028
+  assert.deepEqual([g.state, g.status_text], ['on_track', 'At \u00a3200 a month you reach it in Jul 2028.']);
+  assert.deepEqual(g.facts.slice(3), [{ label: 'Owe no more than', text: '\u00a31,000.00' }, { label: 'Repayment schedule', text: '\u00a3200 a month, from Recurring' }, { label: 'At this pace', text: 'Jul 2028' }]);
   assert.equal(g.values.target_amount, '1000');
   // The same monthly figure Debts shows for it.
   const debt = saved(w.runtime.get({ action: 'view_debts' })).debts.find(row => row.id === w.ids.loan);
   assert.equal(debt.monthly, g.pace);
-  // With a date the schedule is what is compared: 4,000 over 20 months needs 200.
-  saved(w.post({ action: 'update_goal', id: g.id, expected_updated_at: g.updated_at, ...g.values, target_on: '2028-08-31' }));
+  // With a date the schedule is what is compared: after December's 200, 3,800 over the 19 months to July needs 200.
+  saved(w.post({ action: 'update_goal', id: g.id, expected_updated_at: g.updated_at, ...g.values, target_on: '2028-07-31' }));
   assert.equal(w.goal(g.id).status_text, 'On track: your schedule repays \u00a3200 a month and you need \u00a3200.');
-  saved(w.post({ action: 'update_goal', id: g.id, expected_updated_at: w.stamp(g.id), ...g.values, target_on: '2028-07-31' }));
-  assert.equal(w.goal(g.id).status_text, 'Behind: your schedule repays \u00a3200 a month and you need \u00a3210.53; at this pace you reach it in Aug 2028.');
+  saved(w.post({ action: 'update_goal', id: g.id, expected_updated_at: w.stamp(g.id), ...g.values, target_on: '2028-06-30' }));
+  assert.equal(w.goal(g.id).status_text, 'Behind: your schedule repays \u00a3200 a month and you need \u00a3211.11; at this pace you reach it in Jul 2028.');
 
   // The schedule is stopped: it ends today, so it no longer runs, and nothing was ever repaid.
   const schedule = objects(w.runtime, 'recurring_transactions')[0];
   saved(w.post({ action: 'stop_recurring', id: schedule.id, expected_updated_at: w.runtime.ctx.isoText_(schedule.updated_at) }));
   const stopped = w.goal(g.id);
   assert.deepEqual([stopped.pace, stopped.pace_source, stopped.state], ['0.00', 'recent', 'behind']);
-  assert.equal(stopped.status_text, 'Behind: on balance nothing was repaid over the last 3 full months and you need \u00a3210.53 a month.');
+  assert.equal(stopped.status_text, 'Behind: on balance nothing was repaid over the last 3 full months and you need \u00a3222.22 a month.');
 });
 
 test('not enough history yet is said, with what each month needs; an account that is closed stops its goal and says what to do', () => {
@@ -382,8 +382,8 @@ test('the form is the server\u2019s: the kinds, the fields each has, the account
   assert.deepEqual(names('save').sort(), ['Emergency', 'HDFC', 'Holiday pot', 'ISA', 'Monzo', 'New pot']);
   assert.deepEqual(names('pay-off').sort(), ['Barclaycard', 'Car loan']);
   assert.deepEqual([form.name_max, form.date_min, form.date_max], [80, '2026-12-22', '2100-12-31']);
-  assert.deepEqual([form.new_title, form.edit_title, form.name_label, form.kind_label, form.save_label, form.cancel_label, form.accounts_label],
-    ['New goal', 'Edit goal', 'Name', 'Kind of goal', 'Save goal', 'Cancel', 'Open Accounts']);
+  assert.deepEqual([form.new_title, form.edit_title, form.name_label, form.kind_label, form.add_save_label, form.save_label, form.cancel_label, form.accounts_label],
+    ['New goal', 'Edit goal', 'Name', 'Kind of goal', 'Add goal', 'Save changes', 'Cancel', 'Open Accounts']);
   for (const kind of form.kinds) for (const field of kind.fields) assert.ok(field.label.length > 0 && field.hint.length > 0);
   // With no debt at all the kind says so.
   const none = world({ goals: false });

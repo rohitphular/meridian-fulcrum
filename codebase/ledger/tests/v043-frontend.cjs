@@ -191,10 +191,11 @@ test('an import preview carries each row\u2019s reason twice in the markup, and 
 
 // ── Small things ──────────────────────────────────────────────────────────────
 
-test('a group of categories is one block that a column never parts; a long Recurring line is cut on a phone until its row is opened', () => {
+test('a group of categories is one block that a column never parts; a long Recurring line takes a second line on a phone, as on every list (round 5)', () => {
   assert.ok(read('app/sections/categories.js').includes('`<div class="cat-group"><div class="day">'));
   assert.ok(css.includes('.cat-group{break-inside:avoid}'));
-  assert.ok(css.includes('.rec-list .rec-item:not(.open) .row .m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}'));
+  assert.equal(css.includes('.rec-list .rec-item:not(.open) .row .m{white-space:nowrap'), false);
+  assert.ok(read('app/style/ledger-system.css').includes('.row .m:not(.rt-d){white-space:normal;overflow-wrap:anywhere}'));
   assert.ok(css.includes('.kvt tr:has(button.link)>*{vertical-align:middle}'));
 });
 

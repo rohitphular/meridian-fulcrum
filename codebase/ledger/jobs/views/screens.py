@@ -97,6 +97,8 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
     essential, discretionary, borrowed, count, cards = figures["essential"], figures["discretionary"], figures["borrowed"], figures["count"], figures["cards"]
     cost_repaid = figures["cost_repaid"]
     net_worth = book.net_worth(missing)
+    # A book with no account cannot take a transaction: Home then offers the account first (0.52).
+    no_account = not any(account["is_active"] is True for account in book.accounts)
 
     def total(amount: float) -> str:
         return book.money(amount, display, 0)
@@ -138,10 +140,13 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
         "bar": {
             "label": "How the month\u2019s income was used",
             "show": whole > 0,
-            "empty_text": f"Nothing recorded in {label} yet. Add the first transaction to see where the money goes."
+            "empty_text": "There is no account yet. Add your first account, then record what comes in and goes out."
+            if no_account
+            else f"Nothing recorded in {label} yet. Add the first transaction to see where the money goes."
             if count == 0
             else f"No income, spending, repayment or investing recorded in {label} yet.",
-            "add_label": "New transaction",
+            "add_label": "New account" if no_account else "New transaction",
+            "add_section": "accounts" if no_account else "add",
             "parts": [
                 {
                     "key": key,
@@ -183,6 +188,13 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
             "note": total(cost_repaid) + " of the repayments paid interest and fees that were added to the debt. That is already in Spending, so it is not in Debt repaid as well."
             if cost_repaid > 0
             else "",
+        },
+        # Drawn behind the disclosure under the tiles, as view_home sends it (home-core.gs).
+        "how": {
+            "label": "How this is worked out",
+            "lines": [total(cost_repaid) + " of the repayments paid interest and fees that were added to the debt. That is already in Spending, so it is not in Debt repaid as well."]
+            if cost_repaid > 0
+            else [],
         },
         "rounding": _rounding(book, display, income, spending, repaid, invested, left),
         "where": {

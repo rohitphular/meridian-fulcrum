@@ -11,7 +11,7 @@ import { sendWaiting, retrySoon } from './core/outbox.js';
 import { initOffline, paintGate, paintNotice, paintPill, closeList, sentText } from './core/offline.js';
 import { initAttention, loadAttention, paintBell } from './core/attention.js';
 import { initReporting } from './core/report.js';
-import { prefetchSoon, stopPrefetch } from './core/prefetch.js';
+import { prefetchSoon, prefetchNear, stopPrefetch } from './core/prefetch.js';
 import { endEdit, endConfirm } from './sections/add.js';
 import { endSelection } from './sections/transactions.js';
 import { openImport } from './sections/import.js';
@@ -150,7 +150,8 @@ function init() {
 
   // Another section is opened: what it showed last is drawn at once, and the
   // server is asked again behind it (a thin bar shows that it is).
-  onOpen(() => { paintNotice(null); LedgerAPI.recheck(); refreshViews(state); });
+  // And what that screen is likely to be asked for next (the months beside this one) is asked for behind it.
+  onOpen(() => { paintNotice(null); LedgerAPI.recheck(); refreshViews(state); prefetchNear(); });
   // How that went: a newer answer is drawn in place; one that could not be
   // fetched leaves the screen as it is, with the time it was loaded.
   LedgerAPI.onRemembered((outcome, at) => {
@@ -200,6 +201,8 @@ function init() {
     // What is chosen and typed in the set-target row stays.
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
     showSection(state.section);
+    // The months on either side of this one are asked for behind it.
+    prefetchNear();
   });
   // What needs attention has arrived (core/attention.js): Home draws its two
   // cards from it, where it is.

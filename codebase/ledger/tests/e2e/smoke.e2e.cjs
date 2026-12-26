@@ -286,6 +286,8 @@ for (const [size, dark] of [[PHONE, false], [PHONE, true], [DESKTOP, false], [DE
     await app.action('[data-go="import"]');
     await app.says('#view h1', 'Import statement');
     await app.settled();
+    // The heading is there before the answer (0.52): wait for the form itself, or for the way back to it.
+    await page.waitFor('document.getElementById("impFile") !== null || document.querySelector(\'[data-act="reset"]\') !== null', { message: 'Import to be drawn' });
     if (await page.eval('document.getElementById("impFile") === null')) await page.click('[data-act="reset"]');
     await page.locate('#impFile');
     await check('Import statement');

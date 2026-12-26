@@ -62,7 +62,8 @@ test('Transactions is read in columns from 1280px, under the server\u2019s words
       assert.equal(row.right, at.headRight, `${where}: the amount ends under its word`);
       assert.equal(row.cells.length, 2, where + ': category and account are cells of their own');
       assert.equal(row.line, 0, where + ': the one-line summary is not drawn as well');
-      assert.ok(row.height <= 72, `${where}: a row is ${row.height}px tall`);
+      // (Round 5: a name too long for its column takes a second line instead of being cut, so a row is at most a two-line name and its detail.)
+      assert.ok(row.height <= 92, `${where}: a row is ${row.height}px tall`);
     }
     assert.ok(at.rows.some(row => row.cells[0] === 'Groceries') && at.rows.some(row => row.cells[1].includes('Everyday Current')), where);
     assert.equal(await over(page), 0, where);
@@ -284,7 +285,7 @@ test('an import preview on a phone shows each refused row\u2019s reason under th
 
 // ── Recurring: Not this one, Show the transaction; the month is kept ──────────
 
-test('Not this one expects the occurrence again and Undo takes it back; Show the transaction opens that row; a phone cuts a long line until the row is opened', attempt(() => app, async () => {
+test('Not this one expects the occurrence again and Undo takes it back; Show the transaction opens that row; a phone shows a long line whole', attempt(() => app, async () => {
   const page = app.page;
   await size(page, DESKTOP);
   await app.open('recurring');
@@ -317,11 +318,11 @@ test('Not this one expects the occurrence again and Undo takes it back; Show the
   await app.says('#txList .row.tap[aria-expanded="true"]', 'Example Lettings');
   assert.equal(await page.eval(`(() => { const r = document.querySelector('#txList .row.tap[aria-expanded="true"]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`), true, 'the row is in the window');
 
-  // A phone: the line under the name is one line until the row is opened.
+  // A phone: the line under the name is read whole, on up to three lines, and is never cut to one with an ellipsis (round 5; it was one line until 0.51).
   await size(page, PHONE);
   await app.open('recurring');
-  const lines = await page.eval(`[...document.querySelectorAll('.rec-list .rec-item:not(.open) .row .m')].map(n => Math.round(n.getBoundingClientRect().height))`);
-  assert.ok(lines.length >= 2 && lines.every(height => height <= 22), 'each line is one line tall: ' + lines.join(','));
+  const lines = await page.eval(`[...document.querySelectorAll('.rec-list .rec-item:not(.open) .row .m')].filter(n => n.getBoundingClientRect().height > 0).map(n => ({ height: Math.round(n.getBoundingClientRect().height), cut: n.scrollWidth > n.clientWidth + 1 || getComputedStyle(n).whiteSpace === 'nowrap' }))`);
+  assert.ok(lines.length >= 2 && lines.every(line => line.height <= 62 && line.cut === false), 'each line is whole, on three lines at the most: ' + JSON.stringify(lines));
   assert.equal(await over(page), 0);
   await size(page, DESKTOP);
 }));

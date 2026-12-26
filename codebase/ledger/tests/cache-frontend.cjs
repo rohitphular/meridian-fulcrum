@@ -232,7 +232,7 @@ test('what is asked ahead of time raises no loader, asks for nothing that is rem
   LedgerAPI.setSession(null);
 });
 
-test('prefetch: after a moment, two requests for the screens likely to be opened next; a mark while it works; nothing when locked or offline', async () => {
+test('prefetch: after a moment, three requests for the screens likely to be opened next; a mark while it works; nothing when locked or offline', async () => {
   const dataset = {};
   Object.defineProperty(globalThis, 'document', { value: { documentElement: { dataset }, visibilityState: 'visible', getElementById: () => null, addEventListener() {}, querySelector: () => null }, configurable: true });
   const p = await page();
@@ -249,7 +249,8 @@ test('prefetch: after a moment, two requests for the screens likely to be opened
   assert.deepEqual(p.asked(), [], 'the screen in front goes first');
   await turn(250);
   await settle();
-  assert.deepEqual(p.asked(), [['get_options', 'view_transactions', 'view_accounts'], ['view_insight', 'view_recurring', 'view_budget', 'view_payees']]);
+  // (A third, since 0.52: the screens that used to wait for their first opening.)
+  assert.deepEqual(p.asked(), [['get_options', 'view_transactions', 'view_accounts'], ['view_insight', 'view_recurring', 'view_budget', 'view_payees'], ['view_debts', 'view_goals', 'view_categories', 'view_beneficiaries']]);
   assert.equal(dataset.prefetch, undefined);
   assert.deepEqual(p.busy, []);
   // The screens ask exactly what was asked ahead of time: each is there already.

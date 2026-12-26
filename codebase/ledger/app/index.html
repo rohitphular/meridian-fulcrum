@@ -23,7 +23,8 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<!-- The fonts never hold up the first paint (0.52): the sheet is fetched beside the page and applied when it is in. -->
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script>
   // One version for every file of the app. It is the same number as
   // APP_VERSION in api/app-config.gs, and a test keeps the two equal: raising
@@ -33,9 +34,9 @@
   // same query through an import map, so no import statement names a version.
   // LEDGER_MODULES is every module, relative to this page (a test compares it
   // with the files).
-  var LEDGER_VERSION = '0.51';
+  var LEDGER_VERSION = '0.52';
   var LEDGER_MODULES = [
-    'main.js', 'core/api.js', 'core/api-words.js', 'core/attention.js', 'core/auth.js', 'core/batch.js', 'core/category-search.js', 'core/charts-bars.js', 'core/charts-scale.js', 'core/charts-tip.js', 'core/charts-xy.js', 'core/clock.js', 'core/header.js',
+    'main.js', 'core/api.js', 'core/api-words.js', 'core/attention.js', 'core/auth.js', 'core/batch.js', 'core/category-search.js', 'core/charts-bars.js', 'core/charts-scale.js', 'core/charts-tip.js', 'core/charts-xy.js', 'core/clock.js', 'core/follow.js', 'core/header.js',
     'core/implied-rate.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/prefetch.js', 'core/report.js', 'core/state.js', 'core/ui.js',
     'core/utils.js', 'sections/accounts.js', 'sections/add.js', 'sections/add-draft.js', 'sections/add-form.js', 'sections/add-payee.js', 'sections/budget.js',
     'sections/categories.js', 'sections/debts.js', 'sections/forms.js', 'sections/goals.js', 'sections/home.js', 'sections/import.js', 'sections/import-table.js', 'sections/insights.js', 'sections/insights-table.js', 'sections/payees.js',
@@ -57,7 +58,9 @@
       + '<link rel="stylesheet" href="style/ledger.css' + query + '">'
       + '<link rel="stylesheet" href="style/ledger-additions.css' + query + '">'
       + '<link rel="stylesheet" href="style/ledger-system.css' + query + '">'
-      + '<link rel="stylesheet" href="style/ledger-insights.css' + query + '">');
+      + '<link rel="stylesheet" href="style/ledger-insights.css' + query + '">'
+      // Every module is asked for at once, not one layer of imports after another (0.52).
+      + Object.keys(imports).map(function (url) { return '<link rel="modulepreload" href="' + imports[url] + '">'; }).join(''));
   })();
 </script>
 </head>
@@ -68,7 +71,12 @@
   }
 </script>
 
-<div class="app" id="appShell">
+<!-- Drawn as the sign-in gate has it (no side bar, no month) until the app says someone is signed in: the page
+     does not open on the whole frame and then fold it away (0.52). A session kept for this tab shows the frame at once. -->
+<div class="app locked" id="appShell">
+<script>
+  try { if (sessionStorage.getItem('lg_session') !== null) document.getElementById('appShell').classList.remove('locked'); } catch (_) { /* storage unavailable: the gate */ }
+</script>
   <a class="skip" id="skipLink" href="#view">Skip to content</a>
   <aside class="side">
     <div class="brand"><span class="mark" id="markSide"></span><span>Ledger</span></div>

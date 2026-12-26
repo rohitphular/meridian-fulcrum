@@ -173,7 +173,7 @@ test('the PIN is never stored, logged or put in an address', () => {
   assert.match(auth, /const session = \{ token: res\.data\.token, expires_at: expiryOf\(res\.data\), meta \};/);
   assert.equal(/localStorage/.test(auth + read('app/core/auth.js')), false);
   assert.equal(/console\./.test(auth + read('app/core/auth.js') + read('app/core/api.js')), false);
-  assert.match(read('app/core/api.js'), /verify:\s+fields => _send\(/, 'sign-in is a POST body, not a query string');
+  assert.match(read('app/core/api.js'), /verify:\s+\(fields, then = \[\]\) => _send\(\{ action: 'verify', \.\.\.fields \}, false, then\)/, 'sign-in is a POST body, not a query string');
   assert.match(read('app/index.html'), /id="pinInput" type="password" inputmode="numeric" autocomplete="off"/);
   assert.match(read('app/index.html'), /id="totpInput" type="text" inputmode="numeric"/);
 });

@@ -149,7 +149,7 @@ function importColumns_(typeKey, lists) {
         help: 'The day the opening balance was true, not in the future. ' + day + ' Nothing earlier can be recorded on the account.', examples: [dayText, dayText] },
       { key: 'opening_balance', name: 'Opening balance', required: true, num: true,
         help: 'What it held that day, in its own currency. A debt is zero or negative (-420.50); any other account is zero or more.', examples: ['1850.00', '-420.50'] },
-      { key: 'ownership', name: 'Your share (%)', aliases: ['your share', 'share'], num: true, help: 'From 0 to 100. Empty means 100.', examples: ['100', '100'] },
+      { key: 'ownership', name: 'Your share (%)', aliases: ['your share', 'share'], num: true, help: 'Above 0, up to 100. Empty means 100.', examples: ['100', '100'] },
       { key: 'interest_rate', name: termLabel.interest_rate, aliases: ['interest rate'], num: true, help: 'A number, zero or more: 24.9.', examples: ['', '24.9'] },
       { key: 'rate_type', name: termLabel.rate_type, help: importOneOf_(RATE_TYPE_VALUES.map(function(value) { return value.charAt(0).toUpperCase() + value.slice(1); })), examples: ['', ''] },
       { key: 'credit_limit', name: termLabel.credit_limit, num: true, help: 'A card\u2019s limit, zero or more.', examples: ['', '3000'] },

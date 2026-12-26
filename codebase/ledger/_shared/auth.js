@@ -127,6 +127,12 @@ export function createAuthModule({ sessionKey, verifyFn, signOutFn, metaFn, onSe
     });
   }
 
+  // The device's address for the audit log is looked up once, as soon as the
+  // PIN is being typed, so sign-in does not wait for it afterwards (0.52). It
+  // is the same lookup sign-in always made; a new one is made for each sign-in.
+  let metaSoon = null;
+  const metaOnce = () => { if (metaSoon === null) metaSoon = Promise.resolve().then(metaFn); return metaSoon; };
+
   async function submitPin() {
     if (submitting) return;
     const pin  = plainDigits(el('pinInput').value.trim());
@@ -140,7 +146,8 @@ export function createAuthModule({ sessionKey, verifyFn, signOutFn, metaFn, onSe
     el('pinSubmit').disabled = true;
     pinError('');
     try {
-      const meta = await metaFn();
+      const meta = await metaOnce();
+      metaSoon = null;
       const res = await verifyFn({ pin, totp, ...meta });
       // The server never saw it: the code is still good, and is kept.
       const unsent = res.ok !== true && UNSENT.includes(res.error);
@@ -166,6 +173,7 @@ export function createAuthModule({ sessionKey, verifyFn, signOutFn, metaFn, onSe
   // Returns true when a stored session was restored.
   function start() {
     el('pinForm').addEventListener('submit', e => { e.preventDefault(); submitPin(); });
+    el('pinForm').addEventListener('input', () => { if (!submitting) metaOnce(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'hidden') checkSession(); });
     globalThis.addEventListener?.('pageshow', checkSession);
     const session = readSession();

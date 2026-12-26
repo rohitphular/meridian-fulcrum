@@ -41,6 +41,8 @@ async function look(page, label, name) {
 
 // A file of named columns, through the Import screen: preview, then import.
 async function bring(page, type, name) {
+  // The heading is there before the answer (0.52): wait for the form itself, or for the way back to it.
+  await page.waitFor('document.getElementById("impFile") !== null || document.querySelector(\'[data-act="reset"]\') !== null', { message: 'Import to be drawn' });
   if (await page.eval('document.getElementById("impFile") === null')) await page.click('[data-act="reset"]');
   await page.choose('#impType', type);
   await page.locate('#impFile');

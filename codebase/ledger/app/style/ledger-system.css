@@ -207,7 +207,9 @@
    After a save or a change of month the screen keeps what it shows until the fresh answer replaces it in place
    (core/paint.js): dimmed after a moment, so a quick answer changes nothing to the eye, and not to be pressed. */
 #view[aria-busy="true"]>*{opacity:.55;pointer-events:none}
-@media(prefers-reduced-motion:no-preference){#view>*{transition:opacity .15s linear}#view[aria-busy="true"]>*{transition-delay:.25s}}
+/* A list a search is replacing (0.52): dimmed until the answer is drawn. */
+#txList[aria-busy="true"]{opacity:.55}
+@media(prefers-reduced-motion:no-preference){#view>*{transition:opacity var(--dur) linear}#view[aria-busy="true"]>*{transition-delay:.25s}}
 
 /* ── Accounts (0.48) ──────────────────────────────────────────────────────────
    Beside the groups, small cards of what is owned and owed (the server's `side`), as Budget has: a column of their own
@@ -283,3 +285,93 @@ dialog.outbox{overscroll-behavior:contain}
 @media(max-width:359px){.tx-act{gap:8px}.dock button[aria-current="page"]{font-weight:500}}
 /* A folded phone (280px): the month is still read whole. */
 @media(max-width:319px){.top,.top:has(.monthbox select:not([hidden])){gap:6px;padding-left:8px;padding-right:8px}.monthbox select{font-size:var(--text-md)}}
+
+/* ── The polish pass (review round 5) ─────────────────────────────────────────
+   One duration for every change of state, and only for someone who has not asked for less motion. */
+:root{--dur:.15s}
+@media(prefers-reduced-motion:no-preference){select,input,textarea{transition:border-color var(--dur)}}
+
+/* A name is read whole: it takes a second line before it is ever cut, on every list at every width. The line under it
+   takes up to three; the opened row shows all of it. The amount keeps one line, at the right, in tabular figures. */
+.row .t,.tl-n{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+.row .m:not(.rt-d){white-space:normal;overflow-wrap:anywhere}
+.row:where(:not([aria-expanded="true"])) .m:where(:not(.rt-d,.acc-rec,.tx-why)){display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.row .amt{flex:none}
+.row .amt small{white-space:nowrap}
+.home-worth .amt{flex:0 0 150px}
+.home-worth .amt small,.row .amt small.wrap{white-space:normal}
+.amt small,.day>span,.kvt td,.strip dd small,.card-m,.badge,.ins-table td,.datechip b,.acc-n,.facts,.pill,.hint,.sub{font-variant-numeric:tabular-nums}
+
+/* A button that cannot be pressed is plainly out of use: a grey fill, a broken edge, quiet words. It is still read. */
+button:disabled,button.primary:disabled,button.danger:disabled{opacity:1;background:var(--tile);border-color:var(--hair-strong);border-style:dashed;color:var(--muted);box-shadow:none;filter:none;cursor:not-allowed}
+button.link:disabled,.monthbox button:disabled,.picklist button:disabled,.att-row:disabled,.rt-sort:disabled,.ins-sort:disabled,.toast button:disabled{background:none;border-style:solid}
+.monthbox button:disabled{opacity:.35}
+select:disabled,input:disabled,textarea:disabled{opacity:1;background:var(--tile);border-color:var(--hair-strong);color:var(--muted);cursor:not-allowed}
+/* A field answers the pointer as a button does. */
+@media(hover:hover){select:where(:not(:disabled)):hover,input:where(:not(:disabled,[type=checkbox])):hover,textarea:where(:not(:disabled)):hover{border-color:var(--ink)}}
+/* The browser's own button inside a file field is drawn as one of ours. */
+input[type=file]{padding:5px 12px 5px 5px;cursor:pointer}
+input[type=file]::file-selector-button{font:500 var(--text-md) var(--grotesk);color:var(--ink);background:var(--tile);border:1px solid var(--hair-strong);border-radius:8px;padding:6px 12px;margin-right:10px;min-height:32px;cursor:pointer}
+
+/* An opened disclosure keeps its distance from the card under it. */
+.how[open]:not(.card>.how){margin-bottom:10px}
+
+/* The head already offers what an empty list would: the line under it does not say it a second time. */
+.ph-row:has(.ph-acts>button.primary)~* .empty>button{display:none}
+
+/* Payees: while the form of a new payee is open, the button that opened it is put away, as on Accounts and Goals. */
+.ph-row:has(~#payAdd>*) #payNew{display:none}
+
+/* A task with one thing to fill in (Import's first step, Reconcile) is a column of its own in the middle of a wide window. */
+@media(min-width:1100px){.ph:has(~.narrow),.ph:has(~.narrow)~.how,.ph~.narrow,.ph:has(~.narrow)~.card{max-width:var(--form);margin-left:auto;margin-right:auto}}
+
+/* A whole-card form from 1100px: an account field takes half the form, so its name is read whole (Recurring, as the transaction form). */
+@media(min-width:1100px){.acc-form .field:has(>select[data-field="from"]),.acc-form .field:has(>select[data-field="to"]){grid-column:span 2}}
+
+/* Budget in columns: the badge stands beside the name on its line, never under it, and the name has the room for it. */
+@media(min-width:1280px){
+  /* In columns a name has two lines, so every row keeps to its height. */
+  .rt .row>.body>.t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .rt.rt-budget .rt-head-b,.rt.rt-budget .row>.body{column-gap:12px}
+  .rt.rt-budget .rt-head-a,.rt.rt-budget .row>.amt{flex:0 1 16%;min-width:100px}
+  .rt.rt-budget .bud>.body>.t{display:flex;align-items:center;gap:6px}
+  .rt.rt-budget .bud>.body>.t>.badge{flex:none;margin-left:0}
+}
+
+/* Facts (Settings, a goal, a comparison): a value's button does not make its row taller; on a phone the label stands
+   over its value, so neither is broken over two lines for want of width. */
+.kvt button.link{margin-top:-11px;margin-bottom:-11px}
+@media(max-width:479px){
+  .kvt,.kvt tbody,.kvt tr,.kvt td{display:block}
+  .kvt tr{padding:8px 10px;border-bottom:1px solid var(--hair)}
+  .kvt tr:last-child{border-bottom:0}
+  .kvt td,.kvt td:first-child{padding:0;border:0;width:auto}
+  .kvt td:first-child{font-size:var(--text-sm)}
+}
+
+/* The strip on a phone: the labels of a row share one height and so do its figures, whichever label needs two lines. */
+@media(max-width:719px){
+  .strip{gap:0;padding:12px 4px 2px}
+  .strip-i{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:subgrid;grid-row:span 2;gap:0 10px;padding:0 12px}
+  .strip-i:not(:has(>.ic)){grid-template-columns:minmax(0,1fr)}
+  .strip-i>.ic{grid-column:1;grid-row:1/span 2;margin-top:15px}
+  .strip-i>div{display:contents}
+  .strip-i dt,.strip-i dd{grid-column:-2/-1}
+  .strip-i dt{align-self:end}
+  .strip-i dd{padding-bottom:10px}
+}
+
+/* On paper: the screen's content alone, black on white, no row parted from its amount. */
+@media print{
+  :root,[data-theme="dark"]{color-scheme:light;--ink:black;--canvas:white;--panel:white;--muted:color-mix(in srgb,black 80%,white);--hair:color-mix(in srgb,black 25%,white);--hair-strong:color-mix(in srgb,black 45%,white);--tile:color-mix(in srgb,black 7%,white);--row-hover:transparent;--teal-text:black;--neg:black;--shadow:none}
+  .side,.top,.dock,.sheet,.toast,.skip,.tools,.ph-acts,.tx-sel,.tx-exp,.tx-more,.how,.row>.more,.row-acts,.ins-crumbs button,.ch-tip,#busyBar,#loadingOverlay,#staleNote,.msg.version,dialog{display:none!important}
+  body{background:var(--canvas);color:var(--ink);overflow:visible}
+  .app{display:block;min-height:0}
+  .wrap{padding:0}
+  .card,.strip{box-shadow:none;border-color:var(--hair-strong);break-inside:auto}
+  .row,.rec-item,tr,.strip-i,.day+.row{break-inside:avoid}
+  .day{break-after:avoid}
+  .scroll,.ch-host{overflow:visible}
+  #catList{columns:auto}
+  #view>*{opacity:1!important}
+}

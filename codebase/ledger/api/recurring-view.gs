@@ -307,7 +307,7 @@ function viewRecurring_(params) {
       empty_text: all.length === 0 ? 'Nothing is set up yet. Add your salary, rent, bills and repayments to see what each month expects.'
                                    : 'Nothing expected in ' + monthOption.label + '.',
       empty_icon: RECURRING_ICON,
-      add_label:  'Add recurring transaction',
+      add_label:  'New recurring transaction',
       // Opens Import on a file of recurring transactions (import-types.gs), since 0.40.
       import_action: importEntry_('recurring'),
       actions:    recurringActions_(),

@@ -165,6 +165,8 @@ test('a statement saved as UTF-16 is read as what it is; a file that is not text
     await app.open('transactions');
     await app.action('[data-go="import"]');
     await app.says('#view h1', 'Import statement');
+    // The heading is there before the answer (0.52): wait for the form itself, or for the way back to it.
+    await page.waitFor('document.getElementById("impFile") !== null || document.querySelector(\'[data-act="reset"]\') !== null', { message: 'Import to be drawn' });
     if (await page.eval('document.getElementById("impFile") === null')) await page.click('[data-act="reset"]');
     await page.locate('#impFile');
     await page.setFiles('#impFile', [file]);
@@ -206,4 +208,25 @@ test('with the browser blocking the app’s storage the app still opens, signs i
   await page.eval('document.dispatchEvent(new Event("visibilitychange"))');
   await app.open('goals', page);
   assert.equal(await page.eval('document.getElementById("pinOverlay").classList.contains("hidden")'), true);
+}));
+
+// Review round 5: the header's "Months did not load. Try again" used to stay after the screen itself had recovered.
+test('the month list that failed while the app opened comes back by itself once the screen has loaded, and its retry button goes', attempt(() => app, async () => {
+  const page = await app.newPage();
+  await app.signIn(page);
+  await app.open('home', page);
+  app.standIn.serve.chaos = method => (method === 'GET' ? 'html' : null);
+  await page.reload();
+  await page.locate('#homeRetry');
+  await page.waitFor(`document.getElementById('monthRetry').hidden === false && document.getElementById('monthSelect').hidden === true`, { message: 'the header to say the months did not load' });
+  assert.equal(await app.text('#monthRetry', page), 'Months did not load. Try again');
+  expected(page);
+  // The server answers again, and only the screen's own Try again is pressed.
+  app.standIn.serve.chaos = null;
+  await page.click('#homeRetry');
+  await page.waitFor(`document.getElementById('monthRetry').hidden === true && document.getElementById('monthSelect').hidden === false && document.getElementById('monthSelect').options.length > 0`, { message: 'the month list to come back without its own retry being pressed' });
+  await app.settled(page);
+  assert.equal(await page.eval(`document.querySelector('#homeRetry') === null`), true);
+  expected(page);
+  await assertSound(page, 'Home, after the month list came back');
 }));

@@ -333,6 +333,7 @@ function buildHomeView_(month, display, today) {
     catch (error) { if (error.message !== 'no_rate') throw error; noRate[textOf_(row.currency_code)] = true; }
   });
   netWorth = roundMoney_(netWorth);
+  const noAccount = !accounts.some(isActive_);
 
   const figure = function(amount) { return { amount: amountText_(amount), text: money(amount, display, 0) }; };
   const iconOf = function(key, fallback) { return Object.prototype.hasOwnProperty.call(categories, key) && textOf_(categories[key].icon) !== '' ? textOf_(categories[key].icon) : fallback; };
@@ -382,9 +383,13 @@ function buildHomeView_(month, display, today) {
     bar: {
       label:      'How the month\u2019s income was used',
       show:       whole > 0,
-      empty_text: count === 0 ? 'Nothing recorded in ' + monthLabel + ' yet. Add the first transaction to see where the money goes.'
+      // A book with no account yet cannot take a transaction: the one thing to do is to add an account (0.52).
+      empty_text: noAccount ? 'There is no account yet. Add your first account, then record what comes in and goes out.'
+                : count === 0 ? 'Nothing recorded in ' + monthLabel + ' yet. Add the first transaction to see where the money goes.'
                               : 'No income, spending, repayment or investing recorded in ' + monthLabel + ' yet.',
-      add_label:  NEW_TRANSACTION_TITLE,
+      add_label:  noAccount ? 'New account' : NEW_TRANSACTION_TITLE,
+      // The screen the button opens.
+      add_section: noAccount ? 'accounts' : 'add',
       parts:      parts.map(function(part) {
         const percent = homePercent_(Math.max(0, part.amount), whole);
         // `share_text` (0.43): what the legend says beside the name, the part's share of the bar. The amounts are on the tiles and in Left over, so the legend does not say them again.
@@ -423,6 +428,9 @@ function buildHomeView_(month, display, today) {
       show:   costRepaid > 0,
       note:   costRepaid > 0 ? money(costRepaid, display, 0) + ' of the repayments paid interest and fees that were added to the debt. That is already in Spending, so it is not in Debt repaid as well.' : '',
     },
+    // That sentence is drawn behind the disclosure under the tiles (0.52), as
+    // on Budget and Recurring: it explains Debt repaid, and is nothing to act on.
+    how: screenHow_([costRepaid > 0 ? money(costRepaid, display, 0) + ' of the repayments paid interest and fees that were added to the debt. That is already in Spending, so it is not in Debt repaid as well.' : '']),
     // The figures are shown to the whole unit, each rounded on its own, so on
     // screen they can be one apart from Left over: the sum is then said to the
     // penny (0.49). Gold keeps its two places and always adds up.

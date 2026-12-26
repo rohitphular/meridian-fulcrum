@@ -503,7 +503,7 @@ if (require.main === module) {
     for (const none of ['', '   ', null, undefined]) assert.equal(tabTitle('Home', none), 'Home \u00b7 Ledger');
     // The heading is read from the page after every draw, so a section that draws itself again is named again.
     const nav = read('app/core/nav.js');
-    assert.match(nav, /onDraw\(\(\) => \{ _syncLayer\(\); _syncTitle\(\); \}\);/);
+    assert.match(nav, /onDraw\(\(\) => \{ _syncLayer\(\); _syncTitle\(\); /);
     const sync = nav.split('function _syncTitle()')[1].split('\n}')[0];
     assert.ok(sync.includes("el('view')?.querySelector('.ph h1')") && sync.includes('document.title = tabTitle(section.label,'));
     // Only the section that says its heading changes: Home's heading is the month, and its tab still says Home.

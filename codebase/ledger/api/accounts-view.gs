@@ -80,7 +80,7 @@ function accountFormOptions_(typeRows, currencyRows, accounts) {
     currencies: currencies,
     term_fields: termFields,
     tracking_hint: 'The day the opening balance was true.',
-    ownership_hint: '100 unless jointly owned or owed.',
+    ownership_hint: '100 unless jointly owned or owed. Above 0, up to 100.',
     defaults: {
       subtype_key: types.length > 0 && types[0].subtypes.length > 0 ? types[0].subtypes[0].subtype_key : '',
       currency_code: currencies.some(function(c) { return c.value === display; }) ? display : (currencies.length > 0 ? currencies[0].value : ''),
@@ -253,9 +253,9 @@ function viewAccounts_() {
       // Opens Import on a file of accounts (import-types.gs), since 0.40.
       import_action:    importEntry_('accounts'),
       // The screen's main button, beside its title (0.41).
-      add_action:       { key: 'add', label: 'Add account', icon: 'plus', primary: true },
-      // The form's own words (a new account is saved with the main button's), and the question asked before an account is closed.
-      form:             { new_title: words.new_title, edit_title: words.edit_title, save_label: words.save_label, cancel_label: words.cancel_label, added_text: words.added_text },
+      add_action:       { key: 'add', label: 'New account', icon: 'plus', primary: true },
+      // The form's own words (the main button opens it as New account; a new one is saved with Add account), and the question asked before an account is closed.
+      form:             { new_title: words.new_title, edit_title: words.edit_title, add_label: words.add_label, save_label: words.save_label, cancel_label: words.cancel_label, added_text: words.added_text },
       close_form:       { label: words.close_label, ask: words.close_ask, yes_label: words.close_yes, no_label: words.close_no },
       // The closed accounts, under a fold: none of them is in a
       // total or on a form. `action` is what each row offers.

@@ -69,7 +69,7 @@ test('the recently deleted rows and the recurring transactions carry the same ma
 test('Accounts names its main button, says its line only when there is an account to tap, and gives each type an icon', () => {
   const s = setup();
   const empty = s.get({ action: 'view_accounts' });
-  assert.deepEqual({ ...empty.add_action }, { key: 'add', label: 'Add account', icon: 'plus', primary: true });
+  assert.deepEqual({ ...empty.add_action }, { key: 'add', label: 'New account', icon: 'plus', primary: true });
   assert.equal(empty.sub, '');
   assert.deepEqual(empty.groups.map(group => [group.type_value, group.type_icon]), [['Cash & Bank', 'wallet'], ['Investments', 'pie'], ['Liabilities', 'down']]);
   s.account('Lloyds', 'current');

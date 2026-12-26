@@ -144,7 +144,8 @@ function viewAttention_() {
   const open = started ? openGoals_({ accounts: accounts, recurring: recurring, money: money }) : [];
 
   // A row of the sheet the screens cannot count as it stands comes first (sheet-check.gs, 0.51).
-  const items = (started ? attentionSheet_().concat(attentionRecurring_(recurring, accounts, today, money)) : [])
+  // A book whose accounts tab is gone is not started either, and says so (0.52).
+  const items = attentionSheet_().concat(started ? attentionRecurring_(recurring, accounts, today, money) : [])
     .concat(attentionAccounts_(accounts, money), attentionGoals_(open))
     .sort(function(a, b) {
       if (a._rank !== b._rank) return a._rank - b._rank;

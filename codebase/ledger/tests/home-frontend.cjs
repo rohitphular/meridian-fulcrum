@@ -110,7 +110,8 @@ test('a short month is red with its pill; an empty month shows zeros, the invita
   assert.equal((html.match(/<div class="strip-i/g) ?? []).length, 4);
   assert.equal((html.match(/>£0</g) ?? []).length, 5);   // left over and the four tiles; net worth is what the accounts hold
   assert.ok(html.includes('<p class="mut home-none">Nothing recorded in December 2026 yet. Add the first transaction to see where the money goes.</p>'));
-  assert.ok(/<button type="button" id="homeAdd" class="primary">[\s\S]*?New transaction<\/button>/.test(html));
+  // (The button names the screen it opens, as the server says: 0.52.)
+  assert.ok(/<button type="button" id="homeAdd" class="primary" data-go="add">[\s\S]*?New transaction<\/button>/.test(html));
   assert.equal(/class="alloc"|class="legend"|Where it went|undefined/.test(html), false);
 });
 
@@ -149,7 +150,7 @@ test('every value from the server is escaped, and the section holds no words, li
   assert.ok(/mount\.innerHTML = `<div id="homeRoot">\$\{homePage\(state\.home, shownAttention\(\)\)\}<\/div>`;\s*_attachEvents\(\);/.test(source));
   assert.ok(source.includes("LedgerAPI.viewHome(state.month ?? '')"));
   assert.ok(source.includes('if (ticket !== _ticket) return;'));
-  assert.ok(source.includes("new CustomEvent('lg:open', { detail: { section: 'add' } })"));
+  assert.ok(source.includes("new CustomEvent('lg:open', { detail: { section: b.dataset.go || 'add' } })"));
 });
 
 test('Home is asked for again after every change and every change of month', () => {

@@ -267,13 +267,21 @@ function viewDebts_(params) {
       still_to_pay:  hasEnd ? amountText_(toPay) : '',
       cost:          amountText_(cost),
       cost_source:   allTime ? 'report' : 'sheet',
-      line:          [
+      // With more than one schedule (0.52) no single count of payments is
+      // true of the monthly figure (each has its own amount and end), so the
+      // line says how many there are and when the last ends; Still to pay
+      // below is the sum over them all.
+      line:          (schedules.length > 1 ? [
+        monthly > 0 ? tidy(monthly, paidIn) + ' a month' + (schedules.every(function(s) { return s.monthly; }) ? ' across ' + schedules.length + ' schedules' : '') : '',
+        monthly > 0 && schedules.every(function(s) { return s.monthly; }) ? '' : schedules.length + ' schedules',
+        hasEnd ? 'the last ends ' + short(endOn) : '',
+      ] : [
         monthly > 0 ? tidy(monthly, paidIn) + ' a month' : '',
         hasEnd ? countText_(left, 'payment', 'payments') + ' left' : '',
         hasEnd ? 'ends ' + short(endOn) : '',
-      ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      ]).filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       more:          [
-        hasEnd ? 'Still to pay ' + tidy(toPay, paidIn) : '',
+        hasEnd ? 'Still to pay ' + tidy(toPay, paidIn) + (schedules.length > 1 ? ' over ' + countText_(left, 'payment', 'payments') : '') : '',
         cost > 0 ? 'Interest and fees so far ' + tidy(cost, currency) + costSource : '',
       ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       // Not sent on: what the order and the timeline are worked out from.

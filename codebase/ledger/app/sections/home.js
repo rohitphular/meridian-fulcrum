@@ -38,8 +38,8 @@ export function homePage(h, attention = null) {
     + _hero(d)
     + statStrip(d.tiles, { className: 'home-tiles' })
     + cardsNote(d.cards_paid)
-    + cardsNote(d.cost_repaid)
     + cardsNote(d.rounding)
+    + disclosure(d.how, { className: 'home-how' })
     + (d.borrowed.warning ? `<div class="msg warn" role="status">${icon('info')}<div><b>${esc(d.borrowed.title)}</b> ${esc(d.borrowed.detail)}</div></div>` : '')
     + '</div>'
     + (aside === '' ? '' : `<div class="home-b">${aside}</div>`)
@@ -49,8 +49,9 @@ export function homePage(h, attention = null) {
 // Under the tiles, the server's sentence about what was paid to cards: it is in
 // no figure, because what was bought on them is already Spending. Nothing is
 // drawn when nothing was paid, or from a server that does not send it.
-// The same line is drawn for the part of a loan's repayments that paid
-// interest already in Spending (`cost_repaid`, since 0.38).
+// The part of a loan's repayments that paid interest already in Spending
+// (`cost_repaid`) explains Debt repaid and is nothing to act on: since 0.52 it
+// is a line of the server's `how`, behind the disclosure under the tiles.
 export function cardsNote(paid) {
   if (paid === null || typeof paid !== 'object' || paid.show !== true || typeof paid.note !== 'string' || paid.note === '') return '';
   return `<p class="sub home-cards">${esc(paid.note)}</p>`;
@@ -103,7 +104,7 @@ function _hero(d) {
     + `<div class="hero-side"><span class="eyebrow">${esc(worth.label)}</span><b>${esc(worth.text)}</b><small>${esc(worth.note)}</small></div></div>`
     + (bar.show
       ? `<div class="alloc" role="img" aria-label="${esc(bar.label)}">${segments}</div><div class="legend">${legend}</div>`
-      : `<p class="mut home-none">${esc(bar.empty_text)}</p>${held ? '' : `<div class="ctl">${button(bar.add_label, { id: 'homeAdd', iconName: 'plus', variant: 'primary' })}</div>`}`)
+      : `<p class="mut home-none">${esc(bar.empty_text)}</p>${held ? '' : `<div class="ctl">${button(bar.add_label, { id: 'homeAdd', iconName: 'plus', variant: 'primary', data: typeof bar.add_section === 'string' ? { go: bar.add_section } : {} })}</div>`}`)
     + '</div>';
 }
 
@@ -128,7 +129,7 @@ function _attachEvents() {
     if (b !== null && b.dataset.att !== undefined) { followItem(itemAt(shownAttention(), b.dataset.att, b.dataset.index)); return; }
     if (b !== null && b.id === 'homeAttMore') { openAttention(); return; }
     if (b !== null && b.id === 'homeGoals') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'goals' } })); return; }
-    if (b !== null && b.id === 'homeAdd') document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } }));
+    if (b !== null && b.id === 'homeAdd') document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go || 'add' } }));
   });
 }
 
