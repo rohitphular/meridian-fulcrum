@@ -181,6 +181,8 @@
 .bud-side>.card{margin:0}
 .meters>.row{min-height:var(--row-h-compact)}
 .meters .bar{margin-top:6px}
+/* A measure's name takes a second line before it is cut, in any font. */
+.meters>.row>.body>.t{white-space:normal;overflow-wrap:anywhere}
 .bud-two{align-items:start}
 .bud-two:has(>.bud-side:empty){grid-template-columns:minmax(0,1fr)}
 @media(min-width:861px){.bud-two{grid-template-columns:minmax(0,1fr) minmax(300px,380px)}}
@@ -253,10 +255,11 @@
 /* Recurring in columns: Confirm stands where the status is said, on the row that is waiting for it, so every amount
    ends at the same edge, beside the three dots. An account (or the two of a transfer) may take a second line. */
 @media(min-width:1280px){
-  .rt.rt-recurring{--rt-grid:minmax(0,1.5fr) minmax(0,1.1fr) minmax(0,1.5fr) 88px var(--acts);--rt-end:116px;--rt-acts:28px}
+  .rt.rt-recurring{--rt-grid:minmax(0,1.7fr) minmax(0,1.1fr) minmax(0,1.5fr) 96px var(--acts);--rt-end:124px;--rt-acts:28px}
   .rt.rt-recurring .rec-item>.row>.amt{margin-right:0}
   .rt.rt-recurring .rec-item:not(.open)>.row-acts.due{right:calc(2px + 28px + 12px + var(--rt-end) + 12px);justify-content:flex-start}
   .rt.rt-recurring .rec-item:not(.open):has(>.row-acts.due)>.row>.body>.rt-c:last-child>.badge{visibility:hidden}
-  .rt.rt-recurring .row>.body>.rt-c:nth-last-child(3){white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .rt.rt-recurring .row>.body>.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* A name, a category or an account that does not fit its column takes a second line; none is cut to an ellipsis,
+     whatever font the computer has (Linux and Windows set this text wider than a Mac does). */
+  .rt.rt-recurring .row>.body>.rt-c:nth-last-child(2),.rt.rt-recurring .row>.body>.rt-c:nth-last-child(3),.rt.rt-recurring .row>.body>.rt-c:nth-last-child(4),.rt.rt-recurring .row>.body>.t{white-space:normal;overflow-wrap:anywhere;overflow:hidden;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
 }

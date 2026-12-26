@@ -188,7 +188,17 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
   .ins-table td{padding-left:4px;padding-right:4px;font-size:var(--text-md)}
   .ins-table .ins-sort{padding:6px 4px;white-space:normal;text-align:left;line-height:1.25;font-size:var(--text-sm)}
   .ins-table th.n .ins-sort{text-align:right}
-  .ins-table:has(thead th:nth-child(5)) :is(td,tbody th,tfoot th){font-size:var(--text-base);padding-left:3px;padding-right:3px}
+  .ins-table:has(thead th:nth-child(5)) :is(td,tbody th,tfoot th){font-size:var(--text-sm);padding-left:3px;padding-right:3px}
   .ins-table:has(thead th:nth-child(5)) .ins-sort{padding:6px 3px}
-  .ins-table:has(thead th:nth-child(5)) :is(tbody,tfoot) th{min-width:56px}
+  .ins-table:has(thead th:nth-child(5)) :is(tbody,tfoot) th{min-width:0}
+  /* The table is as wide as its card whatever the font: the columns share the width (the names a larger share),
+     and a word or a figure that still does not fit takes another line rather than push the table sideways. */
+  .ins-table{table-layout:fixed;width:100%}
+  .ins-beside .ins-table th.n,.ins-beside .ins-table td.n,.ins-table th.n,.ins-table td.n{width:auto}
+  .ins-table thead th:first-child{width:32%}
+  .ins-table:has(thead th:nth-child(5)) thead th:first-child{width:24%}
+  .ins-table tbody th,.ins-table tfoot th{min-width:0}
+  .ins-table :is(th,td),.ins-table td.n,.ins-table th.n{white-space:normal;overflow-wrap:anywhere;min-width:0}
+  .ins-table .ins-sort{min-width:0;overflow-wrap:anywhere}
+  .ins-table .ins-name{flex-wrap:wrap}
 }

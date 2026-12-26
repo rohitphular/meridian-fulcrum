@@ -39,7 +39,19 @@ const IDLE = `() => ['busyBar', 'loadingOverlay'].every(id => { const n = docume
 
 // `seed` names the sheet the stand-in starts with: 'sample' (stand-in-seed.cjs),
 // or 'empty' for a book with no account (stand-in-seed-empty.cjs).
-async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 'sample' } = {}) {
+// `linux` (or LEDGER_E2E_LINUX=1, which run-e2e.cjs sets for a second run of the layout files) draws the page as
+// Chrome on Linux or Windows does, which is where CI runs: a scrollbar that takes 15px of the window (so
+// clientWidth is 15px less than the width the media queries see) and a wide fallback font in place of the app's.
+// A layout that holds here holds there; one that only fits by the width of this computer's font does not.
+const LINUX_STYLE = 'html{overflow-y:scroll!important}::-webkit-scrollbar{width:15px;height:15px;background:#8884}::-webkit-scrollbar-thumb{background:#888}'
+  + '*,*::before,*::after{font-family:Verdana,"DejaVu Sans",sans-serif!important}';
+const AS_LINUX = `(() => {
+  const add = () => { if (document.documentElement === null || document.getElementById('e2e-linux') !== null) return false;
+    const style = document.createElement('style'); style.id = 'e2e-linux'; style.textContent = ${JSON.stringify(LINUX_STYLE)}; document.documentElement.appendChild(style); return true; };
+  if (!add()) new MutationObserver((_, seen) => { if (add()) seen.disconnect(); }).observe(document, { childList: true });
+})();`;
+
+async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 'sample', linux = process.env.LEDGER_E2E_LINUX === '1' } = {}) {
   const offset = START - Date.now();
   const clock = { get now() { return Date.now() + offset; } };
   const standIn = await startStandIn({ clock, seed: SEEDS[seed] });
@@ -54,6 +66,7 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
 
     async newPage(size = { width, height }) {
       const page = await browser.newPage({ ...size, downloads });
+      if (linux) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: AS_LINUX });
       if (process.env.LEDGER_E2E_TRACE === '1') trace(page);
       app.pages.push(page);
       return page;
@@ -222,7 +235,7 @@ function attempt(getApp, body) {
     catch (error) {
       const app = getApp();
       if (app !== undefined && app !== null) {
-        const stem = path.join(ARTIFACTS, `${path.basename(require.main?.filename ?? 'test', '.cjs')}--${t.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 80)}`);
+        const stem = path.join(ARTIFACTS, `${path.basename(require.main?.filename ?? 'test', '.cjs')}${process.env.LEDGER_E2E_LINUX === '1' ? '-linux' : ''}--${t.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 80)}`);
         fs.mkdirSync(ARTIFACTS, { recursive: true });
         for (const [index, page] of app.pages.entries()) {
           const base = app.pages.length === 1 ? stem : `${stem}--tab${index + 1}`;

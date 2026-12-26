@@ -9,6 +9,11 @@
 //   CHROME_BIN=/path/to/chrome   the browser to use (otherwise the usual places)
 //   LEDGER_E2E_TRACE=1           print every step in the page and how long it took
 //   node run-e2e.cjs smoke       only the files whose name contains "smoke"
+//   LEDGER_E2E_LINUX=1           draw every page as Chrome on Linux does (see harness.cjs)
+//
+// The files that measure layout (AS_LINUX) run twice: as this computer draws
+// the page, and as Linux does (a 15px scrollbar and a wide font), which is
+// where CI runs them. The second run is named "<file> [linux]".
 'use strict';
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -18,17 +23,19 @@ const { findChrome, CANDIDATES } = require('./browser.cjs');
 
 const dir = path.join(__dirname, '..');
 const only = process.argv.slice(2);
-const files = fs.readdirSync(dir).filter(name => name.endsWith('.e2e.cjs') && (only.length === 0 || only.some(word => name.includes(word)))).sort();
+const AS_LINUX = ['layout.e2e.cjs', 'review.e2e.cjs', 'system.e2e.cjs'];
+const names = fs.readdirSync(dir).filter(name => name.endsWith('.e2e.cjs') && (only.length === 0 || only.some(word => name.includes(word)))).sort();
+const files = names.map(name => ({ name, linux: false })).concat(process.env.LEDGER_E2E_LINUX === '1' ? [] : names.filter(name => AS_LINUX.includes(name)).map(name => ({ name, linux: true })));
 const totals = { tests: 0, pass: 0, fail: 0, skipped: 0 };
 const failed = [];
 // Stopped from outside (Ctrl-C): every test process goes, and each takes its browser with it.
 const running = new Set();
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => { for (const child of running) child.kill('SIGTERM'); process.exit(1); });
 
-function runFile(name) {
+function runFile({ name, linux }) {
   return new Promise(resolve => {
     // No test may take a minute: one that hangs is stopped, and its browser with it.
-    const child = spawn(process.execPath, ['--test-reporter=spec', '--test-timeout=60000', path.join(dir, name)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, ['--test-reporter=spec', '--test-timeout=60000', path.join(dir, name)], { stdio: ['ignore', 'pipe', 'pipe'], env: linux ? { ...process.env, LEDGER_E2E_LINUX: '1' } : process.env });
     running.add(child);
     child.on('close', () => running.delete(child));
     let output = '';
@@ -38,9 +45,10 @@ function runFile(name) {
   });
 }
 
-async function runOne(name) {
+async function runOne(file) {
   const began = Date.now();
-  const result = await runFile(name);
+  const name = file.name + (file.linux ? ' [linux]' : '');
+  const result = await runFile(file);
   for (const key of Object.keys(totals)) totals[key] += Number((result.output.match(new RegExp(`^ℹ ${key} (\\d+)`, 'm')) ?? [0, 0])[1]);
   if (result.code !== 0) failed.push(name);
   console.log(result.code === 0 ? `✔ ${name} (${Date.now() - began} ms)` : `✖ ${name}\n${result.output}`);
