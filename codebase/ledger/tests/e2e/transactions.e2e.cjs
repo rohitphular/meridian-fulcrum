@@ -227,6 +227,8 @@ test('two transactions are given another category at once', attempt(() => app, a
   await assertSound(page, 'Transactions, changing two');
   await page.click('#txBulkYes');
   assert.match(await app.toast('2 transactions'), /2 transactions/);
+  // The list is kept while it is asked for again (0.48): look for Done only once it has been drawn afresh.
+  await app.idle();
   if (await page.eval('document.querySelector(\'[data-sel="done"]\') !== null')) await page.click('[data-sel="done"]');
   await rowSays('Market Hall', 'Takeaway');
   const changed = await page.eval(`[...document.querySelectorAll('#txRoot .row')].filter(row => row.textContent.includes('Takeaway')).length`);
