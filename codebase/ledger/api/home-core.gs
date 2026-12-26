@@ -185,6 +185,21 @@ function netWorthMonths_(display, today) {
 // what is over the interest and fees added to that debt in that month; the
 // part left out is `costRepaid`. Interest paid from the bank is money that
 // left the bank on its own and changes nothing here.
+// The sentence under Home's figures when, as shown, they do not make Left
+// over. { show, note }; nothing to say when they add up.
+function homeRounding_(money, display, income, spending, repaid, invested, left) {
+  const shown = function(amount) { return (Number(amount) < 0 ? -1 : 1) * Number(Math.abs(Number(amount)).toFixed(0)); };
+  if (display === GOLD_CODE || shown(income) - shown(spending) - shown(repaid) - shown(invested) === shown(left)) return { show: false, note: '' };
+  return { show: true, note: 'Each figure above is rounded on its own, so together they can be one away from Left over. To the penny: '
+    + money(income, display) + ' \u2212 ' + money(spending, display) + ' \u2212 ' + money(repaid, display) + ' \u2212 ' + money(invested, display) + ' = ' + money(left, display) + '.' };
+}
+
+// Adds `amount` to tally[month][id].
+function homeTally_(tally, month, id, amount) {
+  if (!Object.prototype.hasOwnProperty.call(tally, month)) tally[month] = {};
+  tally[month][id] = (Object.prototype.hasOwnProperty.call(tally[month], id) ? tally[month][id] : 0) + amount;
+}
+
 function monthSums_(wanted, display, categories, accountOf, cardLike, noRate, keyOf) {
   // An amount in the display currency at the rate on `day`, to the penny; 0
   // (and the currency remembered for the note) when there is no rate.
@@ -227,7 +242,7 @@ function monthSums_(wanted, display, categories, accountOf, cardLike, noRate, ke
       // Interest or a fee added to a debt itself: the repayment covers it later.
       const debt = Object.prototype.hasOwnProperty.call(accountOf, String(row.from_account_id)) ? accountOf[String(row.from_account_id)] : null;
       if (categoryKey === DEBT_COST_CATEGORY && debt !== null && accountTypeKey_(debt) === LIABILITY_TYPE && !isSpendableDebt_(debt, cardLike)) {
-        sum.costOn[String(debt.id)] = (sum.costOn[String(debt.id)] || 0) + amount;
+        homeTally_(sum.costOn, at.slice(0, 7), String(debt.id), amount);
       }
       return;
     }
@@ -237,19 +252,44 @@ function monthSums_(wanted, display, categories, accountOf, cardLike, noRate, ke
       const amount = inDisplay(row.from_amount, row.from_account_id, day);
       const to = Object.prototype.hasOwnProperty.call(accountOf, String(row.to_account_id)) ? accountOf[String(row.to_account_id)] : null;
       if (isSpendableDebt_(to, cardLike)) { sum.cards += amount; sum.cardKinds[textOf_(to.subtype_key)] = true; }
-      else { sum.repaid += amount; sum.repaidTo[String(row.to_account_id)] = (sum.repaidTo[String(row.to_account_id)] || 0) + amount; }
+      else { sum.repaid += amount; homeTally_(sum.repaidTo, at.slice(0, 7), String(row.to_account_id), amount); }
     }
     if (key === HOME_INVEST) sum.invested += inDisplay(row.from_amount, row.from_account_id, day);
     if (key === HOME_WITHDRAW) sum.invested -= inDisplay(row.to_amount, row.to_account_id, day);
     if (key === HOME_BORROWING) sum.borrowed += inDisplay(row.to_amount, row.to_account_id, day);
   });
 
+  // What a month's repayments to a debt paid of the interest and fees added to
+  // it that month. The rule is by calendar month whatever the pieces are: cut
+  // into days or weeks (Insights over a short period), the interest and the
+  // repayment that covered it are often in different pieces, and worked out
+  // piece by piece the interest would be counted twice, in Spending and in
+  // Debt repaid (0.49). The part taken off is taken from the pieces that hold
+  // the repayments, oldest first, so the pieces still add up to the period.
+  const pieces = Object.keys(sums).sort();
+  const cost = {}, paid = {};
+  pieces.forEach(function(piece) {
+    [[sums[piece].costOn, cost], [sums[piece].repaidTo, paid]].forEach(function(pair) {
+      Object.keys(pair[0]).forEach(function(month) {
+        Object.keys(pair[0][month]).forEach(function(id) { homeTally_(pair[1], month, id, pair[0][month][id]); });
+      });
+    });
+  });
+  Object.keys(cost).forEach(function(month) {
+    Object.keys(cost[month]).forEach(function(id) {
+      const repaidThen = Object.prototype.hasOwnProperty.call(paid, month) && Object.prototype.hasOwnProperty.call(paid[month], id) ? paid[month][id] : 0;
+      let covered = Math.min(roundMoney_(cost[month][id]), roundMoney_(repaidThen));
+      pieces.forEach(function(piece) {
+        const here = sums[piece].repaidTo;
+        if (!(covered > 0) || !Object.prototype.hasOwnProperty.call(here, month) || !Object.prototype.hasOwnProperty.call(here[month], id)) return;
+        const part = Math.min(covered, roundMoney_(here[month][id]));
+        sums[piece].costRepaid += part;
+        covered = roundMoney_(covered - part);
+      });
+    });
+  });
   Object.keys(sums).forEach(function(month) {
     const sum = sums[month];
-    // What the month's repayments to a debt paid of the interest and fees added to it.
-    Object.keys(sum.costOn).forEach(function(id) {
-      sum.costRepaid += Math.min(roundMoney_(sum.costOn[id]), roundMoney_(Object.prototype.hasOwnProperty.call(sum.repaidTo, id) ? sum.repaidTo[id] : 0));
-    });
     sum.repaid -= sum.costRepaid;
     delete sum.repaidTo; delete sum.costOn;
     ['income', 'spending', 'essential', 'discretionary', 'repaid', 'cards', 'costRepaid', 'invested', 'borrowed'].forEach(function(name) { sum[name] = roundMoney_(sum[name]); });
@@ -383,6 +423,10 @@ function buildHomeView_(month, display, today) {
       show:   costRepaid > 0,
       note:   costRepaid > 0 ? money(costRepaid, display, 0) + ' of the repayments paid interest and fees that were added to the debt. That is already in Spending, so it is not in Debt repaid as well.' : '',
     },
+    // The figures are shown to the whole unit, each rounded on its own, so on
+    // screen they can be one apart from Left over: the sum is then said to the
+    // penny (0.49). Gold keeps its two places and always adds up.
+    rounding: homeRounding_(money, display, income, spending, repaid, invested, left),
     where: {
       title: 'Where it went',
       // The sentence in pieces, so the two amounts can stand out.

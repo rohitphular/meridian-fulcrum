@@ -248,6 +248,11 @@ function updateTransaction_(body) {
 
   const payee = savePayeeFor_(checked);
   const before = [row.from_account_id, row.to_account_id].map(function(id) { return findAccount_(accounts, id); });
+  // A date changed into another month takes the transaction out of the list
+  // the user came from: the answer says where it went (0.49).
+  const monthBefore = wallTimeText_(row.occurred_at).slice(0, 7);
+  const monthAfter = checked.transaction.occurred_at.slice(0, 7);
+  const moved = monthAfter === monthBefore ? '' : ' It is now in ' + monthOption_(monthAfter).label + ', so it has left the list of ' + monthOption_(monthBefore).label + '.';
   // The split rows are replaced as a set, and the transaction's own
   // updated_at moves with them, so sync sees one change.
   writeObject_(transactionsSheet_(), stampUpdate_(Object.assign(row, checked.transaction, { recurring_id: plan.recurringId })));
@@ -255,7 +260,7 @@ function updateTransaction_(body) {
   forgetTransactions_();
   console.log('updateTransaction_: id=' + row.id);
   // The accounts it touches now, then any it no longer touches: all have moved.
-  return transactionResult_(row, [['from', checked.from], ['to', checked.to], ['before', before[0]], ['before', before[1]]], 'Changes saved.' + payeeSentence_(payee), payee, checked.split);
+  return transactionResult_(row, [['from', checked.from], ['to', checked.to], ['before', before[0]], ['before', before[1]]], 'Changes saved.' + moved + payeeSentence_(payee), payee, checked.split);
 }
 
 // Why a transaction may not be the confirmation of a recurring transaction,

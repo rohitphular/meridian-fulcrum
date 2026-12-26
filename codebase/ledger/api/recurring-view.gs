@@ -269,6 +269,7 @@ function viewRecurring_(params) {
   // What Commitments is made of, and what is left out of it so that it is counted once.
   const commitmentsDetail = 'bills and debt repayments' + (split.cards > 0 ? '; ' + money(split.cards, display, 0) + ' to ' + split.words + ' is already counted as bills' : '')
     + (costRepaid > 0 ? '; ' + money(costRepaid, display, 0) + ' of the repayments pays interest and fees already counted as bills' : '');
+  const whole = function(amount) { return (Number(amount) < 0 ? -1 : 1) * Number(Math.abs(Number(amount)).toFixed(0)); };
   const figure = function(key, label, amount, tone, note) {
     return { key: key, label: label, amount: amountText_(amount), text: money(amount, display, 0), tone: tone, note: note };
   };
@@ -286,7 +287,10 @@ function viewRecurring_(params) {
       how:              screenHow_(all.length === 0 ? [] : ['Nothing is posted until you confirm it.',
         'The figures are a plan: what is expected in ' + monthOption.label + ', in ' + display + ' at the latest rate.',
         'Commitments: ' + commitmentsDetail + '.',
-        skippedCount === 0 ? '' : skippedCount + ' skipped in ' + monthOption.label + (skippedCount === 1 ? ' is' : ' are') + ' left out of the figures.']),
+        skippedCount === 0 ? '' : skippedCount + ' skipped in ' + monthOption.label + (skippedCount === 1 ? ' is' : ' are') + ' left out of the figures.',
+        // Shown to the whole unit, each rounded on its own: when they do not add up on screen, the sum is said to the penny (0.49).
+        display === GOLD_CODE || whole(income) - whole(commitments) === whole(left) ? ''
+          : 'Each figure is rounded on its own. To the penny: ' + money(income, display) + ' \u2212 ' + money(commitments, display) + ' = ' + money(left, display) + '.']),
       columns: [
         screenColumn_('date', 'Date', { kind: 'lead' }), screenColumn_('name', 'Name'), screenColumn_('category', 'Category'), screenColumn_('account', 'Account'),
         screenColumn_('frequency', 'Frequency'), screenColumn_('status', 'Status'), screenColumn_('amount', 'Amount', { numeric: true }), screenColumn_('actions', 'Actions', { kind: 'actions' }),

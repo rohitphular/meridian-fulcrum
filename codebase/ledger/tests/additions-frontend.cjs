@@ -210,6 +210,6 @@ test('the restore\u2019s words and its two switches are written the same in the 
 });
 
 test('the page and the backend are both version 0.34', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.48';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.48';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.49';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.49';/);
 });

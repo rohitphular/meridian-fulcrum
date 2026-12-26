@@ -39,6 +39,7 @@ export function homePage(h, attention = null) {
     + statStrip(d.tiles, { className: 'home-tiles' })
     + cardsNote(d.cards_paid)
     + cardsNote(d.cost_repaid)
+    + cardsNote(d.rounding)
     + (d.borrowed.warning ? `<div class="msg warn" role="status">${icon('info')}<div><b>${esc(d.borrowed.title)}</b> ${esc(d.borrowed.detail)}</div></div>` : '')
     + '</div>'
     + (aside === '' ? '' : `<div class="home-b">${aside}</div>`)

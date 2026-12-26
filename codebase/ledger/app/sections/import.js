@@ -251,6 +251,8 @@ function _read(file) {
   const reader = new globalThis.FileReader();
   reader.onerror = () => fail(imp.data.file_failed_text);
   reader.onload = () => {
+    // A file with nothing in it says so, instead of a button that stays off (0.49).
+    if (String(reader.result ?? '').trim() === '') { fail(typeof imp.data.file_empty_text === 'string' && imp.data.file_empty_text !== '' ? imp.data.file_empty_text : imp.data.file_failed_text); return; }
     const hadNote = state.import.error !== '' || state.import.done !== '';
     state.import = { ...state.import, fileName: file.name, text: String(reader.result ?? ''), error: '', done: '', requestId: null };
     // The field itself shows the file's name, and loses it when drawn again:

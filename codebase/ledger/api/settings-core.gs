@@ -155,6 +155,8 @@ function viewSettings_() {
   rates.forEach(function(row) { if (row.rate_on > asOf) asOf = row.rate_on; });
   const newest = rates.filter(function(row) { return row.rate_on === asOf; });
   const stale = asOf !== '' && daysBetween_(asOf, today) > RATES_STALE_AFTER_DAYS;
+  // Dates of transactions that no rate reaches (rates-backfill.gs).
+  const uncovered = uncoveredRateDays_().length;
   const base = newest.find(function(row) { return row.currency_code === 'GBP'; });
   const sources = newest.map(function(row) { return row.source; }).filter(function(s, i, all) { return s !== '' && all.indexOf(s) === i; });
 
@@ -184,6 +186,13 @@ function viewSettings_() {
         stale: stale,
         stale_text: stale ? 'Older than two days. Figures use the last known rate until the next fetch.' : '',
         has_today: asOf === today,
+        // The button is there while it has something to fetch (0.49): today's
+        // set, or an earlier date a transaction is on that no rate reaches.
+        // Every screen that leaves such an amount out sends the user here.
+        can_fetch: asOf !== today || uncovered > 0,
+        fetch_label: 'Fetch today\u2019s rates',
+        missing_text: uncovered === 0 ? '' : countText_(uncovered, 'date with a transaction has', 'dates with transactions have')
+          + ' no exchange rate, so those amounts are left out of the totals. Fetch today\u2019s rates looks for ' + (uncovered === 1 ? 'that one' : 'those') + ' as well.',
         empty_text: 'No rates have been fetched yet.',
         base_label: 'Per ' + (symbolOf.GBP || 'GBP ') + '1',
         rows: newest.map(function(row) {

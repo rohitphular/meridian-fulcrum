@@ -68,12 +68,15 @@ function _ratesCard() {
   const rows = s.data.settings.map(row => [row.label, s.editing === row.key ? _editor(row) : _shown(row)]);
   rows.push(['Rates as of', `<span${r.stale === true ? ' class="neg"' : ''}>${esc(r.as_of_text)}</span>${r.source === '' ? '' : ' ' + badge(r.source)}`
     + (r.stale === true ? `<br><span class="mut">${esc(r.stale_text)}</span>` : '')]);
-  const actions = (r.has_today === true ? '' : button('Fetch today\u2019s rates', { id: 'ratesFetch', iconName: 'sync' }))
+  // The server says whether there is something to fetch, and what the button is called (0.49).
+  const canFetch = typeof r.can_fetch === 'boolean' ? r.can_fetch : r.has_today !== true;
+  const missing = typeof r.missing_text === 'string' && r.missing_text !== '' ? message('warn', r.missing_text) : '';
+  const actions = (canFetch ? button(typeof r.fetch_label === 'string' && r.fetch_label !== '' ? r.fetch_label : 'Fetch today\u2019s rates', { id: 'ratesFetch', iconName: 'sync' }) : '')
     + (s.data.daily_fetch === true ? '' : button('Turn on the daily fetch', { id: 'ratesDaily', iconName: 'repeat' }));
   const table = r.rows.length === 0
     ? `<p class="mut">${esc(r.empty_text)}</p>`
     : `<div class="scroll"><table><thead><tr><th>Currency</th><th class="n">Per gram of gold</th><th class="n">${esc(r.base_label)}</th></tr></thead><tbody>${r.rows.map(row => `<tr><td>${esc(row.currency_code)}</td><td class="n">${esc(row.per_gram_text)}</td><td class="n">${esc(row.per_base_text)}</td></tr>`).join('')}</tbody></table></div>`;
-  return card('Currency and rates', facts(rows)
+  return card('Currency and rates', facts(rows) + missing
     + (actions === '' ? '' : `<div class="ctl" style="margin-top:12px">${actions}</div>`)
     + `<h3 style="margin-top:18px">Latest rates</h3>${table}` + about(s, [`Rates are stored against one gram of gold; any pair is one division. Source: ${r.source_name}.`]));
 }

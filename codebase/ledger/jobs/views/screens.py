@@ -11,7 +11,25 @@ from datetime import date
 from typing import Any
 
 from sheets.backend import stamp_text
-from views.figures import DEBT_REPAYMENT, INCOME, INVEST, SELF_RELATIONSHIP, SPENDING, TRANSFER, Book, NoRate, amount_text, fixed, js_round, month_figures, month_label, number, round_money, text_of
+from views.figures import (
+    DEBT_REPAYMENT,
+    GOLD_CODE,
+    INCOME,
+    INVEST,
+    SELF_RELATIONSHIP,
+    SPENDING,
+    TRANSFER,
+    Book,
+    NoRate,
+    amount_text,
+    fixed,
+    js_round,
+    month_figures,
+    month_label,
+    number,
+    round_money,
+    text_of,
+)
 
 LIST_CAP = 250
 FORM_KINDS = (SPENDING, INCOME, TRANSFER, "adjustment")
@@ -31,6 +49,22 @@ _NO_EARLIER = {
     "currency_mismatch": False,
     "note": "",
 }
+
+
+def _rounding(book: Book, display: str, income: float, spending: float, repaid: float, invested: float, left: float) -> dict[str, Any]:
+    """The sentence under Home's figures when, as shown to the whole unit, they do not make Left over
+    (homeRounding_ in api/home-core.gs). Gold keeps its two places and always adds up."""
+
+    def shown(amount: float) -> float:
+        return (-1 if amount < 0 else 1) * float(fixed(abs(amount), 0))
+
+    if display == GOLD_CODE or shown(income) - shown(spending) - shown(repaid) - shown(invested) == shown(left):
+        return {"show": False, "note": ""}
+    exact = " \u2212 ".join(book.money(amount, display) for amount in (income, spending, repaid, invested))
+    return {
+        "show": True,
+        "note": "Each figure above is rounded on its own, so together they can be one away from Left over. To the penny: " + exact + " = " + book.money(left, display) + ".",
+    }
 
 
 def _percent(part: float, whole: float) -> str:
@@ -150,6 +184,7 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
             if cost_repaid > 0
             else "",
         },
+        "rounding": _rounding(book, display, income, spending, repaid, invested, left),
         "where": {
             "title": "Where it went",
             "split": [

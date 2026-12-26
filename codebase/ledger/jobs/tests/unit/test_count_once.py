@@ -249,3 +249,21 @@ def test_gold_keeps_two_places_in_a_total():
     book = _book()
     book.symbols["XAU"] = "g"
     assert (book.money(0.44, "XAU", 0), book.money(43.85, "XAU", 0), book.money(30, "GBP", 0)) == ("0.44\u00a0g", "43.85\u00a0g", "\u00a330")
+
+
+def test_whole_pound_figures_that_are_one_apart_come_with_the_sum_to_the_penny():
+    """The mirror of homeRounding_ (api/home-core.gs, 0.49): £100 less £51 is not the £50 the screen says is left over."""
+    book = _book()
+    _pay(book, "100.40")
+    _add(book, "groceries", 3, "bank", "50.50")
+    home = home_view(book, "2026-11")
+    assert (_tiles(home)["income"], _tiles(home)["spending"], home["left_over"]["text"]) == ("100.40", "50.50", "\u00a350")
+    assert home["rounding"] == {
+        "show": True,
+        "note": "Each figure above is rounded on its own, so together they can be one away from Left over. "
+        "To the penny: \u00a3100.40 \u2212 \u00a350.50 \u2212 \u00a30.00 \u2212 \u00a30.00 = \u00a349.90.",
+    }
+
+
+def test_whole_pound_figures_that_add_up_come_with_nothing():
+    assert _first_case("GBP")["rounding"] == {"show": False, "note": ""}

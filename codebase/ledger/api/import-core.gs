@@ -35,6 +35,8 @@ function viewImport_() {
       // than this, in the server's words; the server refuses it again.
       limits: { max_chars: IMPORT_MAX_CHARS, max_rows: IMPORT_MAX_ROWS },
       too_large_text: errorMessage_('import_too_large'),
+      // Said when the file chosen holds nothing (0.49).
+      file_empty_text: 'That file is empty. Choose a CSV file with the column names in its first row and at least one row under it.',
       preview_label: words.preview_label, back_label: words.back_label, reset_label: words.reset_label, again_label: words.again_label,
       back_section: 'transactions', accounts_section: 'accounts',
       // Opened from another screen, Back goes there: what the button says for each.
