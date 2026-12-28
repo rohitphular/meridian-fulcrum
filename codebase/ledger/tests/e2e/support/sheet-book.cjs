@@ -77,6 +77,10 @@ function sheetBook(tabs, { today, display = 'GBP' }) {
   };
   const payees = new Map(live(tabs.payees).map(row => [row.id, row]));
   const splits = live(tabs.transaction_beneficiaries);
+  // The people spending is for: their names by key, and which of them is "you" (README: spending with no split is yours).
+  const persons = live(tabs.beneficiaries ?? []);
+  const people = new Map(persons.map(row => [String(row.beneficiary_key), String(row.beneficiary_value)]));
+  const self = String(persons.find(row => String(row.relationship_key) === 'self')?.beneficiary_key ?? '');
 
   const entries = live(tabs.transactions).map(row => {
     const category = categories.get(row.subcategory_key);
@@ -143,16 +147,21 @@ function sheetBook(tabs, { today, display = 'GBP' }) {
       for (const row of spent) totals.set(row[name], (totals.get(row[name]) ?? 0) + amountOf(row));
       return totals;
     };
-    // Who it was for: each row's amount by each person's share of it.
-    const people = new Map();
+    // Who it was for: each row's amount by each person's share of it, so a row split between people is counted once.
+    // A row with no split recorded is yours. `shared` counts the rows each person has a part of.
+    const forPeople = new Map(), shared = new Map();
     for (const row of spent) {
-      for (const split of splits.filter(one => one.transaction_id === row.id)) people.set(split.beneficiary_key, (people.get(split.beneficiary_key) ?? 0) + amountOf(row) * num(split.share_percent) / 100);
+      const parts = splits.filter(one => one.transaction_id === row.id).map(one => [String(one.beneficiary_key), num(one.share_percent)]);
+      for (const [key, percent] of parts.length > 0 ? parts : self === '' ? [] : [[self, 100]]) {
+        forPeople.set(key, (forPeople.get(key) ?? 0) + amountOf(row) * percent / 100);
+        shared.set(key, (shared.get(key) ?? 0) + 1);
+      }
     }
     return {
       count: rows.length, income, spending, debtRepaid, invested, cardPaid, costRepaid, leftOver: income - spending - debtRepaid - invested,
       essential: sum(spent.filter(row => row.necessity === 'essential').map(amountOf)), discretionary: sum(spent.filter(row => row.necessity === 'discretionary').map(amountOf)),
       costOfDebt: sum(spent.filter(row => row.categoryKey === COST_OF_DEBT).map(amountOf)),
-      byCategory: by('category'), bySubcategory: by('subcategory'), byPayee: by('payee'), people,
+      byCategory: by('category'), bySubcategory: by('subcategory'), byPayee: by('payee'), people: forPeople, peopleRows: shared,
     };
   };
   const month = key => figures(entries.filter(row => row.day.startsWith(key)));
@@ -169,7 +178,7 @@ function sheetBook(tabs, { today, display = 'GBP' }) {
     .map(row => converted(row.out, account(row.from).currency, row.day, debt.currency)));
 
   const months = [...new Set(entries.map(row => row.day.slice(0, 7)))].sort();
-  return { accounts, open, account, named, entries, balance, value, worth, groups, netWorth, owed, debts, month, between, months, target, costSoFar, converted, categories, payees };
+  return { accounts, open, account, named, entries, balance, value, worth, groups, netWorth, owed, debts, month, between, months, target, costSoFar, converted, categories, payees, people };
 }
 
 module.exports = { readSheets, sheetBook };

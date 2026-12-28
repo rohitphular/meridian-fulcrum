@@ -236,7 +236,7 @@ test('a rupee spend, rupee income, pounds moved to rupees, investing, an extra l
   assert.deepEqual(kept, fresh);
 }));
 
-test('Insights: every period\u2019s spending, income, left over, essential split, payees, debt and net worth are the rows of that period added up', attempt(() => app, async () => {
+test('Insights: every period\u2019s spending, income, left over, essential split, beneficiaries, payees, debt and net worth are the rows of that period added up', attempt(() => app, async () => {
   const book = model();
   const weekday = (new Date(`${TODAY}T00:00:00Z`).getUTCDay() + 6) % 7;   // Monday is 0
   const monthStart = `${TODAY.slice(0, 7)}-01`;
@@ -275,6 +275,19 @@ test('Insights: every period\u2019s spending, income, left over, essential split
     at = await now();
     near(`${span} spent with payees`, at.stats.Spent, sums.spending);
     for (const row of at.rows) near(`${span} payee ${row[0]}`, row[1], sums.byPayee.get(row[0] === 'No payee recorded' ? '' : row[0]) ?? 0);
+    // By beneficiary (0.54): each person's part of every spending row, so a row split between people is counted once
+    // and the people come to the spending; the rows counted for each are the ones they have a part of.
+    await show('beneficiaries');
+    at = await now();
+    near(`${span} spent for beneficiaries`, at.stats.Spent, sums.spending);
+    const keyOf = name => [...book.people].find(([, value]) => value === name)?.[0] ?? '';
+    const forSomeone = [...sums.people].filter(([, value]) => value > 0.005);
+    if (at.rows.length !== forSomeone.length) wrong.push(`${span}: ${at.rows.length} beneficiaries are listed, the rows are for ${forSomeone.length}`);
+    for (const row of at.rows) {
+      near(`${span} beneficiary ${row[0]}`, row[1], sums.people.get(keyOf(row[0])) ?? 0);
+      if (Number(row[3]) !== (sums.peopleRows.get(keyOf(row[0])) ?? 0)) wrong.push(`${span} beneficiary ${row[0]}: the screen counts ${row[3]} transactions, the rows are ${sums.peopleRows.get(keyOf(row[0])) ?? 0}`);
+    }
+    if (at.rows.length > 0) near(`${span} the beneficiaries\u2019 total`, at.foot[1], sums.spending);
     await show('debt');
     at = await now();
     near(`${span} owed at its end`, at.stats.Owed, owedOn(to));

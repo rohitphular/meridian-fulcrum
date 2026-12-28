@@ -69,7 +69,7 @@ test('no form sends a second change while one is on its way, whichever way it is
     'app/sections/budget.js': [['async function _set()', 'if (_sending || el(\'budSub\') === null) return;']],
     'app/sections/categories.js': [['async function _seed()', 'if (_sending) return;']],
     'app/sections/settings.js': [['async function _save(key)', 'if (_sending || el(\'setValue\') === null) return;'], ['async function _run(call, done)', 'if (_sending) return;']],
-    'app/sections/settings-beneficiaries.js': [['async function _benSend(', '_benSending'], ['async function _benAdd()', '_benSending']],
+    'app/sections/beneficiaries.js': [['async function _send(', '_sending'], ['async function _create()', '_sending']],
   };
   for (const [file, functions] of Object.entries(guarded)) {
     const source = read(file);

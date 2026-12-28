@@ -6,7 +6,6 @@ import { lockNow } from '../core/auth.js';
 import { pageHead, card, message, button, icon, showMsg } from '../core/ui.js';
 import { loadSettings } from '../core/header.js';
 import { syncCard, underSection, _loadSync, _syncNow } from './settings-sync.js';
-import { beneficiariesCard, _attachBeneficiaryEvents, _loadBeneficiaries } from './settings-beneficiaries.js';
 import { preferencesCard, ratesCard, securityCard, connectionCard, importCard, problemsCard } from './settings-cards.js';
 
 // Settings is a list of sections (0.53), each one word, and the cards of the
@@ -14,10 +13,10 @@ import { preferencesCard, ratesCard, securityCard, connectionCard, importCard, p
 // it holds is the server's (view_settings' `sections`): nothing of that is
 // written here. From 900px the list stands at the left of the section; under
 // that the screen is the list, and a tap shows one section with a way back.
-// The cards live beside this file (settings-cards.js, settings-sync.js,
-// settings-beneficiaries.js); what they export is still imported from here.
+// The cards live beside this file (settings-cards.js, settings-sync.js); what
+// they export is still imported from here. Who spending is for was a section
+// here until 0.54: it is a screen of its own now (beneficiaries.js).
 export { syncReadable, localStatusReadable, syncCard, syncOutcome, syncRanSince, syncAnswerLost } from './settings-sync.js';
-export { beneficiaryBody, beneficiariesCard } from './settings-beneficiaries.js';
 export { preferencesCard, ratesCard, securityCard, connectionCard, importCard, problemsCard, problemsReadable } from './settings-cards.js';
 
 let _mount = null;
@@ -29,7 +28,6 @@ let _sending = false;
 const CARDS = {
   preferences: s => preferencesCard(s),
   rates: s => ratesCard(s),
-  beneficiaries: () => `<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div>`,
   sync: s => `<div id="syncCard">${syncCard(s, state.sync, runMode())}</div>`,
   import: s => importCard(s),
   security: s => securityCard(s),
@@ -54,6 +52,15 @@ export function settingsShown(sections, nav, wide) {
   const named = sections.find(one => one.key === nav.key);
   const section = named ?? sections[0] ?? null;
   return { section, mode: wide ? 'wide' : nav.open === true && named !== undefined ? 'pane' : 'list' };
+}
+
+// A section that is no longer in Settings, and the screen its link opens now:
+// the server's list (`moved`), and the one move there has been for a link
+// followed before the settings have arrived. null for a section still here.
+const MOVED = { people: 'beneficiaries' };
+export function movedSection(s, key = '') {
+  const moved = s?.status === 'ok' && s.data?.moved !== null && typeof s.data?.moved === 'object' ? s.data.moved : MOVED;
+  return typeof key === 'string' && typeof moved[key] === 'string' && moved[key] !== '' ? moved[key] : null;
 }
 
 // Settings on one of its sections, from another screen or a link: 'settings:rates' (main.js).
@@ -106,10 +113,8 @@ export function renderSettings(mount) {
   _watchWidth();
   mount.innerHTML = settingsHtml(state.settings);
   // While the settings are asked for again the screen keeps what it showed, with the listeners it has (core/paint.js).
-  if (state.settings.status === 'ok' || state.settings.status === 'failed') { _attachEvents(); _attachBeneficiaryEvents(el('setRoot')); }
+  if (state.settings.status === 'ok' || state.settings.status === 'failed') _attachEvents();
   if (state.settings.status === 'idle' || state.settings.status === 'loading') loadSettings().then(_repaint);
-  // Who spending is for is one answer for the whole screen, asked for when Settings opens: choosing a section asks nothing.
-  if (state.beneficiaries.status === 'idle') _loadBeneficiaries();
   if (runMode() === 'local' && state.sync.status === 'idle') _loadSync();
   // The connection is checked when its card is there to be seen (About), not before.
   if (cardsInFront(state.settings).includes('connection') && state.connection.status === 'idle') _checkConnection();

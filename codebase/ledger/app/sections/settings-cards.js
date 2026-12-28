@@ -46,23 +46,36 @@ function _editor(row) {
 
 // ── Exchange rates ────────────────────────────────────────────────────────────
 
+// What a rate is for in one sentence, then facts in labelled rows (how fresh
+// the rates are, the daily fetch, the dates with none) with the button that
+// deals with each beside it, then the table. Every word is the server's: the
+// headings read as sentences (what one unit of the display currency buys,
+// what one unit of the other is worth) and the cells carry their own signs
+// (0.54: no heading is a bare "per one" any more).
 export function ratesCard(s) {
   if (s.status !== 'ok') return '';
   const r = s.data.rates;
   const w = _words(s, 'rates');
-  const rows = [[_word(w, 'as_of_label', 'Rates as of'), `<span${r.stale === true ? ' class="neg"' : ''}>${esc(r.as_of_text)}</span>${r.source === '' ? '' : ' ' + badge(r.source)}`
-    + (r.stale === true ? `<br><span class="mut">${esc(r.stale_text)}</span>` : '')]];
+  const said = text => (typeof text === 'string' ? text : '');
   // The server says whether there is something to fetch, and what the button is called (0.49).
   const canFetch = typeof r.can_fetch === 'boolean' ? r.can_fetch : r.has_today !== true;
-  const missing = typeof r.missing_text === 'string' && r.missing_text !== '' ? message('warn', r.missing_text) : '';
-  const actions = (canFetch ? button(_word(r, 'fetch_label', 'Fetch today\u2019s rates'), { id: 'ratesFetch', iconName: 'sync' }) : '')
-    + (s.data.daily_fetch === true ? '' : button(_word(w, 'daily_label', 'Turn on the daily fetch'), { id: 'ratesDaily', iconName: 'repeat' }));
-  const table = r.rows.length === 0
+  const fetch = canFetch ? button(_word(r, 'fetch_label', 'Fetch today\u2019s rates'), { id: 'ratesFetch', iconName: 'sync' }) : '';
+  const daily = s.data.daily_fetch === true ? '' : button(_word(w, 'daily_label', 'Turn on the daily fetch'), { id: 'ratesDaily', iconName: 'repeat' });
+  const missing = said(r.missing_text);
+  const rows = [[_word(w, 'as_of_label', 'Latest rates'), `<span${r.stale === true ? ' class="neg"' : ''}>${esc(r.as_of_text)}</span>${r.source === '' ? '' : ' ' + badge(r.source)}`
+    + (r.stale === true ? `<br><span class="mut">${esc(r.stale_text)}</span>` : '') + (missing !== '' || fetch === '' ? '' : `<div class="ctl rate-act">${fetch}</div>`)]];
+  if (said(r.daily_text) !== '') rows.push([_word(w, 'daily_row_label', 'Daily fetch'), esc(r.daily_text) + (daily === '' ? '' : `<div class="ctl rate-act">${daily}</div>`)]);
+  // The dates a transaction is on that no rate reaches: what that means, which they are, and the button that looks for them.
+  if (missing !== '') rows.push([_word(w, 'missing_label', 'Dates with no rate'), `<span class="neg">${esc(missing)}</span>`
+    + (said(r.missing_days_text) === '' ? '' : `<br><span class="mut">${esc(r.missing_days_text)}</span>`) + (fetch === '' ? '' : `<div class="ctl rate-act">${fetch}</div>`)]);
+  const columns = Array.isArray(r.columns) ? r.columns.filter(column => column !== null && typeof column === 'object' && typeof column.key === 'string' && typeof column.label === 'string') : [];
+  const cell = (row, column) => said(row[column.key + '_text']);
+  const table = r.rows.length === 0 || columns.length === 0
     ? `<p class="mut">${esc(r.empty_text)}</p>`
-    : `<div class="scroll"><table><thead><tr><th>${esc(_word(w, 'currency_label', 'Currency'))}</th><th class="n">${esc(_word(w, 'per_gram_label', 'Per gram of gold'))}</th><th class="n">${esc(r.base_label)}</th></tr></thead><tbody>${r.rows.map(row => `<tr><td>${esc(row.currency_code)}</td><td class="n">${esc(row.per_gram_text)}</td><td class="n">${esc(row.per_base_text)}</td></tr>`).join('')}</tbody></table></div>`;
-  return card(_word(w, 'title', 'Exchange rates'), facts(rows) + missing
-    + (actions === '' ? '' : `<div class="ctl set-acts">${actions}</div>`)
-    + `<h4 class="set-sub">${esc(_word(w, 'latest_title', 'Latest rates'))}</h4>${table}` + about(s, [`Rates are stored against one gram of gold; any pair is one division. Source: ${r.source_name}.`]));
+    : `<div class="scroll"><table class="rate-t"><thead><tr>${columns.map(column => `<th scope="col"${column.numeric === true ? ' class="n"' : ''}>${esc(column.label)}</th>`).join('')}</tr></thead>`
+      + `<tbody>${r.rows.map(row => `<tr>${columns.map((column, at) => (at === 0 ? `<th scope="row">${esc(cell(row, column))}</th>` : `<td${column.numeric === true ? ' class="n"' : ''} data-label="${esc(column.label)}">${esc(cell(row, column))}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return card(_word(w, 'title', 'Exchange rates'), (said(r.intro) === '' ? '' : `<p class="rate-intro">${esc(r.intro)}</p>`) + facts(rows)
+    + `<h4 class="set-sub">${esc(_word(w, 'latest_title', 'What each currency is worth'))}</h4>${table}` + about(s, [said(r.about_text)]));
 }
 
 // ── Lock and sign-in ──────────────────────────────────────────────────────────

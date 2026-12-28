@@ -51,7 +51,7 @@ const SPENT = FOOD + COST + FLIGHT;
 const spentIn = month => MONTHS.find(entry => entry[0] === month)[2] + INTEREST + (month === '2026-10' ? FLIGHT : 0);
 const marksOf = chart => chart.items ?? chart.slices ?? chart.buckets;
 const stat = (node, label) => node.stats.find(entry => entry.label === label);
-const VIEWS = ['categories', 'flow', 'split', 'payees', 'worth', 'debt', 'changes'];
+const VIEWS = ['categories', 'flow', 'split', 'beneficiaries', 'payees', 'worth', 'debt', 'changes'];
 
 test('view_insight is a GET of its own, read with the session or the developer key, with nothing to write', () => {
   const router = read('api/app-router.gs');
@@ -75,7 +75,7 @@ test('the answer names every insight and every period, and which of each it is; 
   const s = server();
   const data = s.view('', '');
   assert.deepEqual(data.views.map(view => view.key), VIEWS);
-  assert.deepEqual(data.views.map(view => view.label), ['Spending by category', 'Income and spending over time', 'Where the money went', 'Top payees', 'Net worth over time', 'Debt', 'What changed']);
+  assert.deepEqual(data.views.map(view => view.label), ['Spending by category', 'Income and spending over time', 'Where the money went', 'By beneficiary', 'Top payees', 'Net worth over time', 'Debt', 'What changed']);
   for (const view of data.views) {
     assert.ok(/^[a-z]+$/.test(view.icon) && view.description.endsWith('.') && view.description.length > 20, view.key);
     assert.equal(view.selected, view.key === 'categories');

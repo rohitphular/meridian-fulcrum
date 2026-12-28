@@ -58,7 +58,7 @@ test('choosing a section draws its cards alone and asks the server nothing; the 
   const { p, asked, sections, html, choose } = await screen();
   p.reset();
   await p.show('settings');
-  const marks = { general: ['Preferences'], rates: ['Exchange rates', 'Latest rates'], people: ['id="benCard"', 'Beneficiaries'], data: ['id="syncCard"', 'id="setImport"'], security: ['id="lockNow"', 'Authenticator code'], about: ['id="conCard"', 'id="probCard"'] };
+  const marks = { general: ['Preferences'], rates: ['Exchange rates', 'Latest rates'], data: ['id="syncCard"', 'id="setImport"'], security: ['id="lockNow"', 'Authenticator code'], about: ['id="conCard"', 'id="probCard"'] };
   assert.deepEqual(Object.keys(marks), sections.map(section => section.key));
   asked.length = 0;
   for (const section of sections.filter(one => one.key !== 'about')) {
@@ -73,7 +73,7 @@ test('choosing a section draws its cards alone and asks the server nothing; the 
   assert.equal(p.state.connection.status, 'idle', 'the connection is not checked before About is shown');
   await choose('about');
   assert.deepEqual(asked, ['ping']);
-  assert.match(text(html()), /Connection Backend Connected Environment \S+ Version 0\.53/);
+  assert.match(text(html()), /Connection Backend Connected Environment \S+ Version 0\.54/);
   // Away and back: what the server said is still there, and nothing is asked again.
   await choose('general');
   await choose('about');
@@ -106,15 +106,13 @@ test('a phone: Settings is the list with a line under each name; a tap shows one
   assert.ok(html().includes('data-mode="list"'));
   assert.deepEqual(p.state.setNav, { key: 'rates', open: false });
   // Escape (and the browser's Back) does the same, after whatever is open in the section.
-  await choose('people');
-  p.state.beneficiaries.open = p.state.beneficiaries.data.rows[0].beneficiary_key;
-  assert.deepEqual([p.nav.closeLayer(p.state), p.state.beneficiaries.open, p.state.setNav.open], ['section', null, true]);
-  assert.deepEqual([p.nav.closeLayer(p.state), p.state.setNav.open, p.state.setNav.key], ['section', false, 'people']);
+  await choose('data');
+  assert.deepEqual([p.nav.closeLayer(p.state), p.state.setNav.open, p.state.setNav.key], ['section', false, 'data']);
   assert.equal(p.nav.closeLayer(p.state), null);
   assert.deepEqual(asked, []);
   // On a wide window there is no list to go back to: Escape leaves the section where it is.
   wide = true;
-  p.state.setNav = { key: 'people', open: true };
+  p.state.setNav = { key: 'data', open: true };
   assert.deepEqual([p.nav.closeLayer(p.state), p.nav.layerOpen(p.state), p.state.setNav.open], [null, false, true]);
 });
 
@@ -222,7 +220,7 @@ test('settings that could not be read: the sentence, Try again and Lock now; a s
   await p.show('settings');
   const out = html();
   assert.ok(out.startsWith('<div class="ph"><h1>Settings</h1></div><div class="set-cols" id="setRoot">'));
-  for (const piece of ['Preferences', 'Exchange rates', 'id="benCard"', 'id="syncCard"', 'id="setImport"', 'id="lockNow"', 'id="conCard"', 'id="probCard"']) assert.ok(out.includes(piece), piece);
+  for (const piece of ['Preferences', 'Exchange rates', 'id="syncCard"', 'id="setImport"', 'id="lockNow"', 'id="conCard"', 'id="probCard"']) assert.ok(out.includes(piece), piece);
   assert.equal(out.includes('id="setNav"'), false);
 });
 
@@ -264,7 +262,7 @@ test('the stylesheet: the list beside the section from 900px, 44px targets, and 
   assert.ok(css.includes('.set-nav button{min-height:44px;'));
   assert.ok(css.includes('button.link.set-back{min-height:44px;') && css.includes('.msg button.link.msg-go{display:flex;min-height:44px;'));
   assert.match(read('app/core/utils.js'), /export const SETTINGS_WIDE = '\(min-width:900px\)';/);
-  for (const file of ['app/sections/settings.js', 'app/sections/settings-cards.js', 'app/sections/settings-sync.js', 'app/sections/settings-beneficiaries.js', 'api/settings-core.gs', 'api/settings-sections.gs', 'app/core/nav.js', 'app/main.js', 'app/style/ledger-additions.css']) {
+  for (const file of ['app/sections/settings.js', 'app/sections/settings-cards.js', 'app/sections/settings-sync.js', 'api/settings-core.gs', 'api/settings-sections.gs', 'app/core/nav.js', 'app/main.js', 'app/style/ledger-additions.css']) {
     assert.ok(read(file).split('\n').length <= 500, file);
   }
   assert.ok(read('app/index.html').includes("'sections/settings-cards.js'"));

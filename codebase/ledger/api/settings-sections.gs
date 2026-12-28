@@ -6,13 +6,16 @@
 // =============================================================================
 
 // Every card the Settings screen can draw, by the key the page knows it by.
-const SETTINGS_CARDS = ['preferences', 'rates', 'beneficiaries', 'sync', 'import', 'security', 'connection', 'problems'];
+const SETTINGS_CARDS = ['preferences', 'rates', 'sync', 'import', 'security', 'connection', 'problems'];
 function settingsCards_() { return SETTINGS_CARDS.slice(); }
 
 // Where the other screens send the user for one thing in Settings: the section
 // that has it, as the page opens it ('settings:<key>').
 const SETTINGS_RATES_TARGET = 'settings:rates';
 const SETTINGS_DATA_TARGET  = 'settings:data';
+// Sections Settings no longer has, and the screen each one's link opens now:
+// who spending is for is a screen of its own since 0.54 ('settings:people').
+function settingsMoved_() { return { people: 'beneficiaries' }; }
 
 // The sections in the order of the list. `label` is ONE word, always: it is
 // what the list shows (a test holds every label to that).
@@ -20,7 +23,6 @@ function settingsSectionDefs_() {
   return [
     { key: 'general',  label: 'General',  icon: 'sliders', cards: ['preferences'] },
     { key: 'rates',    label: 'Rates',    icon: 'coins',   cards: ['rates'] },
-    { key: 'people',   label: 'People',   icon: 'users',   cards: ['beneficiaries'] },
     { key: 'data',     label: 'Data',     icon: 'db',      cards: ['sync', 'import'] },
     { key: 'security', label: 'Security', icon: 'lock',    cards: ['security'] },
     { key: 'about',    label: 'About',    icon: 'info',    cards: ['connection', 'problems'] },
@@ -47,7 +49,7 @@ function settingsSections_(summaries, absent) {
 function settingsCardWords_() {
   return {
     preferences: { title: 'Preferences' },
-    rates:       { title: 'Exchange rates', as_of_label: 'Rates as of', latest_title: 'Latest rates', currency_label: 'Currency', per_gram_label: 'Per gram of gold', daily_label: 'Turn on the daily fetch' },
+    rates:       { title: 'Exchange rates', as_of_label: 'Latest rates', latest_title: 'What each currency is worth', daily_label: 'Turn on the daily fetch', daily_row_label: 'Daily fetch', missing_label: 'Dates with no rate' },
     security: {
       title: 'Lock and sign-in',
       session_label: 'Session',

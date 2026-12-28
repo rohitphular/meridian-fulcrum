@@ -402,8 +402,8 @@ export const LedgerAPI = {
   retirePayee: (id, expectedUpdatedAt) => _post({ action: 'retire_payee', id, expected_updated_at: expectedUpdatedAt }),
 
   // Beneficiaries (task 10). An update sends only the field that changed.
-  viewBeneficiaries: () => _get({ action: 'view_beneficiaries' }),
-  createBeneficiary: (name, requestId = '') => _post({ action: 'create_beneficiary', beneficiary_value: name, ...(requestId === '' ? {} : { request_id: requestId }) }),
+  viewBeneficiaries: (filter = {}, quiet = false) => _get(_filled({ action: 'view_beneficiaries', ...filter }), quiet),
+  createBeneficiary: (name, requestId = '', more = {}) => _post({ action: 'create_beneficiary', ..._filled(more), beneficiary_value: name, ...(requestId === '' ? {} : { request_id: requestId }) }),
   updateBeneficiary: fields => _post({ action: 'update_beneficiary', ...fields }),
   retireBeneficiary: (key, expectedUpdatedAt) => _post({ action: 'retire_beneficiary', beneficiary_key: key, expected_updated_at: expectedUpdatedAt }),
 

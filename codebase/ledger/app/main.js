@@ -16,7 +16,7 @@ import { endEdit, endConfirm } from './sections/add.js';
 import { endSelection } from './sections/transactions.js';
 import { openImport } from './sections/import.js';
 import { openInsight } from './sections/insights.js';
-import { openSettings } from './sections/settings.js';
+import { openSettings, movedSection } from './sections/settings.js';
 import { SECTIONS } from './sections/sections.js';
 import { FORMS } from './sections/forms.js';
 
@@ -38,7 +38,7 @@ export function openForms(s) {
     goals: { form: s.goals.form },
     payees: { open: s.payees.open, mode: s.payees.mode, draft: s.payees.draft, into: s.payees.into, error: s.payees.error },
     settings: { editing: s.settings.editing, draft: s.settings.draft ?? null },
-    beneficiaries: { draft: s.beneficiaries.draft, retiring: s.beneficiaries.retiring },
+    beneficiaries: { open: s.beneficiaries.open, mode: s.beneficiaries.mode, draft: s.beneficiaries.draft, error: s.beneficiaries.error },
   };
 }
 
@@ -68,6 +68,7 @@ function clearFormErrors(s) {
   if (s.recurring.form !== null) s.recurring.form.error = '';
   if (s.goals.form !== null) s.goals.form.error = '';
   s.payees.error = '';
+  s.beneficiaries.error = '';
   s.budget.error = '';
   s.import.error = '';
   s.reconcile.error = '';
@@ -182,9 +183,14 @@ function init() {
   // ('import:accounts': Import, on a file of accounts); Import alone is the statement.
   document.addEventListener('lg:open', e => {
     const [key, ...rest] = String(e.detail.section).split(':');
+    // A section that has moved out of Settings opens as the screen it is now: 'settings:people' (0.54).
+    const moved = key === 'settings' ? movedSection(state.settings, rest[0]) : null;
+    if (moved !== null) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: moved } })); return; }
     // Insights on a view, and a period, by name: 'insights:debt', 'insights:flow:30d'.
     if (key === 'insights') openInsight(state, rest[0], rest[1]);
     if (key === 'import') openImport(state, rest.join(':'));
+    // Transactions narrowed to one beneficiary: 'transactions:for:reena' (0.54).
+    if (key === 'transactions' && rest[0] === 'for' && typeof rest[1] === 'string' && rest[1] !== '') state.transactions = { ...state.transactions, who: rest[1], status: 'idle', data: null, message: '', open: null };
     // Settings on one of its sections: 'settings:rates' (0.53).
     if (key === 'settings') openSettings(state, rest[0]);
     showSection(key);
@@ -289,8 +295,8 @@ function init() {
     state.deleted = { ...state.deleted, status: 'idle', data: null, message: '' };
     // The list comes back on the same search and filter.
     state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' };
-    // The row that was open stays open: its values are saved one at a time.
-    state.beneficiaries = { ...state.beneficiaries, status: 'idle', data: null, message: '', draft: null, error: '', retiring: false, addError: '' };
+    // The list comes back on the same search.
+    state.beneficiaries = { ...state.beneficiaries, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, error: '' };
     // The import keeps its file and what was chosen; its lists are asked for again.
     state.import = { ...state.import, status: 'idle', data: null, message: '' };
     // What was typed for a reconciliation stays; what the server said about it is asked for again.

@@ -103,6 +103,8 @@ export function hbarChart(chart, { width, selected = '', minHeight = 220 } = {})
 
 // A slice smaller than this share of the ring is not labelled on the ring.
 const SLICE_LABEL_SHARE = 0.07;
+// The least of the ring (in radians) a slice is reached by: 44px across on the smallest ring drawn.
+const SLICE_REACH = 0.5;
 
 // Parts of a whole as a ring, the first slice from twelve o'clock, clockwise.
 // The middle says the whole (chart.center); a slice big enough carries its
@@ -119,7 +121,9 @@ export function donutChart(chart, { width, height = 260, selected = '' } = {}) {
     const at = polar(cx, cy, (outer + inner) / 2, angle.mid);
     const share = angle.share >= SLICE_LABEL_SHARE && typeof slice.note === 'string' && slice.note !== ''
       ? `<text class="ch-on" x="${_n(at.x)}" y="${_n(at.y)}" text-anchor="middle" dominant-baseline="central">${esc(slice.note)}</text>` : '';
-    return `<g${markAttrs(slice, i, { selected, first: angles.findIndex(one => one.share > 0) })}><path class="ch-bar" d="${d}"/>${_pattern(slice.slot, `<path d="${d}"`)}${share}</g>`;
+    // A sliver is still a target: under SLICE_REACH of the ring it is reached through a clear piece of ring that wide, centred on it (0.54).
+    const reach = angle.to - angle.from >= SLICE_REACH ? '' : `<path class="ch-reach" fill="transparent" d="${arcPath(cx, cy, outer, inner, angle.mid - SLICE_REACH / 2, angle.mid + SLICE_REACH / 2)}"/>`;
+    return `<g${markAttrs(slice, i, { selected, first: angles.findIndex(one => one.share > 0) })}>${reach}<path class="ch-bar" d="${d}"/>${_pattern(slice.slot, `<path d="${d}"`)}${share}</g>`;
   }).join('');
   const center = chart.center !== null && typeof chart.center === 'object'
     ? `<text class="ch-mid-l" x="${_n(cx)}" y="${_n(cy - 12)}" text-anchor="middle">${esc(clipText(chart.center.label, inner * 1.7, 13))}</text>`

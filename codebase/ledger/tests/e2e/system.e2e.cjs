@@ -12,7 +12,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
-const SCREENS = ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings'];
+const SCREENS = ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'];
 const TONES = ['b-neutral', 'b-positive', 'b-warning', 'b-danger', 'b-info'];
 
 let app, bare;
@@ -75,7 +75,7 @@ test('every screen draws its figures with the one strip: a label, a value and at
     }
   }
   // (Goals has the strip too, once there is a goal; the invented book has none.)
-  assert.deepEqual(withStrip, ['home', 'accounts', 'budget', 'debts', 'recurring', 'insights']);
+  assert.deepEqual(withStrip, ['home', 'accounts', 'budget', 'debts', 'recurring', 'insights', 'beneficiaries']);
   await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
 
@@ -98,7 +98,7 @@ test('no column mixes whole units with two decimals: every amount down a list ha
   const page = app.page;
   const money = /[\u00a3\u20b9$\u20ac]/;
   let checked = 0;
-  for (const [key, list] of [['transactions', '#txList'], ['accounts', '#accRoot'], ['budget', '#view .rt-budget'], ['debts', '#view'], ['recurring', '#recRoot .rec-list'], ['payees', '#payList'], ['goals', '#view']]) {
+  for (const [key, list] of [['transactions', '#txList'], ['accounts', '#accRoot'], ['budget', '#view .rt-budget'], ['debts', '#view'], ['recurring', '#recRoot .rec-list'], ['payees', '#payList'], ['beneficiaries', '#benList'], ['goals', '#view']]) {
     await at(app, DESKTOP, key);
     const columns = await page.eval(`(${columnsOfMoney})(${JSON.stringify(list)})`);
     for (const [name, values] of Object.entries(columns)) {
@@ -141,11 +141,12 @@ function tableOf(selector) {
 
 const TABLES = {
   payees: { root: '#payList', words: ['Payee', 'Type', 'Place', 'Channel', 'Used', 'Last used', 'Total'], cells: 5 },
+  beneficiaries: { root: '#benList', words: ['Beneficiary', 'Relationship', 'This month', 'This year', 'Share', 'Status', 'Total'], cells: 5 },
   recurring: { root: '#recRoot .rec-list', words: ['Date', 'Name', 'Category', 'Account', 'Frequency', 'Status', 'Amount'], cells: 4 },
   budget: { root: '#view .rt-budget', words: ['Category', 'Target', 'Spent', 'Left', 'Progress'], cells: 3 },
 };
 
-test('Payees, Recurring and Budget are read under a row of headings from 1280px, each cell under its word, and as stacked rows on a phone', attempt(() => app, async () => {
+test('Payees, Beneficiaries, Recurring and Budget are read under a row of headings from 1280px, each cell under its word, and as stacked rows on a phone', attempt(() => app, async () => {
   const page = app.page;
   for (const [key, table] of Object.entries(TABLES)) {
     for (const size of [DESKTOP, { width: 1440, height: 900 }, { width: 2000, height: 1100 }]) {
@@ -202,7 +203,7 @@ test('what explains a screen is behind the one disclosure, shut until asked for;
   const withHow = [];
   for (const size of [DESKTOP, PHONE]) {
     // (Home's two sentences of money and Accounts' small print are figures, said in words; they stay on the page.)
-    for (const key of ['transactions', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories']) {
+    for (const key of ['transactions', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories']) {
       await at(app, size, key);
       const now = await page.call(parts);
       const where = `${key} at ${size.width}px`;
@@ -218,7 +219,7 @@ test('what explains a screen is behind the one disclosure, shut until asked for;
     }
   }
   // (Transactions since 0.48: the sample book has a row in rupees, and what its small print is stands here.)
-  assert.deepEqual(withHow, ['transactions', 'budget', 'debts', 'recurring', 'payees', 'categories']);
+  assert.deepEqual(withHow, ['transactions', 'budget', 'debts', 'recurring', 'payees', 'beneficiaries', 'categories']);
   // Asked for, it says its sentences; it is reached and opened with the keyboard alone.
   await at(app, DESKTOP, 'recurring');
   await page.eval(`document.querySelector('#view details.how > summary').focus()`);

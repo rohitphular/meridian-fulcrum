@@ -145,8 +145,6 @@ function viewSettings_() {
   const settings = readSettings_();
   const defs = settingDefs_();
   const currencies = activeCurrencies_();
-  const symbolOf = {};
-  currencies.forEach(function(row) { symbolOf[String(row.currency_code).trim()] = String(row.symbol); });
   const today = Utilities.formatDate(new Date(), settings.home_timezone, 'yyyy-MM-dd');
 
   // The newest set: every row of the latest day.
@@ -156,8 +154,10 @@ function viewSettings_() {
   const newest = rates.filter(function(row) { return row.rate_on === asOf; });
   const stale = asOf !== '' && daysBetween_(asOf, today) > RATES_STALE_AFTER_DAYS;
   // Dates of transactions that no rate reaches (rates-backfill.gs).
-  const uncovered = uncoveredRateDays_().length;
-  const base = newest.find(function(row) { return row.currency_code === 'GBP'; });
+  const uncoveredDays = uncoveredRateDays_();
+  const uncovered = uncoveredDays.length;
+  const daily = PropertiesService.getScriptProperties().getProperty(RATES_TRIGGER_PROPERTY) === 'true';
+  const table = ratesTable_(rates, readLookup_('currencies'), settings.display_currency, asOf);
   const sources = newest.map(function(row) { return row.source; }).filter(function(s, i, all) { return s !== '' && all.indexOf(s) === i; });
 
   const text = {
@@ -170,14 +170,12 @@ function viewSettings_() {
     return row;
   });
 
-  const people = bySortOrder_(readLookup_('beneficiaries')).filter(isActive_).length;
   const problems = clientErrorsCard_(settings.home_timezone);
   const sync = syncCard_(today);
   // The one line under each section's name in the list (settings-sections.gs).
   const summaries = {
     general:  screenFacts_([settings.display_currency, settings.home_timezone]),
     rates:    uncovered > 0 ? countText_(uncovered, 'date has', 'dates have') + ' no rate' : asOf === '' ? 'No rates yet' : 'As of ' + dayLabel_(asOf),
-    people:   people === 0 ? 'Nobody yet' : countText_(people, 'person', 'people'),
     data:     countText_(liveRows_(readTransactions_()).length, 'transaction', 'transactions') + ' in the sheet',
     security: 'Lock, session and sign-in',
     about:    screenFacts_(['Version ' + APP_VERSION, problems.count === 0 ? 'no problems' : countText_(problems.count, 'problem', 'problems')]),
@@ -188,6 +186,8 @@ function viewSettings_() {
     data: {
       // The sections of the screen, and the cards in each (0.53).
       sections: settingsSections_(summaries),
+      // Where a link to a section that has moved out of Settings goes (0.54).
+      moved: settingsMoved_(),
       nav_label: 'Settings sections',
       back_label: 'Settings',
       card_words: settingsCardWords_(),
@@ -212,16 +212,16 @@ function viewSettings_() {
         missing_text: uncovered === 0 ? '' : countText_(uncovered, 'date with a transaction has', 'dates with transactions have')
           + ' no exchange rate, so those amounts are left out of the totals. Fetch today\u2019s rates looks for ' + (uncovered === 1 ? 'that one' : 'those') + ' as well.',
         empty_text: 'No rates have been fetched yet.',
-        base_label: 'Per ' + (symbolOf.GBP || 'GBP ') + '1',
-        rows: newest.map(function(row) {
-          return {
-            currency_code: row.currency_code,
-            per_gram_text: formatNumber_(row.rate, 2),
-            per_base_text: base === undefined ? '' : formatNumber_(row.rate / base.rate, 4),
-          };
-        }),
+        // What the card says and its table, each word here (0.54; rates-view.gs).
+        intro: table.intro,
+        columns: table.columns,
+        rows: table.rows,
+        about_text: table.about_text,
+        missing_days_text: uncoveredDays.length === 0 ? '' : uncoveredDays.slice(0, RATES_DAYS_NAMED).map(shortDay_).join(', ')
+          + (uncoveredDays.length > RATES_DAYS_NAMED ? ' and ' + countText_(uncoveredDays.length - RATES_DAYS_NAMED, 'more', 'more') : ''),
+        daily_text: daily ? 'On: the rates are fetched by themselves every day.' : 'Off: the rates are fetched only when you press the button.',
       },
-      daily_fetch: PropertiesService.getScriptProperties().getProperty(RATES_TRIGGER_PROPERTY) === 'true',
+      daily_fetch: daily,
       sync: sync,
       // The Import card (import-types.gs), since 0.40.
       import: importSettingsCard_(),

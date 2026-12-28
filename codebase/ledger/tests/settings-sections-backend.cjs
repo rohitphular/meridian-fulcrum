@@ -28,10 +28,12 @@ function withRates(s, day = '2026-12-21') {
   s.runtime.ctx.bumpDataVersion_();
 }
 
-test('view_settings lists the sections: six of them, each named by a single word, in the order of the list', () => {
+test('view_settings lists the sections: five of them (People left in 0.54), each named by a single word, in the order of the list', () => {
   const s = setup();
   const data = s.view('view_settings');
-  assert.deepEqual(data.sections.map(section => [section.key, section.label]), [['general', 'General'], ['rates', 'Rates'], ['people', 'People'], ['data', 'Data'], ['security', 'Security'], ['about', 'About']]);
+  assert.deepEqual(data.sections.map(section => [section.key, section.label]), [['general', 'General'], ['rates', 'Rates'], ['data', 'Data'], ['security', 'Security'], ['about', 'About']]);
+  // Who spending is for is a screen of its own since 0.54: a link to the section it was opens that screen.
+  assert.deepEqual(data.moved, { people: 'beneficiaries' });
   // The rule the owner asked for, held for every section there is or ever will be: one word, no space in it.
   for (const section of data.sections) assert.match(section.label, /^\S+$/, `"${section.label}" is one word`);
   for (const section of s.runtime.ctx.settingsSectionDefs_()) assert.match(section.label, /^\S+$/, `"${section.label}" is one word`);
@@ -54,7 +56,7 @@ test('every card of Settings is in exactly one section, and every section draws 
   assert.deepEqual(placed.slice().sort(), cards.slice().sort());
   assert.equal(new Set(placed).size, placed.length, 'no card is in two sections');
   assert.deepEqual(Object.fromEntries(data.sections.map(section => [section.key, section.cards])), {
-    general: ['preferences'], rates: ['rates'], people: ['beneficiaries'], data: ['sync', 'import'], security: ['security'], about: ['connection', 'problems'],
+    general: ['preferences'], rates: ['rates'], data: ['sync', 'import'], security: ['security'], about: ['connection', 'problems'],
   });
   // The page draws exactly these cards: its list and the server's are the same.
   const page = /const CARDS = \{([\s\S]*?)\n\};/.exec(read('app/sections/settings.js'))[1];
@@ -65,7 +67,7 @@ test('every card of Settings is in exactly one section, and every section draws 
 
 test('a section left with no card is not sent', () => {
   const s = setup();
-  const some = plain(s.runtime.ctx.settingsSections_({}, ['beneficiaries', 'sync']));
+  const some = plain(s.runtime.ctx.settingsSections_({}, ['sync']));
   assert.deepEqual(some.map(section => [section.key, section.cards]), [['general', ['preferences']], ['rates', ['rates']], ['data', ['import']], ['security', ['security']], ['about', ['connection', 'problems']]]);
   assert.deepEqual(plain(s.runtime.ctx.settingsSections_({}, Array.from(s.runtime.ctx.settingsCards_()))), []);
   // A line that was not given is empty, never the word undefined.
@@ -75,13 +77,13 @@ test('a section left with no card is not sent', () => {
 test('the line under each section says what is in it now', () => {
   const s = setup();
   const lines = () => Object.fromEntries(s.view('view_settings').sections.map(section => [section.key, section.summary]));
-  assert.deepEqual(lines(), { general: 'GBP \u00b7 Europe/London', rates: 'No rates yet', people: '4 people', data: '0 transactions in the sheet', security: 'Lock, session and sign-in', about: 'Version 0.53 \u00b7 no problems' });
+  assert.deepEqual(lines(), { general: 'GBP \u00b7 Europe/London', rates: 'No rates yet', data: '0 transactions in the sheet', security: 'Lock, session and sign-in', about: 'Version 0.54 \u00b7 no problems' });
   withRates(s);
   s.post({ action: 'create_beneficiary', beneficiary_value: 'Asha' });
   const bank = s.post({ action: 'create_account', name: 'Bank', subtype_key: 'current', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-12-01', opening_balance: '100' }).id;
   s.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: bank, from_amount: '4', occurred_at: '2026-12-10T12:00' });
-  s.post({ action: 'log_client_error', message: 'TypeError: x', stack: '', version: '0.53', section: 'home', kind: 'render', viewport: '375x812', online: true, agent: 'test', occurred_at: '2026-12-21T11:00:00.000Z' });
-  assert.deepEqual(lines(), { general: 'GBP \u00b7 Europe/London', rates: 'As of Mon 21 Dec 2026', people: '5 people', data: '1 transaction in the sheet', security: 'Lock, session and sign-in', about: 'Version 0.53 \u00b7 1 problem' });
+  s.post({ action: 'log_client_error', message: 'TypeError: x', stack: '', version: '0.54', section: 'home', kind: 'render', viewport: '375x812', online: true, agent: 'test', occurred_at: '2026-12-21T11:00:00.000Z' });
+  assert.deepEqual(lines(), { general: 'GBP \u00b7 Europe/London', rates: 'As of Mon 21 Dec 2026', data: '1 transaction in the sheet', security: 'Lock, session and sign-in', about: 'Version 0.54 \u00b7 1 problem' });
 });
 
 test('the cards the page used to name are named by the server, and Security says what sign-in takes', () => {
@@ -148,9 +150,9 @@ test('Import is in Data, and Back from an import opened in Settings goes to that
   assert.match(read('api/settings-sections.gs'), /const SETTINGS_DATA_TARGET {2}= 'settings:data';/);
 });
 
-test('the version is 0.53, in the backend, the page and the worker', () => {
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.53';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.53';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.53';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.53');
+test('the version is 0.54, in the backend, the page and the worker', () => {
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.54';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.54';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.54';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.54');
 });

@@ -326,7 +326,7 @@ test('view_transactions takes a beneficiary filter: spending that was at least p
 // ── get_options ───────────────────────────────────────────────────────────────
 
 test('get_options: the chips, yourself preselected, the even split for every count, and which categories take a split', () => {
-  const { runtime, post } = setup();
+  const { runtime, ids, post } = setup();
   const form = () => saved(runtime.get({ action: 'get_options' })).add_form;
   const who = form().who_for;
   assert.deepEqual(JSON.parse(JSON.stringify(who)), {
@@ -340,6 +340,7 @@ test('get_options: the chips, yourself preselected, the even split for every cou
   for (const row of form().categories) assert.equal(row.who_for, row.kind_key === 'spending', row.subcategory_key);
   // A new beneficiary is a chip at once; a retired one is not.
   saved(post({ action: 'create_beneficiary', beneficiary_value: 'Daya' }));
+  saved(post(spend(ids, { beneficiaries: keys('rohit', 'aryan') })));
   saved(post({ action: 'retire_beneficiary', beneficiary_key: 'aryan', expected_updated_at: person(runtime, 'aryan').updated_at }));
   assert.deepEqual(form().who_for.chips.map(chip => chip.beneficiary_value), ['Rohit', 'Reena', 'Natasha', 'Daya']);
   assert.equal(form().who_for.even_splits.length, 5);   // a retired one can still be on a transaction being edited
@@ -348,7 +349,7 @@ test('get_options: the chips, yourself preselected, the even split for every cou
 // ── Beneficiaries ─────────────────────────────────────────────────────────────
 
 test('create beneficiary Daya: the key is derived, the attributes start not set; a second Daya is beneficiary_key_taken', () => {
-  const { runtime, post } = setup();
+  const { runtime, ids, post } = setup();
   const data = saved(post({ action: 'create_beneficiary', beneficiary_value: ' Daya ' }));
   assert.deepEqual([data.beneficiary_key, data.beneficiary_value], ['daya', 'Daya']);
   const row = person(runtime, 'daya');
@@ -361,8 +362,9 @@ test('create beneficiary Daya: the key is derived, the attributes start not set;
   assert.equal(saved(post({ action: 'create_beneficiary', beneficiary_value: "Mum & Dad's house" })).beneficiary_key, 'mum-dad-s-house');
   for (const name of ['', '   ', '!!!']) refused(runtime, { action: 'create_beneficiary', beneficiary_value: name }, 'beneficiary_name_required');
   refused(runtime, { action: 'create_beneficiary' }, 'beneficiary_name_required');
-  // A key is never used twice, even after its first holder is retired.
-  saved(post({ action: 'retire_beneficiary', beneficiary_key: 'daya', expected_updated_at: person(runtime, 'daya').updated_at }));
+  // A key is never given to someone else: one that was retired (something was recorded for them) still holds it.
+  saved(post(spend(ids, { beneficiaries: keys('rohit', 'daya') })));
+  assert.equal(saved(post({ action: 'retire_beneficiary', beneficiary_key: 'daya', expected_updated_at: person(runtime, 'daya').updated_at })).removed, false);
   refused(runtime, { action: 'create_beneficiary', beneficiary_value: 'Daya' }, 'beneficiary_key_taken');
   // A name that would be read as a formula is stored as text.
   saved(post({ action: 'create_beneficiary', beneficiary_value: '=Eve' }));
@@ -444,26 +446,29 @@ test('a beneficiary typed straight into the sheet, with no sync columns filled, 
 });
 
 test('view_beneficiaries: rows for the Settings card; what is not set is said to be not set, never given a default', () => {
-  const { runtime, post } = setup();
+  const { runtime, ids, post } = setup();
   saved(post({ action: 'update_beneficiary', beneficiary_key: 'reena', expected_updated_at: person(runtime, 'reena').updated_at,
     relationship_key: 'partner', is_dependent: false, is_household: true, birth_year: '1990' }));
+  saved(post(spend(ids, { beneficiaries: keys('rohit', 'aryan') })));
   saved(post({ action: 'retire_beneficiary', beneficiary_key: 'aryan', expected_updated_at: person(runtime, 'aryan').updated_at }));
   const data = card(runtime);
   assert.deepEqual(data.rows.map(row => row.name), ['Rohit', 'Reena', 'Natasha', 'Aryan']);   // list order, retired last
   assert.equal(data.count, 4);
   const [rohit, reena, natasha, aryan] = data.rows;
-  assert.deepEqual(JSON.parse(JSON.stringify(reena)), {
+  const part = (row, names) => Object.fromEntries(names.map(name => [name, JSON.parse(JSON.stringify(row[name]))]));
+  assert.deepEqual(part(reena, ['beneficiary_key', 'updated_at', 'name', 'icon', 'is_active', 'is_self', 'flags', 'line', 'form', 'relationship_text', 'editable', 'note', 'retire']), {
     beneficiary_key: 'reena', updated_at: person(runtime, 'reena').updated_at, name: 'Reena', icon: 'user', is_active: true, is_self: false, flags: [],
-    line: 'Partner · not a dependent · lives with you · born 1990',
+    line: 'Partner · not a dependent · lives with you · born 1990 · nothing recorded',
     form: { beneficiary_value: 'Reena', relationship_key: 'partner', is_dependent: 'false', is_household: 'true', birth_year: '1990' },
     relationship_text: '', editable: true, note: '',
-    retire: { label: 'Retire', ask: 'Retire Reena? They stop being offered when you add a transaction; what was recorded stays.', yes: 'Yes, retire' },
+    // Nothing was ever recorded for Reena, so she can be removed outright (0.54); Aryan, who has a share of a transaction, is retired.
+    retire: { label: 'Remove', ask: 'Remove Reena? Nothing was recorded for them.', yes: 'Yes, remove' },
   });
   // Never set: empty in the form, and the line says so. No "no", no zero.
   assert.deepEqual(JSON.parse(JSON.stringify(natasha.form)), { beneficiary_value: 'Natasha', relationship_key: '', is_dependent: '', is_household: '', birth_year: '' });
-  assert.equal(natasha.line, 'Relationship not set');
+  assert.equal(natasha.line, 'Relationship not set \u00b7 nothing recorded');
   // You: marked, the relationship is fixed, and there is no retiring.
-  assert.deepEqual([rohit.is_self, rohit.flags[0].label, rohit.relationship_text, rohit.retire, rohit.line], [true, 'You', 'Self: this is you.', null, 'Self · not a dependent · lives with you']);
+  assert.deepEqual([rohit.is_self, rohit.flags[0].label, rohit.relationship_text, rohit.retire, rohit.line], [true, 'You', 'Self: this is you.', null, 'Self · not a dependent · lives with you · 1 transaction · £5 this month']);
   // Retired: shown, not edited.
   assert.deepEqual([aryan.is_active, aryan.editable, aryan.flags[0].label, aryan.retire, aryan.note.length > 20], [false, false, 'Retired', null, true]);
   // The lists the fields draw: each starts with "Not set"; "self" is not on offer.
@@ -485,7 +490,9 @@ test('view_beneficiaries is cached until the next change, and every beneficiary 
   saved(post({ action: 'update_beneficiary', beneficiary_key: 'daya', expected_updated_at: person(runtime, 'daya').updated_at, relationship_key: 'friend' }));
   saved(post({ action: 'retire_beneficiary', beneficiary_key: 'daya', expected_updated_at: person(runtime, 'daya').updated_at }));
   assert.equal(runtime.ctx.dataVersion_(), version + 3);
-  assert.equal(card(runtime).rows.at(-1).name, 'Daya');
+  // Nothing was recorded for Daya, so retiring removes the row from the list (it is marked deleted, never erased).
+  assert.equal(card(runtime).rows.some(row => row.name === 'Daya'), false);
+  assert.notEqual(person(runtime, 'daya').deleted_at, '');
 });
 
 // ── Payees ────────────────────────────────────────────────────────────────────

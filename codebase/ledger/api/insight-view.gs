@@ -47,6 +47,7 @@ function insightViews_() {
     { key: 'categories', label: 'Spending by category',          icon: 'pie',   build: insightCategoriesView_, description: 'What the money was spent on. Select a category to see what is in it, then a subcategory for its transactions.' },
     { key: 'flow',       label: 'Income and spending over time', icon: 'bars',  build: insightFlowView_,       description: 'What came in, what went out and what was left over. Select a column to see what that spending was.' },
     { key: 'split',      label: 'Where the money went',          icon: 'users', build: insightSplitView_,      description: 'How much of the spending was essential, and who it was for.' },
+    { key: 'beneficiaries', label: 'By beneficiary',             icon: 'user',  build: insightBeneficiariesView_, description: 'Who the spending was for. Select a beneficiary to see their categories, then a category for its transactions.' },
     { key: 'payees',     label: 'Top payees',                    icon: 'store', build: insightPayeesView_,     description: 'Who was paid the most. Select a payee for its transactions.' },
     { key: 'worth',      label: 'Net worth over time',           icon: 'chart', build: insightWorthView_,      description: 'What you owned minus what you owed. Select a point to see the accounts behind it.' },
     { key: 'debt',       label: 'Debt',                          icon: 'down',  build: insightDebtView_,       description: 'What you owe, what was repaid and what the debt cost in interest and fees.' },

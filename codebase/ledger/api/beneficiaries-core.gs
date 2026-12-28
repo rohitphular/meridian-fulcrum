@@ -1,7 +1,8 @@
 // =============================================================================
 // LEDGER — Beneficiaries: the split tab (who each spend was for) and how it is
-// written and read; add, edit and retire a beneficiary; what the add form and
-// the Settings card need.
+// written and read; add, edit, retire, remove and bring back a beneficiary;
+// what the add form needs. The Beneficiaries screen's payload is in
+// beneficiaries-view.gs.
 // =============================================================================
 
 function splitsSheet_() {
@@ -163,9 +164,11 @@ function staleBeneficiary_(row, expectedUpdatedAt) {
   return checkFresh_(row, expectedUpdatedAt);
 }
 
-// A new beneficiary: a name only. Its key is the name in lowercase with
-// hyphens, and no row of the tab, retired or deleted, may have it already:
-// a key is never used twice. The attributes start not set.
+// A new beneficiary: a name, and any of the attributes (relationship,
+// dependent, household, birth year), each checked as an edit checks it. Its
+// key is the name in lowercase with hyphens, and no row of the tab that is in
+// use or retired may have it already. One that was removed (it had never been
+// used) and is added again comes back as the same row, with the same key.
 function createBeneficiary_(body) {
   const request = requestIdOf_(body);
   if (request.ok !== true) return request;
@@ -178,25 +181,41 @@ function createBeneficiary_(body) {
   if (long !== null) return long;
   const sheet = lookupSheet_('beneficiaries');
   const rows = sheetToObjects(sheet);
-  const taken = rows.some(function(row) {
-    return textOf_(row.beneficiary_key) === key || (isoText_(row.deleted_at) === '' && textOf_(row.beneficiary_value).toLowerCase() === name.toLowerCase());
+  const live = liveRows_(rows);
+  const taken = live.some(function(row) {
+    return textOf_(row.beneficiary_key) === key || textOf_(row.beneficiary_value).toLowerCase() === name.toLowerCase();
   });
   if (taken) return { ok: false, error: 'beneficiary_key_taken' };
+  // The attributes sent with the name, checked against a row that has none.
+  const fields = {};
+  ['relationship_key', 'is_dependent', 'is_household', 'birth_year'].forEach(function(field) {
+    if (Object.prototype.hasOwnProperty.call(body, field) && textOf_(body[field]) !== '') fields[field] = body[field];
+  });
+  const checked = validateBeneficiary_(fields, { beneficiary_key: key, relationship_key: '', is_active: true }, { beneficiaries: live, year: Number(todayText_().slice(0, 4)) });
+  if (checked.ok !== true) return checked;
 
-  let last = 0;
-  rows.forEach(function(row) { if (Number(row.sort_order) > last) last = Number(row.sort_order); });
-  appendObject_(sheet, stampCreate_({
-    beneficiary_key: key, beneficiary_value: name, relationship_key: '', is_dependent: '', is_household: '',
-    birth_year: '', sort_order: last + 10, is_active: true, notes: '',
-  }));
+  const attributes = Object.assign({ relationship_key: '', is_dependent: '', is_household: '', birth_year: '' }, checked.changes);
+  const removed = rows.find(function(row) { return textOf_(row.beneficiary_key) === key; });
+  if (removed !== undefined) {
+    Object.assign(removed, attributes, { beneficiary_value: name, is_active: true });
+    stampUpdate_(removed);
+    removed.deleted_at = '';
+    writeObject_(sheet, removed);
+  } else {
+    let last = 0;
+    rows.forEach(function(row) { if (Number(row.sort_order) > last) last = Number(row.sort_order); });
+    appendObject_(sheet, stampCreate_(Object.assign({ beneficiary_key: key, beneficiary_value: name, sort_order: last + 10, is_active: true, notes: '' }, attributes)));
+  }
   // The key is the person's name: it stays out of the log.
-  console.log('createBeneficiary_: added=1');
+  console.log('createBeneficiary_: added=1 back=' + (removed !== undefined));
   rememberRequest_('create_beneficiary', request.id, { beneficiary_key: key, beneficiary_value: name });
-  return { ok: true, data: { beneficiary_key: key, beneficiary_value: name, message: 'Added ' + name + '. Set the relationship when you know it.' } };
+  return { ok: true, data: { beneficiary_key: key, beneficiary_value: name,
+    message: 'Added ' + name + '.' + (attributes.relationship_key === '' ? ' Set the relationship when you know it.' : '') } };
 }
 
 // The display name and the attributes. The key never changes, so every split
-// and payee that names this beneficiary shows the new name at once.
+// and payee that names this beneficiary shows the new name at once. With
+// `restore` a retired beneficiary is in use again (and nothing else changes).
 function updateBeneficiary_(body) {
   const sheet = lookupSheet_('beneficiaries');
   const rows = liveRows_(sheetToObjects(sheet));
@@ -204,6 +223,16 @@ function updateBeneficiary_(body) {
   if (row === undefined) return { ok: false, error: 'beneficiary_invalid' };
   const stale = staleBeneficiary_(row, body.expected_updated_at);
   if (stale !== null) return stale;
+  const name = textOf_(row.beneficiary_value);
+  if (textOf_(body.restore) === 'true' || body.restore === true) {
+    // In use already: it was restored somewhere else.
+    if (isActive_(row)) return { ok: false, error: 'stale_write' };
+    row.is_active = true;
+    writeObject_(sheet, stampUpdate_(row));
+    console.log('updateBeneficiary_: restored=1');
+    return { ok: true, data: { beneficiary_key: textOf_(row.beneficiary_key), updated_at: row.updated_at, restored: true,
+      message: name + ' is back, and is offered again when you add a transaction.' } };
+  }
   const checked = validateBeneficiary_(body, row, { beneficiaries: rows, year: Number(todayText_().slice(0, 4)) });
   if (checked.ok !== true) return checked;
 
@@ -212,8 +241,22 @@ function updateBeneficiary_(body) {
   return { ok: true, data: { beneficiary_key: textOf_(row.beneficiary_key), updated_at: row.updated_at, message: 'Saved.' } };
 }
 
-// is_active = false: no longer offered on the form; every split that names it
-// stays as it is. You cannot retire yourself.
+// How many records name a beneficiary: the split rows of every transaction
+// (one that was deleted can be restored, and its split with it) and the
+// payees paid directly to them. The spending the sheet no longer holds counts
+// too: a line of the all-time report.
+function beneficiaryUses_(key) {
+  const named = function(rows) { return rows.filter(function(row) { return textOf_(row.beneficiary_key) === key; }).length; };
+  let reported = 0;
+  const report = reportOf_(REPORT_BENEFICIARIES, REPORT_PERIOD_ALL);
+  if (report !== null && Array.isArray(report.payload.rows)) reported = report.payload.rows.filter(function(entry) { return isPlainObject_(entry) && textOf_(entry.key) === key; }).length;
+  return named(sheetToObjects(splitsSheet_())) + named(sheetToObjects(payeesSheet_())) + reported;
+}
+
+// A beneficiary that something was recorded for is retired (is_active =
+// false): no longer offered on the form, and every split that names it stays
+// as it is. One that was never used is removed (marked deleted; no row is
+// ever physically deleted). You cannot retire yourself.
 function retireBeneficiary_(body) {
   const sheet = lookupSheet_('beneficiaries');
   const rows = liveRows_(sheetToObjects(sheet));
@@ -223,71 +266,12 @@ function retireBeneficiary_(body) {
   const stale = staleBeneficiary_(row, body.expected_updated_at);
   if (stale !== null) return stale;
 
-  row.is_active = false;
-  writeObject_(sheet, stampUpdate_(row));
-  console.log('retireBeneficiary_: retired=1');
-  return { ok: true, data: { beneficiary_key: textOf_(row.beneficiary_key), updated_at: row.updated_at,
-    message: 'Retired ' + textOf_(row.beneficiary_value) + '. What was recorded for them stays.' } };
-}
-
-// ── view_beneficiaries ────────────────────────────────────────────────────────
-
-function viewBeneficiaries_() {
-  return { ok: true, data: buildBeneficiariesView_() };
-}
-
-// 'true' | 'false' | '' for a yes-or-no cell, whatever Sheets handed back.
-function yesNoText_(value) {
-  const clean = cleanYesNo_(value);
-  return clean === true ? 'true' : clean === false ? 'false' : '';
-}
-
-// The Settings card: every beneficiary in list order, retired ones last, with
-// the words the screen shows. A value that has not been set is sent as '' and
-// named "Not set"; it is never given a default.
-function buildBeneficiariesView_() {
-  const rows = bySortOrder_(readLookup_('beneficiaries'));
-  const ordered = rows.filter(isActive_).concat(rows.filter(function(row) { return !isActive_(row); }));
-  return {
-    count:         ordered.length,
-    summary:       'Who spending can be for. A change is saved as you make it.',
-    empty_text:    'No beneficiaries yet.',
-    // You are the one "self"; nobody else can be given that relationship.
-    relationships: [{ value: '', label: BENEFICIARY_NOT_SET }].concat(RELATIONSHIP_VALUES.filter(function(key) { return key !== SELF_RELATIONSHIP; })
-      .map(function(key) { return { value: key, label: relationshipLabel_(key) }; })),
-    yes_no:        yesNoOptions_(),
-    not_set:       BENEFICIARY_NOT_SET,
-    hints:         { is_dependent: 'You support them financially.', is_household: 'They live with you.', birth_year: 'Four digits. Only for reports by age.' },
-    add:           { label: 'New beneficiary', placeholder: 'Name', button: 'Add' },
-    limits:        textLimits_(),
-    rows: ordered.map(function(row) {
-      const name = textOf_(row.beneficiary_value);
-      const active = isActive_(row);
-      const relationship = textOf_(row.relationship_key);
-      const isSelf = active && relationship === SELF_RELATIONSHIP;
-      const dependent = yesNoText_(row.is_dependent), household = yesNoText_(row.is_household);
-      const birthYear = textOf_(row.birth_year);
-      return {
-        beneficiary_key: textOf_(row.beneficiary_key),
-        updated_at:      isoText_(row.updated_at),
-        name:            name,
-        icon:            'user',
-        is_active:       active,
-        is_self:         isSelf,
-        flags:           (isSelf ? [{ label: 'You', tone: '' }] : []).concat(active ? [] : [{ label: 'Retired', tone: '' }]),
-        // Only what has been set is said; nothing is assumed.
-        line: [relationship === '' ? 'Relationship not set' : relationshipLabel_(relationship),
-          dependent === '' ? '' : dependent === 'true' ? 'dependent' : 'not a dependent',
-          household === '' ? '' : household === 'true' ? 'lives with you' : 'lives elsewhere',
-          birthYear === '' ? '' : 'born ' + birthYear,
-        ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
-        form:            { beneficiary_value: name, relationship_key: relationship, is_dependent: dependent, is_household: household, birth_year: birthYear },
-        relationship_text: isSelf ? relationshipLabel_(relationship) + ': this is you.' : '',
-        // A retired beneficiary is history: shown, not edited.
-        editable:        active,
-        note:            active ? '' : 'Retired: no longer offered when you add a transaction. What was recorded stays.',
-        retire:          !active || isSelf ? null : { label: 'Retire', ask: 'Retire ' + name + '? They stop being offered when you add a transaction; what was recorded stays.', yes: 'Yes, retire' },
-      };
-    }),
-  };
+  const removed = beneficiaryUses_(textOf_(row.beneficiary_key)) === 0;
+  if (removed) softDelete_(row);
+  else { row.is_active = false; stampUpdate_(row); }
+  writeObject_(sheet, row);
+  console.log('retireBeneficiary_: retired=' + (removed ? 0 : 1) + ' removed=' + (removed ? 1 : 0));
+  const name = textOf_(row.beneficiary_value);
+  return { ok: true, data: { beneficiary_key: textOf_(row.beneficiary_key), updated_at: row.updated_at, removed: removed,
+    message: removed ? 'Removed ' + name + '. Nothing was recorded for them.' : 'Retired ' + name + '. What was recorded for them stays.' } };
 }

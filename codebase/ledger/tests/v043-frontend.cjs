@@ -148,7 +148,7 @@ test('each save that used to leave the keyboard on the page names where it goes;
     'app/sections/insights.js': "_choose({ span: e.target.value }, '#insSpan');",   // the period is a dropdown since 0.46: the keyboard stays on it
     'app/sections/payees.js': "focusNext('.row.tap' + byAttr('data-open', id));",
     'app/sections/settings.js': "focusNext('button' + byAttr('data-edit', key));",
-    'app/sections/settings-beneficiaries.js': "'.row.tap' + byAttr('data-ben', row.beneficiary_key)",
+    'app/sections/beneficiaries.js': "'.row.tap' + byAttr('data-open', key)",   // a screen of its own since 0.54
     'app/core/nav.js': "focusNext('#txRoot button[data-mode]');",
     'app/sections/recurring.js': "focusNext('.row.tap' + byAttr('data-open', id + ':' + date));",
   };

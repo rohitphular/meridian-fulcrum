@@ -201,8 +201,8 @@ test('a change drops only what was made from the tabs it wrote to: a budget targ
   assert.ok(budget.answer.data.rows !== undefined || budget.answer.ok);
   w.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: w.ids.current, from_amount: '1', occurred_at: '2026-12-20T18:30' });
   assert.deepEqual(w.cost(() => w.get('view_accounts')).services.tabs, ['transactions']);
-  // The people of the household were not touched by either.
-  assert.equal(w.cost(() => w.get('view_beneficiaries')).services.sheet, 0);
+  // Beneficiaries says what was spent for each person (0.54): it reads the tabs the transaction wrote to, and no other.
+  assert.deepEqual(w.cost(() => w.get('view_beneficiaries')).services.tabs, ['transaction_beneficiaries']);
   assert.ok(names().length > 0);
 });
 

@@ -53,7 +53,7 @@ test('a screen asked for ahead of time is drawn at once, never says Loading, and
   await page.eval(WATCH);
   app.standIn.serve.delay = SLOW_MS;
   try {
-    for (const [key, heading] of [['transactions', 'Transactions'], ['accounts', 'Accounts'], ['insights', 'Insights'], ['budget', 'Budget'], ['recurring', 'Recurring'], ['payees', 'Payees'], ['debts', 'Debts'], ['goals', 'Goals'], ['categories', 'Categories'], ['home', '']]) {
+    for (const [key, heading] of [['transactions', 'Transactions'], ['accounts', 'Accounts'], ['insights', 'Insights'], ['budget', 'Budget'], ['recurring', 'Recurring'], ['payees', 'Payees'], ['beneficiaries', 'Beneficiaries'], ['debts', 'Debts'], ['goals', 'Goals'], ['categories', 'Categories'], ['home', '']]) {
       const before = gets().length;
       const began = Date.now();
       await page.click(`#tabNav [data-section="${key}"]`);

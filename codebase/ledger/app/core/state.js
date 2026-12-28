@@ -173,13 +173,11 @@ export const state = {
   // Asked for after sign-in and after every change, not with every screen.
   attention: { status: 'idle', data: null, message: '' },
 
-  // Settings → Beneficiaries (view_beneficiaries). `open` is the key of the
-  // row showing its fields and survives a reload, so a row stays open while
-  // its values are saved one by one. `draft` holds that row's values after a
-  // refused save, `error` the refusal; `retiring` is the row asking "Retire?".
-  // `name` is what is typed in the add field, `addError` its refusal.
-  // Two more are added when they are first needed: `request`, { id, name },
-  // the id sent with the name being added; and `recheck`, a name whose add got
-  // no answer, looked for in the next list.
-  beneficiaries: { status: 'idle', data: null, message: '', open: null, draft: null, error: '', retiring: false, name: '', addError: '' },
+  // Beneficiaries (view_beneficiaries; a screen of its own since 0.54). `q`
+  // narrows the list and is sent to the server; `sort` is the heading the list
+  // is in order of. `open` is the key of the row that is open; `mode` is null
+  // (its actions), 'edit', 'retire' (the row asks first) or 'new' (the form of
+  // a new beneficiary, which belongs to no row). `draft` holds what is typed
+  // in a form, `kept` a new beneficiary's draft put away, `error` a refusal.
+  beneficiaries: { status: 'idle', data: null, message: '', q: '', sort: null, open: null, mode: null, draft: null, kept: null, error: '' },
 };

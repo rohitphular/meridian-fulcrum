@@ -217,18 +217,60 @@ test('view_settings before anything is stored gives defaults and no rates', () =
   assert.equal(data.daily_fetch, false);
 });
 
-test('view_settings shows the newest set per gram and per pound', () => {
+test('view_settings shows the newest set as sentences: what one unit of the display currency buys, and what one of each other is worth (0.54)', () => {
   const { runtime } = setup();
   store(runtime, [['2026-12-18', 'GBP', 60], ['2026-12-18', 'INR', 6000], ['2026-12-21', 'GBP', 68.42], ['2026-12-21', 'INR', 7868.30]]);
-  const rates = runtime.get({ action: 'view_settings' }).data.rates;
-  assert.equal(rates.as_of, '2026-12-21');
-  assert.equal(rates.has_today, true);
-  assert.equal(rates.source, 'script');
-  assert.equal(rates.base_label, 'Per £1');
-  assert.deepEqual(JSON.parse(JSON.stringify(rates.rows)), [
-    { currency_code: 'GBP', per_gram_text: '68.42', per_base_text: '1.0000' },
-    { currency_code: 'INR', per_gram_text: '7,868.30', per_base_text: '115.0000' },
+  const plain = value => JSON.parse(JSON.stringify(value));
+  const rates = () => plain(runtime.get({ action: 'view_settings' }).data.rates);
+  let r = rates();
+  assert.equal(r.as_of, '2026-12-21');
+  assert.equal(r.has_today, true);
+  assert.equal(r.source, 'script');
+  // The heading the owner could not read is gone, under any name.
+  assert.equal(r.base_label, undefined);
+  assert.equal(JSON.stringify(runtime.get({ action: 'view_settings' }).data).includes('Per \u00a31'), false);
+  assert.equal(r.intro, 'Rates turn other currencies into GBP (British Pound). They come from Yahoo Finance each day; a transaction uses the rate of its own day, or the latest earlier one.');
+  assert.deepEqual(r.columns, [{ key: 'currency', label: 'Currency', numeric: false }, { key: 'buys', label: '1 GBP buys', numeric: true }, { key: 'worth', label: 'Worth in GBP', numeric: true }, { key: 'as_of', label: 'As of', numeric: false }]);
+  // The display currency is not a row of its own table; gold is one, by the gram.
+  assert.deepEqual(r.rows, [
+    { currency_code: 'INR', currency_text: 'Indian Rupee \u00b7 INR', buys_text: '\u20b9115.00', worth_text: '\u20b91 = \u00a30.008696', as_of_text: '21 Dec 2026' },
+    { currency_code: 'XAU', currency_text: 'Gold \u00b7 by the gram', buys_text: '0.0146\u00a0g', worth_text: '1\u00a0g = \u00a368.42', as_of_text: '21 Dec 2026' },
   ]);
+  assert.equal(r.daily_text, 'Off: the rates are fetched only when you press the button.');
+  assert.ok(r.about_text.includes('Nothing is ever converted at a fixed rate.'));
+  for (const row of r.rows) for (const column of r.columns) assert.equal(typeof row[column.key + '_text'], 'string', column.key);
+
+  // In rupees: the same table the other way round.
+  runtime.post({ action: 'update_setting', key: 'display_currency', value: 'INR' });
+  r = rates();
+  assert.ok(r.intro.startsWith('Rates turn other currencies into INR (Indian Rupee).'));
+  assert.deepEqual(r.columns.map(column => column.label), ['Currency', '1 INR buys', 'Worth in INR', 'As of']);
+  assert.deepEqual(r.rows.map(row => [row.currency_code, row.buys_text, row.worth_text]), [['GBP', '\u00a30.008696', '\u00a31 = \u20b9115.00'], ['XAU', '0.000127\u00a0g', '1\u00a0g = \u20b97,868.30']]);
+
+  // In gold (the owner's own display): the words say grams, never "1 XAU".
+  runtime.post({ action: 'update_setting', key: 'display_currency', value: 'XAU' });
+  r = rates();
+  assert.equal(r.intro, 'Rates turn other currencies into gold, by the gram. They come from Yahoo Finance each day; a transaction uses the rate of its own day, or the latest earlier one.');
+  assert.deepEqual(r.columns.map(column => column.label), ['Currency', '1 g of gold buys', 'Worth in gold', 'As of']);
+  assert.deepEqual(r.rows.map(row => [row.currency_code, row.currency_text, row.buys_text, row.worth_text]), [
+    ['GBP', 'British Pound \u00b7 GBP', '\u00a368.42', '\u00a31 = 0.0146\u00a0g'], ['INR', 'Indian Rupee \u00b7 INR', '\u20b97,868.30', '\u20b91 = 0.000127\u00a0g']]);
+  assert.equal(JSON.stringify(r).includes('XAU'), false);
+});
+
+test('Rates names the dates that have no rate, and says what the daily fetch is doing', () => {
+  const { runtime } = setup();
+  store(runtime, [['2026-12-18', 'GBP', 60], ['2026-12-18', 'INR', 6000]]);
+  const ok = response => { assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
+  const rupees = ok(runtime.post({ action: 'create_account', name: 'Rupees', institution: '', subtype_key: 'current', currency_code: 'INR', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0' })).id;
+  ok(runtime.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: rupees, from_amount: '500', occurred_at: '2026-12-10T12:00' }));
+  ok(runtime.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: rupees, from_amount: '500', occurred_at: '2026-12-12T12:00' }));
+  const data = runtime.get({ action: 'view_settings' }).data;
+  assert.ok(data.rates.missing_text.startsWith('2 dates with transactions have no exchange rate'));
+  assert.equal(data.rates.missing_days_text, '10 Dec 2026, 12 Dec 2026');
+  assert.equal(data.rates.can_fetch, true);
+  assert.deepEqual([data.card_words.rates.missing_label, data.card_words.rates.daily_row_label, data.card_words.rates.as_of_label, data.card_words.rates.latest_title], ['Dates with no rate', 'Daily fetch', 'Latest rates', 'What each currency is worth']);
+  // No fixed rate anywhere: the settings are the two there always were.
+  assert.deepEqual(data.settings.map(row => row.key), ['display_currency', 'home_timezone']);
 });
 
 test('update_setting saves, updates in place and reaches the header', () => {

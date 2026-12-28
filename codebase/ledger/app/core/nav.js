@@ -199,14 +199,13 @@ const _LAYERS = {
     return false;
   },
   payees: s => (s.payees.mode !== null ? (s.payees.mode = null, s.payees.draft = null, s.payees.error = '', true) : false),
+  beneficiaries: s => (s.beneficiaries.mode !== null ? (s.beneficiaries.mode = null, s.beneficiaries.draft = null, s.beneficiaries.error = '', true) : false),
   settings: s => {
     if (s.settings.clearing === true) { s.settings.clearing = false; return true; }
     if (s.settings.editing !== null) { s.settings.editing = null; return true; }
-    if (s.beneficiaries.retiring === true) { s.beneficiaries.retiring = false; return true; }
     // A phone with one section in front (0.53): Escape and Back go to the list of sections, after the row
     // that is open in it; the keyboard is back on the section that was opened.
     if (s.setNav?.open !== true || settingsWide()) return false;
-    if (closeRow(s)) return true;
     s.setNav.open = false;
     focusNext('#setNav ' + byAttr('data-set', s.setNav.key));
     return true;
@@ -224,13 +223,13 @@ const _LAYERS = {
   add: s => (s.add.pick === true ? (s.add.pick = false, s.add.q = '', true) : false),
 };
 
-// The rows a tap opens (their Edit and Delete, a beneficiary's fields), by
+// The rows a tap opens (their Edit and Delete), by
 // section: where each keeps which row is open. Escape closes the open one
 // after everything in _LAYERS (0.43). The Back button does not: an open row is
 // no screen of its own.
 const _ROWS = {
   transactions: s => s.transactions, categories: s => s.categories, recurring: s => s.recurring, accounts: s => s.accounts,
-  goals: s => s.goals, payees: s => s.payees, settings: s => s.beneficiaries,
+  goals: s => s.goals, payees: s => s.payees, beneficiaries: s => s.beneficiaries,
 };
 
 // Pure: closes the row that is open in the section on screen. True when one was.
@@ -238,8 +237,6 @@ export function closeRow(s) {
   const holder = _ROWS[s.section]?.(s) ?? null;
   if (holder === null || typeof holder !== 'object' || holder.open === null || holder.open === undefined) return false;
   holder.open = null;
-  // A beneficiary's row holds fields: what was typed in them goes with it, as when the row is tapped shut.
-  if (s.section === 'settings') { holder.draft = null; holder.error = ''; holder.retiring = false; }
   return true;
 }
 
@@ -262,6 +259,7 @@ export function layerOpen(s) {
   if (s.section === 'recurring') return s.recurring.form !== null;
   if (s.section === 'goals') return s.goals.form !== null;
   if (s.section === 'payees') return s.payees.mode !== null;
+  if (s.section === 'beneficiaries') return s.beneficiaries.mode !== null;
   // (A section of Settings in front on a phone is left by Back as a form is: 0.53.)
   if (s.section === 'settings') return s.settings.editing !== null || (s.setNav?.open === true && !settingsWide());
   // A node opened inside a view of Insights: Back leaves it first.

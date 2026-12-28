@@ -48,6 +48,10 @@ MEANT_TO_CHANGE = (
     # amount_locked and locked_reason read the same before and after the prune.
     r"/view_recurring:[^/]+/data/all/items\[\d+\]/updated_at",  # the prune stamps the row it writes that day on
     r"/view_payees/data/rows/[^/]+/",  # a payee's own row counts the sheet's months; its all-time figures are checked below
+    # Beneficiaries (0.54) counts the sheet's months too, and says so: this year's figure and its note, what the
+    # totals cover, and each person's row. Who is listed, this month's figures and the all-time ones are checked below.
+    r"/view_beneficiaries/data/(how|figures\[2\])",
+    r"/view_beneficiaries/data/rows\[\d+\]/",
 )
 _MEANT = re.compile("|".join(f"(?:{pattern})" for pattern in MEANT_TO_CHANGE))
 
@@ -87,6 +91,15 @@ def test_every_figure_is_the_same_after_two_months_leave_the_sheet(live, connect
         all_time = now[payee].get("all_time") or {"used": now[payee]["used"], "spent": now[payee]["spent"]}
         assert (str(all_time["used"]), all_time["spent"]) == (str(row["used"]), row["spent"]), row["form"]["name"]
     assert json.dumps(after["view_payees"]["data"]["cards"]) == json.dumps(before["view_payees"]["data"]["cards"])
+    # Beneficiaries: the same people in the same order, the same spent this month, and an all-time figure that is
+    # what the sheet itself showed while it had every row.
+    was, now = before["view_beneficiaries"]["data"]["rows"], after["view_beneficiaries"]["data"]["rows"]
+    assert [row["beneficiary_key"] for row in now] == [row["beneficiary_key"] for row in was]
+    for old, new in zip(was, now, strict=True):
+        assert (new["name"], new["spent_month"], new["cells"]["month"], new["cells"]["status"]) == (old["name"], old["spent_month"], old["cells"]["month"], old["cells"]["status"])
+        if Decimal(old["spent"]) > 0:
+            assert new["all_time"] is not None and Decimal(new["all_time"]["spent"]) == Decimal(old["spent"]), old["name"]
+            assert [action["key"] for action in new["actions"]] == [action["key"] for action in old["actions"]], old["name"]
     # Debts: interest and fees so far is the same figure, from the report.
     for month in IN_WINDOW:
         debts = {debt["id"]: debt for debt in before[f"view_debts:{month}"]["data"]["debts"]}

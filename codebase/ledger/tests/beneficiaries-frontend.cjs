@@ -1,7 +1,8 @@
 // Task 10, browser side: the Who for chips of the add form (the keys go to the
 // server, which does the split; the hint is the server's even split, looked
-// up), the Beneficiaries card in Settings, and the two smaller places a
-// beneficiary shows: a filter chip on Transactions, a field on a payee.
+// up), and the two smaller places a beneficiary shows: a filter chip on
+// Transactions, a field on a payee. (The Beneficiaries screen itself, 0.54,
+// is in beneficiaries-screen-frontend.cjs.)
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -172,85 +173,6 @@ test('the Who for row is drawn from the payload, escaped, and a tap changes only
   const saved = source.split('if (response.ok === true) {')[1].split('return;')[0];
   assert.ok(saved.includes('a.draft.who = null;'));
   assert.ok(read('app/core/state.js').includes("payee: '', who: null }"));
-});
-
-test('the Beneficiaries card renders view_beneficiaries: unset values show as Not set, never as a default', async () => {
-  const { beneficiariesCard, beneficiaryBody } = await load('app/sections/settings.js');
-  const { runtime, post, get } = server();
-  const at = key => runtime.ctx.readLookup_('beneficiaries').find(row => row.beneficiary_key === key).updated_at;
-  post({ action: 'update_beneficiary', beneficiary_key: 'reena', expected_updated_at: at('reena'), relationship_key: 'partner', is_dependent: 'false', birth_year: '1990' });
-  post({ action: 'create_beneficiary', beneficiary_value: 'Tom <b>& Co' });
-  post({ action: 'retire_beneficiary', beneficiary_key: 'aryan', expected_updated_at: at('aryan') });
-  const data = get({ action: 'view_beneficiaries' });
-  const state = fields => ({ status: 'ok', data, message: '', open: null, draft: null, error: '', retiring: false, name: '', addError: '', ...fields });
-  const selected = (html, id) => html.split(`id="${id}"`)[1].split('</select>')[0].match(/<option value="([^"]*)" selected>([^<]*)</).slice(1);
-
-  // Closed: one two-line row each, the server's line, and the add field.
-  const closed = beneficiariesCard(state());
-  assert.equal((closed.match(/class="row tap"/g) || []).length, 5);
-  assert.ok(closed.includes('Partner · not a dependent · born 1990') && closed.includes('Relationship not set'));
-  assert.ok(closed.includes('Tom &lt;b&gt;&amp; Co') && !closed.includes('<b>&'));
-  assert.ok(closed.includes('id="benAdd"') && closed.includes('id="benName"') && !closed.includes('id="benEdit"'));
-  assert.ok(closed.includes('>You</span>') && closed.includes('>Retired</span>'));
-
-  // Never set: every list stands on "Not set" and the year is empty. No checkbox, so nothing can read as "no".
-  const unset = beneficiariesCard(state({ open: 'natasha' }));
-  assert.deepEqual(['benRelationship', 'benDependent', 'benHousehold'].map(id => selected(unset, id)), [['', 'Not set'], ['', 'Not set'], ['', 'Not set']]);
-  assert.match(unset, /id="benBirth"[^>]*placeholder="Not set" value=""/);
-  assert.equal(/type="checkbox"|checked/.test(unset), false);
-  // Set: what was set, and still "Not set" for what was not.
-  const set = beneficiariesCard(state({ open: 'reena' }));
-  assert.deepEqual(['benRelationship', 'benDependent', 'benHousehold'].map(id => selected(set, id)), [['partner', 'Partner'], ['false', 'No'], ['', 'Not set']]);
-  assert.match(set, /id="benBirth"[^>]*value="1990"/);
-  assert.ok(set.includes('data-benact="retire"') && !set.includes('data-benact="retire-yes"'));
-  // Retiring asks in the row first, in the server's words.
-  const asking = beneficiariesCard(state({ open: 'reena', retiring: true }));
-  assert.ok(asking.includes('Retire Reena?') && asking.includes('data-benact="retire-yes"') && asking.includes('data-benact="keep"'));
-  // You: the relationship is not a list, and there is no retiring.
-  const self = beneficiariesCard(state({ open: 'rohit' }));
-  assert.ok(self.includes('Self: this is you.') && !self.includes('id="benRelationship"') && !self.includes('data-benact'));
-  // Retired: shown, with the server's note, and no fields.
-  const retired = beneficiariesCard(state({ open: 'aryan' }));
-  assert.ok(retired.includes('Retired: no longer offered') && !retired.includes('id="benEdit"'));
-  // A refused save: the sentence above the fields, which keep what was typed.
-  const failed = beneficiariesCard(state({ open: 'reena', error: 'Choose a relationship <from> the list.', draft: { ...data.rows[1].form, birth_year: '20' } }));
-  assert.ok(failed.includes('Choose a relationship &lt;from&gt; the list.') && /id="benBirth"[^>]*value="20"/.test(failed));
-  // Loading, failed, and a refused add.
-  assert.ok(beneficiariesCard(state({ status: 'loading', data: null })).includes('role="status"'));
-  assert.ok(beneficiariesCard(state({ status: 'failed', data: null, message: 'No <network>' })).includes('No &lt;network&gt;'));
-  const refused = beneficiariesCard(state({ name: 'Reena', addError: 'There is already a beneficiary with that name.' }));
-  assert.ok(refused.includes('There is already a beneficiary with that name.') && /id="benName"[^>]*value="Reena"/.test(refused));
-
-  // A change sends that one field, with the updated_at the row was drawn with; the server takes it.
-  const body = beneficiaryBody(data.rows[1], 'is_household', 'true');
-  assert.deepEqual(body, { beneficiary_key: 'reena', expected_updated_at: data.rows[1].updated_at, is_household: 'true' });
-  post({ action: 'update_beneficiary', ...body });
-  assert.equal(get({ action: 'view_beneficiaries' }).rows[1].form.is_household, 'true');
-  // Emptied again: sent as '', stored as not set.
-  post({ action: 'update_beneficiary', ...beneficiaryBody(get({ action: 'view_beneficiaries' }).rows[1], 'birth_year', '') });
-  assert.equal(get({ action: 'view_beneficiaries' }).rows[1].form.birth_year, '');
-});
-
-test('the Settings card hardcodes no relationship or yes-or-no list, saves on change, and stays open across the reload', () => {
-  const source = sectionSource('settings');
-  for (const word of ['partner', 'child', 'parent', 'relative', 'friend', 'Not set', '>Yes<', '>No<', "'self'"]) assert.equal(source.includes(word), false, word);
-  for (const use of ['about(state.settings, [d.summary])', 'badges(row.flags)', 'esc(row.name)', 'esc(row.line)', 'esc(row.note)', 'esc(row.retire.ask)', 'esc(row.relationship_text)', 'esc(d.add.label)', 'esc(d.add.button)',
-    'esc(f.beneficiary_value)', 'esc(f.birth_year)', 'esc(d.not_set)', 'esc(o.label)', "message('err', b.error)", "message('err', b.addError)"]) assert.ok(source.includes(use), use);
-  // A field changed: that one value goes to the server.
-  assert.ok(/addEventListener\('change'[\s\S]*?const field = e\.target\.dataset\.benField;[\s\S]*?LedgerAPI\.updateBeneficiary\(beneficiaryBody\(row, field, value\)\)/.test(source));
-  // A success says so briefly and reloads; nothing is loaded directly.
-  const send = source.split('async function _benSend(call, field = null) {')[1].split('\n}')[0];
-  assert.ok(send.includes('showMsg(response.data.message)') && send.includes("new CustomEvent('lg:reload')"));
-  assert.equal(/_loadBeneficiaries\(\)/.test(send), false);
-  assert.equal(/getElementById|fetch\(/.test(source), false);
-  // The reload keeps the open row, so the next value can be set without opening it again.
-  const reload = read('app/main.js').split("addEventListener('lg:reload'")[1].split('});')[0];
-  assert.ok(reload.includes("state.beneficiaries = { ...state.beneficiaries, status: 'idle', data: null, message: '', draft: null, error: '', retiring: false, addError: '' }"));
-  assert.equal(/state\.beneficiaries = \{[^}]*open:/.test(reload), false);
-  assert.ok(read('app/core/state.js').includes("beneficiaries: { status: 'idle', data: null, message: '', open: null, draft: null, error: '', retiring: false, name: '', addError: '' }"));
-  // Tap targets and wrapping come from the shared chip and field styles.
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
-  assert.ok(css.includes('.chips{display:flex;gap:8px;flex-wrap:wrap}') && css.includes('.chips button{min-height:44px'));
 });
 
 test('Transactions shows who a spend was for in the server\'s line, and a beneficiary filter as a chip that removes itself', async () => {

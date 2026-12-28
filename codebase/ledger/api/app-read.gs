@@ -44,7 +44,8 @@ function readPlans_() {
     export_transactions:       asked(book),
     // The fixed lists, and what little of the book they look at.
     view_categories:           kept(lists.concat([ACCOUNTS_SHEET])),
-    view_beneficiaries:        kept(lists.concat([TRANSACTION_BENEFICIARIES_SHEET])),
+    // Who spending is for, and what was spent for each (a screen of its own since 0.54): figures of the whole book.
+    view_beneficiaries:        kept(book),
     // Settings also shows the app's own problems.
     view_settings:             kept(book.concat([CLIENT_ERRORS_SHEET])),
     get_options:               kept(book),

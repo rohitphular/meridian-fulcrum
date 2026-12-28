@@ -55,7 +55,7 @@ async function at(one, [width, height], key) {
 
 // ── The title row ─────────────────────────────────────────────────────────────
 
-const MAIN = { transactions: 'New transaction', accounts: 'New account', recurring: 'New recurring transaction', goals: 'New goal', payees: 'New payee' };
+const MAIN = { transactions: 'New transaction', accounts: 'New account', recurring: 'New recurring transaction', goals: 'New goal', payees: 'New payee', beneficiaries: 'New beneficiary' };
 
 test('from 1280px up the main button shares the title\u2019s row, at its right, and is the first thing the keyboard reaches', attempt(() => app, async () => {
   for (const size of WIDTHS) {
@@ -311,9 +311,9 @@ const SHORT = [
   ['30d', 'Last 30 days', 5, '16 Nov to 15 Dec 2026, in GBP, week by week (Monday to Sunday). Today, 15 Dec, is not over.'],
   ['last_month', 'Last month', 6, '1 Nov to 30 Nov 2026, in GBP, week by week (Monday to Sunday).'],
 ];
-const INSIGHTS = ['Spending by category', 'Income and spending over time', 'Where the money went', 'Top payees', 'Net worth over time', 'Debt', 'What changed'];
+const INSIGHTS = ['Spending by category', 'Income and spending over time', 'Where the money went', 'By beneficiary', 'Top payees', 'Net worth over time', 'Debt', 'What changed'];
 
-test('Insights offers seven insights and seven periods, and each of the four short periods draws every insight with figures that make sense', attempt(() => app, async () => {
+test('Insights offers eight insights and seven periods, and each of the four short periods draws every insight with figures that make sense', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
   await app.open('insights');
@@ -353,7 +353,7 @@ test('Insights offers seven insights and seven periods, and each of the four sho
   await page.setMedia({ dark: true });
   for (const [span, label] of SHORT) {
     await showSpan(app, span, label + ' on a phone');
-    for (const name of [INSIGHTS[1], INSIGHTS[4], INSIGHTS[0]]) {
+    for (const name of [INSIGHTS[1], INSIGHTS[5], INSIGHTS[3], INSIGHTS[0]]) {
       await showInsight(app, name);
       const now = await page.call(insightsNow);
       assert.equal(now.over, 0, `${name}, ${label} on a phone`);
@@ -390,7 +390,7 @@ test('a new book shows the empty state for every insight and a short period too,
     await showInsight(bare, name);
     assert.equal(await page.eval('document.querySelectorAll("#insChart, #insTable").length'), 0, name);
     assert.ok((await page.eval('document.querySelector("#view .empty").textContent')).includes('Nothing to show yet.'), name);
-    assert.equal(await page.eval('document.querySelectorAll("#insView option").length'), 7, name);
+    assert.equal(await page.eval('document.querySelectorAll("#insView option").length'), 8, name);
   }
   await showInsight(bare, INSIGHTS[0]);
   await showSpan(bare, '6m', 'six months');
@@ -421,7 +421,7 @@ test('under 1440px the toolbar\u2019s other actions are their icons alone, each 
 test('every amount is set in tabular figures, and each screen has at most one primary button', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  await app.visit(['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings'], async (name, key) => {
+  await app.visit(['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'], async (name, key) => {
     await app.idle();
     const seen = await page.eval(`(() => { const view = document.getElementById('view'); const on = n => n.getBoundingClientRect().width > 0;
       const money = [...view.querySelectorAll('.amt, .big, .stat b, .strip dd b, .hero-side b, .head b, .bud-v, .ins-sv, td.n')].filter(on);

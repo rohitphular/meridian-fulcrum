@@ -33,7 +33,7 @@ const _VIEWS = {
   insights: () => LedgerAPI.viewInsight(state.insights.view, state.insights.span),
   payees: () => LedgerAPI.viewPayees(),
   categories: () => LedgerAPI.viewCategories(),
-  settings: () => LedgerAPI.viewBeneficiaries(),
+  beneficiaries: () => LedgerAPI.viewBeneficiaries(),
 };
 // The screens about one month.
 const _MONTHLY = ['home', 'transactions', 'budget', 'debts', 'recurring'];
@@ -58,7 +58,7 @@ const _rounds = [
   () => [..._around(), ..._otherInsights()],
   () => [LedgerAPI.getOptions(), _VIEWS.home(_month()), _VIEWS.transactions(_month()), _VIEWS.accounts()],
   () => [_VIEWS.insights(), _VIEWS.recurring(_month()), _VIEWS.budget(_month()), _VIEWS.payees()],
-  () => [_VIEWS.debts(_month()), _VIEWS.goals(), _VIEWS.categories(), _VIEWS.settings()],
+  () => [_VIEWS.debts(_month()), _VIEWS.goals(), _VIEWS.categories(), _VIEWS.beneficiaries()],
 ];
 
 // What the first screen asks the moment someone has signed in: sent with the sign-in itself, so the session

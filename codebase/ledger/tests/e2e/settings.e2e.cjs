@@ -153,17 +153,17 @@ test('on a phone Escape and the browser\u2019s Back leave a section for the list
   await size(PHONE);
   await app.open('home');
   await app.open('settings');
-  await page.click('#setNav [data-set="people"]');
-  await pane('people');
+  await page.click('#setNav [data-set="general"]');
+  await pane('general');
   await app.settled();
-  // A row that is open closes first.
-  await page.click('#benCard .row.tap');
-  await page.locate('#benEdit');
+  // A value being changed is put away first.
+  await page.click('#setPane [data-edit]');
+  await page.locate('#setValue');
   await page.press('Escape');
-  await page.waitFor(`document.getElementById('benEdit') === null && document.getElementById('setPane') !== null`, { message: 'the row to close and the section to stay' });
+  await page.waitFor(`document.getElementById('setValue') === null && document.getElementById('setPane') !== null`, { message: 'the editor to close and the section to stay' });
   await page.press('Escape');
   await page.locate('#setNav');
-  await hasFocus('set:people');
+  await hasFocus('set:general');
   assert.equal((await page.call(drawn)).mode, 'list');
   // Escape on the list does nothing more.
   await page.press('Escape');

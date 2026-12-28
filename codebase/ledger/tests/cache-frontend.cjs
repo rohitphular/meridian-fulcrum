@@ -134,7 +134,7 @@ test('a change takes out only what was made from the tabs it wrote to, and what 
   LedgerAPI.afterChange();
   p.asked();
   const [home, accounts, people] = await Promise.all([LedgerAPI.viewHome(month), LedgerAPI.viewAccounts(), LedgerAPI.viewBeneficiaries()]);
-  assert.deepEqual(p.asked(), [['view_home', 'view_accounts']], 'the household list was not made from transactions and is not asked again');
+  assert.deepEqual(p.asked(), [['view_home', 'view_accounts', 'view_beneficiaries']], 'what was spent for each beneficiary is made from transactions too (0.54), so it is asked again');
   assert.notDeepEqual(home.data, before);
   assert.deepEqual(home.data, p.w.get('view_home', { month }).data);
   assert.deepEqual(accounts.data, p.w.get('view_accounts').data);

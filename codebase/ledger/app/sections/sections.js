@@ -12,6 +12,7 @@
 //   headingTitle — true for a screen whose heading changes with what it is
 //               doing: the browser tab is named after the heading on screen
 import { renderAccounts } from './accounts.js';
+import { renderBeneficiaries } from './beneficiaries.js';
 import { renderBudget } from './budget.js';
 import { renderCategories } from './categories.js';
 import { renderDebts } from './debts.js';
@@ -33,6 +34,7 @@ export const SECTIONS = [
   { key: 'goals', label: 'Goals', icon: 'flag', render: renderGoals },
   { key: 'insights', label: 'Insights', icon: 'bars', render: renderInsights },
   { key: 'payees', label: 'Payees', icon: 'store', render: renderPayees },
+  { key: 'beneficiaries', label: 'Beneficiaries', icon: 'users', render: renderBeneficiaries },
   { key: 'categories', label: 'Categories', icon: 'tag', render: renderCategories },
   { key: 'settings', label: 'Settings', icon: 'sliders', render: renderSettings },
 ];

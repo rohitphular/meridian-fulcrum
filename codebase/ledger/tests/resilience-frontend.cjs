@@ -134,7 +134,8 @@ const SCREENS = {
   insights: ['view_insights'],
   payees: ['view_payees'],
   categories: ['view_categories'],
-  settings: ['view_settings', 'view_beneficiaries'],
+  beneficiaries: ['view_beneficiaries'],
+  settings: ['view_settings'],
   // A form screen, opened from an Accounts row (0.32). Its comparison, which is
   // a POST, is put through the same in reconcile-frontend.cjs.
   reconcile: ['view_reconcile'],
@@ -245,13 +246,13 @@ test('nothing is drawn while the app is locked, and locking forgets every figure
   p.state.accounts.form = { id: null, draft: { name: 'Monzo' }, error: 'Your session ended. Unlock again.', closing: false };
   p.state.recurring.form = { id: null, sub: null, draft: { name: 'Gym' }, error: '', stopping: false, endTouched: false };
   p.state.add.draft.amount = '12.50';
-  p.state.beneficiaries.name = 'Da';
+  p.state.beneficiaries.draft = { beneficiary_value: 'Da' };
   const before = p.main.openForms(p.state);
   p.main.forgetData(p.state);
   for (const [key, slice] of Object.entries(p.state)) {
     if (slice !== null && typeof slice === 'object' && 'data' in slice) assert.deepEqual([key, slice.data, slice.status], [key, null, 'idle']);
   }
-  assert.deepEqual([p.state.accounts.form.draft.name, p.state.recurring.form.draft.name, p.state.add.draft.amount, p.state.beneficiaries.name], ['Monzo', 'Gym', '12.50', 'Da']);
+  assert.deepEqual([p.state.accounts.form.draft.name, p.state.recurring.form.draft.name, p.state.add.draft.amount, p.state.beneficiaries.draft.beneficiary_value], ['Monzo', 'Gym', '12.50', 'Da']);
   // After a saved change the reload closes the forms; after sign-in it puts them back.
   p.state.accounts.form = null;
   p.main.restoreForms(p.state, before);
@@ -369,7 +370,7 @@ test('a save pressed again after its answer was lost, with the form changed, bec
   const recurring = read('app/sections/recurring.js');
   assert.match(recurring, /await LedgerAPI\.createRecurring\(\{ \.\.\.body, request_id: f\.requestId \}\)/);
   assert.match(read('app/sections/accounts.js'), /await LedgerAPI\.createAccount\(\{ \.\.\.body, request_id: f\.requestId \}\)/);
-  assert.match(sectionSource('settings'), /await LedgerAPI\.createBeneficiary\(name, b\.request\.id\)/);
+  assert.match(read('app/sections/beneficiaries.js'), /await LedgerAPI\.createBeneficiary\(name, requestId, more\)/);
 });
 
 test('after a lost answer every form keeps what was typed and asks for fresh data; an account that is there by then is reported as saved', async () => {
@@ -378,8 +379,8 @@ test('after a lost answer every form keeps what was typed and asks for fresh dat
   const data = s.runtime.get({ action: 'view_accounts' }).data;
   assert.deepEqual([accountExists(data, ' lloyds '), accountExists(data, 'Monzo'), accountExists(data, '')], [true, false, false]);
   const keep = "document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));";
-  for (const file of ['accounts', 'recurring', 'payees', 'budget', 'settings']) {
-    const source = file === 'settings' ? sectionSource('settings') : read(`app/sections/${file}.js`);
+  for (const file of ['accounts', 'recurring', 'payees', 'budget', 'beneficiaries']) {
+    const source = read(`app/sections/${file}.js`);
     assert.ok(source.includes('LOST_ANSWERS.includes(response.error)') && source.includes(keep), file);
   }
   // An account changed in another tab: the form stays and the list is asked for again, so the next save is not refused for ever.
@@ -394,7 +395,7 @@ test('after a lost answer every form keeps what was typed and asks for fresh dat
 test('Escape and Back close the topmost thing that is open, one at a time; forms and the More sheet get a history entry', async () => {
   const { closeLayer, layerOpen, heldLabel } = await load('app/core/nav.js');
   const blank = () => ({ section: 'accounts', moreOpen: false, accounts: { form: null, valuing: null }, recurring: { form: null }, payees: { mode: null, draft: null, error: '' },
-    settings: { editing: null }, beneficiaries: { retiring: false }, transactions: { deleting: null }, add: { pick: false, q: '' } });
+    settings: { editing: null }, beneficiaries: { mode: null, draft: null, error: '' }, transactions: { deleting: null }, add: { pick: false, q: '' } });
   let s = blank();
   assert.deepEqual([closeLayer(s), layerOpen(s)], [null, false]);
   s.accounts.form = { id: 'a', closing: true };
@@ -414,8 +415,11 @@ test('Escape and Back close the topmost thing that is open, one at a time; forms
   assert.deepEqual([layerOpen(s), closeLayer(s), s.transactions.deleting], [false, 'section', null]);
   s = { ...blank(), section: 'settings' };
   s.settings.editing = 'display_currency';
-  s.beneficiaries.retiring = true;
-  assert.deepEqual([closeLayer(s), s.settings.editing, closeLayer(s), s.beneficiaries.retiring], ['section', null, 'section', false]);
+  assert.deepEqual([closeLayer(s), s.settings.editing, closeLayer(s)], ['section', null, null]);
+  // Beneficiaries is a screen of its own (0.54): its form and its question close as a payee's do.
+  s = { ...blank(), section: 'beneficiaries' };
+  s.beneficiaries.mode = 'retire';
+  assert.deepEqual([layerOpen(s), closeLayer(s), s.beneficiaries.mode, closeLayer(s)], [true, 'section', null, null]);
   s = { ...blank(), section: 'payees' };
   s.payees.mode = 'edit';
   assert.deepEqual([layerOpen(s), closeLayer(s), s.payees.mode], [true, 'section', null]);
@@ -556,7 +560,7 @@ test('a name with a $ in it is only a name, the month list says when it failed, 
     const source = read('app/sections/' + file).replace('maxlength="4"', '');
     assert.equal(/maxlength="\d/.test(source), false, file);
   }
-  const fields = { 'add-form.js': ['addPayee', 'addDescription'], 'accounts.js': ['aName', 'aInst'], 'recurring.js': ['recName', 'recPayee'], 'payees.js': ['payName', 'payArea'], 'settings-beneficiaries.js': ['benName', 'benValue'] };
+  const fields = { 'add-form.js': ['addPayee', 'addDescription'], 'accounts.js': ['aName', 'aInst'], 'recurring.js': ['recName', 'recPayee'], 'payees.js': ['payName', 'payArea'], 'beneficiaries.js': ['benName'] };
   for (const [file, ids] of Object.entries(fields)) for (const id of ids) assert.match(read('app/sections/' + file), new RegExp(`<input id="${id}"[^>]*\\$\\{maxLength\\(`), id);
 });
 
