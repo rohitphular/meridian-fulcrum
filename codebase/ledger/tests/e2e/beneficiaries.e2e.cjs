@@ -17,6 +17,8 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 const { amount, insightsScreen } = require('./support/insights-screen.cjs');
+// The levels below Insights that the page's trail names (0.55): none at the top of a view.
+const LEVELS = "(l => (l.length < 3 ? [] : l.slice(1)))([...document.querySelectorAll('#view .ph .crumbs li')])";
 
 const WIDE = { width: 1800, height: 1000 };
 
@@ -336,7 +338,7 @@ test('insights:beneficiaries opens By beneficiary: a ring, its legend and a tabl
   await page.eval(`document.querySelector('#insChart .ch-mark[tabindex="0"]').focus()`);
   const first = now.marks[0];
   await page.press('Enter');
-  await page.waitFor(`document.querySelectorAll('#view .ins-crumbs li').length === 2`, { message: 'the categories of ' + first.key });
+  await page.waitFor(`${LEVELS}.length === 2`, { message: 'the categories of ' + first.key });
   await app.settled();
   now = await insight();
   assert.deepEqual([now.crumbs[1], now.head.map(cell => cell[0]).slice(0, 2)], [budget[0].name, ['Category', 'Spent']]);
@@ -344,13 +346,13 @@ test('insights:beneficiaries opens By beneficiary: a ring, its legend and a tabl
   await assertSound(page, 'Insights, one beneficiary');
   // A category opens its transactions.
   await page.click('#insTable tbody tr button[data-drill]');
-  await page.waitFor(`document.querySelectorAll('#view .ins-crumbs li').length === 3`, { message: 'the transactions of a category' });
+  await page.waitFor(`${LEVELS}.length === 3`, { message: 'the transactions of a category' });
   await app.settled();
   now = await insight();
   assert.deepEqual(now.head.map(cell => cell[0]), ['Date', 'Payee', 'Category', 'Amount']);
   assert.ok(now.rows.length >= 1);
-  await page.click('#view .ins-crumbs li:first-child button');
-  await page.waitFor(`document.querySelector('#view .ins-crumbs') === null && document.querySelector('#insChart svg.ch-donut') !== null`, { message: 'By beneficiary again' });
+  await page.click('#view .ph .crumbs li:nth-child(2) a');
+  await page.waitFor(`${LEVELS}.length === 0 && document.querySelector('#insChart svg.ch-donut') !== null`, { message: 'By beneficiary again' });
   await app.settled();
 
   // The other periods, and a phone: the people still come to the spending, inside the screen.

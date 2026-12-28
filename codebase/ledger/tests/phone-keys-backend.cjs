@@ -11,5 +11,5 @@ test('view_payees sends the words of a heading that sorts: what it does, and eac
   assert.equal(answer.ok, true, JSON.stringify(answer).slice(0, 300));
   assert.deepEqual(answer.data.sort_words, { label: 'Sort by', up: 'ascending', down: 'descending' });
   // Every column but the room for a row's actions sorts, so every heading says them.
-  assert.deepEqual(answer.data.columns.filter(column => column.sort === true).map(column => column.key), ['payee', 'type', 'place', 'channel', 'used', 'last', 'total']);
+  assert.deepEqual(answer.data.columns.filter(column => column.sort === true).map(column => column.key), ['payee', 'type', 'last', 'total']);
 });

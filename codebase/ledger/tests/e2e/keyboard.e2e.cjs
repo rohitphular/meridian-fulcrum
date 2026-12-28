@@ -56,7 +56,7 @@ test('a transaction is added with the keyboard only', attempt(() => app, async (
   await page.press('Enter');
   await app.says('#view h1', 'New transaction');
   await app.settled();
-  assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Ledger');
+  assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Transactions \u00b7 Ledger');
   assert.equal(await page.eval('document.querySelector(\'#tabNav [data-section="transactions"]\').getAttribute("aria-current")'), 'page', 'Transactions is still the current section');
   // The form opens ready to type the amount.
   await page.waitFor('document.activeElement?.id === "addAmount"', { message: 'the amount field to have the focus' });

@@ -5,6 +5,7 @@ import { el, esc, maxLength } from '../core/utils.js';
 import { loadOptions } from '../core/options.js';
 import { importButton } from './import-table.js';
 import { pageHead, statStrip, disclosure, badge, badges, card, kindChip, message, emptyState, button, icon, showMsg, listColumns, recordHead, recordCells, cardHead, warning } from '../core/ui.js';
+import { trailOf } from '../core/trail.js';
 import { chosenSides, blocked, needsSecond, payeeList, startConfirm, newRequestId } from './add.js';
 
 // Answers that mean the form on screen is out of date: the screen is loaded again.
@@ -94,10 +95,12 @@ export function recurringPage(r, options) {
   const d = r.data;
   const addForm = options.data.add_form;
   const categories = recurringCategories(d.form, addForm);
-  // The title with the add button and then Import beside it (gone while the form
-  // is open, or while there is no category a recurring transaction could
-  // have); the three figures in one strip; then what is expected.
+  // The title with the add button and Import beside it; the three figures in one strip; then what is expected.
   const offer = r.form === null && categories.length > 0;
+  // The form (0.55) is a place below Recurring: its name is the title, the trail the way back.
+  const item = r.form === null || r.form.id === null ? null : _item(d, r.form.id) ?? null;
+  const title = item === null ? d.add_label : `Edit ${item.name}`;
+  if (r.form !== null && categories.length > 0) return pageHead(title, '', '', trailOf('recurring', [{ label: item?.name ?? '', go: 'recurring' }, { label: title }])) + _form(r, d, addForm, categories, options.data.limits);
   const head = pageHead('Recurring', d.sub, offer ? button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action) : '')
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip(d.figures, { className: 'rec-figures' })
@@ -105,7 +108,6 @@ export function recurringPage(r, options) {
   // Without the category lists there is nothing a recurring transaction could be.
   if (categories.length === 0) return head + card('', emptyState(d.empty_icon, d.form.empty_text));
   return head
-    + (r.form === null ? '' : _form(r, d, addForm, categories, options.data.limits))
     + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text, r.form === null ? button(d.add_label, { iconName: 'plus', data: { add: 'recurring' } }) : '') : `<div class="list rec-list${listColumns(d).length < 2 ? '' : ' rt rt-recurring'}">${recordHead(d)}${d.rows.map(row => _row(row, r, d)).join('')}</div>`}</div>`
     + (d.all.items.length === 0 ? '' : `<details class="card fold" id="recAll"${r.allOpen ? ' open' : ''}><summary>${esc(d.all.title)} ${badge(d.all.count_text)}</summary>`
       + `<div class="list">${d.all.items.map(item => _itemRow(item, r, d)).join('')}</div></details>`);
@@ -201,7 +203,7 @@ function _form(r, d, addForm, categories, limits) {
     : `<button type="submit" class="primary" id="recSave"${off}>${icon(f.id === null ? 'plus' : 'check')}${f.id === null ? 'Add' : 'Save changes'}</button>${button('Cancel', { id: 'recCancel', iconName: 'x' })}`
       + (item !== null && item.can_stop === true ? `<span class="acc-end">${button(item.stop.label, { id: 'recStop', iconName: 'stop' })}</span>` : '');
 
-  return `<form class="card acc-form" id="recForm" novalidate autocomplete="off">${cardHead(f.id === null ? d.add_label : `Edit ${item === null ? '' : item.name}`)}`
+  return `<form class="card acc-form form-card" id="recForm" novalidate autocomplete="off">`
     + (f.error === '' ? '' : message('err', f.error))
     + (item === null || item.note === '' ? '' : message('warn', item.note))
     + '<div class="form">'

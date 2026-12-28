@@ -93,9 +93,9 @@ test('the page is one insight: the title and its line, a dropdown of the server\
   assert.ok(text(html).startsWith('Insights Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec. Show Spending by category Income and spending over time Where the money went By beneficiary Top payees Net worth over time Debt What changed Period Last 7 days Last week Last 30 days Last month Last 6 months Last 12 months This year'));
   // The dropdown: the server's list, in its order, with its choice chosen and its own label.
   assert.deepEqual([...html.split('<select id="insView">')[1].split('</select>')[0].matchAll(/<option value="([a-z]+)"( selected)?>/g)].map(match => [match[1], match[2] !== undefined]), VIEWS.map(key => [key, key === 'categories']));
-  assert.ok(html.includes('<label class="ins-pick" for="insView"><span>Show</span><select id="insView">'));
+  assert.ok(html.includes('<label class="pick-l" for="insView"><span>Show</span><select id="insView">'));   // the toolbar's own dropdown (0.55)
   // The period is a second dropdown beside the first (0.46): the server's list, in its order, with its choice chosen and its own label.
-  assert.ok(html.includes('<label class="ins-pick ins-span" for="insSpan"><span>Period</span><select id="insSpan">') && html.includes('<option value="6m" selected>Last 6 months</option>'));
+  assert.ok(html.includes('<label class="pick-l pick-s" for="insSpan"><span>Period</span><select id="insSpan">') && html.includes('<option value="6m" selected>Last 6 months</option>'));
   assert.deepEqual([...html.split('<select id="insSpan">')[1].split('</select>')[0].matchAll(/<option value="(\w+)"( selected)?>/g)].map(match => [match[1], match[2] !== undefined]), data.spans.map(span => [span.value, span.value === '6m']));
   assert.equal(html.includes('ins-spans'), false);
   // One of each, in reading order: the finding, the figures, the chart, the table.
@@ -181,9 +181,19 @@ test('a drill and a tab are places in the answer already here: a breadcrumb back
   const at = screen(data, { path: ['categories/food', 'categories/food/groceries'] });
   assert.deepEqual([currentNode(at).tab, currentNode(at).node.id], ['categories', 'categories/food/groceries']);
   const html = insightBody(at);
-  assert.ok(html.startsWith('<nav class="ins-crumbs" aria-label="' + data.words.crumbs_label + '"><button type="button" class="ins-back" data-up="1" aria-label="' + data.words.back_label + '"'));
-  assert.deepEqual([...html.matchAll(/<li><button type="button" class="link" data-up="(\d)">([^<]+)<\/button><\/li>/g)].map(match => [match[1], match[2]]), [['0', 'Spending by category'], ['1', 'Food']]);
-  assert.ok(html.includes('<li aria-current="page">Groceries</li>'));
+  // The way back is the page's own trail (0.55), above a title that is the place itself: every level is a link to a place of its own.
+  const { insightsPage, insightTrail } = await load('app/sections/insights.js');
+  assert.equal(html.includes('ins-crumbs'), false);
+  assert.deepEqual(insightTrail(at), [{ label: 'Insights', go: 'insights:categories' }, { label: 'Spending by category', go: 'insights:categories' },
+    { label: 'Food', go: 'insights:categories/categories/categories%2Ffood' }, { label: 'Groceries', go: 'insights:categories/categories/categories%2Ffood/categories%2Ffood%2Fgroceries' }]);
+  const whole = insightsPage(at);
+  assert.ok(whole.includes('<li aria-current="page">Groceries</li></ol></nav><h1>Groceries</h1>'));
+  // The view the screen opens on, with nothing opened under it, is the top: no trail, and the screen's own title.
+  assert.deepEqual(insightTrail(screen(data)), []);
+  assert.ok(insightsPage(screen(data)).includes('<h1>Insights</h1>'));
+  // Another view is a place below it.
+  const debt = server().view('debt');
+  assert.deepEqual(insightTrail(screen(debt)).map(one => one.label), ['Insights', 'Debt']);
   assert.ok(html.includes('>4 transactions on Groceries came to \u00a31,376, \u00a3344 each on average.</h2>'));
   assert.ok(html.includes('data-node="categories/food/groceries"') && text(html).includes('5 Dec 2026 Tesco <b>Extra</b> Groceries \u00a3455.00'.replace('<b>', '&lt;b&gt;').replace('</b>', '&lt;/b&gt;')));
   // The view's own line is for the view; a level down has the crumbs instead.
@@ -239,7 +249,7 @@ test('Insights has no rules of its own: other insights, words, periods and numbe
   node.chart.items = [{ key: 'h1', label: 'North herd', value: 91, text: '91 stripes', note: '', slot: 4, drill: '', tip: { title: 'North herd', rows: [], hint: '' } }];
   node.table = { caption: 'Herds', columns: [{ label: 'Herd', numeric: false }, { label: 'Stripes', numeric: true }], rows: [{ key: 'h1', mark: 'h1', drill: '', slot: 4, cells: [{ text: 'North herd', sort: 'North herd', tone: '' }, { text: '91', sort: 91, tone: 'pos' }] }], foot: null, sort: { column: 1, dir: 'down' }, more_text: '' };
   const html = insightsPage(screen(other));
-  assert.ok(text(html).startsWith('Trends') && html.includes('<label class="ins-pick" for="insView"><span>Look at</span>') && html.includes('<label class="ins-pick ins-span" for="insSpan"><span>Over</span>'));
+  assert.ok(text(html).startsWith('Trends') && html.includes('<label class="pick-l" for="insView"><span>Look at</span>') && html.includes('<label class="pick-l pick-s" for="insSpan"><span>Over</span>'));
   assert.ok(html.includes('<option value="zebra" selected>Stripes by herd</option>') && html.includes('<option value="3w" selected>Three weeks</option>'));
   assert.ok(html.includes('>Seven herds, 91 stripes.</h2>') && html.includes('A view nobody wrote the page for.') && html.includes('<b class="neg">7</b><small>all counted</small>'));
   assert.ok(html.includes('<h3 class="ins-h">In numbers</h3>') && html.includes('<i class="ch-sw ch-s4"></i><span>North herd</span>') && html.includes('<td class="n pos">91</td>'));
@@ -384,7 +394,7 @@ test('Insights is asked for again after every change, is drawn through the guard
   const body = event => main.split(`addEventListener('${event}'`)[1].split('});')[0];
   assert.ok(body('lg:reload').includes("state.insights = { ...state.insights, status: 'idle', data: null, message: '' };"));
   assert.match(main, /const VIEWS = \[[^\]]*'insights'[^\]]*\];/);
-  assert.ok(main.includes("if (key === 'insights') openInsight(state, rest[0], rest[1]);"));
+  assert.ok(read('app/core/places.js').includes("if (view !== s.insights.view || (span !== '' && span !== s.insights.span)) openInsight(s, view, span);"));
   assert.ok(read('app/core/state.js').includes("insights: { status: 'idle', data: null, message: '', span: '', view: '', tab: '', path: [], selected: '', sort: null },"));
   const source = read('app/sections/insights.js');
   assert.ok(source.includes("if (s.status === 'idle') _load();"));
@@ -398,7 +408,8 @@ test('Insights is asked for again after every change, is drawn through the guard
   // Escape (and Back) climb out of a drill one level at a time (core/nav.js).
   const nav = read('app/core/nav.js');
   assert.match(nav, /insights: s => \{\s*const i = s\.insights;/);
-  assert.ok(nav.includes("if (s.section === 'insights') return Array.isArray(s.insights.path) && s.insights.path.length > 0;"));
+  // (A level of a drill is a place with a history entry of its own since 0.55, not a layer: Back walks them, Escape goes up.)
+  assert.ok(nav.includes('const _UPS = {') && nav.includes('export function goUp(s)'));
   // No hover is needed for anything: a tap marks, shows the figures and then opens.
   assert.ok(read('app/core/charts-tip.js').includes("e.pointerType === 'touch'") && source.includes('(!touch || s.selected === key)'));
 });
@@ -408,8 +419,8 @@ test('the screen keeps to the page\u2019s rules: one stylesheet of its own from 
   const rule = selector => { const at = css.indexOf(selector + '{'); assert.ok(at !== -1, selector); return css.slice(at + selector.length + 1, css.indexOf('}', at)); };
   // The old cards are gone from the other sheets.
   assert.equal(/\.ins-(col|plot|slot|bar|stack|srow|grid|fig|legend|t-)/.test(read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css')), false);
-  assert.ok(rule('.ins-sort').includes('min-height:44px') && rule('.ch-key').includes('min-height:44px') && rule('.ins-back').includes('width:44px;height:44px'));
-  assert.ok(rule('.ins-table button.ins-open').includes('min-height:44px') && rule('.ins-crumbs button.link').includes('min-height:44px'));
+  assert.ok(rule('.ins-sort').includes('min-height:44px') && rule('.ch-key').includes('min-height:44px') );
+  assert.ok(rule('.ins-table button.ins-open').includes('min-height:44px') && read('app/style/ledger-pages.css').includes('.crumbs a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;'));
   // The chart can never be wider than its card, and is at least 220px tall.
   assert.ok(rule('.ch-host').includes('overflow:hidden') && rule('.ch-host').includes('min-height:220px') && rule('.ch').includes('max-width:100%'));
   assert.ok(rule('.ins-main').includes('grid-template-columns:minmax(0,1fr)') && rule('.ins-main>.card').includes('min-width:0'));

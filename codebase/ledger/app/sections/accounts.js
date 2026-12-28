@@ -7,6 +7,7 @@ import { startReconcile } from './reconcile.js';
 import { importButton } from './import-table.js';
 import { loadOptions } from '../core/options.js';
 import { cardHead, badge, badges, pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg, meterCard, warning } from '../core/ui.js';
+import { trailOf } from '../core/trail.js';
 
 let _mount = null;
 // A change is on its way: nothing else is sent until it is answered, however
@@ -65,6 +66,12 @@ function _page() {
   const d = a.data;
   // The server names the main button and says what stands under the title.
   const add = d.add_action;
+  // The form of an account (0.55) is a place below Accounts: its name is the title, the trail the way back.
+  if (a.form !== null) {
+    const row = a.form.id === null ? null : _account(a.form.id);
+    const title = row === null ? d.form.new_title : fill(d.form.edit_title, { name: row.name });
+    return pageHead(title, '', '', trailOf('accounts', row === null ? [{ label: title }] : [{ label: row.name, go: 'accounts:open:' + row.id }, { label: title }])) + _form();
+  }
   // The title with the main button and then Import beside it (gone while the form is
   // open); net worth and the three totals in one strip; then the groups, and
   // under them the closed accounts, folded.
@@ -183,7 +190,7 @@ function _form() {
       + (f.id === null ? '' : `<span class="acc-end"><button type="button" id="accClose"${closable ? '' : ' disabled aria-describedby="accCloseWhy"'}>${icon('stop')}${esc(c.label)}</button></span>`);
   const why = f.id === null || closable || f.closing === true ? '' : `<span class="hint" id="accCloseWhy">${esc(row.close.reason)}</span>`;
 
-  return `<form class="card acc-form" id="accForm" novalidate autocomplete="off">${cardHead(f.id === null ? w.new_title : fill(w.edit_title, { name: row.name }))}`
+  return `<form class="card acc-form form-card" id="accForm" novalidate autocomplete="off">`
     + (f.error === '' ? '' : message('err', f.error))
     + '<div class="form">'
     + `<div class="field"><label for="aName">Name</label><input id="aName" data-field="name"${maxLength(state.options.data.limits, 'name')} value="${esc(d.name)}"></div>`
@@ -193,7 +200,7 @@ function _form() {
     + `<div class="field"><label for="aFrom">Tracking from</label><input id="aFrom" data-field="tracking_from" type="date" max="${esc(state.accounts.data.today)}" value="${esc(d.tracking_from)}"><span class="hint">${esc(o.tracking_hint)}</span></div>`
     + `<div class="field"><label for="aOpen">Opening balance</label><input id="aOpen" data-field="opening_balance" value="${esc(d.opening_balance)}"><span class="hint">${esc(known ? subtype.opening_hint : '')}</span></div>`
     + `<div class="field"><label for="aOwn">Your share (%)</label><input id="aOwn" data-field="ownership_percent" inputmode="decimal" value="${esc(d.ownership_percent)}"><span class="hint">${esc(o.ownership_hint)}</span></div>`
-    + (termFields.length === 0 ? '' : `<div class="field wide acc-terms"><h3>Terms</h3><span class="hint">${esc(subtype.terms_hint)}</span></div>${termFields.map(field => _termField(field, d)).join('')}`)
+    + (termFields.length === 0 ? '' : `<div class="field wide acc-terms"><h2>Terms</h2><span class="hint">${esc(subtype.terms_hint)}</span></div>${termFields.map(field => _termField(field, d)).join('')}`)
     + `<div class="field wide"><div class="ctl">${ends}</div>${why}</div>`
     + '</div></form>';
 }

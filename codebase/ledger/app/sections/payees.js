@@ -1,10 +1,14 @@
 import { state } from '../core/state.js';
 import { draw, tieHints, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
-import { el, esc, maxLength } from '../core/utils.js';
+import { el, esc } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { importButton } from './import-table.js';
-import { pageHead, toolbar, card, cardHead, chip, message, emptyState, button, icon, showMsg, disclosure, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
+import { pageHead, toolbar, picker, card, chip, message, emptyState, button, icon, showMsg, disclosure, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
+import { trailOf } from '../core/trail.js';
+import { payeeForm, formWords } from './payees-form.js';
+import { viewOf, isFirstView, breakdownHtml, drawBreakdown } from './payees-views.js';
+import { insightTable, nextSort as nextTableSort } from './insights-table.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
 // Answers that mean the row on screen is out of date: the list is loaded again.
@@ -14,26 +18,33 @@ let _mount = null;
 let _ticket = 0;
 let _typing = null;
 let _sending = false;
+// The view that narrows the list to payees with no type: the server filters (`unset_only`).
+const UNSET_VIEW = 'unset';
 
-// Who was paid and who paid, as the server sends them: three summaries of
-// spending and the list, most spent first. The search and the "no type" filter
-// are sent to the server; nothing is filtered or added up here. Tapping a row
-// shows its actions: edit, merge into another payee, retire. The server's
-// `add` puts a button beside the search that opens the edit form, empty, for
-// a payee that has no transaction yet.
+// Who was paid and who paid, as the server sends them. The screen shows ONE
+// thing at a time (0.55), chosen from the server's "Show" list: the payees,
+// most spent first; the ones with no type; or spending added up by type, by
+// place or by channel (payees-views.js). The search and the "no
+// type" view are sent to the server; nothing is filtered or added up here.
+// Tapping a row shows the rest of what is known of it and its actions: edit,
+// merge into another payee, retire. A new payee, and one being changed, is a
+// form of its own with the width of the body (payees-form.js).
 export function renderPayees(mount) {
   _mount = mount;
+  const p = state.payees;
+  // 'payees:new' from another screen: the form opens once the lists it needs are here.
+  if (p.wantNew === true && p.status === 'ok') { p.wantNew = false; if (canAdd(p.data) && p.mode !== 'new') Object.assign(p, { open: null, mode: 'new', error: '', into: '', draft: p.kept ?? newPayeeDraft(p.data.add, newRequestId()), kept: null }); }
   mount.innerHTML = `<div id="payRoot">${_page()}</div>`;
-  if (state.payees.status === 'ok') _paint();
+  if (p.status === 'ok') _paint();
   _attachEvents();
-  if (state.payees.status === 'idle') _load();
+  if (p.status === 'idle') _load();
 }
 
 // ── Pure pieces (tested without a page) ───────────────────────────────────────
 
 // What the list is narrowed by, as view_payees takes it.
 export function payeeFilter(p) {
-  return { q: p.q.trim(), unset_only: p.unset ? 'true' : '' };
+  return { q: p.q.trim(), unset_only: p.unset || p.view === UNSET_VIEW ? 'true' : '' };
 }
 
 // What a save of the edit form sends: the fields on screen, and the
@@ -70,8 +81,21 @@ export function mergeTargets(targets, id) {
 
 // ── Markup ────────────────────────────────────────────────────────────────────
 
-// The page and the new payee's card as they are drawn from the state, for the tests.
-export { _page as payeesPage, _new as newPayeeCard };
+// The page and the form of a payee as they are drawn from the state, for the tests.
+export { _page as payeesPage, _formPage as newPayeeCard };
+
+const _title = d => (typeof d?.title === 'string' && d.title !== '' ? d.title : 'Payees');
+const _shown = () => viewOf(state.payees.data, state.payees.view ?? '');
+const _find = id => state.payees.data.rows.find(row => row.id === id);
+
+// The form of a new payee, or of the one being changed: a screen below Payees, with its trail.
+function _formPage() {
+  const p = state.payees, d = p.data;
+  const row = p.mode === 'edit' ? _find(p.open) ?? null : null;
+  const words = formWords(d, row === null);
+  const under = row === null ? [{ label: words.title }] : [{ label: row.name, go: 'payees:open:' + row.id }, { label: words.title }];
+  return pageHead(words.title, typeof words.hint === 'string' ? words.hint : '', '', trailOf('payees', under, _title(d))) + '<div id="payAdd"></div>';
+}
 
 function _page() {
   const p = state.payees;
@@ -80,19 +104,21 @@ function _page() {
   }
   if (p.status !== 'ok') return pageHead('Payees') + card('', '<p class="mut" role="status">Loading payees…</p>');
   const d = p.data;
-  // The title with the server's two buttons beside it (0.41). The new payee's form
-  // opens straight under the title, so adding one never needs a scroll.
+  if ((p.mode === 'new' && canAdd(d)) || (p.mode === 'edit' && _find(p.open) !== undefined)) return _formPage();
+  // The title with the server's two buttons beside it (0.41).
   const acts = canAdd(d) ? button(d.add.label, { id: 'payNew', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action) : '';
-  const top = '<div id="payAdd"></div>';
-  if (d.count === 0) return pageHead('Payees', '', acts) + top + card('', emptyState('store', d.empty_text, canAdd(d) ? button(d.add.label, { iconName: 'plus', data: { add: 'payee' } }) : ''));
-  // One row: the search and the "no type" filter. Then the list, with the
-  // three summaries beside it on a wide window and over it on a narrow one.
-  return pageHead('Payees', ' ', acts)
-    + top
-    + toolbar(`<div class="search">${icon('search')}<input id="payQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(p.q)}"></div>`
-      + `<button type="button" id="payUnset" aria-pressed="${d.filter.unset_only === true}">${esc(d.unset.label)}</button>`, '', { className: 'pay-filter' })
+  if (d.count === 0) return pageHead(_title(d), '', acts) + '<div id="payAdd"></div>' + card('', emptyState('store', d.empty_text, canAdd(d) ? button(d.add.label, { iconName: 'plus', data: { add: 'payee' } }) : ''));
+  // What is shown, one thing at a time (0.55): any view but the first is a place below Payees.
+  const view = _shown();
+  const first = isFirstView(d, view);
+  const show = view === null || !Array.isArray(d.show?.options) ? '' : picker('payShow', d.show.label, d.show.options, view.key);
+  const search = view !== null && view.kind !== 'list' ? ''
+    : `<div class="search">${icon('search')}<input id="payQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(p.q)}"></div>`;
+  return pageHead(first ? _title(d) : view.label, ' ', acts, first ? [] : trailOf('payees', [{ label: view.label }], _title(d)))
+    + '<div id="payAdd"></div>'
+    + toolbar(show + search, '', { className: 'pay-filter' })
     + '<div id="payNotes"></div>'
-    + '<div class="pay-split"><div id="payTop"></div><div id="payList"></div></div>';
+    + '<div id="payList"></div>';
 }
 
 // What the server says about the all-time figures: a warning when the report
@@ -111,28 +137,34 @@ export function payeeAmount(row) {
   return `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}${all === '' ? '' : `<small class="pay-all">${esc(all)}</small>`}</div>`;
 }
 
-function _card(entry) {
-  const rows = entry.rows.map(row =>
-    `<tr><td${row.unset ? ' class="mut"' : ''}>${esc(row.label)}</td><td class="n">${esc(row.amount_text)}</td><td class="n mut">${esc(row.share_text)}</td></tr>`).join('');
-  return `<div class="card">${cardHead(entry.title)}${entry.rows.length === 0 ? `<p class="mut pay-none">${esc(entry.empty_text)}</p>` : `<table><tbody>${rows}</tbody></table>`}</div>`;
-}
-
 // Draws everything but the search box, so typing is never interrupted.
 function _paint() {
   const d = state.payees.data;
-  if (el('payAdd') !== null) el('payAdd').innerHTML = state.payees.mode === 'new' && canAdd(d) ? tieHints(_new()) : '';
+  // The form of a new payee, or of the one being changed: the whole screen while it is open.
+  const editing = state.payees.mode === 'edit' ? _find(state.payees.open) : undefined;
+  if (el('payAdd') !== null) el('payAdd').innerHTML = (state.payees.mode === 'new' && canAdd(d)) || editing !== undefined ? tieHints(payeeForm(editing ?? null)) : '';
   if (el('payList') === null) return;
+  const view = _shown();
   el('payRoot').querySelector('.ph .sub').textContent = d.summary;
-  el('payNotes').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report) + disclosure(d.how);
-  el('payTop').innerHTML = `<div class="grid pay-cards">${d.cards.map(_card).join('')}</div>`;
-  const unset = el('payUnset');
-  unset.setAttribute('aria-pressed', String(d.filter.unset_only === true));
-  unset.textContent = d.unset.label;
+  el('payNotes').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report) + disclosure(d.how)
+    + (view !== null && view.kind === 'list' && typeof view.note === 'string' && view.note !== '' ? `<p class="hint pay-note">${esc(view.note)}</p>` : '');
+  // One of the sums: its bars and its table, with the width of the body.
+  if (view !== null && view.kind !== 'list') {
+    el('payList').innerHTML = breakdownHtml(view, { ...d.sort_words, table_title: d.show?.table_title });
+    drawBreakdown(view);
+    return;
+  }
   // The list in the server's columns (0.46), in the order the heading pressed asks for.
   const columns = listColumns(d);
   const sort = state.payees.sort ?? null;
   const rows = sortRecords(d.rows, sort);
   el('payList').innerHTML = tieHints(`<div class="card${columns.length < 2 ? '' : ' rt rt-payees'}">${d.rows.length === 0 ? emptyState('search', d.empty_text) : recordHead(d, { sort }) + rows.map(row => _row(row, columns)).join('')}</div>`);
+}
+
+// What the columns do not say, when the row is open: each fact with its label (the server's `facts`).
+function _facts(row) {
+  const facts = Array.isArray(row.facts) ? row.facts.filter(fact => fact !== null && typeof fact === 'object' && typeof fact.label === 'string' && typeof fact.text === 'string') : [];
+  return facts.length === 0 ? '' : `<dl class="row-facts">${facts.map(fact => `<div><dt>${esc(fact.label)}</dt><dd>${esc(fact.text)}</dd></div>`).join('')}</dl>`;
 }
 
 // One payee: its tile, name and line, its cells for a wide window, its total,
@@ -147,45 +179,14 @@ function _row(row, columns) {
     + (payeeAmount(row) || '<div class="amt"></div>')
     + `<span class="more">${icon('more')}</span>`
     + '</div>'
-    + (!open ? '' : p.mode === 'edit' ? _edit(row) : p.mode === 'merge' ? _merge(row) : `<div class="row-acts">${p.mode === 'retire' ? _retire(row) : _actions(row)}</div>`);
+    + (!open ? '' : p.mode === 'merge' ? _merge(row) : (p.mode === 'retire' ? '' : _facts(row)) + `<div class="row-acts">${p.mode === 'retire' ? _retire(row) : _actions(row)}</div>`);
 }
 
 function _actions(row) {
   return row.actions.map(action => button(action.label, { iconName: action.icon, data: { act: action.key, id: row.id } })).join('');
 }
 
-const _options = (list, value) => list.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
 const _error = () => (state.payees.error === '' ? '' : message('err', state.payees.error));
-
-// Name, type, channel, area, the beneficiary this payee is, if it is one of
-// the people you spend on, and the debt its interest and fees belong to, if
-// it charges them. The lists are the server's. With no row it is the form of
-// a new payee: the same fields, with the people and debts a new payee can be
-// given, and the server's words on its buttons.
-function _edit(row) {
-  const fresh = row === null;
-  const d = fresh ? { ...state.payees.data, beneficiaries: state.payees.data.add.beneficiaries, debts: state.payees.data.add.debts } : state.payees.data;
-  const f = state.payees.draft;
-  const words = state.payees.data.add;
-  return `<form class="pay-edit" id="payForm" novalidate autocomplete="off"${fresh ? '' : ` data-id="${esc(row.id)}"`}>${_error()}<div class="form">`
-    + `<div class="field"><label for="payName">Name</label><input id="payName" data-field="name" autocapitalize="words"${maxLength(d.limits, 'name')} value="${esc(f.name)}"></div>`
-    + `<div class="field"><label for="payType">Type</label><select id="payType" data-field="payee_type_key">${_options(d.types, f.payee_type_key)}</select></div>`
-    + `<div class="field"><label for="payChannel">Channel</label><select id="payChannel" data-field="channel">${_options(d.channels, f.channel)}</select></div>`
-    + `<div class="field"><label for="payArea">Area</label><input id="payArea" data-field="area" autocapitalize="words"${maxLength(d.limits, 'area')} placeholder="${esc(d.area_placeholder)}" value="${esc(f.area)}"></div>`
-    + (!Array.isArray(d.beneficiaries) ? '' : `<div class="field wide"><label for="payPerson">${esc(d.beneficiary_label)}</label><select id="payPerson" data-field="beneficiary_key">${_options(d.beneficiaries, f.beneficiary_key)}</select><span class="hint">${esc(d.beneficiary_hint)}</span></div>`)
-    + (!Array.isArray(d.debts) ? '' : `<div class="field wide"><label for="payDebt">${esc(d.debt_label)}</label><select id="payDebt" data-field="linked_account_id">${_options(d.debts, f.linked_account_id)}</select><span class="hint">${esc(d.debt_hint)}</span></div>`)
-    + `<div class="field wide"><div class="ctl">${fresh
-      ? `<button type="submit" class="primary" id="paySave">${icon('check')}${esc(words.save_label)}</button>${button(words.cancel_label, { iconName: 'x', data: { act: 'cancel-new' } })}`
-      : `<button type="submit" class="primary" id="paySave">${icon('check')}Save changes</button>${button('Cancel', { iconName: 'x', data: { act: 'cancel', id: row.id } })}`}</div></div>`
-    + '</div></form>';
-}
-
-// The new payee's form in a card of its own, under the search: the server's
-// title and hint, then the fields.
-function _new() {
-  const words = state.payees.data.add;
-  return `<div class="card pay-new">${cardHead(words.title)}<p class="hint">${esc(words.hint)}</p>${_edit(null)}</div>`;
-}
 
 // The first press opened this; the second, on the button that says how many
 // transactions move, does it. The server's note says there is no way back.
@@ -204,7 +205,6 @@ function _retire(row) {
     + button('Keep', { iconName: 'x', data: { act: 'cancel', id: row.id } });
 }
 
-const _find = id => state.payees.data.rows.find(row => row.id === id);
 // The heading that was pressed keeps the keyboard after the list is drawn again.
 const byAttrFocus = key => [...el('payList').querySelectorAll('.rt-sort')].find(node => node.dataset.sort === key)?.focus({ preventScroll: true });
 
@@ -234,15 +234,17 @@ function _open(id, mode) {
   // entry out of the browser's history.
   // What was typed in it is kept, and comes back when its button is pressed again.
   const wasNew = p.mode === 'new';
+  // (The form of a payee being changed is a screen of its own too, since 0.55.)
+  const wasForm = wasNew || p.mode === 'edit';
   if (wasNew) { _capture(); p.kept = p.draft; }
   p.open = mode === null && p.open === id && p.mode === null ? null : id;
   p.mode = mode;
   p.error = '';
   p.draft = mode === 'edit' ? { ...row.form } : null;
   p.into = mode === 'merge' ? (mergeTargets(p.data.merge_targets, id)[0]?.id ?? '') : '';
-  if (wasNew) _repaint();
+  if (wasForm || mode === 'edit') _repaint();
   else _paint();
-  if (mode === 'edit') el('payName').focus({ preventScroll: true });
+  if (mode === 'edit') el('payName')?.focus({ preventScroll: true });
   else if (mode === 'merge') el('payInto').focus({ preventScroll: true });
   else if (mode === 'retire') _focus('button[data-act="cancel"]', id);
   else _focus('.row.tap', id);
@@ -274,6 +276,19 @@ function _closeNew() {
   if (el('payNew') !== null) el('payNew').focus({ preventScroll: true });
 }
 
+// Another view is chosen from Show (0.55). The first is the screen itself (''); the choice is kept while the
+// page is open and nowhere else. Only the view of payees with no type asks the server: it narrows the list.
+function _show(key) {
+  const p = state.payees;
+  const next = key === (p.data.show?.default_view ?? '') ? '' : key;
+  if (next === (p.view ?? '')) return;
+  const asks = (next === UNSET_VIEW) !== (p.view === UNSET_VIEW);
+  Object.assign(p, { view: next, open: null, mode: null, draft: null, error: '', viewSort: null });
+  focusNext('#payShow');
+  if (asks) _ask(true).then(fresh => { if (fresh) _repaint(); });
+  else _repaint();
+}
+
 // ── Saving ────────────────────────────────────────────────────────────────────
 
 // One change at a time. A success says what happened and loads everything
@@ -298,7 +313,9 @@ async function _send(id, call) {
   // The answer was lost, so nobody knows whether it was saved: the row stays
   // open with what was typed, and the list is asked for again.
   if (LOST_ANSWERS.includes(response.error)) { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
-  if (state.section === 'payees' && el('payList') !== null) _paint();
+  if (state.section !== 'payees') return;
+  if (el('payList') !== null) _paint();
+  else _repaint();
 }
 
 // A new payee. A success says what the server says (added, brought back, or
@@ -322,8 +339,8 @@ async function _create() {
   // open with what was typed, and the list is asked for again. Saving again
   // sends the same id, and the server answers that it is already saved.
   if (LOST_ANSWERS.includes(response.error)) { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
-  if (state.section !== 'payees' || el('payAdd') === null) return;
-  _paint();
+  if (state.section !== 'payees') return;
+  _repaint();
   if (el('payName') !== null) el('payName').focus({ preventScroll: true });
 }
 
@@ -336,7 +353,14 @@ function _attachEvents() {
     const b = e.target.closest('button');
     if (b !== null && b.id === 'payRetry') { _load(); return; }
     if (p.status !== 'ok') return;
-    if (b !== null && b.id === 'payUnset') { p.unset = !p.unset; _refresh(); return; }
+    // A heading of a view's table: only the table is drawn again.
+    if (b !== null && b.dataset.sort !== undefined && b.closest('#payTable') !== null) {
+      const view = _shown();
+      p.viewSort = nextTableSort(view.table, p.viewSort ?? view.table.sort, parseInt(b.dataset.sort, 10));
+      el('payTable').innerHTML = insightTable(view.table, { sort: p.viewSort, words: p.data.sort_words ?? {} });
+      el('payTable').querySelector(byAttr('data-sort', b.dataset.sort))?.focus({ preventScroll: true });
+      return;
+    }
     // A heading of the list: the rows in that column's order, the other way on a second press.
     if (b !== null && b.dataset.sort !== undefined) {
       p.sort = nextSort(listColumns(p.data), p.sort ?? null, b.dataset.sort);
@@ -359,7 +383,10 @@ function _attachEvents() {
     const row = e.target.closest('.row.tap');
     if (row !== null) _open(row.dataset.open, null);
   });
-  root.addEventListener('change', e => { if (e.target.id !== 'payQ') _capture(); });
+  root.addEventListener('change', e => {
+    if (e.target.id === 'payShow') { _show(e.target.value); return; }
+    if (e.target.id !== 'payQ') _capture();
+  });
   root.addEventListener('submit', e => {
     e.preventDefault();
     if (e.target.id !== 'payForm') return;

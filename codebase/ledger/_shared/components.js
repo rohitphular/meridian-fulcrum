@@ -22,11 +22,50 @@ export function kindChip(iconName, mark = null) {
 // (`actionsHtml`: its main button first, so the keyboard reaches it straight
 // after the title, then any secondary action). The title is the one h1 of the
 // view (a card's title is an h2, a heading inside a card an h3). No icon: the
-// navigation shows which section this is. Without actions the head is the
-// title alone, as it always was.
-export function pageHead(title, sub = '', actionsHtml = '') {
-  const words = `<h1>${esc(title)}</h1>${sub === '' ? '' : `<p class="sub">${esc(sub)}</p>`}`;
+// navigation shows which section this is. Below the top level of a section
+// (0.55) the head starts with the trail (`trail`, see `crumbs`) and the title
+// is the place itself, the trail's last entry; `id` lets the keyboard be put
+// on the title of a place that was just opened.
+// Without actions the head is the title alone, as it always was.
+export function pageHead(title, sub = '', actionsHtml = '', trail = [], { id = '' } = {}) {
+  const words = `${crumbs(trail)}<h1${id === '' ? '' : ` id="${esc(id)}" tabindex="-1"`}>${esc(title)}</h1>${sub === '' ? '' : `<p class="sub">${esc(sub)}</p>`}`;
   return actionsHtml === '' ? `<div class="ph">${words}</div>` : `<div class="ph ph-row"><div class="ph-t">${words}</div><div class="ph-acts">${actionsHtml}</div></div>`;
+}
+
+// Where a screen is, above its title (0.55): the trail from the section down
+// to what is on screen. `trail` is [{ label, go }]: every entry but the last
+// is a link to the place `go` names (a deep link, opened by the page's one
+// listener: `data-crumb`), the last is the place itself. A screen at the top
+// level sends none and nothing is drawn. On a phone the trail is one link
+// back to the place above (ledger-pages.css). Every label is escaped here.
+export function crumbs(trail) {
+  const list = (Array.isArray(trail) ? trail : []).filter(one => one !== null && typeof one === 'object' && typeof one.label === 'string' && one.label !== '');
+  if (list.length < 2) return '';
+  return '<nav class="crumbs" aria-label="Breadcrumb"><ol>' + list.map((one, i) => (i === list.length - 1
+    ? `<li aria-current="page">${esc(one.label)}</li>`
+    : `<li><a href="#view" data-crumb="${esc(typeof one.go === 'string' ? one.go : '')}">${esc(one.label)}</a></li>`)).join('') + '</ol></nav>';
+}
+
+// One choice out of a few, as a row of equal segments (0.55): the kind of a
+// transaction, and anywhere else one of a short list is chosen. `options` is
+// the server's [{ key, label, icon?, hint?, count? }]; `value` the key chosen;
+// `name` the data attribute a segment carries its key in (data-kind, data-seg).
+// `labelledBy` names the element that says what is being chosen.
+export function segmented(options, { value = '', name = 'seg', labelledBy = '', label = '', id = '', className = '' } = {}) {
+  const list = (Array.isArray(options) ? options : []).filter(one => one !== null && typeof one === 'object' && typeof one.key === 'string' && typeof one.label === 'string');
+  if (list.length === 0) return '';
+  return `<div class="seg segs${className === '' ? '' : ' ' + esc(className)}"${id === '' ? '' : ` id="${esc(id)}"`} role="group"${labelledBy === '' ? '' : ` aria-labelledby="${esc(labelledBy)}"`}${label === '' ? '' : ` aria-label="${esc(label)}"`}>`
+    + list.map(one => `<button type="button" data-${esc(name)}="${esc(one.key)}" aria-pressed="${one.key === value}">`
+      + `${typeof one.icon === 'string' && one.icon !== '' ? icon(one.icon) : ''}<span class="seg-l">${esc(one.label)}${typeof one.count === 'string' && one.count !== '' ? ` <i class="seg-n">${esc(one.count)}</i>` : ''}</span>`
+      + `${typeof one.hint === 'string' && one.hint !== '' ? `<small class="seg-h">${esc(one.hint)}</small>` : ''}</button>`).join('') + '</div>';
+}
+
+// A dropdown of the toolbar with its word before it (0.55): Show, Period, and
+// every other choice of what a screen shows. `options` is [{ value, label }].
+export function picker(id, label, options, value = '', { className = '' } = {}) {
+  const list = (Array.isArray(options) ? options : []).filter(one => one !== null && typeof one === 'object');
+  return `<label class="pick-l${className === '' ? '' : ' ' + esc(className)}" for="${esc(id)}"><span>${esc(label)}</span><select id="${esc(id)}">`
+    + list.map(one => `<option value="${esc(one.value)}"${one.value === value ? ' selected' : ''}>${esc(one.label)}</option>`).join('') + '</select></label>';
 }
 
 // The one row of controls under the head (0.41): what narrows the list

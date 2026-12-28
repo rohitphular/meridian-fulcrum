@@ -3,7 +3,8 @@ import { draw, focusNext, byAttr, keepFocus } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { prefetchNear } from '../core/prefetch.js';
 import { el, esc, store } from '../core/utils.js';
-import { icon, pageHead, toolbar, card, chip, statStrip, message, emptyState, button, warning } from '../core/ui.js';
+import { pageHead, toolbar, picker, card, chip, statStrip, message, emptyState, button, warning } from '../core/ui.js';
+import { trailOf, insightPlace } from '../core/trail.js';
 import { hbarChart, donutChart, donutLegend, seriesLegend, tipWords } from '../core/charts-bars.js';
 import { xyChart } from '../core/charts-xy.js';
 import { wireChart } from '../core/charts-tip.js';
@@ -93,23 +94,44 @@ export function markOf(chart, key) {
 function _tools(lists, s) {
   const chosenView = s.view !== '' && lists.views.some(view => view.key === s.view) ? s.view : (lists.views.find(view => view.selected === true)?.key ?? '');
   const chosenSpan = s.span !== '' && lists.spans.some(span => span.value === s.span) ? s.span : (lists.spans.find(span => span.selected === true)?.value ?? '');
-  const views = lists.views.map(view => `<option value="${esc(view.key)}"${view.key === chosenView ? ' selected' : ''}>${esc(view.label)}</option>`).join('');
-  // The period is a second select beside the first (0.46), so the two are one row at every width.
-  const spans = lists.spans.map(span => `<option value="${esc(span.value)}"${span.value === chosenSpan ? ' selected' : ''}>${esc(span.label)}</option>`).join('');
-  return toolbar(`<label class="ins-pick" for="insView"><span>${esc(lists.view_label)}</span><select id="insView">${views}</select></label>`,
-    `<label class="ins-pick ins-span" for="insSpan"><span>${esc(lists.span_label)}</span><select id="insSpan">${spans}</select></label>`, { className: 'ins-tools' });
+  // Both are the toolbar's own dropdown (0.55), side by side from the left, as on every screen that has one.
+  return toolbar(picker('insView', lists.view_label, lists.views.map(view => ({ value: view.key, label: view.label })), chosenView)
+    + picker('insSpan', lists.span_label, lists.spans, chosenSpan, { className: 'pick-s' }), '', { className: 'ins-tools' });
+}
+
+// Where the screen is below Insights (0.55): the view, when it is not the one the screen opens on, and every node
+// opened under it. Each is a place of its own ('insights:<view>/<tab>/<node>'), so the trail's links, Escape and
+// the browser's Back all lead to the same screens. While another view is on its way the trail is the one asked for.
+export function insightTrail(s) {
+  const lists = s.status === 'ok' ? s.data : s.lists ?? null;
+  if (lists === null) return [];
+  const key = s.status === 'ok' ? s.data.view : s.view;
+  const view = lists.views.find(entry => entry.key === key) ?? null;
+  if (view === null) return [];
+  const { tab, path } = s.status === 'ok' && !s.data.empty ? currentNode(s) : { tab: '', path: [] };
+  const first = typeof lists.default_view === 'string' && lists.default_view !== '' ? lists.default_view : lists.views[0].key;
+  if (key === first && path.length === 0) return [];
+  const under = [{ label: view.label, go: insightPlace(key) }].concat(path.map((id, i) => ({ label: s.data.nodes[id].crumb, go: insightPlace(key, tab, path.slice(0, i + 1)) })));
+  return trailOf('insights', under, lists.title ?? '').map((one, i) => (i === 0 ? { ...one, go: insightPlace(first) } : one));
+}
+
+// The head: the title is the place the trail ends on, or the screen's own at its top.
+function _head(s, sub = '') {
+  const trail = insightTrail(s);
+  const title = trail.length > 0 ? trail[trail.length - 1].label : s.status === 'ok' ? s.data.title : s.lists?.title ?? 'Insights';
+  return pageHead(title, sub, '', trail);
 }
 
 export function insightsPage(s) {
   const lists = s.status === 'ok' ? s.data : s.lists ?? null;
   const tools = lists === null ? '' : _tools(lists, s);
   if (s.status === 'failed') {
-    return pageHead('Insights') + tools + card('', message('err', s.message) + button('Try again', { id: 'insRetry', iconName: 'sync', variant: 'primary' }));
+    return _head(s) + tools + card('', message('err', s.message) + button('Try again', { id: 'insRetry', iconName: 'sync', variant: 'primary' }));
   }
-  if (s.status !== 'ok') return pageHead('Insights') + tools + '<div class="card ins-wait"><p class="mut" role="status">Loading\u2026</p></div>';
+  if (s.status !== 'ok') return _head(s) + tools + '<div class="card ins-wait"><p class="mut" role="status">Loading\u2026</p></div>';
   const d = s.data;
   // A warning is said before the figures it is about; a plain remark about the period goes under them.
-  return pageHead(d.title, d.sub) + tools
+  return _head(s, d.sub) + tools
     + d.notes.filter(note => note.tone === 'warn').map(note => warning(note.text, note.link)).join('')
     + (d.empty
       ? `<div class="card">${emptyState(d.empty_icon, d.empty_text, button(d.add_label, { id: 'insAdd', iconName: 'plus', variant: 'primary' }))}</div>`
@@ -132,10 +154,6 @@ export function insightBody(s) {
   const d = s.data, words = d.words;
   const { tab, path, node } = currentNode(s);
   const view = d.views.find(entry => entry.selected === true) ?? null;
-  const trail = [d.nodes[tab]].concat(path.map(id => d.nodes[id]));
-  const crumbs = path.length === 0 ? '' : `<nav class="ins-crumbs" aria-label="${esc(words.crumbs_label)}">`
-    + `<button type="button" class="ins-back" data-up="${path.length - 1}" aria-label="${esc(words.back_label)}" title="${esc(words.back_label)}">${icon('left')}</button><ol>`
-    + trail.map((entry, i) => (i < trail.length - 1 ? `<li><button type="button" class="link" data-up="${i}">${esc(entry.crumb)}</button></li>` : `<li aria-current="page">${esc(entry.crumb)}</li>`)).join('') + '</ol></nav>';
   // The finding is the heading: the sentence with its number. A node with nothing to say is headed by its name.
   const head = `<div class="ins-head">${path.length === 0 && view !== null ? chip(view.icon) : ''}<div class="ins-head-t">`
     + `<h2 id="insTitle" class="ins-headline" tabindex="-1">${esc(node.headline === '' ? node.title : node.headline)}</h2>`
@@ -156,7 +174,8 @@ export function insightBody(s) {
   const notes = node.notes.map(note => `<p class="hint ins-note">${esc(note.text)}</p>`).join('');
   const figures = node.table === null ? '' : `<section class="card ins-figs"><h3 class="ins-h">${esc(words.table_title)}</h3>`
     + `<div id="insTable">${insightTable(node.table, { sort: s.sort, selected: s.selected, words })}</div></section>`;
-  return crumbs + head + statStrip(node.stats, { label: node.title, className: 'ins-strip' })
+  // The finding and its figures share a row on a wide window (0.55): the sentence at the left, the strip beside it.
+  return `<div class="ins-top" data-n="${node.stats.length}">${head}${statStrip(node.stats, { label: node.title, className: 'ins-strip' })}</div>`
     + `<div class="ins-main ${_placing(kind, node.table)}">`
     + `<section class="card ins-chart" data-node="${esc(node.id)}"${chart === null ? '' : ` aria-label="${esc(chart.label)}"`}>${tabs}${node.sub === '' ? '' : `<p class="sub">${esc(node.sub)}</p>`}${drawing}${notes}</section>`
     + figures + '</div>';
@@ -326,7 +345,7 @@ async function _load() {
   if (state.insights.status === 'ok') prefetchNear();
 }
 
-const _lists = data => ({ views: data.views, spans: data.spans, view_label: data.view_label, span_label: data.span_label });
+const _lists = data => ({ views: data.views, spans: data.spans, view_label: data.view_label, span_label: data.span_label, default_view: data.default_view, title: data.title });
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {

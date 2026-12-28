@@ -215,7 +215,7 @@ test('an open row shows what can be done, the latest spending for that person an
   assert.match(open, /<button type="button" data-go="transactions:for:reena">/);
   await p.press({ dataset: { go: 'transactions:for:reena' } });
   assert.deepEqual(p.opened, ['transactions:for:reena']);
-  assert.match(read('app/main.js'), /if \(key === 'transactions' && rest\[0\] === 'for' && typeof rest\[1\] === 'string' && rest\[1\] !== ''\) state\.transactions = \{ \.\.\.state\.transactions, who: rest\[1\], status: 'idle', data: null, message: '', open: null \};/);
+  assert.match(read('app/core/places.js'), /if \(key === 'transactions' && rest\[0\] === 'for' && typeof rest\[1\] === 'string' && rest\[1\] !== ''\) s\.transactions = \{ \.\.\.s\.transactions, who: rest\[1\], status: 'idle', data: null, message: '', open: null \};/);
   // Tapped again it closes; someone with nothing recorded says so and has no link.
   await p.tap('reena');
   assert.equal(p.state.beneficiaries.open, null);
@@ -234,7 +234,9 @@ test('New beneficiary opens the server\u2019s form under the head; saving sends 
   await p.press({ id: 'benNew' });
   assert.deepEqual([p.state.beneficiaries.mode, p.state.beneficiaries.open], ['new', null]);
   const form = p.part('benAdd');
-  assert.match(form, /^<div class="card pay-new"><div class="card-h"><h2>New beneficiary<\/h2><\/div><p class="hint">Only the name is needed\. The rest can be set now or later\.<\/p><form class="pay-edit ben-edit" id="benForm" novalidate autocomplete="off">/);
+  // The form is a place below Beneficiaries (0.55): its name is the title, the trail above it the way back, and it is a card with the body's width.
+  assert.match(p.dom.mount.innerHTML, /^<div id="benRoot"><div class="ph"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="#view" data-crumb="beneficiaries">Beneficiaries<\/a><\/li><li aria-current="page">New beneficiary<\/li><\/ol><\/nav><h1>New beneficiary<\/h1><p class="sub">Only the name is needed\. The rest can be set now or later\.<\/p><\/div><div id="benAdd"><\/div><\/div>$/);
+  assert.match(form, /^<form class="card form-card ben-form" id="benForm" novalidate autocomplete="off">/);
   assert.match(form, /<label for="benName">Name<\/label><input id="benName" data-field="beneficiary_value" autocapitalize="words" maxlength="80" value="">/);
   // The lists are the server's, each standing on "Not set": nothing is given a default, and "self" is not on offer.
   const options = id => [...form.split(`id="${id}"`)[1].split('</select>')[0].matchAll(/<option value="([^"]*)"( selected)?>([^<]*)</g)].map(match => match[1] + (match[2] ? '*' : ''));
@@ -291,15 +293,17 @@ test('Edit is the same form on the row; Retire and Remove ask first in the serve
   await p.tap('reena');
   await p.press({ dataset: { act: 'edit', id: 'reena' } });
   assert.deepEqual([p.state.beneficiaries.mode, p.state.beneficiaries.draft], ['edit', s.view().rows[1].form]);
-  let open = rowOf(p.part('benList'), 'reena');
-  assert.match(open, /<form class="pay-edit ben-edit" id="benForm" novalidate autocomplete="off" data-id="reena">/);
+  // The same form, as a place below the person (0.55): Beneficiaries, Reena, Edit beneficiary.
+  assert.match(p.dom.mount.innerHTML, /<li><a href="#view" data-crumb="beneficiaries">Beneficiaries<\/a><\/li><li><a href="#view" data-crumb="beneficiaries:open:reena">Reena<\/a><\/li><li aria-current="page">Edit beneficiary<\/li><\/ol><\/nav><h1>Edit beneficiary<\/h1>/);
+  let open = p.part('benAdd');
+  assert.match(open, /<form class="card form-card ben-form" id="benForm" novalidate autocomplete="off" data-id="reena">/);
   assert.match(open, /<button type="submit" class="primary" id="benSave"><svg[\s\S]*?<\/svg>Save changes<\/button><button type="button" data-act="cancel" data-id="reena">/);
   assert.equal(open.includes('ben-recent'), false, 'the form stands alone');
   Object.assign(p.state.beneficiaries.draft, { relationship_key: 'partner', birth_year: '20' });
   await p.save('reena');
   // Refused: the server's sentence above the fields, which keep what was typed.
   assert.equal(p.state.beneficiaries.error, 'Enter the birth year as four digits. It cannot be in the future.');
-  open = rowOf(p.part('benList'), 'reena');
+  open = p.part('benAdd');
   assert.ok(open.includes('Enter the birth year as four digits.') && /id="benBirth"[^>]*value="20"/.test(open));
   p.state.beneficiaries.draft.birth_year = '1990';
   await p.save('reena');
@@ -311,7 +315,7 @@ test('Edit is the same form on the row; Retire and Remove ask first in the serve
   await p.tap('rohit');
   assert.equal(/data-act="retire"/.test(rowOf(p.part('benList'), 'rohit')), false);
   await p.press({ dataset: { act: 'edit', id: 'rohit' } });
-  const self = rowOf(p.part('benList'), 'rohit');
+  const self = p.part('benAdd');
   assert.ok(self.includes('<p class="ben-fixed">Self: this is you.</p>') && !self.includes('id="benRelationship"'));
   assert.equal(await p.key('Escape'), true);
 
@@ -419,9 +423,9 @@ test('a link to the section Settings used to have opens the screen it is now: se
   assert.equal(movedSection({ status: 'ok', data: { ...settings.data, moved: undefined } }, 'people'), 'beneficiaries');
   // The server's list is the one used: a section it says has moved elsewhere goes there.
   assert.equal(movedSection({ status: 'ok', data: { moved: { people: 'payees' } } }, 'people'), 'payees');
-  const main = read('app/main.js');
-  assert.ok(main.includes("const moved = key === 'settings' ? movedSection(state.settings, rest[0]) : null;"));
-  assert.ok(main.includes("if (moved !== null) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: moved } })); return; }"));
+  const main = read('app/core/places.js');   // where every link is read since 0.55
+  assert.ok(main.includes("const moved = key === 'settings' ? movedSection(s.settings, rest[0]) : null;"));
+  assert.ok(main.includes("if (moved !== null) return applyPlace(s, moved, { exact });"));
 });
 
 // ── Insights: By beneficiary ──────────────────────────────────────────────────
@@ -446,7 +450,7 @@ test('Insights draws By beneficiary as it draws every view: a ring with a legend
   const state = { insights: { status: 'ok', data, message: '', view: 'categories', span: '6m', tab: '', path: ['x'], selected: 'y', sort: null } };
   openInsight(state, 'beneficiaries', '30d');
   assert.deepEqual([state.insights.view, state.insights.span, state.insights.path, state.insights.status], ['beneficiaries', '30d', [], 'idle']);
-  assert.ok(read('app/main.js').includes("if (key === 'insights') openInsight(state, rest[0], rest[1]);"));
+  assert.ok(read('app/core/places.js').includes("if (view !== s.insights.view || (span !== '' && span !== s.insights.span)) openInsight(s, view, span);"));
 });
 
 // ── Settings → Rates ──────────────────────────────────────────────────────────

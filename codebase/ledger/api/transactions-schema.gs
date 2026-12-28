@@ -47,6 +47,21 @@ function kindIcons_() {
   return { income: 'in', spending: 'out', transfer: 'swap', adjustment: 'adjust' };
 }
 
+// What each kind means, in a few words (0.55): under the kind's name in the
+// form on a wide window, and behind "How this is worked out" on Categories.
+function kindHints_() {
+  return {
+    spending:   'Money you paid out',
+    income:     'Money that came in',
+    transfer:   'Moved between your accounts',
+    adjustment: 'Correct a balance',
+  };
+}
+function kindHint_(kindKey) {
+  const hints = kindHints_();
+  return Object.prototype.hasOwnProperty.call(hints, kindKey) ? hints[kindKey] : '';
+}
+
 // What a row says about its kind beside its category's icon (0.41): the
 // kind's name, for a screen reader and the pointer, and the kind's icon. A
 // row whose category has gone has neither, and gets no marker.

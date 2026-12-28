@@ -363,7 +363,7 @@ test('at 2000px no group of categories is parted between two columns, and Home l
   const page = app.page;
   await size(page, WIDE);
   await app.open('categories');
-  const parted = await page.eval(`[...document.querySelectorAll('#catList .cat-group')].filter(group => { const lefts = [...group.children].map(n => Math.round(n.getBoundingClientRect().left)); return new Set(lefts).size > 1; }).length`);
+  const parted = await page.eval(`[...document.querySelectorAll('#catList .cat-group')].filter(group => { const box = group.getBoundingClientRect(); return [...group.children].some(n => { const r = n.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1; }); }).length`);   // (its subcategories stand indented under the heading since 0.55, so each is held to the group's own box)
   assert.ok(await page.eval(`document.querySelectorAll('#catList .cat-group').length`) >= 10);
   assert.equal(parted, 0, 'a heading stays with its rows');
   assert.ok(await page.eval(`new Set([...document.querySelectorAll('#catList .cat-group')].map(n => Math.round(n.getBoundingClientRect().left))).size`) >= 2, 'the list runs in columns');

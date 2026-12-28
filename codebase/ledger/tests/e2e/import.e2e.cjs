@@ -199,7 +199,7 @@ test('a file with new rows, rows already there and rows refused: refused come fi
   assert.equal(await page.eval('document.querySelector("#tabNav [aria-current=\\"page\\"]").dataset.section'), 'settings');
   // (On the section Import is in: 0.53.)
   await page.click('#impRoot [data-go="settings:data"]');
-  await app.says('#view h1', 'Settings');
+  await app.says('#view h1', 'Data');   // the section of Settings it was opened from, which is that screen's title (0.55)
   await page.locate('#setPane[data-section="data"]');
   await app.settled();
 }));
@@ -212,7 +212,7 @@ test('each screen opens Import on its own kind of file; Transactions opens it on
     await page.click(`${root} [data-go="${go}"]`);
     await app.says('#view h1', heading);
     assert.equal(await page.eval('document.getElementById("impType").value'), type);
-    assert.equal(await page.eval('document.title'), `${heading} \u00b7 Ledger`);
+    assert.equal(await page.eval('document.title'), `${heading} \u00b7 ${section[0].toUpperCase() + section.slice(1)} \u00b7 Ledger`);   // below the screen it was opened from (0.55)
     await assertSound(page, heading);
     // Back goes to the screen it came from.
     await page.click('#impRoot .imp-end [data-go]');

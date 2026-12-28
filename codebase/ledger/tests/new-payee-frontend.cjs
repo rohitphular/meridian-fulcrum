@@ -130,7 +130,10 @@ test('with no payees the screen still offers the button, in the action colour, w
   assert.deepEqual([p.state.payees.mode, p.state.payees.open, p.state.payees.error], ['new', null, '']);
   assert.match(p.state.payees.draft.request_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   const form = p.form();
-  assert.match(form, /^<div class="card pay-new"><div class="card-h"><h2>New payee<\/h2><\/div><p class="hint">Only the name is needed\. The rest can be set now or later\.<\/p><form class="pay-edit" id="payForm" novalidate autocomplete="off">/);
+  // The form is a place below Payees (0.55): its name is the title, the trail above it the way back; it is a card with the body's width, its fields in named groups.
+  assert.match(p.dom.mount.innerHTML, /^<div id="payRoot"><div class="ph"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="#view" data-crumb="payees">Payees<\/a><\/li><li aria-current="page">New payee<\/li><\/ol><\/nav><h1>New payee<\/h1><p class="sub">Only the name is needed\. The rest can be set now or later\.<\/p><\/div><div id="payAdd"><\/div><\/div>$/);
+  assert.match(form, /^<form class="card form-card pay-form" id="payForm" novalidate autocomplete="off"><div class="form"><h2 class="form-g">Who it is<\/h2>/);
+  assert.deepEqual([...form.matchAll(/<h2 class="form-g">([^<]*)<\/h2>/g)].map(match => match[1]), ['Who it is', 'Type and place', 'What it is tied to']);
   assert.match(form, /<input id="payName" data-field="name" autocapitalize="words" maxlength="80" value="">/);
   assert.match(form, /<input id="payArea" data-field="area" autocapitalize="words" maxlength="80" placeholder="No single place" value="">/);
   // Every list is the server's, each starting on its empty choice.
@@ -151,7 +154,7 @@ test('Save sends create_payee once with what was typed; the toast is the server\
   await p.show();
   // First on the page, in the title row; its form opens above the search, the filter and the summaries.
   assert.match(p.dom.mount.innerHTML, /<div class="ph-acts"><button type="button" id="payNew" class="primary"><svg[\s\S]*?<\/svg>New payee<\/button><button type="button" data-go="import:payees"><svg[\s\S]*?<\/svg>Import payees<\/button><\/div><\/div><div id="payAdd"><\/div><div class="tools pay-filter">/);
-  assert.match(p.dom.mount.innerHTML, /id="payUnset" aria-pressed="false">No type set \(1\)<\/button><\/div><\/div><div id="payNotes">[\s\S]*?<\/div><div class="pay-split"><div id="payTop">[\s\S]*<\/div><div id="payList">/);
+  assert.match(p.dom.mount.innerHTML, /<label class="pick-l" for="payShow"><span>Show<\/span><select id="payShow">[\s\S]*?<\/select>[\s\S]*?<\/div><div id="payNotes">[\s\S]*?<\/div><div id="payList">/);   // one thing at a time (0.55)
   await p.press({ id: 'payNew' });
   Object.assign(p.state.payees.draft, { name: 'Corner Shop', payee_type_key: 'merchant', area: 'Leeds' });
   const id = p.state.payees.draft.request_id;
@@ -277,13 +280,16 @@ test('Cancel, Escape and Back close the form; a draft survives a redraw, a searc
   Object.assign(p.state.payees, { open: row.id, mode: 'edit', draft: { ...row.form } });
   await p.show();
   // The edit form of a row is as it was: its own button, its row's id, the lists of every payee.
-  const edit = p.dom.document.getElementById('payList').innerHTML;
-  assert.match(edit, new RegExp(`<form class="pay-edit" id="payForm" novalidate autocomplete="off" data-id="${row.id}">`));
+  // (Since 0.55 it is the same card as the new payee's, a place below the payee, and the list is put away while it is open.)
+  const edit = p.form();
+  assert.match(p.dom.mount.innerHTML, /<li aria-current="page">Edit payee<\/li><\/ol><\/nav><h1>Edit payee<\/h1>/);
+  assert.match(edit, new RegExp(`<form class="card form-card pay-form" id="payForm" novalidate autocomplete="off" data-id="${row.id}">`));
   assert.match(edit, /<input id="payName" data-field="name" autocapitalize="words" maxlength="80" value="Tesco">[\s\S]*Save changes<\/button><button type="button" data-act="cancel" data-id=/);
-  assert.equal(p.form(), '');
+  Object.assign(p.state.payees, { open: null, mode: null, draft: null });
+  await p.show();
   await p.press({ id: 'payNew' });
   assert.deepEqual([p.state.payees.open, p.state.payees.mode, p.state.payees.draft.name], [null, 'new', '']);
-  assert.equal(p.dom.document.getElementById('payList').innerHTML.includes('id="payForm"'), false);   // one form on the page
+  assert.equal(p.form().split('id="payForm"').length, 2);   // one form on the page
   p.done();
 });
 
@@ -297,9 +303,10 @@ test('everything the server sends for the form is escaped, and a server that sen
   const evil = { ...data, add: { ...data.add, label: bad, title: bad, hint: bad, save_label: bad, cancel_label: bad,
     beneficiaries: [{ value: bad, label: bad }], debts: [{ value: bad, label: bad }] } };
   state.payees = { status: 'ok', data: evil, message: '', q: '', unset: false, open: null, mode: 'new', draft: { ...data.add.form, name: bad, area: bad }, into: '', error: bad };
-  const html = payeesPage() + newPayeeCard();
+  const { payeeForm } = await load('app/sections/payees-form.js');
+  const html = payeesPage() + newPayeeCard() + payeeForm(null);
   assert.equal(html.includes('<img'), false);
-  assert.equal(html.split(safe).length - 1, 12);   // label, title, hint, error, name, area, two lists (value and label each), save, cancel
+  assert.equal(html.split(safe).length - 1, 15);   // the head twice (the title in the trail and as the heading, the hint), then error, name, area, two lists (value and label each), save, cancel
   const older = { ...data };
   delete older.add;
   state.payees = { ...state.payees, data: older, mode: null, draft: null, error: '' };
@@ -312,8 +319,11 @@ test('the section holds no word, list or limit of its own for the new payee, and
   const source = read('app/sections/payees.js');
   for (const word of ['New payee', 'Add payee', 'Only the name', 'Already saved', 'Added ', 'is back in', 'Use that one', 'was merged', 'No payees yet']) assert.equal(source.includes(word), false, word);
   assert.equal(/maxlength="\d|getElementById|\bfetch\(|loadAll/.test(source), false);
-  for (const use of ['cardHead(words.title)', 'esc(words.hint)', 'esc(words.save_label)', 'button(words.cancel_label,', "button(d.add.label, { id: 'payNew', iconName: 'plus', variant: 'primary' })",
-    "maxLength(d.limits, 'name')", "maxLength(d.limits, 'area')", 'state.payees.data.add.beneficiaries', 'state.payees.data.add.debts']) assert.ok(source.includes(use), use);
+  for (const use of ['pageHead(words.title,', "button(d.add.label, { id: 'payNew', iconName: 'plus', variant: 'primary' })"]) assert.ok(source.includes(use), use);
+  // The form itself is a file of its own (0.55), with no word of its own either.
+  const formSource = read('app/sections/payees-form.js');
+  for (const word of ['New payee', 'Add payee', 'Only the name', 'Who it is', 'Edit payee']) assert.equal(formSource.includes(word), false, word);
+  for (const use of ['esc(words.save_label)', 'button(words.cancel_label,', "maxLength(d.limits, 'name')", "maxLength(d.limits, 'area')", 'state.payees.data.add.beneficiaries', 'state.payees.data.add.debts']) assert.ok(formSource.includes(use), use);
   // One call, in _create, behind the same guard as every other change of the screen; it never calls a loader.
   assert.equal(source.split('LedgerAPI.createPayee(').length, 2);
   const create = source.split('async function _create()')[1].split('\n}')[0];

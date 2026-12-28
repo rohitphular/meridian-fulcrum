@@ -18,6 +18,9 @@ function assertMoney(text, value, where) {
 const sum = list => list.reduce((total, value) => total + value, 0);
 const by = (rows, key) => { const out = new Map(); for (const row of rows) out.set(row[key], (out.get(row[key]) ?? 0) + row.amount); return out; };
 
+// The levels below Insights that the page's trail names (0.55): none at the top of a view.
+const LEVELS = "(l => (l.length < 3 ? [] : l.slice(1)))([...document.querySelectorAll('#view .ph .crumbs li')])";
+
 // What the insight in front shows. Runs in the page.
 function screen() {
   const view = document.getElementById('view');
@@ -28,7 +31,7 @@ function screen() {
     span: document.querySelector('#insSpan')?.value ?? '',
     sub: text(view.querySelector('.ph .sub')),
     finding: text(document.getElementById('insTitle')),
-    crumbs: [...view.querySelectorAll('.ins-crumbs li')].map(text),
+    crumbs: (l => (l.length < 3 ? [] : l.slice(1)))([...view.querySelectorAll('.ph .crumbs li')]).map(text),   // the levels below Insights, as the page's trail names them (0.55)
     stats: Object.fromEntries([...view.querySelectorAll('.ins-strip .strip-i')].map(item => [text(item.querySelector('dt')), text(item.querySelector('dd b'))])),
     tabs: [...view.querySelectorAll('.ins-tabs button')].map(b => [text(b), b.getAttribute('aria-pressed')]),
     kind: svg === null ? '' : [...svg.classList].find(name => /^ch-(xy|hbar|donut)$/.test(name)).slice(3),
@@ -65,13 +68,13 @@ function insightsScreen(front) {
   }
   // Up to the top of the insight in front, whatever was opened in it.
   async function top(one = front()) {
-    for (let n = 0; n < 4 && await one.page.eval('document.querySelector(".ins-crumbs") !== null'); n++) {
-      const depth = await one.page.eval('document.querySelectorAll(".ins-crumbs li").length');
-      await one.page.click('.ins-crumbs .ins-back');
-      await one.page.waitFor(`document.querySelectorAll('.ins-crumbs li').length < ${depth}`, { message: 'a level to be left' });
+    for (let n = 0; n < 4 && await one.page.eval(`${LEVELS}.length > 0`); n++) {
+      const depth = await one.page.eval(`${LEVELS}.length`);
+      await one.page.click('#view .ph .crumbs li:nth-last-child(2) a');
+      await one.page.waitFor(`${LEVELS}.length < ${depth}`, { message: 'a level to be left' });
     }
   }
-  const opened = depth => front().page.waitFor(`document.querySelectorAll('.ins-crumbs li').length === ${depth} && document.querySelector('#insChart svg, #insBody .empty') !== null`, { message: `level ${depth} to be drawn` });
+  const opened = depth => front().page.waitFor(`${LEVELS}.length === ${depth} && document.querySelector('#insChart svg, #insBody .empty') !== null`, { message: `level ${depth} to be drawn` });
   // The middle of a mark of the chart, in the window.
   const markAt = key => front().page.eval(`(() => { const hit = document.querySelector('#insChart .ch-mark[data-mark=${JSON.stringify(key)}] .ch-hit'); hit.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = hit.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   // How often the screen itself asked for an insight. Since 0.52 the other insights of the period on screen are

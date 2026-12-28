@@ -2,7 +2,8 @@ import { state } from './core/state.js';
 import { el, store } from './core/utils.js';
 import { icon, hideMsg, showMsg, showLoading, hideLoading, onLoadingCancel } from './core/ui.js';
 import { LedgerAPI } from './core/api.js';
-import { initNav, showSection, failCurrent, onOpen, redrawSection } from './core/nav.js';
+import { initNav, showSection, failCurrent, onOpen, redrawSection, onPlace, closeAll } from './core/nav.js';
+import { applyPlace } from './core/places.js';
 import { nameSections, initPress } from './core/paint.js';
 import { startAuth } from './core/auth.js';
 import { loadSettings, paintHeader } from './core/header.js';
@@ -14,9 +15,6 @@ import { initReporting } from './core/report.js';
 import { prefetchSoon, prefetchNear, stopPrefetch } from './core/prefetch.js';
 import { endEdit, endConfirm } from './sections/add.js';
 import { endSelection } from './sections/transactions.js';
-import { openImport } from './sections/import.js';
-import { openInsight } from './sections/insights.js';
-import { openSettings, movedSection } from './sections/settings.js';
 import { SECTIONS } from './sections/sections.js';
 import { FORMS } from './sections/forms.js';
 
@@ -181,20 +179,21 @@ function init() {
   // no account → Accounts) without importing the navigation.
   // A screen that takes something to open on is named with it after a colon
   // ('import:accounts': Import, on a file of accounts); Import alone is the statement.
+  // Every such link is read in one place (core/places.js), which the browser's Back and Forward use too.
+  onPlace(link => applyPlace(state, link, { exact: true }));
   document.addEventListener('lg:open', e => {
-    const [key, ...rest] = String(e.detail.section).split(':');
-    // A section that has moved out of Settings opens as the screen it is now: 'settings:people' (0.54).
-    const moved = key === 'settings' ? movedSection(state.settings, rest[0]) : null;
-    if (moved !== null) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: moved } })); return; }
-    // Insights on a view, and a period, by name: 'insights:debt', 'insights:flow:30d'.
-    if (key === 'insights') openInsight(state, rest[0], rest[1]);
-    if (key === 'import') openImport(state, rest.join(':'));
-    // Transactions narrowed to one beneficiary: 'transactions:for:reena' (0.54).
-    if (key === 'transactions' && rest[0] === 'for' && typeof rest[1] === 'string' && rest[1] !== '') state.transactions = { ...state.transactions, who: rest[1], status: 'idle', data: null, message: '', open: null };
-    // Settings on one of its sections: 'settings:rates' (0.53).
-    if (key === 'settings') openSettings(state, rest[0]);
-    showSection(key);
+    showSection(applyPlace(state, e.detail.section, { exact: e.detail.exact === true }));
     window.scrollTo(0, 0);
+  });
+  // A crumb of the trail above a title (`crumbs` in _shared/components.js): whatever is open on the screen is
+  // put away, and the place the crumb names is opened as it is written.
+  el('view').addEventListener('click', e => {
+    const crumb = e.target.closest?.('a[data-crumb]') ?? null;
+    if (crumb === null) return;
+    e.preventDefault();
+    if (crumb.dataset.crumb === '') return;
+    closeAll(state);
+    document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: crumb.dataset.crumb, exact: true } }));
   });
   // A warning's way to the screen that deals with it (`warning` in _shared/components.js), on whichever screen it is.
   el('view').addEventListener('click', e => {

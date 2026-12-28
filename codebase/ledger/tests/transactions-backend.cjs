@@ -275,9 +275,9 @@ test('get_options gives the add form its kinds, and each subcategory the account
   const { runtime, ids } = setup();
   const options = runtime.get({ action: 'get_options' }).data;
   const form = options.add_form;
-  assert.deepEqual(form.kinds, [{ kind_key: 'spending', kind_value: 'Spending', icon: 'out', default_subcategory_key: '' }, { kind_key: 'income', kind_value: 'Income', icon: 'in', default_subcategory_key: '' },
+  assert.deepEqual(form.kinds, [{ kind_key: 'spending', kind_value: 'Spending', icon: 'out', default_subcategory_key: '', hint: 'Money you paid out' }, { kind_key: 'income', kind_value: 'Income', icon: 'in', default_subcategory_key: '', hint: 'Money that came in' },
     // A transfer opens on Move money, whichever was used last (W10, 0.43).
-    { kind_key: 'transfer', kind_value: 'Transfer', icon: 'swap', default_subcategory_key: 'move-money' }, { kind_key: 'adjustment', kind_value: 'Adjustment', icon: 'adjust', default_subcategory_key: '' }]);   // task 07: all four
+    { kind_key: 'transfer', kind_value: 'Transfer', icon: 'swap', default_subcategory_key: 'move-money', hint: 'Moved between your accounts' }, { kind_key: 'adjustment', kind_value: 'Adjustment', icon: 'adjust', default_subcategory_key: '', hint: 'Correct a balance' }]);   // task 07: all four
   assert.equal(form.default_kind, 'spending');
   assert.equal(form.timezone, 'Europe/London');
   assert.equal(form.categories.length, options.categories.length);

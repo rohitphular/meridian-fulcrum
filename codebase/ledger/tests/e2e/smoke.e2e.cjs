@@ -102,7 +102,8 @@ async function everyScreen(size, dark) {
   assert.equal(list.some(({ key, label }) => key === 'add' || /add transaction|new transaction/i.test(label)), false);
   for (const [index, { key, label }] of list.entries()) {
     await app.open(key);
-    assert.equal(await page.eval('document.title'), `${label} \u00b7 Ledger`, `the tab is named after ${key}`);
+    // (A screen that opens on a place below itself, as Settings on its first section, names that place first: 0.55.)
+    assert.match(await page.eval('document.title'), new RegExp(`(^|\u00b7 )${label} \u00b7 Ledger$`), `the tab is named after ${key}`);
     // Said once to a screen reader when another section opens (the first is the one the app opened on).
     if (index > 0) assert.equal(await page.eval('document.getElementById("announcer").textContent'), label, `${key} is announced`);
     await look(key);
@@ -117,7 +118,7 @@ async function everyScreen(size, dark) {
 
   // The screens and forms that are opened from a section.
   await app.newTransaction();
-  assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Ledger');
+  assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Transactions \u00b7 Ledger');
   await look('New transaction');
   assert.deepEqual(await page.call(formWidth, '#addForm'), [], `the form keeps a readable width at ${size.width}px`);
   await app.open('transactions');
@@ -137,7 +138,7 @@ async function everyScreen(size, dark) {
   await app.action('[data-go="import"]');
   await app.says('#view h1', 'Import statement');
   await app.settled();
-  assert.equal(await page.eval('document.title'), 'Import statement \u00b7 Ledger');
+  assert.equal(await page.eval('document.title'), 'Import statement \u00b7 Transactions \u00b7 Ledger');   // the screen it was opened from (0.55)
   await look('Import statement');
 
   await app.open('accounts');
@@ -150,7 +151,7 @@ async function everyScreen(size, dark) {
   await page.click('[data-act="reconcile"]');
   await app.says('#view h1', 'Reconcile');
   await app.settled();
-  assert.equal(await page.eval('document.title'), 'Reconcile \u00b7 Ledger');
+  assert.equal(await page.eval('document.title'), 'Reconcile \u00b7 Everyday Current \u00b7 Accounts \u00b7 Ledger');
   await look('Reconcile');
 
   await app.open('goals');

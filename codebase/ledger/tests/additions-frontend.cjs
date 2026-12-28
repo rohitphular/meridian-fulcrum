@@ -154,7 +154,7 @@ test('Payees says what its three summaries cover behind the disclosure, in the s
   for (const value of ['', undefined, null, 3, {}, { label: 'x', lines: [] }, { label: '', lines: ['a'] }]) assert.equal(disclosure(value), '');
   assert.ok(disclosure({ label: 'L', lines: ['<b>x</b>'] }).includes('<p>&lt;b&gt;x&lt;/b&gt;</p>'));
   const source = read('app/sections/payees.js');
-  assert.match(source, /el\('payNotes'\)\.innerHTML = [^\n]*disclosure\(d\.how\);/);   // under the toolbar, above the list and the three cards (0.46)
+  assert.match(source, /el\('payNotes'\)\.innerHTML = [^\n]*disclosure\(d\.how\)\n/);   // under the toolbar, above the list and the three cards (0.46)
   // Before any sync the server sends an empty line, and the disclosure does not say it.
   const view = server().view('view_payees');
   assert.equal(view.cards_note, '');
@@ -210,6 +210,6 @@ test('the restore\u2019s words and its two switches are written the same in the 
 });
 
 test('the page and the backend are both version 0.34', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.54';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.54';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.55';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.55';/);
 });

@@ -43,8 +43,8 @@ function drawn() {
       items: [...nav.querySelectorAll('button[data-set]')].map(item => ({ key: item.dataset.set, label: text(item.querySelector('.set-l')), current: item.getAttribute('aria-current'), box: box(item),
         icon: item.firstElementChild.tagName.toLowerCase() === 'svg' && seen(item.firstElementChild), summary: item.querySelector('.set-s') !== null && seen(item.querySelector('.set-s')) ? text(item.querySelector('.set-s')) : '',
         chevron: seen(item.lastElementChild) && item.lastElementChild.tagName.toLowerCase() === 'svg' })) },
-    pane: pane === null ? null : { key: pane.dataset.section, box: box(pane), title: text(document.getElementById('setTitle')), titleTag: document.getElementById('setTitle').tagName, back: document.getElementById('setBack') !== null,
-      cards: [...pane.querySelectorAll('.card')].filter(seen).map(card => text(card.querySelector('.card-h h3'))),
+    pane: pane === null ? null : { key: pane.dataset.section, box: box(pane), title: text(document.getElementById('setTitle')), titleTag: document.getElementById('setTitle').tagName, back: [...view.querySelectorAll('.ph .crumbs a')].filter(seen).map(text),
+      cards: [...pane.querySelectorAll('.card')].filter(seen).map(card => text(card.querySelector('.card-h h2'))),
       cardsRight: Math.max(...[...pane.querySelectorAll('.card')].filter(seen).map(card => Math.round(card.getBoundingClientRect().right))) },
     h1: [...view.querySelectorAll('h1')].filter(seen).map(text), h2: [...view.querySelectorAll('h2')].filter(seen).map(text),
     body: { left: Math.round(wrap.getBoundingClientRect().left + parseFloat(style.paddingLeft)), right: Math.round(wrap.getBoundingClientRect().right - parseFloat(style.paddingRight)) },
@@ -61,7 +61,7 @@ for (const to of [DESKTOP, WIDE]) {
     const sections = listed();
     let now = await page.call(drawn);
     // Settings alone opens on the first section.
-    assert.deepEqual([now.mode, now.pane.key, now.pane.title, now.pane.titleTag], ['wide', sections[0].key, sections[0].label, 'H2']);
+    assert.deepEqual([now.mode, now.pane.key, now.pane.title, now.pane.titleTag], ['wide', sections[0].key, sections[0].label, 'H1']);   // the section is the page's title, under the trail (0.55)
     assert.deepEqual([now.nav.tag, now.nav.label], ['NAV', 'Settings sections']);
     assert.deepEqual(now.nav.items.map(item => [item.key, item.label]), sections.map(section => [section.key, section.label]));
     for (const item of now.nav.items) {
@@ -74,8 +74,7 @@ for (const to of [DESKTOP, WIDE]) {
       await app.settingsSection(section.key);
       now = await page.call(drawn);
       const where = `${section.key} at ${to.width}px`;
-      assert.deepEqual(now.h1, ['Settings'], where);
-      assert.deepEqual(now.h2, [section.label], where + ': the section is the one h2');
+      assert.deepEqual(now.h1, [section.label], where + ': the section is the page\u2019s one h1 (0.55)');
       assert.deepEqual(now.nav.items.filter(item => item.current === 'true').map(item => item.key), [section.key], where);
       assert.ok(now.pane.cards.length === section.cards.length && now.pane.cards.every(title => title !== ''), `${where}: ${now.pane.cards.join(' | ')}`);
       // The list at the left of the body, the section to the body's right edge.
@@ -84,7 +83,7 @@ for (const to of [DESKTOP, WIDE]) {
       assert.ok(Math.abs(now.pane.box.right - now.body.right) <= 1, `${where}: the section ends at ${now.pane.box.right}, the body at ${now.body.right}`);
       // The cards themselves reach it: one card has the whole width, two stand side by side or one over the other.
       assert.ok(Math.abs(now.pane.cardsRight - now.body.right) <= 1, `${where}: the cards end at ${now.pane.cardsRight}, the body at ${now.body.right}`);
-      assert.equal(now.pane.back, false, where);
+      assert.deepEqual(now.pane.back, ['Settings'], where);   // the trail's link (0.55)
       assert.equal(now.over, 0, where);
       await assertSound(page, `Settings, ${where}`);
     }
@@ -135,12 +134,12 @@ for (const to of [PHONE, NARROW]) {
       await app.settled();
       now = await page.call(drawn);
       const where = `${section.key} at ${to.width}px`;
-      assert.deepEqual([now.mode, now.nav, now.pane.back, now.h1, now.h2], ['pane', null, true, ['Settings'], [section.label]], where);
+      assert.deepEqual([now.mode, now.nav, now.pane.back, now.h1], ['pane', null, ['Settings'], [section.label]], where);   // the trail is one link back on a phone (0.55)
       assert.equal(now.pane.cards.length, section.cards.length, where);
       assert.equal(now.over, 0, where);
       await hasFocus('#setTitle');
       await assertSound(page, `Settings, ${where}`);
-      await page.click('#setBack');
+      await page.click('#view .ph .crumbs a');
       await page.locate('#setNav');
       await hasFocus('set:' + section.key);
     }
@@ -194,7 +193,7 @@ test('settings:<key> opens that section from anywhere, on a wide window and on a
     await pane('rates');
     await app.settled();
     const now = await page.call(drawn);
-    assert.deepEqual([now.mode, now.pane.title, now.h1], [to === DESKTOP ? 'wide' : 'pane', 'Rates', ['Settings']], `${to.width}px`);
+    assert.deepEqual([now.mode, now.pane.title, now.h1], [to === DESKTOP ? 'wide' : 'pane', 'Rates', ['Rates']], `${to.width}px`);
     await app.says('#setPane', 'Latest rates');
     // Every screen is asked for again (as after a change): Rates is still the one in front.
     await page.eval(`document.dispatchEvent(new CustomEvent('lg:reload'))`);
@@ -248,8 +247,9 @@ test('the keyboard alone: Tab reaches the list, the arrows move along it, Enter 
   await page.eval(`document.querySelector('#setNav [data-set="security"]').focus()`);
   await page.press('Enter');
   await pane('security');
-  await hasFocus('#setTitle');
-  assert.equal(await page.eval(`(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; })()`), true, 'the heading shows that it has the keyboard');
+  // (The section itself, which its title names: on a wide window the title stands above the list, 0.55. The ring is on the title.)
+  await hasFocus('#setPane');
+  assert.equal(await page.eval(`(() => { const s = getComputedStyle(document.getElementById('setTitle')), p = getComputedStyle(document.activeElement); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 && p.outlineStyle === 'none'; })()`), true, 'the heading shows that the section has the keyboard');
   await page.press('Tab');
   assert.equal(await page.eval(`document.getElementById('setPane').contains(document.activeElement)`), true, 'Tab goes on into the section');
   assert.equal(await focused(), '#lockNow');
@@ -297,8 +297,8 @@ test('a screen that says an exchange rate is missing has a button that lands on 
     await app.settled();
     const now = await page.call(drawn);
     assert.deepEqual([now.mode, now.pane.title], [to === DESKTOP ? 'wide' : 'pane', 'Rates'], `${to.width}px`);
-    // The keyboard came along: it is on the section's heading.
-    await hasFocus('#setTitle');
+    // The keyboard came along: it is on the section (a wide window) or on its heading (a phone).
+    await hasFocus(to === DESKTOP ? '#setPane' : '#setTitle');
     await page.locate('#ratesFetch');
     assert.equal(await page.eval(`document.querySelector('[data-section="settings"][aria-current="page"]') !== null || document.getElementById('moreToggle').getAttribute('aria-current') === 'page'`), true);
     await assertSound(page, `Settings on Rates at ${to.width}px`);

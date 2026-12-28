@@ -523,11 +523,14 @@ if (require.main === module) {
     for (const none of ['', '   ', null, undefined]) assert.equal(tabTitle('Home', none), 'Home \u00b7 Ledger');
     // The heading is read from the page after every draw, so a section that draws itself again is named again.
     const nav = read('app/core/nav.js');
-    assert.match(nav, /onDraw\(\(\) => \{ _syncLayer\(\); _syncTitle\(\); /);
+    assert.match(nav, /onDraw\(\(\) => \{ _syncLayer\(\); _syncPlace\(\); _syncTitle\(\); /);
     const sync = nav.split('function _syncTitle()')[1].split('\n}')[0];
     assert.ok(sync.includes("el('view')?.querySelector('.ph h1')") && sync.includes('document.title = tabTitle(section.label,'));
-    // Only the section that says its heading changes: Home's heading is the month, and its tab still says Home.
-    assert.ok(sync.includes('if (section === undefined || section.headingTitle !== true) return;'));
+    // Only the section that says its heading changes, or one below the top level (0.55): Home's heading is the month, and its tab still says Home.
+    assert.ok(sync.includes("if (trail.length < 2 && section.headingTitle !== true) { document.title = tabTitle(section.label, ''); return; }"));
+    // A screen below the top level is named by its trail, the place first.
+    assert.equal(tabTitle('Settings', 'Rates', ['Settings', 'Rates']), 'Rates \u00b7 Settings \u00b7 Ledger');
+    assert.equal(tabTitle('Insights', 'Groceries', ['Insights', 'By beneficiary', 'Rohit', 'Groceries']), 'Groceries \u00b7 Rohit \u00b7 By beneficiary \u00b7 Insights \u00b7 Ledger');
     // That is the form a transaction is added and edited in, which is part of Transactions since 0.39 (forms.js), and no section.
     const { SECTIONS } = await load('app/sections/sections.js');
     const { FORMS } = await load('app/sections/forms.js');

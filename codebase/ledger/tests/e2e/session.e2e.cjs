@@ -43,7 +43,7 @@ test('Lock now takes every figure out of the page and ends the session on the se
   // Unlocking again is a new session, on the section the app was left on.
   await app.unlock();
   assert.notEqual((await session(page)).token, token);
-  assert.equal(await page.eval('document.title'), 'Settings \u00b7 Ledger');
+  assert.match(await page.eval('document.title'), /(^|\u00b7 )Settings \u00b7 Ledger$/);   // Settings, on the section it was left on (0.55)
 }));
 
 test('a second tab has no session of its own, and locking one tab leaves the other signed in', attempt(() => app, async () => {

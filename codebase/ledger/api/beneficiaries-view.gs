@@ -223,7 +223,7 @@ function buildBeneficiariesView_(params) {
     not_set:          BENEFICIARY_NOT_SET,
     labels:           { beneficiary_value: 'Name', relationship_key: 'Relationship', is_dependent: 'Dependent', is_household: 'Household', birth_year: 'Birth year' },
     hints:            { is_dependent: 'You support them financially.', is_household: 'They live with you.', birth_year: 'Four digits. Only for reports by age.' },
-    edit:             { save_label: 'Save changes', cancel_label: 'Cancel', keep_label: 'Keep' },
+    edit:             { title: 'Edit beneficiary', save_label: 'Save changes', cancel_label: 'Cancel', keep_label: 'Keep' },
     // Adding one here (create_beneficiary): the button, and the form it opens. The form is the edit form, empty.
     add: {
       label:        'New beneficiary',

@@ -178,7 +178,7 @@ test('the styles Debts uses exist', () => {
 
 test('the payee edit form offers the debts from the payload and sends the one chosen; an older server that sends none is left alone', async () => {
   const { payeeBody } = await load('app/sections/payees.js');
-  const source = read('app/sections/payees.js');
+  const source = read('app/sections/payees-form.js');   // the form is a file of its own since 0.55
   for (const use of ['esc(d.debt_label)', 'esc(d.debt_hint)', '_options(d.debts, f.linked_account_id)', 'data-field="linked_account_id"', '!Array.isArray(d.debts)']) assert.ok(source.includes(use), use);
   for (const word of ['Interest and fees', 'liability']) assert.equal(source.includes(word), false, word);
   const { runtime, ids, post, view } = server();

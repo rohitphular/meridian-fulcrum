@@ -1,0 +1,62 @@
+// A place is opened by its link (0.55): 'insights:debt', 'settings:rates',
+// 'payees:type', 'categories:income', 'accounts:<id>', 'import:accounts',
+// 'transactions:for:reena'. One function reads every link there is, for a
+// screen that asks for another (lg:open, main.js), for a crumb of the trail
+// and for the browser's Back and Forward (core/nav.js). It only moves the
+// state; the caller shows the section it answers.
+import { openImport } from '../sections/import.js';
+import { openInsight } from '../sections/insights.js';
+import { openSettings, movedSection } from '../sections/settings.js';
+import { startReconcile } from '../sections/reconcile.js';
+import { settingsWide } from './utils.js';
+import { focusNext, byAttr } from './paint.js';
+
+const _decode = text => { try { return decodeURIComponent(text); } catch (_) { return text; } };
+
+// Moves `s` to the place `link` names and answers the key of its section.
+// `exact` is for a crumb and for the history: the place is taken as it is
+// written, so a link to a section alone is that section at its top (the list
+// of Settings, the first view of Payees), not wherever it was left.
+export function applyPlace(s, link, { exact = false } = {}) {
+  const [key, ...rest] = String(link ?? '').split(':');
+  // A section that has moved out of Settings opens as the screen it is now: 'settings:people' (0.54).
+  const moved = key === 'settings' ? movedSection(s.settings, rest[0]) : null;
+  if (moved !== null) return applyPlace(s, moved, { exact });
+  if (key === 'insights') {
+    // 'insights:debt', 'insights:flow:30d', and a place inside a view: 'insights:beneficiaries/<tab>/<node>/<node>'.
+    const [view = '', tab = '', ...path] = String(rest[0] ?? '').split('/').map(_decode);
+    const span = rest[1] ?? '';
+    if (view !== s.insights.view || (span !== '' && span !== s.insights.span)) openInsight(s, view, span);
+    Object.assign(s.insights, { tab, path, selected: '', sort: null });
+  }
+  if (key === 'import') openImport(s, rest.join(':'));
+  // Transactions narrowed to one beneficiary: 'transactions:for:reena' (0.54).
+  if (key === 'transactions' && rest[0] === 'for' && typeof rest[1] === 'string' && rest[1] !== '') s.transactions = { ...s.transactions, who: rest[1], status: 'idle', data: null, message: '', open: null };
+  // Settings on one of its sections: 'settings:rates' (0.53). Alone and exact, it is the list (a wide window: its first section).
+  if (key === 'settings') {
+    if (typeof rest[0] === 'string' && rest[0] !== '') openSettings(s, rest[0]);
+    else if (exact) {
+      // Back on the list of a phone, the keyboard is on the section that was open.
+      if (s.setNav.open === true && !settingsWide()) focusNext('#setNav ' + byAttr('data-set', s.setNav.key));
+      s.setNav = { key: settingsWide() ? '' : s.setNav.key, open: false };
+    }
+  }
+  // Payees on one of its views, or on the form of a new payee: 'payees:type', 'payees:new'.
+  if (key === 'payees') {
+    if (rest[0] === 'new') s.payees.wantNew = true;
+    else if (rest[0] === 'open') s.payees.open = rest[1] ?? null;
+    else if (typeof rest[0] === 'string' || exact) {
+      const view = rest[0] === 'all' ? '' : rest[0] ?? '';
+      // The view of payees with no type is narrowed by the server: the list is asked for again on the way in and out.
+      if ((view === 'unset') !== (s.payees.view === 'unset')) Object.assign(s.payees, { status: 'idle', data: null });
+      Object.assign(s.payees, { view, open: null });
+    }
+  }
+  // Categories on one type: 'categories:income'.
+  if (key === 'categories' && (typeof rest[0] === 'string' || exact)) Object.assign(s.categories, { kind: rest[0] ?? '', open: null });
+  // Accounts with one account opened: 'accounts:open:<id>' (Payees and Beneficiaries alike). Reconcile for one: 'reconcile:<id>'.
+  if (key === 'accounts' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') s.accounts.open = rest[1];
+  if (key === 'beneficiaries' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') s.beneficiaries.open = rest[1];
+  if (key === 'reconcile' && typeof rest[0] === 'string' && rest[0] !== '' && rest[0] !== s.reconcile.account) startReconcile(s, rest[0]);
+  return key;
+}

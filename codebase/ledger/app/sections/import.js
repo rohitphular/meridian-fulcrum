@@ -4,6 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { pageHead, card, message, emptyState, button, icon, badge, disclosure } from '../core/ui.js';
+import { trailOf, trailFrom } from '../core/trail.js';
 import { saveFile } from './transactions-rows.js';
 import { chosenType, canPreviewTable, tableSetup, tableColumns, tablePreview, tableCommitBody, awaitsOther, settleTick } from './import-table.js';
 
@@ -124,36 +125,37 @@ function _picker(d, type) {
 
 // The head of the first step: the title, one line of facts and, behind the disclosure, what the import does (0.48).
 // A server that sends no facts keeps its sentence under the title.
-function _head(title, words) {
-  return typeof words.summary === 'string' ? pageHead(title, words.summary) + disclosure(words.how) : pageHead(title, words.intro);
+function _head(title, words, trail = []) {
+  return typeof words.summary === 'string' ? pageHead(title, words.summary, '', trail) + disclosure(words.how) : pageHead(title, words.intro, '', trail);
 }
 
 function _page() {
   const imp = state.import;
   const type = imp.status === 'ok' ? chosenType(imp.data, imp.type) : null;
   const title = type?.title ?? imp.data?.title ?? labelOf('import');
-  if (imp.status === 'failed') return pageHead(title) + card('', message('err', imp.message) + button('Try again', { id: 'impRetry', iconName: 'sync', variant: 'primary' }));
-  if (imp.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status" aria-busy="true">\u2026</p>');
+  // A place below the screen it was opened from (0.55): "Settings, Data, Import".
+  if (imp.status !== 'ok') { const head = pageHead(title, '', '', trailFrom(imp.from || 'accounts', title, state)); return head + (imp.status === 'failed' ? card('', message('err', imp.message) + button('Try again', { id: 'impRetry', iconName: 'sync', variant: 'primary' })) : card('', '<p class="mut" role="status" aria-busy="true">\u2026</p>')); }
   const d = imp.data;
   const error = imp.error === '' ? '' : message('err', imp.error);
   const back = importBack(d, type, imp.from);
+  const trail = trailFrom(back.section, title, state);
   const done = imp.done === '' ? '' : card('', message('ok', imp.done) + `<div class="ctl">${button(back.label, { iconName: 'left', data: { go: back.section } })}</div>`);
-  if (imp.preview !== null) return pageHead(title) + `<div class="imp">${error}${_preview(d, imp)}</div>`;
-  if ((imp.table ?? null) !== null) return pageHead(title) + `<div class="imp">${error}${tablePreview(imp)}</div>`;
+  if (imp.preview !== null) return pageHead(title, '', '', trail) + `<div class="imp">${error}${_preview(d, imp)}</div>`;
+  if ((imp.table ?? null) !== null) return pageHead(title, '', '', trail) + `<div class="imp">${error}${tablePreview(imp)}</div>`;
   const picker = type === null ? '' : _picker(d, type);
   const chosen = imp.fileName === '' ? '' : `<p class="hint imp-wrap" id="impChosen">${esc(fill(d.file_chosen_text, { name: imp.fileName }))}</p>`;
   if (type !== null && type.needs_account !== true) {
-    return _head(title, type) + done
-      + `<div class="card narrow imp">${error}<div class="form">${picker}${tableSetup(d, { ...type, back_label: back.label, back_section: back.section }, imp, chosen)}</div></div>`
+    return _head(title, type, trail) + done
+      + `<div class="card narrow form-card imp">${error}<div class="form">${picker}${tableSetup(d, { ...type, back_label: back.label, back_section: back.section }, imp, chosen)}</div></div>`
       + tableColumns(d, type);
   }
   if (d.accounts.length === 0) {
-    return _head(title, d) + done
-      + (picker === '' ? '' : `<div class="card narrow imp"><div class="form">${picker}</div></div>`)
+    return _head(title, d, trail) + done
+      + (picker === '' ? '' : `<div class="card narrow form-card imp"><div class="form">${picker}</div></div>`)
       + card('', emptyState('wallet', d.account_empty_text) + `<div class="ctl imp-mid">${button(d.accounts_link, { iconName: 'wallet', variant: 'primary', data: { go: d.accounts_section } })}</div>`);
   }
-  return _head(title, d) + done
-    + `<div class="card narrow imp">${error}<div class="form">${picker}`
+  return _head(title, d, trail) + done
+    + `<div class="card narrow form-card imp">${error}<div class="form">${picker}`
     + `<div class="field wide"><label for="impAccount">${esc(d.account_label)}</label><select id="impAccount">${_options(d.accounts, imp.account)}</select></div>`
     + `<div class="field wide"><label for="impFile">${esc(d.file_label)}</label><input id="impFile" type="file" accept="${esc(d.accept)}">${chosen}<p class="hint">${esc(d.file_hint)}</p></div>`
     + `<div class="field wide ctl imp-end">${button(back.label, { iconName: 'left', data: { go: back.section } })}`

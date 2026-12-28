@@ -1,0 +1,172 @@
+/* =============================================================================
+   LEDGER: one page head, one trail, one way to choose (0.55). The trail above
+   a title, the dropdown of a toolbar (Show, Period), the row of equal segments
+   one of a few is chosen from, and the screens that were rebuilt on them:
+   Payees and its views, Categories as type, category, subcategory, the head of
+   Insights, and the forms that span the body. Every colour is a token of
+   _shared/style-tokens.css and every font size one of its type scale.
+============================================================================= */
+
+/* ── The trail ────────────────────────────────────────────────────────────── */
+/* Above the h1 whenever the screen is below the top level: every place but the last is a link. A link is a 44px
+   target that takes one line's room. */
+/* A section of Settings that takes the keyboard (a wide window) shows it on its title, not round all its cards. */
+#setPane:focus,#setPane:focus-visible{outline:none}
+#view:has(#setPane:focus-visible) #setTitle{width:fit-content;outline:2px solid var(--ember);outline-offset:4px;border-radius:6px}
+.crumbs{margin:0 0 2px}
+.crumbs ol{list-style:none;display:flex;flex-wrap:wrap;align-items:center;margin:0;padding:0;font:500 var(--text-md)/1.4 var(--grotesk);color:var(--muted);min-width:0}
+.crumbs li{display:flex;align-items:center;min-width:0;overflow-wrap:anywhere}
+.crumbs li+li::before{content:'\203A';margin:0 8px;color:var(--muted)}
+.crumbs li[aria-current]{color:var(--ink);font-weight:600}
+.crumbs a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:0 8px;margin:-11px -8px;color:var(--muted);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;border-radius:6px}
+.crumbs a:hover{color:var(--ink);text-decoration-color:currentColor}
+.crumbs a:focus-visible{outline:2px solid var(--ember);outline-offset:1px}
+/* A phone: one link back to the place above. */
+@media(max-width:719px){
+  .crumbs li{display:none}
+  .crumbs li:nth-last-child(2){display:flex}
+  .crumbs li:nth-last-child(2)::before{content:none}
+  .crumbs li:nth-last-child(2) a{margin:-6px 0 -4px -8px;padding-right:12px;color:var(--teal-text);font-weight:600}
+  .crumbs li:nth-last-child(2) a::before{content:'\2039';margin-right:6px;font-size:var(--text-xl);line-height:1}
+}
+
+/* ── A dropdown of the toolbar ────────────────────────────────────────────── */
+/* Show, Period: the word, then the list, one height (44px) on every screen. */
+.pick-l{display:flex;align-items:center;gap:10px;flex:0 1 340px;min-width:0;margin:0}
+.pick-l>span{font:500 var(--text-md) var(--grotesk);color:var(--muted);flex:none}
+.pick-l select{flex:1 1 auto;min-width:0;width:auto;font-weight:600}
+.pick-l.pick-s{flex-basis:260px}
+@media(max-width:479px){
+  .pick-l{flex:1 1 100%}
+  /* What it shows says what it is: its word is kept for a screen reader and gives its room to the value. */
+  .pick-l>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  /* The longest choice is read whole at 320px, also in a wide font. */
+  .pick-l select{--select-inset:8px;padding-left:8px;font-weight:500}
+}
+
+/* ── Equal segments ───────────────────────────────────────────────────────── */
+.seg.segs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%;max-width:none;overflow:visible}
+.seg.segs button{min-width:0;gap:4px 10px}
+.seg-l{min-width:0;overflow-wrap:anywhere}
+.seg-n{font-style:normal;font-weight:500;opacity:.75;font-variant-numeric:tabular-nums}
+.seg-h{display:none;font:400 var(--text-sm)/1.35 var(--grotesk);opacity:.8;min-width:0;overflow-wrap:anywhere}
+/* The kind of a transaction: the whole width of the form; from 1100px each segment is its icon beside its name,
+   with what the kind means under the name. */
+@media(min-width:1100px){
+  .add-form .add-kind{max-width:none}
+  .seg.kinds.segs button{display:grid;grid-template-columns:auto minmax(0,max-content);grid-template-rows:auto auto;justify-content:center;align-content:center;text-align:left;min-height:68px;padding:10px 16px}
+  .seg.kinds.segs button>.ic{grid-row:1/span 2;align-self:center;width:24px;height:24px}
+  .seg.kinds.segs .seg-l{font-size:var(--text-lg);font-weight:600;align-self:end}
+  .seg.kinds.segs .seg-h{display:block;align-self:start}
+  .seg.kinds.segs button:not(:has(.seg-h)) .seg-l{grid-row:1/span 2;align-self:center}
+}
+.seg.segs{overflow:hidden}
+
+/* ── The head of every screen ─────────────────────────────────────────────── */
+/* The line under a title is one line of facts: it has the width of the body, not a column's. */
+.ph .sub{max-width:none}
+
+/* ── Insights: the finding and its figures ────────────────────────────────── */
+/* The finding is a panel of its own with the width of the body; from 1500px it shares its row with the strip
+   of figures (the sentence at the left, the figures beside it, four of them two by two). */
+.ins-top{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);margin-bottom:var(--gap)}
+.ins-top>.ins-head{margin:0;padding:18px 20px;background:var(--panel);border:1px solid var(--hair);border-radius:var(--r-card);box-shadow:var(--shadow);align-items:center}
+.ins-top>.ins-strip{margin:0}
+@media(min-width:1500px){
+  .ins-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+  .ins-top[data-n="0"]{grid-template-columns:minmax(0,1fr)}
+  .ins-top>.ins-strip{align-items:center}
+  .ins-top[data-n="4"]>.ins-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center;gap:14px 0;padding:14px 4px}
+  .ins-top[data-n="4"]>.ins-strip>.strip-i:nth-child(3){border-left:0}
+}
+@media(max-width:719px){.ins-top>.ins-head{padding:14px}}
+.ins-top[data-n="4"]>.ins-strip>.strip-i.lead dd b{font-size:var(--text-2xl);line-height:1.3}
+
+/* ── A form that is a whole card ──────────────────────────────────────────── */
+/* Every form opened from a list (0.55; a transaction's and an account's since 0.44): a readable column on a
+   narrow window, the width of the body from 1100px with its fields four across, a wide field taking half and
+   the buttons the whole row. A form with many fields names its groups. */
+.form-card{max-width:var(--form)}
+.form-g{grid-column:1/-1;margin:8px 0 -6px;padding-top:12px;border-top:1px solid var(--hair);font:600 var(--text-sm)/1.4 var(--grotesk);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.form>.form-g:first-child{margin-top:0;padding-top:0;border-top:0}
+.form-end{margin-top:4px}
+@media(min-width:1100px){
+  .form-card{max-width:none}
+  .form-card .form{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+  .form-card .field.wide{grid-column:span 2}
+  .form-card .field.wide:has(>.ctl),.form-card .field.full{grid-column:1/-1}
+}
+
+/* ── Payees: one thing at a time ──────────────────────────────────────────── */
+/* The list in its essentials: payee, type, last used, spent. The rest is in the opened row, each fact under its label. */
+@media(min-width:1280px){.rt.rt-payees{--rt-grid:minmax(0,2.2fr) minmax(0,1fr) minmax(120px,1fr);--rt-end:160px;--rt-acts:28px}}
+.row-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 24px;margin:0;padding:4px 2px 12px}
+.row-facts>div{min-width:0}
+.row-facts dt{font:500 var(--text-sm)/1.4 var(--grotesk);color:var(--muted)}
+.row-facts dd{margin:0;font-size:var(--text-md);overflow-wrap:anywhere}
+@media(min-width:720px){.row-facts{padding-left:50px}}
+.pay-note{margin:0 2px 12px}
+/* A view's bars and its table: side by side from 1280px, sharing the width. */
+@media(min-width:1280px){.ins-main.ins-beside.pay-view{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr)}}
+/* The two cards of a view are one height, as every row of cards is. */
+.ins-main.pay-view{align-items:stretch}
+.pay-view .card-h{margin-bottom:8px}
+
+/* ── Categories: type, category, subcategory ──────────────────────────────── */
+/* Three levels, each drawn its own way so they are never mistaken for one another: the TYPE is the row of
+   segments over the list (one at a time); a CATEGORY is a card with a heading (its tile, its name in the larger
+   weight, how many it holds); a SUBCATEGORY is a row under that heading, set in from a rail. */
+.cat-tools .tools-l{flex:1 1 auto;gap:10px 14px}
+/* In the toolbar the row of types is one control of its height: 44px with its border. */
+.cat-tools .seg.cat-types{position:relative;flex:0 0 auto;width:max-content;grid-auto-columns:auto;border:0;min-height:44px}
+.cat-tools .seg.cat-types::after{content:"";position:absolute;inset:0;border:1px solid var(--hair-strong);border-radius:inherit;pointer-events:none}
+.cat-tools .search{flex:1 1 220px}
+.seg.cat-types button{min-height:44px;padding:0 18px;font-size:var(--text-md);font-weight:600;white-space:nowrap}
+@media(min-width:1500px){.seg.cat-types button{padding:0 28px;font-size:var(--text-lg)}}
+.seg.cat-types [data-kind="income"][aria-pressed="true"]{background:var(--teal);color:var(--on-teal)}
+.seg.cat-types [data-kind="spending"][aria-pressed="true"]{background:var(--ember);color:var(--on-ember)}
+.seg.cat-types [data-kind="transfer"][aria-pressed="true"]{background:var(--slate);color:var(--on-slate)}
+.seg.cat-types [data-kind="adjustment"][aria-pressed="true"]{background:var(--amber);color:var(--on-amber)}
+/* Under 1100px the types have a row of their own, in equal segments; the search and the button follow. */
+@media(max-width:1099px){.cat-tools .seg.cat-types{flex:1 1 100%;width:100%;grid-auto-columns:minmax(0,1fr)}}
+@media(max-width:599px){
+  .cat-tools .seg.cat-types{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));flex:1 1 100%;width:100%}
+  .seg.cat-types button{font-size:var(--text-md);border-right:0}
+  .seg.cat-types button:nth-child(odd){border-right:1px solid var(--hair-strong)}
+  .seg.cat-types button:nth-child(n+3){border-top:1px solid var(--hair-strong)}
+}
+.cat-tools .tools-r>button{white-space:nowrap}
+.cat-tree{margin-bottom:14px}
+.cat-type+.cat-type{margin-top:18px}
+.cat-type-h{display:flex;align-items:center;gap:8px;margin:0 2px 10px;font:700 var(--text-sm)/1.4 var(--grotesk);letter-spacing:.06em;text-transform:uppercase}
+.cat-type-h .ic{width:18px;height:18px}
+.cat-groups{columns:380px;column-gap:14px}
+.cat-groups>.card.cat-group{break-inside:avoid;margin:0 0 14px;padding:6px 14px 8px}
+.cat-group.shut{padding-bottom:6px}
+.cat-h{margin:0;font:inherit}
+.cat-fold{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:6px 2px;border:0;border-radius:10px;background:none;text-align:left;justify-content:flex-start}
+.cat-fold>.chip{flex:none}
+/* The name and its badge: side by side, the badge under the name where there is no room for both (a phone). */
+.cat-t{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;flex:1 1 auto;min-width:0}
+.cat-n{font:700 var(--text-xl)/1.3 var(--grotesk);letter-spacing:-.01em;min-width:0;overflow-wrap:break-word}
+.cat-t>.badge{flex:none}
+.cat-c{margin-left:auto;color:var(--muted);font:500 var(--text-md) var(--grotesk);font-variant-numeric:tabular-nums}
+.cat-fold>.ic:first-child{flex:none;width:18px;height:18px;color:var(--muted);transition:transform .15s}
+.cat-fold[aria-expanded="true"]>.ic:first-child{transform:rotate(90deg)}
+@media(prefers-reduced-motion:reduce){.cat-fold>.ic:first-child{transition:none}}
+/* The subcategories: set in under the category's tile, along a rail. */
+.cat-subs{margin:0 0 0 48px;padding-left:18px;border-left:2px solid var(--hair-strong)}
+.cat-subs>.row:first-child{border-top:0}
+.cat-subs .row .t{font-weight:500;font-size:var(--text-md)}
+
+/* ── Reconcile and Import ─────────────────────────────────────────────────── */
+/* The width of the body from 1100px (until 0.55 a column in the middle of the window): the form's fields side by
+   side, and on Reconcile what was found beside the transactions it was compared with. */
+@media(min-width:1100px){
+  .card.narrow{max-width:none}
+  .form-card.imp .field.wide{grid-column:span 2}
+  .form-card.imp .field.wide.ctl,.form-card.imp .field.wide:has(#impType){grid-column:1/-1}
+  .form-card.imp .field.wide:has(#impType)>select{max-width:calc(50% - 7px)}
+  .rec-two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--gap);align-items:start}
+  .rec-two>.card{margin:0}
+}

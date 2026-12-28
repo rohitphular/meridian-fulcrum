@@ -110,9 +110,9 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
     // Settings on one of its sections (0.53), chosen from its list: beside the section on a wide window, the
     // screen itself on a phone (from another section there, by the way back first).
     async settingsSection(key, page = app.page) {
-      await page.waitFor(`document.getElementById('setNav') !== null || document.getElementById('setBack') !== null`, { message: 'the sections of Settings' });
+      await page.waitFor(`document.getElementById('setNav') !== null || document.getElementById('setPane') !== null`, { message: 'the sections of Settings' });
       if (await page.eval(`document.querySelector('#setPane[data-section="${key}"]') === null`)) {
-        if (await page.eval(`document.getElementById('setNav') === null`)) { await page.click('#setBack'); await page.locate('#setNav'); }
+        if (await page.eval(`document.getElementById('setNav') === null`)) { await page.click('.ph .crumbs a'); await page.locate('#setNav'); }
         await page.click(`#setNav [data-set="${key}"]`);
       }
       await page.waitFor(`document.querySelector('#setPane[data-section="${key}"]') !== null`, { message: `Settings to show ${key}` });
@@ -127,8 +127,8 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
 
     // The sections Settings lists, as the page drew them from the server's answer (Settings is in front).
     async settingsKeys(page = app.page) {
-      await page.waitFor(`document.getElementById('setNav') !== null || document.getElementById('setBack') !== null`, { message: 'the sections of Settings' });
-      if (await page.eval(`document.getElementById('setNav') === null`)) { await page.click('#setBack'); await page.locate('#setNav'); }
+      await page.waitFor(`document.getElementById('setNav') !== null || document.getElementById('setPane') !== null`, { message: 'the sections of Settings' });
+      if (await page.eval(`document.getElementById('setNav') === null`)) { await page.click('.ph .crumbs a'); await page.locate('#setNav'); }
       return page.eval(`[...document.querySelectorAll('#setNav [data-set]')].map(node => node.dataset.set)`);
     },
 

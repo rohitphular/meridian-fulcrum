@@ -1,7 +1,8 @@
 import { state } from '../core/state.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { nowIn } from '../core/clock.js';
-import { pageHead, card, chip, message, emptyState, button, icon } from '../core/ui.js';
+import { pageHead, card, chip, message, emptyState, button, icon, segmented } from '../core/ui.js';
+import { trailOf } from '../core/trail.js';
 import { _category, settle, pickList, chosenSides, twoCurrencies, amountLabel, rateLine, blocked, needsSecond, hasWho, chosenWho, whoChips, splitHint } from './add-draft.js';
 import { payeeList } from './add-payee.js';
 
@@ -25,21 +26,23 @@ export function _page() {
   const e = state.add.editing;
   const c = state.add.confirming ?? null;
   const title = e === null ? NEW_TITLE : 'Edit transaction';
+  // Where the form was opened from is above its title (0.55): Transactions, or Recurring for an expected item.
+  const head = pageHead(title, '', '', trailOf(c !== null ? 'recurring' : 'transactions', [{ label: title }]));
   // The way back to where the form was opened from: the list, or Recurring for an expected item.
   const back = c !== null ? button(c.back_label, { id: 'addBack', iconName: 'left' }) : button('Back to Transactions', { id: 'addCancel', iconName: 'left' });
-  const failed = text => pageHead(title) + card('', message('err', text) + `<div class="ctl">${button('Try again', { id: 'addRetry', iconName: 'sync', variant: 'primary' })}${back}</div>`);
+  const failed = text => head + card('', message('err', text) + `<div class="ctl">${button('Try again', { id: 'addRetry', iconName: 'sync', variant: 'primary' })}${back}</div>`);
   if (e !== null && e.status === 'failed') return failed(e.message);
-  if (e !== null && e.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading the transaction…</p>');
+  if (e !== null && e.status !== 'ok') return head + card('', '<p class="mut" role="status">Loading the transaction…</p>');
   if (o.status === 'failed') return failed(o.message);
-  if (o.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading the form…</p>');
+  if (o.status !== 'ok') return head + card('', '<p class="mut" role="status">Loading the form…</p>');
   const form = o.data.add_form ?? null;
   if (!_readable(form)) return failed(UNREADABLE);
   if (form.categories.length === 0) {
-    return pageHead(title) + card('', emptyState('tag', form.empty_text)
+    return head + card('', emptyState('tag', form.empty_text)
       + `<div class="ctl tx-first">${button('Open Categories', { iconName: 'tag', variant: 'primary', data: { go: 'categories' } })}${back}</div>`);
   }
   Object.assign(state.add, settle(state.add, form));
-  return pageHead(title) + `<div class="addwrap">${_form(form)}</div>`;
+  return head + `<div class="addwrap">${_form(form)}</div>`;
 }
 
 // One account field. `ids` are the accounts it may list and `chosen` the one
@@ -103,8 +106,7 @@ function _form(form) {
   const pair = twoCurrencies(form, category, d);
   const rule = category.rule_text ?? '';
   _now = nowIn(form.timezone);
-  const kinds = form.kinds.map(kind =>
-    `<button type="button" data-kind="${esc(kind.kind_key)}" aria-pressed="${kind.kind_key === a.kind}">${icon(kind.icon)}${esc(kind.kind_value)}</button>`).join('');
+  const kinds = segmented(form.kinds.map(kind => ({ key: kind.kind_key, label: kind.kind_value, icon: kind.icon, hint: kind.hint })), { value: a.kind, name: 'kind', className: 'kinds', labelledBy: 'addKindL' });
   const picker = a.pick
     ? `<div class="picker"><div class="search full">${icon('search')}<input id="addPickQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="Search categories" placeholder="Search categories" value="${esc(a.q)}"></div><div class="picklist" id="addPicks"></div></div>`
     : `<span class="hint" id="addPickHint">${esc(category.description)}</span>`;
@@ -129,7 +131,7 @@ function _form(form) {
     // A transaction that may already be this one: the server's sentence, and its way out of saving a second.
     + (c === null || (c.possible ?? null) === null ? '' : `<div id="addPossible">${message('warn', c.possible.text)}<div class="ctl">${button(c.possible.label, { id: 'addIsThis', iconName: 'check' })}</div></div>`)
     + (e === null || e.note === '' ? '' : message('warn', e.note))
-    + `<div class="field add-kind"><span class="eyebrow" id="addKindL">Kind</span><div class="seg kinds" role="group" aria-labelledby="addKindL">${kinds}</div></div>`
+    + `<div class="field add-kind"><span class="eyebrow" id="addKindL">Kind</span>${kinds}</div>`
     + '<div class="form">'
     + `<div class="field wide amount"><label for="addAmount" id="addAmountL">${esc(amountLabel(form, category, d))}</label><input id="addAmount" data-field="amount" inputmode="decimal" placeholder="0.00" value="${esc(d.amount)}"></div>`
     + (pair === null ? '' : `<div class="field wide"><label for="addAmount2">${esc(pair.received.received_label)}</label><input id="addAmount2" data-field="amount2" inputmode="decimal" placeholder="0.00" value="${esc(d.amount2)}"><span class="hint" id="addRate" aria-live="polite">${esc(rateLine(form, pair, d))}</span></div>`)

@@ -116,10 +116,10 @@ test('a button that cannot be pressed is not the colour of the main action, in e
     assert.notEqual(now.words, now.fill, name + ': its words cannot be read');
     assert.ok(now.height >= 44, name);
   }
-  // Centred: the first step is a column of its own in the middle of a wide window, its title with it.
+  // The first step has the body's width, as every screen (0.55; it was a column in the middle until then).
   const column = await page.eval(`(() => { const view = document.getElementById('view').getBoundingClientRect(); const box = n => { const r = n.getBoundingClientRect(); return { left: Math.round(r.left - view.left), right: Math.round(view.right - r.right), width: Math.round(r.width) }; };
     return { card: box(document.querySelector('#view .card.narrow')), head: box(document.querySelector('#view .ph')), cards: [...document.querySelectorAll('#view > .card, #view .card')].map(box) }; })()`);
-  assert.ok(Math.abs(column.card.left - column.card.right) <= 2 && column.card.width <= 680 && column.card.left > 60, JSON.stringify(column.card));
+  assert.ok(column.card.left <= 2 && column.card.right <= 2, JSON.stringify(column.card));
   assert.ok(Math.abs(column.head.left - column.card.left) <= 2, 'the title starts where its card starts');
   for (const card of column.cards) assert.ok(Math.abs(card.left - column.card.left) <= 2 && card.width === column.card.width, 'every card of the step is the same column: ' + JSON.stringify(card));
 }));
@@ -181,7 +181,7 @@ test('Recurring’s form at 1280px reads an account’s name whole, and the form
   })`);
   assert.ok(selects.length >= 1, 'the form has an account field');
   for (const select of selects) assert.ok(select.room >= select.longest, `an account's name is cut in the form: ${JSON.stringify(select)}`);
-  assert.equal(await page.eval(`document.querySelector('#recForm h2').textContent`), 'New recurring transaction');
+  assert.equal(await page.eval(`document.querySelector('#view .ph h1').textContent`), 'New recurring transaction');   // the form is a place below Recurring (0.55)
   await assertSound(page, 'recurring, the form at 1280px');
   await page.click('#recCancel');
   await app.idle();
@@ -258,7 +258,7 @@ test('Insights on a phone: what Show and Period say is read whole at 320 and 375
   }
 }));
 
-test('Reconcile is a column of its own in the middle of a wide window; an opened disclosure keeps clear of the card under it', attempt(() => app, async () => {
+test('Reconcile has the body\u2019s width on a wide window (0.55); an opened disclosure keeps clear of the card under it', attempt(() => app, async () => {
   const page = app.page;
   await at(DESKTOP, 'accounts');
   if (await page.eval(`document.querySelector('#view [data-act="reconcile"]') === null`)) await page.click('#view .row.tap');
@@ -267,7 +267,7 @@ test('Reconcile is a column of its own in the middle of a wide window; an opened
   await app.idle();
   const column = await page.eval(`(() => { const view = document.getElementById('view').getBoundingClientRect(); const box = n => { const r = n.getBoundingClientRect(); return { left: Math.round(r.left - view.left), right: Math.round(view.right - r.right), width: Math.round(r.width) }; };
     return { card: box(document.querySelector('#view .card.narrow')), head: box(document.querySelector('#view .ph')) }; })()`);
-  assert.ok(Math.abs(column.card.left - column.card.right) <= 2 && column.card.width <= 680 && column.card.left > 60, JSON.stringify(column.card));
+  assert.ok(column.card.left <= 2 && column.card.right <= 2, JSON.stringify(column.card));
   assert.ok(Math.abs(column.head.left - column.card.left) <= 2, 'the title starts where its card starts');
   await assertSound(page, 'reconcile at 1280px');
   // On a phone it is the screen's width, as every card is.

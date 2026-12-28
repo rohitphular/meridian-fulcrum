@@ -78,11 +78,13 @@ test('the strip of figures is one height on every screen from 1280px, with notes
     // (Home's strip is the head of a column that is as tall as the card beside it on a wide window: it is not in this.)
     for (const key of ['accounts', 'budget', 'debts', 'recurring', 'goals', 'insights']) {
       await at(size, key);
+      // (From 1500px the figures of Insights stand two by two beside its finding, as Home's do beside what needs attention: 0.55.)
+      if (key === 'insights' && size.width >= 1500) continue;
       const height = await app.page.eval(`(() => { const s = document.querySelector('#view .strip'); return s === null ? null : Math.round(s.getBoundingClientRect().height); })()`);
       if (height !== null) heights[key] = height;
     }
     const all = Object.values(heights);
-    assert.ok(all.length >= 5, `strips at ${size.width}px: ${JSON.stringify(heights)}`);
+    assert.ok(all.length >= 4, `strips at ${size.width}px: ${JSON.stringify(heights)}`);
     assert.ok(Math.max(...all) - Math.min(...all) <= 2, `strips of different heights at ${size.width}px: ${JSON.stringify(heights)}`);
   }
 }));

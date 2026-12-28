@@ -43,6 +43,7 @@ MEANT_TO_CHANGE = (
     r"/view_debts:[^/]+/data/(report|how)",  # what the figures cover is said behind the disclosure since 0.46
     r"/view_debts:[^/]+/data/debts\[\d+\]/(cost_source|more)",  # the same figure, now marked (all time)
     r"/view_payees/data/(summary|covers_text|how|cards_note|report)",
+    r"/view_payees/data/views\[\d+\]/note",  # each sum says what it covers under its finding (0.55), as cards_note does
     # Whether a recurring amount is fixed is no longer here (it was, in 0.42): a transaction that stood for an
     # occurrence without Confirm leaves its day on the recurring row as it goes (recorded_on, 0.43), so
     # amount_locked and locked_reason read the same before and after the prune.

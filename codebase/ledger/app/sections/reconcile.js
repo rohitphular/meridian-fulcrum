@@ -4,6 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { pageHead, card, message, button, icon, facts, cardHead, disclosure } from '../core/ui.js';
+import { trailOf, trailFrom } from '../core/trail.js';
 
 let _mount = null;
 let _ticket = 0;
@@ -118,21 +119,24 @@ export function saveBody(r) {
 
 // The title, one line of facts about the account and, behind the disclosure, what reconciling is (0.48).
 function _head(d) {
-  return typeof d.summary === 'string' ? pageHead(d.title, d.summary) + disclosure(d.how) : pageHead(d.title, d.intro);
+  // A place below the account it is for (0.55): Accounts, the account, Reconcile.
+  const trail = trailOf(d.back.section, [{ label: d.account?.name ?? '', go: d.back.section + ':open:' + (d.account?.id ?? '') }, { label: d.title }]);
+  return typeof d.summary === 'string' ? pageHead(d.title, d.summary, '', trail) + disclosure(d.how) : pageHead(d.title, d.intro, '', trail);
 }
 
 function _page() {
   const r = state.reconcile;
   const title = r.data?.title ?? labelOf('reconcile');
-  if (r.status === 'failed') return pageHead(title) + card('', message('err', r.message) + button('Try again', { id: 'recRetry', iconName: 'sync', variant: 'primary' }));
-  if (r.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading\u2026</p>');
+  const head = pageHead(title, '', '', trailOf('accounts', [{ label: title }]));
+  if (r.status === 'failed') return head + card('', message('err', r.message) + button('Try again', { id: 'recRetry', iconName: 'sync', variant: 'primary' }));
+  if (r.status !== 'ok') return head + card('', '<p class="mut" role="status">Loading\u2026</p>');
   const d = r.data;
   const back = button(d.back.label, { iconName: 'left', data: { go: d.back.section } });
   if (r.done !== '') {
     return _head(d) + `<div class="card narrow rec">${message('ok', r.done)}<div class="ctl rec-end">${back}${button(d.again_label, { id: 'recAgain', iconName: 'check' })}</div></div>`;
   }
   return _head(d)
-    + `<form class="card narrow rec" id="recForm" novalidate autocomplete="off">${r.error === '' ? '' : message('err', r.error)}`
+    + `<form class="card narrow form-card rec" id="recForm" novalidate autocomplete="off">${r.error === '' ? '' : message('err', r.error)}`
     + d.notes.map(note => (note.tone === 'warn' ? message('warn', note.text) : `<p class="hint">${esc(note.text)}</p>`)).join('')
     + '<div class="form">'
     + `<div class="field"><label for="recDate">${esc(d.date.label)}</label><input id="recDate" type="date" value="${esc(r.date ?? d.date.value)}" min="${esc(d.date.earliest_on)}" max="${esc(d.date.latest_on)}"></div>`
@@ -149,7 +153,7 @@ function _preview(r) {
   const links = p.links.map(link => button(link.label, { iconName: link.icon, data: { go: link.section, out: 'compare' } })).join('');
   const save = p.can_save === true ? `<button type="button" class="primary" id="recSave"${r.busy ? ' disabled' : ''}>${icon('check')}${esc(p.save_label)}</button>` : '';
   const edge = line => `<div class="day"><span>${esc(line.label)}</span><span>${esc(line.balance_text)}</span></div>`;
-  return `<div class="card narrow rec" id="recResult">${message(p.tone === 'ok' ? 'ok' : 'warn', p.status_text)}`
+  return `<div class="rec-two"><div class="card narrow rec" id="recResult">${message(p.tone === 'ok' ? 'ok' : 'warn', p.status_text)}`
     + (_text(p.hint) && p.hint !== '' ? `<p class="hint">${esc(p.hint)}</p>` : '')
     + facts(p.facts.map(fact => [fact.label, `<b class="${fact.tone === 'warn' ? 'neg' : ''}">${esc(fact.text)}</b>`]))
     + replace
@@ -160,7 +164,7 @@ function _preview(r) {
     + edge(p.start)
     + (p.rows.length === 0 ? `<p class="mut rec-none">${esc(p.empty_text)}</p>` : p.rows.map(_row).join(''))
     + edge(p.end)
-    + '</div>';
+    + '</div></div>';
 }
 
 function _row(row) {

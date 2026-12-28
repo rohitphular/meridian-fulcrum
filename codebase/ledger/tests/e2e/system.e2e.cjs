@@ -140,7 +140,7 @@ function tableOf(selector) {
 }
 
 const TABLES = {
-  payees: { root: '#payList', words: ['Payee', 'Type', 'Place', 'Channel', 'Used', 'Last used', 'Total'], cells: 5 },
+  payees: { root: '#payList', words: ['Payee', 'Type', 'Last used', 'Spent'], cells: 2 },   // the essentials since 0.55: the rest is in the opened row
   beneficiaries: { root: '#benList', words: ['Beneficiary', 'Relationship', 'This month', 'This year', 'Share', 'Status', 'Total'], cells: 5 },
   recurring: { root: '#recRoot .rec-list', words: ['Date', 'Name', 'Category', 'Account', 'Frequency', 'Status', 'Amount'], cells: 4 },
   budget: { root: '#view .rt-budget', words: ['Category', 'Target', 'Spent', 'Left', 'Progress'], cells: 3 },
@@ -252,11 +252,13 @@ test('one badge and one card header: every badge is one of five tones and one si
   assert.equal(boxes.size, 1, 'badges of more than one size or radius: ' + [...boxes].join(' | '));
 }));
 
-test('cards that share a row share its height, and a row of cards is filled: Accounts, Debts and the summaries of Payees', attempt(() => app, async () => {
+test('cards that share a row share its height, and a row of cards is filled: Accounts, Debts and a view of Payees', attempt(() => app, async () => {
   const page = app.page;
   for (const size of [DESKTOP, { width: 2000, height: 1100 }]) {
-    for (const [key, selector] of [['accounts', '#accRoot .cols > .card'], ['debts', '#view .debts > .card'], ['payees', '#payTop .pay-cards > .card']]) {
+    for (const [key, selector] of [['accounts', '#accRoot .cols > .card'], ['debts', '#view .debts > .card'], ['payees', '#payList .pay-view > .card']]) {
       await at(app, size, key);
+      // (The sums of Payees are views of their own since 0.55: the bars and the table of one stand side by side.)
+      if (key === 'payees') { await page.choose('#payShow', 'type'); await app.settled(); }
       const cards = await page.eval(`[...document.querySelectorAll(${JSON.stringify(selector)})].map(card => { const r = card.getBoundingClientRect(); return { top: Math.round(r.top), height: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) }; })`);
       const where = `${key} at ${size.width}px`;
       assert.ok(cards.length >= 2, `${where}: ${cards.length} cards`);

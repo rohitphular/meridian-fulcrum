@@ -5,6 +5,7 @@ import { el, esc, runMode, settingsWide, SETTINGS_WIDE } from '../core/utils.js'
 import { lockNow } from '../core/auth.js';
 import { pageHead, card, message, button, icon, showMsg } from '../core/ui.js';
 import { loadSettings } from '../core/header.js';
+import { trailOf } from '../core/trail.js';
 import { syncCard, underSection, _loadSync, _syncNow } from './settings-sync.js';
 import { preferencesCard, ratesCard, securityCard, connectionCard, importCard, problemsCard } from './settings-cards.js';
 
@@ -69,7 +70,7 @@ export function openSettings(s, key = '') {
   if (typeof key !== 'string' || key === '') return;
   s.setNav = { key, open: true };
   s.settings.editing = null;
-  focusNext('#setTitle');
+  focusNext(_front());
 }
 
 // The cards that are on the page now: those of the section in front, none on a phone's list.
@@ -91,7 +92,8 @@ function _navHtml(sections, shown, label) {
 const _cards = (s, keys) => underSection(keys.map(key => CARDS[key](s)).join(''));
 
 export function settingsHtml(s) {
-  const head = pageHead(labelOf('settings') || 'Settings');
+  const title = labelOf('settings') || 'Settings';
+  let head = pageHead(title);
   // Lock now is here whatever the server says: a device that is offline can still be locked (0.51).
   if (s.status === 'failed') return head + `<div id="setRoot">${card('', message('err', s.message) + `<div class="ctl">${button('Try again', { id: 'settingsRetry', iconName: 'sync', variant: 'primary' })}${button('Lock now', { id: 'lockNow', iconName: 'lock' })}</div>`)}</div>`;
   if (s.status !== 'ok') return head + `<div id="setRoot">${card('', '<p class="mut" role="status">Loading settings…</p>')}</div>`;
@@ -99,11 +101,12 @@ export function settingsHtml(s) {
   // A server that names no section: every card, as one page.
   if (sections.length === 0) return head + `<div class="set-cols" id="setRoot">${Object.keys(CARDS).map(key => CARDS[key](s)).join('')}</div>`;
   const shown = settingsShown(sections, state.setNav, settingsWide());
-  const back = shown.mode !== 'pane' ? '' : `<button type="button" class="link set-back" id="setBack">${icon('left')}${esc(typeof s.data.back_label === 'string' && s.data.back_label !== '' ? s.data.back_label : labelOf('settings'))}</button>`;
+  // A section in front (0.55) is a place below Settings: the trail says so above the title, which is the
+  // section's own name, and is the way back to the list (a phone shows it as one link).
+  if (shown.mode !== 'list') head = pageHead(shown.section.label, '', '', trailOf('settings', [{ label: shown.section.label }]), { id: 'setTitle' });
   return head + `<div class="set" id="setRoot" data-mode="${shown.mode}">`
     + (shown.mode === 'pane' ? '' : _navHtml(sections, shown, typeof s.data.nav_label === 'string' ? s.data.nav_label : ''))
-    + (shown.mode === 'list' ? '' : `<section class="set-pane" id="setPane" data-section="${esc(shown.section.key)}" aria-labelledby="setTitle">`
-      + `<div class="set-head">${back}<h2 id="setTitle" tabindex="-1">${esc(shown.section.label)}</h2></div>`
+    + (shown.mode === 'list' ? '' : `<section class="set-pane" id="setPane" data-section="${esc(shown.section.key)}" aria-labelledby="setTitle" tabindex="-1">`
       + `<div class="set-cols${shown.section.cards.length === 1 ? ' set-one' : ''}">${_cards(s, shown.section.cards)}</div></section>`)
     + '</div>';
 }
@@ -128,20 +131,19 @@ function _watchWidth() {
   globalThis.matchMedia?.(SETTINGS_WIDE).addEventListener?.('change', _repaint);
 }
 
-// One section is chosen from the list: its cards are drawn, and its heading takes the keyboard.
+// What takes the keyboard when a section comes to the front. On a phone its title, at the top of the screen. On a
+// wide window the section itself, which that title names: the title stands above the list there (0.55), and Tab
+// from it would walk the whole list again before it reached the cards. The ring is drawn on the title either way
+// (ledger-pages.css).
+const _front = () => (settingsWide() ? '#setPane' : '#setTitle');
+
+// One section is chosen from the list: its cards are drawn, and it takes the keyboard.
 function _choose(key) {
   state.setNav = { key, open: true };
   Object.assign(state.settings, { editing: null, draft: null, clearing: false });
-  focusNext('#setTitle');
+  focusNext(_front());
   _repaint();
   if (!settingsWide()) globalThis.scrollTo?.(0, 0);
-}
-
-// A phone: back to the list, with the keyboard on the section that was open.
-function _back() {
-  state.setNav = { ...state.setNav, open: false };
-  focusNext('#setNav ' + byAttr('data-set', state.setNav.key));
-  _repaint();
 }
 
 async function _clearProblems() {
@@ -182,7 +184,6 @@ function _attachEvents() {
     const b = e.target.closest('button');
     if (b === null) return;
     if (b.dataset.set !== undefined) { _choose(b.dataset.set); return; }
-    if (b.id === 'setBack') { _back(); return; }
     if (b.id === 'lockNow') { lockNow(); return; }
     if (b.id === 'connectionRetry') { _checkConnection(); return; }
     if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }

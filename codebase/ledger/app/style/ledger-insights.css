@@ -16,31 +16,19 @@
 .ch-s5{--c:var(--muted);--on-c:var(--panel)}
 
 /* ── The page ─────────────────────────────────────────────────────────────── */
-/* The two controls: Show [the insight], then its periods. One line from 1500px, where both fit; under that the
-   periods have the line below to themselves (and on a phone that line scrolls sideways, never the page). */
-.tools.ins-tools{flex-wrap:nowrap;justify-content:flex-start;gap:10px 20px}
-.ins-tools .tools-l{flex:0 1 400px;min-width:0}
-.ins-tools .tools-r{flex:0 1 300px;min-width:0;margin-left:0;justify-content:flex-start}
-.ins-pick{display:flex;align-items:center;gap:10px;flex:1 1 280px;min-width:0;margin:0}
-.ins-pick>span{font:500 var(--text-md) var(--grotesk);color:var(--muted);flex:none}
-.ins-pick select{flex:1 1 auto;min-width:0;font-weight:600}
+/* The two controls, Show [the insight] and Period, are the toolbar's own dropdowns (.pick-l, ledger-pages.css),
+   side by side from the left at every width that holds them. */
+.tools.ins-tools{justify-content:flex-start}
+.ins-tools .tools-l{flex:1 1 auto;gap:10px 24px}
 .ins-note{margin:-4px 2px 12px;overflow-wrap:anywhere}
 .ins-foot{margin:0 2px 12px}
 .ins-wait{min-height:120px}
 
-.ins-crumbs{display:flex;align-items:center;gap:8px;margin:0 0 8px;min-height:44px}
-.ins-crumbs ol{list-style:none;display:flex;flex-wrap:wrap;align-items:center;margin:0;padding:0;font-size:var(--text-md);min-width:0}
-.ins-crumbs li{display:flex;align-items:center;min-width:0;overflow-wrap:anywhere}
-.ins-crumbs li+li::before{content:'/';color:var(--muted);margin:0 6px}
-.ins-crumbs li[aria-current]{font-weight:600}
-.ins-crumbs button.link{min-height:44px;font-size:var(--text-md);text-align:left}
-.ins-back{width:44px;height:44px;padding:0;flex:none}
-
 .ins-head{display:flex;align-items:flex-start;gap:14px;margin:4px 0 16px}
 .ins-head>.chip{width:44px;height:44px;border-radius:14px;margin-top:2px;--c:var(--teal);--cb:var(--teal-soft)}
 .ins-head-t{min-width:0;flex:1 1 auto}
-.ins-headline{font:600 var(--text-4xl)/1.3 var(--grotesk);letter-spacing:-.01em;margin:0;max-width:46ch;overflow-wrap:break-word;outline-offset:4px}
-.ins-desc{margin:6px 0 0;font-size:var(--text-md);max-width:72ch}
+.ins-headline{font:600 var(--text-4xl)/1.3 var(--grotesk);letter-spacing:-.01em;margin:0;overflow-wrap:break-word;outline-offset:4px}
+.ins-desc{margin:6px 0 0;font-size:var(--text-md)}
 .ins-strip{margin-bottom:var(--gap)}
 
 /* The chart and its table: side by side from 1280px for a breakdown (bars, a
@@ -165,10 +153,6 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
 @media(max-width:719px){
   .ins-headline{font-size:var(--text-2xl)}
   .ins-head>.chip{display:none}
-  .tools.ins-tools{gap:8px}
-  .ins-tools .tools-l,.ins-tools .tools-r{flex:1 1 0}
-  .ins-pick{flex-direction:column;align-items:stretch;gap:4px}
-  .ins-pick>span{font-size:var(--text-xs)}
   .ins-table td,.ins-table tbody th,.ins-table tfoot th{padding:10px 6px;font-size:var(--text-md)}
   .ins-table tbody th,.ins-table tfoot th{min-width:84px}
   .ins-table button.ins-open{font-size:var(--text-md)}
@@ -203,11 +187,3 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
   .ins-table .ins-name{flex-wrap:wrap}
 }
 
-/* Round 5: on a phone the two dropdowns stand one over the other, so what each one shows is read whole. */
-@media(max-width:479px){
-  .tools.ins-tools{flex-wrap:wrap}
-  .ins-tools .tools-l,.ins-tools .tools-r{flex:1 1 100%}
-  /* What each shows says what it is (an insight, a period): its word is kept for a screen reader and gives its room to the value. */
-  .ins-pick>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .ins-pick select{--select-inset:8px;padding-left:8px;font-weight:500}
-}

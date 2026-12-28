@@ -3,7 +3,8 @@ import { draw, tieHints, focusNext, byAttr, labelOf } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
-import { pageHead, toolbar, card, cardHead, chip, message, warning, emptyState, button, icon, showMsg, statStrip, disclosure, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
+import { pageHead, toolbar, card, chip, message, warning, emptyState, button, icon, showMsg, statStrip, disclosure, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
+import { trailOf } from '../core/trail.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
 // Answers that mean the row on screen is out of date: the list is loaded again.
@@ -60,7 +61,7 @@ export function newBeneficiaryDraft(add, requestId) {
 
 // ── Markup ────────────────────────────────────────────────────────────────────
 
-export { _page as beneficiariesPage, _new as newBeneficiaryCard, _row as beneficiaryRow };
+export { _page as beneficiariesPage, _page as newBeneficiaryCard, _row as beneficiaryRow };
 
 const _title = () => (typeof state.beneficiaries.data?.title === 'string' && state.beneficiaries.data.title !== '' ? state.beneficiaries.data.title : labelOf('beneficiaries') || 'Beneficiaries');
 
@@ -71,6 +72,15 @@ function _page() {
   }
   if (b.status !== 'ok') return pageHead(_title()) + card('', '<p class="mut" role="status">Loading beneficiaries…</p>');
   const d = b.data;
+  // The form of a beneficiary (0.55), new or being changed, is a place below Beneficiaries, with the width of the body.
+  const editing = b.mode === 'edit' ? _find(b.open) : undefined;
+  if ((b.mode === 'new' && canAdd(d)) || editing !== undefined) {
+    const words = editing === undefined ? d.add : d.edit;
+    const title = typeof words.title === 'string' && words.title !== '' ? words.title : words.save_label;
+    return pageHead(title, editing === undefined && typeof words.hint === 'string' ? words.hint : '', '',
+      trailOf('beneficiaries', editing === undefined ? [{ label: title }] : [{ label: editing.name, go: 'beneficiaries:open:' + editing.beneficiary_key }, { label: title }], _title()))
+      + '<div id="benAdd"></div>';
+  }
   const acts = canAdd(d) ? button(d.add.label, { id: 'benNew', iconName: 'plus', variant: 'primary' }) : '';
   const top = '<div id="benAdd"></div>';
   if (d.count === 0) return pageHead(_title(), '', acts) + top + card('', emptyState(d.empty_icon ?? 'users', d.empty_text, canAdd(d) ? button(d.add.label, { iconName: 'plus', data: { add: 'beneficiary' } }) : ''));
@@ -85,7 +95,9 @@ function _page() {
 function _paint() {
   const b = state.beneficiaries;
   const d = b.data;
-  if (el('benAdd') !== null) el('benAdd').innerHTML = b.mode === 'new' && canAdd(d) ? tieHints(_new()) : '';
+  // The form of a new beneficiary, or of the one being changed: the whole screen while it is open.
+  const editing = b.mode === 'edit' ? _find(b.open) : undefined;
+  if (el('benAdd') !== null) el('benAdd').innerHTML = (b.mode === 'new' && canAdd(d)) || editing !== undefined ? tieHints(_edit(editing ?? null)) : '';
   if (el('benList') === null) return;
   el('benRoot').querySelector('.ph .sub').textContent = d.summary;
   el('benTop').innerHTML = statStrip(d.figures) + (d.note === '' || typeof d.note !== 'string' ? '' : warning(d.note, d.note_link ?? null)) + disclosure(d.how);
@@ -109,7 +121,7 @@ function _row(row, columns) {
     + amount
     + `<span class="more">${icon('more')}</span>`
     + '</div>'
-    + (!open ? '' : b.mode === 'edit' ? _edit(row) : `<div class="row-acts">${b.mode === 'retire' ? _retire(row) : _actions(row)}</div>${b.mode === 'retire' ? '' : _recent(row)}`);
+    + (!open ? '' : `<div class="row-acts">${b.mode === 'retire' ? _retire(row) : _actions(row)}</div>${b.mode === 'retire' ? '' : _recent(row)}`);
 }
 
 function _actions(row) {
@@ -139,7 +151,7 @@ function _edit(row) {
   const f = state.beneficiaries.draft;
   const l = d.labels ?? {};
   const pick = (id, field, list, hint) => `<div class="field"><label for="${id}">${esc(l[field] ?? '')}</label><select id="${id}" data-field="${field}">${_options(list, f[field] ?? '')}</select>${hint === undefined || hint === '' ? '' : `<span class="hint">${esc(hint)}</span>`}</div>`;
-  return `<form class="pay-edit ben-edit" id="benForm" novalidate autocomplete="off"${fresh ? '' : ` data-id="${esc(row.beneficiary_key)}"`}>${_error()}<div class="form">`
+  return `<form class="card form-card ben-form" id="benForm" novalidate autocomplete="off"${fresh ? '' : ` data-id="${esc(row.beneficiary_key)}"`}>${_error()}<div class="form">`
     + `<div class="field"><label for="benName">${esc(l.beneficiary_value ?? '')}</label><input id="benName" data-field="beneficiary_value" autocapitalize="words"${maxLength(d.limits, 'name')} value="${esc(f.beneficiary_value ?? '')}"></div>`
     + (!fresh && row.is_self === true
       ? `<div class="field"><span class="eyebrow">${esc(l.relationship_key ?? '')}</span><p class="ben-fixed">${esc(row.relationship_text)}</p></div>`
@@ -151,12 +163,6 @@ function _edit(row) {
       ? `<button type="submit" class="primary" id="benSave">${icon('check')}${esc(d.add.save_label)}</button>${button(d.add.cancel_label, { iconName: 'x', data: { act: 'cancel-new' } })}`
       : `<button type="submit" class="primary" id="benSave">${icon('check')}${esc(d.edit.save_label)}</button>${button(d.edit.cancel_label, { iconName: 'x', data: { act: 'cancel', id: row.beneficiary_key } })}`}</div></div>`
     + '</div></form>';
-}
-
-// The new beneficiary's form in a card of its own, under the head.
-function _new() {
-  const words = state.beneficiaries.data.add;
-  return `<div class="card pay-new">${cardHead(words.title)}<p class="hint">${esc(words.hint)}</p>${_edit(null)}</div>`;
 }
 
 // Retiring (or removing) asks in the same line before anything is sent.
@@ -192,14 +198,15 @@ function _open(key, mode) {
   if (row === undefined) return;
   // What was typed in the form of a new beneficiary is kept, and comes back when its button is pressed again.
   const wasNew = b.mode === 'new';
+  const wasForm = wasNew || b.mode === 'edit';
   if (wasNew) { _capture(); b.kept = b.draft; }
   b.open = mode === null && b.open === key && b.mode === null ? null : key;
   b.mode = mode;
   b.error = '';
   b.draft = mode === 'edit' ? { ...row.form } : null;
-  if (wasNew) _repaint();
+  if (wasForm || mode === 'edit') _repaint();
   else _paint();
-  if (mode === 'edit') el('benName').focus({ preventScroll: true });
+  if (mode === 'edit') el('benName')?.focus({ preventScroll: true });
   else if (mode === 'retire') _focus('button[data-act="cancel"]', key);
   else _focus('.row.tap', key);
 }
@@ -252,7 +259,9 @@ async function _send(key, call) {
   // The answer was lost, so nobody knows whether it was saved: the row stays
   // open with what was typed, and the list is asked for again.
   if (LOST_ANSWERS.includes(response.error)) { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
-  if (state.section === 'beneficiaries' && el('benList') !== null) _paint();
+  if (state.section !== 'beneficiaries') return;
+  if (el('benList') !== null) _paint();
+  else _repaint();
 }
 
 // A new beneficiary. A refusal shows in the form, which keeps what was typed.
@@ -274,8 +283,8 @@ async function _create() {
   // The answer was lost: the form stays open with what was typed. Saving again
   // sends the same id, and the server answers that it is already saved.
   if (LOST_ANSWERS.includes(response.error)) { document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } })); return; }
-  if (state.section !== 'beneficiaries' || el('benAdd') === null) return;
-  _paint();
+  if (state.section !== 'beneficiaries') return;
+  _repaint();
   if (el('benName') !== null) el('benName').focus({ preventScroll: true });
 }
 

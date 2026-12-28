@@ -190,7 +190,7 @@ test('Transactions shows who a spend was for in the server\'s line, and a benefi
 
 test('the payee edit form offers the people a payee can be, from the payload, and sends the one chosen', async () => {
   const { payeeBody } = await load('app/sections/payees.js');
-  const source = read('app/sections/payees.js');
+  const source = read('app/sections/payees-form.js');   // the form is a file of its own since 0.55
   for (const use of ['esc(d.beneficiary_label)', 'esc(d.beneficiary_hint)', '_options(d.beneficiaries, f.beneficiary_key)', 'data-field="beneficiary_key"']) assert.ok(source.includes(use), use);
   for (const word of ['Paid directly', 'rohit', 'Not set']) assert.equal(source.includes(word), false, word);
   const { ids, post, get } = server();

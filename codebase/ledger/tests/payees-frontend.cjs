@@ -211,8 +211,9 @@ test('payeeFilter, payeeBody and mergeTargets: what the Payees screen sends, and
 });
 
 test('the Payees screen escapes server text, holds no list of its own and filters nothing in the browser', () => {
-  const source = read('app/sections/payees.js');
-  const fields = ['d.search_label', 'd.unset.label', 'd.area_placeholder', 'entry.empty_text', 'row.label', 'row.amount_text', 'row.share_text',
+  // (Since 0.55 the form and the views are files of their own: the three are read as one.)
+  const source = read('app/sections/payees.js') + read('app/sections/payees-form.js') + read('app/sections/payees-views.js');
+  const fields = ['d.search_label', 'd.area_placeholder', 'fact.label', 'fact.text', 'row.amount_text', 'view.headline', 'view.note',
     'row.name', 'row.line', 'row.tone', 'row.small_text', 'row.merge.note', 'row.retire.ask', 'o.value', 'o.label', 't.id', 't.name',
     'f.name', 'f.area', 'p.q'];
   for (const field of fields) {
@@ -232,7 +233,9 @@ test('the Payees screen escapes server text, holds no list of its own and filter
   assert.ok(source.includes('LedgerAPI.viewPayees(payeeFilter(state.payees), quiet)'));
   assert.equal(/toLowerCase|\.sort\(|\.reduce\(|toFixed|Number\(|category-search/.test(source), false);
   assert.ok(/addEventListener\('input'[\s\S]*?clearTimeout\(_typing\);\s*_typing = setTimeout\(_refresh, SEARCH_PAUSE_MS\)/.test(source));
-  assert.ok(source.includes("if (b !== null && b.id === 'payUnset') { p.unset = !p.unset; _refresh(); return; }"));
+  // What is shown is chosen from the server's list (0.55); only the view of payees with no type asks the server, which narrows the list.
+  assert.ok(source.includes("if (e.target.id === 'payShow') { _show(e.target.value); return; }"));
+  assert.ok(source.includes("return { q: p.q.trim(), unset_only: p.unset || p.view === UNSET_VIEW ? 'true' : '' };"));
   assert.ok(source.includes('if (ticket !== _ticket) return false;'));
   // The search box is not redrawn with the list.
   const paint = source.split('function _paint()')[1].split('\n}')[0];
@@ -272,7 +275,7 @@ test('the search and the filter survive a reload; an open row does not', () => {
   const main = read('app/main.js');
   const body = main.split("addEventListener('lg:reload'")[1].split('});')[0];
   assert.ok(body.includes("state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' }"));
-  assert.ok(read('app/core/state.js').includes("payees: { status: 'idle', data: null, message: '', q: '', unset: false, sort: null, open: null, mode: null, draft: null, kept: null, into: '', error: '' }"));
+  assert.ok(read('app/core/state.js').includes("payees: { status: 'idle', data: null, message: '', q: '', unset: false, view: '', sort: null, open: null, mode: null, draft: null, kept: null, into: '', error: '' }"));
   const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   for (const rule of ['.pay-cards{', '.pay-filter button[aria-pressed="true"]{', '.pay-split{', '.pay-edit{']) assert.ok(css.includes(rule), rule);
 });

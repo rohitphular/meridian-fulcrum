@@ -33,21 +33,21 @@ async function screen() {
   return { s, p, asked, sections, html: () => p.dom.mount.innerHTML, choose: key => p.press('setRoot', { dataset: { set: key } }) };
 }
 
-test('a wide window: the list of sections stands beside the first one, every name the server\u2019s, one h1 and the section an h2', async () => {
+test('a wide window: the list of sections stands beside the first one, every name the server\u2019s; the section is the h1, under the trail back to Settings (0.55)', async () => {
   wide = true;
   const { p, sections, html } = await screen();
   p.reset();
   await p.show('settings');
   const out = html();
-  assert.match(out, /^<div class="ph"><h1>Settings<\/h1><\/div><div class="set" id="setRoot" data-mode="wide"><nav class="set-nav" id="setNav" aria-label="Settings sections">/);
+  assert.ok(out.startsWith(`<div class="ph"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="#view" data-crumb="settings">Settings</a></li><li aria-current="page">${sections[0].label}</li></ol></nav><h1 id="setTitle" tabindex="-1">${sections[0].label}</h1></div><div class="set" id="setRoot" data-mode="wide"><nav class="set-nav" id="setNav" aria-label="Settings sections">`), out.slice(0, 300));
   // One button per section, in the server's order, with its one word; the first is the one in front.
   const items = [...out.matchAll(/<button type="button" data-set="([a-z]+)" aria-current="(true|false)">(<svg[\s\S]*?<\/svg>)<span class="set-w"><span class="set-l">([^<]+)<\/span>/g)].map(match => [match[1], match[4], match[2]]);
   assert.deepEqual(items, sections.map((section, index) => [section.key, section.label, index === 0 ? 'true' : 'false']));
   for (const [, label] of items) assert.match(label, /^\S+$/);
-  assert.ok(out.includes(`<section class="set-pane" id="setPane" data-section="${sections[0].key}" aria-labelledby="setTitle"><div class="set-head"><h2 id="setTitle" tabindex="-1">${sections[0].label}</h2></div>`));
+  assert.ok(out.includes(`<section class="set-pane" id="setPane" data-section="${sections[0].key}" aria-labelledby="setTitle" tabindex="-1"><div class="set-cols`));
   assert.equal(count(out, '<h1'), 1);
-  assert.equal(count(out, '<h2'), 1, 'the section is the one h2; a card under it is an h3');
-  assert.ok(out.includes('<div class="card-h"><h3>Preferences</h3></div>'));
+  assert.ok(out.includes('<div class="card-h"><h2>Preferences</h2></div>'), 'the section is the h1; a card under it is an h2');
+  assert.equal(out.includes('set-head'), false);
   assert.equal(out.includes('id="setBack"'), false);
   // Only that section's cards are on the page.
   for (const gone of ['id="benCard"', 'id="syncCard"', 'id="setImport"', 'id="lockNow"', 'id="conCard"', 'id="probCard"', 'Latest rates']) assert.equal(out.includes(gone), false, gone);
@@ -64,7 +64,7 @@ test('choosing a section draws its cards alone and asks the server nothing; the 
   for (const section of sections.filter(one => one.key !== 'about')) {
     await choose(section.key);
     const out = html();
-    assert.ok(out.includes(`id="setPane" data-section="${section.key}"`) && out.includes(`<h2 id="setTitle" tabindex="-1">${section.label}</h2>`), section.key);
+    assert.ok(out.includes(`id="setPane" data-section="${section.key}"`) && out.includes(`<li aria-current="page">${section.label}</li></ol></nav><h1 id="setTitle" tabindex="-1">${section.label}</h1>`), section.key);
     assert.ok(out.includes(`data-set="${section.key}" aria-current="true"`) && count(out, 'aria-current="true"') === 1, section.key);
     for (const [key, pieces] of Object.entries(marks)) for (const piece of pieces) assert.equal(out.includes(piece), key === section.key, `${piece} on ${section.key}`);
     assert.equal(count(out, '<h1'), 1);
@@ -73,7 +73,7 @@ test('choosing a section draws its cards alone and asks the server nothing; the 
   assert.equal(p.state.connection.status, 'idle', 'the connection is not checked before About is shown');
   await choose('about');
   assert.deepEqual(asked, ['ping']);
-  assert.match(text(html()), /Connection Backend Connected Environment \S+ Version 0\.54/);
+  assert.match(text(html()), /Connection Backend Connected Environment \S+ Version 0\.55/);
   // Away and back: what the server said is still there, and nothing is asked again.
   await choose('general');
   await choose('about');
@@ -98,28 +98,34 @@ test('a phone: Settings is the list with a line under each name; a tap shows one
   out = html();
   assert.ok(out.includes('<div class="set" id="setRoot" data-mode="pane"><section class="set-pane" id="setPane" data-section="rates"'));
   assert.equal(out.includes('id="setNav"'), false);
-  assert.match(out, /<div class="set-head"><button type="button" class="link set-back" id="setBack"><svg[\s\S]*?<\/svg>Settings<\/button><h2 id="setTitle" tabindex="-1">Rates<\/h2><\/div>/);
+  // The way back is the trail (0.55): its link to Settings, which a phone shows as the one link above the title.
+  assert.ok(out.startsWith('<div class="ph"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="#view" data-crumb="settings">Settings</a></li><li aria-current="page">Rates</li></ol></nav><h1 id="setTitle" tabindex="-1">Rates</h1></div>'));
+  assert.equal(out.includes('id="setBack"'), false);
   assert.equal(count(out, '<h1'), 1);
-  // A section in front is left by the Back button as a form is.
-  assert.equal(p.nav.layerOpen(p.state), true);
-  await p.press('setRoot', { id: 'setBack' });
+  // A section in front is a place of its own, with its own entry in the history: not a layer over the list.
+  const { placeOf } = await load('app/core/trail.js');
+  const { applyPlace } = await load('app/core/places.js');
+  assert.deepEqual([p.nav.layerOpen(p.state), placeOf(p.state)], [false, 'settings:rates']);
+  // Following the trail's link (or the browser's Back, which applies the place before) shows the list again.
+  assert.equal(applyPlace(p.state, 'settings', { exact: true }), 'settings');
+  await p.show('settings');
   assert.ok(html().includes('data-mode="list"'));
-  assert.deepEqual(p.state.setNav, { key: 'rates', open: false });
-  // Escape (and the browser's Back) does the same, after whatever is open in the section.
+  assert.deepEqual([p.state.setNav, placeOf(p.state)], [{ key: 'rates', open: false }, 'settings']);
+  // Escape goes up the same way, after whatever is open in the section.
   await choose('data');
-  assert.deepEqual([p.nav.closeLayer(p.state), p.state.setNav.open, p.state.setNav.key], ['section', false, 'data']);
-  assert.equal(p.nav.closeLayer(p.state), null);
+  assert.deepEqual([p.nav.closeLayer(p.state), p.nav.goUp(p.state), p.state.setNav.open, p.state.setNav.key], [null, true, false, 'data']);
+  assert.equal(p.nav.goUp(p.state), false);
   assert.deepEqual(asked, []);
   // On a wide window there is no list to go back to: Escape leaves the section where it is.
   wide = true;
   p.state.setNav = { key: 'data', open: true };
-  assert.deepEqual([p.nav.closeLayer(p.state), p.nav.layerOpen(p.state), p.state.setNav.open], [null, false, true]);
+  assert.deepEqual([p.nav.closeLayer(p.state), p.nav.goUp(p.state), p.nav.layerOpen(p.state), p.state.setNav.open], [null, false, false, true]);
 });
 
 test('settings:<key> opens that section; Settings alone opens the first on a wide window and the list on a phone; leaving puts a phone back on its list', async () => {
   const { openSettings, settingsShown, settingsSections } = await load('app/sections/settings.js');
   const main = read('app/main.js');
-  assert.ok(main.includes("if (key === 'settings') openSettings(state, rest[0]);"));
+  assert.ok(read('app/core/places.js').includes("if (typeof rest[0] === 'string' && rest[0] !== '') openSettings(s, rest[0]);"));
   assert.ok(main.includes("document.addEventListener('lg:leave', e => { if (e.detail.section === 'settings') state.setNav.open = false; });"));
   const s = { setNav: { key: '', open: false }, settings: { editing: 'display_currency' } };
   openSettings(s, '');
@@ -174,8 +180,9 @@ test('the arrows move along the list, Home and End to its ends; the section\u201
   const source = read('app/sections/settings.js');
   assert.ok(source.includes("if (item === null || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;"));
   assert.ok(source.includes("const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;"));
-  assert.match(source, /function _choose\(key\) \{\n {2}state\.setNav = \{ key, open: true \};\n[^\n]*\n {2}focusNext\('#setTitle'\);\n {2}_repaint\(\);/);
-  assert.match(source, /function _back\(\) \{\n {2}state\.setNav = \{ \.\.\.state\.setNav, open: false \};\n {2}focusNext\('#setNav ' \+ byAttr\('data-set', state\.setNav\.key\)\);\n {2}_repaint\(\);/);
+  assert.match(source, /function _choose\(key\) \{\n {2}state\.setNav = \{ key, open: true \};\n[^\n]*\n {2}focusNext\(_front\(\)\);\n {2}_repaint\(\);/);
+  assert.ok(source.includes("const _front = () => (settingsWide() ? '#setPane' : '#setTitle');"));
+  assert.equal(source.includes('function _back()'), false);   // the way back is the trail's link since 0.55 (core/places.js)
   assert.ok(read('app/core/nav.js').includes("focusNext('#setNav ' + byAttr('data-set', s.setNav.key));"));
   assert.ok(sections.length > 1);
 });

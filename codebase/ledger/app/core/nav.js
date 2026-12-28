@@ -5,6 +5,7 @@ import { SECTIONS } from '../sections/sections.js';
 import { FORMS, dockKeys } from '../sections/forms.js';
 import { showMonth, isOlder, chooseCurrent, monthsAgain } from './months.js';
 import { draw, onDraw, keepFocus, viewMount, failSection, forgetOpeners, focusNext, byAttr } from './paint.js';
+import { placeOf, trailTitle } from './trail.js';
 
 const _byKey = key => SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key);
 
@@ -23,7 +24,7 @@ export function showSection(key, { push = true } = {}) {
   const changed = state.section !== section.key;
   // A section that is being left may have something to put away.
   if (state.section !== null && state.section !== section.key) document.dispatchEvent(new CustomEvent('lg:leave', { detail: { section: state.section } }));
-  if (changed) forgetOpeners();
+  if (changed) { forgetOpeners(); _settled = false; }
   state.section = section.key;
   _setMore(false);
   store.set('section', section.parent ?? section.key);
@@ -46,9 +47,10 @@ export function showSection(key, { push = true } = {}) {
 
 // What the browser tab says: the heading on screen, or the section's own name
 // when the screen has none.
-export function tabTitle(label, heading) {
+export function tabTitle(label, heading, trail = []) {
   const text = String(heading ?? '').trim();
-  return `${text === '' ? label : text} \u00b7 Ledger`;
+  const under = trailTitle(trail);
+  return `${under !== '' ? under : text === '' ? label : text} \u00b7 Ledger`;
 }
 
 // The heading on screen of a section whose heading changes, or null.
@@ -64,9 +66,12 @@ function _heading(section) {
 function _syncTitle() {
   if (state.locked === true || state.section === null) return;
   const section = _byKey(state.section);
-  if (section === undefined || section.headingTitle !== true) return;
+  if (section === undefined) return;
+  // A screen below the top level is named by its trail, the place first: "Rates · Settings · Ledger" (0.55).
+  const trail = [...(el('view')?.querySelectorAll?.('.ph .crumbs li') ?? [])].map(node => node.textContent);
+  if (trail.length < 2 && section.headingTitle !== true) { document.title = tabTitle(section.label, ''); return; }
   const heading = el('view')?.querySelector('.ph h1') ?? null;
-  document.title = tabTitle(section.label, heading === null ? '' : heading.textContent);
+  document.title = tabTitle(section.label, heading === null ? '' : heading.textContent, trail);
 }
 
 // Told just before another section is opened.
@@ -203,8 +208,18 @@ const _LAYERS = {
   settings: s => {
     if (s.settings.clearing === true) { s.settings.clearing = false; return true; }
     if (s.settings.editing !== null) { s.settings.editing = null; return true; }
-    // A phone with one section in front (0.53): Escape and Back go to the list of sections, after the row
-    // that is open in it; the keyboard is back on the section that was opened.
+    return false;
+  },
+  add: s => (s.add.pick === true ? (s.add.pick = false, s.add.q = '', true) : false),
+};
+
+// The way up (0.55): what Escape leaves once nothing is open, one level of the
+// trail at a time. Each of these is a place with an entry of its own in the
+// history (core/trail.js), so the browser's Back does not come this way: it
+// goes to the place before, whichever that was.
+const _UPS = {
+  // A phone with one section of Settings in front (0.53): to the list of sections, the keyboard on the one that was open.
+  settings: s => {
     if (s.setNav?.open !== true || settingsWide()) return false;
     s.setNav.open = false;
     focusNext('#setNav ' + byAttr('data-set', s.setNav.key));
@@ -220,8 +235,16 @@ const _LAYERS = {
     focusNext('#insTitle');
     return true;
   },
-  add: s => (s.add.pick === true ? (s.add.pick = false, s.add.q = '', true) : false),
+  // A view of Payees, a type of Categories: back to the one the screen opens on.
+  payees: s => (typeof s.payees.view === 'string' && s.payees.view !== '' ? (s.payees.view = '', focusNext('#payShow'), true) : false),
+  categories: s => (typeof s.categories.kind === 'string' && s.categories.kind !== '' ? (s.categories.kind = '', s.categories.open = null, focusNext('#catKinds button[aria-pressed="true"]'), true) : false),
 };
+
+// Pure: goes one level up the trail of the section on screen. True when there was one.
+export function goUp(s) {
+  const up = _UPS[s.section];
+  return up !== undefined && up(s) === true;
+}
 
 // The rows a tap opens (their Edit and Delete), by
 // section: where each keeps which row is open. Escape closes the open one
@@ -248,6 +271,12 @@ export function closeLayer(s) {
   return close !== undefined && close(s) === true ? 'section' : null;
 }
 
+// Everything that is open in the section on screen is put away (a crumb of the trail was followed).
+export function closeAll(s) {
+  while (closeLayer(s) !== null) { /* one at a time */ }
+  closeRow(s);
+}
+
 // Pure: true while a form or the More sheet is open, the things that get a
 // history entry of their own. (A question inside a list row does not: Back
 // still closes it, see _onPop.)
@@ -260,10 +289,8 @@ export function layerOpen(s) {
   if (s.section === 'goals') return s.goals.form !== null;
   if (s.section === 'payees') return s.payees.mode !== null;
   if (s.section === 'beneficiaries') return s.beneficiaries.mode !== null;
-  // (A section of Settings in front on a phone is left by Back as a form is: 0.53.)
-  if (s.section === 'settings') return s.settings.editing !== null || (s.setNav?.open === true && !settingsWide());
-  // A node opened inside a view of Insights: Back leaves it first.
-  if (s.section === 'insights') return Array.isArray(s.insights.path) && s.insights.path.length > 0;
+  // (A section of Settings in front on a phone, and a node opened in Insights, are places with entries of their own: 0.55.)
+  if (s.section === 'settings') return s.settings.editing !== null;
   return false;
 }
 
@@ -275,6 +302,8 @@ function _closeTop(rows = false) {
   let closed = closeLayer(state);
   if (closed === 'more') { state.moreOpen = wasMore; _toggleMore(false); return true; }
   if (closed === null && rows && closeRow(state)) closed = 'section';
+  // Escape, with nothing open: one level up the trail.
+  if (closed === null && rows && goUp(state)) closed = 'section';
   if (closed === 'section') { const section = _byKey(state.section); draw(section.key, section.render, _mount()); _backToRow(row); return true; }
   return false;
 }
@@ -309,7 +338,10 @@ function _backToRow(where) {
 function _remember(key, how, layer = false) {
   const history = globalThis.history;
   if (how === 'none' || typeof history?.pushState !== 'function') return;
-  const entry = layer ? { lg: key, layer: true } : { lg: key };
+  // An entry also says which place of the section it is (0.55): 'settings:rates', 'insights:debt'.
+  const at = placeOf(state);
+  const entry = layer ? { lg: key, layer: true, at } : { lg: key, at };
+  if (!layer) _place = at;
   try {
     if (how === 'replace') history.replaceState(entry, '');
     else history.pushState(entry, '');
@@ -318,6 +350,29 @@ function _remember(key, how, layer = false) {
 
 // True while the newest history entry stands for something open, not a section.
 let _layerEntry = false;
+// The place the newest entry stands for, and whether its screen has been drawn with its answer: a place that
+// changes before that (the server's own choice of view arriving) is the same entry; after it, a new one.
+let _place = null;
+let _settled = false;
+// Opens a place by its link without showing it (core/places.js, handed over by main.js).
+let _applyPlace = null;
+export function onPlace(fn) { _applyPlace = typeof fn === 'function' ? fn : null; }
+
+// Called after every draw: the screen is at another place of its section (another view, a section of Settings,
+// a node opened in Insights), so that place gets an entry and Back returns to the one before.
+function _syncPlace(replace = false) {
+  const history = globalThis.history;
+  if (state.locked === true || state.section === null || typeof history?.pushState !== 'function') return;
+  if (!replace && (_layerEntry || layerOpen(state))) return;
+  const now = placeOf(state);
+  const slice = state[state.section];
+  if (now !== _place) {
+    const entry = history.state;
+    const ours = entry !== null && typeof entry === 'object' && entry.lg === state.section && typeof entry.at === 'string';
+    _remember(state.section, !replace && ours && _settled ? 'push' : 'replace');
+  }
+  if (slice === null || typeof slice !== 'object' || typeof slice.status !== 'string' || slice.status === 'ok') _settled = true;
+}
 // How many popstate events are our own doing (see _syncLayer) and mean nothing.
 let _ownPops = 0;
 
@@ -331,6 +386,9 @@ function _syncLayer() {
   if (open && !_layerEntry) { _layerEntry = true; _remember(state.section, 'push', true); return; }
   if (!open && _layerEntry) {
     _layerEntry = false;
+    // What was open was left for another place (a section of Settings chosen while a row was being changed):
+    // its entry becomes that place's, instead of one more.
+    if (placeOf(state) !== _place) { _syncPlace(true); return; }
     _ownPops++;
     setTimeout(() => { _ownPops = 0; }, 1000);
     try { history.back(); } catch (_) { _ownPops = 0; }
@@ -347,6 +405,8 @@ function _onPop(e) {
     const wasMore = state.moreOpen;
     let closed = false;
     while (closeLayer(state) !== null) closed = true;
+    const under = e.state !== null && typeof e.state === 'object' && typeof e.state.at === 'string' ? e.state.at : null;
+    if (under !== null) _place = under;
     if (wasMore) { state.moreOpen = true; _setMore(false); }
     if (closed) { const section = _byKey(state.section); drawNav(); draw(section.key, section.render, _mount()); }
     if (wasMore && el('moreToggle') !== null) el('moreToggle').focus({ preventScroll: true });
@@ -357,7 +417,12 @@ function _onPop(e) {
   if (_closeTop()) { _remember(state.section, 'push'); return; }
   const key = e.state !== null && typeof e.state === 'object' && typeof e.state.lg === 'string' ? e.state.lg : null;
   if (key === null || _byKey(key) === undefined) return;
+  // The entry's own place (0.55): the view, the section of Settings or the node it stood for is opened again.
+  const at = typeof e.state.at === 'string' && e.state.layer !== true ? e.state.at : null;
+  if (at !== null && _applyPlace !== null) _applyPlace(at);
+  if (at !== null) _place = at;
   showSection(key, { push: false });
+  _settled = true;
   globalThis.scrollTo?.(0, 0);
 }
 
@@ -389,5 +454,5 @@ export function initNav() {
     if (out !== null && out.closest('[inert]') === null) { e.preventDefault(); out.click(); }
   });
   globalThis.addEventListener?.('popstate', _onPop);
-  onDraw(() => { _syncLayer(); _syncTitle(); const shown = state[state.section]; if (shown?.status === 'ok') monthsAgain(shown.data); });
+  onDraw(() => { _syncLayer(); _syncPlace(); _syncTitle(); const shown = state[state.section]; if (shown?.status === 'ok') monthsAgain(shown.data); });
 }

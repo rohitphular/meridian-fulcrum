@@ -252,14 +252,22 @@ function buildCategoriesView_() {
   });
 
   const categoryCount = Object.keys(categoryKeys).length;
+  const tree = categoryTree_(kinds, rows);
   return {
     total:   rows.length,
+    // The three levels (0.55, lookups-tree.gs): the types with how much is in each, the categories of each type as
+    // the headings the subcategories stand under, and the words of the screen that shows them.
+    title:      'Categories',
+    show:       tree.show,
+    types:      tree.types,
+    categories: tree.categories,
+    words:      tree.words,
     summary: rows.length + (rows.length === 1 ? ' subcategory in ' : ' subcategories in ') + categoryCount + (categoryCount === 1 ? ' category' : ' categories'),
     // The subtitle while the list is narrowed: {shown} of them.
     narrowed_text: '{shown} of ' + rows.length + (rows.length === 1 ? ' subcategory' : ' subcategories'),
-    how: screenHow_(kinds.filter(function(kind) { return usual[kind.kind_key] !== ''; }).map(function(kind) {
+    how: screenHow_(tree.lines.concat(kinds.filter(function(kind) { return usual[kind.kind_key] !== ''; }).map(function(kind) {
       return kind.kind_value + ': ' + usual[kind.kind_key].replace(/^(From|Into): /, function(whole, word) { return word.toLowerCase() + ' '; }) + ', unless a row says otherwise.';
-    }).concat(['A row opens on what can be done with it.'])),
+    })).concat(['A row opens on what can be done with it.'])),
     kinds:   kinds,
     actions: actions.map(function(action) { return { key: action.key, label: action.label, icon: action.icon }; }),
     rows:    rows,

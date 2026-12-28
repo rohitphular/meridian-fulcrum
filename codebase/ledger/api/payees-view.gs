@@ -216,6 +216,9 @@ function viewPayees_(params) {
   // The summaries are of every payee, whatever the list is narrowed to. They
   // cover all time once the sheet is a window and a report has been read.
   const byType = {}, byPlace = {}, byChannel = {};
+  // How many payees stand under each label (0.55), for the views' tables.
+  const counts = { type: {}, place: {}, channel: {} };
+  const countIn = function(groups, label) { groups[label] = (groups[label] || 0) + 1; };
   let total = 0;
   const addTo = function(groups, label, amount) { groups[label] = (groups[label] || 0) + amount; };
   const cardCode = allTime.inUse ? reportCurrency.code : display;
@@ -223,9 +226,13 @@ function viewPayees_(params) {
     const all = allTime.inUse ? allOf(row, statOf(row)) : null;
     const spent = allTime.inUse ? (all === null ? 0 : all.spent) : statOf(row).spent;
     total += spent;
-    addTo(byType, textOf_(row.payee_type_key) === '' ? PAYEE_NOT_SET : labelOf_(types, textOf_(row.payee_type_key)), spent);
-    addTo(byPlace, textOf_(row.area) === '' ? PAYEE_NOT_SET : textOf_(row.area), spent);
-    addTo(byChannel, textOf_(row.channel) === '' ? PAYEE_NOT_SET : labelOf_(channels, textOf_(row.channel)), spent);
+    const typeLabel = textOf_(row.payee_type_key) === '' ? PAYEE_NOT_SET : labelOf_(types, textOf_(row.payee_type_key));
+    const placeLabel = textOf_(row.area) === '' ? PAYEE_NOT_SET : textOf_(row.area);
+    const channelLabel = textOf_(row.channel) === '' ? PAYEE_NOT_SET : labelOf_(channels, textOf_(row.channel));
+    addTo(byType, typeLabel, spent);
+    addTo(byPlace, placeLabel, spent);
+    addTo(byChannel, channelLabel, spent);
+    if (spent > 0) { countIn(counts.type, typeLabel); countIn(counts.place, placeLabel); countIn(counts.channel, channelLabel); }
   });
 
   const search = textOf_(params.q);
@@ -313,6 +320,14 @@ function viewPayees_(params) {
         used:    String(stat.used),
         last:    stat.lastDay === '' ? PAYEE_DASH : shortDay_(stat.lastDay),
       },
+      // What the columns no longer say (0.55): shown when the row is opened, each with its label.
+      facts: [
+        { label: 'Place', text: area === '' ? PAYEE_NOT_SET : area },
+        { label: 'Channel', text: channel === '' ? PAYEE_NOT_SET : labelOf_(channels, channel) },
+        { label: 'Used', text: stat.used === 0 ? 'Not used' : stat.used === 1 ? 'Once' : stat.used + ' times' },
+        { label: 'First used', text: stat.firstDay === '' ? PAYEE_DASH : shortDay_(stat.firstDay) },
+      ].concat(person === '' ? [] : [{ label: 'Paid directly to', text: Object.prototype.hasOwnProperty.call(beneficiaryName, person) ? beneficiaryName[person] : person }])
+        .concat(account === undefined ? [] : [{ label: 'Interest and fees', text: textOf_(account.name) }]),
       sort: { payee: name.toLowerCase(), type: typeKey === '' ? null : labelOf_(types, typeKey).toLowerCase(), place: area === '' ? null : area.toLowerCase(),
         channel: channel === '' ? null : labelOf_(channels, channel).toLowerCase(), used: stat.used, last: stat.lastDay === '' ? null : stat.lastDay,
         total: spent > 0 ? spent : received > 0 ? received : null },
@@ -344,14 +359,30 @@ function viewPayees_(params) {
     : allTime.inUse ? [reportAge.old_text, reportCurrency.text].filter(function(part) { return part !== ''; }).join(' ')
     : cutoff !== '' ? 'All-time totals appear after the next sync.'
     : readReports_().count === 0 ? 'All-time figures appear after the first sync.' : '';
-  const cardsNote = payees.length === 0 || cutoff === '' ? ''
-    : !allTime.inUse ? 'The three summaries cover the months in the sheet.'
-    : allTime.exact ? 'The three summaries cover all time.'
-    : 'The three summaries cover all time up to the report generated ' + reportAge.generated_day_text + '.';
+  // What the sums cover, once the sheet is a window: said of the three together behind the disclosure, and of
+  // each one under its own finding (0.55).
+  const coversOf = function(subject) {
+    return payees.length === 0 || cutoff === '' ? ''
+      : !allTime.inUse ? subject + ' the months in the sheet.'
+      : allTime.exact ? subject + ' all time.'
+      : subject + ' all time up to the report generated ' + reportAge.generated_day_text + '.';
+  };
+  const cardsNote = coversOf('The three summaries cover');
+  const cards = [
+    payeeCard_('type', 'Spending by payee type', byType, total, money, cardCode),
+    payeeCard_('place', 'Spending by place', byPlace, total, money, cardCode, PAYEE_PLACES_SHOWN),
+    payeeCard_('channel', 'Online and in person', byChannel, total, money, cardCode),
+  ];
+  // What the screen can show, one thing at a time (0.55, payees-views.gs).
+  const shown = payeeViews_(cards, counts, unsetCount, coversOf('These figures cover'));
   return {
     ok: true,
     data: {
       display_currency: display,
+      title:       'Payees',
+      show:        shown.show,
+      views:       shown.views,
+      form_words:  payeeFormWords_(),
       count:       payees.length,
       // One line of facts (0.46): how many, and what was spent with them. Once older months have left the sheet the
       // figure would be part of the story only, so the line is the count.
@@ -363,9 +394,9 @@ function viewPayees_(params) {
       how:         screenHow_(payees.length === 0 ? [] : [covers, 'A payee\u2019s total is what was spent with it; what it paid you is shown as received.', allTime.inUse ? '' : reportNote, cardsNote]),
       // The list in columns on a wide window; a heading sorts by its column.
       columns: [
-        screenColumn_('payee', 'Payee', { sort: true }), screenColumn_('type', 'Type', { sort: true }), screenColumn_('place', 'Place', { sort: true }),
-        screenColumn_('channel', 'Channel', { sort: true }), screenColumn_('used', 'Used', { numeric: true, sort: true }), screenColumn_('last', 'Last used', { sort: true }),
-        screenColumn_('total', 'Total', { numeric: true, sort: true }), screenColumn_('actions', 'Actions', { kind: 'actions' }),
+        // The essentials (0.55): place, channel and how often are in the opened row (`facts`).
+        screenColumn_('payee', 'Payee', { sort: true }), screenColumn_('type', 'Type', { sort: true }), screenColumn_('last', 'Last used', { sort: true }),
+        screenColumn_('total', 'Spent', { numeric: true, sort: true }), screenColumn_('actions', 'Actions', { kind: 'actions' }),
       ],
       // What to know about the all-time figures: where they are when there are
       // none yet, that the report is old, or that it is in another currency.
@@ -377,11 +408,7 @@ function viewPayees_(params) {
       note:        missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some dates, so those amounts are left out of the totals.',
       // What the three summaries cover, once the sheet is a window.
       cards_note:  cardsNote,
-      cards: [
-        payeeCard_('type', 'Spending by payee type', byType, total, money, cardCode),
-        payeeCard_('place', 'Spending by place', byPlace, total, money, cardCode, PAYEE_PLACES_SHOWN),
-        payeeCard_('channel', 'Online and in person', byChannel, total, money, cardCode),
-      ],
+      cards: cards,
       filtered:     filtered,
       filter:       { q: search, unset_only: unsetOnly },
       search_label: 'Search payees',

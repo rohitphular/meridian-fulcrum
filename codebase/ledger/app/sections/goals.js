@@ -3,6 +3,7 @@ import { draw } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { pageHead, statStrip, card, chip, message, emptyState, button, icon, facts, showMsg, badge, cardHead, progressBar, disclosure } from '../core/ui.js';
+import { trailOf } from '../core/trail.js';
 import { newRequestId } from './add.js';
 
 // Answers that mean the goal on screen is out of date: the screen is loaded again.
@@ -74,6 +75,12 @@ export function goalsPage(g) {
   if (g.status !== 'ok') return pageHead('Goals') + card('', '<p class="mut" role="status">Loading your goals…</p>');
   const d = g.data;
   const forming = g.form !== null && g.form.draft !== null;
+  // The form of a goal (0.55) is a place below Goals: its name is the title, the trail the way back.
+  if (forming) {
+    const title = g.form.id === null ? d.form.new_title : d.form.edit_title;
+    const goal = g.form.id === null ? undefined : d.goals.find(one => one.id === g.form.id);
+    return pageHead(title, '', '', trailOf('goals', [...(goal === undefined ? [] : [{ label: goal.name, go: 'goals' }]), { label: title }], d.title)) + _form(g, d);
+  }
   // The title with New goal beside it (gone while the form is open), the
   // server's count of goals by state in one strip, then the goals.
   return pageHead(d.title, d.sub, forming ? '' : button(d.add_label, { id: 'goalAdd', iconName: 'plus', variant: 'primary' }))
@@ -149,7 +156,7 @@ function _form(g, d) {
   const kind = chosenKind(info, draft);
   const none = kind.accounts.length === 0;
   const max = Number.isInteger(info.name_max) && info.name_max > 0 ? ` maxlength="${info.name_max}"` : '';
-  return `<form class="card acc-form" id="goalForm" novalidate autocomplete="off">${cardHead(f.id === null ? info.new_title : info.edit_title)}`
+  return `<form class="card acc-form form-card" id="goalForm" novalidate autocomplete="off">`
     + (f.error === '' ? '' : message('err', f.error))
     + '<div class="form">'
     + `<div class="field"><label for="goalName">${esc(info.name_label)}</label><input id="goalName" data-field="name" autocapitalize="sentences"${max} value="${esc(draft.name)}"></div>`

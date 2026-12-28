@@ -218,7 +218,7 @@ test('the line under Terms is the chosen kind of account\u2019s: savings does no
     await p.press({ id: 'accAdd' });
     const { findSubtype } = p.acc;
     const types = p.state.options.data.account_form.types;
-    const under = () => (strip(p.html()).match(/<h3>Terms<\/h3><span class="hint">([^<]*)<\/span>/) ?? [])[1];
+    const under = () => (strip(p.html()).match(/<h2>Terms<\/h2><span class="hint">([^<]*)<\/span>/) ?? [])[1];
     for (const key of ['savings', 'fixed-deposit', 'mortgage', 'personal-loan', 'credit-card']) {
       p.state.accounts.form.draft.subtype_key = key;
       await p.show();
@@ -250,10 +250,10 @@ test('the Accounts form\u2019s title, its buttons and every toast are the server
     await p.show();
     assert.ok(strip(p.html()).includes(`<button type="button" id="accAdd" class="primary">${ESCAPED}</button>`));
     await p.press({ id: 'accAdd' });
-    assert.ok(strip(p.html()).includes(`<h2>${ESCAPED} title</h2>`) && strip(p.html()).includes(`<button type="submit" class="primary" id="accSave">${ESCAPED}</button><button type="button" id="accCancel">${data.form.cancel_label}</button>`));
+    assert.ok(strip(p.html()).includes(`<h1>${ESCAPED} title</h1>`) && strip(p.html()).includes(`<button type="submit" class="primary" id="accSave">${ESCAPED}</button><button type="button" id="accCancel">${data.form.cancel_label}</button>`));
     await p.press({ id: 'accCancel' });
     await p.press({ dataset: { act: 'edit', id: s.ids.pot } });
-    assert.ok(strip(p.html()).includes('<h2>Edit Pot</h2>') && strip(p.html()).includes(`id="accSave">${data.form.save_label}</button>`));
+    assert.ok(strip(p.html()).includes('<h1>Edit Pot</h1>') && strip(p.html()).includes(`id="accSave">${data.form.save_label}</button>`));
     // Saved: the toast is the sentence of the answer.
     p.record();
     await p.fire('submit', { preventDefault() {} });
@@ -437,7 +437,7 @@ test('Import remembers the screen it was opened from: Back goes there in the ser
   // The navigation reads `parent` each time it is drawn, and remembers it as the section to open on.
   const nav = read('app/core/nav.js');
   assert.ok(nav.includes('_byKey(state.section)?.parent ?? state.section') && nav.includes("store.set('section', section.parent ?? section.key)"));
-  assert.ok(read('app/main.js').includes("if (key === 'import') openImport(state, rest.join(':'));\n"));
+  assert.ok(read('app/core/places.js').includes("if (key === 'import') openImport(s, rest.join(':'));\n"));
   assert.equal(/Back to /.test(read('app/sections/import.js')), false);
 });
 
@@ -534,7 +534,7 @@ test('what Reconcile relies on: the form goes back to its list in the two ways i
   // main.js adds its listeners when the app starts, after every module has been read; it reads the section from the event as it is then.
   const main = read('app/main.js');
   assert.ok(main.indexOf('function init()') !== -1 && main.indexOf('function init()') < main.indexOf("document.addEventListener('lg:open'"));
-  assert.ok(main.includes("const [key, ...rest] = String(e.detail.section).split(':');"));
+  assert.ok(read('app/core/places.js').includes("const [key, ...rest] = String(link ?? '').split(':');"));
   assert.ok(main.includes('showSection(state.section ?? store.get(\'section\'));'));
   // Reconcile listens as soon as it is read, in the capture phase, and once per page.
   const rec = read('app/sections/reconcile.js');

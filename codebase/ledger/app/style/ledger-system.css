@@ -323,7 +323,7 @@ input[type=file]::file-selector-button{font:500 var(--text-md) var(--grotesk);co
 .ph-row:has(~#payAdd>*) #payNew{display:none}
 
 /* A task with one thing to fill in (Import's first step, Reconcile) is a column of its own in the middle of a wide window. */
-@media(min-width:1100px){.ph:has(~.narrow),.ph:has(~.narrow)~.how,.ph~.narrow,.ph:has(~.narrow)~.card{max-width:var(--form);margin-left:auto;margin-right:auto}}
+/* (Until 0.55 Reconcile and Import were a readable column in the middle of a wide window: they have the width of the body now, as every screen; ledger-pages.css.) */
 
 /* A whole-card form from 1100px: an account field takes half the form, so its name is read whole (Recurring, as the transaction form). */
 @media(min-width:1100px){.acc-form .field:has(>select[data-field="from"]),.acc-form .field:has(>select[data-field="to"]){grid-column:span 2}}

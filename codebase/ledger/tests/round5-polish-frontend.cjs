@@ -128,9 +128,10 @@ test('the layout rules of round 5 are in the stylesheet once: forms, Budget, fac
   // The strip on a phone: a label and its figure are rows shared by the whole strip.
   assert.match(system, /@media\(max-width:719px\)\{\s*\.strip\{gap:0;padding:12px 4px 2px\}\s*\.strip-i\{display:grid;[^}]*grid-template-rows:subgrid;grid-row:span 2;/);
   // Insights: under 480px Show and Period stand one over the other.
-  assert.match(insights, /@media\(max-width:479px\)\{\s*\.tools\.ins-tools\{flex-wrap:wrap\}\s*\.ins-tools \.tools-l,\.ins-tools \.tools-r\{flex:1 1 100%\}/);
-  // Import's first step and Reconcile: a column in the middle of a wide window, their title with them.
-  assert.ok(system.includes('@media(min-width:1100px){.ph:has(~.narrow),.ph:has(~.narrow)~.how,.ph~.narrow,.ph:has(~.narrow)~.card{max-width:var(--form);margin-left:auto;margin-right:auto}}'));
+  assert.match(read('app/style/ledger-pages.css'), /@media\(max-width:479px\)\{\s*\.pick-l\{flex:1 1 100%\}/);   // the toolbar's own dropdown since 0.55: one to a line on a phone
+  // Import's first step and Reconcile were a column in the middle of a wide window until 0.55: they have the body's width now, as every screen.
+  assert.equal(system.includes('.ph:has(~.narrow)'), false);
+  assert.ok(read('app/style/ledger-pages.css').includes('.card.narrow{max-width:none}'));
   // An opened disclosure keeps clear of the card under it; an empty list does not repeat the head's main button.
   assert.ok(system.includes('.how[open]:not(.card>.how){margin-bottom:10px}'));
   assert.ok(system.includes('.ph-row:has(.ph-acts>button.primary)~* .empty>button{display:none}'));

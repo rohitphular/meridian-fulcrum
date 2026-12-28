@@ -1,0 +1,62 @@
+// Where the screen is (0.55). Two things are worked out here, from the state
+// alone, for every screen alike:
+//   - the trail a screen hands to pageHead (`trailOf`): the section first, as
+//     the navigation names it, then what the screen says is under it;
+//   - the place the screen is at (`placeOf`): the deep link that opens it
+//     again, which is what an entry of the browser's history stands for
+//     (core/nav.js), so Back and Forward walk the same places the trail names.
+// Nothing here knows a label: a section's is the navigation's, every other is
+// the server's, handed in by the screen.
+import { labelOf } from './paint.js';
+import { settingsWide } from './utils.js';
+
+// The trail of a screen under `key`: [{ label, go }]. `under` is what the
+// screen is showing below its section, outermost first, each { label, go? };
+// an entry with no label is left out. With nothing under it the trail is
+// empty: a screen at the top level draws none.
+export function trailOf(key, under = [], label = '') {
+  const below = (Array.isArray(under) ? under : []).filter(one => one !== null && typeof one === 'object' && typeof one.label === 'string' && one.label !== '');
+  if (below.length === 0) return [];
+  return [{ label: label !== '' ? label : labelOf(key) || key, go: key }, ...below.map(one => ({ label: one.label, go: typeof one.go === 'string' ? one.go : '' }))];
+}
+
+// The trail of a screen reached from another (Import, Reconcile): `link` is
+// the place it goes back to ('accounts', 'settings:data'), `title` its own
+// name. A section of Settings is named as view_settings names it.
+export function trailFrom(link, title, s) {
+  const [key, part] = String(link ?? '').split(':');
+  if (key === '') return [];
+  const section = key === 'settings' && typeof part === 'string' ? (Array.isArray(s?.settings?.data?.sections) ? s.settings.data.sections : []).find(one => one?.key === part) : undefined;
+  return trailOf(key, [...(section === undefined || typeof section.label !== 'string' ? [] : [{ label: section.label, go: 'settings:' + part }]), { label: title }]);
+}
+
+// What the browser tab says for a trail: the place first, then what it is
+// under ("Rates · Settings"). '' for a screen with no trail.
+export function trailTitle(labels) {
+  const list = (Array.isArray(labels) ? labels : []).map(label => String(label ?? '').trim()).filter(label => label !== '');
+  return list.length < 2 ? '' : list.slice().reverse().join(' \u00b7 ');
+}
+
+const _part = value => encodeURIComponent(String(value));
+
+// A place inside a view of Insights: the tab chosen and the nodes opened under it.
+export function insightPlace(view, tab = '', path = []) {
+  const nodes = Array.isArray(path) ? path : [];
+  return 'insights' + (view === '' ? '' : ':' + view) + (nodes.length === 0 ? '' : '/' + [tab, ...nodes].map(_part).join('/'));
+}
+
+// The place the state is at, as the link that opens it: 'settings:rates',
+// 'insights:beneficiaries/…', 'payees:type', 'categories:income'. A section
+// that shows one thing is its own key.
+export function placeOf(s) {
+  const key = s.section;
+  if (key === 'settings') {
+    const nav = s.setNav ?? { key: '', open: false };
+    const shown = settingsWide() ? nav.key !== '' : nav.open === true && nav.key !== '';
+    return shown ? 'settings:' + nav.key : 'settings';
+  }
+  if (key === 'insights') return insightPlace(s.insights.view ?? '', s.insights.tab ?? '', s.insights.path);
+  if (key === 'payees') return typeof s.payees.view === 'string' && s.payees.view !== '' ? 'payees:' + s.payees.view : 'payees';
+  if (key === 'categories') return typeof s.categories.kind === 'string' && s.categories.kind !== '' ? 'categories:' + s.categories.kind : 'categories';
+  return String(key ?? '');
+}

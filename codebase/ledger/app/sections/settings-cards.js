@@ -75,7 +75,7 @@ export function ratesCard(s) {
     : `<div class="scroll"><table class="rate-t"><thead><tr>${columns.map(column => `<th scope="col"${column.numeric === true ? ' class="n"' : ''}>${esc(column.label)}</th>`).join('')}</tr></thead>`
       + `<tbody>${r.rows.map(row => `<tr>${columns.map((column, at) => (at === 0 ? `<th scope="row">${esc(cell(row, column))}</th>` : `<td${column.numeric === true ? ' class="n"' : ''} data-label="${esc(column.label)}">${esc(cell(row, column))}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
   return card(_word(w, 'title', 'Exchange rates'), (said(r.intro) === '' ? '' : `<p class="rate-intro">${esc(r.intro)}</p>`) + facts(rows)
-    + `<h4 class="set-sub">${esc(_word(w, 'latest_title', 'What each currency is worth'))}</h4>${table}` + about(s, [said(r.about_text)]));
+    + `<h3 class="set-sub">${esc(_word(w, 'latest_title', 'What each currency is worth'))}</h3>${table}` + about(s, [said(r.about_text)]));
 }
 
 // ── Lock and sign-in ──────────────────────────────────────────────────────────

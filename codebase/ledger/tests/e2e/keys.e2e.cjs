@@ -275,13 +275,13 @@ test('Payees is put in order from its headings with the keyboard, and the headin
   await tabTo('.rt-sort[data-sort="total"]');
   const said = () => page.eval(`(() => { const b = document.querySelector('.rt-sort[data-sort="total"]'); return [b.getAttribute('aria-pressed'), b.querySelector('.vh')?.textContent ?? '', b.title].join('|'); })()`);
   const first = () => page.eval(`document.querySelector('#payList .row .t').textContent`);
-  assert.equal(await said(), 'false||Sort by Total');
+  assert.equal(await said(), 'false||Sort by Spent');
   const before = await first();
   for (const key of ['Enter', ' ']) {
     await page.press(key);
     await app.idle();
     assert.equal(await page.eval(`document.activeElement.matches('.rt-sort[data-sort="total"]')`), true, 'the heading keeps the keyboard');
-    assert.equal(await said(), key === 'Enter' ? 'true|, descending|Sort by Total' : 'true|, ascending|Sort by Total');
+    assert.equal(await said(), key === 'Enter' ? 'true|, descending|Sort by Spent' : 'true|, ascending|Sort by Spent');
   }
   assert.notEqual(await first(), before, 'the list is in another order');
   // A table of Insights says it on the heading's cell.

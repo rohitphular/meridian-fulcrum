@@ -84,6 +84,8 @@ function buildInsightView_(viewKey, spanValue, display, today) {
     display_currency: display,
     today:            today,
     view:             view.key,
+    // The view the screen opens on (0.55): any other is a place below Insights, with its trail above the title.
+    default_view:     INSIGHT_DEFAULT_VIEW,
     view_label:       'Show',
     views:            views.map(function(entry) { return { key: entry.key, label: entry.label, icon: entry.icon, description: entry.description, selected: entry.key === view.key }; }),
     span:             f.span.value,

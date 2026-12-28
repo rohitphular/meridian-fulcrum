@@ -110,7 +110,7 @@ test('what is kept answers no press and no key until it is replaced, except Tab,
 test('Import and Reconcile: the title, the server\u2019s line of facts and its disclosure; an older server keeps its sentence', () => {
   for (const file of ['import', 'reconcile']) {
     const source = read(`app/sections/${file}.js`);
-    assert.ok(/typeof \w+\.summary === 'string' \? pageHead\([^)]*\.summary\) \+ disclosure\(\w+\.how\) : pageHead\([^)]*\.intro\)/.test(source), file);
+    assert.ok(/typeof \w+\.summary === 'string' \? pageHead\([^)]*\.summary, '', trail\) \+ disclosure\(\w+\.how\) : pageHead\([^)]*\.intro, '', trail\)/.test(source), file);   // with the trail above it (0.55)
     // No screen writes the label or the sentence itself.
     assert.equal(/About this|Nothing is saved|agrees with the statement/.test(source), false, file);
   }

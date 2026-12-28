@@ -10,6 +10,8 @@ const assert = require('node:assert/strict');
 const { start, attempt, assertSound, TODAY, PHONE, DESKTOP } = require('./support/harness.cjs');
 const { importSamples } = require('./support/samples-import.cjs');
 const { INSIGHTS, amount, insightsScreen } = require('./support/insights-screen.cjs');
+// The levels below Insights that the page's trail names (0.55): none at the top of a view.
+const LEVELS = "(l => (l.length < 3 ? [] : l.slice(1)))([...document.querySelectorAll('#view .ph .crumbs li')])";
 
 let app, bare, book;
 before(async () => {
@@ -126,8 +128,8 @@ test('a click drills and the way back is a breadcrumb, the Back arrow, or Escape
   await page.click('#insTable tbody tr.drill td');
   await opened(3);
   // A breadcrumb goes straight to its level.
-  await page.click('.ins-crumbs button.link', 'Spending by category');
-  await page.waitFor(`document.querySelector('.ins-crumbs') === null`, { message: 'the top of the insight' });
+  await page.click('#view .ph .crumbs a', 'Spending by category');
+  await page.waitFor(`${LEVELS}.length === 0`, { message: 'the top of the insight' });
   assert.deepEqual((await now()).rows, at.rows);
   // In again twice, then Escape leaves one level at a time and stays on Insights.
   await page.click('#insTable .ins-open', at.rows[0][0]);
@@ -137,15 +139,15 @@ test('a click drills and the way back is a breadcrumb, the Back arrow, or Escape
   await page.press('Escape');
   await opened(2);
   await page.press('Escape');
-  await page.waitFor(`document.querySelector('.ins-crumbs') === null`, { message: 'Escape to leave the last level' });
+  await page.waitFor(`${LEVELS}.length === 0`, { message: 'Escape to leave the last level' });
   assert.equal(await page.eval(`document.querySelector('#view h1').textContent.trim()`), 'Insights');
   // The keyboard is back on the bar that was opened.
   assert.equal((await now()).focus, 'mark:' + at.marks[0].key);
   // The Back arrow does the same.
   await page.click('#insTable .ins-open', at.rows[0][0]);
   await opened(2);
-  await page.click('.ins-crumbs .ins-back');
-  await page.waitFor(`document.querySelector('.ins-crumbs') === null`, { message: 'Back to leave the level' });
+  await page.click('#view .ph .crumbs li:nth-last-child(2) a');
+  await page.waitFor(`${LEVELS}.length === 0`, { message: 'Back to leave the level' });
   assert.equal(app.standIn.calls.length, before, 'no request for any of it');
 }));
 
@@ -175,7 +177,7 @@ test('the keyboard alone: Tab reaches one mark, the arrows move between them, En
   await opened(2);
   assert.deepEqual((await now()).crumbs, ['Spending by category', at.rows[1][0]]);
   await page.press('Escape');
-  await page.waitFor(`document.querySelector('.ins-crumbs') === null && document.activeElement?.dataset?.mark === ${JSON.stringify(at.marks[1].key)}`, { message: 'Escape to return to the mark that was opened' });
+  await page.waitFor(`${LEVELS}.length === 0 && document.activeElement?.dataset?.mark === ${JSON.stringify(at.marks[1].key)}`, { message: 'Escape to return to the mark that was opened' });
   // The table: Enter on a heading sorts by it, again turns it round, and the heading keeps the keyboard.
   await page.eval(`document.querySelector('#insTable thead th:first-child button').focus()`);
   await page.press('Enter');

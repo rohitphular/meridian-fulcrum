@@ -220,10 +220,10 @@ test('another kind is another file: opening the screen on a kind, or choosing on
   openImport(s, 'accounts');
   assert.deepEqual(s.import, { type: 'accounts', fileName: '', text: '', preview: null, table: null, filter: '', mapping: null, choices: {}, open: null, mapOpen: false, error: '', requestId: null, done: '', status: 'ok', data: {}, account: 'acc' });
   // main.js hands the screen what follows the colon; Import alone is the statement.
-  const main = read('app/main.js');
-  assert.ok(main.includes("const [key, ...rest] = String(e.detail.section).split(':');"));
-  assert.ok(main.includes("if (key === 'import') openImport(state, rest.join(':'));"));
-  assert.ok(main.includes('showSection(key);'));
+  const main = read('app/core/places.js');   // where every link is read since 0.55
+  assert.ok(main.includes("const [key, ...rest] = String(link ?? '').split(':');"));
+  assert.ok(main.includes("if (key === 'import') openImport(s, rest.join(':'));"));
+  assert.ok(read('app/main.js').includes('showSection(applyPlace(state, e.detail.section, { exact: e.detail.exact === true }));'));
 });
 
 test('the pure pieces: a kind and a preview are drawn only when they are whole; an unknown kind falls back to the server\u2019s own', async () => {

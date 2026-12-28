@@ -173,13 +173,13 @@ test('the one action rule: a row that opens says so with the three dots, and onl
 
 test('Insights: the period is a dropdown beside the first, and how the keyboard moves in a chart is said to a screen reader only', () => {
   const source = read('app/sections/insights.js');
-  assert.ok(source.includes('<label class="ins-pick ins-span" for="insSpan"><span>${esc(lists.span_label)}</span><select id="insSpan">${spans}</select></label>'));
+  assert.ok(source.includes("picker('insSpan', lists.span_label, lists.spans, chosenSpan, { className: 'pick-s' })"));   // the toolbar's own dropdown (0.55)
   assert.equal(/ins-spans|aria-pressed="\$\{span\.value/.test(source), false);
   assert.ok(source.includes("if (e.target.id === 'insSpan' && e.target.value !== _spanNow()) _choose({ span: e.target.value }, '#insSpan');"));
   assert.ok(source.includes('<p class="vh" id="insKeys">${esc(words.keys_hint)}</p>') && source.includes("host.querySelector('svg')?.setAttribute('aria-describedby', 'insKeys');"));
   assert.equal(source.includes('ins-keys'), false);
   const sheet = read('app/style/ledger-insights.css');
-  assert.ok(sheet.includes('.tools.ins-tools{flex-wrap:nowrap;'));
+  assert.ok(sheet.includes('.tools.ins-tools{justify-content:flex-start}'));
   assert.equal(/ins-spans|ins-keys/.test(sheet), false);
   assert.match(css, /\.vh\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\)\}/);
 });

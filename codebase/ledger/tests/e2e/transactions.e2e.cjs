@@ -40,7 +40,7 @@ for (const size of [DESKTOP, PHONE]) {
     // Add: the form is opened from Transactions (its New transaction button on a wide window, the + of the dock on
     // a phone); the amount is typed key by key, the category is found in the picker.
     await app.newTransaction();
-    assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Ledger');
+    assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Transactions \u00b7 Ledger');
     assert.equal(await page.eval('document.activeElement?.id'), 'addAmount', 'the form opens with the keyboard in the amount');
     assert.deepEqual(await page.eval(`[...document.querySelectorAll('[data-section="transactions"]')].map(b => b.getAttribute('aria-current'))`), ['page', 'page'], 'Transactions is the current section in the side bar and in the dock');
     assert.equal(await page.eval(`document.querySelector('#dock [data-section="add"]').getAttribute('aria-current')`), 'false', 'the shortcut is never the current section');
@@ -77,7 +77,7 @@ for (const size of [DESKTOP, PHONE]) {
     await page.waitFor('document.getElementById("addAmount")?.value === "40.00"');
     await assertSound(page, 'Edit transaction');
     // The tab is named as the page reads: an edit is not "Add transaction" (0.37).
-    assert.equal(await page.eval('document.title'), 'Edit transaction \u00b7 Ledger');
+    assert.equal(await page.eval('document.title'), 'Edit transaction \u00b7 Transactions \u00b7 Ledger');
     await page.fill('#addAmount', '45.50');
     await page.click('#addSave');
     await app.toast('Changes saved');
@@ -153,7 +153,7 @@ test('New transaction is a button of Transactions, not a section: no Add in the 
   await page.click('#addSaveMore');
   await app.says('#addFlash', 'Saved');
   await page.waitFor('document.activeElement?.id === "addAmount" && document.activeElement.value === ""', { message: 'the form to be ready for the next entry' });
-  assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Ledger');
+  assert.equal(await page.eval('document.title'), 'New transaction \u00b7 Transactions \u00b7 Ledger');
   await page.fill('#addAmount', '4.20');
   await page.fill('#addDescription', 'E2E second of two');
   await page.press('Enter');

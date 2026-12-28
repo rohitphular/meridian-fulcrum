@@ -242,7 +242,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .acc-form{scroll-margin-top:calc(70px + var(--sat))}
 .acc-form>.msg{margin-top:4px}
 .acc-terms{border-top:1px solid var(--hair);padding-top:14px;gap:2px}
-.acc-terms h3{margin:0}
+.acc-terms h2{margin:0}
 .acc-end{margin-left:auto}
 .acc-ask{flex:1 1 200px}
 .row-acts .msg{flex-basis:100%;margin-bottom:0;text-align:left}

@@ -10,10 +10,11 @@ export function about(s, lines) {
   return disclosure({ label: s?.data?.about_label, lines });
 }
 
-// A card of Settings stands under its section's heading (an h2, since 0.53):
-// its own title is an h3 there. For the cards as a whole and for the ones
-// that are drawn again on their own (Sync, Beneficiaries).
-export const underSection = html => String(html).replace(/(<div class="card-h">(?:<svg[\s\S]*?<\/svg>)?)<h2>([^<]*)<\/h2>/g, '$1<h3>$2</h3>');
+// A card of Settings stands under its section's heading. That heading is the
+// page's h1 since 0.55 (it was an h2 under "Settings" in 0.53, and the cards'
+// titles h3): a card's title is the h2 every card has, so nothing is changed.
+// Kept as the one place the cards pass through, whole or drawn again on their own.
+export const underSection = html => String(html);
 
 // Settings → the Sync card: where the app is running, what the sheet and
 // Postgres hold, and Sync now, which starts the local job and follows the run

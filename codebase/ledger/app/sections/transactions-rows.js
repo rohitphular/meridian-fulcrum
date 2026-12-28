@@ -1,6 +1,7 @@
 import { state } from '../core/state.js';
 import { esc } from '../core/utils.js';
 import { pageHead, card, kindChip, message, emptyState, button, icon, cardHead } from '../core/ui.js';
+import { trailOf } from '../core/trail.js';
 import { heldText } from '../core/months.js';
 import { selecting, _only } from './transactions-selection.js';
 import { listColumns, rowCells, amountNotes } from './transactions-cells.js';
@@ -100,6 +101,7 @@ export function saveFile(file) {
 }
 
 const BACK_LABEL = 'Back to Transactions';
+const DELETED_TITLE = 'Recently deleted';
 
 export function deletedReadable(d) {
   return d !== null && typeof d === 'object' && typeof d.title === 'string' && typeof d.summary === 'string' && typeof d.hint === 'string'
@@ -111,10 +113,12 @@ export function _deletedPage() {
   const v = state.deleted;
   // The way back stands in the title row (0.41).
   const back = label => button(label, { id: 'txDeletedBack', iconName: 'left' });
-  if (v.status === 'failed') return pageHead('Transactions', '', back(BACK_LABEL)) + card('', message('err', v.message) + button('Try again', { id: 'txDeletedRetry', iconName: 'sync', variant: 'primary' }));
-  if (v.status !== 'ok') return pageHead('Transactions', '', back(BACK_LABEL)) + card('', '<p class="mut" role="status">Loading what was deleted…</p>');
+  // A place below Transactions (0.55): the trail says so above its title.
+  const trail = label => trailOf('transactions', [{ label }]);
+  if (v.status === 'failed') return pageHead(DELETED_TITLE, '', back(BACK_LABEL), trail(DELETED_TITLE)) + card('', message('err', v.message) + button('Try again', { id: 'txDeletedRetry', iconName: 'sync', variant: 'primary' }));
+  if (v.status !== 'ok') return pageHead(DELETED_TITLE, '', back(BACK_LABEL), trail(DELETED_TITLE)) + card('', '<p class="mut" role="status">Loading what was deleted…</p>');
   const d = v.data;
-  return pageHead(d.title, d.summary, back(d.back_label))
+  return pageHead(d.title, d.summary, back(d.back_label), trail(d.title))
     + (d.rows.length === 0 ? '' : `<p class="hint tx-del-hint">${esc(d.hint)}</p>`)
     + `<div class="card" id="txDeleted">${d.rows.length === 0 ? emptyState('trash', d.empty_text) : d.rows.map(deletedRow).join('')}</div>`;
 }

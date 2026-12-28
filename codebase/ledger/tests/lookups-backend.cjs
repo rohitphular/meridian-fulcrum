@@ -223,7 +223,7 @@ test('a retired row leaves get_options but stays on Categories, marked retired',
 
 test('view_categories carries every row in order with the words the screen shows', () => {
   const data = seeded().get({ action: 'view_categories' }).data;
-  assert.deepEqual(Object.keys(data).sort(), ['actions', 'how', 'kinds', 'narrowed_text', 'rows', 'scopes', 'scopes_fold', 'summary', 'total']);
+  assert.deepEqual(Object.keys(data).sort(), ['actions', 'categories', 'how', 'kinds', 'narrowed_text', 'rows', 'scopes', 'scopes_fold', 'show', 'summary', 'title', 'total', 'types', 'words']);
   // The fold under the list is the server's, words and headings (0.48).
   assert.deepEqual(data.scopes_fold, { title: 'Account groups', text: 'A category names a group; the form then offers only the accounts in it.', columns: ['Group', 'Kinds of account', 'Your accounts'] });
   assert.equal(data.total, 66);

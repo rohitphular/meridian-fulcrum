@@ -173,7 +173,8 @@ test('the new form: the server\'s lists, the account fields of the chosen subcat
   const form = draft => recurringPage(screen(data, { form: { id: null, sub: null, draft, error: '', stopping: false, endTouched: false } }), options);
   // Spending: Paid from only, the amount labelled with that account's currency, the payee field, day of month.
   let html = form(newDraft(data.form, categories, 'rent'));
-  assert.ok(html.includes('<form class="card acc-form" id="recForm" novalidate autocomplete="off"><div class="card-h"><h2>New recurring transaction</h2></div>'));
+  // The form is a place below Recurring (0.55): its name is the title, the trail above it the way back.
+  assert.ok(html.includes('<li aria-current="page">New recurring transaction</li></ol></nav><h1>New recurring transaction</h1>') && html.includes('<form class="card acc-form form-card" id="recForm" novalidate autocomplete="off">'));
   assert.equal(html.includes('id="recAdd"'), false);
   assert.ok(html.includes('<label for="rec_from">Paid from</label>') && !html.includes('id="rec_to"'));
   assert.ok(html.includes('<label for="recAmount">Expected amount (GBP)</label>'));
@@ -204,7 +205,7 @@ test('the new form: the server\'s lists, the account fields of the chosen subcat
   assert.equal(chosenFrequency(data.form, { frequency: 'hourly' }).value, 'monthly');
   // A refusal shows above the fields and the fields keep what was typed.
   html = recurringPage(screen(data, { form: { id: null, sub: null, draft: { ...blank, name: 'Gym <x>', amount: 'abc' }, error: 'Enter an expected amount greater than zero.', stopping: false, endTouched: false } }), options);
-  assert.ok(/<h2>New recurring transaction<\/h2><\/div><div class="msg err" role="alert">[\s\S]*?Enter an expected amount greater than zero\./.test(html));
+  assert.ok(/<h1>New recurring transaction<\/h1><\/div><form class="card acc-form form-card" id="recForm" novalidate autocomplete="off"><div class="msg err" role="alert">[\s\S]*?Enter an expected amount greater than zero\./.test(html));
   assert.ok(html.includes('value="Gym &lt;x&gt;"') && html.includes('value="abc"'));
 });
 
@@ -237,7 +238,7 @@ test('the edit form: the stored values, a fixed amount once confirmed, and Stop 
     frequency: 'monthly', day_of_month: '1', day_of_week: '', month_of_year: '', start_on: '2026-08-01', end_on: '' });
   const form = (data, item, extra = {}) => recurringPage(screen(data, { form: { id: item.id, sub: null, draft: editDraft(item), error: '', stopping: false, endTouched: false, ...extra } }), s.options());
   let html = form(s.view(), rent);
-  assert.ok(html.includes('<h2>Edit Rent &lt;OakHill&gt;</h2>') && html.includes('value="OakHill Lettings"'));
+  assert.ok(html.includes('<h1>Edit Rent &lt;OakHill&gt;</h1>') && html.includes('value="OakHill Lettings"'));
   assert.ok(/<button type="submit" class="primary" id="recSave">[\s\S]*?Save changes<\/button>/.test(html));
   assert.ok(/<span class="acc-end"><button type="button" id="recStop">[\s\S]*?Stop from today<\/button><\/span>/.test(html));
   assert.ok(html.includes('<input id="recAmount" data-field="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" value="1000">'));
@@ -379,7 +380,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
   const source = read('app/sections/recurring.js');
   // The three figures are drawn by the shared strip since 0.41, which escapes them (layout-frontend.cjs).
   for (const field of ['row.key', 'row.day_label', 'row.day', 'row.month_short', 'row.name', 'row.line',
-    'row.tone', 'row.amount_text', 'row.small_text', 'item.name', 'item.line', 'item.tone', 'item.amount_text', 'd.all.title',
+    'row.tone', 'row.amount_text', 'row.small_text', 'item.line', 'item.tone', 'item.amount_text', 'd.all.title',
     'item.stop.ask', 'item.locked_reason', 'info.name_placeholder', 'info.day_hint', 'info.payee_hint', 'frequency.month_hint', 'category.description', 'category.payee.label',
     'draft.name', 'draft.amount', 'draft.day_of_month', 'draft.start_on', 'draft.end_on', 'draft.payee', 'side.label', 'side.hint', 'account.label', 'payee.name', 'kind.kind_value', 'o.label', 'o.value']) {
     const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];

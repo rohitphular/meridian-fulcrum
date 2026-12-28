@@ -116,11 +116,11 @@ test('from 1100px up the toolbar is one row: Transactions, Payees, Categories, B
   assert.deepEqual(ends.words, ['Import statement', 'Export', 'Select', 'Recently deleted']);
   assert.ok(ends.left <= 1 && ends.right <= 1, JSON.stringify(ends));
   assert.ok(ends.search > 300 && ends.search <= 520, 'the search grows with the window, to a readable length: ' + ends.search);
-  // Categories: the search at the left edge, every kind at the right edge.
+  // Categories: the types from the left edge, then the search; the button that folds every category at the right edge (0.55).
   await app.open('categories');
   const cat = await app.page.eval(`(() => { const v = document.getElementById('view').getBoundingClientRect(); const b = s => document.querySelector(s).getBoundingClientRect();
-    return { left: Math.round(b('.tools .search').left - v.left), right: Math.round(v.right - b('#catKinds').right), kinds: document.querySelectorAll('#catKinds button').length }; })()`);
-  assert.ok(cat.left <= 1 && cat.right <= 3 && cat.kinds >= 4, JSON.stringify(cat));
+    return { left: Math.round(b('#catKinds').left - v.left), search: Math.round(b('.tools .search').left - b('#catKinds').right), right: Math.round(v.right - b('#catFold').right), kinds: document.querySelectorAll('#catKinds button').length }; })()`);
+  assert.ok(cat.left <= 1 && cat.search > 0 && cat.right <= 3 && cat.kinds >= 4, JSON.stringify(cat));
   await app.page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
 
@@ -187,7 +187,7 @@ test('from 1280px up the figures are one strip of one row, no taller than 84px: 
 // Transactions has the words over its columns before the first row since 0.43 (about 36px), from 1280px.
 // Since 0.46 Budget, Recurring and Payees have that row of headings too, and the disclosure ("How this is worked out",
 // one 44px line) stands between the figures and the list in place of the paragraphs that used to.
-const FILLED = { transactions: 208 /* 228 */, accounts: 225 /* 353; a group's title is the shared card header since 0.46; since 0.48 the strip is the 82px of every other screen's (it was 66px), so 218 */, budget: 300 /* 289 before 0.41; since 0.46 the strip has a note line, the disclosure follows it and the list has its row of headings */, recurring: 245 /* 262 */, payees: 225 /* about 370 */, categories: 216 /* 232; every column starts at the same height since 0.46 */, insights: 190 };
+const FILLED = { transactions: 208 /* 228 */, accounts: 225 /* 353; a group's title is the shared card header since 0.46; since 0.48 the strip is the 82px of every other screen's (it was 66px), so 218 */, budget: 300 /* 289 before 0.41; since 0.46 the strip has a note line, the disclosure follows it and the list has its row of headings */, recurring: 245 /* 262 */, payees: 225 /* about 370 */, categories: 230 /* 232; every column starts at the same height since 0.46; since 0.55 the first subcategory stands under its category's heading, which is the first line of the list, 56px above it */, insights: 190 };
 const EMPTY = { transactions: 140 /* 181 */, accounts: 180 /* 302; 169 since the strip is 82px on every screen (0.48) */, budget: 130 /* 152 */, recurring: 170 /* 262 */, goals: 115 /* 171 */, payees: 85 /* 125 */, insights: 190 };
 
 test('the list starts near the top of the body at 1280px and at 2000px, with rows and with none', attempt(() => app, async () => {
@@ -499,14 +499,14 @@ test('Insights: a breakdown has its table beside its chart from 1280px and under
   await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
 
-test('on a phone the first payee is in the first screen, with the three summaries after the list', attempt(() => app, async () => {
+test('on a phone the first payee is in the first screen, under the Show dropdown: the sums are views of their own, not cards over the list (0.55)', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(PHONE.width, PHONE.height);
   await app.open('payees');
   await app.idle();
-  const at = await page.eval(`(() => { const t = s => Math.round(document.querySelector(s).getBoundingClientRect().top); return { row: t('#payList .row'), list: t('#payList'), cards: t('#payTop .pay-cards'), view: t('#view') }; })()`);
-  assert.ok(at.row - at.view <= 260, `the first payee is ${at.row - at.view}px down`);
-  assert.ok(at.cards > at.list, JSON.stringify(at));
+  const at = await page.eval(`(() => { const t = s => Math.round(document.querySelector(s).getBoundingClientRect().top); return { row: t('#payList .row'), list: t('#payList'), show: t('#payShow'), cards: document.querySelector('#view .pay-cards'), view: t('#view') }; })()`);
+  assert.ok(at.row - at.view <= 280, `the first payee is ${at.row - at.view}px down`);   // (260 until 0.55: Show has a line of its own over the search)
+  assert.ok(at.show < at.list && at.cards === null, JSON.stringify(at));
   await assertSound(page, 'Payees on a phone');
   await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
