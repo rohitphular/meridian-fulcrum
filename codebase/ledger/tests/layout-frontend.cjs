@@ -37,7 +37,7 @@ test('a head with nothing to start is the title alone, as it always was; with ac
 
 test('every screen with a main button puts it in the title row, first, so the keyboard reaches it straight after the title', () => {
   const heads = {
-    transactions: "pageHead('Transactions', ' ', primaryAction(d))",
+    transactions: "pageHead('Transactions', ' ', primaryAction(d), trailFromHome(",
     accounts: "button(add.label, { id: 'accAdd', iconName: add.icon, variant: 'primary' }) + importButton(a.data.import_action)",
     recurring: "button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action)",
     goals: "pageHead(d.title, d.sub, forming ? '' : button(d.add_label, { id: 'goalAdd', iconName: 'plus', variant: 'primary' }))",
@@ -114,7 +114,7 @@ test('Accounts, Recurring, Goals and Budget each draw the server\u2019s figures 
   assert.ok(read('app/sections/recurring.js').includes("statStrip(d.figures, { className: 'rec-figures' })"));
   assert.ok(read('app/sections/goals.js').includes("statStrip(d.figures, { className: 'goal-strip' })"));
   assert.ok(read('app/sections/budget.js').includes("statStrip(d.figures, { className: 'bud-figures' })"));
-  assert.ok(read('app/sections/debts.js').includes("statStrip(d.figures, { className: 'debt-figures' })") && read('app/sections/home.js').includes("statStrip(d.tiles, { className: 'home-tiles' })"));
+  assert.ok(read('app/sections/debts.js').includes("statStrip(d.figures, { className: 'debt-figures' })"));
   assert.equal(/class="card hero"|class="minis"|class="mini"/.test(read('app/sections/accounts.js')), false);
   assert.equal(/\.minis\{|\.mini\{/.test(css), false);
   // One row on a wide window, at most 72px tall with one line of figures; two to a row on a phone, the first across.

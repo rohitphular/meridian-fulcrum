@@ -55,11 +55,12 @@ test('reconcile: a statement that disagrees, then one that agrees, and what Acco
 
 test('goals and what needs attention: a new goal reaches Home and the bell', attempt(() => app, async () => {
   const page = app.page;
-  await app.open('home');
-  const home = await app.says('#view .home-att', 'Needs attention');
+  await app.open('alerts');
+  const home = await app.says('#alertsRoot', 'Overdue');
   // Since 0.42 the salary and the rent of the sample month are recorded by their own transactions, so only the loan payment is left.
   assert.match(home, /Car Loan payment £120 was due 28 days ago and is not confirmed\./);
   assert.doesNotMatch(home, /Rent £900/);
+  await app.open('home');
   assert.equal(await page.eval('document.querySelector("#view .home-goals")'), null, 'no Goals card before there is a goal');
   const before = await bellCount();
   assert.equal(before, 1);
@@ -79,7 +80,7 @@ test('goals and what needs attention: a new goal reaches Home and the bell', att
   assert.equal(app.calls('create_goal').at(-1).body.target_amount, '600');
   await assertSound(page, 'Goals with one goal');
 
-  // The bell counts it, Home shows it in both cards, and the list under the bell opens it.
+  // The bell counts it, Home shows it among its cards, and the bell's drawer opens it.
   await page.waitFor(`Number(document.getElementById('attentionBell').textContent.trim()) === ${before + 1}`, { message: 'the bell to count the goal' });
   await app.open('home');
   await app.says('#view .home-goals', 'E2E rainy day');
@@ -91,7 +92,7 @@ test('goals and what needs attention: a new goal reaches Home and the bell', att
     await page.waitFor('document.getElementById("attentionDialog").open');
     await app.says('#attentionDialog', 'E2E rainy day is reached. Close the goal when you are ready.');
     assert.equal(await page.eval('document.querySelectorAll("#attentionDialog .att-row").length'), before + 1);
-    await assertSound(page, `Needs attention list at ${size.width}px`);
+    await assertSound(page, `Alerts drawer at ${size.width}px`);
     if (size === PHONE) await page.click('#attentionDialog [data-act="close"]');
   }
   await page.click('#attentionDialog .att-row', 'E2E rainy day');

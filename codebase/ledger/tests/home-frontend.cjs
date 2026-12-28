@@ -56,10 +56,10 @@ test('Home is the first section and the default, a month screen, with an icon th
   const { dockLayout } = await load('_shared/utils.js');
   const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
-  assert.deepEqual(SECTIONS.map(section => section.key), ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings']);
+  assert.deepEqual(SECTIONS.map(section => section.key), ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings']);
   const first = SECTIONS[0];
   assert.deepEqual([first.label, first.month, hasIcon(first.icon), typeof first.render], ['Home', true, true, 'function']);
-  assert.deepEqual(dockLayout(dockKeys(SECTIONS.map(section => section.key))), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'], raised: true });
+  assert.deepEqual(dockLayout(dockKeys(SECTIONS.map(section => section.key))), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['alerts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'], raised: true });
   // With nothing remembered, or a section that no longer exists, the app opens on the first one.
   assert.ok(read('app/core/nav.js').includes('const asked = _byKey(key) ?? SECTIONS[0];'));
 });
@@ -71,24 +71,25 @@ test('the page from a real answer: the month as title, left over and net worth, 
   const html = homePage({ status: 'ok', data, message: '' });
   assert.ok(html.startsWith('<div class="ph"><h1>December 2026</h1></div>'));
   // Left over leads, large and teal when there is a surplus; net worth beside it in ink.
-  assert.ok(html.includes('<span class="eyebrow">Left over</span><b class="big pos">£750</b><span class="pill pos">'));
+  assert.ok(html.includes('<button type="button" class="lk hero-main" data-go="insights:flow"><span class="eyebrow">Left over</span><b class="big pos">£750</b><span class="pill pos">'));
   assert.ok(html.includes('Surplus</span>'));
-  assert.ok(/<div class="hero-side"><span class="eyebrow">Net worth<\/span><b>[^<]+<\/b><small>all accounts, today<\/small>/.test(html));
+  assert.ok(/<button type="button" class="lk hero-side" data-go="accounts"><span class="eyebrow">Net worth<\/span><b>[^<]+<\/b><small>all accounts, today<\/small>/.test(html));
   // The bar: one segment per part the server marks, sized by the server's percentage.
-  const segments = [...html.matchAll(/<i class="a-([a-z]+)" style="flex:([0-9.]+)"><\/i>/g)].map(m => [m[1], m[2]]);
+  const segments = [...html.matchAll(/<i class="a-([a-z]+)" style="flex:([0-9.]+)" data-go="[^"]+"><\/i>/g)].map(m => [m[1], m[2]]);
   assert.deepEqual(segments, data.bar.parts.filter(part => part.show).map(part => [part.key, part.percent]));   // Invested is nothing: no segment
   assert.deepEqual(segments.map(s => s[1]), ['50.00', '12.50', '37.50']);
   assert.ok(html.includes(`<div class="alloc" role="img" aria-label="${data.bar.label}">`));
   assert.ok(text(html).includes('Spending 50% Debt repaid 13% Invested 0% Left over 38%'));
-  // Four tiles: a label and a figure, no icon, income in teal.
-  // The four tiles are the one strip (0.46).
-  assert.equal((html.match(/<dl class="strip home-tiles">/g) ?? []).length, 1);
-  const tiles = [...html.matchAll(/<div class="strip-i(?: lead)?"><div><dt>([^<]+)<\/dt><dd><b(?: class="([a-z]*)")?>([^<]+)<\/b><\/dd><\/div><\/div>/g)].map(m => [m[1], m[2] ?? '', m[3]]);
+  // Four figures, each with its icon, the month before in words, and income in teal (0.56); this book has one month, so no columns.
+  assert.equal((html.match(/<div class="card home-tiles">/g) ?? []).length, 1);
+  assert.equal((html.match(/<small>First month<\/small>/g) ?? []).length, 4);
+  assert.equal(html.includes('class="ht-m"'), false);
+  const tiles = [...html.matchAll(/<span class="ht-l">([^<]+)<\/span><b class="([a-z]*)">([^<]+)<\/b>/g)].map(m => [m[1], m[2] ?? '', m[3]]);
   assert.deepEqual(tiles, [['Income', 'pos', '£2,000'], ['Spending', '', '£1,000'], ['Debt repaid', '', '£250'], ['Invested', '', '£0']]);
   assert.ok(html.includes('<div class="msg warn" role="status">') && html.includes('<b>£600 was borrowed this month.</b>'));
   // Where it went: the sentence, then rows with icon, name, bar, amount and share.
-  assert.ok(html.includes('<div class="card-h"><h2>Where it went</h2></div><p class="sub home-split">Of £1,000 spent, <b>£900</b> was essential and <b>£100</b> discretionary.</p>'));
-  const rows = [...html.matchAll(/<div class="row"><span class="chip ([a-z]*)">[\s\S]*?<div class="t">([^<]+?)(?: <span class="badge b-info">transfer<\/span>)?<\/div><div class="bar"><i class="b-([a-z]+)" style="width:([0-9.]+)%"><\/i><\/div><\/div><div class="amt">([^<]+)<small>([^<]+)<\/small><\/div><\/div>/g)].map(m => m.slice(1));
+  assert.ok(html.includes('<div class="card-h"><h2>Where it went</h2></div><p class="sub home-split">Of £1,000 spent, <a href="#" class="in" data-go="transactions:group:essential">£900</a> was essential and <a href="#" class="in" data-go="transactions:group:discretionary">£100</a> discretionary.</p>'));
+  const rows = [...html.matchAll(/<div class="row tap" role="button" tabindex="0" data-go="[^"]+"><span class="chip ([a-z]*)">[\s\S]*?<div class="t">([^<]+?)(?: <span class="badge b-info">transfer<\/span>)?<\/div><div class="bar"><i class="b-([a-z]+)" style="width:([0-9.]+)%"><\/i><\/div><\/div><div class="amt">([^<]+)<small>([^<]+)<\/small><\/div><\/div>/g)].map(m => m.slice(1));
   assert.deepEqual(rows, [['spending', 'Housing', 'spending', '100.00', '£900', '45% of income'], ['transfer', 'Debt repaid', 'transfer', '27.78', '£250', '13% of income'], ['spending', 'Food', 'spending', '11.11', '£100', '5% of income']]);
   assert.equal((html.match(/badge b-info/g) ?? []).length, 1);
 });
@@ -107,7 +108,7 @@ test('a short month is red with its pill; an empty month shows zeros, the invita
   assert.equal(homeReadable(data), true);
   html = homePage({ status: 'ok', data, message: '' });
   assert.ok(html.includes('<b class="big ">£0</b>') && !html.includes('class="pill'));
-  assert.equal((html.match(/<div class="strip-i/g) ?? []).length, 4);
+  assert.equal((html.match(/<div class="ht k-/g) ?? []).length, 4);
   assert.equal((html.match(/>£0</g) ?? []).length, 5);   // left over and the four tiles; net worth is what the accounts hold
   assert.ok(html.includes('<p class="mut home-none">Nothing recorded in December 2026 yet. Add the first transaction to see where the money goes.</p>'));
   // (The button names the screen it opens, as the server says: 0.52.)
@@ -164,8 +165,8 @@ test('Home is asked for again after every change and every change of month', () 
 });
 
 test('the styles Home uses exist, in the app\'s own colours', () => {
-  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
-  for (const rule of ['.hero{', '.hero-top{', '.big{', '.pill{', '.pill.neg{', '.alloc{', '.a-spending{', '.a-debt{', '.a-invest{', '.a-left{', '.legend{', '.strip{', '.bar i.b-transfer{', '.home-none{', '.home-split{', '.home-where .amt{'])
+  const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css') + read('app/style/ledger-pages.css'));
+  for (const rule of ['.hero{', '.hero-top{', '.big{', '.pill{', '.pill.neg{', '.alloc{', '.a-spending{', '.a-debt{', '.a-invest{', '.a-left{', '.legend{', '.home-tiles{', '.ht-m{', '.bar i.b-transfer{', '.home-none{', '.home-split{', '.home-where .amt{'])
     assert.ok(css.includes(rule), rule);
   const home = css.split('/* home:')[1];
   assert.equal(/#[0-9a-fA-F]{3,6}\b|rgb\(/.test(home), false);

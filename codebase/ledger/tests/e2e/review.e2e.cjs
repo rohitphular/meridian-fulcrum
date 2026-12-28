@@ -75,10 +75,10 @@ test('after a save the screen keeps what it shows until the new figures replace 
 test('the strip of figures is one height on every screen from 1280px, with notes or without', attempt(() => app, async () => {
   for (const size of [DESKTOP, WIDE]) {
     const heights = {};
-    // (Home's strip is the head of a column that is as tall as the card beside it on a wide window: it is not in this.)
+    // (Home has no strip since 0.56: its four figures stand beside their months.)
     for (const key of ['accounts', 'budget', 'debts', 'recurring', 'goals', 'insights']) {
       await at(size, key);
-      // (From 1500px the figures of Insights stand two by two beside its finding, as Home's do beside what needs attention: 0.55.)
+      // (From 1500px the figures of Insights stand two by two beside its finding: 0.55.)
       if (key === 'insights' && size.width >= 1500) continue;
       const height = await app.page.eval(`(() => { const s = document.querySelector('#view .strip'); return s === null ? null : Math.round(s.getBoundingClientRect().height); })()`);
       if (height !== null) heights[key] = height;
@@ -119,9 +119,9 @@ test('Recurring at 1280px cuts no name, category or account short; every row is 
   await assertSound(app.page, 'Recurring at 1280px');
 }));
 
-test('Home on a wide window: what needs attention is as tall as the cards beside it', attempt(() => app, async () => {
+test('Home on a wide window: its first two boxes are one height', attempt(() => app, async () => {
   await at(WIDE, 'home');
-  const cards = await app.page.eval(`[...document.querySelectorAll('#view .home-grid > * > .card, #view .home-grid > .card')].map(card => { const r = card.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })`);
+  const cards = await app.page.eval(`[...document.querySelectorAll('#view .home-top > .card, #view .home-low > .card')].map(card => { const r = card.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })`);
   const top = Math.min(...cards.map(card => card[0]));
   const first = cards.filter(card => card[0] - top <= 2);
   assert.ok(first.length >= 2, 'cards in the first row of Home: ' + JSON.stringify(cards));

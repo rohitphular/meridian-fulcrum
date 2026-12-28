@@ -93,7 +93,7 @@ test('every screen takes these three from the one place: no screen writes a trai
   for (const name of ['pageHead', 'crumbs', 'segmented', 'picker', 'toolbar']) assert.match(ui, new RegExp(`\\b${name}\\b`), name);
   // The trail's links are followed by the page's one listener, which opens the place exactly as written.
   const main = read('app/main.js');
-  assert.ok(main.includes('a[data-crumb]') && main.includes("showSection(applyPlace(state, e.detail.section, { exact: e.detail.exact === true }));"));
+  assert.ok(main.includes('a[data-crumb]') && main.includes("const key = applyPlace(state, e.detail.section, { exact: e.detail.exact === true });"));
 });
 
 // ── Where a screen is ─────────────────────────────────────────────────────────

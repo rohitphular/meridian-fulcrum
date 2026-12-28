@@ -421,7 +421,7 @@ test('under 1440px the toolbar\u2019s other actions are their icons alone, each 
 test('every amount is set in tabular figures, and each screen has at most one primary button', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  await app.visit(['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'], async (name, key) => {
+  await app.visit(['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'], async (name, key) => {
     await app.idle();
     const seen = await page.eval(`(() => { const view = document.getElementById('view'); const on = n => n.getBoundingClientRect().width > 0;
       const money = [...view.querySelectorAll('.amt, .big, .stat b, .strip dd b, .hero-side b, .head b, .bud-v, .ins-sv, td.n')].filter(on);
@@ -436,29 +436,30 @@ test('every amount is set in tabular figures, and each screen has at most one pr
   });
 }));
 
-test('Home leads with the month\u2019s figures; what needs attention stands beside them from 1280px and under them on a phone', attempt(() => app, async () => {
+test('Home leads with two boxes of one size, side by side from 1100px and one under the other below that; the cards follow under both', attempt(() => app, async () => {
   const page = app.page;
   const boxes = () => page.eval(`(() => { const b = s => { const n = document.querySelector(s); if (n === null) return null; const r = n.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
-    return { hero: b('.home-hero'), att: b('.home-att'), where: b('.home-where'), view: b('#view'), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
-  for (const width of [1280, 1440, 2000]) {
+    return { hero: b('.home-hero'), tiles: b('.home-tiles'), low: b('.home-low'), view: b('#view'), over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      cut: [...document.querySelectorAll('.home-top b, .home-top small, .ht-l')].filter(n => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map(n => n.textContent) }; })()`);
+  for (const width of [1100, 1280, 1440, 1600, 2000]) {
     await page.setViewport(width, 900);
     await app.open('home');
     await app.idle();
-    const at = await boxes();
-    assert.ok(at.hero !== null && at.att !== null && at.where !== null, width + 'px: the three cards are drawn');
-    assert.ok(at.hero.top <= at.view.top + 60, `${width}px: the hero is ${at.hero.top - at.view.top}px down`);
-    assert.ok(at.att.left >= at.hero.right && Math.abs(at.att.top - at.hero.top) <= 2, `${width}px: ${JSON.stringify(at)}`);
-    // From 1500px (0.43) where the money went runs under both, the full width: no column ends long before the other.
-    assert.ok(at.att.right <= at.view.right + 1 && (width >= 1500 ? at.where.right <= at.view.right + 1 && at.where.top >= Math.max(at.hero.bottom, at.att.bottom) : at.where.right <= at.hero.right + 1), `${width}px: ${JSON.stringify(at)}`);
-    assert.equal(at.over, 0, width + 'px');
+    const at = await boxes(), where = `${width}px: ${JSON.stringify(at)}`;
+    assert.ok(at.hero.top <= at.view.top + 60, where);
+    assert.ok(Math.abs(at.hero.top - at.tiles.top) <= 1 && Math.abs(at.hero.bottom - at.tiles.bottom) <= 1 && Math.abs((at.hero.right - at.hero.left) - (at.tiles.right - at.tiles.left)) <= 1, where);
+    assert.ok(at.tiles.left > at.hero.right && Math.abs(at.tiles.right - at.view.right) <= 1 && at.low.top >= at.hero.bottom && Math.abs(at.low.right - at.view.right) <= 1, where);
+    assert.deepEqual([at.over, at.cut], [0, []], where);
   }
-  await page.setViewport(PHONE.width, PHONE.height);
-  await app.open('home');
-  await app.idle();
-  const phone = await boxes();
-  assert.ok(phone.hero.top < phone.att.top && phone.att.top < phone.where.top, JSON.stringify(phone));
-  assert.equal(phone.over, 0);
-  await assertSound(page, 'Home on a phone');
+  for (const width of [768, PHONE.width, 320]) {
+    await page.setViewport(width, PHONE.height);
+    await app.open('home');
+    await app.idle();
+    const at = await boxes(), where = `${width}px: ${JSON.stringify(at)}`;
+    assert.ok(at.hero.bottom < at.tiles.top && at.tiles.bottom < at.low.top, where);
+    assert.deepEqual([at.over, at.cut], [0, []], where);
+    await assertSound(page, `Home at ${width}px`);
+  }
   await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
 

@@ -4,7 +4,7 @@ import { LedgerAPI } from '../core/api.js';
 import { prefetchNear } from '../core/prefetch.js';
 import { el, esc, store } from '../core/utils.js';
 import { pageHead, toolbar, picker, card, chip, statStrip, message, emptyState, button, warning } from '../core/ui.js';
-import { trailOf, insightPlace } from '../core/trail.js';
+import { trailOf, trailFromHome, insightPlace } from '../core/trail.js';
 import { hbarChart, donutChart, donutLegend, seriesLegend, tipWords } from '../core/charts-bars.js';
 import { xyChart } from '../core/charts-xy.js';
 import { wireChart } from '../core/charts-tip.js';
@@ -119,7 +119,7 @@ export function insightTrail(s) {
 function _head(s, sub = '') {
   const trail = insightTrail(s);
   const title = trail.length > 0 ? trail[trail.length - 1].label : s.status === 'ok' ? s.data.title : s.lists?.title ?? 'Insights';
-  return pageHead(title, sub, '', trail);
+  return pageHead(title, sub, '', trailFromHome(state, 'insights', title, trail));
 }
 
 export function insightsPage(s) {

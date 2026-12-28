@@ -131,6 +131,17 @@ def test_a_month_shows_the_same_figures_after_it_has_left_the_sheet(live, connec
     months = ("2026-06", "2026-07")
     before = {month: {"home": ok(live.get(action="view_home", month=month)), "transactions": ok(live.get(action="view_transactions", month=month))} for month in months}
 
+    # What every figure of Home opens (0.56): Transactions narrowed to it, by kind or by group.
+    narrowed = {}
+    for month in months:
+        home = before[month]["home"]
+        links = [entry["go"] for entry in [*home["tiles"], *home["where"]["rows"], *home["where"]["split"]] if "go" in entry]
+        assert len(set(links)) > 6
+        for link in links:
+            _, how, value = link.split(":", 2)
+            narrowed[month, how, value] = ok(live.get(action="view_transactions", month=month, **{how: value}))
+    assert any(view["group_note"] != "" for view in narrowed.values())
+
     assert statuses(sync(live, connect, rate_source=no_rates)) == ALL_DONE
     for moment, gone in ((None, ("2026-06",)), (NOVEMBER, months)):
         if moment is not None:
@@ -169,6 +180,10 @@ def test_a_month_shows_the_same_figures_after_it_has_left_the_sheet(live, connec
             assert [line for line in diff(home, local.get("data")) if not line.startswith(_NOT_THE_MONTH)] == []
             local = _local(live, connect, f"/view/transactions?month={month}")
             assert [line for line in diff(before[month]["transactions"], local.get("data")) if _of_the_month(line)] == []
+            for (at, how, value), view in narrowed.items():
+                if at == month:
+                    local = _local(live, connect, f"/view/transactions?month={month}&{how}={value}")
+                    assert [line for line in diff(view, local.get("data")) if _of_the_month(line)] == [], (month, how, value)
 
 
 def _rows(tabs: dict, name: str) -> list[str]:

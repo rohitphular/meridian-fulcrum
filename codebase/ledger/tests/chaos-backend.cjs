@@ -59,7 +59,7 @@ test('each row the screens cannot count is named under the bell, first, by tab a
   assert.equal(items.length, 3);
   assert.equal(data.count, quiet + 3);
   assert.deepEqual(data.items.slice(0, 3), items, 'they come first');
-  assert.deepEqual(data.home.items.slice(0, 3), items);
+  assert.deepEqual([data.groups[0].title, data.groups[0].at.slice(0, 3)], ['To fix', [0, 1, 2]]);
   assert.match(items[0].text, /^In the sheet, row 2 of the accounts tab has a share that is not a number, so the whole account is counted\. Correct it in the sheet\.$/);
   assert.match(items[1].text, /row 3 of the transactions tab has an amount that is not a number above zero/);
   assert.match(items[2].text, /row 4 of the transactions tab has a date the app cannot read, so it is in no month/);

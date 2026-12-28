@@ -9,9 +9,11 @@
 //   month  — true for a screen about one month: the header shows the month picker
 //   sheetOnly — true for a screen that works on the sheet: for a month the
 //               sheet no longer holds it shows the held-in-Postgres card
+//   counted — true for the screen whose count, the bell's, stands beside it in the navigation
 //   headingTitle — true for a screen whose heading changes with what it is
 //               doing: the browser tab is named after the heading on screen
 import { renderAccounts } from './accounts.js';
+import { renderAlerts } from './alerts.js';
 import { renderBeneficiaries } from './beneficiaries.js';
 import { renderBudget } from './budget.js';
 import { renderCategories } from './categories.js';
@@ -26,6 +28,7 @@ import { renderTransactions } from './transactions.js';
 
 export const SECTIONS = [
   { key: 'home', label: 'Home', icon: 'home', render: renderHome, month: true },
+  { key: 'alerts', label: 'Alerts', icon: 'bell', render: renderAlerts, counted: true },
   { key: 'transactions', label: 'Transactions', icon: 'list', render: renderTransactions, month: true },
   { key: 'accounts', label: 'Accounts', icon: 'wallet', render: renderAccounts },
   { key: 'budget', label: 'Budget', icon: 'target', render: renderBudget, month: true, sheetOnly: true },

@@ -143,8 +143,6 @@ test('the layout rules of the review are in the stylesheet, each once', () => {
   for (const rule of [
     // One strip height from 720px, with a note or without.
     '.strip{min-height:82px}', '.strip:not(:has(small))>.strip-i{align-items:center}',
-    // Home: what needs attention is as tall as the cards beside it.
-    '.home-grid:not(.solo) .home-a{grid-row:1/span 4;grid-template-rows:subgrid}',
     // Goals: an opened card grows alone.
     '.goals:has(.row[aria-expanded="true"]){align-items:start}',
     // The form: an account is read whole, and an open list of categories holds no gap open.

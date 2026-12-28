@@ -116,24 +116,6 @@
    The same height on every screen, with the month picker or without it; what stands at the right keeps its place. */
 .top{min-height:calc(67px + var(--sat))}
 
-/* ── Home ─────────────────────────────────────────────────────────────────────
-   From 1500px the lead figure, the month's four figures and what needs attention are one row of one height: the strip
-   is two by two there, and each of the three fills the row. */
-@media(min-width:1500px){
-  .home-grid:not(.solo),.home-grid:not(.solo) .home-a{align-items:stretch}
-  .home-grid:not(.solo) .home-a{grid-template-rows:1fr;grid-auto-rows:auto}
-  .home-grid:not(.solo) .home-a>.strip.home-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;overflow:hidden;margin-bottom:14px}
-  .home-grid:not(.solo) .home-tiles>.strip-i{align-items:center;padding:12px 20px;border-left:0}
-  .home-grid:not(.solo) .home-tiles>.strip-i:nth-child(even){border-left:1px solid var(--hair)}
-  .home-grid:not(.solo) .home-tiles>.strip-i:nth-child(n+3){border-top:1px solid var(--hair)}
-  .home-grid:not(.solo) .home-tiles>.strip-i.lead dd b{font-size:var(--text-2xl);line-height:1.3}
-  .home-grid:not(.solo) .home-b{display:flex;flex-direction:column}
-  .home-grid:not(.solo) .home-b>.card:last-child{flex:1 1 auto}
-}
-
-/* With nothing under the figures yet (a new book), they have the body's width: no empty column beside them. */
-@media(min-width:1500px){.home-grid.solo:has(>.home-c:empty){grid-template-columns:minmax(0,1fr)}}
-
 /* ── Payees ───────────────────────────────────────────────────────────────── */
 @media(min-width:1280px){.rt.rt-payees{--rt-grid:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr) 52px minmax(84px,.9fr);--rt-end:136px;--rt-acts:28px}}
 /* Seven columns need the body's width: until 1600px the three summaries stand under the list, three to a row and of one
@@ -231,17 +213,6 @@
   .strip{min-height:82px}
   .strip:not(:has(small))>.strip-i{align-items:center}
   .strip:not(:has(small))>.strip-i>.ic{margin-top:0}
-}
-
-/* Home from 1500px: the sentences under the month's figures have rows of their own, so what needs attention is as tall
-   as the two cards beside it and no taller. (A column of the grid inside a column: the rows are the outer grid's.) */
-@media(min-width:1500px){
-  .home-grid:not(.solo) .home-a{grid-row:1/span 4;grid-template-rows:subgrid}
-  .home-grid:not(.solo) .home-b{grid-row:1}
-  .home-grid:not(.solo) .home-c{grid-row:5}
-  /* Where the money went, alone under the figures, is read in two columns: a bar is never the whole width of a wide window. */
-  .home-grid:not(.solo) .home-c>.card:only-child>.list{columns:2;column-gap:40px}
-  .home-grid:not(.solo) .home-c>.card:only-child>.list>.row{break-inside:avoid}
 }
 
 /* Goals: a card that is opened grows alone; the cards beside it keep their own height. */

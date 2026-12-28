@@ -215,7 +215,7 @@ test('an open row shows what can be done, the latest spending for that person an
   assert.match(open, /<button type="button" data-go="transactions:for:reena">/);
   await p.press({ dataset: { go: 'transactions:for:reena' } });
   assert.deepEqual(p.opened, ['transactions:for:reena']);
-  assert.match(read('app/core/places.js'), /if \(key === 'transactions' && rest\[0\] === 'for' && typeof rest\[1\] === 'string' && rest\[1\] !== ''\) s\.transactions = \{ \.\.\.s\.transactions, who: rest\[1\], status: 'idle', data: null, message: '', open: null \};/);
+  assert.match(read('app/core/places.js'), /if \(key === 'transactions' && rest\[0\] === 'for' && typeof rest\[1\] === 'string' && rest\[1\] !== ''\) s\.transactions = \{ \.\.\.s\.transactions, who: rest\[1\], group: '', via: false, status: 'idle', data: null, message: '', open: null \};/);
   // Tapped again it closes; someone with nothing recorded says so and has no link.
   await p.tap('reena');
   assert.equal(p.state.beneficiaries.open, null);

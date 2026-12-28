@@ -107,15 +107,13 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .goal-says{overflow-wrap:anywhere}
 .goal-acts{padding:0;justify-content:flex-start}
 .goals .scroll{margin:0}
-/* Home: what needs attention, and the Goals card */
+/* Alerts: a row of the list, on its screen and in the drawer; Home's Goals card */
 .att-list{list-style:none;margin:0;padding:0}
 .att-list li+li{border-top:1px solid var(--hair)}
 .att-row{width:100%;justify-content:flex-start;text-align:left;gap:12px;border:0;background:none;padding:8px 2px;min-height:56px;border-radius:8px;font-size:var(--text-md);font-weight:500}
 .att-row>span:not(.chip){flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .att-row>.ic{flex:none;width:16px;height:16px;color:var(--muted)}
 .att-row:hover{background:var(--row-hover)}
-button.link.att-more{min-height:44px;padding:0 8px;font-size:var(--text-md)}
-.home-att h2{margin-bottom:4px}
 .home-goals .row{align-items:flex-start}
 .home-goals .bar{margin:8px 0 6px}
 .home-goals .m,.goals .m{white-space:normal;overflow-wrap:anywhere}
@@ -249,19 +247,6 @@ input::placeholder{color:var(--muted);opacity:1}
   .tx-act>button{font-size:0;gap:0;width:44px;padding:0}
   .tx-act>button>.ic:first-child:not(:only-child){margin-left:0}
 }
-/* Home: the month's figures lead. On a wide window what needs doing stands beside them instead of over them. */
-.home-grid{display:grid;grid-template-columns:minmax(0,1fr);column-gap:var(--gap);align-items:start}
-.home-grid>*{min-width:0}
-.home-att .att-list{margin-bottom:0}
-@media(min-width:1280px){
-  .home-grid{grid-template-columns:minmax(0,1fr) minmax(340px,30%)}
-  .home-a{grid-column:1;grid-row:1}.home-b{grid-column:2;grid-row:1/span 2}.home-c{grid-column:1;grid-row:2}
-  .home-grid.solo{grid-template-columns:minmax(0,1fr)}
-}
-@media(min-width:1500px){
-  .home-grid.solo{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .home-grid.solo .home-a,.home-grid.solo .home-c{grid-row:1}.home-grid.solo .home-c{grid-column:2}
-}
 /* Payees on a narrow window: the list first, its three summaries after it. */
 @media(max-width:1099px){.pay-split{display:flex;flex-direction:column}.pay-split>#payTop{order:2;margin-top:var(--gap)}}
 #addPossible{margin-bottom:14px}
@@ -297,20 +282,6 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .acc-n{font-size:var(--text-base);white-space:nowrap}
 
 /* (Recurring on a narrow window: a long line takes a second line since round 5, as on every list; ledger-system.css.) */
-
-/* Home from 1500px: what needs doing stands beside the month's figures, and where the money went runs under both, its
-   cards side by side, so no column ends long before the other. */
-@media(min-width:1500px){
-  .home-grid:not(.solo){grid-template-columns:minmax(0,1fr) minmax(380px,34%)}
-  .home-grid:not(.solo) .home-a{grid-column:1;grid-row:1}
-  .home-grid:not(.solo) .home-b{grid-column:2;grid-row:1}
-  .home-grid:not(.solo) .home-c{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(480px,100%),1fr));column-gap:var(--gap);align-items:start}
-  /* the lead figure and its four tiles side by side, so the month's figures are about as tall as what stands beside them */
-  .home-grid:not(.solo) .home-a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:var(--gap);align-items:start}
-  .home-grid:not(.solo) .home-a>*{grid-column:1/-1;min-width:0}
-  .home-grid:not(.solo) .home-a>.home-hero{grid-column:1}
-  .home-grid:not(.solo) .home-a>.home-tiles{grid-column:2;grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 
 /* Settings: a value with a Change button beside it stands level with its label (the button is 44px tall, the label one line). */
 .kvt tr:has(button.link)>*{vertical-align:middle}

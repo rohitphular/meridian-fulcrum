@@ -13,6 +13,8 @@ from typing import Any
 from sheets.backend import stamp_text
 from views.figures import (
     DEBT_REPAYMENT,
+    DISCRETIONARY,
+    ESSENTIAL,
     GOLD_CODE,
     INCOME,
     INVEST,
@@ -30,6 +32,7 @@ from views.figures import (
     round_money,
     text_of,
 )
+from views.home_links import CATEGORY, DEBT, GO_ACCOUNTS, GO_FLOW, INVESTED, go_group, go_kind, group_note, group_of, group_total, tiles
 
 LIST_CAP = 250
 FORM_KINDS = (SPENDING, INCOME, TRANSFER, "adjustment")
@@ -106,14 +109,19 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
     def icon_of(key: str, fallback: str) -> str:
         return text_of(book.categories[key]["icon"]) if key in book.categories and text_of(book.categories[key]["icon"]) != "" else fallback
 
-    parts = [("spending", "Spending", spending), ("debt", "Debt repaid", repaid), ("invest", "Invested", invested), ("left", "Left over", left)]
+    parts = [
+        ("spending", "Spending", spending, go_kind(SPENDING)),
+        ("debt", "Debt repaid", repaid, go_group(DEBT)),
+        ("invest", "Invested", invested, go_group(INVESTED)),
+        ("left", "Left over", left, GO_FLOW),
+    ]
     whole = 0.0
-    for _, _, amount in parts:
+    for _, _, amount, _ in parts:
         whole += max(0.0, amount)
 
-    rows = figures["categories"] + [
-        {"key": DEBT_REPAYMENT, "label": "Debt repaid", "icon": icon_of(DEBT_REPAYMENT, "card"), "tone": TRANSFER, "badge": "transfer", "amount": repaid},
-        {"key": INVEST, "label": "Invested", "icon": icon_of(INVEST, "chart"), "tone": TRANSFER, "badge": "transfer", "amount": invested},
+    rows = [{**row, "go": go_group(CATEGORY + row["key"])} for row in figures["categories"]] + [
+        {"key": DEBT_REPAYMENT, "label": "Debt repaid", "icon": icon_of(DEBT_REPAYMENT, "card"), "tone": TRANSFER, "badge": "transfer", "go": go_group(DEBT), "amount": repaid},
+        {"key": INVEST, "label": "Invested", "icon": icon_of(INVEST, "chart"), "tone": TRANSFER, "badge": "transfer", "go": go_group(INVESTED), "amount": invested},
     ]
     for row in rows:
         row["amount"] = round_money(row["amount"])
@@ -130,6 +138,7 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
         # Where that is done, drawn with the sentence when there is one (0.53, ratesLink_ in api/settings-sections.gs): Settings, on its Rates section.
         "note_link": {"label": "Open Rates", "icon": "coins", "section": "settings:rates"},
         "left_over": {
+            "go": GO_FLOW,
             "label": "Left over",
             "amount": amount_text(left),
             "text": total(left),
@@ -138,7 +147,7 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
             "status_text": "Short this month" if left < 0 else "Surplus" if left > 0 else "",
             "status_icon": "alert" if left < 0 else "check",
         },
-        "net_worth": {"label": "Net worth", "amount": amount_text(net_worth), "text": total(net_worth), "note": "all accounts, today"},
+        "net_worth": {"label": "Net worth", "go": GO_ACCOUNTS, "amount": amount_text(net_worth), "text": total(net_worth), "note": "all accounts, today"},
         "bar": {
             "label": "How the month\u2019s income was used",
             "show": whole > 0,
@@ -153,21 +162,17 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
                 {
                     "key": key,
                     "label": name,
+                    "go": go,
                     "amount": amount_text(amount),
                     "text": total(amount),
                     "show": amount > 0,
                     "percent": _percent(max(0.0, amount), whole),
                     "share_text": _bar_share(amount, _percent(max(0.0, amount), whole)),
                 }
-                for key, name, amount in parts
+                for key, name, amount, go in parts
             ],
         },
-        "tiles": [
-            {"key": "income", "label": "Income", "amount": amount_text(income), "text": total(income), "tone": "pos"},
-            {"key": "spending", "label": "Spending", "amount": amount_text(spending), "text": total(spending), "tone": ""},
-            {"key": "debt", "label": "Debt repaid", "amount": amount_text(repaid), "text": total(repaid), "tone": ""},
-            {"key": "invest", "label": "Invested", "amount": amount_text(invested), "text": total(invested), "tone": ""},
-        ],
+        "tiles": tiles(book, month, figures),
         "essential": {"amount": amount_text(essential), "text": total(essential)},
         "discretionary": {"amount": amount_text(discretionary), "text": total(discretionary)},
         "borrowed": {
@@ -203,9 +208,9 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
             "title": "Where it went",
             "split": [
                 {"text": "Of " + total(spending) + " spent, ", "strong": False},
-                {"text": total(essential), "strong": True},
+                {"text": total(essential), "strong": True, "go": go_group(ESSENTIAL)},
                 {"text": " was essential and ", "strong": False},
-                {"text": total(discretionary), "strong": True},
+                {"text": total(discretionary), "strong": True, "go": go_group(DISCRETIONARY)},
                 {"text": " discretionary.", "strong": False},
             ]
             if spending > 0
@@ -217,6 +222,7 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
                     "icon": row["icon"],
                     "tone": row["tone"],
                     "badge": row["badge"],
+                    "go": row["go"],
                     "amount": amount_text(row["amount"]),
                     "text": total(row["amount"]),
                     "share_text": _share(row["amount"], income),
@@ -285,7 +291,10 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
     who_filter = text_of(params.get("beneficiary")) if text_of(params.get("beneficiary")) != "" and text_of(params.get("beneficiary")) in names else ""
     search = text_of(params.get("q"))
     needle = search.lower()
-    filtered = kind_filter != "" or sub_filter != "" or who_filter != "" or needle != ""
+    # What one figure of Home is made of (0.56), or None; `alone` when the list is that figure and nothing narrower.
+    narrowed = group_of(book, params.get("group"))
+    filtered = kind_filter != "" or sub_filter != "" or who_filter != "" or needle != "" or narrowed is not None
+    alone = sub_filter == "" and who_filter == "" and needle == "" and (kind_filter == "") != (narrowed is None)
 
     def payee_of(row: dict[str, Any]) -> str:
         return book.payees.get(row["payee_id"] or "", "")
@@ -308,6 +317,8 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
         if kind_filter != "" and (category is None or text_of(category["kind_key"]) != kind_filter):
             continue
         if sub_filter != "" and text_of(row["subcategory_key"]) != sub_filter:
+            continue
+        if narrowed is not None and not narrowed.has(row, category):
             continue
         if needle != "":
             name = text_of(row["subcategory_key"]) if category is None else text_of(category["subcategory_value"])
@@ -409,6 +420,11 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
         )
 
     count = len(entries)
+    totals_text = (
+        f"in {book.money(income, display, 0)} \u00b7 out {book.money(spending, display, 0)}"
+        if narrowed is None
+        else group_total(book, narrowed, [row for row, _, _ in entries], in_display, income, spending)
+    )
     truncated = count > LIST_CAP
     label = month_label(month)
     converted_note = f"Totals are in {display}. A row in another currency shows its own amount, with about what that was in {display} on its day under it." if converted else ""
@@ -417,9 +433,14 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
         "month_label": label,
         "display_currency": display,
         "count": count,
-        "summary": "" if count == 0 else f"{count} {'transaction' if count == 1 else 'transactions'} \u00b7 in {book.money(income, display, 0)} \u00b7 out {book.money(spending, display, 0)}",
+        "summary": "" if count == 0 else f"{count} {'transaction' if count == 1 else 'transactions'} \u00b7 " + totals_text,
         "note": "" if not missing else "There is no exchange rate for " + ", ".join(missing) + " on some of these dates, so those amounts are left out of the totals.",
-        "empty_text": f"Nothing in {label} matches." if filtered else f"Nothing recorded in {label}.",
+        "group_note": group_note(book, narrowed, month) if alone and narrowed is not None and count > 0 else "",
+        "empty_text": f"Nothing under {kind_names[kind_filter] if narrowed is None else narrowed.label} in {label}."
+        if alone
+        else f"Nothing in {label} matches."
+        if filtered
+        else f"Nothing recorded in {label}.",
         "filtered": filtered,
         "filter": {
             "kind": kind_filter,
@@ -427,6 +448,8 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
             "subcategory_key": sub_filter,
             "subcategory_value": "" if sub_filter == "" else text_of(categories[sub_filter]["subcategory_value"]),
             "beneficiary": who_filter,
+            "group": "" if narrowed is None else narrowed.key,
+            "group_value": "" if narrowed is None else narrowed.label,
             "beneficiary_value": "" if who_filter == "" else "For " + names[who_filter],
         },
         "kinds": kinds,

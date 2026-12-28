@@ -1,9 +1,8 @@
 // Version 0.33, browser side: what needs attention. One answer
-// (view_attention) is drawn in three places: the bell in the header, the card
-// at the top of Home (with Home's Goals card), and the badge on the installed
+// (view_attention) is drawn by the bell in the header and its drawer, on the
+// Alerts screen (0.56), as Home's Goals card and as the badge on the installed
 // app's icon. The page decides nothing about it: what is listed, in what
-// order, how many Home shows, the words and where each item leads are the
-// server's.
+// groups and order, the words and where each item leads are the server's.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -112,25 +111,21 @@ test('the api has viewAttention: a GET with nothing in it, remembered like any s
   assert.match(api, /const _remembers = params => params\.action === 'get_options' \|\| String\(params\.action\)\.startsWith\('view_'\);/);
 });
 
-test('Home\u2019s card: the items the server chose for Home, in its order and words, and its sentence for the rest; nothing when there is nothing', async () => {
-  const { attentionCard } = await load('app/core/attention.js');
+test('Alerts: the server\u2019s groups as cards, in its order and words, under its line; loading, a failure with a way to try again, and an empty list each say so', async () => {
+  const { alertsPage } = await load('app/sections/alerts.js');
   const { esc } = await load('_shared/utils.js');
   const data = server().view();
-  assert.deepEqual([data.count, data.home.items.length, data.home.more_text], [7, 5, 'and 2 more']);
-  const html = attentionCard(data);
-  assert.ok(html.startsWith(`<div class="card home-att"><div class="card-h"><h2>${esc(data.home.title)}</h2></div><ul class="att-list">`));   // the one card header (0.46)
-  assert.deepEqual([...strip(html).matchAll(/<button type="button" class="att-row" data-att="home" data-index="(\d)"><span class="chip (\w*)"><\/span><span>([^<]*)<\/span><\/button>/g)].map(match => [match[1], match[2], match[3]]),
-    data.home.items.map((item, i) => [String(i), item.tone, esc(item.text)]));
-  assert.ok(strip(html).includes(`<button type="button" class="link att-more" id="homeAttMore">${esc(data.home.more_text)}</button>`));
+  const html = alertsPage({ status: 'ok' }, data);
+  assert.ok(html.startsWith(`<div class="ph">`) && html.includes(`<h1>${esc(data.title)}</h1><p class="sub">${esc(data.summary)}</p>`), html.slice(0, 200));
+  assert.deepEqual([...html.matchAll(/<div class="card"><div class="card-h"><h2>([^<]*)<\/h2><\/div><ul class="att-list">/g)].map(match => match[1]), data.groups.map(group => esc(group.title)));
+  assert.deepEqual([...strip(html).matchAll(/data-att data-index="(\d+)"><span class="chip (\w*)"><\/span><span>([^<]*)<\/span><\/button>/g)].map(match => [match[1], match[2], match[3]]),
+    data.groups.flatMap(group => group.at).map(i => [String(i), data.items[i].tone, esc(data.items[i].text)]));
   assert.equal(await leftover(html, data), '');
-  // The page shows what it is given: six if the server sends six, in the order sent, and no sentence when there is none.
-  const six = JSON.parse(JSON.stringify(data));
-  six.home.items = data.items.slice(0, 6).reverse(); six.home.more_text = '';
-  const other = attentionCard(six);
-  assert.deepEqual([other.split('class="att-row"').length - 1, other.includes('homeAttMore')], [6, false]);
-  assert.ok(other.indexOf(esc(six.home.items[0].text)) < other.indexOf(esc(six.home.items[5].text)));
-  // Nothing at all: no card, not an empty one.
-  for (const none of [null, undefined, {}, { home: null }, { home: { title: 'x', items: [] } }, server({ quiet: true }).view()]) assert.equal(attentionCard(none), '');
+  const quiet = server({ quiet: true }).view();
+  assert.ok(alertsPage({ status: 'ok' }, quiet).includes(esc(quiet.empty_text)) && !alertsPage({ status: 'ok' }, quiet).includes('att-row'));
+  assert.ok(alertsPage({ status: 'loading', message: '' }, null).includes('Loading alerts'));
+  const failed = alertsPage({ status: 'failed', message: 'No <net>.' }, null);
+  assert.ok(failed.includes('No &lt;net&gt;.') && failed.includes('id="alertsRetry"'));
 });
 
 test('Home\u2019s Goals card: each goal\u2019s name and state, a bar as wide as the server says with its figures as text, the one sentence, and the link; nothing when there is no open goal', async () => {
@@ -152,30 +147,27 @@ test('Home\u2019s Goals card: each goal\u2019s name and state, a bar as wide as 
   for (const none of [null, {}, { goals: null }, { goals: { rows: [] } }, server({ quiet: true }).view()]) assert.equal(goalsCard(none), '');
 });
 
-test('on Home: the attention card is the first thing under the heading and the Goals card is on the page; both come and go with the answer', async () => {
+test('on Home: what needs attention is not there any more, only the Goals card, which comes and goes with the answer', async () => {
   const s = server();
   const p = await page(s);
   await p.showHome();
-  // Home is drawn before the answer is here: no cards, and Home asked for nothing about attention itself.
-  assert.deepEqual([p.html().includes('home-att'), p.html().includes('home-goals'), p.seen.includes('view_attention')], [false, false, false]);
+  // Home is drawn before the answer is here: no card, and Home asked for nothing about attention itself.
+  assert.deepEqual([p.html().includes('home-goals'), p.seen.includes('view_attention')], [false, false]);
   await p.att.loadAttention();
   assert.deepEqual(p.events, ['lg:attention']);
   await p.showHome();   // what main.js does on lg:attention when Home is showing
   const html = p.html();
-  // Since 0.42 the month's figures lead, and the attention card opens the block after them.
-  assert.match(html, /^<div id="homeRoot"><div class="ph">[\s\S]*?<\/div><div class="home-grid"><div class="home-a"><div class="card hero home-hero">/);
-  assert.match(html, /<div class="home-b"><div class="card home-att">/);
-  assert.ok(html.indexOf('home-hero') < html.indexOf('home-att') && html.indexOf('home-att') < html.indexOf('class="home-c"'));
-  assert.ok(html.indexOf('home-goals') > html.indexOf('home-att'));
-  assert.equal(html.split('class="att-row"').length - 1, 5);
-  // The main page wires it: the cards are drawn again when the answer arrives.
-  assert.match(read('app/main.js'), /document\.addEventListener\('lg:attention', \(\) => \{ if \(state\.section === 'home'\) redrawSection\(\); \}\);/);
+  // Since 0.56 the month's two boxes lead, side by side, and the goals are among the cards under them.
+  assert.match(html, /^<div id="homeRoot"><div class="ph">[\s\S]*?<\/div><div class="home-top"><div class="card hero home-hero">/);
+  assert.ok(html.indexOf('home-hero') < html.indexOf('home-tiles') && html.indexOf('home-tiles') < html.indexOf('class="home-low"') && html.indexOf('class="home-low"') < html.indexOf('home-goals'));
+  assert.equal(html.includes('att-row'), false);
+  // The main page wires it: Home and Alerts are drawn again when the answer arrives.
+  assert.match(read('app/main.js'), /document\.addEventListener\('lg:attention', \(\) => \{ if \(state\.section === 'home' \|\| state\.section === 'alerts'\) redrawSection\(\); \}\);/);
   assert.match(read('app/sections/home.js'), /mount\.innerHTML = `<div id="homeRoot">\$\{homePage\(state\.home, shownAttention\(\)\)\}<\/div>`;/);
-  // Nothing to say: Home is as it was before 0.33.
   const quiet = await page(server({ quiet: true }));
   await quiet.att.loadAttention();
   await quiet.showHome();
-  assert.deepEqual([quiet.html().includes('home-att'), quiet.html().includes('home-goals'), quiet.html().includes('att-row')], [false, false, false]);
+  assert.equal(quiet.html().includes('home-goals'), false);
 });
 
 test('the bell: hidden at zero, otherwise the server\u2019s count on it and the server\u2019s sentence as its name; gone when the app locks', async () => {
@@ -203,7 +195,7 @@ test('the bell: hidden at zero, otherwise the server\u2019s count on it and the 
   // The page has the bell in its header, hidden until there is something, and the list it opens.
   const index = read('app/index.html');
   assert.ok(index.includes('<button type="button" id="attentionBell" class="icb bell" aria-haspopup="dialog" hidden></button>'));
-  assert.ok(index.includes('<dialog class="outbox" id="attentionDialog" aria-labelledby="attentionTitle"><div id="attentionBody"></div></dialog>'));
+  assert.ok(index.includes('<dialog class="drawer" id="attentionDialog" aria-labelledby="attentionTitle"><div id="attentionBody"></div></dialog>'));
   assert.ok(index.indexOf('id="outboxPill"') < index.indexOf('id="attentionBell"') && index.indexOf('id="attentionBell"') < index.indexOf('id="ccyBadge"'));
   assert.ok(index.includes("'core/attention.js'"));
 });
@@ -250,8 +242,9 @@ test('it is asked for once after sign-in and once after every change, never with
   assert.match(main, /if \(startAuth\(\)\) \{ state\.locked = false; paintPill\(\); loadSettings\(\); loadAttention\(\); showSection\(store\.get\('section'\)\); sendOutbox\(\); \}/);
   const reload = main.split("addEventListener('lg:reload'")[1].split('});')[0];
   assert.ok(reload.includes('loadAttention();') && reload.indexOf('if (state.locked) return;') < reload.indexOf('loadAttention();'));
-  // No section asks for it, and showing a section does not.
-  for (const file of fs.readdirSync(path.join(ROOT, 'app/sections'))) assert.equal(/viewAttention|loadAttention/.test(read('app/sections/' + file)), false, file);
+  // No section asks for it, and showing a section does not. Alerts asks once more only when Try again is pressed.
+  assert.deepEqual([...read('app/sections/alerts.js').matchAll(/loadAttention\(\)[^\n]*/g)].map(match => match[0]), ['loadAttention(); _repaint(); return; }']);
+  for (const file of fs.readdirSync(path.join(ROOT, 'app/sections')).filter(name => name !== 'alerts.js')) assert.equal(/viewAttention|loadAttention/.test(read('app/sections/' + file)), false, file);
   for (const file of ['app/core/nav.js', 'app/core/paint.js', 'app/core/header.js']) assert.equal(/viewAttention|loadAttention/.test(read(file)), false, file);
   const p = await page(server());
   await p.att.loadAttention();
@@ -303,18 +296,18 @@ test('an answer that was overtaken, or that arrives after a lock, is dropped; on
   bad = true;
   p.LedgerAPI.forget();
   await p.att.loadAttention();
-  assert.deepEqual([p.state.attention.status, p.state.attention.data, p.bell.hidden, p.att.attentionCard(p.att.shownAttention()), p.att.goalsCard(p.att.shownAttention())], ['failed', null, true, '', '']);
+  assert.deepEqual([p.state.attention.status, p.state.attention.data, p.bell.hidden, p.att.goalsCard(p.att.shownAttention())], ['failed', null, true, '']);
   await p.showHome();
-  assert.ok(p.html().includes('id="homeRoot"') && !p.html().includes('home-att') && !p.html().includes('failRoot'));
+  assert.ok(p.html().includes('id="homeRoot"') && !p.html().includes('home-goals') && !p.html().includes('failRoot'));
   const { attentionReadable } = p.att;
   const good = s.view();
   assert.equal(attentionReadable(good), true);
-  for (const wrong of [null, {}, { ...good, count: '7' }, { ...good, count: -1 }, { ...good, items: null }, { ...good, items: [{}] }, { ...good, home: { items: [null] } }, { ...good, home: 5 }, { ...good, goals: { rows: [null] } }, { ...good, goals: 'x' }, { ...good, title: null }]) {
+  for (const wrong of [null, {}, { ...good, count: '7' }, { ...good, count: -1 }, { ...good, items: null }, { ...good, items: [{}] }, { ...good, groups: null }, { ...good, groups: [{ title: 'x' }] }, { ...good, summary: undefined }, { ...good, goals: { rows: [null] } }, { ...good, goals: 'x' }, { ...good, title: null }]) {
     assert.equal(attentionReadable(wrong), false, JSON.stringify(wrong).slice(0, 80));
   }
 });
 
-test('the bell opens the whole list; a row leads where the server says: the section, the month when it names one, and the row', async () => {
+test('the bell opens the drawer with the whole list in its groups; a row leads where the server says: the section, the month when it names one, and the row', async () => {
   const s = server();
   const p = await page(s);
   const { esc } = await load('_shared/utils.js');
@@ -324,15 +317,16 @@ test('the bell opens the whole list; a row leads where the server says: the sect
   for (const fn of p.bell.listeners.click) fn({});
   assert.equal(p.dialog.open, true);
   const list = strip(p.body.innerHTML);
-  assert.ok(list.startsWith(`<div class="ob-head"><h2 id="attentionTitle">${esc(data.title)}</h2><button type="button" class="icb" data-act="close" aria-label="${esc(data.close_label)}"></button></div><ul class="att-list">`));
-  assert.deepEqual([...list.matchAll(/data-att="all" data-index="(\d+)"><span class="chip (\w*)"><\/span><span>([^<]*)<\/span>/g)].map(match => [Number(match[1]), match[2], match[3]]), data.items.map((item, i) => [i, item.tone, esc(item.text)]));
+  assert.ok(list.startsWith(`<div class="dr-head"><div><h2 id="attentionTitle">${esc(data.title)}</h2><p class="sub">${esc(data.summary)}</p></div><button type="button" class="icb" data-act="close" aria-label="${esc(data.close_label)}"></button></div><div class="dr-body"><h3 class="att-group">${esc(data.groups[0].title)}</h3><ul class="att-list">`));
+  assert.ok(list.endsWith(`<div class="dr-foot"><button type="button" data-act="open">${esc(data.open_label)}</button></div>`));
+  assert.deepEqual([...list.matchAll(/data-att data-index="(\d+)"><span class="chip (\w*)"><\/span><span>([^<]*)<\/span>/g)].map(match => [Number(match[1]), match[2], match[3]]), data.items.map((item, i) => [i, item.tone, esc(item.text)]));
   assert.equal(await leftover(p.body.innerHTML, data), '');
 
   // An overdue day in last month: the month changes, the row is opened, the section is shown, and the list shuts.
   const old = data.items.findIndex(item => item.month === '2026-11');
   assert.ok(old >= 0);
   p.events.length = 0;
-  p.click('attentionDialog', { dataset: { att: 'all', index: String(old) } });
+  p.click('attentionDialog', { dataset: { att: '', index: String(old) } });
   assert.deepEqual([p.state.month, p.state.recurring.open, p.events, p.dialog.open, p.body.innerHTML], ['2026-11', s.made.old + ':2026-11-28', ['lg:month', 'lg:open recurring'], false, '']);
   // The same month again: no month event.
   p.state.month = '2026-12';
@@ -345,6 +339,11 @@ test('the bell opens the whole list; a row leads where the server says: the sect
   p.att.followItem(data.items.find(item => item.kind === 'reconcile'));
   p.att.followItem(data.items.find(item => item.kind === 'goal'));
   assert.deepEqual([p.state.accounts.open, p.state.goals.open, p.state.month, p.events], [s.ids.bank, s.made.goal, '2026-12', ['lg:open accounts', 'lg:open goals']]);
+  // The button at its foot opens the screen with the same list.
+  p.events.length = 0;
+  for (const fn of p.bell.listeners.click) fn({});
+  p.click('attentionDialog', { dataset: { act: 'open' } });
+  assert.deepEqual([p.dialog.open, p.events], [false, ['lg:open alerts']]);
   // Close, and a press on the dimmed page, shut it; a press that is not on a row does nothing.
   for (const fn of p.bell.listeners.click) fn({});
   p.click('attentionDialog', { dataset: { act: 'close' } });
@@ -353,44 +352,49 @@ test('the bell opens the whole list; a row leads where the server says: the sect
   for (const fn of p.dialog.listeners.click) fn({ target: p.dialog });
   assert.equal(p.dialog.open, false);
   p.events.length = 0;
-  p.att.followItem(null); p.att.followItem({ text: 'x' }); p.att.followItem(p.att.itemAt(data, 'all', '99'));
+  p.att.followItem(null); p.att.followItem({ text: 'x' }); p.att.followItem(p.att.itemAt(data, '99'));
   assert.deepEqual(p.events, []);
-  assert.deepEqual([p.att.itemAt(data, 'home', '0'), p.att.itemAt(data, 'all', '6'), p.att.itemAt(null, 'all', '0'), p.att.itemAt(data, 'home', '5')], [data.home.items[0], data.items[6], null, null]);
+  assert.deepEqual([p.att.itemAt(data, '0'), p.att.itemAt(data, '6'), p.att.itemAt(null, '0')], [data.items[0], data.items[6], null]);
   // The list follows the answer: when nothing is left it shuts itself.
   for (const fn of p.bell.listeners.click) fn({});
-  p.state.attention.data = { ...data, count: 0, items: [], home: null };
+  p.state.attention.data = { ...data, count: 0, items: [], groups: [] };
   p.att.paintBell();
   assert.deepEqual([p.dialog.open, p.bell.hidden], [false, true]);
 });
 
-test('on Home a row leads the same way, "and N more" opens the whole list, and the Goals link opens Goals', async () => {
+test('on Alerts a row leads the same way; Try again asks once more; on Home the Goals link opens Goals', async () => {
   const s = server();
   const p = await page(s);
+  const { renderAlerts } = await load('app/sections/alerts.js');
   p.att.initAttention();
   await p.att.loadAttention();
-  await p.showHome();
   const data = p.state.attention.data;
+  p.state.section = 'alerts';
+  renderAlerts(p.dom.mount);
   p.events.length = 0;
-  p.click('homeRoot', { id: '', dataset: { att: 'home', index: '0' } });
-  const first = data.home.items[0];
-  assert.deepEqual([p.events.at(-1), p.state[first.section].open], ['lg:open ' + first.section, first.open]);
-  p.click('homeRoot', { id: 'homeAttMore', dataset: {} });
-  assert.deepEqual([p.dialog.open, p.body.innerHTML.split('class="att-row"').length - 1], [true, 7]);
+  p.click('alertsRoot', { id: '', dataset: { att: '', index: '0' } });
+  assert.deepEqual([p.events.at(-1), p.state[data.items[0].section].open], ['lg:open ' + data.items[0].section, data.items[0].open]);
+  const asked = p.seen.filter(action => action === 'view_attention').length;
+  p.LedgerAPI.forget();
+  p.click('alertsRoot', { id: 'alertsRetry', dataset: {} });
+  await settle();
+  assert.equal(p.seen.filter(action => action === 'view_attention').length, asked + 1);
+  await p.showHome();
   p.events.length = 0;
   p.click('homeRoot', { id: 'homeGoals', dataset: {} });
   assert.deepEqual(p.events, ['lg:open goals']);
 });
 
-test('nothing the server sends reaches the page as markup, in the card, the Goals card, the list or the bell', async () => {
+test('nothing the server sends reaches the page as markup, on Alerts, in the Goals card, the drawer or the bell', async () => {
   const att = await load('app/core/attention.js');
   const data = server().view();
   // A name typed by a person is in a sentence, and is escaped there.
   assert.ok(data.items.some(item => item.text.includes('<img src=x')));
-  assert.equal(/<img|<b>fund/.test(att.attentionCard(data) + att.goalsCard(data) + att.attentionList(data)), false);
+  assert.equal(/<img|<b>fund/.test(att.alertGroups(data, 'card') + att.goalsCard(data) + att.attentionList(data)), false);
   const keep = ['tone', 'icon', 'percent'];
   const spoil = node => { for (const [key, value] of Object.entries(node)) { if (typeof value === 'string') { if (!keep.includes(key) && value !== '') node[key] = NASTY; } else if (value !== null && typeof value === 'object') spoil(value); } };
   spoil(data);
-  for (const html of [att.attentionCard(data), att.goalsCard(data), att.attentionList(data)]) {
+  for (const html of [att.alertGroups(data, 'card'), att.goalsCard(data), att.attentionList(data)]) {
     assert.equal(/<img|onerror=alert\(1\)>|"Tom's"/.test(strip(html)), false);
     assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt; &amp; &quot;Tom&#39;s&quot;'));
   }
@@ -401,15 +405,14 @@ test('nothing the server sends reaches the page as markup, in the card, the Goal
   assert.equal(p.bell.attributes['aria-label'], NASTY);   // an attribute set as text, not written as markup
 });
 
-test('the module works nothing out: no counting, no sorting, no cutting to five, no dates, no words of its own about what is due', () => {
+test('the module works nothing out: no counting, no sorting, no dates, no words of its own about what is due', () => {
   const source = read('app/core/attention.js').replace(/\/\/.*$/gm, '');
   assert.equal(/\.sort\(|\.slice\(|\.filter\(|\.length\s*[-+><]|Math\.|new Date|Date\.now|toLocaleString|Intl\./.test(source), false);
-  assert.equal(/overdue|due |reconcil|behind|reached|\bmore\b(?!_text)/i.test(source.replace(/more_text|att-more|homeAttMore/g, '')), false);
+  assert.equal(/overdue|due |reconcil|behind|reached|\bmore\b(?!_text)/i.test(source.replace(/more_text/g, '')), false);
   assert.equal(/fetch\(|XMLHttpRequest|localStorage|sessionStorage|getElementById/.test(source), false);
   assert.deepEqual([...source.matchAll(/LedgerAPI\.(\w+)/g)].map(match => match[1]), ['viewAttention']);
-  // Home adds nothing either: it places the two cards and passes presses on.
-  const home = read('app/sections/home.js');
-  assert.ok(home.includes('attentionCard(attention) + goalsCard(attention)'));
+  // Home places its Goals card, and Alerts only draws the groups.
+  assert.ok(read('app/sections/home.js').includes('${goalsCard(attention)}') && read('app/sections/alerts.js').includes("alertGroups(data, 'card')"));
 });
 
 test('the styles: the bell is a 44px control that gives way on a narrow phone as the outbox pill does, and a row is a full-width target of at least 44px', () => {

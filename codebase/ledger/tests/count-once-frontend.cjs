@@ -32,7 +32,7 @@ test('the sentence about cards is drawn once, straight after the tiles, in quiet
   const html = homePage({ status: 'ok', data, message: '' });
   const note = '<p class="sub home-cards">£100 paid to credit card accounts is not counted here: what was bought on them is already in Spending.</p>';
   assert.equal(html.split(note).length, 2);
-  assert.ok(html.includes('<dt>Invested</dt><dd><b>£0</b></dd></div></div></dl>' + note), html.slice(html.indexOf('Invested'), html.indexOf('Invested') + 200));   // the tiles are the one strip (0.46)
+  assert.ok(/<div class="card home-tiles">[\s\S]*?<\/div><p class="sub home-cards">/.test(html) && html.indexOf('home-tiles') < html.indexOf(note) && html.indexOf(note) < html.indexOf('home-low'));
   assert.ok(text(html).includes('Spending 5% Debt repaid 3% Invested 0% Left over 93%'));
   assert.ok(html.includes('<b class="big pos">£1,850</b>'));
   // Quiet: not a warning, not red.

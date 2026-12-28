@@ -137,6 +137,7 @@ function netWorthMonths_(display, today) {
     const missing = Array.isArray(payload.missing_rates) ? payload.missing_rates.filter(function(code) { return typeof code === 'string' && code !== ''; }) : [];
     return {
       month:       month,
+      go:          HOME_GO_WORTH,
       label:       monthOption_(month).short_label + (whole ? '' : ', to ' + shortDay_(asOf).split(' ').slice(0, 2).join(' ')),
       amount:      amountText_(net),
       text:        money(net, code, 0),
@@ -320,7 +321,8 @@ function buildHomeView_(month, display, today) {
   const noRate = {};
   const wanted = {};
   wanted[month] = true;
-  const sums = monthSums_(wanted, display, categories, accountOf, spendableDebtSubtypes_(categories), noRate)[month];
+  const cardLike = spendableDebtSubtypes_(categories);
+  const sums = monthSums_(wanted, display, categories, accountOf, cardLike, noRate)[month];
   const income = sums.income, spending = sums.spending, essential = sums.essential, discretionary = sums.discretionary;
   const repaid = sums.repaid, cards = sums.cards, costRepaid = sums.costRepaid, invested = sums.invested, borrowed = sums.borrowed, count = sums.count;
   const cardKinds = sums.cardKinds, byCategory = sums.byCategory, left = sums.left;
@@ -341,19 +343,19 @@ function buildHomeView_(month, display, today) {
   // The bar: how the income was used. A part below zero has no segment; when
   // the month is short the three uses fill the bar between them.
   const parts = [
-    { key: 'spending', label: 'Spending',    amount: spending },
-    { key: 'debt',     label: 'Debt repaid', amount: repaid },
-    { key: 'invest',   label: 'Invested',    amount: invested },
-    { key: 'left',     label: 'Left over',   amount: left },
+    { key: 'spending', label: 'Spending',    amount: spending, go: homeGoKind_(SPENDING_KIND) },
+    { key: 'debt',     label: 'Debt repaid', amount: repaid,   go: homeGoGroup_(TRANSACTION_GROUP_DEBT) },
+    { key: 'invest',   label: 'Invested',    amount: invested, go: homeGoGroup_(TRANSACTION_GROUP_INVEST) },
+    { key: 'left',     label: 'Left over',   amount: left,     go: HOME_GO_FLOW },
   ];
   let whole = 0;
   parts.forEach(function(part) { whole += Math.max(0, part.amount); });
 
   // Where it went: spending by category, then the two transfers that use
   // income. Largest first; nothing at zero or below.
-  const rows = Object.keys(byCategory).map(function(key) { return byCategory[key]; }).concat([
-    { key: HOME_DEBT_REPAYMENT, label: 'Debt repaid', icon: iconOf(HOME_DEBT_REPAYMENT, 'card'), tone: TRANSFER_KIND, badge: 'transfer', amount: repaid },
-    { key: HOME_INVEST,         label: 'Invested',    icon: iconOf(HOME_INVEST, 'chart'),        tone: TRANSFER_KIND, badge: 'transfer', amount: invested },
+  const rows = Object.keys(byCategory).map(function(key) { return Object.assign(byCategory[key], { go: homeGoGroup_(TRANSACTION_GROUP_CATEGORY + key) }); }).concat([
+    { key: HOME_DEBT_REPAYMENT, label: 'Debt repaid', icon: iconOf(HOME_DEBT_REPAYMENT, 'card'), tone: TRANSFER_KIND, badge: 'transfer', amount: repaid, go: homeGoGroup_(TRANSACTION_GROUP_DEBT) },
+    { key: HOME_INVEST,         label: 'Invested',    icon: iconOf(HOME_INVEST, 'chart'),        tone: TRANSFER_KIND, badge: 'transfer', amount: invested, go: homeGoGroup_(TRANSACTION_GROUP_INVEST) },
   ]).map(function(row) { row.amount = roundMoney_(row.amount); return row; })
     .filter(function(row) { return row.amount > 0; })
     .sort(function(a, b) { return b.amount - a.amount || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0); });
@@ -371,6 +373,7 @@ function buildHomeView_(month, display, today) {
     // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
     note_link:        ratesLink_(),
     left_over: {
+      go:          HOME_GO_FLOW,
       label:       'Left over',
       amount:      amountText_(left),
       text:        money(left, display, 0),
@@ -380,7 +383,7 @@ function buildHomeView_(month, display, today) {
       status_text: left < 0 ? 'Short this month' : left > 0 ? 'Surplus' : '',
       status_icon: left < 0 ? 'alert' : 'check',
     },
-    net_worth: { label: 'Net worth', amount: amountText_(netWorth), text: money(netWorth, display, 0), note: 'all accounts, today' },
+    net_worth: { label: 'Net worth', go: HOME_GO_ACCOUNTS, amount: amountText_(netWorth), text: money(netWorth, display, 0), note: 'all accounts, today' },
     // Nothing to draw a bar from: the sentence takes its place.
     bar: {
       label:      'How the month\u2019s income was used',
@@ -395,15 +398,12 @@ function buildHomeView_(month, display, today) {
       parts:      parts.map(function(part) {
         const percent = homePercent_(Math.max(0, part.amount), whole);
         // `share_text` (0.43): what the legend says beside the name, the part's share of the bar. The amounts are on the tiles and in Left over, so the legend does not say them again.
-        return { key: part.key, label: part.label, amount: amountText_(part.amount), text: money(part.amount, display, 0), show: part.amount > 0, percent: percent, share_text: homeBarShare_(part.amount, percent) };
+        return { key: part.key, label: part.label, go: part.go, amount: amountText_(part.amount), text: money(part.amount, display, 0), show: part.amount > 0, percent: percent, share_text: homeBarShare_(part.amount, percent) };
       }),
     },
-    tiles: [
-      { key: 'income',   label: 'Income',      amount: amountText_(income),   text: money(income, display, 0),   tone: 'pos' },
-      { key: 'spending', label: 'Spending',    amount: amountText_(spending), text: money(spending, display, 0), tone: '' },
-      { key: 'debt',     label: 'Debt repaid', amount: amountText_(repaid),   text: money(repaid, display, 0),   tone: '' },
-      { key: 'invest',   label: 'Invested',    amount: amountText_(invested), text: money(invested, display, 0), tone: '' },
-    ],
+    // The four figures with the months beside them (home-tiles.gs, 0.56). A rate
+    // another month lacks is not this month's to warn about.
+    tiles: homeTiles_(month, sums, display, money, function(months) { return monthSums_(months, display, categories, accountOf, cardLike, {}); }),
     essential:     figure(essential),
     discretionary: figure(discretionary),
     // The month was partly funded by debt. Empty text when nothing was borrowed.
@@ -442,9 +442,9 @@ function buildHomeView_(month, display, today) {
       // The sentence in pieces, so the two amounts can stand out.
       split: spending > 0 ? [
         { text: 'Of ' + money(spending, display, 0) + ' spent, ', strong: false },
-        { text: money(essential, display, 0), strong: true },
+        { text: money(essential, display, 0), strong: true, go: homeGoGroup_(HOME_ESSENTIAL) },
         { text: ' was essential and ', strong: false },
-        { text: money(discretionary, display, 0), strong: true },
+        { text: money(discretionary, display, 0), strong: true, go: homeGoGroup_(HOME_DISCRETIONARY) },
         { text: ' discretionary.', strong: false },
       ] : [],
       rows: rows.map(function(row) {
@@ -454,6 +454,7 @@ function buildHomeView_(month, display, today) {
           icon:       row.icon,
           tone:       row.tone,
           badge:      row.badge,
+          go:         row.go,
           amount:     amountText_(row.amount),
           text:       money(row.amount, display, 0),
           share_text: homeShare_(row.amount, income),

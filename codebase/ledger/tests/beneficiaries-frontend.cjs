@@ -177,10 +177,10 @@ test('the Who for row is drawn from the payload, escaped, and a tap changes only
 
 test('Transactions shows who a spend was for in the server\'s line, and a beneficiary filter as a chip that removes itself', async () => {
   const { listFilter } = await load('app/sections/transactions.js');
-  assert.deepEqual(listFilter({ kind: '', q: '', sub: '', who: 'reena' }), { kind: '', q: '', subcategory_key: '', beneficiary: 'reena' });
+  assert.deepEqual(listFilter({ kind: '', q: '', sub: '', who: 'reena' }), { kind: '', q: '', subcategory_key: '', beneficiary: 'reena', group: '' });
   const source = sectionSource('transactions');
   assert.ok(source.includes('esc(d.filter.beneficiary_value)') && source.includes('id="txWhoClear"'));
-  assert.ok(source.includes("if (b !== null && b.id === 'txWhoClear') { state.transactions.who = ''; _refresh(); return; }"));
+  assert.ok(source.includes("txWhoClear: 'who'") && source.includes("{ state.transactions[cleared] = ''; _refresh(); return; }"));
   assert.equal(/who_for|for \$\{/.test(source), false);   // the line is the server's; nothing is put together here
   const { ids, post, get } = server();
   post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: WHEN, from_account_id: ids.bank, from_amount: '10', beneficiaries: [{ beneficiary_key: 'rohit' }, { beneficiary_key: 'reena' }] });

@@ -31,7 +31,12 @@ export function applyPlace(s, link, { exact = false } = {}) {
   }
   if (key === 'import') openImport(s, rest.join(':'));
   // Transactions narrowed to one beneficiary: 'transactions:for:reena' (0.54).
-  if (key === 'transactions' && rest[0] === 'for' && typeof rest[1] === 'string' && rest[1] !== '') s.transactions = { ...s.transactions, who: rest[1], status: 'idle', data: null, message: '', open: null };
+  if (key === 'transactions' && rest[0] === 'for' && typeof rest[1] === 'string' && rest[1] !== '') s.transactions = { ...s.transactions, who: rest[1], group: '', via: false, status: 'idle', data: null, message: '', open: null };
+  // Transactions as one figure of Home (0.56): 'transactions:kind:income', 'transactions:group:debt', 'transactions:group:category:food'.
+  // Nothing else narrows it, so the list is what that figure is made of. `via`: the navigation opens the whole list again (core/trail.js).
+  if (key === 'transactions' && (rest[0] === 'kind' || rest[0] === 'group') && rest.length > 1) {
+    s.transactions = { ...s.transactions, kind: '', q: '', sub: '', who: '', group: '', [rest[0]]: rest.slice(1).join(':'), via: true, status: 'idle', data: null, message: '', open: null, deleting: null };
+  }
   // Settings on one of its sections: 'settings:rates' (0.53). Alone and exact, it is the list (a wide window: its first section).
   if (key === 'settings') {
     if (typeof rest[0] === 'string' && rest[0] !== '') openSettings(s, rest[0]);

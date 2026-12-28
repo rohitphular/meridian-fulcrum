@@ -152,7 +152,7 @@ test('Goals is a section after Recurring, under More on a phone, not a month scr
   const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
-  assert.deepEqual(keys, ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings']);
+  assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'goals');
   assert.deepEqual([entry.label, entry.icon, entry.month, entry.sheetOnly, hasIcon(entry.icon), typeof entry.render], ['Goals', 'flag', undefined, undefined, true, 'function']);
   assert.equal(SECTIONS.filter(section => section.icon === entry.icon).length, 1);
@@ -494,7 +494,6 @@ test('the styles: a goal\u2019s controls are at least 44px, the page cannot over
   // Nothing in it has a fixed width that a 320px screen could not hold.
   for (const match of block.matchAll(/(?:^|[;{])(?:min-)?width:(\d+)px/g)) assert.ok(Number(match[1]) <= 288, match[0]);
   assert.ok(Number(block.match(/\.att-row\{[^}]*min-height:(\d+)px/)[1]) >= 44);
-  assert.match(block, /button\.link\.att-more\{min-height:44px/);
   assert.match(css, /\.card-h>button\.link\{min-height:44px/);
   assert.match(block, /\.goals \.row\{[^}]*min-height:44px/);
   assert.match(block, /\.goal-says\{[^}]*overflow-wrap:anywhere/);

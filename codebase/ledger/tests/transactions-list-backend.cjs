@@ -261,7 +261,7 @@ test('filter by subcategory_key: exact, named for the chip, and never a text sea
   const t = month(ctx);
   const data = view(ctx.runtime, { subcategory_key: 'coffee-snacks' });
   assert.deepEqual(listed(data).map(row => row.id), [t.coffee]);   // not the meeting, whose description says COFFEE
-  assert.deepEqual(data.filter, { kind: '', q: '', subcategory_key: 'coffee-snacks', subcategory_value: 'Coffee & snacks', beneficiary: '', beneficiary_value: '' });
+  assert.deepEqual(data.filter, { kind: '', q: '', subcategory_key: 'coffee-snacks', subcategory_value: 'Coffee & snacks', beneficiary: '', beneficiary_value: '', group: '', group_value: '' });
   assert.deepEqual([data.filtered, data.totals.spending.amount], [true, '3.40']);
   const none = view(ctx.runtime, { subcategory_key: 'rent' });
   assert.deepEqual([none.count, none.filter.subcategory_value, none.empty_text], [0, 'Rent', 'Nothing in December 2026 matches.']);

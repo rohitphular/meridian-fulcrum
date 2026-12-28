@@ -223,7 +223,7 @@ test('another kind is another file: opening the screen on a kind, or choosing on
   const main = read('app/core/places.js');   // where every link is read since 0.55
   assert.ok(main.includes("const [key, ...rest] = String(link ?? '').split(':');"));
   assert.ok(main.includes("if (key === 'import') openImport(s, rest.join(':'));"));
-  assert.ok(read('app/main.js').includes('showSection(applyPlace(state, e.detail.section, { exact: e.detail.exact === true }));'));
+  assert.ok(read('app/main.js').includes('const key = applyPlace(state, e.detail.section, { exact: e.detail.exact === true });'));
 });
 
 test('the pure pieces: a kind and a preview are drawn only when they are whole; an unknown kind falls back to the server\u2019s own', async () => {

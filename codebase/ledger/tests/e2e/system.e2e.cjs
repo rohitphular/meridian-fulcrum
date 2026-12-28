@@ -12,7 +12,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
-const SCREENS = ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'];
+const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'];
 const TONES = ['b-neutral', 'b-positive', 'b-warning', 'b-danger', 'b-info'];
 
 let app, bare;
@@ -75,7 +75,7 @@ test('every screen draws its figures with the one strip: a label, a value and at
     }
   }
   // (Goals has the strip too, once there is a goal; the invented book has none.)
-  assert.deepEqual(withStrip, ['home', 'accounts', 'budget', 'debts', 'recurring', 'insights', 'beneficiaries']);
+  assert.deepEqual(withStrip, ['accounts', 'budget', 'debts', 'recurring', 'insights', 'beneficiaries']);
   await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
 

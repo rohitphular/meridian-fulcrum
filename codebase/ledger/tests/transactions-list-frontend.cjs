@@ -58,15 +58,15 @@ test('the api has the list calls, and view_transactions carries the filter witho
 
 test('the list sends kind, search and subcategory to the server and filters nothing in the browser', async () => {
   const { listFilter } = await load('app/sections/transactions.js');
-  assert.deepEqual(listFilter({ kind: 'transfer', q: '  coffee ', sub: '' }), { kind: 'transfer', q: 'coffee', subcategory_key: '', beneficiary: '' });
-  assert.deepEqual(listFilter({ kind: '', q: '', sub: 'groceries' }), { kind: '', q: '', subcategory_key: 'groceries', beneficiary: '' });
+  assert.deepEqual(listFilter({ kind: 'transfer', q: '  coffee ', sub: '' }), { kind: 'transfer', q: 'coffee', subcategory_key: '', beneficiary: '', group: '' });
+  assert.deepEqual(listFilter({ kind: '', q: '', sub: 'groceries' }), { kind: '', q: '', subcategory_key: 'groceries', beneficiary: '', group: '' });
   const source = sectionSource('transactions');
   assert.ok(source.includes("LedgerAPI.viewTransactions(state.month ?? '', listFilter(t), quiet)"));
   // No narrowing here: nothing is filtered, searched or matched over the rows.
   assert.equal(/\.filter\(|\.includes\(q|toLowerCase|category-search|searchCategories/.test(source.replace('GONE.includes(response.error)', '')), false);
   // Typing waits before asking; the kind asks at once; both go through the one request function.
   assert.ok(/addEventListener\('input'[\s\S]*?clearTimeout\(_typing\);\s*_typing = setTimeout\(_refresh, SEARCH_PAUSE_MS\)/.test(source));
-  assert.ok(/addEventListener\('change'[\s\S]*?state\.transactions\.kind = e\.target\.value;\s*_refresh\(\)/.test(source));
+  assert.ok(/addEventListener\('change'[\s\S]*?Object\.assign\(state\.transactions, \{ kind: e\.target\.value, group: '', via: false \}\);\s*_refresh\(\)/.test(source));
   // A later answer wins: an older one is dropped.
   assert.ok(source.includes('if (ticket !== _ticket) return false;'));
   // The kinds, the placeholder, the chip's name and the empty words are the server's.
@@ -90,7 +90,7 @@ test('the filter survives a reload and a change of month; Categories opens the l
     assert.ok(body.includes("state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false }"), event);
     assert.equal(/kind:|q:|sub:/.test(body), false, event);
   }
-  assert.ok(read('app/core/state.js').includes("transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', exporting: false, more: false, focusNew: false }"));
+  assert.ok(read('app/core/state.js').includes("transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', group: '', via: false, exporting: false, more: false, focusNew: false }"));
   const categories = read('app/sections/categories.js');
   const handler = categories.split('transactions: key => {')[1].split('},')[0];
   assert.ok(handler.includes("kind: '', q: '', sub: key") && handler.includes("status: 'idle'"));

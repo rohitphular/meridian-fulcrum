@@ -2,9 +2,9 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc, runMode } from '../core/utils.js';
-import { pageHead, card, chip, message, button, icon, statStrip, cardHead, badge, disclosure, warning } from '../core/ui.js';
+import { pageHead, card, chip, message, button, icon, cardHead, badge, disclosure, warning } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
-import { attentionCard, goalsCard, followItem, itemAt, openAttention, shownAttention } from '../core/attention.js';
+import { goalsCard, shownAttention } from '../core/attention.js';
 
 let _mount = null;
 let _ticket = 0;
@@ -19,31 +19,45 @@ export function renderHome(mount) {
 }
 
 // `attention` is view_attention's answer (core/attention.js), or null: the
-// card of what needs attention and the Goals card are drawn from it, each only when
-// the server sent something for it.
+// Goals card is drawn from it when there is an open goal.
 export function homePage(h, attention = null) {
   if (h.status === 'failed') {
     return pageHead('Home') + card('', message('err', h.message) + button('Try again', { id: 'homeRetry', iconName: 'sync', variant: 'primary' }));
   }
   if (h.status !== 'ok') return pageHead('Home') + card('', '<p class="mut" role="status">Loading the month…</p>');
   const d = h.data;
-  // Composition (0.42): the month's own figures lead (A); what needs doing and
-  // the goals follow (B); then where the money went and the longer history (C).
-  // On a wide window B stands beside A and C instead of over them, and with no
-  // B the history stands beside the figures.
-  const aside = attentionCard(attention) + goalsCard(attention);
+  // Composition (0.56): what is left of the month and its four figures, side by
+  // side and as tall as each other; the sentences about them; then where the
+  // money went, the longer history and the goals.
   return pageHead(d.title)
     + (d.note === '' ? '' : warning(d.note, d.note_link))
-    + `<div class="home-grid${aside === '' ? ' solo' : ''}"><div class="home-a">`
-    + _hero(d)
-    + statStrip(d.tiles, { className: 'home-tiles' })
+    + `<div class="home-top">${_hero(d)}${tilesCard(d.tiles)}</div>`
     + cardsNote(d.cards_paid)
     + cardsNote(d.rounding)
     + disclosure(d.how, { className: 'home-how' })
     + (d.borrowed.warning ? `<div class="msg warn" role="status">${icon('info')}<div><b>${esc(d.borrowed.title)}</b> ${esc(d.borrowed.detail)}</div></div>` : '')
-    + '</div>'
-    + (aside === '' ? '' : `<div class="home-b">${aside}</div>`)
-    + `<div class="home-c">${_where(d.where)}${worthCard(d.worth_by_month)}${earlierCard(d, runMode())}</div></div>`;
+    + `<div class="home-low">${_where(d.where)}${worthCard(d.worth_by_month)}${goalsCard(attention)}${earlierCard(d, runMode())}</div>`;
+}
+
+// Where a figure leads, as the server names it (core/places.js reads the
+// link), on its month when it is another's. '' from a server that names none.
+const _go = (go, month = '') => (typeof go !== 'string' || go === '' ? '' : ` data-go="${esc(go)}"${month === '' ? '' : ` data-month="${esc(month)}"`}`);
+// A figure that leads somewhere is a button; one that leads nowhere is text.
+const _link = (go, className, inner) => (_go(go) === '' ? `<div class="${className}">${inner}</div>` : `<button type="button" class="lk ${className}"${_go(go)}>${inner}</button>`);
+// A row that leads somewhere: pressed as a whole, by the keyboard too.
+const _row = (go, inner) => (_go(go) === '' ? `<div class="row">${inner}</div>` : `<div class="row tap" role="button" tabindex="0"${_go(go)}>${inner}</div>`);
+
+// The month's four figures, each beside a column for each of a few months. The
+// figure opens the transactions it is made of; a column, those of its month.
+export function tilesCard(tiles) {
+  // One long amount (rupees) puts every icon over its words, so the four are laid out alike.
+  const long = tiles.some(tile => /.{8}/.test(tile.text ?? ''));
+  return `<div class="card home-tiles${long ? ' long' : ''}">${tiles.map(tile => {
+    const months = Array.isArray(tile.months) ? tile.months : [];
+    const columns = months.map(one => `<button type="button"${one.current ? ' class="on"' : ''}${_go(tile.go, one.month)} aria-label="${esc(`${tile.label}, ${one.name}: ${one.text}`)}" title="${esc(one.text)}"><span class="col">${one.percent === '0.00' ? '' : `<i style="height:${esc(one.percent)}%"></i>`}</span><span>${esc(one.label)}</span></button>`).join('');
+    return `<div class="ht k-${esc(tile.key)}">` + _link(tile.go, 'ht-f', `<span class="chip">${icon(tile.icon ?? 'dot')}</span><span class="ht-t"><span class="ht-l">${esc(tile.label)}</span><b class="${esc(tile.tone)}">${esc(tile.text)}</b><small>${esc(tile.before_text ?? '')}</small></span>`)
+      + (columns === '' ? '' : `<div class="ht-m">${columns}</div>`) + '</div>';
+  }).join('')}</div>`;
 }
 
 // Under the tiles, the server's sentence about what was paid to cards: it is in
@@ -63,16 +77,16 @@ export function cardsNote(paid) {
 // report, or from a server that does not send it.
 export function worthCard(worth) {
   if (worth === null || typeof worth !== 'object' || worth.show !== true || !Array.isArray(worth.rows) || worth.rows.length === 0) return '';
-  const rows = worth.rows.map(row => `<div class="row" role="listitem"><div class="body"><div class="t">${esc(row.label)}</div>`
+  const rows = worth.rows.map(row => _row(row.go, `<div class="body"><div class="t">${esc(row.label)}</div>`
     + `<div class="bar"><i${row.negative ? ' class="over"' : ''} style="width:${esc(row.percent)}%"></i></div></div>`
-    + `<div class="amt${row.negative ? ' neg' : ''}">${esc(row.text)}<small>${esc(row.change_text)}</small></div></div>`).join('');
+    + `<div class="amt${row.negative ? ' neg' : ''}">${esc(row.text)}<small>${esc(row.change_text)}</small></div>`)).join('');
   const warns = (worth.old ? message('warn', worth.old_text) : '') + (worth.note === '' ? '' : message('warn', worth.note));
   // One month is one line, not a list of one (0.46): the server's sentence for it.
   if (typeof worth.single_text === 'string' && worth.single_text !== '') {
     return `<div class="card home-worth home-worth-one">${cardHead(worth.title, { meta: typeof worth.meta === 'string' ? worth.meta : '' })}${warns}<p class="home-one">${esc(worth.single_text)}</p></div>`;
   }
   return `<div class="card home-worth">${cardHead(worth.title, { meta: typeof worth.meta === 'string' ? worth.meta : '' })}${warns}`
-    + `<div class="list" role="list" aria-label="${esc(worth.label)}">${rows}</div>${disclosure(worth.how)}</div>`;
+    + `<div class="list" role="group" aria-label="${esc(worth.label)}">${rows}</div>${disclosure(worth.how)}</div>`;
 }
 
 // The months that have left the sheet, as the report has them. Drawn only on
@@ -96,12 +110,12 @@ function _hero(d) {
   const left = d.left_over, worth = d.net_worth, bar = d.bar;
   const held = heldText(d) !== '';
   const pill = left.status_text === '' ? '' : `<span class="pill ${esc(left.tone)}">${icon(left.status_icon)}${esc(left.status_text)}</span>`;
-  const segments = bar.parts.map(part => (part.show ? `<i class="a-${esc(part.key)}" style="flex:${esc(part.percent)}"></i>` : '')).join('');
+  const segments = bar.parts.map(part => (part.show ? `<i class="a-${esc(part.key)}" style="flex:${esc(part.percent)}"${_go(part.go)}></i>` : '')).join('');
   // Beside each name the server's share of the bar (0.43); the amounts are on the tiles and in Left over. A part that is not in the bar keeps its amount.
-  const legend = bar.parts.map(part => `<span><i class="a-${esc(part.key)}"></i>${esc(part.label)} <b>${esc(typeof part.share_text === 'string' && part.share_text !== '' ? part.share_text : part.text)}</b></span>`).join('');
+  const legend = bar.parts.map(part => _link(part.go, 'lg', `<i class="a-${esc(part.key)}"></i>${esc(part.label)} <b>${esc(typeof part.share_text === 'string' && part.share_text !== '' ? part.share_text : part.text)}</b>`)).join('');
   return `<div class="card hero home-hero"><div class="hero-top">`
-    + `<div><span class="eyebrow">${esc(left.label)}</span><b class="big ${esc(left.tone)}">${esc(left.text)}</b>${pill}</div>`
-    + `<div class="hero-side"><span class="eyebrow">${esc(worth.label)}</span><b>${esc(worth.text)}</b><small>${esc(worth.note)}</small></div></div>`
+    + _link(left.go, 'hero-main', `<span class="eyebrow">${esc(left.label)}</span><b class="big ${esc(left.tone)}">${esc(left.text)}</b>${pill}`)
+    + _link(worth.go, 'hero-side', `<span class="eyebrow">${esc(worth.label)}</span><b>${esc(worth.text)}</b><small>${esc(worth.note)}</small>`) + '</div>'
     + (bar.show
       ? `<div class="alloc" role="img" aria-label="${esc(bar.label)}">${segments}</div><div class="legend">${legend}</div>`
       : `<p class="mut home-none">${esc(bar.empty_text)}</p>${held ? '' : `<div class="ctl">${button(bar.add_label, { id: 'homeAdd', iconName: 'plus', variant: 'primary', data: typeof bar.add_section === 'string' ? { go: bar.add_section } : {} })}</div>`}`)
@@ -110,27 +124,36 @@ function _hero(d) {
 
 function _where(where) {
   if (where.rows.length === 0) return '';
-  const split = where.split.map(piece => (piece.strong ? `<b>${esc(piece.text)}</b>` : esc(piece.text))).join('');
+  const split = where.split.map(piece => (piece.strong ? (_go(piece.go) === '' ? `<b>${esc(piece.text)}</b>` : `<a href="#" class="in"${_go(piece.go)}>${esc(piece.text)}</a>`) : esc(piece.text))).join('');
   return `<div class="card">${cardHead(where.title)}${split === '' ? '' : `<p class="sub home-split">${split}</p>`}<div class="list home-where">${where.rows.map(_whereRow).join('')}</div></div>`;
 }
 
 function _whereRow(row) {
-  return `<div class="row">${chip(row.icon, row.tone)}`
+  return _row(row.go, chip(row.icon, row.tone)
     + `<div class="body"><div class="t">${esc(row.label)}${row.badge === '' ? '' : ' ' + badge(row.badge, row.tone)}</div>`
     + `<div class="bar"><i class="b-${esc(row.tone)}" style="width:${esc(row.bar)}%"></i></div></div>`
-    + `<div class="amt">${esc(row.text)}${row.share_text === '' ? '' : `<small>${esc(row.share_text)}</small>`}</div></div>`;
+    + `<div class="amt">${esc(row.text)}${row.share_text === '' ? '' : `<small>${esc(row.share_text)}</small>`}</div>`);
 }
 
 function _attachEvents() {
   el('homeRoot').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b !== null && b.id === 'homeRetry') { _load(); return; }
-    // What needs attention: a row leads where the server says; "and N more" opens the whole list.
-    if (b !== null && b.dataset.att !== undefined) { followItem(itemAt(shownAttention(), b.dataset.att, b.dataset.index)); return; }
-    if (b !== null && b.id === 'homeAttMore') { openAttention(); return; }
     if (b !== null && b.id === 'homeGoals') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'goals' } })); return; }
     if (b !== null && b.id === 'homeAdd') document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go || 'add' } }));
+    else if (e.target.closest('[data-go]') !== null) { e.preventDefault(); _follow(e.target.closest('[data-go]')); }
   });
+  // A row is pressed with Enter or the space bar, as a button is.
+  el('homeRoot').addEventListener('keydown', e => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.matches('.row[data-go]')) return;
+    e.preventDefault();
+    _follow(e.target);
+  });
+}
+
+// Opens the place a figure names. `from` puts Home at the head of its trail.
+function _follow(node) {
+  document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: node.dataset.go, month: node.dataset.month ?? '', from: 'home' } }));
 }
 
 export function homeReadable(data) {

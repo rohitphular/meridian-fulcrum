@@ -1,8 +1,9 @@
 // What needs attention, exactly as view_attention sends it: the bell in the
-// header with its count, the full list it opens, the card at the top of Home,
-// Home's Goals card, and the badge on the installed app's icon. The server
-// decides what is on the list, in what order, in what words and where each
-// item leads; nothing is worked out here.
+// header with its count, the drawer it opens at the right, the groups on the
+// Alerts screen (sections/alerts.js), the count beside Alerts in the
+// navigation, Home's Goals card, and the badge on the installed app's icon.
+// The server decides what is on the list, in what groups and order, in what
+// words and where each item leads; nothing is worked out here.
 //
 // It is asked for once after sign-in and once after every change (lg:reload),
 // never with every screen that is opened.
@@ -17,13 +18,14 @@ let _ticket = 0;
 // ── Pure pieces (tested without a page) ───────────────────────────────────────
 
 const _isItem = item => item !== null && typeof item === 'object' && typeof item.text === 'string' && typeof item.section === 'string' && typeof item.icon === 'string' && typeof item.tone === 'string';
+const _isGroup = group => group !== null && typeof group === 'object' && typeof group.title === 'string' && Array.isArray(group.at);
 const _isGoal = row => row !== null && typeof row === 'object' && typeof row.name === 'string' && typeof row.status_text === 'string' && typeof row.progress_text === 'string';
 
 export function attentionReadable(data) {
   if (data === null || typeof data !== 'object' || !Number.isInteger(data.count) || data.count < 0) return false;
   if (typeof data.title !== 'string' || typeof data.count_text !== 'string' || typeof data.close_label !== 'string' || typeof data.icon !== 'string') return false;
   if (!Array.isArray(data.items) || !data.items.every(_isItem)) return false;
-  if (data.home !== null && (typeof data.home !== 'object' || !Array.isArray(data.home.items) || !data.home.items.every(_isItem))) return false;
+  if (typeof data.summary !== 'string' || !Array.isArray(data.groups) || !data.groups.every(_isGroup)) return false;
   return data.goals === null || (typeof data.goals === 'object' && Array.isArray(data.goals.rows) && data.goals.rows.every(_isGoal));
 }
 
@@ -31,19 +33,19 @@ export function attentionReadable(data) {
 export const shownAttention = () => (state.locked === true ? null : state.attention.data);
 const _shown = shownAttention;
 
-// One item: its icon in its tone, the server's sentence, and an arrow. `from`
-// says which list it is in ('home' or 'all'), `index` its place there.
-export function attentionRow(item, from, index) {
-  return `<li><button type="button" class="att-row" data-att="${esc(from)}" data-index="${esc(index)}">${chip(item.icon, item.tone)}<span>${esc(item.text)}</span>${icon('right')}</button></li>`;
+// One item: its icon in its tone, the server's sentence, and an arrow.
+// `index` is its place in the whole list.
+export function attentionRow(item, index) {
+  return `<li><button type="button" class="att-row" data-att data-index="${esc(index)}">${chip(item.icon, item.tone)}<span>${esc(item.text)}</span>${icon('right')}</button></li>`;
 }
 
-// The card at the top of Home: nothing when there is nothing.
-export function attentionCard(data) {
-  const home = data === null || typeof data !== 'object' ? null : data.home;
-  if (home === null || typeof home !== 'object' || !Array.isArray(home.items) || home.items.length === 0) return '';
-  return `<div class="card home-att">${cardHead(home.title)}<ul class="att-list">${home.items.map((item, i) => attentionRow(item, 'home', i)).join('')}</ul>`
-    + (typeof home.more_text !== 'string' || home.more_text === '' ? '' : `<button type="button" class="link att-more" id="homeAttMore">${esc(home.more_text)}${icon('right')}</button>`)
-    + '</div>';
+// The list in the server's groups: each a card on the Alerts screen ('card'),
+// a heading and its rows in the drawer ('plain').
+export function alertGroups(data, how) {
+  return data.groups.map(group => {
+    const rows = `<ul class="att-list">${group.at.map(index => (data.items[index] === undefined ? '' : attentionRow(data.items[index], index))).join('')}</ul>`;
+    return how === 'card' ? `<div class="card">${cardHead(group.title)}${rows}</div>` : `<h3 class="att-group">${esc(group.title)}</h3>${rows}`;
+  }).join('');
 }
 
 // Home's Goals card: the first few open goals, each with its bar, its figures
@@ -61,11 +63,13 @@ export function goalsCard(data) {
     + '</div>';
 }
 
-// The whole list, as the bell opens it.
+// The drawer the bell opens: the title with its count in words, the groups,
+// and the way to the screen that shows the same list.
 export function attentionList(data) {
-  return `<div class="ob-head"><h2 id="attentionTitle">${esc(data.title)}</h2>`
+  return `<div class="dr-head"><div><h2 id="attentionTitle">${esc(data.title)}</h2><p class="sub">${esc(data.summary)}</p></div>`
     + `<button type="button" class="icb" data-act="close" aria-label="${esc(data.close_label)}">${icon('x')}</button></div>`
-    + `<ul class="att-list">${data.items.map((item, i) => attentionRow(item, 'all', i)).join('')}</ul>`;
+    + `<div class="dr-body">${data.count === 0 ? `<p class="mut">${esc(data.empty_text)}</p>` : alertGroups(data, 'plain')}</div>`
+    + `<div class="dr-foot"><button type="button" data-act="open">${esc(data.open_label)}</button></div>`;
 }
 
 // ── The badge on the installed app's icon ─────────────────────────────────────
@@ -95,9 +99,21 @@ export function paintBell() {
   if (count !== _said && count > 0 && el('announcer') !== null) el('announcer').textContent = data.count_text;
   _said = count;
   bell.innerHTML = count === 0 ? '' : icon(data.icon) + `<b>${esc(count)}</b>`;
+  paintCounts();
   setBadge(count);
   if (count === 0) closeAttention();
   else if (el('attentionDialog').open === true) _paintList();
+}
+
+// The count beside Alerts in the navigation (core/nav.js draws the place for
+// it): the bell's own, hidden at zero.
+export function paintCounts() {
+  const data = _shown();
+  const count = data === null ? 0 : data.count;
+  for (const node of globalThis.document?.querySelectorAll?.('.nav-n') ?? []) {
+    node.hidden = count === 0;
+    node.textContent = count === 0 ? '' : String(count);
+  }
 }
 
 function _paintList() {
@@ -134,9 +150,9 @@ export function followItem(item) {
   document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: item.section } }));
 }
 
-// The item a press on a row means: by the list it is in and its place there.
-export function itemAt(data, from, index) {
-  const list = data === null || typeof data !== 'object' ? null : from === 'home' ? data.home?.items : data.items;
+// The item a press on a row means, by its place in the list.
+export function itemAt(data, index) {
+  const list = data === null || typeof data !== 'object' ? null : data.items;
   const item = Array.isArray(list) ? list[Number(index)] : undefined;
   return item === undefined ? null : item;
 }
@@ -145,7 +161,7 @@ export function itemAt(data, from, index) {
 
 // What is on screen stays until the new answer is here. An answer that was
 // overtaken by a newer question, or that arrives after a lock, is dropped.
-// A list that could not be loaded shows nothing: no bell, no cards.
+// A list that could not be loaded shows nothing: no bell, no count.
 export function loadAttention() {
   const ticket = ++_ticket;
   state.attention = { ...state.attention, status: 'loading' };
@@ -156,7 +172,7 @@ export function loadAttention() {
       ? { status: 'ok', data, message: '' }
       : { status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message };
     paintBell();
-    // Home draws its two cards from this answer.
+    // Alerts and Home's Goals card are drawn from this answer.
     document.dispatchEvent(new CustomEvent('lg:attention'));
     return state.attention;
   });
@@ -167,12 +183,13 @@ export function initAttention() {
   el('attentionBell').addEventListener('click', openAttention);
   // One listener for the whole list: it is drawn again with every answer.
   el('attentionDialog').addEventListener('click', e => {
-    // A press on the dimmed page around the list closes it.
+    // A press on the dimmed page beside the drawer closes it.
     if (e.target === el('attentionDialog')) { closeAttention(); return; }
     const b = e.target.closest('button');
     if (b === null) return;
     if (b.dataset.act === 'close') { closeAttention(); return; }
-    if (b.dataset.att !== undefined) followItem(itemAt(_shown(), b.dataset.att, b.dataset.index));
+    if (b.dataset.act === 'open') { closeAttention(); document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'alerts' } })); return; }
+    if (b.dataset.att !== undefined) followItem(itemAt(_shown(), b.dataset.index));
   });
   // Escape closes the list and nothing under it (core/nav.js listens on the document).
   el('attentionDialog').addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });

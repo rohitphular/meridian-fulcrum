@@ -359,7 +359,7 @@ test('the month that was chosen is still the month after a reload', attempt(() =
 
 // ── Categories and Home on a very wide window ─────────────────────────────────
 
-test('at 2000px no group of categories is parted between two columns, and Home leaves no column ending long before the other', attempt(() => app, async () => {
+test('at 2000px no group of categories is parted between two columns, and Home ends its boxes together', attempt(() => app, async () => {
   const page = app.page;
   await size(page, WIDE);
   await app.open('categories');
@@ -369,12 +369,11 @@ test('at 2000px no group of categories is parted between two columns, and Home l
   assert.ok(await page.eval(`new Set([...document.querySelectorAll('#catList .cat-group')].map(n => Math.round(n.getBoundingClientRect().left))).size`) >= 2, 'the list runs in columns');
 
   await app.open('home');
-  const home = await page.eval(`(() => { const b = s => { const n = document.querySelector(s); return n === null ? null : n.getBoundingClientRect(); };
-    const a = b('.home-a'), side = b('.home-b'), c = b('.home-c'), view = b('#view');
-    return side === null ? null : { gap: Math.round(Math.abs(a.bottom - side.bottom)), under: Math.round(c.top - Math.max(a.bottom, side.bottom)), full: Math.round(view.right - c.right), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
-  assert.ok(home !== null, 'the sample book has something that needs attention');
-  assert.ok(home.gap <= 160, `the two columns end ${home.gap}px apart`);
-  assert.ok(home.under >= 0 && home.under <= 40 && home.full <= 1, JSON.stringify(home));
+  const home = await page.eval(`(() => { const b = s => document.querySelector(s).getBoundingClientRect();
+    const hero = b('.home-hero'), tiles = b('.home-tiles'), low = b('.home-low'), view = b('#view');
+    return { gap: Math.round(Math.abs(hero.bottom - tiles.bottom)), under: Math.round(low.top - hero.bottom), full: Math.round(view.right - low.right), over: document.documentElement.scrollWidth - document.documentElement.clientWidth }; })()`);
+  assert.ok(home.gap <= 1, `the two boxes end ${home.gap}px apart`);
+  assert.ok(home.under >= 0 && home.under <= 60 && home.full <= 1, JSON.stringify(home));
   assert.equal(home.over, 0);
   await assertSound(page, 'Home at 2000px');
   await size(page, DESKTOP);

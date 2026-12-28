@@ -4,7 +4,7 @@
     POST /sync     run the steps; the body may carry the app's session as {"token": ...}
     GET  /months   months that have transactions in PostgreSQL, and which of them the sheet no longer holds
     GET  /view/home?month=          a month's Home figures from PostgreSQL
-    GET  /view/transactions?month=  a month's transactions from PostgreSQL (kind, q, subcategory_key, beneficiary narrow it)
+    GET  /view/transactions?month=  a month's transactions from PostgreSQL (kind, q, subcategory_key, beneficiary, group narrow it)
 
 Only the local app's origin is answered, and only when the request was addressed to this machine by
 name (a page elsewhere cannot reach it by pointing its own hostname here). It asks for no PIN and never

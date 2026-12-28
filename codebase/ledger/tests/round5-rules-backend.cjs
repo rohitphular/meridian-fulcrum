@@ -212,7 +212,7 @@ const sheetItems = w => { const answer = w.get('view_attention'); assert.equal(a
 const drop = (w, name) => { const at = w.runtime.sheets.findIndex(sheet => sheet.name === name); assert.notEqual(at, -1, name); w.runtime.sheets.splice(at, 1); w.wipe(); };
 const RESTORE = 'Restore it from the sheet\u2019s version history (File, Version history) before you record anything new, or give the tab its name back if it was renamed.';
 
-test('R5-6 the transactions tab gone from a book that has rows elsewhere is said first, under the bell and on Home, and the read writes nothing', () => {
+test('R5-6 the transactions tab gone from a book that has rows elsewhere is said first, under the bell and on Alerts, and the read writes nothing', () => {
   const w = world();
   assert.deepEqual(sheetItems(w), []);
   const quiet = w.get('view_attention').data.count;
@@ -223,9 +223,8 @@ test('R5-6 the transactions tab gone from a book that has rows elsewhere is said
     ['sheet:missing:transactions', 'sheet', 'warn', 'transactions', 'The transactions tab is missing from the sheet, so every screen reads as if nothing had been recorded. ' + RESTORE]);
   assert.equal(sheetItems(w).length, 1);
   assert.ok(data.count >= 1, String(quiet));
-  // Home's card is drawn from the same answer, and it leads there too.
-  assert.equal(data.home.items[0].key, 'sheet:missing:transactions');
-  // Home draws its card from the same answer; every other screen still answers.
+  // It is the first thing under Alerts; every other screen still answers.
+  assert.deepEqual([data.groups[0].key, data.groups[0].at], ['fix', [0]]);
   for (const action of ['view_home', 'view_transactions', 'view_accounts', 'view_insights']) assert.equal(w.get(action).ok, true, action);
   assert.equal(JSON.stringify(w.runtime.sheets.map(sheet => [sheet.name, sheet.rows])), before, 'nothing was made, written or repaired');
   assert.equal(w.runtime.sheets.some(sheet => sheet.name === 'transactions'), false);

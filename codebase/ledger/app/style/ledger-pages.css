@@ -170,3 +170,80 @@
   .rec-two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--gap);align-items:start}
   .rec-two>.card{margin:0}
 }
+
+/* ── Home (0.56) ──────────────────────────────────────────────────────────── */
+/* What is left of the month and its four figures: two boxes of one size from 1100px; under them the cards, side by side. */
+.home-top,.home-low{display:grid;grid-template-columns:minmax(0,1fr);column-gap:var(--gap)}
+.home-top>.card{margin:0 0 14px}
+.home-low{align-items:start}
+@media(min-width:1100px){
+  .home-top{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .home-low{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+}
+/* The bar and its legend stand at the foot of the box, whatever its height. */
+.home-hero>.alloc,.home-hero>.home-none{margin-top:auto}
+/* One card alone under the figures is read in two columns: a bar is never the whole width of a wide window. */
+@media(min-width:1500px){.home-low>.card:only-child>.list{columns:2;column-gap:40px}.home-low>.card:only-child>.list>.row{break-inside:avoid}.home-low>.card:only-child>.list>.row:first-child{border-top:1px solid var(--hair)}}
+/* A figure that leads somewhere is a button that looks like the figure. */
+.home-top button.lk,.ht-m>button{border:0;background:none;box-shadow:none;color:inherit;text-align:left;font-weight:inherit;white-space:normal;min-width:0}
+button.lk.hero-main,button.lk.hero-side{display:block;padding:8px 10px;margin:-8px -10px;border-radius:12px}
+.alloc>[data-go]{cursor:pointer}
+.home-top .legend{gap:0 4px;margin:0 -8px}
+.home-top .legend .lg{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 8px;border-radius:8px;font-size:inherit;color:var(--muted)}
+.legend .lg i{margin-right:0}
+a.in{font-weight:700;color:var(--ink);text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:3px;border-radius:3px}
+a.in:focus-visible{outline:2px solid var(--ember);outline-offset:1px}
+/* The four figures: the icon, the amount and the month before; beside them a column for each month, the shown one filled. */
+.k-spending{--k:var(--ember)}.k-income{--k:var(--teal)}.k-debt{--k:var(--slate)}.k-invest{--k:var(--amber)}
+.card.home-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;overflow:hidden}
+.ht{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 18px 12px 12px;min-width:0}
+.ht:nth-child(even){border-left:1px solid var(--hair)}.ht:nth-child(n+3){border-top:1px solid var(--hair)}
+.ht-f{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 14px;padding:8px;border-radius:12px;width:100%;min-width:0}
+.ht .chip{flex:none;width:44px;height:44px;color:var(--k);background:color-mix(in srgb,var(--k) 16%,transparent)}
+/* A long amount (rupees) goes under its icon rather than being cut. */
+.ht-t{flex:0 0 auto}.ht-t>*{display:block;white-space:nowrap}
+.home-tiles.long .ht-f{flex-direction:column;align-items:flex-start}
+.ht-l,.ht-t small{font-size:var(--text-sm);color:var(--muted)}.ht-l{font-weight:500}
+.ht-t b{font:700 var(--text-6xl)/1.2 var(--grotesk);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ht-m{display:flex;align-items:flex-end}
+.ht-m>button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;width:44px;padding:4px 8px;border-radius:8px;text-align:center;font-size:var(--text-2xs);color:var(--muted)}
+.ht-m .col{display:flex;align-items:flex-end;width:100%;height:56px;border-bottom:1px solid var(--hair-strong)}
+.ht-m i{display:block;width:100%;min-height:2px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--k) 38%,var(--panel))}
+.ht-m .on{color:var(--ink);font-weight:700}.ht-m .on i{background:var(--k)}
+@media(hover:hover){
+  .home-top button.lk:hover,.ht-m>button:hover{background:var(--row-hover)}
+  .ht-m>button:not(.on):hover i{background:color-mix(in srgb,var(--k) 70%,var(--panel))}
+  .alloc>[data-go]:hover{filter:brightness(1.15)}
+  a.in:hover{text-decoration-color:var(--ember)}
+}
+/* Where the box is narrow the columns stand under the figure, across its part. */
+@media(max-width:1699px){
+  .ht{grid-template-columns:minmax(0,1fr);padding:8px;gap:2px;align-content:space-between}
+  .ht-m>button{flex:1;width:auto}
+}
+@media(max-width:719px){.ht{padding:6px 4px}.ht-f{gap:6px 10px;padding:6px}.ht .chip{width:34px;height:34px;border-radius:10px}.ht-t b{font-size:var(--text-4xl)}.ht-m .col{height:44px}}
+.msg.note{border-color:var(--hair-strong);background:var(--panel)}
+.msg.note .ic{flex:none;color:var(--muted)}
+
+/* ── Alerts (0.56) ────────────────────────────────────────────────────────── */
+/* The count beside Alerts in the navigation: at the end of its row, on the icon's corner where the row is an icon alone. */
+.nav-n{min-width:22px;padding:0 6px;border-radius:11px;background:var(--ember);color:var(--on-ember);font:700 var(--text-2xs)/22px var(--grotesk);text-align:center}
+.side nav button{position:relative}
+.side .nav-n{margin-left:auto}
+@media(max-width:1099px){.side .nav-n{position:absolute;top:2px;right:4px;min-width:18px;padding:0 5px;line-height:18px}}
+.sheet-grid button{position:relative}
+.sheet-grid .nav-n{position:absolute;top:6px;right:10px}
+/* The bell's drawer: the height of the window at its right, the whole of a phone. The list scrolls, its head and foot stay. */
+dialog.drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(440px,100vw);max-width:none;height:100dvh;max-height:none;padding:0;border:0;border-left:1px solid var(--hair);background:var(--panel);color:var(--ink);box-shadow:var(--shadow);overflow:hidden}
+dialog.drawer[open]>div{display:flex;flex-direction:column;height:100%}
+dialog.drawer::backdrop{background:rgba(10,14,20,.5)}
+@media(prefers-reduced-motion:no-preference){dialog.drawer[open]{animation:drawer-in .2s ease-out}}
+/* It fades in where it stands: moved or uncovered bit by bit, a quick press would miss it and close it. */
+@keyframes drawer-in{from{opacity:.2}}
+@media(max-width:719px){dialog.drawer{width:100vw;border-left:0}}
+.dr-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(14px + var(--sat)) calc(18px + var(--sar)) 14px 18px;border-bottom:1px solid var(--hair)}
+.dr-head h2{margin:0;font-size:var(--text-3xl);line-height:1.15}.dr-head .sub{margin:4px 0 0}
+.dr-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px calc(18px + var(--sar)) 18px 18px}
+.dr-foot{padding:12px calc(18px + var(--sar)) calc(12px + var(--sab)) 18px;border-top:1px solid var(--hair)}
+.dr-foot button{width:100%;justify-content:center}
+.att-group{margin:16px 0 4px;font:600 var(--text-md) var(--grotesk);color:var(--muted)}

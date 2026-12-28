@@ -279,7 +279,7 @@ test('Needs attention lists only what Recurring still offers Confirm on: a recor
   assert.deepEqual(w.attention().items.map(item => item.text), ['Rent \u00a31,000 was due 2 days ago and is not confirmed.']);
   // It was paid and imported: nothing is waiting.
   const paid = w.add({ occurred_at: '2026-12-19T08:00' });
-  assert.deepEqual([w.attention().count, w.attention().home], [0, null]);
+  assert.deepEqual([w.attention().count, w.attention().groups], [0, []]);
   w.remove(paid);
   assert.equal(w.attention().count, 1);
   // Skipped: not news either, and back when it is expected again.
@@ -333,11 +333,11 @@ test('a recurring transaction that was stopped expects nothing after its last da
   assert.equal(w.attention().count, 0);
 });
 
-test('Home\u2019s card says it is the list as it stands now, whatever month Home is showing; the bell\u2019s list keeps its own title', () => {
+test('the list is called Alerts in the drawer and on its screen alike, and says what it holds', () => {
   const w = world();
   w.recurring({ day_of_month: '19' });
   const data = w.attention();
-  assert.deepEqual([data.title, data.home.title], ['Needs attention', 'Needs attention now']);
+  assert.deepEqual([data.title, data.summary, data.open_label], ['Alerts', '1 overdue', 'Open Alerts']);
 });
 
 // ── The rules live in the server's files ──────────────────────────────────────

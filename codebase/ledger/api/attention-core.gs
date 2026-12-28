@@ -1,7 +1,7 @@
 // =============================================================================
-// LEDGER — Needs attention: the one list of things to act on, shown by the
-// bell in the header, at the top of Home and as the installed app's badge.
-//   view_attention   the list, its count, Home's first few, and Home's Goals card
+// LEDGER — Alerts: the one list of things to act on, shown by the bell in the
+// header (a drawer), by the Alerts screen and as the installed app's badge.
+//   view_attention   the list, its groups, its count, and Home's Goals card
 // Five kinds, in this order:
 //   sheet     a row of the sheet that was changed by hand into something the
 //             screens cannot count (sheet-check.gs, 0.51)
@@ -22,12 +22,27 @@
 // How far ahead something due is listed.
 const ATTENTION_DAYS = 7;
 
-// How many items Home shows before "and N more".
-const ATTENTION_HOME_COUNT = 5;
+const ATTENTION_TITLE = 'Alerts';
 
-const ATTENTION_TITLE = 'Needs attention';
-// The card on Home, which sits under a month picker that does not move it.
-const ATTENTION_HOME_TITLE = 'Needs attention now';
+// How the list is grouped (0.56), in order, on the Alerts screen and in the
+// bell's drawer alike: `kinds` are the kinds of item in it, `words` what the
+// summary says after its count.
+const ATTENTION_GROUPS = [
+  { key: 'fix',     title: 'To fix',    words: 'to fix',    kinds: ['sheet'] },
+  { key: 'overdue', title: 'Overdue',   words: 'overdue',   kinds: ['overdue'] },
+  { key: 'due',     title: 'Coming up', words: 'coming up', kinds: ['due'] },
+  { key: 'check',   title: 'To check',  words: 'to check',  kinds: ['reconcile'] },
+  { key: 'goals',   title: 'Goals',     words: 'on goals',  kinds: ['goal'] },
+];
+
+// The groups that hold something. `at` is each item's place in the whole list.
+function attentionGroupsOf_(items) {
+  return ATTENTION_GROUPS.map(function(group) {
+    const at = [];
+    items.forEach(function(item, i) { if (group.kinds.indexOf(item.kind) !== -1) at.push(i); });
+    return { key: group.key, title: group.title, count: at.length, words: at.length + ' ' + group.words, at: at };
+  }).filter(function(group) { return group.count > 0; });
+}
 const ATTENTION_ICON = 'bell';
 
 // The day `count` days after a yyyy-MM-dd.
@@ -152,7 +167,7 @@ function viewAttention_() {
       if (a._date !== b._date) return a._date < b._date ? -1 : 1;
       return a._name < b._name ? -1 : a._name > b._name ? 1 : a.key < b.key ? -1 : 1;
     }).map(goalSent_);
-  const more = items.length - ATTENTION_HOME_COUNT;
+  const groups = attentionGroupsOf_(items);
   console.log('viewAttention_: items=' + items.length + ' goals=' + open.length);
   return {
     ok: true,
@@ -166,13 +181,11 @@ function viewAttention_() {
       empty_text:  'Nothing needs attention.',
       close_label: 'Close',
       items:       items,
-      // The top of Home: null when there is nothing, so Home shows no card.
-      // Home's month picker does not move this list: it is always today's, and the heading says so.
-      home: items.length === 0 ? null : {
-        title: ATTENTION_HOME_TITLE, icon: ATTENTION_ICON,
-        items: items.slice(0, ATTENTION_HOME_COUNT),
-        more_text: more > 0 ? 'and ' + more + ' more' : '',
-      },
+      // The same items in groups, and the line under the title that counts them.
+      groups:      groups.map(function(group) { return { key: group.key, title: group.title, count: group.count, at: group.at }; }),
+      summary:     groups.map(function(group) { return group.words; }).join(' \u00b7 '),
+      // The way from the drawer to the screen with the whole list.
+      open_label:  'Open ' + ATTENTION_TITLE,
       // Home's Goals card: null when there is no open goal.
       goals: goalsCard_(open.map(goalSent_)),
     },

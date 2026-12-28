@@ -65,7 +65,7 @@ test('Budget is a section between Accounts and Debts, a month screen under More 
   const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
-  assert.deepEqual(keys, ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings']);
+  assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'budget');
   assert.deepEqual([entry.label, entry.month, entry.icon, hasIcon(entry.icon), typeof entry.render], ['Budget', true, 'target', true, 'function']);
   const dock = dockLayout(dockKeys(keys));   // the dock also holds the shortcut to the form (0.39)

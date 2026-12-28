@@ -132,9 +132,9 @@ test('after a first import, what was already paid is recorded: no Confirm that w
     const row = served(item.month).rows.find(entry => entry.key === item.open);
     assert.ok(row !== undefined && row.badge?.label !== 'recorded' && row.status !== 'skipped', item.text);
   }
-  // Home's card says it is the list as it stands now.
-  await app.open('home');
-  await app.says('#view', 'Needs attention now');
+  // Alerts holds the same list.
+  await app.open('alerts');
+  await app.says('#alertsRoot', 'Swimming lesson');
   await app.says('#view', 'Swimming lesson \u00a39.50 is not confirmed 6 times');
 }));
 

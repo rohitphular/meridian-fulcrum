@@ -128,8 +128,8 @@ test('R5-7 Home draws the sentence about interest behind the disclosure under th
   assert.equal(html.includes(`<p class="sub home-cards">${SENTENCE}</p>`), false);
   // Under the month's figures, inside their column, before the cards that follow.
   const at = html.indexOf(drawn);
-  assert.ok(html.indexOf('<dl class="strip home-tiles">') < at && at < html.indexOf('<div class="home-c">'));
-  assert.ok(html.slice(at + drawn.length).startsWith('</div>'), 'the last thing under the figures');
+  assert.ok(html.indexOf('<div class="card home-tiles">') < at && at < html.indexOf('<div class="home-low">'));
+  assert.ok(html.slice(at + drawn.length).startsWith('<div class="home-low">'), 'the last thing under the figures');
   // Escaped like every other word of the server's.
   const odd = homePage({ status: 'ok', data: { ...data, how: { label: 'How <b>', lines: ['<img src=x onerror=1> & "x"'] } }, message: '' });
   assert.ok(odd.includes('<summary>How &lt;b&gt;</summary><div class="how-b"><p>&lt;img src=x onerror=1&gt; &amp; &quot;x&quot;</p></div>'));

@@ -143,10 +143,10 @@ test('a cell changed by hand in the sheet: no NaN anywhere, and the row is named
   try {
     await page.reload();
     await app.settled();
-    await app.open('home');
-    const card = await app.says('#view .home-att', 'In the sheet, row 2 of the accounts tab has a share that is not a number');
+    await app.open('alerts');
+    const card = await app.says('#alertsRoot .card', 'In the sheet, row 2 of the accounts tab has a share that is not a number');
     assert.match(card, /Correct it in the sheet\./);
-    await assertSound(page, 'Home, with a damaged cell in the sheet');
+    await assertSound(page, 'Alerts, with a damaged cell in the sheet');
     for (const key of ['accounts', 'insights', 'debts']) { await app.open(key); await assertSound(page, key + ', with a damaged cell in the sheet'); }
     await page.click('#attentionBell');
     await app.says('#attentionDialog', 'row 2 of the accounts tab');

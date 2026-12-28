@@ -29,8 +29,9 @@ test('the strip: a label, a figure and at most one note for each; the first lead
   assert.equal(statStrip([{ label: NASTY, text: NASTY, note: NASTY, tone: NASTY }]).includes('<img'), false);
 });
 
+// (Home's four figures stand beside their months since 0.56: a card of its own, tilesCard in home.js.)
 test('every screen with summary figures draws them with the one strip, and none keeps tiles of its own', () => {
-  for (const [file, call] of [['home', "statStrip(d.tiles, { className: 'home-tiles' })"], ['debts', "statStrip(d.figures, { className: 'debt-figures' })"], ['recurring', "statStrip(d.figures, { className: 'rec-figures' })"],
+  for (const [file, call] of [['debts', "statStrip(d.figures, { className: 'debt-figures' })"], ['recurring', "statStrip(d.figures, { className: 'rec-figures' })"],
     ['goals', "statStrip(d.figures, { className: 'goal-strip' })"], ['budget', "statStrip(d.figures, { className: 'bud-figures' })"], ['accounts', "{ className: 'acc-strip' })"], ['insights', "className: 'ins-strip' })"]]) {
     assert.ok(read(`app/sections/${file}.js`).includes(call), file);
   }

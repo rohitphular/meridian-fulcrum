@@ -75,17 +75,17 @@ function busy() {
   return { ...w, r, stray, goals };
 }
 
-test('an empty book needs nothing: no items, no Home card, no Goals card, and no tab is made by asking', () => {
+test('an empty book needs nothing: no items, no groups, no Goals card, and no tab is made by asking', () => {
   const runtime = gasRuntime({ clock: { now: NOON } });
   const before = runtime.sheets.map(sheet => sheet.name).join(' ');
   const data = saved(runtime.get({ action: 'view_attention' }));
-  assert.deepEqual([data.count, data.items, data.home, data.goals], [0, [], null, null]);
-  assert.deepEqual([data.title, data.icon, data.count_text, data.empty_text, data.close_label, data.today], ['Needs attention', 'bell', 'Nothing needs attention', 'Nothing needs attention.', 'Close', '2026-12-21']);
+  assert.deepEqual([data.count, data.items, data.groups, data.summary, data.goals], [0, [], [], '', null]);
+  assert.deepEqual([data.title, data.icon, data.count_text, data.empty_text, data.close_label, data.today], ['Alerts', 'bell', 'Nothing needs attention', 'Nothing needs attention.', 'Close', '2026-12-21']);
   assert.equal(runtime.sheets.map(sheet => sheet.name).filter(name => !['settings', 'currencies'].includes(name)).join(' '), before.split(' ').filter(name => !['settings', 'currencies', ''].includes(name)).join(' '));
   for (const name of ['accounts', 'transactions', 'recurring_transactions', 'goals', 'reconciliations']) assert.equal(runtime.sheets.some(sheet => sheet.name === name), false, name);
   // Accounts and nothing else: still nothing.
   const w = world();
-  assert.deepEqual([w.view().count, w.view().home], [0, null]);
+  assert.deepEqual([w.view().count, w.view().groups], [0, []]);
   assert.equal(w.runtime.sheets.some(sheet => sheet.name === 'recurring_transactions' || sheet.name === 'goals'), false);
 });
 
@@ -112,20 +112,23 @@ test('the whole list, in order: overdue first, most overdue first; then what is 
   assert.equal(new Set(data.items.map(item => item.key)).size, 9);
 });
 
-test('Home gets the first five and the sentence for the rest; with five or fewer there is no such sentence', () => {
+test('the groups: overdue, coming up, to check, goals, each with what it holds of the list and in its order; the line that counts them; nothing for Home', () => {
   const w = busy();
   const data = w.view();
-  assert.deepEqual([data.home.title, data.home.icon, data.home.more_text], ['Needs attention now', 'bell', 'and 4 more']);
-  assert.deepEqual(data.home.items, data.items.slice(0, 5));
-  // Six: one more.
+  assert.deepEqual(data.groups, [
+    { key: 'overdue', title: 'Overdue', count: 2, at: [0, 1] },
+    { key: 'due', title: 'Coming up', count: 4, at: [2, 3, 4, 5] },
+    { key: 'check', title: 'To check', count: 1, at: [6] },
+    { key: 'goals', title: 'Goals', count: 2, at: [7, 8] },
+  ]);
+  assert.deepEqual([data.summary, data.open_label], ['2 overdue \u00b7 4 coming up \u00b7 1 to check \u00b7 2 on goals', 'Open Alerts']);
+  // Every item is in one group, and a kind with no group would be lost: there is none.
+  assert.deepEqual(data.groups.flatMap(group => group.at), data.items.map((item, i) => i));
+  assert.equal('home' in data, false);
+  // A group with nothing in it is not sent.
   for (const id of [w.goals.holiday, w.goals.tin]) saved(w.post({ action: 'close_goal', id, expected_updated_at: w.runtime.ctx.isoText_(objects(w.runtime, 'goals').find(row => row.id === id).updated_at) }));
   w.remove(w.stray);
-  assert.deepEqual([w.view().count, w.view().home.items.length, w.view().home.more_text], [6, 5, 'and 1 more']);
-  // Five: all of them, and nothing after.
-  w.confirm(w.r.gym, '2026-12-21T09:00', { subcategory_key: 'groceries', from_amount: '30' });
-  const five = w.view();
-  assert.deepEqual([five.count, five.home.items.length, five.home.more_text, five.count_text], [5, 5, '', '5 things need attention']);
-  assert.deepEqual(five.home.items, five.items);
+  assert.deepEqual(w.view().groups.map(group => group.key), ['overdue', 'due']);
 });
 
 test('a recurring transaction is listed from the day it is a week away until it is confirmed, and says how far off it is', () => {

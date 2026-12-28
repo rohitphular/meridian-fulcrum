@@ -6,10 +6,11 @@ import { pageHead, toolbar, card, message, emptyState, button, icon, showMsg, di
 import { isOlder, heldText } from '../core/months.js';
 import { newRequestId, startRepeat } from './add.js';
 import { bulkOffer, selecting, _rows, _only, chosenRows, stillThere, tickAll, selectionBar, bulkReadable, bulkChange, undoAction, _pickDay } from './transactions-selection.js';
-import { screenActions, primaryAction, exportPanel, exportQuery, saveFile, deletedReadable, _deletedPage, _filterChips, _day, listReadable } from './transactions-rows.js';
+import { screenActions, primaryAction, exportPanel, exportQuery, saveFile, deletedReadable, _deletedPage, _filterChips, groupNote, _day, listReadable } from './transactions-rows.js';
 import { columnHead } from './transactions-cells.js';
 import { waitingBlock, openWaiting, offline } from './transactions-waiting.js';
 import { WORDS } from '../core/offline.js';
+import { trailFromHome } from '../core/trail.js';
 
 // The list's pieces live beside this file: a selection (transactions-selection.js)
 // and the markup of the rows (transactions-rows.js). Everything they export is
@@ -22,8 +23,7 @@ const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is as
 const GONE = ['stale_write', 'transaction_not_found'];
 
 let _mount = null;
-let _ticket = 0;
-let _typing = null;
+let _ticket = 0, _typing = null;
 let _sending = false;
 let _moreWas = false, _exportWas = false;   // the folded actions, and Export's choices, were shown by the last draw
 
@@ -73,7 +73,7 @@ export function endSelection(s) {
 
 // What the list is narrowed by, as view_transactions takes it.
 export function listFilter(t) {
-  return { kind: t.kind, q: t.q.trim(), subcategory_key: t.sub, beneficiary: t.who ?? '' };
+  return { kind: t.kind, q: t.q.trim(), subcategory_key: t.sub, beneficiary: t.who ?? '', group: t.group ?? '' };
 }
 
 function _page() {
@@ -82,11 +82,11 @@ function _page() {
     // What is waiting on this device is shown even when the list could not be loaded.
     return pageHead('Transactions') + waitingBlock() + card('', message('err', t.message) + button('Try again', { id: 'txRetry', iconName: 'sync', variant: 'primary' }));
   }
-  if (t.status !== 'ok') return pageHead('Transactions') + card('', '<p class="mut" role="status">Loading transactions…</p>');
+  if (t.status !== 'ok') return pageHead('Transactions', '', '', trailFromHome(state, 'transactions', 'Transactions')) + card('', '<p class="mut" role="status">Loading transactions…</p>');
   const d = t.data;
   // The title with New transaction beside it; under it one row: the kind and
   // the search from the left, everything else the screen can do from the right.
-  return pageHead('Transactions', ' ', primaryAction(d))
+  return pageHead('Transactions', ' ', primaryAction(d), trailFromHome(state, 'transactions', 'Transactions'))
     + (selecting(d) ? selectionBar(d, state.selection) : '')
     + toolbar(`<select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>`
       + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div>`,
@@ -123,7 +123,7 @@ function _paint() {
   el('txList').classList.toggle('rt', columns !== '');
   el('txList').innerHTML =
     _filterChips(d)
-    + (d.note === '' ? '' : message('warn', d.note))
+    + (d.note === '' ? '' : message('warn', d.note)) + groupNote(d)
     + (held === '' ? waitingBlock() : '')
     + '<div class="card">' + columns
     + (d.count > 0 ? d.days.map(selecting(d) ? _pickDay : _day).join('')
@@ -385,8 +385,8 @@ function _attachEvents() {
     if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (b !== null && (b.dataset.export !== undefined || b.id === 'txExportCancel')) { state.transactions.exporting = b.id === 'txExportCancel' ? false : !state.transactions.exporting; _repaint(); _intoExport(); return; }
     if (b !== null && b.dataset.scope !== undefined) { _export(b.dataset.scope); return; }
-    if (b !== null && b.id === 'txSubClear') { state.transactions.sub = ''; _refresh(); return; }
-    if (b !== null && b.id === 'txWhoClear') { state.transactions.who = ''; _refresh(); return; }
+    const cleared = { txSubClear: 'sub', txWhoClear: 'who', txGroupClear: 'group' }[b?.id];
+    if (cleared !== undefined) { state.transactions[cleared] = ''; _refresh(); return; }
     if (b !== null && b.dataset.act !== undefined) {
       const t = state.transactions, id = b.dataset.id;
       if (b.dataset.act === 'edit') _edit(id);
@@ -412,7 +412,7 @@ function _attachEvents() {
     if (e.target.dataset.pick !== undefined) { _tick(e.target); return; }
     if (e.target.id === 'txBulkValue') { _bulkValue(e.target.value); return; }
     if (e.target.id !== 'txKind') return;
-    state.transactions.kind = e.target.value;
+    Object.assign(state.transactions, { kind: e.target.value, group: '', via: false });
     _refresh();
   });
   root.addEventListener('submit', e => {

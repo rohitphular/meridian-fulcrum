@@ -7,7 +7,7 @@ import { startReconcile } from './reconcile.js';
 import { importButton } from './import-table.js';
 import { loadOptions } from '../core/options.js';
 import { cardHead, badge, badges, pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg, meterCard, warning } from '../core/ui.js';
-import { trailOf } from '../core/trail.js';
+import { trailOf, trailFromHome } from '../core/trail.js';
 
 let _mount = null;
 // A change is on its way: nothing else is sent until it is answered, however
@@ -59,7 +59,7 @@ function _page() {
   if (a.status === 'failed') {
     return pageHead('Accounts') + card('', message('err', a.message) + button('Try again', { id: 'accRetry', iconName: 'sync', variant: 'primary' }));
   }
-  if (a.status !== 'ok') return pageHead('Accounts') + card('', '<p class="mut" role="status">Loading accounts…</p>');
+  if (a.status !== 'ok') return pageHead('Accounts', '', '', trailFromHome(state, 'accounts', 'Accounts')) + card('', '<p class="mut" role="status">Loading accounts…</p>');
   // A form kept across a reload (after sign-in) whose account has gone is put away.
   if (a.form !== null && a.form.id !== null && _account(a.form.id) === undefined) a.form = null;
   if (a.valuing !== null && _account(a.valuing.id) === undefined) a.valuing = null;
@@ -76,7 +76,7 @@ function _page() {
   // open); net worth and the three totals in one strip; then the groups, and
   // under them the closed accounts, folded.
   return pageHead('Accounts', d.sub,
-    a.form === null ? button(add.label, { id: 'accAdd', iconName: add.icon, variant: 'primary' }) + importButton(a.data.import_action) : '')
+    a.form === null ? button(add.label, { id: 'accAdd', iconName: add.icon, variant: 'primary' }) + importButton(a.data.import_action) : '', trailFromHome(state, 'accounts', 'Accounts'))
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip([{ label: d.net_worth.label, text: d.net_worth.text }, ...d.groups.map(g => ({ label: g.type_value, text: g.total_text, icon: g.type_icon }))], { className: 'acc-strip' })
     + (a.form === null ? '' : _form())

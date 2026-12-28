@@ -83,7 +83,7 @@ export function exportChoices(offer) {
 // last understood them, which is what the list on screen is showing.
 export function exportQuery(data) {
   const f = data.filter;
-  return { month: data.month, filter: { kind: f.kind, q: f.q, subcategory_key: f.subcategory_key, beneficiary: f.beneficiary ?? '' } };
+  return { month: data.month, filter: { kind: f.kind, q: f.q, subcategory_key: f.subcategory_key, beneficiary: f.beneficiary ?? '', group: f.group ?? '' } };
 }
 
 // Hands the browser a file to save: the server's text under the server's name.
@@ -136,12 +136,18 @@ export function deletedRow(row) {
 }
 
 // What the list is narrowed to besides the kind and the search: a
-// subcategory, a person. Each is a chip that removes itself.
+// subcategory, a person, what one figure of Home is made of (0.56). Each is a chip that removes itself.
 export function _filterChips(d) {
-  const who = d.filter.beneficiary ?? '';
-  const chips = (d.filter.subcategory_key === '' ? '' : `<button type="button" id="txSubClear" aria-pressed="true" title="Remove this filter">${esc(d.filter.subcategory_value)}${icon('x')}</button>`)
+  const who = d.filter.beneficiary ?? '', group = d.filter.group ?? '';
+  const chips = (group === '' ? '' : `<button type="button" id="txGroupClear" aria-pressed="true" title="Remove this filter">${esc(d.filter.group_value)}${icon('x')}</button>`)
+    + (d.filter.subcategory_key === '' ? '' : `<button type="button" id="txSubClear" aria-pressed="true" title="Remove this filter">${esc(d.filter.subcategory_value)}${icon('x')}</button>`)
     + (who === '' ? '' : `<button type="button" id="txWhoClear" aria-pressed="true" title="Remove this filter">${esc(d.filter.beneficiary_value)}${icon('x')}</button>`);
   return chips === '' ? '' : `<div class="chips tx-sub">${chips}</div>`;
+}
+
+// Why the figure on Home is not what these rows add up to, in the server's words.
+export function groupNote(d) {
+  return typeof d.group_note !== 'string' || d.group_note === '' ? '' : `<div class="msg note" role="note">${icon('info')}<div>${esc(d.group_note)}</div></div>`;
 }
 
 export function _day(day) {

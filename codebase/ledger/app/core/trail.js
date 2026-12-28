@@ -30,6 +30,22 @@ export function trailFrom(link, title, s) {
   return trailOf(key, [...(section === undefined || typeof section.label !== 'string' ? [] : [{ label: section.label, go: 'settings:' + part }]), { label: title }]);
 }
 
+// The trail of a screen that a figure on Home opened (0.56): Home first, so the
+// way back is on the page. `trail` is the screen's own, `label` its title when
+// it has none. A screen opened any other way keeps the trail it has.
+export function trailFromHome(s, key, label, trail = []) {
+  return s.came !== key ? trail : [{ label: labelOf('home') || 'Home', go: 'home' }, ...(trail.length === 0 ? [{ label }] : trail)];
+}
+
+// A section is opened from the navigation: not from Home, and Transactions
+// without what a figure on Home narrowed it to. A filter chosen on the screen
+// itself is kept, as ever.
+export function fromNav(s, key) {
+  s.came = '';
+  if (key !== 'transactions' || s.transactions?.via !== true) return;
+  s.transactions = { ...s.transactions, kind: '', group: '', via: false, status: 'idle', data: null, message: '', open: null };
+}
+
 // What the browser tab says for a trail: the place first, then what it is
 // under ("Rates · Settings"). '' for a screen with no trail.
 export function trailTitle(labels) {

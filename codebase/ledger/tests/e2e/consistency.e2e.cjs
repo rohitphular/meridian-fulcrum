@@ -58,6 +58,7 @@ const escape = async () => { await app.page.press('Escape'); await app.settled()
 // it is a list (its main action in the head) and the form it holds.
 const STATES = [
   { name: 'home', open: () => go('home'), trail: [] },
+  { name: 'alerts', open: () => go('alerts'), trail: [] },
   { name: 'transactions', open: () => go('transactions'), trail: [], list: true },
   { name: 'transactions: new transaction', open: async () => { await go('transactions'); await app.newTransaction(); }, trail: ['Transactions', 'New transaction'], form: '#view form.add-form', close: escape },
   { name: 'transactions: recently deleted', open: async () => { await go('transactions'); await app.page.eval(`document.querySelector('#txRoot button[data-view]').click()`); await app.settled(); }, trail: ['Transactions', 'Recently deleted'], close: escape },

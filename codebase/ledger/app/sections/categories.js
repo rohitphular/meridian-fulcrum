@@ -17,7 +17,7 @@ const ACTION_HANDLERS = {
   // Opens the Transactions list on exactly this subcategory, for the month
   // on screen. The server does the narrowing.
   transactions: key => {
-    state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: key };
+    state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: key, group: '', via: false };
     document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'transactions' } }));
   },
   // Opens Budget with this subcategory chosen and the amount ready to type.

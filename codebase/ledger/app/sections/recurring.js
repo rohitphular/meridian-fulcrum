@@ -353,7 +353,7 @@ function _show(key) {
   const show = row === undefined ? null : row.show;
   if (show === null || typeof show !== 'object' || typeof show.section !== 'string' || typeof show.open !== 'string') return;
   // The whole month, unfiltered, so the row is in it.
-  state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', openNext: show.open };
+  state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', group: '', via: false, openNext: show.open };
   focusNext('.row.tap' + byAttr('data-open', show.open), { scroll: true });
   if (typeof show.month === 'string' && show.month !== '' && show.month !== state.month) { state.month = show.month; document.dispatchEvent(new CustomEvent('lg:month')); }
   document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: show.section } }));

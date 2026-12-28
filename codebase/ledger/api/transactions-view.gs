@@ -85,9 +85,11 @@ function transactionFilter_(params, context) {
     sub: has(context.categories, textOf_(params.subcategory_key)) ? textOf_(params.subcategory_key) : '',
     who: textOf_(params.beneficiary) !== '' && has(context.beneficiaryNames, textOf_(params.beneficiary)) ? textOf_(params.beneficiary) : '',
     search: textOf_(params.q),
+    // What one figure of Home is made of (transactions-group.gs, 0.56), or null.
+    group: transactionGroup_(params.group, context),
   };
   filter.needle = filter.search.toLowerCase();
-  filter.filtered = filter.kind !== '' || filter.sub !== '' || filter.who !== '' || filter.needle !== '';
+  filter.filtered = filter.kind !== '' || filter.sub !== '' || filter.who !== '' || filter.needle !== '' || filter.group !== null;
   return filter;
 }
 
@@ -105,6 +107,7 @@ function matchingTransactions_(context, filter, month) {
     if (filter.who !== '' && !entry.split.some(function(part) { return part.beneficiary_key === filter.who; })) return false;
     if (filter.kind !== '' && (category === null || textOf_(category.kind_key) !== filter.kind)) return false;
     if (filter.sub !== '' && textOf_(entry.row.subcategory_key) !== filter.sub) return false;
+    if (filter.group !== null && !filter.group.has(entry)) return false;
     if (filter.needle === '') return true;
     const name = category === null ? textOf_(entry.row.subcategory_key) : textOf_(category.subcategory_value);
     return [context.payeeOf(entry.row), textOf_(entry.row.description), name].concat(searchSides_(context, entry.row)).some(function(text) { return text.toLowerCase().indexOf(filter.needle) !== -1; });
@@ -224,6 +227,7 @@ function rowActions_(entry, from, to) {
 // One month, newest first, grouped by day, every row ready to render. A month
 // is decided by occurred_at as it was written, in its own timezone: 23:30 on
 // the 31st belongs to that month wherever the server is.
+// `group` is what one figure of Home is made of (transactions-group.gs, 0.56).
 // `kind`, `subcategory_key` and `beneficiary` (a beneficiary_key: spending
 // that was at least partly for them) are exact filters, `q` is text looked for in
 // the payee, the description, the subcategory name and, since 0.43, the names
@@ -247,7 +251,9 @@ function viewTransactions_(params) {
   }).map(function(key) { return { kind_key: key, kind_value: kindNames[key] }; }));
 
   const filter = transactionFilter_(params, context);
-  const kindFilter = filter.kind, subFilter = filter.sub, whoFilter = filter.who, search = filter.search, filtered = filter.filtered;
+  const kindFilter = filter.kind, subFilter = filter.sub, whoFilter = filter.who, search = filter.search, filtered = filter.filtered, group = filter.group;
+  // Narrowed to one figure of Home and by nothing else: the list is that figure.
+  const alone = subFilter === '' && whoFilter === '' && filter.needle === '' && (kindFilter === '') !== (group === null);
   const rows = matchingTransactions_(context, filter, month);
 
   const noRate = {};
@@ -316,9 +322,11 @@ function viewTransactions_(params) {
       month_label:      monthLabel,
       display_currency: display,
       count:            count,
-      summary:          count === 0 ? '' : count + (count === 1 ? ' transaction' : ' transactions') + ' \u00b7 in ' + money(income, display, 0) + ' \u00b7 out ' + money(spending, display, 0),
+      summary:          count === 0 ? '' : count + (count === 1 ? ' transaction' : ' transactions') + ' \u00b7 ' + (group === null ? 'in ' + money(income, display, 0) + ' \u00b7 out ' + money(spending, display, 0) : groupTotalText_(group, rows, context, inDisplay, income, spending)),
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out of the totals.',
-      empty_text:       filtered ? 'Nothing in ' + monthLabel + ' matches.' : 'Nothing recorded in ' + monthLabel + '.',
+      // What Home's figure is, where these rows do not add up to it by themselves.
+      group_note:       alone && group !== null && count > 0 ? groupNote_(group, month, context) : '',
+      empty_text:       alone ? 'Nothing under ' + (group === null ? kindNames[kindFilter] : group.label) + ' in ' + monthLabel + '.' : filtered ? 'Nothing in ' + monthLabel + ' matches.' : 'Nothing recorded in ' + monthLabel + '.',
       // What the list was narrowed by, as the server understood it, and the
       // words the controls show.
       filtered:         filtered,
@@ -328,6 +336,8 @@ function viewTransactions_(params) {
         subcategory_key:   subFilter,
         subcategory_value: subFilter === '' ? '' : textOf_(categories[subFilter].subcategory_value),
         beneficiary:       whoFilter,
+        group:             group === null ? '' : group.key,
+        group_value:       group === null ? '' : group.label,
         beneficiary_value: whoFilter === '' ? '' : 'For ' + beneficiaryNames[whoFilter],
       },
       kinds:            kinds,

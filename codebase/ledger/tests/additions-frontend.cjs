@@ -129,8 +129,8 @@ test('Home draws net worth by month once a report exists: newest first, a bar th
   assert.deepEqual(data.worth_by_month.rows.map(row => row.percent), ['50.00', '25.00', '100.00']);
   // Red only for a month below zero.
   assert.equal((card.match(/class="amt neg"/g) || []).length, 1);
-  assert.equal((card.match(/role="listitem"/g) || []).length, 3);
-  assert.match(card, /role="list" aria-label="Net worth at each month end, newest first"/);
+  assert.equal((card.match(/class="row tap" role="button" tabindex="0" data-go="insights:worth"/g) || []).length, 3);
+  assert.match(card, /role="group" aria-label="Net worth at each month end, newest first"/);
 });
 
 test('a Home answer without the card, with it hidden, or with no rows draws no card; what the server sends is escaped', async () => {
@@ -210,6 +210,6 @@ test('the restore\u2019s words and its two switches are written the same in the 
 });
 
 test('the page and the backend are both version 0.34', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.55';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.55';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.56';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.56';/);
 });

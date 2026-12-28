@@ -182,7 +182,12 @@ function init() {
   // Every such link is read in one place (core/places.js), which the browser's Back and Forward use too.
   onPlace(link => applyPlace(state, link, { exact: true }));
   document.addEventListener('lg:open', e => {
-    showSection(applyPlace(state, e.detail.section, { exact: e.detail.exact === true }));
+    // A figure of another month (a column on Home, 0.56): that month first, as the header's picker would.
+    const { month, from } = e.detail;
+    if (typeof month === 'string' && month !== '' && month !== state.month) { state.month = month; document.dispatchEvent(new CustomEvent('lg:month')); }
+    const key = applyPlace(state, e.detail.section, { exact: e.detail.exact === true });
+    state.came = from === 'home' ? key : '';
+    showSection(key);
     window.scrollTo(0, 0);
   });
   // A crumb of the trail above a title (`crumbs` in _shared/components.js): whatever is open on the screen is
@@ -217,9 +222,9 @@ function init() {
     // The months on either side of this one are asked for behind it.
     prefetchNear();
   });
-  // What needs attention has arrived (core/attention.js): Home draws its two
-  // cards from it, where it is.
-  document.addEventListener('lg:attention', () => { if (state.section === 'home') redrawSection(); });
+  // What needs attention has arrived (core/attention.js): Alerts is
+  // drawn from it, and Home's Goals card.
+  document.addEventListener('lg:attention', () => { if (state.section === 'home' || state.section === 'alerts') redrawSection(); });
   // The form of Transactions was left while it held a transaction being edited:
   // the edit is dropped, so it is a new entry the next time it is opened.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endEdit(state.add); });

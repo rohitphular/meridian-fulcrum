@@ -5,7 +5,8 @@ import { SECTIONS } from '../sections/sections.js';
 import { FORMS, dockKeys } from '../sections/forms.js';
 import { showMonth, isOlder, chooseCurrent, monthsAgain } from './months.js';
 import { draw, onDraw, keepFocus, viewMount, failSection, forgetOpeners, focusNext, byAttr } from './paint.js';
-import { placeOf, trailTitle } from './trail.js';
+import { placeOf, trailTitle, fromNav } from './trail.js';
+import { paintCounts } from './attention.js';
 
 const _byKey = key => SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key);
 
@@ -152,7 +153,7 @@ export function drawNav() {
   const button = (section, dock) => {
     const fab = dock && raised && section.dock === true;
     const label = dock && section.dockLabel ? section.dockLabel : section.label;
-    return `<button type="button" data-section="${esc(section.key)}" aria-current="${current(section.key)}" title="${esc(section.label)}"${fab ? ' class="fab"' : ''}>${fab ? `<i>${icon('plus')}</i>` : icon(section.icon)}<span>${esc(label)}</span></button>`;
+    return `<button type="button" data-section="${esc(section.key)}" aria-current="${current(section.key)}" title="${esc(section.label)}"${fab ? ' class="fab"' : ''}>${fab ? `<i>${icon('plus')}</i>` : icon(section.icon)}<span>${esc(label)}</span>${section.counted === true ? '<b class="nav-n" hidden></b>' : ''}</button>`;
   };
   // The buttons are made again; the one that was pressed keeps the focus.
   keepFocus(el('appShell'), () => {
@@ -161,6 +162,7 @@ export function drawNav() {
       + (rest.length > 0 ? `<button type="button" id="moreToggle" aria-haspopup="dialog" aria-expanded="${state.moreOpen}" aria-current="${rest.includes(shown) ? 'page' : 'false'}">${icon('more')}<span>More</span></button>` : '');
     el('moreGrid').innerHTML = rest.map(key => button(_byKey(key), false)).join('');
     el('moreSheet').hidden = !state.moreOpen;
+    paintCounts();
   });
 }
 
@@ -440,7 +442,7 @@ export function initNav() {
     if (e.target.closest('#skipLink') !== null) { e.preventDefault(); el('view').focus(); return; }
     const button = e.target.closest('button');
     if (button !== null && button.id === 'moreToggle') { _toggleMore(!state.moreOpen); return; }
-    if (button !== null && button.dataset.section !== undefined) { showSection(button.dataset.section); window.scrollTo(0, 0); return; }
+    if (button !== null && button.dataset.section !== undefined) { fromNav(state, button.dataset.section); showSection(button.dataset.section); window.scrollTo(0, 0); return; }
     if (state.moreOpen) _toggleMore(false);
   });
   // Escape closes what is open, one thing at a time. A section that has

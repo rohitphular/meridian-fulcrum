@@ -66,7 +66,7 @@ function exportAmount_(amount) {
 }
 
 // export_transactions. `scope` is one of exportAction_'s; anything else is the
-// list. For the list, `month`, `kind`, `subcategory_key`, `beneficiary` and `q`
+// list. For the list, `month`, `kind`, `subcategory_key`, `beneficiary`, `group` and `q`
 // are read exactly as view_transactions reads them.
 function exportTransactions_(params) {
   const scope = textOf_(params.scope) === EXPORT_SCOPE_ALL ? EXPORT_SCOPE_ALL : EXPORT_SCOPE_LIST;

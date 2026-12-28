@@ -72,13 +72,14 @@ test('the navigation lists no form: Add is not a section; it is a form of Transa
   const keys = SECTIONS.map(section => section.key);
   assert.deepEqual(dockKeys(keys).slice(0, 4), ['home', 'transactions', 'add', 'accounts']);
   assert.equal(dockKeys(keys).length, keys.length + 1);
-  assert.deepEqual(keys.slice(0, 3), ['home', 'transactions', 'accounts'], 'the list handed in is not changed');
+  assert.deepEqual(keys.slice(0, 4), ['home', 'alerts', 'transactions', 'accounts'], 'the list handed in is not changed');
   // The dock of a phone: Home, Transactions, the raised +, Accounts, More.
   const dock = dockLayout(dockKeys(keys));
   assert.deepEqual(dock.main, ['home', 'transactions', 'add', 'accounts']);
   assert.equal(dock.raised, true);
   assert.equal(dock.rest.includes('add'), false);
-  assert.deepEqual(dock.rest, keys.slice(3));
+  // Alerts, second in the side bar, is the first thing in the More sheet (0.56): the bell is always in sight.
+  assert.deepEqual(dock.rest, ['alerts', ...keys.slice(4)]);
 });
 
 test('the side bar and the More sheet are drawn from the sections only; the dock adds the shortcut, which is never the current section', () => {
@@ -108,7 +109,7 @@ test('Transactions draws the server\u2019s primary action as its primary button,
   assert.equal(screenActions({ actions: actions.slice(1) }).includes('class="primary"'), false);
   const source = sectionSource('transactions');
   assert.equal(/['"`>](New|Add) transaction|txAdd|txNew/.test(source), false);
-  assert.ok(source.includes("pageHead('Transactions', ' ', primaryAction(d))"));
+  assert.ok(source.includes("pageHead('Transactions', ' ', primaryAction(d), trailFromHome(state, 'transactions', 'Transactions'))"));
   // On a wide window it shares the title's row, at the right; on a phone it has a line of its own under the title.
   assert.ok(css.includes('.ph.ph-row{display:flex;align-items:center;justify-content:space-between;'));
   assert.ok(css.includes('@media(max-width:479px){.ph-t{flex-basis:100%}.ph-acts{flex:1 1 100%;justify-content:flex-start}.ph-acts>button{flex:1 1 auto}'));

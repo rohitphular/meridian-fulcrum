@@ -164,7 +164,7 @@ async function everyScreen(size, dark) {
   await app.open('home');
   await page.click('#attentionBell');
   await page.waitFor('document.getElementById("attentionDialog").open');
-  await look('Needs attention list');
+  await look('Alerts drawer');
   await page.click('#attentionDialog [data-act="close"]');
 
   if (await page.eval('document.getElementById("moreToggle")?.getBoundingClientRect().width > 0')) {
