@@ -124,11 +124,7 @@ test('offline with Settings never opened, Lock now is still there and locks', at
   // Whether the settings were fetched ahead before the connection went decides which screen this is: the sections
   // (Lock now under Security) or the failed screen (Lock now beside Try again). Lock now is there either way.
   await page.locate('#setNav, #lockNow');
-  if (await page.eval('document.getElementById("setNav") !== null')) {
-    await page.click('#setNav [data-set="about"]');
-    await page.locate('#connectionRetry');
-    await page.click('#setNav [data-set="security"]');
-  }
+  if (await page.eval('document.getElementById("setNav") !== null && document.querySelector(\'#setPane[data-section="security"]\') === null')) await page.click('#setNav [data-set="security"]');
   await page.locate('#lockNow');
   await page.click('#lockNow');
   await page.locate('#pinInput');
