@@ -1,121 +1,142 @@
 import { state } from '../core/state.js';
-import { draw, focusNext, byAttr } from '../core/paint.js';
+import { draw, focusNext, byAttr, labelOf } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
-import { el, esc, runMode } from '../core/utils.js';
-import { readSession, lockNow } from '../core/auth.js';
-import { cardHead, badge, pageHead, card, message, button, facts, icon, showMsg } from '../core/ui.js';
+import { el, esc, runMode, settingsWide, SETTINGS_WIDE } from '../core/utils.js';
+import { lockNow } from '../core/auth.js';
+import { pageHead, card, message, button, icon, showMsg } from '../core/ui.js';
 import { loadSettings } from '../core/header.js';
-import { syncCard, about, _loadSync, _syncNow } from './settings-sync.js';
+import { syncCard, underSection, _loadSync, _syncNow } from './settings-sync.js';
 import { beneficiariesCard, _attachBeneficiaryEvents, _loadBeneficiaries } from './settings-beneficiaries.js';
+import { preferencesCard, ratesCard, securityCard, connectionCard, importCard, problemsCard } from './settings-cards.js';
 
-// Two of the cards live beside this file: Sync (settings-sync.js) and
-// Beneficiaries (settings-beneficiaries.js). Everything they export is still
-// imported from here.
+// Settings is a list of sections (0.53), each one word, and the cards of the
+// one chosen. Which sections there are, what each is called and which cards
+// it holds is the server's (view_settings' `sections`): nothing of that is
+// written here. From 900px the list stands at the left of the section; under
+// that the screen is the list, and a tap shows one section with a way back.
+// The cards live beside this file (settings-cards.js, settings-sync.js,
+// settings-beneficiaries.js); what they export is still imported from here.
 export { syncReadable, localStatusReadable, syncCard, syncOutcome, syncRanSince, syncAnswerLost } from './settings-sync.js';
 export { beneficiaryBody, beneficiariesCard } from './settings-beneficiaries.js';
+export { preferencesCard, ratesCard, securityCard, connectionCard, importCard, problemsCard, problemsReadable } from './settings-cards.js';
 
 let _mount = null;
 
 // A setting or a rates action is on its way: nothing else is sent until it is answered.
 let _sending = false;
 
+// Every card the page can draw, by the key the server names it with.
+const CARDS = {
+  preferences: s => preferencesCard(s),
+  rates: s => ratesCard(s),
+  beneficiaries: () => `<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div>`,
+  sync: s => `<div id="syncCard">${syncCard(s, state.sync, runMode())}</div>`,
+  import: s => importCard(s),
+  security: s => securityCard(s),
+  connection: s => `<div id="conCard">${connectionCard(state.connection, s)}</div>`,
+  problems: s => problemsCard(s),
+};
+
+// The sections as the server lists them: the readable ones, each with the
+// cards this page knows. [] from a server that sends none (before 0.53).
+export function settingsSections(s) {
+  const list = s?.status === 'ok' && Array.isArray(s.data?.sections) ? s.data.sections : [];
+  return list.filter(one => one !== null && typeof one === 'object' && typeof one.key === 'string' && one.key !== '' && typeof one.label === 'string' && one.label !== '' && Array.isArray(one.cards))
+    .map(one => ({ key: one.key, label: one.label, icon: typeof one.icon === 'string' ? one.icon : '', summary: typeof one.summary === 'string' ? one.summary : '',
+      cards: one.cards.filter(key => Object.prototype.hasOwnProperty.call(CARDS, key)) }))
+    .filter(one => one.cards.length > 0);
+}
+
+// What is in front: `mode` is 'wide' (the list beside a section), 'list' (a
+// phone, on the list) or 'pane' (a phone, on one section); `section` is the
+// one chosen, the first when none is or the one named is not there.
+export function settingsShown(sections, nav, wide) {
+  const named = sections.find(one => one.key === nav.key);
+  const section = named ?? sections[0] ?? null;
+  return { section, mode: wide ? 'wide' : nav.open === true && named !== undefined ? 'pane' : 'list' };
+}
+
+// Settings on one of its sections, from another screen or a link: 'settings:rates' (main.js).
+// Without a name it opens as it would by itself: where it was on a wide window, the list on a phone.
+export function openSettings(s, key = '') {
+  if (typeof key !== 'string' || key === '') return;
+  s.setNav = { key, open: true };
+  s.settings.editing = null;
+  focusNext('#setTitle');
+}
+
+// The cards that are on the page now: those of the section in front, none on a phone's list.
+export function cardsInFront(s) {
+  if (s.status !== 'ok') return [];
+  const sections = settingsSections(s);
+  if (sections.length === 0) return Object.keys(CARDS);
+  const shown = settingsShown(sections, state.setNav, settingsWide());
+  return shown.mode === 'list' ? [] : shown.section.cards;
+}
+
+function _navHtml(sections, shown, label) {
+  return `<nav class="set-nav" id="setNav" aria-label="${esc(label)}">` + sections.map(one =>
+    `<button type="button" data-set="${esc(one.key)}" aria-current="${shown.mode === 'wide' && one.key === shown.section.key ? 'true' : 'false'}">${icon(one.icon)}`
+    + `<span class="set-w"><span class="set-l">${esc(one.label)}</span>`
+    + `${one.summary === '' ? '' : `<small class="set-s">${esc(one.summary)}</small>`}</span>${icon('right')}</button>`).join('') + '</nav>';
+}
+
+const _cards = (s, keys) => underSection(keys.map(key => CARDS[key](s)).join(''));
+
+export function settingsHtml(s) {
+  const head = pageHead(labelOf('settings') || 'Settings');
+  // Lock now is here whatever the server says: a device that is offline can still be locked (0.51).
+  if (s.status === 'failed') return head + `<div id="setRoot">${card('', message('err', s.message) + `<div class="ctl">${button('Try again', { id: 'settingsRetry', iconName: 'sync', variant: 'primary' })}${button('Lock now', { id: 'lockNow', iconName: 'lock' })}</div>`)}</div>`;
+  if (s.status !== 'ok') return head + `<div id="setRoot">${card('', '<p class="mut" role="status">Loading settings…</p>')}</div>`;
+  const sections = settingsSections(s);
+  // A server that names no section: every card, as one page.
+  if (sections.length === 0) return head + `<div class="set-cols" id="setRoot">${Object.keys(CARDS).map(key => CARDS[key](s)).join('')}</div>`;
+  const shown = settingsShown(sections, state.setNav, settingsWide());
+  const back = shown.mode !== 'pane' ? '' : `<button type="button" class="link set-back" id="setBack">${icon('left')}${esc(typeof s.data.back_label === 'string' && s.data.back_label !== '' ? s.data.back_label : labelOf('settings'))}</button>`;
+  return head + `<div class="set" id="setRoot" data-mode="${shown.mode}">`
+    + (shown.mode === 'pane' ? '' : _navHtml(sections, shown, typeof s.data.nav_label === 'string' ? s.data.nav_label : ''))
+    + (shown.mode === 'list' ? '' : `<section class="set-pane" id="setPane" data-section="${esc(shown.section.key)}" aria-labelledby="setTitle">`
+      + `<div class="set-head">${back}<h2 id="setTitle" tabindex="-1">${esc(shown.section.label)}</h2></div>`
+      + `<div class="set-cols${shown.section.cards.length === 1 ? ' set-one' : ''}">${_cards(s, shown.section.cards)}</div></section>`)
+    + '</div>';
+}
+
 export function renderSettings(mount) {
   _mount = mount;
-  mount.innerHTML = pageHead('Settings') + `<div class="set-cols" id="setRoot">${_connectionCard()}<div id="syncCard">${syncCard(state.settings, state.sync, runMode())}</div>${_ratesCard()}<div id="benCard">${beneficiariesCard(state.beneficiaries)}</div>${importCard(state.settings)}${problemsCard(state.settings)}</div>`;
-  _attachEvents();
-  _attachBeneficiaryEvents(el('setRoot'));
-  if (state.connection.status === 'idle') _checkConnection();
+  _watchWidth();
+  mount.innerHTML = settingsHtml(state.settings);
+  // While the settings are asked for again the screen keeps what it showed, with the listeners it has (core/paint.js).
+  if (state.settings.status === 'ok' || state.settings.status === 'failed') { _attachEvents(); _attachBeneficiaryEvents(el('setRoot')); }
   if (state.settings.status === 'idle' || state.settings.status === 'loading') loadSettings().then(_repaint);
+  // Who spending is for is one answer for the whole screen, asked for when Settings opens: choosing a section asks nothing.
   if (state.beneficiaries.status === 'idle') _loadBeneficiaries();
   if (runMode() === 'local' && state.sync.status === 'idle') _loadSync();
+  // The connection is checked when its card is there to be seen (About), not before.
+  if (cardsInFront(state.settings).includes('connection') && state.connection.status === 'idle') _checkConnection();
 }
 
-function _connectionCard() {
-  const c = state.connection;
-  if (c.status === 'ok') {
-    const rows = [
-      ['Backend', `<span class="pos">${icon('check')} Connected</span>`],
-      ['Environment', esc(c.data.environment)],
-      ['Version', esc(c.data.version)],
-      ['Session', esc(_sessionText())],
-      // In the server's words, in plain ink either way: off is a choice, not a fault (0.46).
-      ['Authenticator code', esc(typeof c.data.totp_text === 'string' ? c.data.totp_text : '')],
-    ];
-    return card('Connection', facts(rows) + `<div class="ctl" style="margin-top:12px">${button('Lock now', { id: 'lockNow', iconName: 'lock' })}</div>`);
-  }
-  if (c.status === 'failed') {
-    // Lock now is here whatever the server says: a device that is offline can still be locked (0.51).
-    return card('Connection', message('err', c.message) + `<div class="ctl">${button('Try again', { id: 'connectionRetry', iconName: 'sync', variant: 'primary' })}${button('Lock now', { id: 'lockNow', iconName: 'lock' })}</div>`);
-  }
-  return card('Connection', '<p class="mut" role="status">Checking the connection…</p>');
+// A window made wider or narrower across the line: the screen is drawn the other way.
+let _watching = false;
+function _watchWidth() {
+  if (_watching) return;
+  _watching = true;
+  globalThis.matchMedia?.(SETTINGS_WIDE).addEventListener?.('change', _repaint);
 }
 
-// Display only: how long the session on this device has left.
-function _sessionText() {
-  const session = readSession();
-  if (session === null) return 'Locked';
-  const minutes = Math.max(0, Math.floor((Date.parse(session.expires_at) - Date.now()) / 60000));
-  const hours = Math.floor(minutes / 60);
-  return `Unlocked · ends in ${hours > 0 ? `${hours} h ` : ''}${minutes % 60} min`;
+// One section is chosen from the list: its cards are drawn, and its heading takes the keyboard.
+function _choose(key) {
+  state.setNav = { key, open: true };
+  Object.assign(state.settings, { editing: null, draft: null, clearing: false });
+  focusNext('#setTitle');
+  _repaint();
+  if (!settingsWide()) globalThis.scrollTo?.(0, 0);
 }
 
-// ── Currency and rates ────────────────────────────────────────────────────────
-
-function _ratesCard() {
-  const s = state.settings;
-  if (s.status === 'failed') return card('Currency and rates', message('err', s.message) + button('Try again', { id: 'settingsRetry', iconName: 'sync', variant: 'primary' }));
-  if (s.status !== 'ok') return card('Currency and rates', '<p class="mut" role="status">Loading settings…</p>');
-  const r = s.data.rates;
-  const rows = s.data.settings.map(row => [row.label, s.editing === row.key ? _editor(row) : _shown(row)]);
-  rows.push(['Rates as of', `<span${r.stale === true ? ' class="neg"' : ''}>${esc(r.as_of_text)}</span>${r.source === '' ? '' : ' ' + badge(r.source)}`
-    + (r.stale === true ? `<br><span class="mut">${esc(r.stale_text)}</span>` : '')]);
-  // The server says whether there is something to fetch, and what the button is called (0.49).
-  const canFetch = typeof r.can_fetch === 'boolean' ? r.can_fetch : r.has_today !== true;
-  const missing = typeof r.missing_text === 'string' && r.missing_text !== '' ? message('warn', r.missing_text) : '';
-  const actions = (canFetch ? button(typeof r.fetch_label === 'string' && r.fetch_label !== '' ? r.fetch_label : 'Fetch today\u2019s rates', { id: 'ratesFetch', iconName: 'sync' }) : '')
-    + (s.data.daily_fetch === true ? '' : button('Turn on the daily fetch', { id: 'ratesDaily', iconName: 'repeat' }));
-  const table = r.rows.length === 0
-    ? `<p class="mut">${esc(r.empty_text)}</p>`
-    : `<div class="scroll"><table><thead><tr><th>Currency</th><th class="n">Per gram of gold</th><th class="n">${esc(r.base_label)}</th></tr></thead><tbody>${r.rows.map(row => `<tr><td>${esc(row.currency_code)}</td><td class="n">${esc(row.per_gram_text)}</td><td class="n">${esc(row.per_base_text)}</td></tr>`).join('')}</tbody></table></div>`;
-  return card('Currency and rates', facts(rows) + missing
-    + (actions === '' ? '' : `<div class="ctl" style="margin-top:12px">${actions}</div>`)
-    + `<h3 style="margin-top:18px">Latest rates</h3>${table}` + about(s, [`Rates are stored against one gram of gold; any pair is one division. Source: ${r.source_name}.`]));
-}
-
-// ── The way into Import ───────────────────────────────────────────────────────
-
-// The card that opens Import (0.40). Every word, and the screen its button
-// opens, is the server's; an answer without the card draws nothing.
-export function importCard(s) {
-  const c = s.status === 'ok' ? s.data.import : null;
-  if (c === null || typeof c !== 'object' || typeof c.title !== 'string' || typeof c.hint !== 'string' || c.action === null || typeof c.action !== 'object') return '';
-  return `<div class="card" id="setImport">${cardHead(c.title)}`
-    + `<div class="ctl">${button(c.action.label, { iconName: c.action.icon, data: { go: c.action.section } })}</div>${about(s, [c.hint])}</div>`;
-}
-
-// ── App problems ──────────────────────────────────────────────────────────────
-
-export function problemsReadable(p) {
-  return p !== null && typeof p === 'object' && ['title', 'hint', 'list_label', 'empty_text', 'count_text'].every(key => typeof p[key] === 'string') && Number.isInteger(p.count)
-    && Array.isArray(p.rows) && p.rows.every(row => row !== null && typeof row === 'object' && typeof row.message === 'string' && typeof row.meta_text === 'string')
-    && (p.clear === null || (typeof p.clear === 'object' && ['label', 'ask', 'yes_label', 'no_label'].every(key => typeof p.clear[key] === 'string')));
-}
-
-// What went wrong in the app lately, as the server lists it (0.35): how many
-// in the last days, the latest few, and Clear. Every word is the server's; an
-// answer without the card (an older server) draws nothing.
-export function problemsCard(s) {
-  if (s.status !== 'ok' || !problemsReadable(s.data.problems)) return '';
-  const p = s.data.problems;
-  const rows = p.rows.map(row => `<li class="row"><div class="body"><div class="t">${esc(row.message)}</div><div class="m">${esc(row.meta_text)}</div></div></li>`).join('');
-  const clear = p.clear === null ? ''
-    : s.clearing === true
-      ? `<div class="row-acts prob-acts"><span class="tx-ask" id="probAsk">${esc(p.clear.ask)}</span>${button(p.clear.yes_label, { id: 'probYes', iconName: 'trash', variant: 'danger' })}${button(p.clear.no_label, { id: 'probNo', iconName: 'x' })}</div>`
-      : `<div class="row-acts prob-acts">${button(p.clear.label, { id: 'probClear', iconName: 'trash' })}</div>`;
-  return `<div class="card prob" id="probCard">${cardHead(p.title)}`
-    + `<p class="prob-count">${esc(p.rows.length === 0 ? p.empty_text : p.count_text)}</p>`
-    + (rows === '' ? '' : `<ul class="list prob-list" aria-label="${esc(p.list_label)}">${rows}</ul>`)
-    + clear + about(s, [p.hint]) + '</div>';
+// A phone: back to the list, with the keyboard on the section that was open.
+function _back() {
+  state.setNav = { ...state.setNav, open: false };
+  focusNext('#setNav ' + byAttr('data-set', state.setNav.key));
+  _repaint();
 }
 
 async function _clearProblems() {
@@ -127,23 +148,6 @@ async function _clearProblems() {
   if (response.ok !== true) { showMsg(response.message, 'warn'); _repaint(); return; }
   showMsg(response.data.message);
   document.dispatchEvent(new CustomEvent('lg:reload'));
-}
-
-function _shown(row) {
-  return `${esc(row.text)}${row.input === '' ? '' : ` <button type="button" class="link" data-edit="${esc(row.key)}" aria-label="Change ${esc(row.label)}">${icon('pencil')}Change</button>`}`;
-}
-
-// The field for one setting; its choices come from the server.
-function _editor(row) {
-  // What has been typed or chosen so far (kept through a redraw), else the stored value.
-  const value = typeof state.settings.draft === 'string' ? state.settings.draft : row.value;
-  const hinted = typeof row.hint === 'string' && row.hint !== '';
-  const tied = hinted ? ' aria-describedby="setHint"' : '';
-  const field = row.input === 'choice'
-    ? `<select id="setValue" aria-label="${esc(row.label)}"${tied}>${row.options.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
-    : `<input id="setValue" inputmode="decimal" autocomplete="off" aria-label="${esc(row.label)}"${tied} enterkeyhint="done" value="${esc(value)}">`;
-  return `<div class="ctl">${field}${button('Save', { id: 'setSave', iconName: 'check', variant: 'primary', data: { key: row.key } })}${button('Cancel', { id: 'setCancel', iconName: 'x' })}</div>`
-    + (hinted ? `<p class="hint" id="setHint">${esc(row.hint)}</p>` : '');
 }
 
 async function _save(key) {
@@ -168,14 +172,14 @@ async function _run(call, done) {
 }
 
 function _attachEvents() {
-  const retry = el('connectionRetry');
-  if (retry !== null) retry.addEventListener('click', _checkConnection);
-  const lock = el('lockNow');
-  if (lock !== null) lock.addEventListener('click', lockNow);
-  // One listener for the rates card: it is redrawn on every change.
+  // One listener for the whole screen: its parts are redrawn on every change.
   el('setRoot').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b === null) return;
+    if (b.dataset.set !== undefined) { _choose(b.dataset.set); return; }
+    if (b.id === 'setBack') { _back(); return; }
+    if (b.id === 'lockNow') { lockNow(); return; }
+    if (b.id === 'connectionRetry') { _checkConnection(); return; }
     if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (b.dataset.edit !== undefined) { state.settings.editing = b.dataset.edit; state.settings.draft = null; _repaint(); el('setValue').focus(); return; }
     if (b.id === 'setCancel') { state.settings.editing = null; state.settings.draft = null; _repaint(); return; }
@@ -198,6 +202,16 @@ function _attachEvents() {
   el('setRoot').addEventListener('change', typed);
   el('setRoot').addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.id === 'setValue' && e.target.tagName === 'INPUT' && state.settings.editing !== null) { e.preventDefault(); _save(state.settings.editing); }
+  });
+  el('setRoot').addEventListener('keydown', e => {
+    // The list of sections: the arrows move along it, Home and End to its ends (Tab does too; Enter chooses).
+    const item = e.target.closest?.('#setNav button[data-set]') ?? null;
+    if (item === null || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const items = [...el('setNav').querySelectorAll('button[data-set]')];
+    const at = items.indexOf(item);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    e.preventDefault();
+    items[next].focus();
   });
 }
 

@@ -368,6 +368,8 @@ function buildHomeView_(month, display, today) {
     display_currency: display,
     count:            count,
     note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.',
+    // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
+    note_link:        ratesLink_(),
     left_over: {
       label:       'Left over',
       amount:      amountText_(left),

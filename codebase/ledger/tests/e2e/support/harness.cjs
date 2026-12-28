@@ -107,6 +107,42 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
       await app.settled(page);
     },
 
+    // Settings on one of its sections (0.53), chosen from its list: beside the section on a wide window, the
+    // screen itself on a phone (from another section there, by the way back first).
+    async settingsSection(key, page = app.page) {
+      await page.waitFor(`document.getElementById('setNav') !== null || document.getElementById('setBack') !== null`, { message: 'the sections of Settings' });
+      if (await page.eval(`document.querySelector('#setPane[data-section="${key}"]') === null`)) {
+        if (await page.eval(`document.getElementById('setNav') === null`)) { await page.click('#setBack'); await page.locate('#setNav'); }
+        await page.click(`#setNav [data-set="${key}"]`);
+      }
+      await page.waitFor(`document.querySelector('#setPane[data-section="${key}"]') !== null`, { message: `Settings to show ${key}` });
+      await app.settled(page);
+    },
+
+    // Opens Settings and that section of it.
+    async openSettings(key, page = app.page) {
+      await app.open('settings', page);
+      await app.settingsSection(key, page);
+    },
+
+    // The sections Settings lists, as the page drew them from the server's answer (Settings is in front).
+    async settingsKeys(page = app.page) {
+      await page.waitFor(`document.getElementById('setNav') !== null || document.getElementById('setBack') !== null`, { message: 'the sections of Settings' });
+      if (await page.eval(`document.getElementById('setNav') === null`)) { await page.click('#setBack'); await page.locate('#setNav'); }
+      return page.eval(`[...document.querySelectorAll('#setNav [data-set]')].map(node => node.dataset.set)`);
+    },
+
+    // Every screen of `keys` in turn, each handed to `look` by name once it is drawn; Settings, which shows one
+    // of its sections at a time (0.53), is handed over as it opens and then once for each section.
+    async visit(keys, look, page = app.page) {
+      for (const key of keys) {
+        await app.open(key, page);
+        await look(key, key);
+        if (key !== 'settings') continue;
+        for (const part of await app.settingsKeys(page)) { await app.settingsSection(part, page); await look(`settings: ${part}`, key); }
+      }
+    },
+
     // Opens the form for a new transaction the way the screen in front offers
     // it: the raised + of the phone's dock, or on a wide window the New
     // transaction button beside the title of Transactions (the form is part

@@ -175,7 +175,7 @@ test('a file with new rows, rows already there and rows refused: refused come fi
     '2026-12-11,Rainy Day Saver,Move money,,E2E back from savings,-50.00,Everyday Current,',
     '2026-12-11,Everyday Current,Move money,,E2E back from savings,50.00,Rainy Day Saver,',
     '2026-12-12,Sample Rewards Card,Clothing,E2E Bookshop,E2E novel,-8.99,,'].join('\r\n') + '\r\n');
-  await app.open('settings');
+  await app.openSettings('data');
   await page.click('#setImport [data-go]');
   await app.says('#view h1', 'Import accounts');
   await preview(page, 'transactions', file);
@@ -197,8 +197,10 @@ test('a file with new rows, rows already there and rows refused: refused come fi
   await look(page, 'a mixed file, imported', '8-mixed-done');
   // Opened from Settings: Settings is what the navigation shows, and Back goes there.
   assert.equal(await page.eval('document.querySelector("#tabNav [aria-current=\\"page\\"]").dataset.section'), 'settings');
-  await page.click('#impRoot [data-go="settings"]');
+  // (On the section Import is in: 0.53.)
+  await page.click('#impRoot [data-go="settings:data"]');
   await app.says('#view h1', 'Settings');
+  await page.locate('#setPane[data-section="data"]');
   await app.settled();
 }));
 

@@ -387,7 +387,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
     for (const match of uses) assert.ok(match[1].includes('esc(') || /===|\?/.test(match[1]), `${field}: ${match[0]}`);
   }
   // The shared pieces escape what they are given.
-  assert.ok(source.includes("pageHead('Recurring', d.sub, ") && source.includes("message('warn', d.note)") && source.includes('emptyState(d.empty_icon, d.empty_text, ') && source.includes("statStrip(d.figures, { className: 'rec-figures' })")
+  assert.ok(source.includes("pageHead('Recurring', d.sub, ") && source.includes("warning(d.note, d.note_link)") && source.includes('emptyState(d.empty_icon, d.empty_text, ') && source.includes("statStrip(d.figures, { className: 'rec-figures' })")
     && source.includes('badge(row.badge.label, row.badge.tone)') && source.includes('badges(item.flags)') && source.includes('disclosure(d.how)') && source.includes('recordHead(d)'));
   assert.ok(source.includes('button(row.confirm.label,') && source.includes('button(action.label,') && source.includes('button(item.stop.yes,') && source.includes('button(item.stop.label,'));
   // The words that are rules or lists are the server's.

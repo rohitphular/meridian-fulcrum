@@ -157,7 +157,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
   }
   // The shared pieces escape what they are given.
   for (const use of ["statStrip(d.figures, { className: 'debt-figures' })", 'disclosure(d.how)', "badge(debt.rate_text, 'info') + badges(debt.flags)", 'cardHead(timeline.title,', "progressBar({ percent: limit.percent, tone: limit.over ? 'over' : '', label: limit.label })"]) assert.ok(source.includes(use), use);
-  assert.ok(source.includes('pageHead(d.title, d.sub)') && source.includes("message('warn', d.note)") && source.includes('emptyState(d.empty_icon, d.empty_text)') && source.includes('chip(debt.icon)'));
+  assert.ok(source.includes('pageHead(d.title, d.sub)') && source.includes("warning(d.note, d.note_link)") && source.includes('emptyState(d.empty_icon, d.empty_text)') && source.includes('chip(debt.icon)'));
   // The words that are rules or lists are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');
   for (const word of ['Total owed', 'Monthly repayments', 'Still to pay', 'Cost of debt', 'interest', 'payments left', 'a month', 'Over limit', 'over_limit', 'no_schedule', 'above_zero', 'No debts',

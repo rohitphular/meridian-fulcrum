@@ -120,8 +120,11 @@ test('offline with Settings never opened, Lock now is still there and locks', at
   const page = app.page;
   await app.setOffline(true);
   await page.click('#tabNav [data-section="settings"]');
-  await page.locate('#lockNow');
+  // (Since 0.53 the connection is on About and the lock on Security; neither waits for the server.)
+  await page.click('#setNav [data-set="about"]');
   await page.locate('#connectionRetry');
+  await page.click('#setNav [data-set="security"]');
+  await page.locate('#lockNow');
   await page.click('#lockNow');
   await page.locate('#pinInput');
   assert.equal(await page.eval('document.getElementById("view").innerHTML'), '');

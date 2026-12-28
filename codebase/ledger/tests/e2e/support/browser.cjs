@@ -83,7 +83,7 @@ class Connection {
 const KEYS = {
   Tab: { code: 'Tab', keyCode: 9 }, Enter: { code: 'Enter', keyCode: 13, text: '\r' }, Escape: { code: 'Escape', keyCode: 27 },
   ' ': { code: 'Space', keyCode: 32, text: ' ' }, ArrowDown: { code: 'ArrowDown', keyCode: 40 }, ArrowUp: { code: 'ArrowUp', keyCode: 38 },
-  Backspace: { code: 'Backspace', keyCode: 8 },
+  Backspace: { code: 'Backspace', keyCode: 8 }, Home: { code: 'Home', keyCode: 36 }, End: { code: 'End', keyCode: 35 },
 };
 // A character's own code is not its key's (46 is Delete, not the full stop).
 const PUNCTUATION = { '.': { code: 'Period', keyCode: 190 }, ',': { code: 'Comma', keyCode: 188 }, '-': { code: 'Minus', keyCode: 189 }, '/': { code: 'Slash', keyCode: 191 } };

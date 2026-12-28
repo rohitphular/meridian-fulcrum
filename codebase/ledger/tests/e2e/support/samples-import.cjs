@@ -18,7 +18,7 @@ function standInRates(app) {
 async function importSamples(app, today) {
   const page = app.page;
   const book = sampleBook({ rates: standInRates(app), today });
-  await app.open('settings');
+  await app.openSettings('data');
   await page.click('#setImport [data-go]');
   await app.says('#view h1', 'Import');
   const choose = async type => {

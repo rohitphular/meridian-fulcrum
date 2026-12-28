@@ -125,6 +125,15 @@ export function message(tone, text, html = '') {
   return `<div class="msg ${esc(tone)}" role="${tone === 'err' ? 'alert' : 'status'}">${icon(iconName)}<div>${esc(text)}${html}</div></div>`;
 }
 
+// A warning with the way to what it asks for (0.53): `link` is the server's
+// { label, icon, section }, drawn as a quiet button under the sentence. The
+// page's one listener (main.js) opens the screen it names (`data-jump`).
+// Without a readable link it is the plain warning.
+export function warning(text, link = null) {
+  const way = link !== null && typeof link === 'object' && typeof link.label === 'string' && link.label !== '' && typeof link.section === 'string' && link.section !== '';
+  return message('warn', text, !way ? '' : `<button type="button" class="link msg-go" data-jump="${esc(link.section)}">${typeof link.icon === 'string' && link.icon !== '' ? icon(link.icon) : ''}${esc(link.label)}</button>`);
+}
+
 // Nothing to list yet: one compact line, with what to do about it beside the
 // words (`actionHtml`, a button) when the screen has something to offer.
 export function emptyState(iconName, text, actionHtml = '') {

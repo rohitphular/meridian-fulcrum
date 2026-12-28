@@ -196,11 +196,13 @@ test('a file is read by its bytes: UTF-16 with its mark as UTF-16, everything el
   assert.match(read('app/sections/import.js'), /if \(typeof reader\.readAsArrayBuffer === 'function'\) reader\.readAsArrayBuffer\(file\);/);
 });
 
-test('Lock now is on the Connection card whatever the server says; an edit whose answer was lost explains a stale answer; an open app looks for a new version when it comes back', () => {
+test('Lock now is in Settings whatever the server says; an edit whose answer was lost explains a stale answer; an open app looks for a new version when it comes back', () => {
   const settings = read('app/sections/settings.js');
-  const failed = settings.split("if (c.status === 'failed')")[1] ?? settings.split('connectionRetry')[0];
-  assert.match(settings, /message\('err', c\.message\) \+ `<div class="ctl">\$\{button\('Try again', \{ id: 'connectionRetry', iconName: 'sync', variant: 'primary' \}\)\}\$\{button\('Lock now', \{ id: 'lockNow', iconName: 'lock' \}\)\}<\/div>`/);
-  assert.equal(typeof failed, 'string');
+  // Since 0.53 it is on the Security section, drawn from nothing that has to be asked for, and beside Try again when the settings themselves could not be read.
+  assert.match(settings, /if \(s\.status === 'failed'\) return head \+ `<div id="setRoot">\$\{card\('', message\('err', s\.message\) \+ `<div class="ctl">\$\{button\('Try again', \{ id: 'settingsRetry', iconName: 'sync', variant: 'primary' \}\)\}\$\{button\('Lock now', \{ id: 'lockNow', iconName: 'lock' \}\)\}<\/div>`\)\}<\/div>`;/);
+  const security = read('app/sections/settings-cards.js').split('export function securityCard(s)')[1].split('\n}')[0];
+  assert.ok(security.includes("button(_word(w, 'lock_label', 'Lock now'), { id: 'lockNow', iconName: 'lock' })"));
+  assert.equal(/state\.connection|c\.status/.test(security), false);
   const add = read('app/sections/add.js');
   const save = add.split('async function _saveEdit(body)')[1].split('\n}')[0];
   assert.match(save, /if \(LOST_ANSWERS\.includes\(response\.error\)\) e\.lost = true;/);

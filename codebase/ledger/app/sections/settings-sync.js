@@ -10,6 +10,11 @@ export function about(s, lines) {
   return disclosure({ label: s?.data?.about_label, lines });
 }
 
+// A card of Settings stands under its section's heading (an h2, since 0.53):
+// its own title is an h3 there. For the cards as a whole and for the ones
+// that are drawn again on their own (Sync, Beneficiaries).
+export const underSection = html => String(html).replace(/(<div class="card-h">(?:<svg[\s\S]*?<\/svg>)?)<h2>([^<]*)<\/h2>/g, '$1<h3>$2</h3>');
+
 // Settings → the Sync card: where the app is running, what the sheet and
 // Postgres hold, and Sync now, which starts the local job and follows the run
 // to its end.
@@ -77,7 +82,7 @@ export function syncCard(s, y, mode) {
 }
 
 function _syncPaint() {
-  if (state.section === 'settings' && el('syncCard') !== null) el('syncCard').innerHTML = syncCard(state.settings, state.sync, runMode());
+  if (state.section === 'settings' && el('syncCard') !== null) el('syncCard').innerHTML = underSection(syncCard(state.settings, state.sync, runMode()));
 }
 
 // Asks the local job for its figures. No answer at all means it is not

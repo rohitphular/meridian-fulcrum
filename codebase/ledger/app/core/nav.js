@@ -1,10 +1,10 @@
 import { state } from './state.js';
-import { el, esc, store, dockLayout } from './utils.js';
+import { el, esc, store, dockLayout, settingsWide } from './utils.js';
 import { icon, pageHead, card, button } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
 import { FORMS, dockKeys } from '../sections/forms.js';
 import { showMonth, isOlder, chooseCurrent, monthsAgain } from './months.js';
-import { draw, onDraw, keepFocus, viewMount, failSection, forgetOpeners, focusNext } from './paint.js';
+import { draw, onDraw, keepFocus, viewMount, failSection, forgetOpeners, focusNext, byAttr } from './paint.js';
 
 const _byKey = key => SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key);
 
@@ -203,7 +203,13 @@ const _LAYERS = {
     if (s.settings.clearing === true) { s.settings.clearing = false; return true; }
     if (s.settings.editing !== null) { s.settings.editing = null; return true; }
     if (s.beneficiaries.retiring === true) { s.beneficiaries.retiring = false; return true; }
-    return false;
+    // A phone with one section in front (0.53): Escape and Back go to the list of sections, after the row
+    // that is open in it; the keyboard is back on the section that was opened.
+    if (s.setNav?.open !== true || settingsWide()) return false;
+    if (closeRow(s)) return true;
+    s.setNav.open = false;
+    focusNext('#setNav ' + byAttr('data-set', s.setNav.key));
+    return true;
   },
   // Insights (0.45): what was opened inside a view is left one level at a time; the keyboard goes back to the mark that was opened.
   insights: s => {
@@ -256,7 +262,8 @@ export function layerOpen(s) {
   if (s.section === 'recurring') return s.recurring.form !== null;
   if (s.section === 'goals') return s.goals.form !== null;
   if (s.section === 'payees') return s.payees.mode !== null;
-  if (s.section === 'settings') return s.settings.editing !== null;
+  // (A section of Settings in front on a phone is left by Back as a form is: 0.53.)
+  if (s.section === 'settings') return s.settings.editing !== null || (s.setNav?.open === true && !settingsWide());
   // A node opened inside a view of Insights: Back leaves it first.
   if (s.section === 'insights') return Array.isArray(s.insights.path) && s.insights.path.length > 0;
   return false;

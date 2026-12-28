@@ -3,7 +3,7 @@ import { draw, focusNext, byAttr, keepFocus } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { prefetchNear } from '../core/prefetch.js';
 import { el, esc, store } from '../core/utils.js';
-import { icon, pageHead, toolbar, card, chip, statStrip, message, emptyState, button } from '../core/ui.js';
+import { icon, pageHead, toolbar, card, chip, statStrip, message, emptyState, button, warning } from '../core/ui.js';
 import { hbarChart, donutChart, donutLegend, seriesLegend, tipWords } from '../core/charts-bars.js';
 import { xyChart } from '../core/charts-xy.js';
 import { wireChart } from '../core/charts-tip.js';
@@ -110,7 +110,7 @@ export function insightsPage(s) {
   const d = s.data;
   // A warning is said before the figures it is about; a plain remark about the period goes under them.
   return pageHead(d.title, d.sub) + tools
-    + d.notes.filter(note => note.tone === 'warn').map(note => message('warn', note.text)).join('')
+    + d.notes.filter(note => note.tone === 'warn').map(note => warning(note.text, note.link)).join('')
     + (d.empty
       ? `<div class="card">${emptyState(d.empty_icon, d.empty_text, button(d.add_label, { id: 'insAdd', iconName: 'plus', variant: 'primary' }))}</div>`
       : `<div id="insBody">${insightBody(s)}</div>`)

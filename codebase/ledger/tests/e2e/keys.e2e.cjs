@@ -93,8 +93,7 @@ const fromTop = () => app.page.eval(`document.getElementById('skipLink').focus()
 test('on a wide window Tab reaches every control of every screen, navigation first, each with a ring, none behind the bar at the top', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  for (const key of SECTIONS) {
-    await app.open(key);
+  await app.visit(SECTIONS, async (key, section) => {
     const stops = await walk();
     assert.deepEqual(await page.call(unreached), [], `${key}: controls Tab did not reach`);
     assert.deepEqual(stops.filter(at => !at.ring).map(at => at.name), [], `${key}: stops with no ring`);
@@ -102,22 +101,21 @@ test('on a wide window Tab reaches every control of every screen, navigation fir
     // Reading order: the navigation, the bar at the top, then the screen. (A message at the foot of the page comes last.)
     const order = stops.map(at => at.where).filter(where => where !== 'other');
     assert.deepEqual(order, [...order].sort((a, b) => ['nav', 'top', 'view'].indexOf(a) - ['nav', 'top', 'view'].indexOf(b)), `${key}: the order Tab takes`);
-    assert.ok(order.includes('view') || key === 'debts', `${key}: Tab goes into the screen`);
+    assert.ok(order.includes('view') || section === 'debts', `${key}: Tab goes into the screen`);
     assert.equal(await page.eval(`[...document.querySelectorAll('[tabindex]')].filter(n => Number(n.getAttribute('tabindex')) > 0).length`), 0, `${key}: nothing jumps the queue`);
-  }
+  });
 }));
 
 test('on a phone what has the keyboard is never under the dock or the bar at the top, going down the page and coming back up', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(PHONE.width, 667);
-  for (const key of SECTIONS) {
-    await app.open(key);
+  await app.visit(SECTIONS, async key => {
     const stops = await walk();
     assert.ok(stops.length > 5, `${key}: Tab moves through the screen`);
     assert.deepEqual(await page.call(unreached), [], `${key}: controls Tab did not reach`);
     assert.deepEqual(stops.filter(at => at.under !== '').map(at => `${at.name} under ${at.under}`), [], `${key} at 375px`);
     assert.deepEqual(stops.filter(at => !at.ring).map(at => at.name), [], `${key}: stops with no ring`);
-  }
+  });
   // The form of a transaction and of an account: long forms whose last fields and Save are at the foot of the page.
   await app.newTransaction();
   assert.deepEqual((await walk()).filter(at => at.under !== '').map(at => `${at.name} under ${at.under}`), [], 'the form of a transaction');

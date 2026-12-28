@@ -1,0 +1,140 @@
+import { state } from '../core/state.js';
+import { esc } from '../core/utils.js';
+import { readSession } from '../core/auth.js';
+import { cardHead, badge, card, message, button, facts, icon } from '../core/ui.js';
+import { about } from './settings-sync.js';
+
+// Settings → the cards drawn from view_settings alone (0.53; they were part of
+// settings.js): Preferences, Exchange rates, Lock and sign-in, Connection,
+// Import and App problems. Each returns HTML; settings.js puts the cards of
+// the section chosen on the page and attaches their events.
+
+// What a card is called and says, in the server's words (`card_words`); a
+// server from before 0.53 sends none, and the word the page had is used.
+const _words = (s, key) => {
+  const words = s?.data?.card_words?.[key];
+  return words !== null && typeof words === 'object' ? words : {};
+};
+const _word = (words, key, fallback) => (typeof words[key] === 'string' && words[key] !== '' ? words[key] : fallback);
+
+// ── Preferences ───────────────────────────────────────────────────────────────
+
+// The settings themselves: the display currency, the home timezone. Each row
+// the server marks as changeable has Change; its field is drawn in its place.
+export function preferencesCard(s) {
+  if (s.status !== 'ok') return '';
+  const rows = s.data.settings.map(row => [row.label, s.editing === row.key ? _editor(row) : _shown(row)]);
+  return card(_word(_words(s, 'preferences'), 'title', 'Preferences'), facts(rows));
+}
+
+function _shown(row) {
+  return `${esc(row.text)}${row.input === '' ? '' : ` <button type="button" class="link" data-edit="${esc(row.key)}" aria-label="Change ${esc(row.label)}">${icon('pencil')}Change</button>`}`;
+}
+
+// The field for one setting; its choices come from the server.
+function _editor(row) {
+  // What has been typed or chosen so far (kept through a redraw), else the stored value.
+  const value = typeof state.settings.draft === 'string' ? state.settings.draft : row.value;
+  const hinted = typeof row.hint === 'string' && row.hint !== '';
+  const tied = hinted ? ' aria-describedby="setHint"' : '';
+  const field = row.input === 'choice'
+    ? `<select id="setValue" aria-label="${esc(row.label)}"${tied}>${row.options.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
+    : `<input id="setValue" inputmode="decimal" autocomplete="off" aria-label="${esc(row.label)}"${tied} enterkeyhint="done" value="${esc(value)}">`;
+  return `<div class="ctl">${field}${button('Save', { id: 'setSave', iconName: 'check', variant: 'primary', data: { key: row.key } })}${button('Cancel', { id: 'setCancel', iconName: 'x' })}</div>`
+    + (hinted ? `<p class="hint" id="setHint">${esc(row.hint)}</p>` : '');
+}
+
+// ── Exchange rates ────────────────────────────────────────────────────────────
+
+export function ratesCard(s) {
+  if (s.status !== 'ok') return '';
+  const r = s.data.rates;
+  const w = _words(s, 'rates');
+  const rows = [[_word(w, 'as_of_label', 'Rates as of'), `<span${r.stale === true ? ' class="neg"' : ''}>${esc(r.as_of_text)}</span>${r.source === '' ? '' : ' ' + badge(r.source)}`
+    + (r.stale === true ? `<br><span class="mut">${esc(r.stale_text)}</span>` : '')]];
+  // The server says whether there is something to fetch, and what the button is called (0.49).
+  const canFetch = typeof r.can_fetch === 'boolean' ? r.can_fetch : r.has_today !== true;
+  const missing = typeof r.missing_text === 'string' && r.missing_text !== '' ? message('warn', r.missing_text) : '';
+  const actions = (canFetch ? button(_word(r, 'fetch_label', 'Fetch today\u2019s rates'), { id: 'ratesFetch', iconName: 'sync' }) : '')
+    + (s.data.daily_fetch === true ? '' : button(_word(w, 'daily_label', 'Turn on the daily fetch'), { id: 'ratesDaily', iconName: 'repeat' }));
+  const table = r.rows.length === 0
+    ? `<p class="mut">${esc(r.empty_text)}</p>`
+    : `<div class="scroll"><table><thead><tr><th>${esc(_word(w, 'currency_label', 'Currency'))}</th><th class="n">${esc(_word(w, 'per_gram_label', 'Per gram of gold'))}</th><th class="n">${esc(r.base_label)}</th></tr></thead><tbody>${r.rows.map(row => `<tr><td>${esc(row.currency_code)}</td><td class="n">${esc(row.per_gram_text)}</td><td class="n">${esc(row.per_base_text)}</td></tr>`).join('')}</tbody></table></div>`;
+  return card(_word(w, 'title', 'Exchange rates'), facts(rows) + missing
+    + (actions === '' ? '' : `<div class="ctl set-acts">${actions}</div>`)
+    + `<h4 class="set-sub">${esc(_word(w, 'latest_title', 'Latest rates'))}</h4>${table}` + about(s, [`Rates are stored against one gram of gold; any pair is one division. Source: ${r.source_name}.`]));
+}
+
+// ── Lock and sign-in ──────────────────────────────────────────────────────────
+
+// Display only: how long the session on this device has left.
+function _sessionText() {
+  const session = readSession();
+  if (session === null) return 'Locked';
+  const minutes = Math.max(0, Math.floor((Date.parse(session.expires_at) - Date.now()) / 60000));
+  const hours = Math.floor(minutes / 60);
+  return `Unlocked · ends in ${hours > 0 ? `${hours} h ` : ''}${minutes % 60} min`;
+}
+
+// The lock, the session on this device, and what sign-in takes (the server's
+// rows, in plain ink: off is a choice, not a fault). Nothing here waits for an
+// answer: a device that is offline can still be locked.
+export function securityCard(s) {
+  const w = _words(s, 'security');
+  const rows = [[_word(w, 'session_label', 'Session'), esc(_sessionText())]]
+    .concat((Array.isArray(w.rows) ? w.rows : []).filter(row => row !== null && typeof row === 'object' && typeof row.label === 'string' && typeof row.text === 'string').map(row => [row.label, esc(row.text)]));
+  return card(_word(w, 'title', 'Lock and sign-in'), facts(rows)
+    + `<div class="ctl set-acts">${button(_word(w, 'lock_label', 'Lock now'), { id: 'lockNow', iconName: 'lock' })}</div>` + about(s, [w.hint]));
+}
+
+// ── Connection ────────────────────────────────────────────────────────────────
+
+// What the server says it is, asked for when the card is drawn (settings.js).
+export function connectionCard(c, s) {
+  const title = _word(_words(s, 'connection'), 'title', 'Connection');
+  if (c.status === 'ok') {
+    return card(title, facts([
+      ['Backend', `<span class="pos">${icon('check')} Connected</span>`],
+      ['Environment', esc(c.data.environment)],
+      ['Version', esc(c.data.version)],
+    ]));
+  }
+  if (c.status === 'failed') return card(title, message('err', c.message) + `<div class="ctl">${button('Try again', { id: 'connectionRetry', iconName: 'sync', variant: 'primary' })}</div>`);
+  return card(title, '<p class="mut" role="status">Checking the connection…</p>');
+}
+
+// ── The way into Import ───────────────────────────────────────────────────────
+
+// The card that opens Import (0.40). Every word, and the screen its button
+// opens, is the server's; an answer without the card draws nothing.
+export function importCard(s) {
+  const c = s.status === 'ok' ? s.data.import : null;
+  if (c === null || typeof c !== 'object' || typeof c.title !== 'string' || typeof c.hint !== 'string' || c.action === null || typeof c.action !== 'object') return '';
+  return `<div class="card" id="setImport">${cardHead(c.title)}`
+    + `<div class="ctl">${button(c.action.label, { iconName: c.action.icon, data: { go: c.action.section } })}</div>${about(s, [c.hint])}</div>`;
+}
+
+// ── App problems ──────────────────────────────────────────────────────────────
+
+export function problemsReadable(p) {
+  return p !== null && typeof p === 'object' && ['title', 'hint', 'list_label', 'empty_text', 'count_text'].every(key => typeof p[key] === 'string') && Number.isInteger(p.count)
+    && Array.isArray(p.rows) && p.rows.every(row => row !== null && typeof row === 'object' && typeof row.message === 'string' && typeof row.meta_text === 'string')
+    && (p.clear === null || (typeof p.clear === 'object' && ['label', 'ask', 'yes_label', 'no_label'].every(key => typeof p.clear[key] === 'string')));
+}
+
+// What went wrong in the app lately, as the server lists it (0.35): how many
+// in the last days, the latest few, and Clear. Every word is the server's; an
+// answer without the card (an older server) draws nothing.
+export function problemsCard(s) {
+  if (s.status !== 'ok' || !problemsReadable(s.data.problems)) return '';
+  const p = s.data.problems;
+  const rows = p.rows.map(row => `<li class="row"><div class="body"><div class="t">${esc(row.message)}</div><div class="m">${esc(row.meta_text)}</div></div></li>`).join('');
+  const clear = p.clear === null ? ''
+    : s.clearing === true
+      ? `<div class="row-acts prob-acts"><span class="tx-ask" id="probAsk">${esc(p.clear.ask)}</span>${button(p.clear.yes_label, { id: 'probYes', iconName: 'trash', variant: 'danger' })}${button(p.clear.no_label, { id: 'probNo', iconName: 'x' })}</div>`
+      : `<div class="row-acts prob-acts">${button(p.clear.label, { id: 'probClear', iconName: 'trash' })}</div>`;
+  return `<div class="card prob" id="probCard">${cardHead(p.title)}`
+    + `<p class="prob-count">${esc(p.rows.length === 0 ? p.empty_text : p.count_text)}</p>`
+    + (rows === '' ? '' : `<ul class="list prob-list" aria-label="${esc(p.list_label)}">${rows}</ul>`)
+    + clear + about(s, [p.hint]) + '</div>';
+}

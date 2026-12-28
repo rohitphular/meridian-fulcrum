@@ -238,14 +238,15 @@ test('one badge and one card header: every badge is one of five tones and one si
   const page = app.page;
   const boxes = new Set();
   let badges = 0, heads = 0;
-  for (const key of SCREENS) {
-    await at(app, DESKTOP, key);
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+  await app.visit(SCREENS, async key => {
+    await app.idle();
     const now = await page.call(parts);
     for (const tone of now.badges) assert.ok(TONES.includes(tone), `${key}: a badge of class "${tone}"`);
     now.badgeBoxes.forEach(box => boxes.add(box));
     for (const head of now.heads) assert.ok(head.title !== '' && head.right <= 1, `${key}: the header of ${head.title} has ${head.right} things at its right`);
     badges += now.badges.length; heads += now.heads.length;
-  }
+  });
   assert.ok(badges >= 10 && heads >= 10, `${badges} badges and ${heads} card headers were looked at`);
   assert.equal(boxes.size, 1, 'badges of more than one size or radius: ' + [...boxes].join(' | '));
 }));
@@ -291,9 +292,10 @@ test('the bar at the top is the same height on every screen, and what stands at 
 test('Settings says the authenticator code is off in plain ink, and offers nothing to turn it on', attempt(() => app, async () => {
   const page = app.page;
   await at(app, DESKTOP, 'settings');
+  await app.settingsSection('security');
   const row = await page.eval(`(() => { const node = [...document.querySelectorAll('#view tr')].find(row => row.textContent.includes('Authenticator code')); if (node === undefined) return null;
     const value = node.lastElementChild;
-        const other = [...document.querySelectorAll('#view tr')].find(row => row.textContent.includes('Environment')).lastElementChild;
+        const other = [...document.querySelectorAll('#view tr')].find(row => row.textContent.includes('Session')).lastElementChild;
     return { words: [...node.children].map(cell => cell.textContent.trim()).join(' '), color: getComputedStyle(value).color === getComputedStyle(other).color && getComputedStyle(value).fontWeight === getComputedStyle(other).fontWeight, controls: node.querySelectorAll('button, a, .badge, .neg, .warn, .hint').length }; })()`);
   assert.ok(row !== null, 'Settings names the authenticator code');
   assert.match(row.words, /^Authenticator code ?(Off|Required at sign-in)$/);

@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc, runMode } from '../core/utils.js';
-import { pageHead, card, chip, message, button, icon, statStrip, cardHead, badge, disclosure } from '../core/ui.js';
+import { pageHead, card, chip, message, button, icon, statStrip, cardHead, badge, disclosure, warning } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
 import { attentionCard, goalsCard, followItem, itemAt, openAttention, shownAttention } from '../core/attention.js';
 
@@ -33,7 +33,7 @@ export function homePage(h, attention = null) {
   // B the history stands beside the figures.
   const aside = attentionCard(attention) + goalsCard(attention);
   return pageHead(d.title)
-    + (d.note === '' ? '' : message('warn', d.note))
+    + (d.note === '' ? '' : warning(d.note, d.note_link))
     + `<div class="home-grid${aside === '' ? ' solo' : ''}"><div class="home-a">`
     + _hero(d)
     + statStrip(d.tiles, { className: 'home-tiles' })

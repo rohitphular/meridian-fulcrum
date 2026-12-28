@@ -32,6 +32,8 @@ MEANT_TO_CHANGE = (
     r"/view_report",  # the reports exist now
     r"/view_months",  # older months are listed from the report
     r"/view_settings/data/sync",  # the Sync card
+    # Settings' Data section says how many transactions the sheet holds (0.53); only that section's line may differ.
+    r"/view_settings/data/sections\[\d+\]/summary: \"\d+ transactions? in the sheet\"",
     r"/get_options/data/add_form/earliest_at",  # the add form says where history is frozen
     r"/view_accounts/data/valuation_form/(earliest_on|hint)",  # and so does the valuation form
     r"/get_options/data/add_form/categories/[^/]+/payee/ids",  # suggestions come from the rows in the sheet

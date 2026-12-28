@@ -170,9 +170,27 @@ function viewSettings_() {
     return row;
   });
 
+  const people = bySortOrder_(readLookup_('beneficiaries')).filter(isActive_).length;
+  const problems = clientErrorsCard_(settings.home_timezone);
+  const sync = syncCard_(today);
+  // The one line under each section's name in the list (settings-sections.gs).
+  const summaries = {
+    general:  screenFacts_([settings.display_currency, settings.home_timezone]),
+    rates:    uncovered > 0 ? countText_(uncovered, 'date has', 'dates have') + ' no rate' : asOf === '' ? 'No rates yet' : 'As of ' + dayLabel_(asOf),
+    people:   people === 0 ? 'Nobody yet' : countText_(people, 'person', 'people'),
+    data:     countText_(liveRows_(readTransactions_()).length, 'transaction', 'transactions') + ' in the sheet',
+    security: 'Lock, session and sign-in',
+    about:    screenFacts_(['Version ' + APP_VERSION, problems.count === 0 ? 'no problems' : countText_(problems.count, 'problem', 'problems')]),
+  };
+
   return {
     ok: true,
     data: {
+      // The sections of the screen, and the cards in each (0.53).
+      sections: settingsSections_(summaries),
+      nav_label: 'Settings sections',
+      back_label: 'Settings',
+      card_words: settingsCardWords_(),
       header: {
         display_currency: settings.display_currency,
         note: stale ? 'rates as of ' + dayLabel_(asOf).split(' ').slice(1, 3).join(' ') : '',
@@ -204,13 +222,13 @@ function viewSettings_() {
         }),
       },
       daily_fetch: PropertiesService.getScriptProperties().getProperty(RATES_TRIGGER_PROPERTY) === 'true',
-      sync: syncCard_(today),
+      sync: sync,
       // The Import card (import-types.gs), since 0.40.
       import: importSettingsCard_(),
       // What the disclosure in each card of Settings is called (0.46).
       about_label: 'About this',
       // What went wrong in the app lately (client-errors-core.gs).
-      problems: clientErrorsCard_(settings.home_timezone),
+      problems: problems,
     },
   };
 }

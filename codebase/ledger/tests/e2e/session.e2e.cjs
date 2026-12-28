@@ -23,7 +23,7 @@ test('Lock now takes every figure out of the page and ends the session on the se
   const { token } = await session(page);
   assert.equal((await ask(token)).ok, true);
 
-  await app.open('settings');
+  await app.openSettings('security');
   await page.click('#lockNow');
   await page.locate('#pinInput');
   await until(() => app.calls('sign_out').length === 1 || null, { message: 'the server to be told' });
@@ -65,7 +65,7 @@ test('a second tab has no session of its own, and locking one tab leaves the oth
   await app.unlock(second);
   const tokens = [(await session(first)).token, (await session(second)).token];
   assert.notEqual(tokens[0], tokens[1]);
-  await app.open('settings', first);
+  await app.openSettings('security', first);
   await first.click('#lockNow');
   await first.locate('#pinInput');
   await app.open('accounts', second);
@@ -148,7 +148,7 @@ test('an error in the page is reported to the server scrubbed, and listed under 
   // After a reload the owner finds it under Settings → App problems.
   await page.reload();
   await app.settled();
-  await app.open('settings');
+  await app.openSettings('about');
   const card = await app.says('#probCard', 'E2E boom');
   assert.match(card, /Error: E2E boom while reading "\[text\]" for \[n\]/);
   assert.doesNotMatch(card, /Corner Grocer|1234/);

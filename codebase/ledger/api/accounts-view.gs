@@ -264,6 +264,8 @@ function viewAccounts_() {
       sub:              count === 0 ? '' : screenFacts_([countText_(count, 'account', 'accounts'), closed.length === 0 ? '' : closed.length + ' closed']),
       net_worth:        { label: 'Net worth today', amount: amountText_(netWorth), text: money(netWorth, display, 0) },
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' yet, so those accounts are left out of the totals. Fetch today\u2019s rates in Settings.',
+      // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
+      note_link:        ratesLink_(),
       actions:          actions.map(function(action) {
         const out = { key: action.key, label: action.label, icon: action.icon };
         if (action.section !== undefined) out.section = action.section;

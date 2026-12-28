@@ -254,6 +254,7 @@ async function page(s) {
     Object.assign(state.reconcile, { account: s.bank, date: null, balance: '', replace: false, preview: null, error: '', busy: false, requestId: null, done: '' });
     Object.assign(state.categories, { open: null, q: '', kind: '' });
     Object.assign(state.settings, { editing: null, clearing: false });
+    state.setNav = { key: '', open: false };
     Object.assign(state.goals, { open: null, closing: null, form: null, error: '', error_id: null });
     Object.assign(state.add, { pick: false, q: '', error: '', flash: null, editing: null, confirming: null });
     Object.assign(state.budget, { error: '' });
@@ -321,6 +322,25 @@ if (require.main === module) {
     assert.match(css, /@media\(max-width:719px\)\{\.side\{display:none\}[^\n]*\.app:not\(\.locked\) \.dock\{display:grid\}/);
   });
 
+  test('every section of Settings, chosen from its list, passes every rule at both widths', async () => {
+    const s = server();
+    const p = await page(s);
+    const keys = s.runtime.get({ action: 'view_settings' }).data.sections.map(section => section.key);
+    assert.ok(keys.length >= 2);
+    const failures = {};
+    for (const key of keys) {
+      p.reset();
+      p.state.setNav = { key, open: true };
+      await p.show('settings');
+      assert.ok(p.dom.mount.innerHTML.includes(`id="setPane" data-section="${key}"`), key);
+      for (const width of ['wide', 'phone']) {
+        const found = clean(p, 'settings: ' + key, { width });
+        if (found.length > 0) failures[`${key} (${width})`] = found;
+      }
+    }
+    assert.deepEqual(failures, {});
+  });
+
   test('every form, question and list that opens over a section passes the same rules, and so does a refusal in each form', async () => {
     const s = server();
     const p = await page(s);
@@ -343,7 +363,7 @@ if (require.main === module) {
       ['transactions: Recently deleted', 'transactions', () => p.press('txRoot', { dataset: { view: 'deleted' } })],
       ['transactions: a row opened, then Delete?', 'transactions', async () => { p.state.transactions.open = tx; p.state.transactions.deleting = tx; await p.show('transactions'); }],
       ['settings: a setting being changed', 'settings', async () => { p.state.settings.editing = setting.settings.find(row => row.input !== '').key; await p.show('settings'); }],
-      ['settings: Clear the problems?', 'settings', async () => { p.state.settings.clearing = true; await p.show('settings'); }],
+      ['settings: Clear the problems?', 'settings', async () => { p.state.setNav = { key: 'about', open: true }; p.state.settings.clearing = true; await p.show('settings'); }],
       ['add: the category picker', 'add', async () => { p.state.add.pick = true; await p.show('add'); }],
       ['add: a refusal', 'add', async () => { p.state.add.error = 'Enter an amount greater than zero.'; await p.show('add'); }],
       ['budget: a refusal', 'budget', async () => { p.state.budget.error = 'Enter an amount.'; await p.show('budget'); }],

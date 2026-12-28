@@ -107,6 +107,12 @@ async function everyScreen(size, dark) {
     if (index > 0) assert.equal(await page.eval('document.getElementById("announcer").textContent'), label, `${key} is announced`);
     await look(key);
     assert.deepEqual(await page.call(bodyWidth), [], `${key} uses the width it has at ${size.width}px`);
+    // Settings shows one of its sections at a time (0.53): each is looked over as well.
+    if (key === 'settings') for (const part of await app.settingsKeys()) {
+      await app.settingsSection(part);
+      await look(`settings: ${part}`);
+      assert.deepEqual(await page.call(bodyWidth), [], `settings: ${part} uses the width it has at ${size.width}px`);
+    }
   }
 
   // The screens and forms that are opened from a section.

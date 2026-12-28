@@ -85,7 +85,8 @@ function answerCacheKey_(action, params, plan) {
   const asked = Object.keys(params).filter(function(name) { return READ_META_FIELDS.indexOf(name) === -1; }).sort()
     .map(function(name) { return [name, String(params[name])]; });
   const tabs = plan.tabs.slice().sort().map(function(name) { return name + '=' + tabVersion_(name); });
-  return 'lg:q:' + action + ':' + hexDigest_(JSON.stringify([APP_VERSION, action, asked, tabs])).slice(0, 32);
+  // Whether sign-in takes an authenticator code is part of an answer too (Settings says it, 0.53): it is no tab's.
+  return 'lg:q:' + action + ':' + hexDigest_(JSON.stringify([APP_VERSION, action, asked, tabs, versions_().totp === true])).slice(0, 32);
 }
 
 function homeDay_(zone) {

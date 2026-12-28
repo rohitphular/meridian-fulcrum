@@ -93,7 +93,8 @@ export function commitBody(imp) {
 // file's own screen, or the statement's.
 export function importBack(data, type, from) {
   const known = (Array.isArray(data.backs) ? data.backs : []).find(back => _isObject(back) && back.section === from && typeof back.label === 'string');
-  if (known !== undefined) return { label: known.label, section: known.section };
+  // (`target`, 0.53: the part of that screen Import was opened from, as Settings → Data.)
+  if (known !== undefined) return { label: known.label, section: typeof known.target === 'string' && known.target !== '' ? known.target : known.section };
   return type === null ? { label: data.back_label, section: data.back_section } : { label: type.back_label, section: type.back_section };
 }
 

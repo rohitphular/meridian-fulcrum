@@ -159,7 +159,7 @@ test('after a save the keyboard is on what was used, not on the page: an Insight
   await app.idle();
   await page.waitFor(`document.activeElement !== null && document.activeElement.id === 'budAmount'`, { message: 'the amount field to have the focus after the save' });
 
-  await app.open('settings');
+  await app.openSettings('general');
   await page.eval(`document.querySelector('button[data-edit="display_currency"]').focus()`);
   await page.press('Enter');
   await page.locate('#setValue');

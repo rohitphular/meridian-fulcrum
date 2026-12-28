@@ -94,7 +94,7 @@ test('on a phone no name on a list is cut, nor the line under it; every amount k
 test('a button that cannot be pressed is not the colour of the main action, in either theme, and says so to the pointer', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  await app.open('settings');
+  await app.openSettings('data');
   await page.click('#setImport [data-go]');
   await app.says('#view h1', 'Import');
   // The heading is there before the answer (0.52): wait for the form itself, or for the way back to it.
@@ -127,7 +127,7 @@ test('a button that cannot be pressed is not the colour of the main action, in e
 test('a refused row of an import is marked as an error, and a row that is fine as fine', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  await app.open('settings');
+  await app.openSettings('data');
   await page.click('#setImport [data-go]');
   await app.says('#view h1', 'Import');
   // The heading is there before the answer (0.52): wait for the form itself, or for the way back to it.
@@ -189,14 +189,22 @@ test('Recurring’s form at 1280px reads an account’s name whole, and the form
 
 test('Settings: on a phone no label of a facts table is broken over two lines; at 1280px a row with a button is as tall as its neighbours', attempt(() => app, async () => {
   const page = app.page;
+  // Settings shows one section at a time (0.53): the facts of every section are read.
+  const LABELS = `[...document.querySelectorAll('#view .kvt td:first-child')].filter(n => n.getBoundingClientRect().height > 0).map(n => ({ words: n.textContent.trim(), lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)), fits: n.scrollWidth <= n.clientWidth + 1 }))`;
   for (const size of PHONES) {
     await at(size, 'settings');
-    const labels = await page.eval(`[...document.querySelectorAll('#view .kvt td:first-child')].filter(n => n.getBoundingClientRect().height > 0).map(n => ({ words: n.textContent.trim(), lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)), fits: n.scrollWidth <= n.clientWidth + 1 }))`);
+    const labels = [];
+    for (const part of await app.settingsKeys()) {
+      await app.settingsSection(part);
+      const here = await page.eval(LABELS);
+      for (const label of here) assert.deepEqual([label.lines, label.fits], [1, true], `settings: ${part} at ${size.width}px: ${label.words}`);
+      labels.push(...here);
+      await assertSound(page, `settings: ${part} at ${size.width}px`);
+    }
     assert.ok(labels.length >= 8, 'Settings has its facts');
-    for (const label of labels) assert.deepEqual([label.lines, label.fits], [1, true], `settings at ${size.width}px: ${label.words}`);
-    await assertSound(page, `settings at ${size.width}px`);
   }
   await at(DESKTOP, 'settings');
+  await app.settingsSection('general');
   const rows = await page.eval(`[...document.querySelectorAll('#view .kvt')].map(table => [...table.rows].map(row => ({ button: row.querySelector('button') !== null, height: Math.round(row.getBoundingClientRect().height), lines: Math.max(...[...row.cells].map(c => Math.round((c.getBoundingClientRect().height - 20) / parseFloat(getComputedStyle(c).lineHeight)))),
     target: row.querySelector('button') === null ? 44 : Math.round(row.querySelector('button').getBoundingClientRect().height) })))`);
   const withButton = rows.flat().filter(row => row.button);

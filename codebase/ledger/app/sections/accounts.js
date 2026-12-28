@@ -6,7 +6,7 @@ import { newRequestId } from './add.js';
 import { startReconcile } from './reconcile.js';
 import { importButton } from './import-table.js';
 import { loadOptions } from '../core/options.js';
-import { cardHead, badge, badges, pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg, meterCard } from '../core/ui.js';
+import { cardHead, badge, badges, pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg, meterCard, warning } from '../core/ui.js';
 
 let _mount = null;
 // A change is on its way: nothing else is sent until it is answered, however
@@ -70,7 +70,7 @@ function _page() {
   // under them the closed accounts, folded.
   return pageHead('Accounts', d.sub,
     a.form === null ? button(add.label, { id: 'accAdd', iconName: add.icon, variant: 'primary' }) + importButton(a.data.import_action) : '')
-    + (d.note === '' ? '' : message('warn', d.note))
+    + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip([{ label: d.net_worth.label, text: d.net_worth.text }, ...d.groups.map(g => ({ label: g.type_value, text: g.total_text, icon: g.type_icon }))], { className: 'acc-strip' })
     + (a.form === null ? '' : _form())
     + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text, button(add.label, { iconName: add.icon, data: { add: 'account' } }))) : '') : `<div class="acc-two"><div class="cols">${d.groups.map(_group).join('')}</div>${_side(d.side)}</div>`)

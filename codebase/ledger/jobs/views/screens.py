@@ -127,6 +127,8 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
         "display_currency": display,
         "count": count,
         "note": "" if not missing else "There is no exchange rate for " + ", ".join(missing) + " on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.",
+        # Where that is done, drawn with the sentence when there is one (0.53, ratesLink_ in api/settings-sections.gs): Settings, on its Rates section.
+        "note_link": {"label": "Open Rates", "icon": "coins", "section": "settings:rates"},
         "left_over": {
             "label": "Left over",
             "amount": amount_text(left),

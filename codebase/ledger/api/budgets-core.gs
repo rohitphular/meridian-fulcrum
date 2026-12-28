@@ -350,6 +350,8 @@ function viewBudget_(params) {
             bar: screenBar_(targetTotal > 0 ? targetSpent / targetTotal * 100 : (targetSpent > 0 ? 100 : 0), targetSpent > targetTotal ? 'over' : '', 'Share of all targets spent', (pace * 100).toFixed(2)) }] : []),
       },
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.',
+      // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
+      note_link:        ratesLink_(),
       pace:             pace.toFixed(4),
       pace_percent:     (pace * 100).toFixed(2),
       pace_label:       'Share of the target spent; the line is how much of the month has gone',

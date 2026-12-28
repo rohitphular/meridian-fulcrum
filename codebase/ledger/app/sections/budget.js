@@ -3,7 +3,7 @@ import { draw, focusNext } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { loadOptions } from '../core/options.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, toolbar, statStrip, disclosure, badge, cardHead, progressBar, card, chip, message, emptyState, button, showMsg, listColumns, recordHead, recordCells, meterCard } from '../core/ui.js';
+import { pageHead, toolbar, statStrip, disclosure, badge, cardHead, progressBar, card, chip, message, emptyState, button, showMsg, listColumns, recordHead, recordCells, meterCard, warning } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -76,7 +76,7 @@ export function budgetPage(b, options) {
   const d = b.data;
   // The form's hint ends the title's row (0.42), so the toolbar is its three controls and nothing else.
   return pageHead(d.title, d.sub, `<span class="hint bud-hint" id="budHint">${esc(d.form.hint)}</span>`)
-    + (d.note === '' ? '' : message('warn', d.note))
+    + (d.note === '' ? '' : warning(d.note, d.note_link))
     + (b.error === '' ? '' : message('err', b.error))
     + _form(d.form, options.data.budget_form.groups, b)
     + budgetStrip(d)

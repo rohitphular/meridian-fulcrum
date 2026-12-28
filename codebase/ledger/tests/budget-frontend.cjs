@@ -262,7 +262,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
     for (const match of uses) assert.ok(match[1].includes('esc('), `${field}: ${match[0]}`);
   }
   // The shared pieces escape what they are given.
-  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'meterCard(d.split)', 'meterCard(d.progress)', 'cardHead(people.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'disclosure(d.how)', 'recordHead(d)', 'pageHead(d.title, d.sub, `<span class="hint bud-hint" id="budHint">${esc(d.form.hint)}</span>`)', "message('warn', d.note)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })"])
+  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'meterCard(d.split)', 'meterCard(d.progress)', 'cardHead(people.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'disclosure(d.how)', 'recordHead(d)', 'pageHead(d.title, d.sub, `<span class="hint bud-hint" id="budHint">${esc(d.form.hint)}</span>`)', "warning(d.note, d.note_link)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })"])
     assert.ok(source.includes(use), use);
   // The words that are rules or lists are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');

@@ -16,6 +16,7 @@ import { endEdit, endConfirm } from './sections/add.js';
 import { endSelection } from './sections/transactions.js';
 import { openImport } from './sections/import.js';
 import { openInsight } from './sections/insights.js';
+import { openSettings } from './sections/settings.js';
 import { SECTIONS } from './sections/sections.js';
 import { FORMS } from './sections/forms.js';
 
@@ -184,8 +185,15 @@ function init() {
     // Insights on a view, and a period, by name: 'insights:debt', 'insights:flow:30d'.
     if (key === 'insights') openInsight(state, rest[0], rest[1]);
     if (key === 'import') openImport(state, rest.join(':'));
+    // Settings on one of its sections: 'settings:rates' (0.53).
+    if (key === 'settings') openSettings(state, rest[0]);
     showSection(key);
     window.scrollTo(0, 0);
+  });
+  // A warning's way to the screen that deals with it (`warning` in _shared/components.js), on whichever screen it is.
+  el('view').addEventListener('click', e => {
+    const way = e.target.closest?.('button[data-jump]') ?? null;
+    if (way !== null) document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: way.dataset.jump } }));
   });
   // The header's month changed: the month screens are drawn again for it.
   document.addEventListener('lg:month', () => {
@@ -216,6 +224,8 @@ function init() {
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'transactions') endSelection(state); });
   // Insights was left: it opens on the view itself again, not on what was opened inside it.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'insights') Object.assign(state.insights, { path: [], selected: '', sort: null }); });
+  // Settings was left: on a phone it opens on its list of sections again (the section chosen is still the one a wide window shows).
+  document.addEventListener('lg:leave', e => { if (e.detail.section === 'settings') state.setNav.open = false; });
   // And the keyboard is no longer waiting to go back to its New transaction button.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'transactions') state.transactions.focusNew = false; });
 

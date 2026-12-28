@@ -41,7 +41,8 @@ function viewImport_() {
       back_section: 'transactions', accounts_section: 'accounts',
       // Opened from another screen, Back goes there: what the button says for each.
       backs: ['transactions', 'accounts', 'payees', 'recurring', 'settings', 'reconcile'].map(function(section) {
-        return { section: section, label: 'Back to ' + section.charAt(0).toUpperCase() + section.slice(1) };
+        // `target` (0.53): where the button goes when that is one part of the screen (Settings, on the section Import is in).
+        return { section: section, label: 'Back to ' + section.charAt(0).toUpperCase() + section.slice(1), target: section === 'settings' ? SETTINGS_DATA_TARGET : section };
       }),
       // Since 0.40: what can be imported. The statement of one account is one
       // kind among five; the other four are files of named columns

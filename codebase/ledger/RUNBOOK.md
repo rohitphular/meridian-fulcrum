@@ -65,8 +65,8 @@ project, deployment and sheet already exist.
    *What the first real sync changes in the sheet* in
    [`cicd/README.md`](cicd/README.md#what-the-first-real-sync-changes-in-the-sheet).
 7. **Turn on the sign-in code.** Set `MERIDIAN_FULCRUM_SECRET` and `TOTP_ENABLED` =
-   `true` (table above). Expect Settings → Connection → *Authenticator code* to read
-   *Required at sign-in*; until then it reads *Not enforced on the server*.
+   `true` (table above). Expect Settings → Security → *Authenticator code* to read
+   *Required at sign-in*; until then it reads *Off*.
 8. **Daily rates.** Settings → **Fetch today's rates** (expect *Today's rates are in.*).
    For the daily trigger: in the Apps Script editor run the function `authorize` and
    approve, then Settings → **Turn on the daily fetch** (expect *The daily fetch is
@@ -118,7 +118,7 @@ Each file holds at most 500 rows and 1 MB; split a longer one, for example by mo
    *End to end*, which fails if Chrome is missing or a test is skipped) and, once the
    deploy key is set, the job's lint and tests.
 6. Confirm what is live: open `<script_url>?action=ping` (the address is `script_url`
-   in `cicd/envs.json`) and read `version`; in the app, Settings → Connection →
+   in `cicd/envs.json`) and read `version`; in the app, Settings → About →
    *Version*. An app left open shows *A new version of Ledger is ready.* with **Reload**.
 
 Deploy the backend before pushing the page when the page needs a new action; either

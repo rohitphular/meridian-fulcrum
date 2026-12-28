@@ -296,6 +296,8 @@ function viewRecurring_(params) {
         screenColumn_('frequency', 'Frequency'), screenColumn_('status', 'Status'), screenColumn_('amount', 'Amount', { numeric: true }), screenColumn_('actions', 'Actions', { kind: 'actions' }),
       ],
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
+      // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
+      note_link:        ratesLink_(),
       figures: [
         figure('income', 'Expected income', income, 'pos', ''),
         // Under the figure, its few words; the whole sentence (`detail`) is said behind the disclosure (0.46).

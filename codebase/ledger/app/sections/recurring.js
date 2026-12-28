@@ -4,7 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { loadOptions } from '../core/options.js';
 import { importButton } from './import-table.js';
-import { pageHead, statStrip, disclosure, badge, badges, card, kindChip, message, emptyState, button, icon, showMsg, listColumns, recordHead, recordCells, cardHead } from '../core/ui.js';
+import { pageHead, statStrip, disclosure, badge, badges, card, kindChip, message, emptyState, button, icon, showMsg, listColumns, recordHead, recordCells, cardHead, warning } from '../core/ui.js';
 import { chosenSides, blocked, needsSecond, payeeList, startConfirm, newRequestId } from './add.js';
 
 // Answers that mean the form on screen is out of date: the screen is loaded again.
@@ -99,7 +99,7 @@ export function recurringPage(r, options) {
   // have); the three figures in one strip; then what is expected.
   const offer = r.form === null && categories.length > 0;
   const head = pageHead('Recurring', d.sub, offer ? button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action) : '')
-    + (d.note === '' ? '' : message('warn', d.note))
+    + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip(d.figures, { className: 'rec-figures' })
     + disclosure(d.how);
   // Without the category lists there is nothing a recurring transaction could be.

@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, statStrip, disclosure, badge, badges, cardHead, progressBar, card, chip, message, emptyState, button } from '../core/ui.js';
+import { pageHead, statStrip, disclosure, badge, badges, cardHead, progressBar, card, chip, message, emptyState, button, warning } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -34,7 +34,7 @@ export function debtsPage(s) {
   if (s.status !== 'ok') return pageHead('Debts') + card('', '<p class="mut" role="status">Loading what is owed…</p>');
   const d = s.data;
   return pageHead(d.title, d.sub)
-    + (d.note === '' ? '' : message('warn', d.note))
+    + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip(d.figures, { className: 'debt-figures' })
     + disclosure(d.how)
     + (d.debts.length === 0

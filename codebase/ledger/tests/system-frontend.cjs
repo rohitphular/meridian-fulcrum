@@ -185,9 +185,12 @@ test('Insights: the period is a dropdown beside the first, and how the keyboard 
 });
 
 test('Settings says the authenticator code is off in plain ink, in the server\u2019s word, with nothing that asks for it to be turned on', () => {
-  const source = read('app/sections/settings.js');
-  assert.ok(source.includes("['Authenticator code', esc(typeof c.data.totp_text === 'string' ? c.data.totp_text : '')],"));
-  assert.equal(/Not enforced|totp_enabled|Required at sign-in/.test(source), false);
-  const line = source.split('\n').find(text => text.includes("'Authenticator code'"));
+  // Since 0.53 the row is the server's whole (view_settings' card_words.security.rows), on the Security section: the page has no word for it.
+  const source = read('app/sections/settings-cards.js');
+  assert.equal(/Authenticator|Not enforced|totp_enabled|Required at sign-in/.test(source), false);
+  const line = source.split('\n').find(text => text.includes('w.rows'));
+  assert.ok(line.includes('.map(row => [row.label, esc(row.text)])'));
   assert.equal(/neg|warn|hint|button|link/.test(line), false);
+  const words = read('api/settings-sections.gs');
+  assert.ok(words.includes("rows: [{ label: 'Authenticator code', text: versions_().totp ? 'Required at sign-in' : 'Off' }],"));
 });

@@ -4,7 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { card, badges, chip, message, emptyState, button, icon, showMsg, hideMsg } from '../core/ui.js';
-import { about } from './settings-sync.js';
+import { about, underSection } from './settings-sync.js';
 
 // Settings → the Beneficiaries card: who spending can be for. The rows, the
 // fields of the open one (each saved as it is changed), adding and retiring.
@@ -73,7 +73,7 @@ function _benCapture() {
 
 function _benPaint() {
   if (state.section !== 'settings' || el('benCard') === null) return;
-  el('benCard').innerHTML = tieHints(beneficiariesCard(state.beneficiaries));
+  el('benCard').innerHTML = underSection(tieHints(beneficiariesCard(state.beneficiaries)));
   takeFocus(el('benCard'));   // a save said where the keyboard goes
 }
 

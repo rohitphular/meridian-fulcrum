@@ -82,6 +82,7 @@ test('offline while signed in: a seen screen is remembered, a new transaction wa
   // A screen that was never seen has nothing to show, and says why. (Import, from Settings: since 0.52 every
   // screen of the navigation is asked for ahead of time, behind the first one, so each is remembered like one that was seen.)
   await page.click('#tabNav [data-section="settings"]');
+  await page.click('#setNav [data-set="data"]');
   await page.click('#setImport [data-go]');
   await app.says('#view .msg.err', 'This device is offline. Check the connection and try again.');
   await assertSound(page, 'Import, never seen, offline');

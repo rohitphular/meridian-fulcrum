@@ -14,3 +14,8 @@ export const store = createStore('lg', storageOf('localStorage'));
 // Where the app was opened from: 'local' on this computer, 'phone' anywhere
 // else (GitHub Pages). The server sends the words for both; this picks.
 export const runMode = () => (globalThis.CONFIG?.IS_LOCAL === true ? 'local' : 'phone');
+
+// From this width Settings shows its list of sections beside the one chosen
+// (0.53); under it, the list or one section. A page that cannot say is wide.
+export const SETTINGS_WIDE = '(min-width:900px)';
+export const settingsWide = () => globalThis.matchMedia?.(SETTINGS_WIDE).matches !== false;

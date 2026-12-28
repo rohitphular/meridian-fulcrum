@@ -364,6 +364,8 @@ function viewDebts_(params) {
       how:              screenHow_(debts.length === 0 ? [] : ['Costliest first: the order to overpay in.',
         'Still to pay is every payment to the end, not the settlement figure.', cardsNote, timelineNote, reportAge.old ? '' : reportNote]),
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
+      // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
+      note_link:        ratesLink_(),
       figures: [
         figure('owed', 'Total owed', totalOwed, ''),
         Object.assign(figure('monthly', 'Monthly repayments', totalMonthly, monthlyNote), { detail: monthlyDetail }),

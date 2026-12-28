@@ -137,7 +137,7 @@ test('every value from the server is escaped, and the section holds no words, li
     for (const match of uses) assert.ok(match[1].includes('esc(') || /^(chip|cardHead|badge)\(/.test(match[1]) || /===|\?/.test(match[1]), `${field}: ${match[0]}`);   // chip(), cardHead() and badge() escape what they are given
   }
   // The shared pieces escape what they are given.
-  assert.ok(source.includes('pageHead(d.title)') && source.includes("message('warn', d.note)") && source.includes('button(bar.add_label,'));
+  assert.ok(source.includes('pageHead(d.title)') && source.includes("warning(d.note, d.note_link)") && source.includes('button(bar.add_label,'));
   assert.ok(source.includes('chip(row.icon, row.tone)') && source.includes('icon(left.status_icon)'));
   // The words on the screen are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');

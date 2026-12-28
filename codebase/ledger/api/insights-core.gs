@@ -413,7 +413,7 @@ function insightFacts_(spanValue, display, today) {
       + '. ' + (flowGaps.length === 1 ? 'It is' : 'They are') + ' marked as a gap, not drawn as zero. Sync from your machine to bring ' + (flowGaps.length === 1 ? 'it' : 'them') + ' back.' });
   }
   if (!empty && worthGaps.length > 0) notes.push({ tone: 'warn', text: 'No net worth for ' + insightList_(worthGaps) + ' in the report. The next sync works it out.' });
-  if (!empty && missing.length > 0) notes.push({ tone: 'warn', text: 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.' });
+  if (!empty && missing.length > 0) notes.push({ tone: 'warn', text: 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.', link: ratesLink_() });
   if (!empty && age.exists) {
     notes.push({ tone: age.old ? 'warn' : '', text: 'Months that have left the sheet come from the report generated ' + age.generated_text + '.' + (age.old ? ' ' + age.old_text : '') });
   }

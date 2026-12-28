@@ -310,8 +310,9 @@ test('a bank statement is offered only the open accounts of a type that has stat
 test('view_import says what Back is called for every screen Import is opened from', () => {
   const s = setup();
   assert.deepEqual(JSON.parse(JSON.stringify(s.get({ action: 'view_import' }).backs)), [
-    { section: 'transactions', label: 'Back to Transactions' }, { section: 'accounts', label: 'Back to Accounts' }, { section: 'payees', label: 'Back to Payees' },
-    { section: 'recurring', label: 'Back to Recurring' }, { section: 'settings', label: 'Back to Settings' }, { section: 'reconcile', label: 'Back to Reconcile' },
+    { section: 'transactions', label: 'Back to Transactions', target: 'transactions' }, { section: 'accounts', label: 'Back to Accounts', target: 'accounts' }, { section: 'payees', label: 'Back to Payees', target: 'payees' },
+    // Settings is gone back to on the section Import is in (0.53).
+    { section: 'recurring', label: 'Back to Recurring', target: 'recurring' }, { section: 'settings', label: 'Back to Settings', target: 'settings:data' }, { section: 'reconcile', label: 'Back to Reconcile', target: 'reconcile' },
   ]);
 });
 

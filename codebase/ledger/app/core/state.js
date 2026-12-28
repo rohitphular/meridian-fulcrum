@@ -13,6 +13,12 @@ export const state = {
   // `clearing` is App problems asking "Clear?" (since 0.35).
   settings: { status: 'idle', data: null, message: '', clearing: false, editing: null },
 
+  // Which section of Settings is chosen (0.53): `key` is one of view_settings'
+  // `sections` ('' for the first), kept for as long as the page is open and
+  // nowhere else. `open` is that section in front on a phone, where Settings
+  // is its list of sections until one is tapped.
+  setNav: { key: '', open: false },
+
   // Settings → Sync, the local job's side (Local only). status: idle |
   // checking | ok | unavailable (the job did not answer) | failed (it answered
   // with a refusal, kept in `message`). `data` is its /status answer.

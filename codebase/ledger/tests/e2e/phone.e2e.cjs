@@ -80,10 +80,7 @@ for (const size of SIZES) {
   test(`every screen at ${size.width}px: no wider than the window, 44px targets, 16px fields, and nothing under the dock at the end`, attempt(() => app, async () => {
     const page = app.page;
     await page.setViewport(size.width, size.height);
-    for (const key of SECTIONS) {
-      await app.open(key);
-      await look(`${key} at ${size.width}px`);
-    }
+    await app.visit(SECTIONS, name => look(`${name} at ${size.width}px`));
     // Every insight.
     await app.open('insights');
     const views = JSON.parse(await page.eval(`JSON.stringify([...document.getElementById('insView').options].map(o => o.value))`));
@@ -197,10 +194,7 @@ test('neighbours in a bar are at least 8px apart at 320px and 375px: the header,
 test('a folded phone (280px) reads the month whole, and no screen is wider than the window', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(280, 653);
-  for (const key of SECTIONS) {
-    await app.open(key);
-    assert.equal(await page.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, `${key} at 280px`);
-  }
+  await app.visit(SECTIONS, async name => assert.equal(await page.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, `${name} at 280px`));
   await app.open('home');
   assert.equal(await page.eval(`(() => { const s = document.getElementById('monthSelect'); return s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().width >= 44; })()`), true, 'the month is not cut short');
 }));

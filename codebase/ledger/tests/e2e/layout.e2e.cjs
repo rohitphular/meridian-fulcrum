@@ -421,8 +421,7 @@ test('under 1440px the toolbar\u2019s other actions are their icons alone, each 
 test('every amount is set in tabular figures, and each screen has at most one primary button', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  for (const key of ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings']) {
-    await app.open(key);
+  await app.visit(['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'categories', 'settings'], async (name, key) => {
     await app.idle();
     const seen = await page.eval(`(() => { const view = document.getElementById('view'); const on = n => n.getBoundingClientRect().width > 0;
       const money = [...view.querySelectorAll('.amt, .big, .stat b, .strip dd b, .hero-side b, .head b, .bud-v, .ins-sv, td.n')].filter(on);
@@ -430,11 +429,11 @@ test('every amount is set in tabular figures, and each screen has at most one pr
         primary: [...view.querySelectorAll('button.primary')].filter(on).map(b => b.textContent.trim()),
         // the hierarchy has four members and no others: primary, secondary (no class), quiet (.link), destructive (.danger)
         odd: [...view.querySelectorAll('button.primary.danger, button.primary.link, button.link.danger')].length }; })()`);
-    assert.deepEqual(seen.loose, [], key);
-    assert.ok(seen.primary.length <= 1, `${key}: ${seen.primary.join(' | ')}`);
-    assert.equal(seen.odd, 0, key);
-    if (['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'payees'].includes(key)) assert.ok(seen.money > 0, key + ': no figure found');
-  }
+    assert.deepEqual(seen.loose, [], name);
+    assert.ok(seen.primary.length <= 1, `${name}: ${seen.primary.join(' | ')}`);
+    assert.equal(seen.odd, 0, name);
+    if (['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'payees'].includes(key)) assert.ok(seen.money > 0, name + ': no figure found');
+  });
 }));
 
 test('Home leads with the month\u2019s figures; what needs attention stands beside them from 1280px and under them on a phone', attempt(() => app, async () => {

@@ -381,7 +381,7 @@ test('a goal\u2019s progress is the balance of its account, and moves when money
 test('shown in rupees, every screen is converted the same way: each amount at the rate of its day, balances at today\u2019s', attempt(() => app, async () => {
   const page = app.page;
   const display = async code => {
-    await app.open('settings');
+    await app.openSettings('general');
     await page.click('#setRoot [data-edit="display_currency"]');
     await page.choose('#setValue', code);
     await page.click('#setSave');
@@ -398,7 +398,7 @@ test('a file with nothing in it is said to be empty, and nothing is sent', attem
   const page = app.page;
   const file = path.join(app.downloads, 'empty.csv');
   fs.writeFileSync(file, '\r\n  \r\n');
-  await app.open('settings');
+  await app.openSettings('data');
   await page.click('#setImport [data-go]');
   await app.says('#view h1', 'Import');
   await page.choose('#impType', 'transactions');
@@ -412,7 +412,7 @@ test('a file with nothing in it is said to be empty, and nothing is sent', attem
 
 test('a transaction dated before any exchange rate: the screens say it is left out and send to Settings, and Settings has the button', attempt(() => app, async () => {
   const page = app.page;
-  await app.open('settings');
+  await app.openSettings('rates');
   // Today's rates are there and every date is covered: nothing to fetch, so no button.
   await app.says('#setRoot', 'Latest rates');
   assert.equal(await page.eval('document.getElementById("ratesFetch") === null'), true);
@@ -431,7 +431,13 @@ test('a transaction dated before any exchange rate: the screens say it is left o
   await add({ kind: 'spending', sub: 'groceries', find: 'groc', from: 'Old Rupee Pot', sum: '500', when: '2024-02-10T10:00', description: 'Walk before any rate' });
   await app.says('#view', 'There is no exchange rate for INR on some of these dates, so those amounts are left out of the totals.');
 
-  await app.open('settings');
+  // Home says where to go, and its button lands on Settings → Rates (0.53).
+  await app.open('home');
+  await showMonth('2024-02');
+  await app.says('#view .msg.warn', 'Fetch today\u2019s rates in Settings.');
+  await page.click('#view .msg.warn button[data-jump="settings:rates"]');
+  await page.waitFor(`document.querySelector('#setPane[data-section="rates"]') !== null`, { message: 'Settings to open on Rates' });
+  await app.settled();
   await app.says('#setRoot', '1 date with a transaction has no exchange rate, so those amounts are left out of the totals.');
   await page.locate('#ratesFetch');
   await page.click('#ratesFetch');
