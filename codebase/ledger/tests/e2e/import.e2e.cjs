@@ -1,5 +1,5 @@
 // Import from CSV (0.40), end to end in a real browser against the stand-in on
-// an empty book: the sample files of samples/import/ are loaded in order, as a
+// an empty book: the sample files of tests/support/import/ are loaded in order, as a
 // person loading their data for the first time would, and what the screens say
 // afterwards is checked. Then a file full of mistakes, and the ways in.
 //
@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
-const SAMPLES = path.resolve(__dirname, '../../samples/import');
+const SAMPLES = path.resolve(__dirname, '../support/import');
 const SHOTS = process.env.LEDGER_E2E_SHOTS ?? '';
 
 let app;

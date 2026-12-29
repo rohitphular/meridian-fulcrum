@@ -80,7 +80,7 @@ project, deployment and sheet already exist.
 
 Everything can be typed in through the forms. To load it from files instead, use
 Settings → **Import from CSV** (README → *Import from CSV*). Try it first with the
-made-up files in [`samples/import/`](samples/import/README.md) on
+made-up files in [`tests/support/import/`](tests/support/import/README.md) on
 `make ledger-stand-in SEED=empty`, which touches nothing real.
 
 - [ ] **Rates first.** Settings → Fetch today's rates, so a second currency can be shown.
@@ -373,7 +373,7 @@ Last resort: remove `lg_outbox` from the site's local storage in the browser.
 | `_shared/` | Browser helpers used by every Forge app: sign-in screen, components, icons, tokens |
 | `jobs/` | The Python job: `sync/` (one file per step, plus reset and restore), `sheets/`, `database/`, `migrations/` (never edit one that has shipped; add the next number), `reports/`, `views/`, `api/` (the local API), `cicd/start-up.sh` |
 | `tests/` | `*-backend.cjs` and `*-frontend.cjs` (`make ledger-test`), `e2e/` (`make ledger-e2e`), `support/` (the Apps Script stand-in, the stand-in server and its seed, `section-source.cjs` for a section split over several files) |
-| `samples/import/` | Made-up CSV files to try Import with, and what each should show |
+| `tests/support/import/` | Made-up CSV files to try Import with, and what each should show |
 | `cicd/` | `deploy.sh`, `logs.sh`, `dev-key.sh`, `dev-read.sh`, `envs.json`, the icon and seed scripts |
 
 Rules a change must keep (the tests enforce most of them):

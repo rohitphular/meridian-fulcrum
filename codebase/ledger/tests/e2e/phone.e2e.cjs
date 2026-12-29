@@ -1,5 +1,5 @@
 // The app on a phone and nothing else (0.50), in a real browser on the sample
-// book (the files of samples/import/, put in through the Import screen): every
+// book (the files of tests/support/import/, put in through the Import screen): every
 // screen and the forms opened from them at 320px and 375px. On each: the page
 // is no wider than the window, every control is a 44px target, no field is set
 // smaller than 16px (a phone zooms into one that is), and with the page

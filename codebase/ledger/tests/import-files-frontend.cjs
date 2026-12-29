@@ -14,7 +14,7 @@ const seedEmpty = require('./support/stand-in-seed-empty.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const load = file => import(path.join(ROOT, file));
-const sample = name => read('samples/import/' + name);
+const sample = name => read('tests/support/import/' + name);
 const settle = async (turns = 12) => { for (let n = 0; n < turns; n++) await new Promise(resolve => setImmediate(resolve)); };
 
 const NASTY = '<img src=x onerror=alert(1)> & "Caf\u00e9"';

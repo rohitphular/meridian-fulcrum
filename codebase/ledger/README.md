@@ -368,7 +368,7 @@ Rules worth knowing:
   screen asks for the preview again. The same import sent twice adds nothing.
 
 Sample files to try it with, and what each should show, are in
-[`samples/import/`](samples/import/README.md). `make ledger-stand-in SEED=empty`
+[`tests/support/import/`](tests/support/import/README.md). `make ledger-stand-in SEED=empty`
 serves the app over an empty book to try them on, with nothing real involved.
 
 In the code: `api/import-types.gs` (the kinds, their columns, words and templates),
@@ -998,7 +998,7 @@ from the backend's own "today", so it reads the same on any day.
   a change on screen without touching the real sheet.
 - `make ledger-stand-in SEED=empty` starts it on an empty book instead
   (`stand-in-seed-empty.cjs`: the lists and rates of a new sheet, no account), to try
-  a first import on with the files of `samples/import/`.
+  a first import on with the files of `tests/support/import/`.
 - It listens on `127.0.0.1` only.
 - It answers `?then=` as the backend does (0.52); each entry of `calls` carries the `then` it was sent with.
 - A test can make it go wrong (0.51): `serve.chaos = (method, action) => 'drop' | 'lost' | 'cut' | 'html' | 'error' | null`
@@ -1046,7 +1046,7 @@ on a temporary profile, and stops both when it ends, pass or fail.
 |---|---|
 | `smoke.e2e.cjs` | Every section and every form screen, at 375×812, 1280×800 and 1920×1080, light and dark, and 768×1024 light: one visible `h1`, nothing wider than the window, no control under 44px, no `undefined` / `NaN` / `[object` on screen, no console error or uncaught exception, the tab's title names the section. No form in the navigation. Each section's body as wide as the content area, with something spanning it and no field wider than 760px; each form at most 720px, from the left edge. A dropdown's arrow at 375 and 1280, light and dark (drawn by the stylesheet, centred, 12px in, room kept, a long choice cut short). The lock screen and a refused PIN. Reduced motion. That the checks themselves catch a broken screen, a capped body, a centred or full-width form and a browser-drawn arrow |
 | `transactions.e2e.cjs` | Add through the form, opened by New transaction on a wide window and by the dock's + on a phone (amount typed key by key, category from the picker) → Save shows the list with the row and the keyboard on New transaction → Home's figures → edit → delete → Undo from the toast → delete → Recently deleted → Restore, at both sizes. Two rows given another category at once. Export: the downloaded file's name, byte order mark and first line. Import: a real CSV, a category "for every row like it", the import, and the same file again shown as already recorded. No Add in the side bar or under More; Cancel and Back return to the list and keep the draft; Save and add another keeps the form; a save clears what narrows the list; Repeat opens the same form. On a phone: New transaction on its own line, Select and More in one row, More shows the three folded actions (44px each, the keyboard on the first), Escape puts them away, a wide screen shows all five. A tap whose control is replaced between press and release still counts, in a section and in the navigation |
-| `import.e2e.cjs` | On an empty book (`start({ seed: 'empty' })`): the sample files of `samples/import/` imported in order through the screen (accounts, payees, recurring, transactions of several accounts, then the bank statement), the template downloaded, every balance on Accounts afterwards, the same file again shown as already there, the file of mistakes with each row's own reason and nothing to import, a mixed file narrowed to its refused rows, and the way in from Accounts, Payees, Recurring, Settings and Transactions; each step looked over at 1280 and 375 |
+| `import.e2e.cjs` | On an empty book (`start({ seed: 'empty' })`): the sample files of `tests/support/import/` imported in order through the screen (accounts, payees, recurring, transactions of several accounts, then the bank statement), the template downloaded, every balance on Accounts afterwards, the same file again shown as already there, the file of mistakes with each row's own reason and nothing to import, a mixed file narrowed to its refused rows, and the way in from Accounts, Payees, Recurring, Settings and Transactions; each step looked over at 1280 and 375 |
 | `money.e2e.cjs` | Reconcile: a statement that disagrees, one that agrees, and what the Accounts row says after. A new goal reaching Home's cards, the bell's count and the list under it |
 | `offline.e2e.cjs` | With the network gone: the page still opens from the service worker and the lock screen says it needs a connection; signed in, a seen screen is shown with the offline notice and an unseen one says why it cannot be; a new transaction waits in the outbox (the pill says 1) and is sent on reconnecting. Cache Storage holds the app's own files only, never an answer of the backend |
 | `topbar.e2e.cjs` | 0.57. The bar at every width from 280px to 760px; the month picker on a phone and a wide window; the theme and the currency in More. Runs as Linux too |

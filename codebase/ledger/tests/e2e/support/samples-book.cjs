@@ -1,4 +1,4 @@
-// The money of the sample import files (samples/import/, files 1 to 5), worked
+// The money of the sample import files (tests/support/import/, files 1 to 5), worked
 // out a second time, from the CSV files alone: plain arithmetic, with none of
 // the backend's code. samples-money.e2e.cjs compares it with what the screens
 // say after the same files have been imported through the Import screen.
@@ -23,7 +23,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const SAMPLES = path.resolve(__dirname, '../../../samples/import');
+const SAMPLES = path.resolve(__dirname, '../../support/import');
 const DISPLAY = 'GBP';
 const SYMBOLS = { GBP: '\u00a3', INR: '\u20b9' };
 // Accounts whose repayments are not Debt repaid: what they were used to buy is already Spending.

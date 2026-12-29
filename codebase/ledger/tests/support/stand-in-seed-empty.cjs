@@ -1,7 +1,7 @@
 // An empty book for the stand-in (stand-in-server.cjs): the lists every sheet
 // starts with (categories, account types, currencies, people) and rates for
 // the last months, and nothing else: no account, no payee, no transaction. It
-// is what a first import is tried on (samples/import/).
+// is what a first import is tried on (tests/support/import/).
 //
 //   make ledger-stand-in SEED=empty
 //

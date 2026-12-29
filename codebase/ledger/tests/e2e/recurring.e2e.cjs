@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
-const SAMPLES = path.resolve(__dirname, '../../samples/import');
+const SAMPLES = path.resolve(__dirname, '../support/import');
 const SHOTS = process.env.LEDGER_E2E_SHOTS ?? '';
 const MONTH = '2026-12';   // the harness's today is 15 December 2026
 

@@ -1,5 +1,5 @@
 // Insights (0.45), the money: on the sample book (the five files of
-// samples/import/, put in through the Import screen) every figure of every
+// tests/support/import/, put in through the Import screen) every figure of every
 // insight is compared with the same figure worked out from the CSV files alone
 // (support/samples-book.cjs, none of the backend's code).
 'use strict';

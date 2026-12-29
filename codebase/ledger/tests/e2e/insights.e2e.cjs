@@ -1,5 +1,5 @@
 // Insights (0.45), end to end in a real browser on the sample book (the five
-// files of samples/import/, put in through the Import screen): ONE insight at
+// files of tests/support/import/, put in through the Import screen): ONE insight at
 // a time, chosen from a dropdown, over one of the periods. Here it is used the
 // way a person would: pointed at, clicked into and back out of, sorted, driven
 // from the keyboard, on a phone, after a reload, and on a book with nothing in

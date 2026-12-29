@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
-const SAMPLES = path.resolve(__dirname, '../../samples/import');
+const SAMPLES = path.resolve(__dirname, '../support/import');
 const WIDE = { width: 2000, height: 1100 };
 
 let app;

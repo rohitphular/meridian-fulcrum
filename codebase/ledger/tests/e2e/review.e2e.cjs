@@ -1,5 +1,5 @@
 // The design review of 0.48, end to end in a real browser on the sample book
-// (the files of samples/import/, put in through the Import screen): a screen
+// (the files of tests/support/import/, put in through the Import screen): a screen
 // keeps what it shows while it is asked for again, the strip is one height on
 // every screen, Recurring cuts nothing at 1280px and ends each row with its
 // amount, Home's three cards are one height on a wide window, Accounts has

@@ -1,4 +1,4 @@
-// The sample files (samples/import/, 1 to 5) put into the book in front,
+// The sample files (tests/support/import/, 1 to 5) put into the book in front,
 // through the Import screen, in the order the README gives. For a test that
 // needs the sample book and is not about importing it: samples-money.e2e.cjs
 // does the same steps itself and checks each of them.

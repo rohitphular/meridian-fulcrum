@@ -1,5 +1,5 @@
 // Review round 5, the polish pass, in a real browser on the sample book (the
-// files of samples/import/, put in through the Import screen, with one payee
+// files of tests/support/import/, put in through the Import screen, with one payee
 // whose name is far too long for a phone): what the designer's review changed
 // and must keep holding. A name on a list is read whole on a phone; an amount
 // keeps one line in tabular figures; a button that cannot be pressed does not
@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
 const { start, attempt, assertSound, TODAY, DESKTOP } = require('./support/harness.cjs');
 const { importSamples } = require('./support/samples-import.cjs');
 
-const SAMPLES = path.join(__dirname, '..', '..', 'samples', 'import');
+const SAMPLES = path.join(__dirname, '..', 'support', 'import');
 const PHONES = [{ width: 320, height: 640 }, { width: 375, height: 812 }];
 const LONG = 'Bartholomew & Featherstonehaugh Organic Wholefoods Emporium Ltd';
 

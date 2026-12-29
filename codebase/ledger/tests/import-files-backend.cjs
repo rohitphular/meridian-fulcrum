@@ -2,7 +2,7 @@
 // payees, recurring transactions, and transactions of several accounts.
 // preview_import_file reads a file and writes nothing; commit_import_file reads
 // it again and writes the rows that are OK, each through the checks and the
-// save of the form for that thing. The sample files of samples/import/ are
+// save of the form for that thing. The sample files of tests/support/import/ are
 // the ones a person is given to try: every one is imported here, in order, on
 // an empty book. Every name and amount is invented.
 const assert = require('node:assert/strict');
@@ -14,7 +14,7 @@ const { gasRuntime } = require('./support/gas-runtime.cjs');
 const seedEmpty = require('./support/stand-in-seed-empty.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
-const sample = name => fs.readFileSync(path.join(ROOT, 'samples/import', name), 'utf8');
+const sample = name => fs.readFileSync(path.join(ROOT, 'tests/support/import', name), 'utf8');
 const NOON = Date.parse('2026-12-15T10:00:00Z');
 
 // An empty book: the lists and the rates, no account.
@@ -425,7 +425,7 @@ test('the empty book the stand-in can start on has the lists and the rates and n
 });
 
 test('the sample files hold nothing real: invented names, no account number, and a README that says the order', () => {
-  const files = fs.readdirSync(path.join(ROOT, 'samples/import')).sort();
+  const files = fs.readdirSync(path.join(ROOT, 'tests/support/import')).sort();
   assert.deepEqual(files, ['1-accounts.csv', '2-payees.csv', '3-recurring.csv', '4-transactions-all-accounts.csv', '5-bank-statement-current-account.csv', '6-with-mistakes.csv', 'README.md']);
   for (const name of files) {
     const text = sample(name);

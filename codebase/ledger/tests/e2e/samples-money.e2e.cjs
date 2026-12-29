@@ -1,5 +1,5 @@
 // The money of the sample import files, end to end in a real browser against
-// the stand-in on an empty book. Files 1 to 5 of samples/import/ are imported
+// the stand-in on an empty book. Files 1 to 5 of tests/support/import/ are imported
 // through the Import screen, as import.e2e.cjs does; then every figure the
 // screens show (balances, net worth, each month's Income, Spending, Debt
 // repaid, Invested and Left over, the totals above Transactions, Insights and
