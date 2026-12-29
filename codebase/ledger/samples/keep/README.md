@@ -35,6 +35,7 @@ Fill these in from 1 January, before you use Ledger every day. When you are read
 | You invested | the bank account | Invest | negative | the investment account | |
 | You sent pounds to India | the UK account | Move money | negative, in pounds | the Indian account | the rupees that arrived, no minus sign |
 
+- **Ref** is your own name for the row: `T2701-001`, `T2701-002` in January, `T2702-001` in February. Give every row one, and never use the same one twice in any file or give a row a different one later. Keep the `T` in front, or a spreadsheet may turn it into a date.
 - **A card is counted once.** What you buy on it is spending, on the day you buy it. Paying the card off is not spending again.
 - **Write a transfer once**, from the account the money left.
 - **Amount** is always in the currency of the account in that row. No £ or ₹ sign.
@@ -50,7 +51,12 @@ Settings → Data → Import from CSV, in this order: accounts, payees, recurrin
 - A date more than a day ahead is refused, so January's files can be imported from January.
 - One file holds up to 500 rows. That is why there is one for each month.
 - **You can add rows and import the same file again.** Only the new rows are added.
-- **A row you correct after importing it is not updated.** If you change its date, amount, account or description, it comes in as another transaction: delete the old one in the app. If you change only its category, payee or person, nothing happens: change it in the app as well.
+- **You can correct a row and import the file again.** Because of its Ref the transaction is updated, not added a second time. The preview marks the row **Update** and says what changes, for example `Amount: −£48.35 → −£84.35.`
+- **The file wins.** If you changed that transaction in the app, importing puts back what the file says. Make a correction in the file, or in both.
+- A date can be corrected within its month. To move a row to another month, change the date in the app first, then in the file.
+- **Deleting a row from the file does not delete it in the app.** Delete it in both.
+- A row without a Ref still works, but correcting its date, amount, account or description adds a second transaction.
+- Accounts, payees and recurring transactions have no Ref. They are known by name: once they are in, change them in the app.
 - Excel and Numbers are fine. Save as CSV, not as a workbook.
 
 ## What these files cannot hold

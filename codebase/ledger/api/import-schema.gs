@@ -24,6 +24,10 @@ const IMPORT_HEADER_ROWS = 30;
 // What an import_ref starts with. The rest is 32 hex digits; the letters in
 // front keep Sheets from ever reading one as a number.
 const IMPORT_REF_PREFIX = 'imp_';
+// The same for a Ref the person wrote in the file (import-refs.gs), and how
+// long one may be.
+const IMPORT_TYPED_REF_PREFIX = 'ref_';
+const IMPORT_TYPED_REF_MAX = 40;
 
 // A payee is suggested for a row when its whole name is in the description,
 // and the name has at least this many letters and digits.

@@ -71,25 +71,29 @@ test('a file that is added to and imported again adds only its new rows, and two
   assert.equal(b.live('transactions').filter(row => row.description === 'Coffee').length, 2);
   const again = b.preview('transactions', file(JANUARY));
   assert.equal(again.rows.every(row => row.status === 'exists'), true);
-  const more = file(JANUARY) + '2027-01-31,Wallet,Spending,Food,Coffee & snacks,Sample Cafe,Coffee,-3.20,,,\n';
+  const more = file(JANUARY) + 'T2701-021,2027-01-31,Wallet,Spending,Food,Coffee & snacks,Sample Cafe,Coffee,-3.20,,,\n';
   assert.equal(b.put('transactions', more).done.imported, 1);
   assert.equal(b.live('transactions').length, 21);
 });
 
-test('a row corrected in the file after it was imported comes in as another transaction: the old one has to be deleted in the app', () => {
+test('a row corrected in the file updates its transaction; every row has a Ref of its own, the month in front', () => {
   const b = book();
   b.all();
-  const amount = b.put('transactions', file(JANUARY).replace('Weekly shop,-48.35', 'Weekly shop,-84.35'));
-  assert.deepEqual([amount.done.imported, b.live('transactions').filter(row => row.description === 'Weekly shop').length], [1, 2]);
-  // A changed category, payee or person is not seen as a change: the transaction stays as it was.
-  const category = b.preview('transactions', file(JANUARY).replace('Food,Eating out', 'Food,Takeaway & delivery'));
-  assert.equal(category.rows.every(row => row.status === 'exists'), true);
+  const refs = file(JANUARY).trim().split('\n').slice(1).map(line => line.split(',')[0]);
+  assert.deepEqual(refs, refs.map((ref, i) => 'T2701-' + String(i + 1).padStart(3, '0')));
+  const text = file(JANUARY).replace('Weekly shop,-48.35', 'Weekly shop,-84.35').replace('Food,Eating out', 'Food,Takeaway & delivery');
+  const done = b.put('transactions', text);
+  assert.deepEqual([done.statuses, done.done.updated, b.live('transactions').length], [{ update: 2, exists: 18 }, 2, 20]);
+  assert.equal(b.balances()['Main Current'], Math.round((BY_HAND['Main Current'] - 36) * 100) / 100);
+  // January's file copied for February with its Refs left in: nothing of January is touched.
+  const copied = b.preview('transactions', file(JANUARY).replace(/2027-01-0(\d)/g, '2027-02-0$1').split('\n').slice(0, 4).join('\n') + '\n');
+  assert.equal(copied.rows.every(row => row.status === 'refused' && /already belongs to/.test(row.reason)), true);
 });
 
 test('a file saved again by a spreadsheet is the same file: day first dates, a mark at its start, Windows line ends, commas in thousands, empty rows', () => {
   const b = book();
   b.all();
-  const saved = '\ufeff' + file(JANUARY).replace(/2027-(\d\d)-(\d\d)/g, '$2/$1/2027').replace('-1000.00', '"-1,000.00"').replace('34200.00', '"34,200.00"').replace(/-200\.00/, '-200') .replace(/\n/g, '\r\n') + ',,,,,,,,,,\r\n,,,,,,,,,,\r\n';
+  const saved = '\ufeff' + file(JANUARY).replace(/2027-(\d\d)-(\d\d)/g, '$2/$1/2027').replace('-1000.00', '"-1,000.00"').replace('34200.00', '"34,200.00"').replace(/-200\.00/, '-200') .replace(/\n/g, '\r\n') + ',,,,,,,,,,,\r\n,,,,,,,,,,,\r\n';
   const seen = b.preview('transactions', saved);
   assert.deepEqual([seen.rows.length, seen.rows.filter(row => row.status !== 'exists')], [20, []]);
 });

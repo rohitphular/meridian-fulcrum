@@ -4,6 +4,8 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { start, attempt, assertSound, DESKTOP, PHONE } = require('./support/harness.cjs');
 
@@ -22,7 +24,7 @@ async function send(type, name) {
   if (await page.eval('document.getElementById("impFile") === null')) await page.click('[data-act="reset"]');
   await page.choose('#impType', type);
   await page.locate('#impFile');
-  await page.setFiles('#impFile', [path.join(KEEP, name)]);
+  await page.setFiles('#impFile', [path.resolve(KEEP, name)]);
   await page.waitFor('document.getElementById("impPreview").disabled === false', { message: 'the file to be read' });
   await page.click('#impPreview');
   await page.locate('#impTable');
@@ -60,6 +62,37 @@ test('the January file sent a second time adds nothing: every row is already the
   await app.settled();
   await send('transactions', '2027-01-transactions.csv');
   assert.equal((await app.text('#impTable')).match(/Already there/g).length, 20);
+}));
+
+test('a row corrected in the file updates its transaction: the preview says what changes, on a wide window and on a phone, and the balance follows', attempt(() => app, async () => {
+  const page = app.page;
+  const text = fs.readFileSync(path.join(KEEP, '2027-01-transactions.csv'), 'utf8').replace('Weekly shop,-48.35', 'Weekly shop,-84.35').replace('Food,Eating out,Sample Cafe', 'Food,Takeaway & delivery,Bazaar Stores')
+    + 'T2701-021,2027-01-31,Wallet,Spending,Food,Coffee & snacks,Sample Cafe,Last coffee,-3.20,,,\n';
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-keep-'));
+  try {
+    const corrected = path.join(folder, '2027-01-transactions.csv');
+    fs.writeFileSync(corrected, text);
+    for (const size of [PHONE, DESKTOP]) {
+      await page.setViewport(size.width, size.height);
+      await app.openSettings('data');
+      await page.click('#setImport [data-go]');
+      await app.settled();
+      await send('transactions', corrected);
+      await app.says('#impRoot .msg', '21 rows in this file: 2 update, 1 OK, 18 already there.');
+      const shown = await page.eval(`[...document.querySelectorAll('#impTable tr.imp-update')].map(tr => tr.innerText).join(' ')`);
+      for (const words of ['Update', 'Amount: \u2212\u00a348.35 \u2192 \u2212\u00a384.35.', 'Category: Eating out \u2192 Takeaway & delivery. Payee: Sample Cafe \u2192 Bazaar Stores.']) assert.ok(shown.includes(words), words + ' in ' + shown);
+      assert.equal(await page.eval(`document.querySelector('[data-act="commit-file"]').textContent.trim()`), 'Import 1 and update 2 transactions');
+      await assertSound(page, `the preview at ${size.width}px`);
+      if (process.env.LEDGER_SHOTS) for (const [name, at] of [['top', '#impRoot'], ['table', '#impTable']]) {
+        await page.eval(`document.querySelector('${at}').scrollIntoView({ block: 'start' })`);
+        await page.screenshot(path.join(process.env.LEDGER_SHOTS, `ref-${size.width}-${name}.png`));
+      }
+    }
+    await page.click('[data-act="commit-file"]');
+    await app.says('#impRoot', 'Imported 1 transaction. Updated 2 transactions.');
+  } finally { fs.rmSync(folder, { recursive: true, force: true }); }
+  await app.open('accounts');
+  assert.ok((await app.text('#view')).includes('\u00a32,395.65'), 'Main Current, \u00a336 less');
 }));
 
 test('the year turns over: Home opens on January 2027, one step back is December 2026, the picker has both years, and every screen still draws', attempt(() => turned, async () => {

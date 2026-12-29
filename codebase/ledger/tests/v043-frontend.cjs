@@ -231,7 +231,7 @@ test('every font size in both stylesheets is one of the type scale; no size is a
   for (const [name] of scale) assert.ok(css.includes(`var(--text-${name})`) || tokens.includes(`var(--text-${name})`), `--text-${name} is used`);
 });
 
-test('no file of the app or of its API is over 500 lines, except the two that were before 0.43', () => {
+test('no file of the app or of its API is over 500 lines, except the one that was before 0.43', () => {
   const over = [];
   for (const dir of ['app', 'app/core', 'app/sections', 'app/style', '_shared', 'api']) {
     for (const file of fs.readdirSync(path.join(ROOT, dir))) {
@@ -239,5 +239,5 @@ test('no file of the app or of its API is over 500 lines, except the two that we
       if (read(path.join(dir, file)).split('\n').length - 1 > 500) over.push(dir + '/' + file);
     }
   }
-  assert.deepEqual(over.sort(), ['api/import-table-rows.gs', 'app/sections/add.js']);
+  assert.deepEqual(over.sort(), ['app/sections/add.js']);
 });

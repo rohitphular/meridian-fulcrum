@@ -1,7 +1,8 @@
 // =============================================================================
 // LEDGER — Import: a file of named columns (since 0.40): accounts, payees,
 // recurring transactions, or transactions of several accounts.
-//   preview_import_file  reads the file and says what each row is: OK, already
+//   preview_import_file  reads the file and says what each row is: OK, an
+//                        update (a transaction's Ref, import-refs.gs), already
 //                        there, or refused and why. Writes nothing.
 //   commit_import_file   reads the same file again, checks every row again,
 //                        and writes the rows that are OK in one go.
@@ -131,19 +132,22 @@ function importPlanners_() {
 
 // Everything both actions work out from the request, or the refusal:
 // { ok: true, input, rows, notes, write, counts, preview_id }. Each row is
-// { n, line, status (ok | exists | refused), reason } and whatever its kind's
+// { n, line, status (ok | update | exists | refused), reason } and whatever its kind's
 // `write` needs. `preview_id` says which file, and what each of its rows was:
 // an import is only taken for the preview it was pressed on.
 function importTablePlan_(body) {
   const input = importTableInput_(body);
   if (input.ok !== true) return input;
   const plan = importPlanners_()[input.type.key](input);
-  const counts = { ok: 0, exists: 0, refused: 0 };
+  const counts = { ok: 0, update: 0, exists: 0, refused: 0 };
   plan.rows.forEach(function(row) { counts[row.status]++; });
   const notes = plan.notes.slice();
   if (input.unused.length > 0) notes.push((input.unused.length === 1 ? 'A column of this file is not used: ' : 'Columns of this file that are not used: ') + input.unused.map(function(name) { return name.slice(0, IMPORT_QUOTED_MAX); }).join(', ') + '.');
   return { ok: true, input: input, rows: plan.rows, notes: notes, write: plan.write, counts: counts,
-    preview_id: importHex_(JSON.stringify([input.type.key, input.text, plan.rows.map(function(row) { return row.status; })])) };
+    preview_id: importHex_(JSON.stringify([input.type.key, input.text, plan.rows.map(function(row) {
+      // For an update, also what it changes: the transaction edited meanwhile is another preview.
+      return row.status === IMPORT_ROW_UPDATE ? [row.status, String(row.held.id), isoText_(row.held.updated_at), row.reason] : row.status;
+    })])) };
 }
 
 // 'A, B and C'.
@@ -151,11 +155,19 @@ function importList_(parts) {
   return parts.length <= 1 ? parts.join('') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
 }
 
+// What the button of a preview says: 'Import 3 transactions', 'Update 1
+// transaction', 'Import 3 and update 1 transactions'.
+function importCommitLabel_(counts, type) {
+  if (counts.update === 0) return 'Import ' + countText_(counts.ok, type.one, type.many);
+  if (counts.ok === 0) return 'Update ' + countText_(counts.update, type.one, type.many);
+  return 'Import ' + counts.ok + ' and update ' + countText_(counts.update, type.one, type.many);
+}
+
 // ── preview_import_file ───────────────────────────────────────────────────────
 
 // Reads the file and answers with what each row is. Writes nothing: no tab, no
-// cache entry and no data version. The rows are sent refused first, then OK,
-// then already there, each in the file's order; `filters` are the kinds of row
+// cache entry and no data version. The rows are sent refused first, then
+// updates, then OK, then already there, each in the file's order; `filters` are the kinds of row
 // the screen can narrow them to.
 function previewImportFile_(body) {
   const plan = importTablePlan_(body);
@@ -163,8 +175,8 @@ function previewImportFile_(body) {
   const words = importTableWords_();
   const input = plan.input, type = input.type, counts = plan.counts;
   const shown = input.columns.filter(function(column) { return Object.prototype.hasOwnProperty.call(input.index, column.key); });
-  const order = [IMPORT_ROW_REFUSED, IMPORT_ROW_OK, IMPORT_ROW_EXISTS];
-  const tones = { ok: 'done', exists: '', refused: 'neg' };
+  const order = [IMPORT_ROW_REFUSED, IMPORT_ROW_UPDATE, IMPORT_ROW_OK, IMPORT_ROW_EXISTS];
+  const tones = { ok: 'done', update: 'warning', exists: '', refused: 'neg' };
   const rows = plan.rows.slice().sort(function(a, b) { return order.indexOf(a.status) - order.indexOf(b.status) || a.n - b.n; }).map(function(row) {
     const cells = input.rows[row.n].cells;
     return {
@@ -179,7 +191,7 @@ function previewImportFile_(body) {
     };
   });
   const parts = order.filter(function(status) { return counts[status] > 0; }).map(function(status) { return counts[status] + ' ' + words.status[status].toLowerCase().replace(/^ok$/, 'OK'); });
-  console.log('previewImportFile_: type=' + type.key + ' rows=' + plan.rows.length + ' ok=' + counts.ok + ' exists=' + counts.exists + ' refused=' + counts.refused);
+  console.log('previewImportFile_: type=' + type.key + ' rows=' + plan.rows.length + ' ok=' + counts.ok + ' update=' + counts.update + ' exists=' + counts.exists + ' refused=' + counts.refused);
   return {
     ok: true,
     data: {
@@ -194,8 +206,8 @@ function previewImportFile_(body) {
       row_label: words.row_label, status_label: words.status_label, reason_label: words.reason_label,
       columns: shown.map(function(column) { return { label: column.name, num: column.num === true }; }),
       rows: rows,
-      can_commit: counts.ok > 0,
-      commit_label: 'Import ' + countText_(counts.ok, type.one, type.many),
+      can_commit: counts.ok + counts.update > 0,
+      commit_label: importCommitLabel_(counts, type),
       commit_hint: words.commit_hint,
       reset_label: words.reset_label,
     },
@@ -225,7 +237,7 @@ function commitImportFile_(body) {
   const plan = importTablePlan_(body);
   if (plan.ok !== true) return plan;
   if (textOf_(body.preview_id) !== plan.preview_id) return { ok: false, error: 'import_table_stale' };
-  const accepted = plan.rows.filter(function(row) { return row.status === IMPORT_ROW_OK; });
+  const accepted = plan.rows.filter(function(row) { return row.status === IMPORT_ROW_OK || row.status === IMPORT_ROW_UPDATE; });
   if (accepted.length === 0) return { ok: false, error: 'import_nothing_new' };
 
   const type = plan.input.type;
@@ -233,11 +245,13 @@ function commitImportFile_(body) {
   const left = [[plan.counts.exists, 'already there'], [plan.counts.refused, 'refused']].filter(function(part) { return part[0] > 0; })
     .map(function(part) { return part[0] + ' ' + part[1]; });
   const leftOut = plan.counts.exists + plan.counts.refused;
-  const summary = 'Imported ' + countText_(accepted.length, type.one, type.many) + '.'
+  const added = plan.counts.ok, updated = plan.counts.update;
+  const summary = (added === 0 ? '' : 'Imported ' + countText_(added, type.one, type.many) + '.')
+    + (updated === 0 ? '' : (added === 0 ? '' : ' ') + 'Updated ' + countText_(updated, type.one, type.many) + '.')
     + (left.length === 0 ? '' : ' ' + importList_(left) + (leftOut === 1 ? ' was' : ' were') + ' left out.')
     + (written.payeesAdded > 0 ? ' ' + countText_(written.payeesAdded, 'new payee', 'new payees') + ' added.' : '');
-  console.log('commitImportFile_: type=' + type.key + ' imported=' + accepted.length + ' exists=' + plan.counts.exists + ' refused=' + plan.counts.refused + ' payees_added=' + written.payeesAdded);
-  const data = { type: type.key, imported: accepted.length, left_out: { exists: plan.counts.exists, refused: plan.counts.refused }, payees_added: written.payeesAdded, message: summary, summary: summary };
+  console.log('commitImportFile_: type=' + type.key + ' imported=' + added + ' updated=' + updated + ' exists=' + plan.counts.exists + ' refused=' + plan.counts.refused + ' payees_added=' + written.payeesAdded);
+  const data = { type: type.key, imported: added, updated: updated, left_out: { exists: plan.counts.exists, refused: plan.counts.refused }, payees_added: written.payeesAdded, message: summary, summary: summary };
   rememberRequest_('commit_import_file', request.id, data);
   // Dates before the first rate the sheet holds get theirs now (rates-backfill.gs).
   return { ok: true, data: withBackfilledRates_(data) };

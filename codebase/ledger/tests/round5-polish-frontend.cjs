@@ -65,7 +65,7 @@ test('a button that cannot be pressed is plainly out of use in both themes, and 
 });
 
 test('a refused row of an import is an error: its badge has the error tone, from the server, through the one badge', async () => {
-  assert.ok(read('api/import-table.gs').includes("const tones = { ok: 'done', exists: '', refused: 'neg' };"));
+  assert.ok(read('api/import-table.gs').includes("const tones = { ok: 'done', update: 'warning', exists: '', refused: 'neg' };"));
   const { badge } = await load('_shared/components.js');
   assert.equal(badge('Refused', 'neg'), '<span class="badge b-danger">Refused</span>');
   assert.ok(system.includes('.badge.b-danger{background:var(--neg-soft);color:var(--neg)}'));

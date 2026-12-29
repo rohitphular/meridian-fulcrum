@@ -70,7 +70,9 @@ function importLineRef_(seen, accountId, row) {
 //   'deleted'   the row was imported before and its transaction deleted
 // Counted, not just looked up: with one coffee recorded by hand and two in
 // the file, one row is a duplicate and the other is new.
-function importDuplicates_(rows, account) {
+// `claimed` (ids) are transactions that rows with a Ref are already known to
+// be (import-refs.gs): no other row is one of those.
+function importDuplicates_(rows, account, claimed) {
   const id = String(account.id);
   const own = {};
   rows.forEach(function(row) { if (row.ref !== '') own[row.ref] = true; });
@@ -78,6 +80,7 @@ function importDuplicates_(rows, account) {
   // Deleted rows too: a line imported before and deleted since is told apart.
   const all = readTransactions_();
   all.forEach(function(row) {
+    if (claimed !== undefined && claimed[String(row.id)] === true) return;
     const ref = textOf_(row.import_ref);
     if (isoText_(row.deleted_at) !== '') { if (ref !== '') deleted[ref] = true; return; }
     if (ref !== '') live[ref] = true;

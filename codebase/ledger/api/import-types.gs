@@ -13,6 +13,7 @@ const IMPORT_TYPE_STATEMENT = 'statement';
 
 // What a row of a previewed file is.
 const IMPORT_ROW_OK      = 'ok';
+const IMPORT_ROW_UPDATE  = 'update';
 const IMPORT_ROW_EXISTS  = 'exists';
 const IMPORT_ROW_REFUSED = 'refused';
 
@@ -85,7 +86,8 @@ function importTableWords_() {
     reason_label:  'Why',
     all_label:     'All',
     none_text:     'No row of this kind.',
-    status:        { ok: 'OK', exists: 'Already there', refused: 'Refused' },
+    update_note:   'A row marked Update changes the transaction that has its Ref to what the file says, also where it was changed in the app. Check what each one changes before you import.',
+    status:        { ok: 'OK', update: 'Update', exists: 'Already there', refused: 'Refused' },
     settings: {
       title: 'Import from CSV',
       hint:  'Load accounts, payees, recurring transactions and transactions from CSV files. Each kind has a template to download, and nothing is saved until you have seen every row.',
@@ -208,6 +210,9 @@ function importColumns_(typeKey, lists) {
   category[1].examples = ['Food', 'Debt'];
   category[2].examples = ['Groceries', 'Debt repayment'];
   return [
+    { key: 'ref', name: 'Ref', aliases: ['reference', 'row ref'],
+      help: 'Your own name for the row, never used twice in any file: T2701-001. With one, a row you correct and import again updates its transaction instead of adding another. Start it with a letter, so a spreadsheet leaves it as it is.',
+      examples: ['T2612-001', 'T2612-002'] },
     { key: 'date', name: 'Date', required: true, help: 'The day it happened. ' + day + ' Not before the account\u2019s Tracking from date, and not more than a day ahead.', examples: ['2026-12-01', '2026-12-02'] },
     { key: 'account', name: 'Account', required: true, help: 'The open account this row is about, by its name.', examples: ['Everyday Current', 'Everyday Current'] },
   ].concat(category, [

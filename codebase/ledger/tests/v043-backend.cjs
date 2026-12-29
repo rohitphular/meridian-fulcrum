@@ -268,9 +268,9 @@ test('each kind of the form says which subcategory it opens on: a transfer opens
   assert.deepEqual(kinds.map(kind => [kind.kind_key, kind.default_subcategory_key]), [['spending', ''], ['income', ''], ['transfer', 'move-money'], ['adjustment', '']]);
 });
 
-test('no API file is over 500 lines except the one that was before 0.43, and goals writes are in their own file', () => {
+test('no API file is over 500 lines, and goals writes are in their own file', () => {
   const long = fs.readdirSync(API).filter(file => file.endsWith('.gs'))
     .filter(file => fs.readFileSync(path.join(API, file), 'utf8').split('\n').length - 1 > 500);
-  assert.deepEqual(long, ['import-table-rows.gs']);
+  assert.deepEqual(long, []);
   assert.ok(fs.readFileSync(path.join(API, 'goals-write.gs'), 'utf8').includes('function createGoal_(body) {'));
 });

@@ -172,6 +172,19 @@ function previewImport_(body) {
 
 // ── commit_import ─────────────────────────────────────────────────────────────
 
+// Puts the payee's id on one checked row, adding the payee (or bringing it
+// back) the first time any row of the import needs it. Returns how many were
+// added: 0 or 1.
+function importPayeeId_(entry, named) {
+  if (entry.payeeKey === '') return 0;
+  const shared = named[entry.payeeKey];
+  const first = shared.saved === null;
+  if (first) shared.saved = savePayeeFor_(shared.checked);
+  if (shared.saved === null) return 0;
+  entry.checked.transaction.payee_id = shared.saved.id;
+  return first && shared.saved.created ? 1 : 0;
+}
+
 // Writes rows that have all passed validateTransaction_: the payees typed for
 // the first time, then every transaction in one write, then every split in
 // one write. `accepted` is [{ row (with its `ref`), checked, payeeKey }] in the
@@ -184,14 +197,7 @@ function importWrite_(accepted, named, requestId) {
   const transactions = [], splits = [];
   let base = null;
   accepted.forEach(function(entry, i) {
-    if (entry.payeeKey !== '') {
-      const shared = named[entry.payeeKey];
-      if (shared.saved === null) {
-        shared.saved = savePayeeFor_(shared.checked);
-        if (shared.saved !== null && shared.saved.created) payeesAdded++;
-      }
-      if (shared.saved !== null) entry.checked.transaction.payee_id = shared.saved.id;
-    }
+    payeesAdded += importPayeeId_(entry, named);
     const made = transactionRow_(entry.checked, { recurring_id: '', request_id: requestId, import_ref: entry.row.ref });
     // In the file's order, a millisecond apart: rows of one day are listed in
     // the order the statement has them, here and in the copy in Postgres.

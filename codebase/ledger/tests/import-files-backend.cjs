@@ -41,10 +41,10 @@ function book() {
 // The four sample files in the order the screen says, on an empty book.
 function loaded() {
   const b = book();
-  b.accounts = b.bring('accounts', sample('1-accounts.csv'), { ok: 7, exists: 0, refused: 0 });
-  b.payees = b.bring('payees', sample('2-payees.csv'), { ok: 15, exists: 0, refused: 0 });
-  b.recurring = b.bring('recurring', sample('3-recurring.csv'), { ok: 8, exists: 0, refused: 0 });
-  b.transactions = b.bring('transactions', sample('4-transactions-all-accounts.csv'), { ok: 62, exists: 0, refused: 0 });
+  b.accounts = b.bring('accounts', sample('1-accounts.csv'), { ok: 7, update: 0, exists: 0, refused: 0 });
+  b.payees = b.bring('payees', sample('2-payees.csv'), { ok: 15, update: 0, exists: 0, refused: 0 });
+  b.recurring = b.bring('recurring', sample('3-recurring.csv'), { ok: 8, update: 0, exists: 0, refused: 0 });
+  b.transactions = b.bring('transactions', sample('4-transactions-all-accounts.csv'), { ok: 62, update: 0, exists: 0, refused: 0 });
   return b;
 }
 
@@ -87,9 +87,9 @@ test('every template imports as it is: the accounts template first, then the oth
   const b = book();
   const types = Object.fromEntries(b.runtime.get({ action: 'view_import' }).data.types.map(type => [type.key, type]));
   for (const key of ['accounts', 'payees', 'recurring', 'transactions']) {
-    const brought = b.bring(key, types[key].template.text, { ok: 2, exists: 0, refused: 0 });
+    const brought = b.bring(key, types[key].template.text, { ok: 2, update: 0, exists: 0, refused: 0 });
     assert.equal(brought.done.imported, 2, key);
-    assert.deepEqual(b.preview(key, types[key].template.text).data.counts, { ok: 0, exists: 2, refused: 0 }, `${key}, again`);
+    assert.deepEqual(b.preview(key, types[key].template.text).data.counts, { ok: 0, update: 0, exists: 2, refused: 0 }, `${key}, again`);
   }
   assert.deepEqual(b.balances(), { 'Everyday Current': '£1,695.80', 'Sample Card': '\u2212£320.50' });
 });
@@ -140,7 +140,7 @@ test('importing every sample file a second time adds nothing: each row is alread
   const before = b.runtime.sheets.map(sheet => [sheet.name, sheet.rows.length]);
   for (const [type, name, count] of [['accounts', '1-accounts.csv', 7], ['payees', '2-payees.csv', 15], ['recurring', '3-recurring.csv', 8], ['transactions', '4-transactions-all-accounts.csv', 62]]) {
     const seen = b.preview(type, sample(name));
-    assert.deepEqual(seen.data.counts, { ok: 0, exists: count, refused: 0 }, name);
+    assert.deepEqual(seen.data.counts, { ok: 0, update: 0, exists: count, refused: 0 }, name);
     assert.equal(seen.data.can_commit, false);
     assert.equal(seen.data.summary, `${count} rows in this file: ${count} already there.`);
     assert.deepEqual(JSON.parse(JSON.stringify(b.commit(type, sample(name), seen.data))), { ok: false, error: 'import_nothing_new', message: 'No row of this file can be imported: each is already there or refused.' });
@@ -170,7 +170,7 @@ test('the file with a mistake in every row: all thirteen are refused, each with 
   const before = JSON.stringify(b.runtime.sheets.map(sheet => sheet.rows));
   const version = b.runtime.ctx.dataVersion_();
   const seen = b.preview('transactions', sample('6-with-mistakes.csv'));
-  assert.deepEqual(seen.data.counts, { ok: 0, exists: 0, refused: 13 });
+  assert.deepEqual(seen.data.counts, { ok: 0, update: 0, exists: 0, refused: 13 });
   assert.equal(seen.data.summary, '13 rows in this file: 13 refused.');
   assert.deepEqual(reasons(seen.data), {
     2: 'No open account is named \u201cHoliday Fund\u201d (column Account). Accounts are imported first: no account is made from this file.',
@@ -200,7 +200,7 @@ test('preview_import_file writes nothing and is a signed-in read; commit_import_
   const before = JSON.stringify(b.runtime.sheets.map(sheet => [sheet.name, sheet.rows]));
   const version = b.runtime.ctx.dataVersion_();
   const seen = b.preview('transactions', text);
-  assert.deepEqual(seen.data.counts, { ok: 1, exists: 0, refused: 0 });
+  assert.deepEqual(seen.data.counts, { ok: 1, update: 0, exists: 0, refused: 0 });
   assert.equal(JSON.stringify(b.runtime.sheets.map(sheet => [sheet.name, sheet.rows])), before);
   assert.equal(b.runtime.ctx.dataVersion_(), version);
   assert.ok(Object.keys(b.runtime.ctx.postReads_()).includes('preview_import_file'));
@@ -208,7 +208,7 @@ test('preview_import_file writes nothing and is a signed-in read; commit_import_
   assert.ok(Object.keys(b.runtime.ctx.postActions_()).includes('commit_import_file'));
   for (const action of ['preview_import_file', 'commit_import_file']) assert.equal(b.runtime.anon.post({ action, type: 'transactions', text }).ok, false, `${action} needs a session`);
   // Nothing of the file reaches the log: counts only.
-  assert.ok(b.runtime.logs.some(line => /^previewImportFile_: type=transactions rows=1 ok=1 exists=0 refused=0$/.test(line)));
+  assert.ok(b.runtime.logs.some(line => /^previewImportFile_: type=transactions rows=1 ok=1 update=0 exists=0 refused=0$/.test(line)));
   assert.equal(b.runtime.logs.some(line => /Everyday|Groceries|5\.00|Corner Grocer|Example/.test(line)), false);
 });
 
@@ -229,7 +229,7 @@ test('an import is taken only for the preview it was pressed on, once: a changed
   assert.equal(transactions(b).length, 63);
   // Previewed again, the row that is left is imported; the same request again answers what the first did.
   const again = b.preview('transactions', text).data;
-  assert.deepEqual(again.counts, { ok: 1, exists: 1, refused: 0 });
+  assert.deepEqual(again.counts, { ok: 1, update: 0, exists: 1, refused: 0 });
   const id = crypto.randomUUID();
   const first = b.post({ ...body, preview_id: again.preview_id, request_id: id });
   assert.equal(first.data.message, 'Imported 1 transaction. 1 already there was left out. 1 new payee added.');
@@ -303,7 +303,7 @@ test('an export of Transactions is a file this import reads: brought back into t
   assert.equal(exported.ok, true, JSON.stringify(exported).slice(0, 300));
   const seen = b.preview('transactions', exported.data.text);
   assert.equal(seen.ok, true, JSON.stringify(seen).slice(0, 300));
-  assert.deepEqual(seen.data.counts, { ok: 0, exists: 62, refused: 0 });
+  assert.deepEqual(seen.data.counts, { ok: 0, update: 0, exists: 62, refused: 0 });
   assert.match(seen.data.notes.join(' '), /Columns of this file that are not used: Amount in display currency, Display currency, Other currency, Id\./);
 });
 
