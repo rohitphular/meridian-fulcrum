@@ -247,3 +247,40 @@ dialog.drawer::backdrop{background:rgba(10,14,20,.5)}
 .dr-foot{padding:12px calc(18px + var(--sar)) calc(12px + var(--sab)) 18px;border-top:1px solid var(--hair)}
 .dr-foot button{width:100%;justify-content:center}
 .att-group{margin:16px 0 4px;font:600 var(--text-md) var(--grotesk);color:var(--muted)}
+
+/* ── The bar on a phone, and the month picker (0.57) ───────────────────────── */
+/* The month is the title: its whole name at the left, previous, next and the bell at the right. The mark is there on a
+   screen without a month. The theme and the currency are rows of the More sheet; the gate, which has none, keeps the theme. */
+@media(max-width:719px){
+  .app:not(.locked) #themeToggle,#ccyBadge,.top:has(.month-now:not([hidden])) .brand,.top:has(.month-now:not([hidden])) #ratesNote{display:none}
+  .monthbox{flex:1 1 auto;border:0;border-radius:0;background:none;overflow:visible}
+  .monthbox .month-now{order:-1;margin-right:auto;padding:0 4px 0 0;font:700 var(--text-4xl)/1.2 var(--grotesk);letter-spacing:-.01em}
+  /* Home's own title is the same month: it is said once, and still read out as the heading. */
+  .app:has(.month-now:not([hidden])) #homeRoot>.ph{position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media(max-width:519px){.top:has(.outbox-pill:not([hidden])) .m-long{display:none}.top:has(.outbox-pill:not([hidden])) .m-short{display:inline}}
+@media(max-width:389px){.m-long{display:none}.m-short{display:inline}}
+@media(max-width:319px){.monthbox .month-now{font-size:var(--text-2xl)}}
+@media(max-width:359px){.top:has(.outbox-pill:not([hidden])) .month-now{font-size:var(--text-xl)}.top:has(.outbox-pill:not([hidden])) .month-now .ic{display:none}}
+@media(max-width:319px){.top:has(.outbox-pill:not([hidden])) .monthbox .month-now{font-size:var(--text-md);padding:0;letter-spacing:-.02em}}
+.sheet-rows{margin-top:12px;border-top:1px solid var(--hair)}
+.sheet-rows button{width:100%;min-height:52px;padding:6px 4px;border:0;border-bottom:1px solid var(--hair);border-radius:0;background:none;gap:12px;justify-content:flex-start;text-align:left;font-weight:500}
+.sheet-rows button:last-child{border-bottom:0}
+.sheet-rows .grow{flex:1;min-width:0}.sheet-rows small{display:block;font-size:var(--text-sm);color:var(--muted);font-weight:400}
+#moreCcyText{color:var(--muted)}
+.switch{flex:none;width:44px;height:26px;border-radius:13px;background:var(--field-edge);position:relative}
+.switch:before{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--panel)}
+[aria-checked="true"]>.switch{background:var(--teal)}[aria-checked="true"]>.switch:before{left:21px}
+dialog.months{position:fixed;inset:var(--mp-top,72px) auto auto clamp(12px,calc(var(--mp-mid,50vw) - 160px),calc(100vw - 332px));width:320px;max-width:none;margin:0;padding:14px;border:1px solid var(--hair);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);overflow:auto;overscroll-behavior:contain}
+dialog.months::backdrop{background:transparent}
+.mp-year{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.mp-year b{font:700 var(--text-2xl)/1 var(--grotesk);font-variant-numeric:tabular-nums}
+.mp-year button:disabled,.mp-grid button:disabled{background:none;border-color:transparent;opacity:.4}
+.mp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mp-grid button{min-height:48px;padding:0}
+.mp-grid button[aria-current]{background:var(--teal-soft);border-color:var(--teal);font-weight:700}
+.mp-now{width:100%;margin-top:12px}
+@media(max-width:719px){
+  dialog.months{inset:auto 0 0 0;width:100vw;max-height:100dvh;border-width:1px 0 0;border-radius:20px 20px 0 0;padding:16px max(16px,var(--sar)) calc(16px + var(--sab)) max(16px,var(--sal))}
+  dialog.months::backdrop{background:rgba(10,14,20,.5)}
+  .mp-grid button{min-height:52px}
+}

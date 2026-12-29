@@ -350,6 +350,8 @@ class Browser {
     const timer = setTimeout(() => { try { this.child.kill('SIGKILL'); } catch (_) { /* already gone */ } }, 3000);
     await gone;
     clearTimeout(timer);
+    // A helper of Chrome's can outlive it and hold this pipe: left open, it keeps the test process from ending.
+    this.child.stderr?.destroy();
     fs.rmSync(this.profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 }

@@ -347,13 +347,13 @@ test('the month that was chosen is still the month after a reload', attempt(() =
   await size(page, DESKTOP);
   await app.open('transactions');
   await page.click('#monthPrev');
-  await page.waitFor(`document.getElementById('monthSelect').value === '2026-11'`, { message: 'November to be chosen' });
+  await page.waitFor(`document.getElementById('monthPick').value === '2026-11'`, { message: 'November to be chosen' });
   await app.idle();
   await page.reload();
   await app.settled();
-  assert.equal(await page.eval(`document.getElementById('monthSelect').value`), '2026-11');
+  assert.equal(await page.eval(`document.getElementById('monthPick').value`), '2026-11');
   await page.click('#monthNext');
-  await page.waitFor(`document.getElementById('monthSelect').value === '2026-12'`, { message: 'December again' });
+  await page.waitFor(`document.getElementById('monthPick').value === '2026-12'`, { message: 'December again' });
   await app.idle();
 }));
 

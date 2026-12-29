@@ -251,11 +251,10 @@ html{scroll-padding-top:calc(75px + var(--sat))}
 .sheet-in{max-height:100dvh;overflow-y:auto;overscroll-behavior:contain}
 dialog.outbox{overscroll-behavior:contain}
 /* Neighbours in a bar are 8px apart on the narrowest phones too. */
-@media(max-width:399px){.top:has(.monthbox select:not([hidden])){gap:8px}}
 @media(max-width:719px){.tx-sel .ctl{gap:8px}.tools+.how,.tools+#payNotes>.how:first-child{margin-top:-4px}}
 @media(max-width:359px){.tx-act{gap:8px}.dock button[aria-current="page"]{font-weight:500}}
 /* A folded phone (280px): the month is still read whole. */
-@media(max-width:319px){.top,.top:has(.monthbox select:not([hidden])){gap:6px;padding-left:8px;padding-right:8px}.monthbox select{font-size:var(--text-md)}}
+@media(max-width:319px){.top{gap:8px;padding-left:8px;padding-right:8px}}
 
 /* ── The polish pass (review round 5) ─────────────────────────────────────────
    One duration for every change of state, and only for someone who has not asked for less motion. */

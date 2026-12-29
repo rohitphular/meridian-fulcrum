@@ -40,7 +40,7 @@ function viewMonths_() {
   // Months before the cut-off are no longer whole in the sheet: they are not offered.
   const first = currentCutoff_().slice(0, 7);
   const months = Object.keys(seen).filter(function(month) { return month >= first; });
-  return { ok: true, data: { current: current, months: months.sort().reverse().map(monthOption_) } };
+  return { ok: true, data: { current: current, months: months.sort().reverse().map(monthOption_), names: MONTH_NAMES.map(function(name) { return name.slice(0, 3); }), title: 'Choose a month', current_label: 'This month' } };
 }
 
 // ── view_transactions ─────────────────────────────────────────────────────────

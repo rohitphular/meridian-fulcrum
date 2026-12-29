@@ -114,8 +114,6 @@ test('the stylesheet keeps what has the keyboard clear of the bars, the side bar
   assert.match(read('app/index.html'), /<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
   const tokens = read('_shared/style-tokens.css');
   for (const side of ['top', 'bottom', 'left', 'right']) assert.ok(tokens.includes(`env(safe-area-inset-${side}, 0px)`), side);
-  // No rule sets a field under 16px on a phone that zooms: the one smaller month is below 320px.
-  assert.match(css, /@media\(max-width:319px\)\{[^@]*\.monthbox select\{font-size:var\(--text-md\)\}\}/);
 });
 
 test('every search field has the keyboard\u2019s Search key, and every amount the keyboard with a decimal point', () => {

@@ -83,14 +83,9 @@ test('the local calls go to the local job only in Local, carry the session only 
   }
 });
 
-test('the header badge says Local or Online (the server\u2019s word for anywhere else, 0.43) in the server\u2019s word, then the display currency', async () => {
-  const { badgeText } = await load('app/core/header.js');
+test('the app knows where it was opened from; the header says the display currency alone (0.57)', async () => {
   const { runMode } = await load('app/core/utils.js');
-  const data = settings().data;
-  assert.equal(badgeText(data, 'local'), 'Local \u00b7 GBP');
-  assert.equal(badgeText(data, 'phone'), 'Online \u00b7 GBP');
-  // An older server that sends no sync card: the currency alone, as before.
-  assert.equal(badgeText({ header: data.header }, 'local'), 'GBP');
+  assert.match(read('app/core/header.js'), /badge\.textContent = header === null \? '' : header\.display_currency;/);
   try {
     globalThis.CONFIG = { IS_LOCAL: true };
     assert.equal(runMode(), 'local');
@@ -99,7 +94,6 @@ test('the header badge says Local or Online (the server\u2019s word for anywhere
     delete globalThis.CONFIG;
     assert.equal(runMode(), 'phone');
   } finally { delete globalThis.CONFIG; }
-  assert.match(read('app/core/header.js'), /badgeText\(state\.settings\.data, runMode\(\)\)/);
 });
 
 test('on a phone the card shows the sheet\u2019s figure and a sentence that sync runs from your machine, and no Sync now', async () => {

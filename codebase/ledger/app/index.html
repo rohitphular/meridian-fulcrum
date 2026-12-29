@@ -34,10 +34,10 @@
   // same query through an import map, so no import statement names a version.
   // LEDGER_MODULES is every module, relative to this page (a test compares it
   // with the files).
-  var LEDGER_VERSION = '0.56';
+  var LEDGER_VERSION = '0.57';
   var LEDGER_MODULES = [
     'main.js', 'core/api.js', 'core/api-words.js', 'core/attention.js', 'core/auth.js', 'core/batch.js', 'core/category-search.js', 'core/charts-bars.js', 'core/charts-scale.js', 'core/charts-tip.js', 'core/charts-xy.js', 'core/clock.js', 'core/follow.js', 'core/header.js',
-    'core/implied-rate.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/places.js', 'core/prefetch.js', 'core/report.js', 'core/state.js', 'core/trail.js', 'core/ui.js',
+    'core/implied-rate.js', 'core/month-picker.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/places.js', 'core/prefetch.js', 'core/report.js', 'core/state.js', 'core/trail.js', 'core/ui.js',
     'core/utils.js', 'sections/accounts.js', 'sections/alerts.js', 'sections/add.js', 'sections/add-draft.js', 'sections/add-form.js', 'sections/add-payee.js', 'sections/beneficiaries.js', 'sections/budget.js',
     'sections/categories.js', 'sections/debts.js', 'sections/forms.js', 'sections/goals.js', 'sections/home.js', 'sections/import.js', 'sections/import-table.js', 'sections/insights.js', 'sections/insights-table.js', 'sections/payees-form.js', 'sections/payees-views.js', 'sections/payees.js',
     'sections/reconcile.js', 'sections/recurring.js', 'sections/sections.js', 'sections/settings.js', 'sections/settings-cards.js', 'sections/settings-sync.js',
@@ -88,15 +88,14 @@
       <div class="brand"><span class="mark" id="markTop"></span><span class="brand-name">Ledger</span></div>
       <div class="monthbox">
         <button type="button" id="monthPrev" aria-label="Previous month"></button>
-        <label for="monthSelect" class="vh">Month</label>
-        <select id="monthSelect" autocomplete="off" hidden></select>
+        <button type="button" id="monthPick" class="month-now" aria-haspopup="dialog" hidden></button>
         <button type="button" id="monthNext" aria-label="Next month"></button>
       </div>
       <button type="button" id="monthRetry" class="month-retry" hidden></button>
       <span class="hint" id="ratesNote" hidden></span>
       <button type="button" id="outboxPill" class="outbox-pill" aria-haspopup="dialog" hidden></button>
       <button type="button" id="attentionBell" class="icb bell" aria-haspopup="dialog" hidden></button>
-      <span class="badge rate" id="ccyBadge" title="Where the app is running, and the display currency" hidden></span>
+      <span class="badge rate" id="ccyBadge" title="Display currency" hidden></span>
       <button type="button" id="themeToggle" class="icb" aria-label="Switch colour theme"></button>
     </header>
     <div class="wrap">
@@ -116,7 +115,11 @@
     </div>
   </div>
   <nav class="dock" id="dock" aria-label="Sections"></nav>
-  <div class="sheet" id="moreSheet" role="dialog" aria-modal="true" aria-label="More sections" hidden><div class="sheet-in"><div class="sheet-grid" id="moreGrid"></div></div></div>
+  <div class="sheet" id="moreSheet" role="dialog" aria-modal="true" aria-label="More sections" hidden><div class="sheet-in"><div class="sheet-grid" id="moreGrid"></div>
+    <div class="sheet-rows">
+      <button type="button" id="moreTheme" role="switch" aria-checked="false"><span id="moreThemeIco"></span><span class="grow">Dark theme</span><i class="switch"></i></button>
+      <button type="button" id="moreCcy" hidden><span id="moreCcyIco"></span><span class="grow">Currency<small id="moreCcyNote"></small></span><span id="moreCcyText"></span></button>
+    </div></div></div>
 </div>
 
 <div class="msg toast hidden" id="msgBanner" role="status">
@@ -130,6 +133,7 @@
 <div class="vh" id="announcer" role="status" aria-live="polite"></div>
 
 <dialog class="outbox" id="outboxDialog" aria-labelledby="outboxTitle"><div id="outboxBody"></div></dialog>
+<dialog class="months" id="monthDialog" aria-labelledby="monthTitle"><div id="monthBody"></div></dialog>
 <dialog class="drawer" id="attentionDialog" aria-labelledby="attentionTitle"><div id="attentionBody"></div></dialog>
 
 <div class="msg version hidden" id="versionBanner" role="status">

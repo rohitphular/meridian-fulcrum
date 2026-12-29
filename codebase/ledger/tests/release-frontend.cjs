@@ -22,7 +22,7 @@ const px = (block, property) => {
 };
 
 test('the month arrows, the month list and the banner\'s dismiss button are 44px targets at every width', () => {
-  for (const [selector, property] of [['.monthbox button', 'width'], ['.monthbox select', 'min-height'], ['.toast button', 'width'], ['.toast button', 'min-height']]) {
+  for (const [selector, property] of [['.monthbox button', 'width'], ['.monthbox .month-now', 'min-height'], ['.toast button', 'width'], ['.toast button', 'min-height']]) {
     const sizes = blocks(selector).map(block => px(block, property)).filter(size => size !== null);
     assert.ok(sizes.length > 0, `${selector} sets ${property}`);
     for (const size of sizes) assert.ok(size >= 44, `${selector} ${property} is ${size}px`);
@@ -36,9 +36,11 @@ test('no text in the dock is set under 11px', () => {
   }
 });
 
-test('beside the month the app\'s name gives way under 540px and its mark under 400px, so the month is never cut', () => {
-  assert.match(css, /@media\(max-width:539px\)\{\.top:has\(\.monthbox select:not\(\[hidden\]\)\) \.brand \.brand-name\{display:none\}\}/);
-  assert.match(css, /@media\(max-width:399px\)\{\.top:has\(\.monthbox select:not\(\[hidden\]\)\) \.brand\{display:none\}\}/);
+test('on a phone the month is the title of the bar: the mark, the currency and the theme are not in it, and the More sheet has the last two (0.57)', () => {
+  const pages = read('app/style/ledger-pages.css'), html = read('app/index.html');
+  assert.ok(pages.includes(".app:not(.locked) #themeToggle,#ccyBadge,.top:has(.month-now:not([hidden])) .brand,.top:has(.month-now:not([hidden])) #ratesNote{display:none}"));
+  assert.match(html, /<button type="button" id="moreTheme" role="switch" aria-checked="false">/);
+  assert.ok(html.indexOf('id="moreSheet"') < html.indexOf('id="moreTheme"') && html.indexOf('id="moreTheme"') < html.indexOf('id="moreCcy"'));
 });
 
 test('everything that takes focus shows the focus ring', () => {

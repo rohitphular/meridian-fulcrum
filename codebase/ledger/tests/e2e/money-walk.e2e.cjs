@@ -54,10 +54,10 @@ async function showMonth(key) {
   const page = app.page;
   for (let step = 0; step < 36; step++) {
     await app.idle();
-    const shown = await page.eval('document.getElementById("monthSelect").value');
+    const shown = await page.eval('document.getElementById("monthPick").value');
     if (shown === key) break;
     await page.click(shown > key ? '#monthPrev' : '#monthNext');
-    await page.waitFor(`document.getElementById("monthSelect").value !== ${JSON.stringify(shown)}`, { message: 'the month to change' });
+    await page.waitFor(`document.getElementById("monthPick").value !== ${JSON.stringify(shown)}`, { message: 'the month to change' });
   }
   await app.settled();
 }
@@ -111,8 +111,8 @@ async function differences({ months, display = 'GBP' }) {
   };
   const after_ = (text, label) => (new RegExp(`${escaped(label)} (${MONEY})`).exec(text) ?? [])[1];
   await app.open('home');
-  await app.page.waitFor('document.getElementById("monthSelect").value !== ""', { message: 'the month to be known' });
-  const current = await app.page.eval('document.getElementById("monthSelect").value');
+  await app.page.waitFor('document.getElementById("monthPick").value !== ""', { message: 'the month to be known' });
+  const current = await app.page.eval('document.getElementById("monthPick").value');
 
   await app.open('accounts');
   let text = await app.text('#view');

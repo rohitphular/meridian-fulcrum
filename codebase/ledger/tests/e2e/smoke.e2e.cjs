@@ -298,9 +298,6 @@ for (const [size, dark] of [[PHONE, false], [PHONE, true], [DESKTOP, false], [DE
     if (await page.eval('document.getElementById("impFile") === null')) await page.click('[data-act="reset"]');
     await page.locate('#impFile');
     await check('Import statement');
-    // The month in the header is not a field with an arrow: it has its two arrows beside it, and none of its own.
-    await app.open('home');
-    assert.deepEqual(await page.eval(`(() => { const s = getComputedStyle(document.getElementById('monthSelect')); return [s.appearance, s.backgroundImage]; })()`), ['none', 'none']);
     await page.setMedia({});
   }));
 }

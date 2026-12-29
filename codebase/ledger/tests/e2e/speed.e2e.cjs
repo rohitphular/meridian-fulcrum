@@ -161,7 +161,7 @@ async function held(press) {
         loading: [...view.querySelectorAll('p.mut[role="status"]')].some(p => p.textContent.trim().startsWith('Loading')) || view.querySelector('[aria-busy="true"]') !== null,
         failed: view.querySelector('.msg.err') !== null,
         heading: view.querySelector('h1')?.textContent.trim() ?? '',
-        month: document.getElementById('monthSelect').value,
+        month: document.getElementById('monthPick').value,
         text: view.innerText.replace(/\\s+/g, ' ').trim(),
       });
     })()`));
@@ -176,7 +176,7 @@ const fromMemory = (seen, label) => assert.deepEqual([seen.busy, seen.loading, s
 test('budget: a step to the month before or after is drawn from memory on every screen about a month, and so is the step back', attempt(() => app, async () => {
   for (const key of ['home', 'transactions', 'budget', 'recurring', 'debts']) {
     await app.open(key);
-    const month = await app.page.eval(`document.getElementById('monthSelect').value`);
+    const month = await app.page.eval(`document.getElementById('monthPick').value`);
     const back = await held(`document.getElementById('monthPrev').click()`);
     assert.notEqual(back.month, month, `${key}: the month moved`);
     fromMemory(back, `${key}, the month before`);

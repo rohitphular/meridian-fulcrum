@@ -1,4 +1,5 @@
-// The month picker in the header: previous, a list, next. It shows only on
+// The month in the header: its name (which opens the year's twelve months,
+// core/month-picker.js), previous and next. It shows only on
 // screens about a month, lists what view_months sends, and tells the app when
 // the month changes (`lg:month`). It never works a month out for itself.
 // In Local it also lists the months the sheet no longer holds, as the local
@@ -7,8 +8,7 @@ import { state } from './state.js';
 import { el, esc, runMode, store } from './utils.js';
 import { icon } from './ui.js';
 import { LedgerAPI } from './api.js';
-
-const NARROW = '(max-width:479px)';   // the short label, "Oct 2026", under this width
+import { initPicker, closePicker } from './month-picker.js';
 
 let _loading = null;
 let _wanted = false;   // the section on screen is about a month
@@ -31,8 +31,6 @@ function _keep() {
   if (isOlder() || state.month === state.months.data.current) store.remove(KEPT);
   else store.set(KEPT, JSON.stringify({ month: state.month, current: state.months.data.current }));
 }
-
-const _narrow = () => globalThis.matchMedia?.(NARROW).matches === true;
 
 // Where `month` sits in the list (newest first), or -1.
 export function monthIndex(months, month) {
@@ -81,19 +79,20 @@ export function withOlder(data, local) {
 export const MONTHS_FAILED_TEXT = 'Months did not load. Try again';
 
 export function paintMonth() {
-  const select = el('monthSelect');
+  const pick = el('monthPick');
   const m = state.months;
   const show = _wanted && m.status === 'ok';
-  select.hidden = !show;
+  pick.hidden = !show;
   const retry = el('monthRetry');
   if (retry !== null) {
     retry.hidden = !(_wanted && m.status === 'failed');
     if (!retry.hidden && retry.innerHTML === '') retry.innerHTML = `${icon('sync')}<span>${esc(MONTHS_FAILED_TEXT)}</span>`;
   }
-  if (!show) return;
-  const short = _narrow();
-  select.innerHTML = m.data.months.map(option =>
-    `<option value="${esc(option.month)}"${option.older === true ? ' data-older' : ''}${option.month === state.month ? ' selected' : ''}>${esc(short ? option.short_label : option.label)}</option>`).join('');
+  if (!show) { closePicker(); return; }
+  const at = m.data.months[monthIndex(m.data.months, state.month)];
+  pick.value = state.month ?? '';
+  // Both lengths are drawn; the width of the bar decides which is seen (ledger-pages.css).
+  pick.innerHTML = at === undefined ? '' : `<span class="vh">Month</span><span class="m-long">${esc(at.label)}</span><span class="m-short">${esc(at.short_label)}</span>${icon('right')}`;
   el('monthPrev').disabled = monthStep(m.data.months, state.month, -1) === null;
   el('monthNext').disabled = monthStep(m.data.months, state.month, 1) === null;
 }
@@ -171,9 +170,8 @@ function _choose(month) {
 export function initMonths() {
   const kept = keptMonth();
   if (kept !== null && (state.month === null || state.month === undefined)) { state.month = kept.month; _keptWhen = kept.current; }
-  el('monthSelect').addEventListener('change', e => _choose(e.target.value));
+  initPicker(_choose);
   el('monthPrev').addEventListener('click', () => { if (state.months.status === 'ok') _choose(monthStep(state.months.data.months, state.month, -1)); });
   el('monthNext').addEventListener('click', () => { if (state.months.status === 'ok') _choose(monthStep(state.months.data.months, state.month, 1)); });
   if (el('monthRetry') !== null) el('monthRetry').addEventListener('click', () => { if (state.months.status === 'failed') { _load(); paintMonth(); } });
-  globalThis.matchMedia?.(NARROW).addEventListener('change', paintMonth);
 }

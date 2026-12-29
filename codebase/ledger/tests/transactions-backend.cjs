@@ -412,7 +412,8 @@ test('a deleted transaction is ignored by balances, the list and the months', ()
 
 test('view_months lists the months that have transactions, newest first, and always this month', () => {
   const { runtime, ids } = setup();
-  assert.deepEqual(saved(runtime.get({ action: 'view_months' })), { current: '2026-12', months: [{ month: '2026-12', label: 'December 2026', short_label: 'Dec 2026' }] });
+  assert.deepEqual(saved(runtime.get({ action: 'view_months' })), { current: '2026-12', months: [{ month: '2026-12', label: 'December 2026', short_label: 'Dec 2026' }],
+    names: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], title: 'Choose a month', current_label: 'This month' });
   saved(runtime.post(spend(ids, { occurred_at: '2026-09-30T23:30' })));
   saved(runtime.post(spend(ids, { occurred_at: '2026-11-02T10:00' })));
   saved(runtime.post(spend(ids, { occurred_at: '2026-11-20T10:00' })));

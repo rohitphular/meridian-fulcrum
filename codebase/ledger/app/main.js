@@ -24,6 +24,7 @@ function setTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
   document.querySelector('meta[name="theme-color"]').setAttribute('content', THEME_COLORS[theme]);
   el('themeToggle').innerHTML = icon(theme === 'dark' ? 'sun' : 'moon');
+  el('moreTheme').setAttribute('aria-checked', String(theme === 'dark'));
 }
 
 // What is open and half typed, on every screen: taken before a reload and put
@@ -114,11 +115,17 @@ function init() {
 
   // index.html has already applied the remembered (or system) theme.
   setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
-  el('themeToggle').addEventListener('click', () => {
+  const switchTheme = () => {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     store.set('theme', next);
     setTheme(next);
-  });
+  };
+  // The button in the bar; on a phone, the switch in the More sheet (0.57).
+  el('themeToggle').addEventListener('click', switchTheme);
+  el('moreTheme').addEventListener('click', switchTheme);
+  el('moreThemeIco').innerHTML = icon('moon');
+  el('moreCcyIco').innerHTML = icon('coins');
+  el('moreCcy').addEventListener('click', () => document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'settings:general' } })));
 
   el('markSide').innerHTML = el('markTop').innerHTML = icon('logo');
   el('monthPrev').innerHTML = icon('left');

@@ -39,8 +39,8 @@ h1,h2,h3,.msg>div,.toast>div,.acc-ask,.tx-ask,.hint,.sub,.held-text,.empty p{ove
 .outbox-pill .ic{width:16px;height:16px;flex:none}
 .app.locked .outbox-pill{display:none}
 @media(max-width:479px){.top:has(.outbox-pill:not([hidden])) #ratesNote,.top:has(.outbox-pill:not([hidden])) .brand .brand-name{display:none}}
-@media(max-width:479px){.top:has(.monthbox select:not([hidden])) .outbox-pill span{display:none}.top:has(.monthbox select:not([hidden])) .outbox-pill{flex:none}}
-@media(max-width:399px){.top:has(.outbox-pill:not([hidden])) .brand{display:none}.outbox-pill{padding:6px 10px;font-size:var(--text-xs)}.top:has(.monthbox select:not([hidden])):has(.outbox-pill:not([hidden])) #ccyBadge{display:none}}
+@media(max-width:479px){.top:has(.month-now:not([hidden])) .outbox-pill span{display:none}.top:has(.month-now:not([hidden])) .outbox-pill{flex:none}}
+@media(max-width:399px){.top:has(.outbox-pill:not([hidden])) .brand{display:none}.outbox-pill{padding:6px 10px;font-size:var(--text-xs)}}
 dialog.outbox{width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 48px);margin:auto;padding:18px;border:1px solid var(--hair);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);overflow:auto}
 dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .ob-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -122,10 +122,7 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .bell{position:relative}
 .bell b{position:absolute;top:3px;right:3px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ember);color:var(--on-ember);font:700 var(--text-2xs)/18px var(--grotesk);text-align:center}
 .app.locked .bell{display:none}
-@media(max-width:479px){.top:has(.monthbox select:not([hidden])):has(.bell:not([hidden])) #ratesNote{display:none}}
-@media(max-width:399px){.top:has(.monthbox select:not([hidden])):has(.bell:not([hidden])) #ccyBadge,.top:has(.monthbox select:not([hidden])):has(.bell:not([hidden])) .brand{display:none}}
 /* The month, something waiting to be sent and the bell at once on the narrowest phone: the header closes up so the month is still read whole. */
-@media(max-width:359px){.top:has(.monthbox select:not([hidden])):has(.outbox-pill:not([hidden])):has(.bell:not([hidden])){gap:3px;padding-left:max(6px,var(--sal));padding-right:max(6px,var(--sar))}}
 /* Shown as its icon alone, the pill is still a full-size target. */
 .outbox-pill{min-width:44px}
 /* export and reconcile (0.32): the export choices under the Transactions buttons; a reconciliation's line on an Accounts row; the Reconcile form, its result and the list to compare */

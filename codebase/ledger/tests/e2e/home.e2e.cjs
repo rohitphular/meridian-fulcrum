@@ -19,7 +19,7 @@ before(async () => {
 });
 after(() => app?.stop());
 
-const chosen = () => app.page.eval('document.getElementById("monthSelect")?.value ?? ""');
+const chosen = () => app.page.eval('document.getElementById("monthPick")?.value ?? ""');
 const heading = () => app.text('#view h1');
 // Presses the nth thing on Home that matches, wherever it is on the page.
 async function press(selector, n = 0) {

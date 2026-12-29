@@ -422,9 +422,6 @@ test('the styles: the bell is a 44px control that gives way on a narrow phone as
   assert.match(css, /\.icb\{width:44px;padding:0;flex:none\}/);
   assert.match(block, /\.app\.locked \.bell\{display:none\}/);
   assert.match(block, /\.att-row\{width:100%;[^}]*min-height:56px/);
-  // With the month picker showing, the rates note goes first, then the currency badge and the brand.
-  assert.ok(block.includes('@media(max-width:479px){.top:has(.monthbox select:not([hidden])):has(.bell:not([hidden])) #ratesNote{display:none}}'));
-  assert.match(block, /@media\(max-width:399px\)\{\.top:has\(\.monthbox select:not\(\[hidden\]\)\):has\(\.bell:not\(\[hidden\]\)\) #ccyBadge,[^{]*\.brand\{display:none\}/);
   // The count on the bell: white on ember, as the app's other counts are.
   assert.match(block, /\.bell b\{[^}]*background:var\(--ember\);color:var\(--on-ember\)/);
 });

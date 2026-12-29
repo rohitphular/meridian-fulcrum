@@ -61,13 +61,13 @@ function assertFigure(text, label, amount, where) {
 // Moves the header's month to `key` (yyyy-MM) with its own arrows.
 async function showMonth(key) {
   const page = app.page;
-  const shown = () => page.eval('document.getElementById("monthSelect").value');
+  const shown = () => page.eval('document.getElementById("monthPick").value');
   for (let step = 0; step < 24; step++) {
     const now = await shown();
     if (now === key) break;
     await app.idle();
     await page.click(now > key ? '#monthPrev' : '#monthNext');
-    await page.waitFor(`document.getElementById("monthSelect").value !== ${JSON.stringify(now)}`, { message: 'the month to change' });
+    await page.waitFor(`document.getElementById("monthPick").value !== ${JSON.stringify(now)}`, { message: 'the month to change' });
   }
   assert.equal(await shown(), key);
   await app.settled();

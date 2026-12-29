@@ -443,6 +443,8 @@ export function initNav() {
     const button = e.target.closest('button');
     if (button !== null && button.id === 'moreToggle') { _toggleMore(!state.moreOpen); return; }
     if (button !== null && button.dataset.section !== undefined) { fromNav(state, button.dataset.section); showSection(button.dataset.section); window.scrollTo(0, 0); return; }
+    // The rows under the sheet's sections: the theme switch leaves it open, the currency opens its own place (main.js).
+    if (button !== null && button.closest('.sheet-rows') !== null) return;
     if (state.moreOpen) _toggleMore(false);
   });
   // Escape closes what is open, one thing at a time. A section that has

@@ -196,7 +196,7 @@ test('a folded phone (280px) reads the month whole, and no screen is wider than 
   await page.setViewport(280, 653);
   await app.visit(SECTIONS, async name => assert.equal(await page.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, `${name} at 280px`));
   await app.open('home');
-  assert.equal(await page.eval(`(() => { const s = document.getElementById('monthSelect'); return s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().width >= 44; })()`), true, 'the month is not cut short');
+  assert.equal(await page.eval(`(() => { const s = document.getElementById('monthPick'); return s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().width >= 44; })()`), true, 'the month is not cut short');
 }));
 
 test('a phone on its side: the bar at the top scrolls away with the page, the sheet scrolls inside itself, and the page stays as wide as the window', attempt(() => app, async () => {

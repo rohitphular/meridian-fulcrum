@@ -179,7 +179,7 @@ test('a dropdown\u2019s arrow is the stylesheet\u2019s: centred in the height, a
   assert.equal(/select\{[^}]*padding-right/.test(css), false);
 });
 
-test('the arrow is drawn in each theme\u2019s muted colour, and the month in the header has none', () => {
+test('the arrow is drawn in each theme\u2019s muted colour', () => {
   const found = [...tokens.matchAll(/--chevron:\s+url\("data:image\/svg\+xml,([^"]+)"\)/g)].map(match => match[1]);
   assert.equal(found.length, 2);
   assert.deepEqual(found.map(svg => svg.match(/stroke='(%23[0-9A-F]{6})'/)[1]), ['%23566173', '%2398A3B4']);
@@ -189,7 +189,7 @@ test('the arrow is drawn in each theme\u2019s muted colour, and the month in the
   }
   // The two colours are the themes' own muted inks.
   for (const hex of ['#566173', '#98A3B4']) assert.ok(tokens.toUpperCase().includes(hex.toUpperCase() + ';'), hex);
-  assert.match(css, /\.monthbox select\{[^}]*background:none[^}]*appearance:none/);
+  // (The month in the header is a button that opens the picker since 0.57, with the app's own chevron.)
   // No section draws an arrow of its own or gives a dropdown its own padding.
   for (const file of fs.readdirSync(path.join(ROOT, 'app/sections'))) assert.equal(/<select[^>]*style=/.test(read('app/sections/' + file)), false, file);
 });

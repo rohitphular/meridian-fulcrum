@@ -222,13 +222,13 @@ test('the month list that failed while the app opened comes back by itself once 
   app.standIn.serve.chaos = method => (method === 'GET' ? 'html' : null);
   await page.reload();
   await page.locate('#homeRetry');
-  await page.waitFor(`document.getElementById('monthRetry').hidden === false && document.getElementById('monthSelect').hidden === true`, { message: 'the header to say the months did not load' });
+  await page.waitFor(`document.getElementById('monthRetry').hidden === false && document.getElementById('monthPick').hidden === true`, { message: 'the header to say the months did not load' });
   assert.equal(await app.text('#monthRetry', page), 'Months did not load. Try again');
   expected(page);
   // The server answers again, and only the screen's own Try again is pressed.
   app.standIn.serve.chaos = null;
   await page.click('#homeRetry');
-  await page.waitFor(`document.getElementById('monthRetry').hidden === true && document.getElementById('monthSelect').hidden === false && document.getElementById('monthSelect').options.length > 0`, { message: 'the month list to come back without its own retry being pressed' });
+  await page.waitFor(`document.getElementById('monthRetry').hidden === true && document.getElementById('monthPick').hidden === false && document.getElementById('monthPick').value !== ''`, { message: 'the month list to come back without its own retry being pressed' });
   await app.settled(page);
   assert.equal(await page.eval(`document.querySelector('#homeRetry') === null`), true);
   expected(page);

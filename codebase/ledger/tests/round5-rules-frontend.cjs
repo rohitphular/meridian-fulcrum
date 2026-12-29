@@ -67,7 +67,7 @@ test('R5-5 the month list that failed is asked for again once a month screen has
   state.months = { status: 'idle', data: null };
   months.showMonth(true);
   await settle();
-  assert.deepEqual([state.months.status, count(), el('monthRetry').hidden, el('monthSelect').hidden], ['failed', 1, false, true]);
+  assert.deepEqual([state.months.status, count(), el('monthRetry').hidden, el('monthPick').hidden], ['failed', 1, false, true]);
   assert.ok(el('monthRetry').innerHTML.includes(months.MONTHS_FAILED_TEXT));
 
   // The screen's own Try again loads the screen; while the list still fails it is asked once for that answer, not with every draw.
@@ -86,8 +86,8 @@ test('R5-5 the month list that failed is asked for again once a month screen has
   assert.equal(months.monthsAgain(second), true);
   assert.equal(el('monthRetry').hidden, true, 'the button is not offered while the list is on its way');
   await settle();
-  assert.deepEqual([state.months.status, count(), el('monthRetry').hidden, el('monthSelect').hidden], ['ok', 3, true, false]);
-  assert.ok(el('monthSelect').innerHTML.includes('December 2026'));
+  assert.deepEqual([state.months.status, count(), el('monthRetry').hidden, el('monthPick').hidden], ['ok', 3, true, false]);
+  assert.ok(el('monthPick').innerHTML.includes('December 2026'));
   // A list that loaded is left alone, and so is one that failed while the screen is not about a month.
   assert.equal(months.monthsAgain({}), false);
   state.months = { status: 'failed', data: null };
