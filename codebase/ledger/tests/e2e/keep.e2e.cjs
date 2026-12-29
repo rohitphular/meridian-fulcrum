@@ -1,4 +1,4 @@
-// The files the owner keeps from 1 January 2027 (samples/keep/, 0.58), put in
+// The files the owner keeps from 1 January 2027 (made-up copies in tests/support/keep/, 0.58), put in
 // through the Import screen of an empty book on 3 February 2027, and the year
 // turning over: a book started in 2026, opened on 2 January 2027.
 'use strict';
@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { start, attempt, assertSound, DESKTOP, PHONE } = require('./support/harness.cjs');
 
-const KEEP = path.resolve(__dirname, '../../samples/keep');
+const KEEP = path.resolve(__dirname, '../support/keep');
 const FILES = [['accounts', '1-accounts.csv', 'Imported 8 accounts.'], ['payees', '2-payees.csv', 'Imported 10 payees.'], ['recurring', '3-recurring.csv', 'Imported 5 recurring transactions.'],
   ['transactions', '2027-01-transactions.csv', 'Imported 20 transactions.']];
 let app, turned;

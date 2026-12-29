@@ -1,8 +1,8 @@
-// The files of samples/keep/ (0.58): what the owner copies and fills in from
+// Made-up copies of the files the owner keeps (support/keep/, 0.58): what is filled in from
 // 1 January 2027, before the app is in daily use. Each is imported as it is,
 // the balances are the ones worked out by hand below, and what happens to a
 // file that grows, is corrected or comes back from a spreadsheet is what
-// samples/keep/README.md says. Everything in the files is invented.
+// the README beside the owner's own files says (they are not in the repository). Everything in the files is invented.
 'use strict';
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -11,7 +11,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { gasRuntime } = require('./support/gas-runtime.cjs');
 
-const KEEP = path.join(__dirname, '../samples/keep');
+const KEEP = path.join(__dirname, 'support/keep');
 const file = name => fs.readFileSync(path.join(KEEP, name), 'utf8');
 const JANUARY = '2027-01-transactions.csv';
 const ORDER = [['accounts', '1-accounts.csv', 8], ['payees', '2-payees.csv', 10], ['recurring', '3-recurring.csv', 5], ['transactions', JANUARY, 20]];
