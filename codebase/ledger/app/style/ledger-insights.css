@@ -191,5 +191,11 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
   .ins-table .ins-name{flex-wrap:wrap}
 }
 
-/* The narrowest phones: a figure of eleven characters (₹1,59,48,322) stays on one line in its half of the strip (0.58). */
-@media(max-width:359px){.strip.ins-strip .strip-i dd b{font-size:var(--text-lg);letter-spacing:-.02em}}
+/* The narrowest phones: a figure of eleven characters (₹1,59,48,322) stays on one line: a column of the strip is as wide as its figures need (0.58). */
+@media(max-width:359px){
+  .ins-table.ins-table td,.ins-table.ins-table :is(tbody,tfoot) th{padding-left:2px;padding-right:2px}
+  .ins-table.ins-table .ins-sort{padding-left:2px;padding-right:2px}
+  .strip.ins-strip{grid-template-columns:repeat(2,minmax(min-content,1fr))}
+  .strip.ins-strip .strip-i{padding-left:10px;padding-right:6px}
+  .strip.ins-strip .strip-i dd b{font-size:var(--text-lg);letter-spacing:-.02em;white-space:nowrap}
+}

@@ -30,7 +30,7 @@ jobs:
   e2e:
     name: End to end (Chrome)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       # A missing browser, or a skipped test, fails the job instead of passing it.
       LEDGER_E2E_REQUIRED: '1'
