@@ -277,7 +277,7 @@ test('the search and the filter survive a reload; an open row does not', () => {
   assert.ok(body.includes("state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' }"));
   assert.ok(read('app/core/state.js').includes("payees: { status: 'idle', data: null, message: '', q: '', unset: false, view: '', sort: null, open: null, mode: null, draft: null, kept: null, into: '', error: '' }"));
   const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
-  for (const rule of ['.pay-cards{', '.pay-filter button[aria-pressed="true"]{', '.pay-split{', '.pay-edit{']) assert.ok(css.includes(rule), rule);
+  for (const rule of ['.pay-filter button[aria-pressed="true"]{', '.pay-edit{']) assert.ok(css.includes(rule), rule);
 });
 
 test('Transactions draws the payee as the server wrote it: the title, with the rest in the muted line', () => {

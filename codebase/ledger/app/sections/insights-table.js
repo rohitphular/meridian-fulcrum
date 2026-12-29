@@ -38,8 +38,12 @@ export function insightTable(table, { sort = null, selected = '', words = {} } =
     return `<th scope="col"${column.numeric ? ' class="n"' : ''} aria-sort="${way}"><button type="button" class="ins-sort" data-sort="${i}" title="${esc(`${words.sort_label ?? ''} ${column.label}`.trim())}">`
       + `<span>${esc(column.label)}<i class="ins-arrow${on ? ' ' + esc(order.dir) : ''}" aria-hidden="true"></i></span></button></th>`;
   }).join('');
+  // A table with three columns of words (a list of transactions) is too wide for a phone (0.58): there the third
+  // column is hidden and its words stand under the second's instead (ledger-insights.css).
+  const words3 = table.columns.length > 3 && table.columns.slice(0, 3).every(column => column.numeric !== true);
   const cellsOf = (row, plain) => row.cells.map((cell, i) => {
     const text = esc(cell.text);
+    if (words3 && i === 1) return `<td class="${esc(cell.tone)}">${text}<small class="ins-under">${esc(row.cells[2]?.text ?? '')}</small></td>`;
     if (i > 0) return `<td class="${table.columns[i]?.numeric ? 'n ' : ''}${esc(cell.tone)}">${text}</td>`;
     const swatch = Number.isInteger(row.slot) && row.slot >= 0 ? `<i class="ch-sw ch-s${slotOf(row.slot)}"></i>` : '';
     return `<th scope="row"><div class="ins-name">${swatch}${!plain && row.drill !== '' ? `<button type="button" class="link ins-open" data-drill="${esc(row.drill)}">${text}</button>` : `<span>${text}</span>`}</div></th>`;
@@ -47,7 +51,7 @@ export function insightTable(table, { sort = null, selected = '', words = {} } =
   const body = rows.map(row => `<tr data-row="${esc(row.key)}" data-mark="${esc(row.mark)}"${row.drill === '' ? '' : ` data-drill="${esc(row.drill)}"`}`
     + ` class="${row.mark !== '' && row.mark === selected ? 'sel' : ''}${row.drill === '' ? '' : ' drill'}">${cellsOf(row, false)}</tr>`).join('');
   const foot = table.foot === null || table.foot === undefined ? '' : `<tfoot><tr>${cellsOf(table.foot, true)}</tr></tfoot>`;
-  return `<div class="scroll" tabindex="0" role="region" aria-label="${esc(table.caption)}"><table class="ins-table"><caption class="vh">${esc(table.caption)}</caption>`
+  return `<div class="scroll" tabindex="0" role="region" aria-label="${esc(table.caption)}"><table class="ins-table${words3 ? ' ins-words' : ''}"><caption class="vh">${esc(table.caption)}</caption>`
     + `<thead><tr>${head}</tr></thead><tbody>${body}</tbody>${foot}</table></div>`
     + (table.more_text === '' ? '' : `<p class="hint ins-more">${esc(table.more_text)}</p>`);
 }

@@ -94,7 +94,8 @@ test('rupee transactions imported for dates before the first rate: the server fe
   assert.equal(b.insight().notes.some(note => WARNING.test(note.text)), false);
   assert.equal(WARNING.test(JSON.stringify(b.ok(b.runtime.get({ action: 'view_transactions', month: '2026-09' })))), false);
   // No rate, amount or key is logged.
-  assert.equal(b.runtime.logs.some(line => /7868|84\.08|2600/.test(line)), false);
+  // (The whole prices, on their own: a row's random id may hold the digits 2600, which failed this test once.)
+  assert.equal(b.runtime.logs.some(line => /(?<![\w-])(7868\.3|84\.08|2600\.08|2600)(?![\w-])/.test(line)), false);
   assert.ok(b.runtime.logs.some(line => /^backfillRates_: wanted=2 added_days=9 rows=18 remaining=0$/.test(line)));
 });
 

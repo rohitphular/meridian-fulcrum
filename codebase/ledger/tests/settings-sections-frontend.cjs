@@ -73,7 +73,7 @@ test('choosing a section draws its cards alone and asks the server nothing; the 
   assert.equal(p.state.connection.status, 'idle', 'the connection is not checked before About is shown');
   await choose('about');
   assert.deepEqual(asked, ['ping']);
-  assert.match(text(html()), /Connection Backend Connected Environment \S+ Version 0\.57/);
+  assert.match(text(html()), /Connection Backend Connected Environment \S+ Version 0\.58/);
   // Away and back: what the server said is still there, and nothing is asked again.
   await choose('general');
   await choose('about');
@@ -267,7 +267,7 @@ test('the stylesheet: the list beside the section from 900px, 44px targets, and 
   assert.ok(css.includes('.set{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}'));
   assert.ok(css.includes('@media(min-width:900px){\n  .set{grid-template-columns:200px minmax(0,1fr);gap:24px}'));
   assert.ok(css.includes('.set-nav button{min-height:44px;'));
-  assert.ok(css.includes('button.link.set-back{min-height:44px;') && css.includes('.msg button.link.msg-go{display:flex;min-height:44px;'));
+  assert.ok(css.includes('.msg button.link.msg-go{display:flex;min-height:44px;'));
   assert.match(read('app/core/utils.js'), /export const SETTINGS_WIDE = '\(min-width:900px\)';/);
   for (const file of ['app/sections/settings.js', 'app/sections/settings-cards.js', 'app/sections/settings-sync.js', 'api/settings-core.gs', 'api/settings-sections.gs', 'app/core/nav.js', 'app/main.js', 'app/style/ledger-additions.css']) {
     assert.ok(read(file).split('\n').length <= 500, file);

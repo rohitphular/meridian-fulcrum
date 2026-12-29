@@ -196,9 +196,6 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 button:not(.icb):not(.link)>.ic:first-child:not(:only-child){margin-left:-2px}
 /* The icon of a group of accounts, before its name. */
 .head>.ic{color:var(--muted)}
-/* Payees: on a wide window the three summaries stand beside the list instead of over it. */
-.pay-split>#payTop .pay-cards{margin-bottom:14px}
-@media(min-width:1100px){.pay-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:0 14px;align-items:start}.pay-split>#payTop{grid-column:2;grid-row:1}.pay-split>#payList{grid-column:1;grid-row:1}.pay-split .pay-cards{grid-template-columns:minmax(0,1fr)}}
 /* A phone keeps its stacking: the title, then the buttons across, then the controls; the figures two to a row under the first. */
 @media(max-width:719px){.strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 0;padding:12px 4px}.strip-i{border-left:0;flex:none}.strip-i.lead,.strip.one .strip-i{grid-column:1/-1}
   .tools-r{flex:1 1 100%}.tools-r>.ctl{flex:1 1 100%}.tools .chips{overflow-x:auto;scrollbar-width:none;padding:2px;max-width:100%}.tools-l>.chips{flex-wrap:nowrap}.tools-l>.chips button{flex:none}}
@@ -210,7 +207,7 @@ button:not(.icb):not(.link)>.ic:first-child:not(:only-child){margin-left:-2px}
 :root{--r-ctl:10px;--r-card:16px;--gap:14px}
 .strip,.tx-sel,dialog.outbox{border-radius:var(--r-card)}
 /* Money never changes width as it changes: every figure is set in tabular numerals. */
-.amt,.big,.strip dd b,.hero-side b,.head b,td.n,th.n,.legend b,.ob-what b,.tl-e,.pay-cards td{font-variant-numeric:tabular-nums}
+.amt,.big,.strip dd b,.hero-side b,.head b,td.n,th.n,.legend b,.ob-what b,.tl-e{font-variant-numeric:tabular-nums}
 /* The button hierarchy: primary (filled, one to a screen or form), secondary (the outline), quiet (.link, words alone),
    destructive (.danger). Each answers the pointer and the press; a disabled one answers neither. */
 @media(hover:hover){
@@ -244,8 +241,6 @@ input::placeholder{color:var(--muted);opacity:1}
   .tx-act>button{font-size:0;gap:0;width:44px;padding:0}
   .tx-act>button>.ic:first-child:not(:only-child){margin-left:0}
 }
-/* Payees on a narrow window: the list first, its three summaries after it. */
-@media(max-width:1099px){.pay-split{display:flex;flex-direction:column}.pay-split>#payTop{order:2;margin-top:var(--gap)}}
 #addPossible{margin-bottom:14px}
 /* A toast never lies over the More sheet's tiles: while the sheet is open it is shown at the top. */
 body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px)}
@@ -308,7 +303,6 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .set-pane{min-width:0}
 .set-head{display:flex;flex-direction:column;align-items:flex-start;margin-bottom:12px}
 .set-head h2{margin:0;font-size:var(--text-3xl);font-weight:700;letter-spacing:-.01em}
-button.link.set-back{min-height:44px;padding:0 10px 0 0;margin:-8px 0 2px -2px;font-size:var(--text-md)}
 .set-acts{margin-top:12px}
 .set-sub{font-size:var(--text-lg);font-weight:600;margin:18px 0 10px}
 .msg button.link.msg-go{display:flex;min-height:44px;margin:0 0 -11px -8px;padding:0 8px;font-size:var(--text-md);color:inherit;font-weight:600}

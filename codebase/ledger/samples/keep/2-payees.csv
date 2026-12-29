@@ -1,0 +1,11 @@
+Name,Type,Channel,Area,City,Country,Paid directly to,Debt account,Notes
+Example Employer,Employer,,,,United Kingdom,,,
+Example Landlord,Landlord,,,,United Kingdom,,,
+Example Council,Government,,,,United Kingdom,,,
+Corner Grocer,Merchant,In person,,Exampleton,United Kingdom,,,
+Sample Cafe,Merchant,In person,,Exampleton,United Kingdom,,,
+Sample Clothes Shop,Merchant,Online,,,United Kingdom,,,
+Bazaar Stores,Merchant,In person,,Sampleville,India,,,
+Example Bank,Other,,,,United Kingdom,,,
+Example Cards,Lender,,,,United Kingdom,,Sample Credit Card,
+Example Lending,Lender,,,,United Kingdom,,Sample Loan,

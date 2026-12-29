@@ -62,6 +62,9 @@ export function applyPlace(s, link, { exact = false } = {}) {
   // Accounts with one account opened: 'accounts:open:<id>' (Payees and Beneficiaries alike). Reconcile for one: 'reconcile:<id>'.
   if (key === 'accounts' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') s.accounts.open = rest[1];
   if (key === 'beneficiaries' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') s.beneficiaries.open = rest[1];
+  // Goals and Recurring the same (0.58). A recurring one is opened in the list of everything that is set up, which is unfolded for it.
+  if (key === 'goals' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') s.goals.open = rest[1];
+  if (key === 'recurring' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') Object.assign(s.recurring, { open: 'all:' + rest[1], allOpen: true });
   if (key === 'reconcile' && typeof rest[0] === 'string' && rest[0] !== '' && rest[0] !== s.reconcile.account) startReconcile(s, rest[0]);
   return key;
 }

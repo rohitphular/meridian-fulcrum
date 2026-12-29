@@ -147,5 +147,7 @@ test('the design rules hold: ember is the one action colour, and the installed a
   const html = read('app/index.html'), manifest = JSON.parse(read('app/manifest.webmanifest')), main = read('app/main.js');
   assert.equal(/<meta name="theme-color" content="(#[0-9A-Fa-f]{6})">/.exec(html)[1], light.canvas);
   assert.deepEqual([manifest.theme_color, manifest.background_color], [light.canvas, light.canvas]);
+  // The window's bar is dark from the first paint (0.58), before any module has run.
+  assert.ok(html.includes(`if (theme === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '${dark.canvas}');`));
   assert.ok(main.includes(`const THEME_COLORS = { light: '${light.canvas}', dark: '${dark.canvas}' };`));
 });

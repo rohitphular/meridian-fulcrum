@@ -72,7 +72,7 @@ export function ratesCard(s) {
   const cell = (row, column) => said(row[column.key + '_text']);
   const table = r.rows.length === 0 || columns.length === 0
     ? `<p class="mut">${esc(r.empty_text)}</p>`
-    : `<div class="scroll"><table class="rate-t"><thead><tr>${columns.map(column => `<th scope="col"${column.numeric === true ? ' class="n"' : ''}>${esc(column.label)}</th>`).join('')}</tr></thead>`
+    : `<div class="scroll"><table class="rate-t" aria-label="${esc(_word(w, 'latest_title', 'What each currency is worth'))}"><thead><tr>${columns.map(column => `<th scope="col"${column.numeric === true ? ' class="n"' : ''}>${esc(column.label)}</th>`).join('')}</tr></thead>`
       + `<tbody>${r.rows.map(row => `<tr>${columns.map((column, at) => (at === 0 ? `<th scope="row">${esc(cell(row, column))}</th>` : `<td${column.numeric === true ? ' class="n"' : ''} data-label="${esc(column.label)}">${esc(cell(row, column))}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
   return card(_word(w, 'title', 'Exchange rates'), (said(r.intro) === '' ? '' : `<p class="rate-intro">${esc(r.intro)}</p>`) + facts(rows)
     + `<h3 class="set-sub">${esc(_word(w, 'latest_title', 'What each currency is worth'))}</h3>${table}` + about(s, [said(r.about_text)]));

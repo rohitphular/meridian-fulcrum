@@ -92,8 +92,8 @@ export function hbarChart(chart, { width, selected = '', minHeight = 220 } = {})
       + `<rect class="ch-hit" x="0" y="${_n(top)}" width="${_n(width)}" height="${rowHeight}" rx="6"/>`
       + `<rect class="ch-track" x="${_n(from)}" y="${_n(barTop)}" width="${_n(to - from)}" height="${barHeight}" rx="3"/>`
       + `<rect class="ch-bar" ${bar}/>${_pattern(item.slot, `<rect ${bar}`)}`
-      + `<text class="ch-lab" x="0" y="${_n(middle)}">${esc(label)}</text>`
-      + `<text class="ch-val" x="${_n(width)}" y="${_n(middle)}" text-anchor="end">${esc(item.text)}${note}</text></g>`;
+      + `<text class="ch-lab" x="0" y="${_n(middle)}" dy=".35em">${esc(label)}</text>`
+      + `<text class="ch-val" x="${_n(width)}" y="${_n(middle)}" dy=".35em" text-anchor="end">${esc(item.text)}${note}</text></g>`;
   }).join('');
   const axis = chart.diverging === true && low < 0 ? `<line class="ch-zero" x1="${_n(zero)}" x2="${_n(zero)}" y1="${pad}" y2="${_n(pad + rowHeight * items.length)}"/>` : '';
   return _svg(width, height, `ch-hbar${selected === '' ? '' : ' has-sel'}${chart.diverging === true ? ' ch-div' : ''}`, chart.label ?? '', rows + axis);

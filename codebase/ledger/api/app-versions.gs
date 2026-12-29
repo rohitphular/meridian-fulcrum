@@ -7,6 +7,10 @@
 //                        version is "epoch.counter". A change moves the counter
 //                        of each tab it wrote to; the epoch moves when all of
 //                        them must (a reset, a restore, a change cut short).
+//                        s: true once a change has found the settings tab in
+//                        the sheet (0.58), which is what tells a book that
+//                        lost the tab from one that never had it
+//                        (sheetMissingTabs_ in sheet-check.gs).
 //   LEDGER_WRITING       when a change began writing (milliseconds), '' when
 //                        none is. While it is set no read uses the cache.
 //
@@ -42,6 +46,7 @@ function readVersions_() {
     data: stored !== null && stored !== undefined && stored !== '' && Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0,
     epoch: usable ? tabs.e : 0,
     tabs: usable ? tabs.t : {},
+    settings: usable && tabs.s === true,
     writing: writing === null || writing === undefined ? '' : String(writing),
     // Read with the rest, so ping asks for nothing more.
     totp: all[TOTP_ENABLED_PROPERTY] === 'true',
@@ -91,11 +96,12 @@ function commitVersions_(bumpData, everything) {
     catch (_) { console.warn('commitVersions_: error=flush_failed'); }
   }
   const stored = readVersions_();
-  const next = { data: bumpData ? stored.data + 1 : stored.data, epoch: everything ? stored.epoch + 1 : stored.epoch, tabs: everything ? {} : stored.tabs, writing: '', totp: stored.totp };
+  const next = { data: bumpData ? stored.data + 1 : stored.data, epoch: everything ? stored.epoch + 1 : stored.epoch, tabs: everything ? {} : stored.tabs, writing: '', totp: stored.totp,
+    settings: stored.settings || EXECUTION_.settingsTab === true || dirty.indexOf(SETTINGS_SHEET) !== -1 };
   if (!everything) dirty.forEach(function(name) { const n = Number(next.tabs[name]); next.tabs[name] = (Number.isInteger(n) && n > 0 ? n : 0) + 1; });
   const values = {};
   if (bumpData) values[DATA_VERSION_PROPERTY] = String(next.data);
-  if (everything || dirty.length > 0) values[TAB_VERSIONS_PROPERTY] = JSON.stringify({ e: next.epoch, t: next.tabs });
+  if (everything || dirty.length > 0) values[TAB_VERSIONS_PROPERTY] = JSON.stringify({ e: next.epoch, t: next.tabs, s: next.settings });
   if (EXECUTION_.flagged || stored.writing !== '') values[WRITING_PROPERTY] = '';
   timed_('versions', function() { PropertiesService.getScriptProperties().setProperties(values); });
   EXECUTION_.versions = next;

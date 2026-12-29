@@ -134,9 +134,9 @@ function _recent(row) {
   const r = row.recent;
   if (r === null || typeof r !== 'object' || !Array.isArray(r.rows)) return '';
   const list = r.rows.length === 0 ? `<p class="mut">${esc(r.empty_text)}</p>`
-    : `<div class="scroll"><table class="ben-tx"><tbody>${r.rows.map(one => `<tr><td class="mut">${esc(one.day_text)}</td><td>${esc(one.what)}</td><td class="mut">${esc(one.category)}</td><td class="n">${esc(one.amount_text)}</td></tr>`).join('')}</tbody></table></div>`;
+    : `<div class="scroll"><table class="ben-tx" aria-label="${esc(r.title)}"><tbody>${r.rows.map(one => `<tr><td class="mut">${esc(one.day_text)}</td><td>${esc(one.what)}</td><td class="mut">${esc(one.category)}</td><td class="n">${esc(one.amount_text)}</td></tr>`).join('')}</tbody></table></div>`;
   const link = r.link === null || typeof r.link !== 'object' ? '' : button(r.link.label, { iconName: r.link.icon, data: { go: r.link.section } });
-  return `<div class="ben-recent"><h3 class="set-sub">${esc(r.title)}</h3>${list}`
+  return `<div class="ben-recent"><h2 class="set-sub">${esc(r.title)}</h2>${list}`
     + (r.more_text === '' && link === '' ? '' : `<div class="ctl">${link}${r.more_text === '' ? '' : `<span class="mut">${esc(r.more_text)}</span>`}</div>`) + '</div>';
 }
 

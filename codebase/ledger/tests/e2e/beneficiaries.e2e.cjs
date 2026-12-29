@@ -171,7 +171,7 @@ test('an open row lists the latest spending for that person; See in Transactions
   const person = people().rows.find(row => row.recent.link !== null);
   await openRow(person.beneficiary_key);
   const shown = await page.eval(`(() => { const text = n => (n?.textContent ?? '').replace(/\\s+/g, ' ').trim(); const root = document.querySelector('#benList .ben-recent');
-    return { title: text(root.querySelector('h3')), rows: [...root.querySelectorAll('.ben-tx tr')].map(tr => [...tr.children].map(text)), link: text(root.querySelector('button[data-go]')), acts: [...document.querySelectorAll('#benList .row-acts button')].map(text) }; })()`);
+    return { title: text(root.querySelector('h2')), rows: [...root.querySelectorAll('.ben-tx tr')].map(tr => [...tr.children].map(text)), link: text(root.querySelector('button[data-go]')), acts: [...document.querySelectorAll('#benList .row-acts button')].map(text) }; })()`);
   assert.deepEqual([shown.title, shown.link, shown.acts], [person.recent.title, person.recent.link.label, person.actions.map(action => action.label)]);
   assert.deepEqual(shown.rows, person.recent.rows.map(row => [row.day_text, row.what, row.category, row.amount_text]));
   await assertSound(page, 'an open beneficiary');
@@ -317,7 +317,7 @@ test('insights:beneficiaries opens By beneficiary: a ring, its legend and a tabl
   await app.settled();
   let now = await insight();
   assert.deepEqual([now.view, now.span, now.kind, now.over], ['beneficiaries', 'last_month', 'donut', 0]);
-  assert.deepEqual(now.head.map(cell => cell[0]), ['Beneficiary', 'Spent', 'Share', 'Transactions', 'Change']);
+  assert.deepEqual(now.head.map(cell => cell[0]), ['Beneficiary', 'Spent', 'Share', 'Count', 'Change']);
   // Last month is a whole month, so it is Budget's By beneficiary for that month, person by person.
   const month = asked('view_months').months.find(one => one.key < '2026-12')?.key ?? '2026-11';
   const budget = asked('view_budget', { month: '2026-11' }).beneficiaries.rows;

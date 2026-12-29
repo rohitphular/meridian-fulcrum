@@ -1,0 +1,109 @@
+Column,Type,Group,Write exactly this,What it is
+Category,Income,Salary,Monthly pay,Regular take-home pay from your employer.
+Category,Income,Salary,Bonus,"One-off pay on top of salary: bonus, on-call or overtime paid separately."
+Category,Income,Rental income,Rent received,Rent paid to you by tenants of a property you own.
+Category,Income,Investment income,Dividends,"Dividends paid by shares or funds, into the bank or the broker account."
+Category,Income,Investment income,Interest earned,Interest paid to you on savings or a fixed deposit.
+Category,Income,Refunds,Purchase refund,"Money back for something you paid for, returned to the account or card that paid."
+Category,Income,Refunds,Deposit returned,"A deposit you paid earlier coming back, such as a rent deposit."
+Category,Income,Refunds,Cashback,Cashback or rewards credited by a card or shop.
+Category,Income,Refunds,Tax refund,Overpaid tax returned by HMRC or the Income Tax Department.
+Category,Income,Other income,Gift received,Money given to you that you do not have to pay back.
+Category,Income,Other income,Sale of item,Money from selling something you owned.
+Category,Income,Other income,Other income,Income that fits nowhere else. Keep it rare.
+Category,Spending,Housing,Rent,Rent for the home you live in.
+Category,Spending,Housing,Council tax,Council tax or property tax on a home.
+Category,Spending,Housing,Electricity,Electricity bills.
+Category,Spending,Housing,Gas,Gas bills.
+Category,Spending,Housing,Water,Water bills.
+Category,Spending,Housing,Service charge,Society maintenance or service charge on a property.
+Category,Spending,Housing,Home insurance,Buildings or contents insurance.
+Category,Spending,Housing,Repairs,"Repairs, locksmiths, cleaning and upkeep of a home."
+Category,Spending,Bills,Internet,Home broadband.
+Category,Spending,Bills,Mobile phone,Mobile plans and top-ups.
+Category,Spending,Bills,TV licence,TV licence fee.
+Category,Spending,Food,Groceries,Food and household basics bought to use at home.
+Category,Spending,Food,Eating out,Meals eaten at a restaurant or cafe.
+Category,Spending,Food,Takeaway & delivery,"Ready food taken away or delivered, including office lunches."
+Category,Spending,Food,Coffee & snacks,Coffee and small snacks bought on the go.
+Category,Spending,Transport,Public transport,"Tube, bus and train fares."
+Category,Spending,Transport,Taxis,Taxis and ride-hailing.
+Category,Spending,Transport,Fuel,Petrol or diesel.
+Category,Spending,Transport,Parking,Parking and tolls.
+Category,Spending,Alcohol & tobacco,Alcohol,"Alcohol bought in shops, pubs or bars."
+Category,Spending,Alcohol & tobacco,Tobacco,Cigarettes and other tobacco.
+Category,Spending,Shopping,Clothing,Clothes and shoes for yourself.
+Category,Spending,Shopping,Personal care,"Toiletries, haircuts and grooming."
+Category,Spending,Shopping,Household goods,Things for the home that are not food.
+Category,Spending,Shopping,Electronics,Devices and accessories.
+Category,Spending,Entertainment,Streaming,Video and music subscriptions such as Netflix.
+Category,Spending,Entertainment,Apps & software,"Apps, cloud storage and software."
+Category,Spending,Entertainment,Events & movies,"Cinema, shows and tickets."
+Category,Spending,Entertainment,Sports,Playing or watching sport.
+Category,Spending,Entertainment,Books,"Books, magazines and other media."
+Category,Spending,Health,Pharmacy,Medicines and pharmacy items.
+Category,Spending,Health,Doctor & dental,"Doctor, dentist and optician costs."
+Category,Spending,Health,Gym,Gym membership and fitness.
+Category,Spending,Health,Health insurance,Health insurance premiums.
+Category,Spending,Family,Children,"Clothes, shoes and other needs of your children."
+Category,Spending,Family,School,"School fees, uniform and school costs."
+Category,Spending,Family,Family support,"Money given to family to support them, including paying a bill or debt that is not yours."
+Category,Spending,Gifts & giving,Gifts,Presents bought for other people.
+Category,Spending,Gifts & giving,Charity,Donations.
+Category,Spending,Travel,Flights,Flights and long-distance travel tickets.
+Category,Spending,Travel,Accommodation,Hotels and other stays.
+Category,Spending,Travel,Activities,Attractions and activities on a trip or day out.
+Category,Spending,Cost of debt,Interest charged,"Interest on a debt, either paid from the bank or added to the debt itself."
+Category,Spending,Cost of debt,Fees & charges,"Fees charged by a lender or card: late fees, foreign-use fees, arrangement fees."
+Category,Spending,Other,Other spending,Spending that fits nowhere else. Keep it rare.
+Category,Transfer,Between my accounts,Move money,"Move money between your own bank and cash accounts: transfers, currency exchange, cash withdrawals and deposits."
+Category,Transfer,Debt,Debt repayment,"Pay towards a card, loan, mortgage or Buy Now Pay Later instalment."
+Category,Transfer,Debt,Borrowing,"Money borrowed arriving in your bank: a new loan, a top-up, a cash advance or a loan from family."
+Category,Transfer,Debt,Refinance,One debt paying off another: a refinance or a balance transfer.
+Category,Transfer,Investing,Invest,Put money into an investment account.
+Category,Transfer,Investing,Withdraw investment,Take money out of an investment account.
+Category,Transfer,Investing,Move investment,Move value from one investment account to another.
+Category,Adjustment,Adjustments,Balance increase,Correct an account upwards to match its real balance.
+Category,Adjustment,Adjustments,Balance decrease,Correct an account downwards to match its real balance.
+Account type,,Cash & Bank,Current,
+Account type,,Cash & Bank,Savings,
+Account type,,Cash & Bank,Cash,
+Account type,,Investments,Stocks & Shares,
+Account type,,Investments,Property,
+Account type,,Investments,Pension / SIPP,
+Account type,,Investments,Fixed Deposit,
+Account type,,Investments,Precious Metals,
+Account type,,Liabilities,Credit Card,
+Account type,,Liabilities,Personal Loan,
+Account type,,Liabilities,Mortgage,
+Account type,,Liabilities,Buy Now Pay Later,
+Currency,,,GBP,British Pound
+Currency,,,INR,Indian Rupee
+For,,,Rohit,
+For,,,Reena,
+For,,,Aryan,
+For,,,Natasha,
+Rate type,,,Fixed,
+Rate type,,,Variable,
+Payee type,,,Merchant,
+Payee type,,,Employer,
+Payee type,,,Landlord,
+Payee type,,,Tenant,
+Payee type,,,Lender,
+Payee type,,,Utility,
+Payee type,,,Government,
+Payee type,,,Person,
+Payee type,,,Other,
+Payee channel,,,In person,
+Payee channel,,,Online,
+Frequency,,,Every month,
+Frequency,,,Every week,
+Frequency,,,Every three months,
+Frequency,,,Every year,
+Weekday,,,Monday,
+Weekday,,,Tuesday,
+Weekday,,,Wednesday,
+Weekday,,,Thursday,
+Weekday,,,Friday,
+Weekday,,,Saturday,
+Weekday,,,Sunday,

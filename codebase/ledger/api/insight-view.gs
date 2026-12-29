@@ -108,8 +108,10 @@ function buildInsightView_(viewKey, spanValue, display, today) {
       legend_label:  'What the colours stand for',
       keys_hint:     'Arrow keys move between the marks, Enter opens one, Escape goes back.',
       selected_text: 'Selected',
-      // What is written before a number on a chart's axis: the display currency's sign.
-      axis_prefix:   f.whole(0).replace(/[\d.,\s]/g, ''),
+      // What is written before a number on a chart's axis, and after it: a currency's sign leads ("£1,500"),
+      // gold's unit follows ("1,500 g", 0.58), each as moneyFormatter_ writes it.
+      axis_prefix:   f.whole(0).replace(/\d.*$/, ''),
+      axis_suffix:   f.whole(0).replace(/^.*\d/, ''),
     },
   };
 }
@@ -333,7 +335,7 @@ function insRanked_(f, o) {
     items.push({ key: '_rest', label: countText_(folded.length, 'smaller ' + o.things[0], 'smaller ' + o.things[1]), value: rest, text: f.whole(rest), note: insightShare_(rest, total), slot: INSIGHT_SLOT_REST, drill: '',
       tip: insTip_(countText_(folded.length, 'smaller ' + o.things[0], 'smaller ' + o.things[1]), [['Spent', f.whole(rest), INSIGHT_SLOT_REST], ['Share', insightShare_(rest, total)]], 'Each is named in the table.') });
   }
-  const columns = [[o.column, false], ['Spent', true], ['Share', true]].concat(counts ? [['Transactions', true]] : []);
+  const columns = [[o.column, false], ['Spent', true], ['Share', true]].concat(counts ? [['Count', true]] : []);
   return insNode_(o.id, o.crumb, {
     headline: o.headline,
     stats: [

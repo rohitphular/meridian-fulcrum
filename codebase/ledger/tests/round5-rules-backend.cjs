@@ -244,6 +244,35 @@ test('R5-6 the accounts tab or the categories tab gone is said the same way, alo
   assert.deepEqual(sheetItems(both).map(item => item.key), ['sheet:missing:accounts', 'sheet:missing:transactions']);
 });
 
+test('0.58 the settings tab gone: said once a change has found it in the sheet, whatever has moved the versions since, and over when a setting is saved', () => {
+  const b = book();
+  const said = () => b.get({ action: 'view_attention' }).items.filter(item => item.kind === 'sheet');
+  // No setting was ever changed, so there is no tab, and that is in order.
+  assert.equal(b.runtime.sheets.some(sheet => sheet.name === 'settings'), false);
+  assert.deepEqual(said(), []);
+  b.post({ action: 'update_setting', key: 'display_currency', value: 'INR' });
+  assert.deepEqual(said(), []);
+  b.runtime.sheets.splice(b.runtime.sheets.findIndex(sheet => sheet.name === 'settings'), 1);
+  b.runtime.ctx.bumpDataVersion_();
+  const [item, ...more] = said();
+  assert.deepEqual([item.key, item.section, more.length], ['sheet:missing:settings', 'settings', 0]);
+  assert.match(item.text, /^The settings tab is missing from the sheet, so every setting, the main currency and the home timezone among them, is back at its first value\. Restore it/);
+  b.post({ action: 'update_setting', key: 'display_currency', value: 'INR' });
+  assert.deepEqual(said(), []);
+});
+
+test('0.58 a settings tab that was there before this version is remembered by the first change of any kind that reads it', () => {
+  const w = world();
+  assert.equal(w.runtime.post({ action: 'update_setting', key: 'display_currency', value: 'INR' }).ok, true);
+  const props = w.runtime.ctx.PropertiesService.getScriptProperties();
+  const old = JSON.parse(props.getProperty('LEDGER_TAB_VERSIONS'));
+  delete old.s;
+  props.setProperty('LEDGER_TAB_VERSIONS', JSON.stringify(old));
+  assert.equal(w.runtime.post({ action: 'create_account', name: 'Another', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-12-01', opening_balance: '0', notes: '' }).ok, true);
+  drop(w, 'settings');
+  assert.deepEqual(sheetItems(w).map(item => item.key), ['sheet:missing:settings']);
+});
+
 test('R5-6 a new book says nothing: no tab at all, the lists alone, or accounts with no transaction yet', () => {
   const runtime = gasRuntime({ clock: { now: DAY('15') } });
   const items = () => { const answer = runtime.get({ action: 'view_attention' }); assert.equal(answer.ok, true); return answer.data.items; };

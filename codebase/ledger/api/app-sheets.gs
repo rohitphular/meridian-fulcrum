@@ -73,6 +73,8 @@ function getOrCreateSheet(name, columns, options) {
     EXECUTION_.sheets[name] = trackedSheet_(null, name, function() { return createSheet_(ss, name, expected); }, expected);
     return EXECUTION_.sheets[name];
   }
+  // Remembered with the versions when this change is saved (app-versions.gs).
+  if (name === SETTINGS_SHEET) EXECUTION_.settingsTab = true;
   const absent = expected.filter(function(col) { return headers.indexOf(col) === -1; });
   if (absent.length > 0) {
     markDirty_(name);

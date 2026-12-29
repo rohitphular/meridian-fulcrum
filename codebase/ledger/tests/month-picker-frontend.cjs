@@ -44,3 +44,11 @@ test('what the server sends is escaped, and the picker holds no month name or da
   assert.equal(html.includes('<i>'), false);
   assert.equal(/new Date|toLocale|'Jan|January/.test(fs.readFileSync(path.join(ROOT, 'app/core/month-picker.js'), 'utf8')), false);
 });
+
+test('an answer that names no months (the server of before 0.57, for a minute after a release) still offers the months of its list, under their own names', async () => {
+  const { pickerBody } = await load('app/core/month-picker.js');
+  const { names, title, current_label, ...old } = DATA;
+  const html = pickerBody(old, '2026', '2026-12');
+  assert.deepEqual(cells(html).map(cell => [cell.name, /data-month="([^"]+)"/.exec(cell.attrs)[1], cell.attrs.includes('aria-current')]), [['October 2026', '2026-10', false], ['December 2026', '2026-12', true]]);
+  assert.match(html, /class="mp-now" data-month="2026-12">December 2026</);
+});

@@ -108,7 +108,7 @@ function insightSplitView_(f) {
     nodes[id] = insNode_(id, 'Where the money went', {
       headline: headline, stats: stats, tabs: tabs(id), notes: notes,
       chart: { kind: 'donut', label: label, hint: 'Select a slice to see its categories.', center: { label: 'Spent', text: f.whole(total) }, slices: slices },
-      table: insTable_(label, [[column, false], ['Spent', true], ['Share', true], ['Transactions', true]], groups.map(function(group, i) {
+      table: insTable_(label, [[column, false], ['Spent', true], ['Share', true], ['Count', true]], groups.map(function(group, i) {
         return insRow_(group.key, [insCell_(group.label), insCell_(f.whole(group.amount), group.amount), insCell_(insightShare_(group.amount, total), group.amount / total), insCell_(String(group.count), group.count)],
           { mark: i < INSIGHT_SLICES_SHOWN ? group.key : '_rest', drill: id + '/' + group.key, slot: i < INSIGHT_SLICES_SHOWN ? i : INSIGHT_SLOT_REST });
       }), [1, 'down'], insRow_('_total', [insCell_('Total'), insCell_(f.whole(total), total), insCell_('100%', 1), insCell_('')])),

@@ -276,7 +276,7 @@ test('By beneficiary is one of the insights: a ring with its legend, and the sam
     assert.equal(slice.tip.hint, node.chart.hint);
   }
   // The table: the same people, with how many transactions and the change against the period before.
-  assert.deepEqual(node.table.columns, [{ label: 'Beneficiary', numeric: false }, { label: 'Spent', numeric: true }, { label: 'Share', numeric: true }, { label: 'Transactions', numeric: true }, { label: 'Change', numeric: true }]);
+  assert.deepEqual(node.table.columns, [{ label: 'Beneficiary', numeric: false }, { label: 'Spent', numeric: true }, { label: 'Share', numeric: true }, { label: 'Count', numeric: true }, { label: 'Change', numeric: true }]);
   assert.deepEqual(node.table.rows.map(row => [row.key, row.cells[0].text, row.cells[1].sort, row.cells[3].text, row.mark, row.drill, row.slot]), [
     ['rohit', 'Rohit', (SPENT.rohit.month + SPENT.rohit.before) / 100, '4', 'rohit', 'beneficiaries/rohit', 0],
     ['reena', 'Reena', SPENT.reena.month / 100, '3', 'reena', 'beneficiaries/reena', 1],
@@ -328,8 +328,8 @@ test('with no spending in the period the view says so plainly; a period or view 
 });
 
 test('the version is 0.54, in the backend, the page and the worker', () => {
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.57';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.57';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.57';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.57');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.58';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.58';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.58';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.58');
 });

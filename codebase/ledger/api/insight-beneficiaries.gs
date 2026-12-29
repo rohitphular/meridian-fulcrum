@@ -84,7 +84,7 @@ function insightBeneficiariesView_(f) {
       .concat([insStat_('Beneficiaries', String(people.length))]),
     notes: notes,
     chart: { kind: 'donut', label: 'Spending by beneficiary', hint: hint, center: { label: 'Spent', text: f.whole(total) }, slices: slices },
-    table: insTable_('Spending by beneficiary', [['Beneficiary', false], ['Spent', true], ['Share', true], ['Transactions', true], ['Change', true]], people.map(function(group, i) {
+    table: insTable_('Spending by beneficiary', [['Beneficiary', false], ['Spent', true], ['Share', true], ['Count', true], ['Change', true]], people.map(function(group, i) {
       return insRow_(group.key, [insCell_(group.label), insCell_(f.whole(group.amount), group.amount), insCell_(insightShare_(group.amount, total), group.amount / total), insCell_(String(group.count), group.count), change(group)],
         { mark: i < INSIGHT_SLICES_SHOWN ? group.key : '_rest', drill: root + '/' + group.key, slot: i < INSIGHT_SLICES_SHOWN ? i : INSIGHT_SLOT_REST });
     }), [1, 'down'], insRow_('_total', [insCell_('Total'), insCell_(f.whole(total), total), insCell_('100%', 1), insCell_(String(rows.length)), insCell_('')])),

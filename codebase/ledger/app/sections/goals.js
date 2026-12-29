@@ -79,7 +79,7 @@ export function goalsPage(g) {
   if (forming) {
     const title = g.form.id === null ? d.form.new_title : d.form.edit_title;
     const goal = g.form.id === null ? undefined : d.goals.find(one => one.id === g.form.id);
-    return pageHead(title, '', '', trailOf('goals', [...(goal === undefined ? [] : [{ label: goal.name, go: 'goals' }]), { label: title }], d.title)) + _form(g, d);
+    return pageHead(title, '', '', trailOf('goals', [...(goal === undefined ? [] : [{ label: goal.name, go: 'goals:open:' + goal.id }]), { label: title }], d.title)) + _form(g, d);
   }
   // The title with New goal beside it (gone while the form is open), the
   // server's count of goals by state in one strip, then the goals.

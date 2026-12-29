@@ -76,10 +76,10 @@ export function currentNode(s) {
 }
 
 // The chart of a node as SVG, `width` px wide. A phone gets a shorter one.
-export function chartSvg(chart, { width, selected = '', prefix = '' } = {}) {
+export function chartSvg(chart, { width, selected = '', prefix = '', suffix = '' } = {}) {
   if (chart.kind === 'hbar') return hbarChart(chart, { width, selected, minHeight: 220 });
   if (chart.kind === 'donut') return donutChart(chart, { width, selected, height: width < 300 ? 240 : 280 });
-  return xyChart(chart, { width, selected, prefix, height: width < 520 ? 260 : width < 900 ? 320 : 380 });
+  return xyChart(chart, { width, selected, prefix, suffix, height: width < 520 ? 260 : width < 900 ? 320 : 380 });
 }
 
 // The mark `key` of a chart, whatever its kind.
@@ -193,7 +193,7 @@ function _drawChart() {
   if (!(width > 0)) return;
   const { node } = currentNode(s);
   if (node.chart === null) return;
-  const svg = chartSvg(node.chart, { width, selected: s.selected, prefix: s.data.words.axis_prefix ?? '' });
+  const svg = chartSvg(node.chart, { width, selected: s.selected, prefix: s.data.words.axis_prefix ?? '', suffix: s.data.words.axis_suffix ?? '' });
   const what = `${s.data.view}|${s.data.span}|${node.id}`;
   // It grows in when it is new, not every time the same chart is drawn again.
   host.innerHTML = what === _drawn ? svg : svg.replace('class="ch ', 'class="ch ch-anim ');

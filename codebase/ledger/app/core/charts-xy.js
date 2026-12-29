@@ -21,7 +21,7 @@ const MAX_BAR = 64;
 
 // The layout, worked out apart from the drawing so it can be checked: the
 // axis, where each bucket and bar sits, which labels are written.
-export function xyLayout(chart, { width, height = 320, prefix = '' } = {}) {
+export function xyLayout(chart, { width, height = 320, prefix = '', suffix = '' } = {}) {
   const series = Array.isArray(chart.series) ? chart.series : [];
   const buckets = Array.isArray(chart.buckets) ? chart.buckets : [];
   const bars = series.map((entry, n) => (entry.type === 'bar' ? n : -1)).filter(n => n !== -1);
@@ -29,7 +29,7 @@ export function xyLayout(chart, { width, height = 320, prefix = '' } = {}) {
   const range = extent(buckets.flatMap(bucket => (bucket.gap === true || !Array.isArray(bucket.values) ? [] : bucket.values)));
   // A grid line about every 50px: enough to read a height off, never a ladder.
   const axis = niceTicks(range.min, range.max, { count: Math.max(3, Math.min(8, Math.round((height - 72) / 50))), zero: bars.length > 0 });
-  const labels = tickTexts(axis.ticks, prefix);
+  const labels = tickTexts(axis.ticks, prefix, suffix);
   const left = Math.ceil(Math.max(...labels.map(label => textWidth(label, 12)))) + 12;
   const top = 26, bottom = 46, right = 10;
   const y = linearScale(axis.min, axis.max, height - bottom, top);
@@ -45,8 +45,8 @@ export function xyLayout(chart, { width, height = 320, prefix = '' } = {}) {
   return { series, buckets, bars, lines, axis, labels, left, top, bottom, right, y, x, base, barWidth, group, every, direct, width, height };
 }
 
-export function xyChart(chart, { width, height = 320, selected = '', prefix = '' } = {}) {
-  const L = xyLayout(chart, { width, height, prefix });
+export function xyChart(chart, { width, height = 320, selected = '', prefix = '', suffix = '' } = {}) {
+  const L = xyLayout(chart, { width, height, prefix, suffix });
   const { series, buckets, bars, lines, axis, x, y, base } = L;
   const plotBottom = height - L.bottom;
 

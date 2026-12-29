@@ -339,3 +339,34 @@ test('a phone shows the trail as one link back to the place above', attempt(() =
   assert.deepEqual(await shown(), ['By beneficiary']);
   await page.setViewport(1800, 1000);
 }));
+
+test('the name in the trail of a goal or a recurring one being edited opens it in its list (0.58)', attempt(() => app, async () => {
+  const page = app.page;
+  await page.setViewport(1280, 900);
+  const [head, ...rows] = app.standIn.runtime.sheets.find(sheet => sheet.name === 'accounts').rows;
+  const saver = rows.find(row => row[head.indexOf('subtype_key')] === 'savings')[head.indexOf('id')];
+  const made = app.standIn.runtime.post({ action: 'create_goal', kind: 'save', name: 'Trail Goal', target_amount: '90000', target_on: '', account_id: saver, notes: '' });
+  assert.equal(made.ok, true, JSON.stringify(made));
+  await page.reload();
+  await app.settled();
+  await app.open('recurring');
+  await page.eval(`(() => { const all = document.getElementById('recAll'); all.open = true; all.querySelector('.row.tap').click(); })()`);
+  await app.idle();
+  const name = await page.eval(`document.querySelector('#recAll .row.tap.open .t').textContent.trim()`);
+  await page.click('#recAll .row-acts button', 'Edit');
+  await app.settled();
+  assert.deepEqual(await trail(), ['Recurring', name, 'Edit ' + name]);
+  await page.click('#view .ph .crumbs a', name);
+  await app.settled();
+  assert.deepEqual(await page.eval(`[document.getElementById('recForm') === null, document.getElementById('recAll').open, document.querySelector('#recAll .row.tap.open .t')?.textContent.trim()]`), [true, true, name]);
+  await app.open('goals');
+  await page.click('#goalRoot .row.tap');
+  await app.idle();
+  const goal = await page.eval(`document.querySelector('#goalRoot .row.tap[aria-expanded="true"] .t').textContent.trim()`);
+  await page.click('#goalRoot .row-acts button', 'Edit');
+  await app.settled();
+  assert.equal((await trail())[1], goal);
+  await page.click('#view .ph .crumbs a', goal);
+  await app.settled();
+  assert.deepEqual(await page.eval(`[document.getElementById('goalForm') === null, document.querySelector('#goalRoot .row.tap[aria-expanded="true"] .t')?.textContent.trim()]`), [true, goal]);
+}));

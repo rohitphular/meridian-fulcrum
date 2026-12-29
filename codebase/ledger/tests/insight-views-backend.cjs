@@ -92,6 +92,7 @@ test('the answer names every insight and every period, and which of each it is; 
   // The words the page writes around the chart are sent too.
   for (const word of ['crumbs_label', 'back_label', 'table_title', 'sort_label', 'legend_label', 'keys_hint', 'selected_text', 'axis_prefix']) assert.equal(typeof data.words[word], 'string', word);
   assert.equal(data.words.axis_prefix, '\u00a3');
+  assert.equal(data.words.axis_suffix, '');
 });
 
 test('every view over every period: each node is whole, each thing that opens something opens a node that is there', () => {

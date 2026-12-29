@@ -1,0 +1,6 @@
+Name,Type,Category group,Category,Account,Other account,Amount,Frequency,Day of month,Weekday,Month,Starts on,Ends on,Payee,Notes
+Salary,Income,Salary,Monthly pay,Main Current,,2400.00,Every month,28,,,2027-01-01,,Example Employer,
+Rent,Spending,Housing,Rent,Main Current,,1000.00,Every month,1,,,2027-01-01,,Example Landlord,
+Council tax,Spending,Housing,Council tax,Main Current,,120.00,Every month,8,,,2027-01-01,,Example Council,
+Loan instalment,Transfer,Debt,Debt repayment,Main Current,Sample Loan,250.00,Every month,5,,,2027-01-01,2029-06-30,,
+Card payment,Transfer,Debt,Debt repayment,Main Current,Sample Credit Card,400.00,Every month,20,,,2027-01-01,,,

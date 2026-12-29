@@ -207,7 +207,7 @@ test('an open row shows what can be done, the latest spending for that person an
   assert.deepEqual([p.state.beneficiaries.open, p.state.beneficiaries.mode], ['reena', null]);
   const open = rowOf(p.part('benList'), 'reena');
   assert.ok(p.part('benList').includes('data-open="reena" role="button" tabindex="0" aria-expanded="true">'));
-  assert.match(open, /<div class="row-acts"><button type="button" data-act="edit" data-id="reena"><svg[\s\S]*?<\/svg>Edit<\/button><button type="button" data-act="retire" data-id="reena"><svg[\s\S]*?<\/svg>Retire<\/button><\/div><div class="ben-recent"><h3 class="set-sub">Recent spending for Reena<\/h3>/);
+  assert.match(open, /<div class="row-acts"><button type="button" data-act="edit" data-id="reena"><svg[\s\S]*?<\/svg>Edit<\/button><button type="button" data-act="retire" data-id="reena"><svg[\s\S]*?<\/svg>Retire<\/button><\/div><div class="ben-recent"><h2 class="set-sub">Recent spending for Reena<\/h2>/);
   assert.equal(text(open.split('<div class="ben-recent">')[1]), 'Recent spending for Reena 5 Dec 2026 Birthday lunch Groceries \u00a340.00 2 Dec 2026 Tesco &lt;b&gt;Extra&lt;/b&gt; Groceries \u00a350.00 of \u00a3100.00 See in Transactions');
   // A payee's name with markup in it is drawn as text.
   assert.ok(open.includes('Tesco &lt;b&gt;Extra&lt;/b&gt;') && !open.includes('<b>Extra</b>'));
@@ -442,7 +442,7 @@ test('Insights draws By beneficiary as it draws every view: a ring with a legend
   assert.deepEqual([html.includes('<div class="ins-main ins-beside ins-wide">'), count(html, 'id="insChart"'), count(html, '<table')], [true, 1, 1]);
   // The same figures as text, for anyone who cannot read the ring: every person, what was spent, the share, the change.
   const table = html.split('<table')[1].split('</table>')[0];
-  assert.deepEqual([...table.matchAll(/title="Sort by ([^"]+)"/g)].map(match => match[1]), ['Beneficiary', 'Spent', 'Share', 'Transactions', 'Change']);
+  assert.deepEqual([...table.matchAll(/title="Sort by ([^"]+)"/g)].map(match => match[1]), ['Beneficiary', 'Spent', 'Share', 'Count', 'Change']);
   assert.ok(table.includes('<caption class="vh">Spending by beneficiary</caption>'));
   assert.ok(text(table).includes('Reena \u00a390 64% 2 new') && text(table).includes('Rohit \u00a350 36% 1 \u2212\u00a340 less') && text(table).includes('Total \u00a3140 100% 2'));
   assert.ok(text(html).includes('counts each person\u2019s share once'));

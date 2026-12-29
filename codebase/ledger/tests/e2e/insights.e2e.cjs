@@ -334,3 +334,36 @@ test('an empty book: every insight says the same plain thing with the way to sta
   await page.click('#insAdd');
   await bare.says('#view h1', 'New transaction');
 }));
+
+test('on a phone no figure is broken over two lines, in pounds, rupees or grams, and a list of transactions has its category under its payee (0.58)', attempt(() => app, async () => {
+  const page = app.page;
+  const broken = () => page.eval(`(() => {
+    const lines = node => { const r = document.createRange(); r.selectNodeContents(node); return new Set([...r.getClientRects()].map(box => Math.round(box.top))).size; };
+    const box = document.querySelector('.ins-figs .scroll');
+    return { cut: [...document.querySelectorAll('.ins-table td.n, .ins-strip dd b')].filter(node => lines(node) > 1).map(node => node.textContent), page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      moved: box === null ? 0 : box.scrollWidth - box.clientWidth, words: document.querySelector('.ins-words') === null ? null : [...document.querySelectorAll('.ins-words tbody tr:first-child > *')].filter(node => node.getBoundingClientRect().width > 0).length };
+  })()`);
+  let lists = 0;
+  for (const currency of ['INR', 'XAU', 'GBP']) {
+    assert.equal(app.standIn.runtime.post({ action: 'update_setting', key: 'display_currency', value: currency }).ok, true);
+    await page.reload();
+    await app.settled();
+    for (const width of [375, 320]) {
+      await page.setViewport(width, 812);
+      for (const key of ['categories', 'beneficiaries', 'payees', 'flow', 'worth', 'debt']) {
+        await show(key);
+        for (let level = 0; level < 3; level++) {
+          const at = await broken(), where = `${currency} ${width}px ${key} level ${level}`;
+          assert.deepEqual([at.cut, at.page], [[], 0], where);
+          // In pounds nothing has to be moved sideways to be read.
+          if (currency === 'GBP') assert.ok(at.moved <= 1, `${where}: ${at.moved}px wider than its card`);
+          if (at.words !== null) { lists += 1; assert.equal(at.words, 3, where); }
+          if (!await page.eval(`(() => { const b = document.querySelector('.ins-table button.ins-open'); b?.click(); return b !== null; })()`)) break;
+          await app.settled();
+        }
+      }
+    }
+  }
+  assert.ok(lists > 0);
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+}));

@@ -19,6 +19,8 @@
     try { theme = localStorage.getItem('lg_theme'); } catch (_) { /* storage unavailable */ }
     if (theme !== 'dark' && theme !== 'light') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', theme);
+    // The window's own bar as well (0.58), so an installed app in the dark theme does not open under a light one.
+    if (theme === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0D1117');
   })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,7 +36,7 @@
   // same query through an import map, so no import statement names a version.
   // LEDGER_MODULES is every module, relative to this page (a test compares it
   // with the files).
-  var LEDGER_VERSION = '0.57';
+  var LEDGER_VERSION = '0.58';
   var LEDGER_MODULES = [
     'main.js', 'core/api.js', 'core/api-words.js', 'core/attention.js', 'core/auth.js', 'core/batch.js', 'core/category-search.js', 'core/charts-bars.js', 'core/charts-scale.js', 'core/charts-tip.js', 'core/charts-xy.js', 'core/clock.js', 'core/follow.js', 'core/header.js',
     'core/implied-rate.js', 'core/month-picker.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/places.js', 'core/prefetch.js', 'core/report.js', 'core/state.js', 'core/trail.js', 'core/ui.js',

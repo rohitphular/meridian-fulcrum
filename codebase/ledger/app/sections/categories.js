@@ -122,7 +122,7 @@ function _scopes(data) {
   const fold = data.scopes_fold;
   if (fold === null || typeof fold !== 'object' || typeof fold.title !== 'string' || !Array.isArray(fold.columns)) return '';
   return `<details class="card fold"><summary>${esc(fold.title)}</summary><p class="sub">${esc(fold.text ?? '')}</p>`
-    + `<div class="scroll"><table><thead><tr>${fold.columns.map(label => `<th>${esc(label)}</th>`).join('')}</tr></thead><tbody>${data.scopes.map(s => `<tr><td>${esc(s.scope_value)}</td><td class="mut">${esc(s.subtypes_text)}</td><td class="mut">${esc(s.accounts_text)}</td></tr>`).join('')}</tbody></table></div></details>`;
+    + `<div class="scroll"><table aria-label="${esc(fold.title)}"><thead><tr>${fold.columns.map(label => `<th>${esc(label)}</th>`).join('')}</tr></thead><tbody>${data.scopes.map(s => `<tr><td>${esc(s.scope_value)}</td><td class="mut">${esc(s.subtypes_text)}</td><td class="mut">${esc(s.accounts_text)}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
 // Draws the parts that change while searching, leaving the search box alone so

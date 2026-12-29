@@ -21,8 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - run: make ledger-test
@@ -37,8 +37,8 @@ jobs:
       # The runner's Chrome cannot start its sandbox (unprivileged user namespaces are restricted there).
       LEDGER_E2E_NO_SANDBOX: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Find Chrome
@@ -50,7 +50,7 @@ jobs:
       - run: make ledger-e2e
       - name: Keep the screenshots and console logs of failed tests
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ledger-e2e-artifacts
           path: codebase/ledger/tests/e2e/artifacts/
@@ -67,7 +67,7 @@ jobs:
       - name: Skipped until the deploy key is set
         if: env.HAS_KEY != 'true'
         run: echo "COMMON_LIBS_DEPLOY_KEY is not set, so the Python tests were not run."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: env.HAS_KEY == 'true'
       - uses: webfactory/ssh-agent@v0.9.0
         if: env.HAS_KEY == 'true'

@@ -108,9 +108,10 @@ function sheetProblems_() {
 //   categories    accounts or transactions has rows (the lists are seeded
 //                 together, before the first account can be made)
 // A book with accounts and no transaction yet has no transactions tab, and
-// that is in order. The settings tab is not looked for: it first appears with
-// the first setting changed, so a book without one cannot be told from one
-// that lost it. Nothing is written, made or repaired here.
+// that is in order. The settings tab first appears with the first setting
+// changed, so nothing else in the sheet says whether there was one: a change
+// that found it wrote that down (0.58, `s` in app-versions.gs). Nothing is
+// written, made or repaired here.
 function sheetMissingTabs_() {
   const rows = {};
   // -1 for no such tab, otherwise how many rows it has under its header.
@@ -132,6 +133,9 @@ function sheetMissingTabs_() {
   }
   if (count(CATEGORIES_SHEET) === -1 && some([ACCOUNTS_SHEET, TRANSACTIONS_SHEET])) {
     found.push({ tab: CATEGORIES_SHEET, section: 'categories', what: 'so no transaction has a category and the totals leave them all out' });
+  }
+  if (count(SETTINGS_SHEET) === -1 && versions_().settings === true) {
+    found.push({ tab: SETTINGS_SHEET, section: 'settings', what: 'so every setting, the main currency and the home timezone among them, is back at its first value' });
   }
   return found;
 }

@@ -80,7 +80,8 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
 .ch-host{min-width:0;overflow:hidden;min-height:220px}
 .ch{display:block;max-width:100%}
 .ch text{font-family:var(--grotesk);fill:var(--ink)}
-.ch-lab,.ch-val{font-size:var(--text-md);dominant-baseline:central}
+/* Centred by the chart (dy), not by dominant-baseline: Safari centres a smaller word inside a line on its own, which raised the share beside a figure (0.58). */
+.ch-lab,.ch-val{font-size:var(--text-md)}
 .ch-val{font-weight:600;font-variant-numeric:tabular-nums}
 .ch .ch-note{font-weight:400;font-size:var(--text-xs);fill:var(--muted)}
 .ch .ch-tick{font-size:var(--text-xs);fill:var(--muted);dominant-baseline:central;font-variant-numeric:tabular-nums}
@@ -149,6 +150,7 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
 .ch-tip-r span{color:var(--muted)}
 .ch-tip-r b{font-weight:600;font-variant-numeric:tabular-nums}
 .ch-tip-h{margin-top:6px;padding-top:6px;border-top:1px solid var(--hair);color:var(--muted);font-size:var(--text-xs)}
+.ins-under{display:none}
 
 @media(max-width:719px){
   .ins-headline{font-size:var(--text-2xl)}
@@ -172,18 +174,22 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
   .ins-table td{padding-left:4px;padding-right:4px;font-size:var(--text-md)}
   .ins-table .ins-sort{padding:6px 4px;white-space:normal;text-align:left;line-height:1.25;font-size:var(--text-sm)}
   .ins-table th.n .ins-sort{text-align:right}
-  .ins-table:has(thead th:nth-child(5)) :is(td,tbody th,tfoot th){font-size:var(--text-sm);padding-left:3px;padding-right:3px}
-  .ins-table:has(thead th:nth-child(5)) .ins-sort{padding:6px 3px}
+  .ins-table:has(thead th:nth-child(5)) :is(td,tbody th,tfoot th){font-size:var(--text-sm);padding-left:2px;padding-right:2px}
+  .ins-table:has(thead th:nth-child(5)) .ins-sort{padding:6px 2px}
   .ins-table:has(thead th:nth-child(5)) :is(tbody,tfoot) th{min-width:0}
-  /* The table is as wide as its card whatever the font: the columns share the width (the names a larger share),
-     and a word or a figure that still does not fit takes another line rather than push the table sideways. */
-  .ins-table{table-layout:fixed;width:100%}
-  .ins-beside .ins-table th.n,.ins-beside .ins-table td.n,.ins-table th.n,.ins-table td.n{width:auto}
-  .ins-table thead th:first-child{width:32%}
-  .ins-table:has(thead th:nth-child(5)) thead th:first-child{width:24%}
-  .ins-table tbody th,.ins-table tfoot th{min-width:0}
-  .ins-table :is(th,td),.ins-table td.n,.ins-table th.n{white-space:normal;overflow-wrap:anywhere;min-width:0}
-  .ins-table .ins-sort{min-width:0;overflow-wrap:anywhere}
+  /* A figure is one piece and is never broken over two lines (0.58): the names give way, between words first. Only a
+     table whose figures alone are wider than the phone is moved sideways, inside its card, under its first column. */
+  .ins-table{width:100%}
+  .ins-beside .ins-table th.n,.ins-beside .ins-table td.n,.ins-table th.n,.ins-table td.n{width:1%}
+  .ins-table td.n{white-space:nowrap}
+  .ins-table th.n .ins-sort{min-width:44px;overflow-wrap:normal}
+  .ins-table tbody th,.ins-table tfoot th{min-width:48px}
+  .ins-table td:not(.n){white-space:normal;overflow-wrap:anywhere}
+  .ins-table.ins-words tbody th{white-space:nowrap}
+  .ins-table.ins-words :is(th,td):nth-child(3){display:none}
+  .ins-table.ins-words .ins-under{display:block;color:var(--muted);font-size:var(--text-sm)}
   .ins-table .ins-name{flex-wrap:wrap}
 }
 
+/* The narrowest phones: a figure of eleven characters (₹1,59,48,322) stays on one line in its half of the strip (0.58). */
+@media(max-width:359px){.strip.ins-strip .strip-i dd b{font-size:var(--text-lg);letter-spacing:-.02em}}

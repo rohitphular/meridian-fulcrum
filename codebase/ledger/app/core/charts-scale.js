@@ -64,18 +64,23 @@ export function bandScale(count, r0, r1, padding = 0.2) {
 // The labels of an axis: each tick as a short number (950, 1.5k, 25k, 1.5m)
 // in the largest unit that needs at most one decimal (two for millions) to
 // tell two neighbours apart (136k and 136.5k, never 136k twice; 250 and 500, never 0.25k). The
-// sign is a real minus; `prefix` is the currency sign the server sent.
+// sign is a real minus; `prefix` is the currency sign the server sent, `suffix`
+// the unit that follows instead (gold's grams, 0.58): "1.5k g" would read as a
+// kilogram and a half, so a number with a unit after it is written out.
 const _UNITS = [[1e9, 'bn'], [1e6, 'm'], [1e3, 'k'], [1, '']];
-const _short = number => String(Math.round(number * 1000) / 1000).replace(/\B(?=(\d{3})+(?!\d))/, ',');
-export function tickTexts(ticks, prefix = '') {
+const _short = number => {
+  const [whole, part] = String(Math.round(number * 1000) / 1000).split('.');
+  return whole.replace(/\B(?=(\d{3})+$)/g, ',') + (part === undefined ? '' : '.' + part);
+};
+export function tickTexts(ticks, prefix = '', suffix = '') {
   const largest = Math.max(0, ...ticks.map(tick => Math.abs(tick)));
   const fits = size => ticks.every(tick => Number.isInteger(Math.round(Math.abs(tick) / size * 1e6) / (size >= 1e6 ? 1e4 : 1e5)));
-  const [size, unit] = _UNITS.find(([each]) => largest >= each && fits(each)) ?? _UNITS[_UNITS.length - 1];
-  return ticks.map(tick => (tick < 0 ? '\u2212' : '') + prefix + _short(Math.abs(tick) / size) + (tick === 0 ? '' : unit));
+  const [size, unit] = suffix !== '' ? _UNITS[_UNITS.length - 1] : _UNITS.find(([each]) => largest >= each && fits(each)) ?? _UNITS[_UNITS.length - 1];
+  return ticks.map(tick => (tick < 0 ? '\u2212' : '') + prefix + _short(Math.abs(tick) / size) + (tick === 0 ? '' : unit) + suffix);
 }
 
 // One tick on its own.
-export const tickText = (value, prefix = '') => tickTexts([value], prefix)[0];
+export const tickText = (value, prefix = '', suffix = '') => tickTexts([value], prefix, suffix)[0];
 
 // How wide `text` is drawn at `size` px, near enough to lay labels out: the
 // app's typeface averages a little over half its size per character.

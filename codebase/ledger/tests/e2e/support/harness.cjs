@@ -51,8 +51,9 @@ const AS_LINUX = `(() => {
   if (!add()) new MutationObserver((_, seen) => { if (add()) seen.disconnect(); }).observe(document, { childList: true });
 })();`;
 
-async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 'sample', linux = process.env.LEDGER_E2E_LINUX === '1' } = {}) {
-  const offset = START - Date.now();
+async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 'sample', linux = process.env.LEDGER_E2E_LINUX === '1', today = TODAY } = {}) {
+  // `today` (yyyy-MM-dd) is another day for a file about one: a new year (keep.e2e.cjs).
+  const offset = START + Date.parse(today) - Date.parse(TODAY) - Date.now();
   const clock = { get now() { return Date.now() + offset; } };
   const standIn = await startStandIn({ clock, seed: SEEDS[seed] });
   const downloads = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-e2e-downloads-'));

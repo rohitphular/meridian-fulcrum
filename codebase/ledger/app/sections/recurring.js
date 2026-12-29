@@ -100,7 +100,7 @@ export function recurringPage(r, options) {
   // The form (0.55) is a place below Recurring: its name is the title, the trail the way back.
   const item = r.form === null || r.form.id === null ? null : _item(d, r.form.id) ?? null;
   const title = item === null ? d.add_label : `Edit ${item.name}`;
-  if (r.form !== null && categories.length > 0) return pageHead(title, '', '', trailOf('recurring', [{ label: item?.name ?? '', go: 'recurring' }, { label: title }])) + _form(r, d, addForm, categories, options.data.limits);
+  if (r.form !== null && categories.length > 0) return pageHead(title, '', '', trailOf('recurring', [{ label: item?.name ?? '', go: 'recurring:open:' + (item?.id ?? '') }, { label: title }])) + _form(r, d, addForm, categories, options.data.limits);
   const head = pageHead('Recurring', d.sub, offer ? button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action) : '')
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip(d.figures, { className: 'rec-figures' })

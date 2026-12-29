@@ -55,6 +55,8 @@ test('tickTexts: short, told apart from their neighbours, with the server\u2019s
   assert.deepEqual(tickTexts([7500, 7550, 7600], '\u00a3'), ['\u00a37,500', '\u00a37,550', '\u00a37,600']);
   assert.deepEqual(tickTexts([1000000, 1250000, 1500000], '\u20b9'), ['\u20b91m', '\u20b91.25m', '\u20b91.5m']);
   assert.deepEqual(tickTexts([0, 0.5, 1]), ['0', '0.5', '1']);
+  // Gold's unit follows the number, written out: "1.5k g" would read as a kilogram and a half (0.58).
+  assert.deepEqual(tickTexts([-1500, 0, 1500, 1250000.5], '', '\u00a0g'), ['\u22121,500\u00a0g', '0\u00a0g', '1,500\u00a0g', '1,250,000.5\u00a0g']);
   assert.deepEqual([tickText(1500, '\u00a3'), tickText(950), tickText(2e9, '$'), tickText(0, '\u00a3')], ['\u00a31.5k', '950', '$2bn', '\u00a30']);
   for (const ticks of [[0, 20, 40, 60], [8000, 8200, 8400], [-1000, 0, 1000, 2000, 3000], [0, 2500, 5000, 7500, 10000]]) assert.equal(new Set(tickTexts(ticks, '\u00a3')).size, ticks.length);
 });

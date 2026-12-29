@@ -118,13 +118,6 @@
 
 /* ── Payees ───────────────────────────────────────────────────────────────── */
 @media(min-width:1280px){.rt.rt-payees{--rt-grid:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr) 52px minmax(84px,.9fr);--rt-end:136px;--rt-acts:28px}}
-/* Seven columns need the body's width: until 1600px the three summaries stand under the list, three to a row and of one
-   height; from there they stand beside it. */
-@media(min-width:1280px) and (max-width:1599px){
-  .pay-split{grid-template-columns:minmax(0,1fr)}
-  .pay-split>#payTop{grid-column:1;grid-row:2;margin-top:var(--gap)}
-  .pay-split .pay-cards{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
-}
 .t>.badge{margin-left:4px;vertical-align:1px}
 
 /* ── Recurring ────────────────────────────────────────────────────────────────

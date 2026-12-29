@@ -148,10 +148,10 @@ test('the table is the chart in text: the server\u2019s rows and totals, a headi
   const table = data.nodes.categories.table;
   const html = insightTable(table, { words: data.words });
   assert.ok(html.startsWith('<div class="scroll" tabindex="0" role="region" aria-label="Spending by category"><table class="ins-table"><caption class="vh">Spending by category</caption>'));
-  assert.equal(text(html), 'Spending by category Category Spent Share Transactions Travel \u00a32,600 65% 1 Food \u00a31,376 34% 4 Cost of debt \u00a324 <1% 4 Total \u00a34,000 100% 9'.replace('<1%', '&lt;1%'));
+  assert.equal(text(html), 'Spending by category Category Spent Share Count Travel \u00a32,600 65% 1 Food \u00a31,376 34% 4 Cost of debt \u00a324 <1% 4 Total \u00a34,000 100% 9'.replace('<1%', '&lt;1%'));
   // The column sorted by says so; each heading is a button that sorts.
   assert.deepEqual([...html.matchAll(/<th scope="col"( class="n")? aria-sort="(\w+)"><button type="button" class="ins-sort" data-sort="(\d)" title="([^"]+)">/g)].map(match => match.slice(1)),
-    [[undefined, 'none', '0', 'Sort by Category'], [' class="n"', 'descending', '1', 'Sort by Spent'], [' class="n"', 'none', '2', 'Sort by Share'], [' class="n"', 'none', '3', 'Sort by Transactions']]);
+    [[undefined, 'none', '0', 'Sort by Category'], [' class="n"', 'descending', '1', 'Sort by Spent'], [' class="n"', 'none', '2', 'Sort by Share'], [' class="n"', 'none', '3', 'Sort by Count']]);
   assert.equal(count(html, 'class="ins-arrow down"'), 1);
   // A row that opens something has a button, so the keyboard reaches it; the total opens nothing.
   assert.ok(html.includes('<tr data-row="travel" data-mark="travel" data-drill="categories/travel" class=" drill"><th scope="row"><div class="ins-name"><button type="button" class="link ins-open" data-drill="categories/travel">Travel</button></div></th><td class="n ">\u00a32,600</td>'));
@@ -195,7 +195,7 @@ test('a drill and a tab are places in the answer already here: a breadcrumb back
   const debt = server().view('debt');
   assert.deepEqual(insightTrail(screen(debt)).map(one => one.label), ['Insights', 'Debt']);
   assert.ok(html.includes('>4 transactions on Groceries came to \u00a31,376, \u00a3344 each on average.</h2>'));
-  assert.ok(html.includes('data-node="categories/food/groceries"') && text(html).includes('5 Dec 2026 Tesco <b>Extra</b> Groceries \u00a3455.00'.replace('<b>', '&lt;b&gt;').replace('</b>', '&lt;/b&gt;')));
+  assert.ok(html.includes('data-node="categories/food/groceries"') && text(html).includes('5 Dec 2026 Tesco <b>Extra</b> Groceries Groceries \u00a3455.00'.replace('<b>', '&lt;b&gt;').replace('</b>', '&lt;/b&gt;')));
   // The view's own line is for the view; a level down has the crumbs instead.
   assert.equal(html.includes('ins-desc'), false);
   // A node the answer no longer has (another period came) is dropped with everything under it.

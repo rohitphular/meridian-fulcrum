@@ -312,3 +312,11 @@ test('each sum of Payees says what it covers once the sheet is a window, in word
   const data = server().get('view_payees');
   assert.deepEqual([data.cards_note, ...data.views.filter(view => view.kind === 'breakdown').map(view => view.note)], ['', '', '', '']);
 });
+
+test('the name in the trail of a goal or a recurring one leads to it, opened in its list (0.58)', async () => {
+  const { applyPlace } = await load('app/core/places.js');
+  const s = { goals: { open: null }, recurring: { open: null, allOpen: false }, settings: {} };
+  assert.equal(applyPlace(s, 'goals:open:g-1', { exact: true }), 'goals');
+  assert.equal(applyPlace(s, 'recurring:open:r-1', { exact: true }), 'recurring');
+  assert.deepEqual([s.goals.open, s.recurring.open, s.recurring.allOpen], ['g-1', 'all:r-1', true]);
+});

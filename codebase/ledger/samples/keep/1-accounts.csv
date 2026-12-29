@@ -1,0 +1,9 @@
+Name,Institution,Type,Group,Currency,Tracking from,Opening balance,Your share (%),Interest rate (% a year),Rate type,Credit limit,Statement day,Original amount,Term (months),Ends on,Secured on,Notes
+Main Current,Example Bank,Current,Cash & Bank,GBP,2027-01-01,2500.00,100,,,,,,,,,Pay comes in here
+Savings Pot,Example Bank,Savings,Cash & Bank,GBP,2027-01-01,5000.00,100,3.5,Variable,,,,,,,
+Wallet,,Cash,Cash & Bank,GBP,2027-01-01,60.00,100,,,,,,,,,
+Stocks ISA,Example Invest,Stocks & Shares,Investments,GBP,2027-01-01,3000.00,100,,,,,,,,,
+Sample Credit Card,Example Cards,Credit Card,Liabilities,GBP,2027-01-01,-850.00,100,24.9,Variable,5000,12,,,,,
+Sample Loan,Example Lending,Personal Loan,Liabilities,GBP,2027-01-01,-6000.00,100,7.9,Fixed,,,10000,48,2029-06-30,,
+Rupee Savings,Sample Bank India,Savings,Cash & Bank,INR,2027-01-01,40000.00,100,,,,,,,,,
+Rupee Credit Card,Sample Bank India,Credit Card,Liabilities,INR,2027-01-01,-15000.00,100,42,Variable,100000,18,,,,,
