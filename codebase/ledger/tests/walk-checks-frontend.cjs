@@ -25,7 +25,7 @@ function server() {
   const post = body => { clock.now += 1000; const response = runtime.post(body); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
   post({ action: 'seed_lookups' });
   const account = fields => post({ action: 'create_account', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '5000', ...fields }).id;
-  const ids = { bank: account({ name: 'Lloyds' }), card: account({ name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }) };
+  const ids = { bank: account({ name: 'Example Bank' }), card: account({ name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }) };
   const make = fields => post({ action: 'create_recurring', frequency: 'monthly', day_of_month: '1', start_on: '2026-12-01', end_on: '', subcategory_key: 'rent', from_account_id: ids.bank, amount: '1000', name: 'Rent <b>flat</b>', ...fields }).id;
   const spend = fields => post({ action: 'create_transaction', subcategory_key: 'rent', from_account_id: ids.bank, from_amount: '1000', occurred_at: '2026-12-02T09:00', ...fields });
   const view = (month = '2026-12') => runtime.get({ action: 'view_recurring', month }).data;
@@ -130,9 +130,9 @@ test('Skip and Expect again send one request, show the server\u2019s sentence (w
 test('Confirm carries the day, the transaction that may already be it, and the payee\u2019s hint into the add form; leaving drops them', async () => {
   const { startConfirm, endConfirm } = await load('app/sections/add.js');
   const s = server();
-  const id = s.make({ payee_name: 'OakHill Lettings' });
+  const id = s.make({ payee_name: 'OldMill Lettings' });
   const paid = s.spend({ from_amount: '1025', occurred_at: '2026-12-09T10:00' });
-  const payee = s.runtime.get({ action: 'view_payees' }).data.rows.find(row => row.name === 'OakHill Lettings');
+  const payee = s.runtime.get({ action: 'view_payees' }).data.rows.find(row => row.name === 'OldMill Lettings');
   s.post({ action: 'retire_payee', id: payee.id, expected_updated_at: payee.updated_at });
   const prefill = s.view().rows.find(entry => entry.id === id).confirm.prefill;
   const add = { sub: 'groceries', kind: 'spending', subOf: {}, pick: true, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '', who: null }, payeeHint: '',
@@ -140,7 +140,7 @@ test('Confirm carries the day, the transaction that may already be it, and the p
   startConfirm(add, prefill);
   assert.deepEqual([add.confirming.recurring_id, add.confirming.date], [id, '2026-12-01']);
   assert.deepEqual(add.confirming.possible, { transaction_id: paid.id, label: 'It is this one', text: prefill.possible.text });
-  assert.equal(add.payeeHint, 'Existing payee: OakHill Lettings \u00b7 retired; saving brings it back');
+  assert.equal(add.payeeHint, 'Existing payee: OldMill Lettings \u00b7 retired; saving brings it back');
   endConfirm(add);
   assert.equal(add.confirming, null);
   // From a server that sends neither: nothing is made up.

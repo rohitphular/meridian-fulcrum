@@ -19,7 +19,7 @@ function server() {
   runtime.post({ action: 'seed_lookups' });
   const add = fields => runtime.post({ action: 'create_account', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).data.id;
   const ids = {
-    bank: add({ name: 'Lloyds', subtype_key: 'current', opening_balance: '1000' }),
+    bank: add({ name: 'Example Bank', subtype_key: 'current', opening_balance: '1000' }),
     savings: add({ name: 'Marcus', subtype_key: 'savings' }),
     card: add({ name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }),
   };
@@ -91,7 +91,7 @@ test('the form sends payee_name on income and spending and nothing on a transfer
   assert.equal(spend.payee_name, 'Fred Bakery');
   assert.equal('payee_id' in spend, false);   // the server decides whether the name is new
   const first = runtime.post({ action: 'create_transaction', ...spend });
-  assert.equal(first.data.message, 'Saved. New payee “Fred Bakery” added. Lloyds is now £988.00.');
+  assert.equal(first.data.message, 'Saved. New payee “Fred Bakery” added. Example Bank is now £988.00.');
   const again = runtime.post({ action: 'create_transaction', ...transactionBody(draft({ amount: '3', from: ids.bank, payee: 'fred  bakery' }), of(f, 'groceries'), WHEN, f) });
   assert.deepEqual([again.data.payee.id, again.data.payee.created], [first.data.payee.id, false]);
   assert.equal(transactionBody(draft({ amount: '6400', payee: 'Vega Investments' }), of(f, 'monthly-pay'), WHEN, f).payee_name, 'Vega Investments');
@@ -156,9 +156,9 @@ test('an edited transaction carries its payee into the form by name, and saving 
   // Cleared in the form: the transaction has no payee afterwards.
   assert.equal(send({ ...filled.draft, payee: '' }).data.transaction.payee_id, '');
   // Leaving the edit puts back the entry the form held, its payee included, and drops the hint.
-  const add = { sub: 'groceries', kind: 'spending', draft: filled.draft, pick: false, q: '', error: '', payeeHint: 'Existing payee', editing: { keep: { sub: 'rent', kind: 'spending', draft: draft({ payee: 'OakHill' }) } } };
+  const add = { sub: 'groceries', kind: 'spending', draft: filled.draft, pick: false, q: '', error: '', payeeHint: 'Existing payee', editing: { keep: { sub: 'rent', kind: 'spending', draft: draft({ payee: 'OldMill' }) } } };
   endEdit(add);
-  assert.deepEqual([add.sub, add.draft.payee, add.payeeHint, add.editing], ['rent', 'OakHill', '', null]);
+  assert.deepEqual([add.sub, add.draft.payee, add.payeeHint, add.editing], ['rent', 'OldMill', '', null]);
   assert.equal(ids.bank.length > 0, true);
 });
 
@@ -287,5 +287,5 @@ test('Transactions draws the payee as the server wrote it: the title, with the r
   const { runtime, spend } = server();
   spend({ payee_name: 'Tesco', description: 'big shop' });
   const data = runtime.get({ action: 'view_transactions', month: '2026-12', q: 'tesco' }).data;
-  assert.deepEqual([data.days[0].rows[0].title, data.days[0].rows[0].line, data.search_label], ['Tesco', 'Groceries · Lloyds · big shop', 'Search payee, description, category, account or amount']);
+  assert.deepEqual([data.days[0].rows[0].title, data.days[0].rows[0].line, data.search_label], ['Tesco', 'Groceries · Example Bank · big shop', 'Search payee, description, category, account or amount']);
 });

@@ -13,24 +13,9 @@ import { initPicker, closePicker } from './month-picker.js';
 let _loading = null;
 let _wanted = false;   // the section on screen is about a month
 
-// The month chosen is kept on this device with the month that was the current
-// one then (0.43), so a reload shows the month that was on screen. Once the
-// calendar has moved on, or the month has left the sheet, it starts from the
-// current month again. A month is all that is kept: no figure, no name.
-const KEPT = 'month';
-let _keptWhen = null;   // the current month when the kept one was chosen; null once checked
-
-export function keptMonth() {
-  let kept;
-  try { kept = JSON.parse(store.get(KEPT) ?? 'null'); } catch (_) { return null; }
-  return kept !== null && typeof kept === 'object' && /^\d{4}-\d{2}$/.test(kept.month) && /^\d{4}-\d{2}$/.test(kept.current) ? { month: kept.month, current: kept.current } : null;
-}
-
-function _keep() {
-  if (state.months.status !== 'ok' || state.month === null) return;
-  if (isOlder() || state.month === state.months.data.current) store.remove(KEPT);
-  else store.set(KEPT, JSON.stringify({ month: state.month, current: state.months.data.current }));
-}
+// The app opens on the current month (0.67): the month chosen is kept while the
+// app is open, never on the device. What 0.43 to 0.66 kept there is taken away.
+const KEPT_ONCE = 'month';
 
 // Where `month` sits in the list (newest first), or -1.
 export function monthIndex(months, month) {
@@ -137,11 +122,8 @@ function _load() {
     // Without the list the picker stays hidden and the screens show this month.
     state.months = readable ? { status: 'ok', data } : { status: 'failed', data: null };
     const asked = state.month;
-    // A kept month from an earlier calendar month is not followed.
-    if (readable && _keptWhen !== null && _keptWhen !== data.current) state.month = data.current;
-    if (readable) _keptWhen = null;
     if (readable && monthIndex(data.months, state.month) === -1) state.month = data.current;
-    // The screens were asked for the kept month, which is no longer one to show: they are asked again.
+    // The month on screen is no longer one to show: the screens are asked again.
     const moved = readable && asked !== null && asked !== state.month;
     const was = isOlder();
     if (readable) _older = new Set(data.months.filter(option => option.older === true).map(option => option.month));
@@ -149,7 +131,6 @@ function _load() {
     // The month on screen has just left the sheet (a sync pruned it), or come
     // back: its screen is drawn again from where it now lives.
     if (readable && (isOlder() !== was || moved)) document.dispatchEvent(new CustomEvent('lg:month'));
-    if (moved) _keep();
   });
   return _loading;
 }
@@ -162,14 +143,12 @@ export function chooseCurrent() {
 function _choose(month) {
   if (month === null || month === state.month) return;
   state.month = month;
-  _keep();
   paintMonth();
   document.dispatchEvent(new CustomEvent('lg:month'));
 }
 
 export function initMonths() {
-  const kept = keptMonth();
-  if (kept !== null && (state.month === null || state.month === undefined)) { state.month = kept.month; _keptWhen = kept.current; }
+  store.remove(KEPT_ONCE);
   initPicker(_choose);
   el('monthPrev').addEventListener('click', () => { if (state.months.status === 'ok') _choose(monthStep(state.months.data.months, state.month, -1)); });
   el('monthNext').addEventListener('click', () => { if (state.months.status === 'ok') _choose(monthStep(state.months.data.months, state.month, 1)); });

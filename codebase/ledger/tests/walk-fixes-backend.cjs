@@ -25,7 +25,7 @@ function setup() {
   const ok = response => { assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
   const refused = (response, code) => { assert.deepEqual([response.ok, response.error], [false, code], JSON.stringify(response)); return response; };
   const get = params => ok(runtime.get(params));
-  const add = fields => ok(post({ action: 'create_account', name: 'Lloyds', institution: 'Lloyds Bank', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields })).id;
+  const add = fields => ok(post({ action: 'create_account', name: 'Example Bank', institution: 'Example Bank Bank', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields })).id;
   const view = () => get({ action: 'view_accounts' });
   const open = id => view().groups.flatMap(group => group.accounts).find(row => row.id === id);
   const closed = id => view().closed.accounts.find(row => row.id === id);

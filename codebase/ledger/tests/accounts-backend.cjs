@@ -30,7 +30,7 @@ const objects = (runtime, name) => {
   return rows.map(row => Object.fromEntries(headers.map((h, i) => [h, row[i]])));
 };
 const account = fields => ({
-  action: 'create_account', name: 'Lloyds Bank', institution: 'Lloyds Bank', subtype_key: 'current', currency_code: 'GBP',
+  action: 'create_account', name: 'Example Bank Bank', institution: 'Example Bank Bank', subtype_key: 'current', currency_code: 'GBP',
   ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields,
 });
 function add(runtime, fields) {
@@ -53,11 +53,11 @@ test('a current account in pounds opening at 127.91 is saved and has that balanc
   const id = add(runtime, { opening_balance: '127.91' });
   const row = stored(runtime, id);
   assert.deepEqual([row.name, row.subtype_key, row.currency_code, row.ownership_percent, row.opening_balance, row.is_active, row.tracking_from, row.closed_on, row.deleted_at],
-    ['Lloyds Bank', 'current', 'GBP', 100, 127.91, true, '2026-07-24T00:00:00', '', '']);
+    ['Example Bank Bank', 'current', 'GBP', 100, 127.91, true, '2026-07-24T00:00:00', '', '']);
   assert.match(row.id, /^[0-9a-f-]{36}$/);
   assert.equal(runtime.ctx.balanceOf_(row), 127.91);
   const line = shown(runtime, id);
-  assert.deepEqual([line.balance, line.value, line.value_text, line.small_text, line.line, line.icon], ['127.91', '127.91', '£127.91', '', 'Lloyds Bank · Current', 'bank']);
+  assert.deepEqual([line.balance, line.value, line.value_text, line.small_text, line.line, line.icon], ['127.91', '127.91', '£127.91', '', 'Example Bank Bank · Current', 'bank']);
   assert.equal(objects(runtime, 'account_terms').length, 0);
   assert.equal(typeof line.balance, 'string');   // money never leaves as a float
 });
@@ -95,7 +95,7 @@ test('a bank account opening below zero is refused', () => {
 test('a second active account with the same name, whatever its case or spacing, is refused', () => {
   const runtime = setup();
   add(runtime, {});
-  refused(runtime.post(account({ name: ' lloyds bank ' })), 'account_name_taken');
+  refused(runtime.post(account({ name: ' example bank bank ' })), 'account_name_taken');
   assert.equal(objects(runtime, 'accounts').length, 1);
 });
 
@@ -103,7 +103,7 @@ test('the name of a closed account can be used again', () => {
   const runtime = setup();
   const id = add(runtime, {});
   assert.equal(runtime.post({ action: 'close_account', id, updated_at: shown(runtime, id).updated_at }).ok, true);
-  add(runtime, { name: 'lloyds bank' });
+  add(runtime, { name: 'example bank bank' });
   assert.equal(objects(runtime, 'accounts').length, 2);
 });
 
@@ -118,7 +118,7 @@ test('gold, an unknown currency and a retired one are not account currencies', (
 
 test('a property worth ₹1,25,00,000 owned 50% is valued in full and contributes ₹62,50,000', () => {
   const runtime = setup();
-  const id = add(runtime, { name: 'Rosa Oasis', subtype_key: 'property', currency_code: 'INR', ownership_percent: '50', opening_balance: '12500000' });
+  const id = add(runtime, { name: 'Rose Villa', subtype_key: 'property', currency_code: 'INR', ownership_percent: '50', opening_balance: '12500000' });
   const row = stored(runtime, id);
   assert.equal(runtime.ctx.valueOf_(row), 12500000);
   assert.equal(runtime.ctx.netWorthContribution_(row, TODAY, 'INR'), 6250000);
@@ -225,7 +225,7 @@ test('closing at a balance of zero keeps the row, marks it closed and takes it o
   const before = stored(runtime, id).updated_at;
   const response = runtime.post({ action: 'close_account', id, updated_at: before });
   // Since 0.47 a change also says which tabs it wrote to (`changed`), so the page forgets only what was made from them.
-  assert.deepEqual(response, { ok: true, data: { id, closed_on: TODAY, message: 'Lloyds Bank is closed. Its history stays.' }, changed: ['accounts'] });
+  assert.deepEqual(response, { ok: true, data: { id, closed_on: TODAY, message: 'Example Bank Bank is closed. Its history stays.' }, changed: ['accounts'] });
   const row = stored(runtime, id);
   assert.deepEqual([row.is_active, row.closed_on, row.deleted_at], [false, TODAY, '']);
   assert.ok(row.updated_at > before);
@@ -241,12 +241,12 @@ test('closing at a balance of zero keeps the row, marks it closed and takes it o
 test('an update or a close carrying an old updated_at is refused as stale', () => {
   const runtime = setup();
   const id = add(runtime, {});
-  const old = edit(runtime, id, { name: 'Lloyds' });
-  assert.equal(runtime.post(edit(runtime, id, { name: 'Lloyds Current' })).ok, true);
+  const old = edit(runtime, id, { name: 'Example Bank' });
+  assert.equal(runtime.post(edit(runtime, id, { name: 'Example Bank Current' })).ok, true);
   refused(runtime.post(old), 'stale_write');
   refused(runtime.post({ ...old, updated_at: '' }), 'stale_write');
   refused(runtime.post({ action: 'close_account', id, updated_at: old.updated_at }), 'stale_write');
-  assert.equal(stored(runtime, id).name, 'Lloyds Current');
+  assert.equal(stored(runtime, id).name, 'Example Bank Current');
   refused(runtime.post({ ...old, id: 'missing' }), 'account_not_found');
 });
 
@@ -260,7 +260,7 @@ test('get_options lists active accounts and, for each scope, the ones it allows'
   runtime.post({ action: 'close_account', id: closed, updated_at: shown(runtime, closed).updated_at });
   const options = runtime.get({ action: 'get_options' }).data;
   assert.deepEqual(JSON.parse(JSON.stringify(options.accounts)), [
-    { id: bank, name: 'Lloyds Bank', subtype_key: 'current', currency_code: 'GBP', project_id: '' },
+    { id: bank, name: 'Example Bank Bank', subtype_key: 'current', currency_code: 'GBP', project_id: '' },
     { id: flat, name: 'Flat', subtype_key: 'property', currency_code: 'INR', project_id: '' },
     { id: card, name: 'Barclaycard', subtype_key: 'credit-card', currency_code: 'GBP', project_id: '' },
     { id: loan, name: 'Reena', subtype_key: 'personal-loan', currency_code: 'GBP', project_id: '' },
@@ -517,7 +517,7 @@ test('every account change bumps the data version, so cached options and categor
 test('a tab named accounts left by the old app is set aside, not written to', () => {
   const clock = { now: NOON };
   const { Sheet } = require('./support/gas-runtime.cjs');
-  const old = new Sheet('accounts', [['Account', 'Type', 'Balance'], ['Lloyds', 'Current', 10]]);
+  const old = new Sheet('accounts', [['Account', 'Type', 'Balance'], ['Example Bank', 'Current', 10]]);
   const runtime = gasRuntime({ clock, sheets: [old] });
   runtime.post({ action: 'seed_lookups' });
   add(runtime, {});

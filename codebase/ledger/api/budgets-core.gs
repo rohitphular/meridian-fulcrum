@@ -341,7 +341,8 @@ function viewBudget_(params) {
         notes_max:         TEXT_LIMITS.notes,
       },
       // Beside the form (0.60): fill the month from the one before it, and bring a budget in from a file.
-      copy_action:   { label: 'Copy ' + monthOption_(previousMonth_(month)).short_label, icon: BUDGET_COPY_ICON },
+      // Copy only while there is a target to copy (0.67).
+      copy_action:   copyable_(budgets, categories, month).missing.length === 0 ? null : { label: 'Copy ' + monthOption_(previousMonth_(month)).short_label, icon: BUDGET_COPY_ICON },
       import_action: importEntry_('budget'),
       spending:   { amount: amountText_(spending), text: whole(spending) },
       planned:    planned,

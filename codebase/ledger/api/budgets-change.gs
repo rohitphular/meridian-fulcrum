@@ -83,6 +83,16 @@ function storeTargets_(sheet, targets) {
 
 // ── copy_budget ───────────────────────────────────────────────────────────────
 
+// What the month before `month` could give it: how many spending subcategories
+// in use had a target there (`had`), and the targets `month` has none for.
+// Budget offers Copy only when there is one (budgets-core.gs, 0.67).
+function copyable_(targets, categories, month) {
+  const before = previousMonth_(month);
+  const had = Object.keys(categories).filter(function(key) { return isActive_(categories[key]) && textOf_(categories[key].kind_key) === SPENDING_KIND; })
+    .map(function(key) { return targetInForce_(targets, key, before); }).filter(function(target) { return target !== undefined; });
+  return { had: had.length, missing: had.filter(function(target) { return targetInForce_(targets, target.key, month) === undefined; }) };
+}
+
 // Gives `month` the targets of the month before that it does not have: every
 // spending subcategory in use with a target there and none here, with the
 // same amount in the same currency and the same notes. A target `month` has is never changed. A
@@ -97,15 +107,10 @@ function copyBudget_(body) {
   const sheet = budgetsSheet_();
   const targets = readBudgets_(sheet);
   const categories = categoryIndex_();
-  let had = 0, copied = 0;
-  Object.keys(categories).forEach(function(key) {
-    if (!isActive_(categories[key]) || textOf_(categories[key].kind_key) !== SPENDING_KIND) return;
-    const from = targetInForce_(targets, key, before);
-    if (from === undefined) return;
-    had++;
-    if (targetInForce_(targets, key, month) !== undefined) return;
-    placeTarget_(targets, key, month, roundMoney_(Number(from.row.amount) || 0), textOf_(from.row.currency_code), textOf_(from.row.notes));
-    copied++;
+  const last = copyable_(targets, categories, month);
+  const had = last.had, copied = last.missing.length;
+  last.missing.forEach(function(one) {
+    placeTarget_(targets, one.key, month, roundMoney_(Number(one.row.amount) || 0), textOf_(one.row.currency_code), textOf_(one.row.notes));
   });
   if (copied > 0) storeTargets_(sheet, targets);
   console.log('copyBudget_: copied=' + copied + ' month=' + month);

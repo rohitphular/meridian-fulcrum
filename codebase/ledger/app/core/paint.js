@@ -361,6 +361,8 @@ function _guardKept(element) {
       if (element.getAttribute('aria-busy') !== 'true') return;
       // (Tab still leaves the screen: the navigation and the header answer as always.)
       if (type === 'keydown' && event.key === 'Tab') return;
+      // New transaction answers too (0.67): the form is not about what is being asked for.
+      if (typeof event.target?.closest === 'function' && event.target.closest('[data-go="add"]') !== null) return;
       event.stopImmediatePropagation();
       event.preventDefault();
     }, true);

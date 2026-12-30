@@ -477,7 +477,7 @@ function server() {
   const clock = { now: Date.parse('2026-12-21T12:00:00Z') };
   const runtime = gasRuntime({ clock });
   runtime.post({ action: 'seed_lookups' });
-  const bank = runtime.post({ action: 'create_account', name: 'Lloyds', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '5000' }).data.id;
+  const bank = runtime.post({ action: 'create_account', name: 'Example Bank', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '5000' }).data.id;
   const rows = () => { const [headers, ...lines] = (runtime.sheets.find(sheet => sheet.name === 'transactions') ?? { rows: [[]] }).rows; return lines.map(line => Object.fromEntries(headers.map((h, i) => [h, line[i]]))); };
   return { runtime, clock, bank, rows };
 }

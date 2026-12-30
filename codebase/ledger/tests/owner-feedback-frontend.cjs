@@ -66,7 +66,7 @@ test('the navigation lists no form: Add is not a section; it is a form of Transa
   const { dockLayout } = await load('_shared/utils.js');
   assert.equal(SECTIONS.some(section => section.key === 'add' || /add|new transaction/i.test(section.label)), false);
   const add = FORMS.find(form => form.key === 'add');
-  assert.deepEqual({ ...add, render: typeof add.render }, { key: 'add', label: 'New transaction', dockLabel: 'New', icon: 'plus', render: 'function', parent: 'transactions', dock: true, sheetOnly: true, headingTitle: true });
+  assert.deepEqual({ ...add, render: typeof add.render }, { key: 'add', label: 'New transaction', dockLabel: 'New', icon: 'plus', render: 'function', parent: 'transactions', home: 'transactions', dock: true, sheetOnly: true, headingTitle: true });
   assert.deepEqual(FORMS.filter(form => form.dock === true).map(form => form.key), ['add']);
 
   const keys = SECTIONS.map(section => section.key);

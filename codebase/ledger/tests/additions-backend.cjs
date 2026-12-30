@@ -49,7 +49,7 @@ function base({ rates = true, properties = { LEDGER_JOB_SECRET: SECRET } } = {})
 function plan(options = {}) {
   const s = base(options);
   const ids = {
-    bank: s.account({ name: 'Lloyds', opening_balance: '5000' }),
+    bank: s.account({ name: 'Example Bank', opening_balance: '5000' }),
     rupees: s.account({ name: 'HDFC', subtype_key: 'savings', currency_code: 'INR', opening_balance: '500000' }),
     loan: s.account({ name: 'Lendable', subtype_key: 'personal-loan', opening_balance: '-1594', terms: { interest_rate: '12.9', end_on: '2027-06-01' } }),
   };
@@ -792,5 +792,5 @@ test('the restore\u2019s tabs are every tab the job copies, in an order where a 
   assert.match(config, /const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';/);
   assert.match(config, /const RESTORE_ALLOWED_VALUE {4}= 'yes';/);
   assert.match(config, /const RESTORE_CONFIRM_TEXT {5}= 'RESTORE LEDGER SHEET';/);
-  assert.match(config, /const APP_VERSION {5}= '0\.66';/);
+  assert.match(config, /const APP_VERSION {5}= '0\.67';/);
 });

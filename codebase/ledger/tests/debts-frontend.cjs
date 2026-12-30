@@ -19,7 +19,7 @@ function server({ empty = false } = {}) {
   runtime.post({ action: 'seed_lookups' });
   const post = body => { clock.now += 1000; const response = runtime.post(body); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
   const add = fields => post({ action: 'create_account', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).id;
-  const ids = { bank: add({ name: 'Lloyds', subtype_key: 'current', opening_balance: '5000' }) };
+  const ids = { bank: add({ name: 'Example Bank', subtype_key: 'current', opening_balance: '5000' }) };
   if (!empty) {
     ids.loan = add({ name: 'Loan <A>', subtype_key: 'personal-loan', opening_balance: '-1510', terms: { interest_rate: '105.9' } });
     ids.card = add({ name: 'Card B', subtype_key: 'credit-card', opening_balance: '-803.14', terms: { interest_rate: '34.9', credit_limit: '500' } });

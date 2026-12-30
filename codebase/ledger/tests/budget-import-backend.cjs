@@ -135,8 +135,16 @@ test('copy stops before a later month that has its own target', () => {
 
 test('the Budget screen offers both, worded for the month on it', () => {
   const s = setup();
-  const data = s.saved(s.runtime.get({ action: 'view_budget', month: '2027-01' }));
-  assert.equal(data.copy_action.label, 'Copy Dec 2026');
+  const view = month => s.saved(s.runtime.get({ action: 'view_budget', month }));
+  const data = view('2027-01');
+  // Copy only while a press would copy something (0.67): not with no targets, nor when they carry on, but for the month one was ended in.
+  assert.equal(data.copy_action, null);
+  s.set('groceries', '100', '2026-12');
+  assert.equal(view('2027-01').copy_action, null);
+  s.set('groceries', '', '2027-01');
+  assert.equal(view('2027-01').copy_action.label, 'Copy Dec 2026');
+  assert.equal(s.saved(s.copy('2027-01')).copied, 1);
+  assert.equal(view('2027-01').copy_action, null);
   assert.deepEqual([data.import_action.label, data.import_action.section], ['Import budget', 'import:budget']);
 });
 

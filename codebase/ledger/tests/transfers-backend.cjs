@@ -21,7 +21,7 @@ function setup() {
   });
   runtime.ctx.bumpDataVersion_();
   const ids = {
-    bank:    add(runtime, { name: 'Lloyds', opening_balance: '1000' }),
+    bank:    add(runtime, { name: 'Example Bank', opening_balance: '1000' }),
     savings: add(runtime, { name: 'Marcus', subtype_key: 'savings', opening_balance: '250' }),
     rupees:  add(runtime, { name: 'HDFC', subtype_key: 'savings', currency_code: 'INR', opening_balance: '0' }),
     card:    add(runtime, { name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }),
@@ -65,8 +65,8 @@ test('debt repayment bank → card, 100: the bank falls, the card owes less, and
   const { runtime, ids } = setup();
   const data = saved(runtime.post(move('debt-repayment', ids.bank, ids.card, '100')));
   assert.deepEqual([balance(runtime, ids.bank), balance(runtime, ids.card)], [900, -583]);
-  assert.deepEqual(data.balances.map(b => [b.name, b.balance_text]), [['Lloyds', '£900.00'], ['Barclaycard', '−£583.00']]);
-  assert.equal(data.message, 'Saved. Lloyds is now £900.00. Barclaycard is now −£583.00.');
+  assert.deepEqual(data.balances.map(b => [b.name, b.balance_text]), [['Example Bank', '£900.00'], ['Barclaycard', '−£583.00']]);
+  assert.equal(data.message, 'Saved. Example Bank is now £900.00. Barclaycard is now −£583.00.');
   assert.deepEqual(data.warnings, []);
   const rows = stored(runtime);
   assert.equal(rows.length, 1);   // never a pair of rows
@@ -111,7 +111,7 @@ test('move money GBP → INR, 500 and 57,500: saved exactly as entered, and no r
   const data = saved(runtime.post(move('move-money', ids.bank, ids.rupees, '500', '57,500')));
   assert.deepEqual([balance(runtime, ids.bank), balance(runtime, ids.rupees)], [500, 57500]);
   assert.deepEqual([data.transaction.from_amount, data.transaction.to_amount], ['500.00', '57500.00']);
-  assert.equal(data.message, 'Saved. Lloyds is now £500.00. HDFC is now ₹57,500.00.');
+  assert.equal(data.message, 'Saved. Example Bank is now £500.00. HDFC is now ₹57,500.00.');
   const [row] = stored(runtime);
   assert.deepEqual([row.from_amount, row.to_amount], [500, 57500]);
   // 57,500 / 500 is 115, and 115 is written nowhere: not on the row, not as a new rate.
@@ -147,7 +147,7 @@ test('an adjustment increasing a bank balance by 12.34 raises it by 12.34; one d
   const { runtime, ids } = setup();
   const data = saved(runtime.post(tx({ subcategory_key: 'balance-increase', to_account_id: ids.bank, to_amount: '12.34' })));
   assert.equal(balance(runtime, ids.bank), 1012.34);
-  assert.equal(data.message, 'Saved. Lloyds is now £1,012.34.');
+  assert.equal(data.message, 'Saved. Example Bank is now £1,012.34.');
   saved(runtime.post(tx({ subcategory_key: 'balance-decrease', from_account_id: ids.bank, from_amount: '2.34' })));
   assert.equal(balance(runtime, ids.bank), 1010);
   // Any account may be corrected: a debt, an investment.
@@ -251,9 +251,9 @@ test('view_transactions shows a transfer as From → To, both amounts when the c
   const rows = data.days.flatMap(day => day.rows);
   assert.deepEqual(rows.map(row => [row.title, row.line, row.amount_text, row.small_text, row.tone, row.kind_key, row.icon]), [
     ['Balance decrease', 'Barclaycard', '−£5.00', '', '', 'adjustment', 'adjust'],
-    ['Balance increase', 'Lloyds', '+£12.34', '', '', 'adjustment', 'adjust'],
-    ['To India', 'Move money · Lloyds → HDFC', '£500.00', '→ ₹57,500.00', '', 'transfer', 'swap'],
-    ['Debt repayment', 'Lloyds → Barclaycard', '£100.00', '', '', 'transfer', 'card'],
+    ['Balance increase', 'Example Bank', '+£12.34', '', '', 'adjustment', 'adjust'],
+    ['To India', 'Move money · Example Bank → HDFC', '£500.00', '→ ₹57,500.00', '', 'transfer', 'swap'],
+    ['Debt repayment', 'Example Bank → Barclaycard', '£100.00', '', '', 'transfer', 'card'],
   ]);
   assert.deepEqual(data.totals, { income: { amount: '0.00', text: '£0' }, spending: { amount: '0.00', text: '£0' } });
   assert.deepEqual([data.note, data.days[0].spent_text], ['', '']);

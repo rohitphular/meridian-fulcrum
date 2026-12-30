@@ -15,7 +15,7 @@ function server({ card = '100' } = {}) {
   const runtime = gasRuntime({ clock });
   runtime.post({ action: 'seed_lookups' });
   const add = fields => runtime.post({ action: 'create_account', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).data.id;
-  const ids = { bank: add({ name: 'Lloyds', subtype_key: 'current', opening_balance: '1000' }), card: add({ name: 'Barclaycard', subtype_key: 'credit-card' }), loan: add({ name: 'Lendable', subtype_key: 'personal-loan', opening_balance: '-1594' }) };
+  const ids = { bank: add({ name: 'Example Bank', subtype_key: 'current', opening_balance: '1000' }), card: add({ name: 'Barclaycard', subtype_key: 'credit-card' }), loan: add({ name: 'Lendable', subtype_key: 'personal-loan', opening_balance: '-1594' }) };
   const post = body => { clock.now += 1000; const response = runtime.post({ action: 'create_transaction', occurred_at: '2026-12-10T12:00', ...body }); assert.equal(response.ok, true, JSON.stringify(response)); };
   post({ subcategory_key: 'monthly-pay', to_account_id: ids.bank, to_amount: '2000' });
   post({ subcategory_key: 'groceries', from_account_id: ids.card, from_amount: '100' });

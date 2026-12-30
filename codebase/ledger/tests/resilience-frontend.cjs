@@ -29,7 +29,7 @@ function server() {
   });
   runtime.ctx.bumpDataVersion_();
   const account = fields => post({ action: 'create_account', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).id;
-  const bank = account({ name: 'Lloyds', subtype_key: 'current', opening_balance: '5000' });
+  const bank = account({ name: 'Example Bank', subtype_key: 'current', opening_balance: '5000' });
   const card = account({ name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683', terms: { credit_limit: '3000', interest_rate: '24.9' } });
   account({ name: 'ISA', subtype_key: 'stocks-shares', opening_balance: '100' });
   post({ action: 'create_beneficiary', beneficiary_value: 'Asha' });
@@ -379,7 +379,7 @@ test('after a lost answer every form keeps what was typed and asks for fresh dat
   const s = server();
   const { accountExists } = await load('app/sections/accounts.js');
   const data = s.runtime.get({ action: 'view_accounts' }).data;
-  assert.deepEqual([accountExists(data, ' lloyds '), accountExists(data, 'Monzo'), accountExists(data, '')], [true, false, false]);
+  assert.deepEqual([accountExists(data, ' example bank '), accountExists(data, 'Monzo'), accountExists(data, '')], [true, false, false]);
   const keep = "document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));";
   for (const file of ['accounts', 'recurring', 'payees', 'budget', 'beneficiaries']) {
     const source = read(`app/sections/${file}.js`);

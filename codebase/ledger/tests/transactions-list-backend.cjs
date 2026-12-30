@@ -22,7 +22,7 @@ function setup() {
   });
   runtime.ctx.bumpDataVersion_();
   const ids = {
-    bank:    add(runtime, { name: 'Lloyds', opening_balance: '1000' }),
+    bank:    add(runtime, { name: 'Example Bank', opening_balance: '1000' }),
     savings: add(runtime, { name: 'Marcus', subtype_key: 'savings', opening_balance: '250' }),
     rupees:  add(runtime, { name: 'HDFC', subtype_key: 'savings', currency_code: 'INR', opening_balance: '0' }),
     card:    add(runtime, { name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }),
@@ -79,7 +79,7 @@ test('update amount 9.80 → 99.50 on a bank spend: same id and created_at, and 
   assert.equal(Math.round((990.2 - balance(runtime, ids.bank)) * 100), 8970);
   assert.deepEqual([data.id, data.transaction.id, data.transaction.created_at], [was.id, was.id, was.created_at]);
   assert.ok(data.transaction.updated_at > was.updated_at);
-  assert.equal(data.message, 'Changes saved. Lloyds is now £900.50.');
+  assert.equal(data.message, 'Changes saved. Example Bank is now £900.50.');
   // One row, replaced in place.
   const rows = stored(runtime);
   assert.equal(rows.length, 1);
@@ -93,8 +93,8 @@ test('update changing the From account: the old account is restored and the new 
   const data = saved(post(change(was, { from_account_id: ids.card })));
   assert.deepEqual([balance(runtime, ids.bank), balance(runtime, ids.card)], [1000, -692.8]);
   // Both accounts moved, so both are named: the one it uses now first.
-  assert.deepEqual(data.balances.map(b => [b.name, b.balance]), [['Barclaycard', '-692.80'], ['Lloyds', '1000.00']]);
-  assert.equal(data.message, 'Changes saved. Barclaycard is now −£692.80. Lloyds is now £1,000.00.');
+  assert.deepEqual(data.balances.map(b => [b.name, b.balance]), [['Barclaycard', '-692.80'], ['Example Bank', '1000.00']]);
+  assert.equal(data.message, 'Changes saved. Barclaycard is now −£692.80. Example Bank is now £1,000.00.');
 });
 
 test('the kind and subcategory can change in an edit: a spend becomes a repayment with two accounts', () => {
@@ -103,7 +103,7 @@ test('the kind and subcategory can change in an edit: a spend becomes a repaymen
   saved(post(change(was, { subcategory_key: 'debt-repayment', to_account_id: ids.card, to_amount: '100' })));
   assert.deepEqual([balance(runtime, ids.bank), balance(runtime, ids.card)], [900, -583]);
   const data = view(runtime);
-  assert.deepEqual([listed(data)[0].kind_key, listed(data)[0].line, data.totals.spending.amount], ['transfer', 'Lloyds → Barclaycard', '0.00']);
+  assert.deepEqual([listed(data)[0].kind_key, listed(data)[0].line, data.totals.spending.amount], ['transfer', 'Example Bank → Barclaycard', '0.00']);
   // And back to one account: the To side is emptied on the row.
   const again = saved(runtime.get({ action: 'get_transaction', id: was.id }));
   saved(post({ action: 'update_transaction', id: was.id, expected_updated_at: again.updated_at, subcategory_key: 'groceries', occurred_at: again.occurred_at, from_account_id: ids.bank, from_amount: '100', description: '' }));
@@ -141,7 +141,7 @@ test('delete: deleted_at is set, the row stays in the sheet, it leaves view_tran
   assert.equal(balance(runtime, ids.bank), 985.2);
   const version = runtime.ctx.dataVersion_();
   const data = saved(post({ action: 'delete_transaction', id: was.id, expected_updated_at: was.updated_at }));
-  assert.equal(data.message, 'Deleted. Lloyds is now £995.00.');
+  assert.equal(data.message, 'Deleted. Example Bank is now £995.00.');
   assert.equal(runtime.ctx.dataVersion_(), version + 1);
   const rows = stored(runtime);
   assert.equal(rows.length, 2);   // never removed
@@ -164,7 +164,7 @@ test('deleting a transfer restores both accounts; an account with no live transa
   assert.deepEqual([balance(runtime, ids.bank), balance(runtime, ids.rupees)], [500, 57500]);
   const data = saved(post({ action: 'delete_transaction', id: was.id, expected_updated_at: was.updated_at }));
   assert.deepEqual([balance(runtime, ids.bank), balance(runtime, ids.rupees)], [1000, 0]);
-  assert.equal(data.message, 'Deleted. Lloyds is now £1,000.00. HDFC is now ₹0.00.');
+  assert.equal(data.message, 'Deleted. Example Bank is now £1,000.00. HDFC is now ₹0.00.');
   const accounts = objects(runtime, 'accounts');
   assert.equal(runtime.ctx.hasTransactions_(accounts.find(row => row.id === ids.rupees)), false);
 });
@@ -236,7 +236,7 @@ test('search coffee: rows whose description or subcategory contains it, in any c
   }
   assert.deepEqual(listed(view(ctx.runtime, { q: 'tesco' })).map(row => row.id), [t.tesco]);
   assert.deepEqual(listed(view(ctx.runtime, { q: 'groceries' })).map(row => row.id), [t.tesco]);        // subcategory name
-  assert.deepEqual(listed(view(ctx.runtime, { q: 'lloyds' })).length > 0, true);                        // the account too, since 0.43
+  assert.deepEqual(listed(view(ctx.runtime, { q: 'example bank' })).length > 0, true);                        // the account too, since 0.43
   assert.deepEqual(listed(view(ctx.runtime, { q: 'food' })).length, 0);                                 // not the category
   // Search and kind together.
   assert.deepEqual(listed(view(ctx.runtime, { q: 'e', kind: 'transfer' })).map(row => row.id), [t.india, t.repay]);
@@ -283,7 +283,7 @@ test('edit a two-currency transfer: both amounts come back and both are saved', 
   assert.deepEqual([data.transaction.from_amount, data.transaction.to_amount], ['400.00', '46400.00']);
   assert.deepEqual([stored(runtime)[0].from_amount, stored(runtime)[0].to_amount], [400, 46400]);
   assert.deepEqual([balance(runtime, ids.bank), balance(runtime, ids.rupees)], [600, 46400]);
-  assert.equal(data.message, 'Changes saved. Lloyds is now £600.00. HDFC is now ₹46,400.00.');
+  assert.equal(data.message, 'Changes saved. Example Bank is now £600.00. HDFC is now ₹46,400.00.');
   // One amount only is refused, as for a new one.
   const now = saved(runtime.get({ action: 'get_transaction', id: was.id }));
   refused(runtime, { action: 'update_transaction', id: now.id, expected_updated_at: now.updated_at, subcategory_key: 'move-money', occurred_at: now.occurred_at,

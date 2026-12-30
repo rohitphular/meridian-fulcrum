@@ -149,7 +149,7 @@ class _Life:
             "create_account",
             action="create_account",
             name=f"{subtype.title()} {self.rnd.randrange(1000)}",
-            institution=self.rnd.choice(["", "Lloyds", "HDFC"]),
+            institution=self.rnd.choice(["", "Example Bank", "HDFC"]),
             subtype_key=subtype,
             currency_code=self.rnd.choice(["GBP", "GBP", "INR"]),
             ownership_percent=self.rnd.choice(["100", "100", "50", "33.33"]),

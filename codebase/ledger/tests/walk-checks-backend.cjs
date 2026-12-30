@@ -211,26 +211,26 @@ test('a statement row whose suggested category moves money to another account is
 
 test('retiring a payee that a recurring transaction still names says so in the question; Confirm then starts with the hint that saving brings the payee back', () => {
   const w = world();
-  w.spend('rent', '1000', { occurred_at: '2026-11-01T09:00', payee_name: 'OakHill Lettings' });
+  w.spend('rent', '1000', { occurred_at: '2026-11-01T09:00', payee_name: 'OldMill Lettings' });
   w.spend('groceries', '9', { occurred_at: '2026-11-02T09:00', payee_name: 'Corner Grocer' });
   const payee = name => saved(w.runtime.get({ action: 'view_payees' })).rows.find(row => row.name === name);
   const plain = 'Retire Corner Grocer? It stops being suggested when you add a transaction; its history stays.';
   assert.equal(payee('Corner Grocer').retire.ask, plain);
-  assert.equal(payee('OakHill Lettings').retire.ask, plain.replace('Corner Grocer', 'OakHill Lettings'));
-  const rent = saved(w.post({ action: 'create_recurring', name: 'Rent', amount: '1000', subcategory_key: 'rent', from_account_id: w.ids.bank, frequency: 'monthly', day_of_month: '19', start_on: '2026-12-01', payee_name: 'OakHill Lettings' })).id;
-  assert.equal(payee('OakHill Lettings').retire.ask, 'Retire OakHill Lettings? It stops being suggested when you add a transaction; its history stays. '
+  assert.equal(payee('OldMill Lettings').retire.ask, plain.replace('Corner Grocer', 'OldMill Lettings'));
+  const rent = saved(w.post({ action: 'create_recurring', name: 'Rent', amount: '1000', subcategory_key: 'rent', from_account_id: w.ids.bank, frequency: 'monthly', day_of_month: '19', start_on: '2026-12-01', payee_name: 'OldMill Lettings' })).id;
+  assert.equal(payee('OldMill Lettings').retire.ask, 'Retire OldMill Lettings? It stops being suggested when you add a transaction; its history stays. '
     + '1 recurring transaction still names it, and confirming that brings it back: change the payee on Recurring first if it should stay retired.');
-  saved(w.post({ action: 'create_recurring', name: 'Service charge', amount: '90', subcategory_key: 'rent', from_account_id: w.ids.bank, frequency: 'monthly', day_of_month: '20', start_on: '2026-12-01', payee_name: 'OakHill Lettings' }));
-  assert.ok(payee('OakHill Lettings').retire.ask.endsWith('2 recurring transactions still name it, and confirming one of those brings it back: change the payee on Recurring first if it should stay retired.'));
+  saved(w.post({ action: 'create_recurring', name: 'Service charge', amount: '90', subcategory_key: 'rent', from_account_id: w.ids.bank, frequency: 'monthly', day_of_month: '20', start_on: '2026-12-01', payee_name: 'OldMill Lettings' }));
+  assert.ok(payee('OldMill Lettings').retire.ask.endsWith('2 recurring transactions still name it, and confirming one of those brings it back: change the payee on Recurring first if it should stay retired.'));
   assert.equal(payee('Corner Grocer').retire.ask, plain);
   // Before it is retired the Confirm form has nothing to warn of.
   const prefill = () => saved(w.runtime.get({ action: 'view_recurring', month: MONTH })).rows.find(row => row.id === rent).confirm.prefill;
-  assert.deepEqual([prefill().payee_name, prefill().payee_hint], ['OakHill Lettings', '']);
-  const row = payee('OakHill Lettings');
+  assert.deepEqual([prefill().payee_name, prefill().payee_hint], ['OldMill Lettings', '']);
+  const row = payee('OldMill Lettings');
   saved(w.post({ action: 'retire_payee', id: row.id, expected_updated_at: row.updated_at }));
-  assert.deepEqual([prefill().payee_name, prefill().payee_hint], ['OakHill Lettings', 'Existing payee: OakHill Lettings \u00b7 last used for Rent \u00b7 retired; saving brings it back']);
+  assert.deepEqual([prefill().payee_name, prefill().payee_hint], ['OldMill Lettings', 'Existing payee: OldMill Lettings \u00b7 last used for Rent \u00b7 retired; saving brings it back']);
   // The same words the form shows when the name is typed.
-  assert.equal(prefill().payee_hint, saved(w.runtime.get({ action: 'match_payee', name: 'OakHill Lettings' })).hint);
+  assert.equal(prefill().payee_hint, saved(w.runtime.get({ action: 'match_payee', name: 'OldMill Lettings' })).hint);
 });
 
 // ── W09: the example in the payee field ───────────────────────────────────────

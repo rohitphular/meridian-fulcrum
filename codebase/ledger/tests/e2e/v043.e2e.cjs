@@ -4,7 +4,7 @@
 // under the amount; Escape, the focus after a save, Undo and the bell's list
 // from the keyboard; what is waiting to be sent shown in the list, and Edit
 // while offline; an import's reason under its row on a phone; Not this one and
-// Show the transaction on Recurring; the month kept through a reload.
+// Show the transaction on Recurring; the month through a reload.
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -342,17 +342,20 @@ test('Undo in the message takes Not this one back', attempt(() => app, async () 
   assert.equal(app.calls('rematch_recurring').length, 1);
 }));
 
-test('the month that was chosen is still the month after a reload', attempt(() => app, async () => {
+test('the month chosen stays from screen to screen, and opening the app again starts from the current one (0.67)', attempt(() => app, async () => {
   const page = app.page;
   await size(page, DESKTOP);
   await app.open('transactions');
   await page.click('#monthPrev');
   await page.waitFor(`document.getElementById('monthPick').value === '2026-11'`, { message: 'November to be chosen' });
   await app.idle();
-  await page.reload();
+  await app.open('budget');
   await app.settled();
   assert.equal(await page.eval(`document.getElementById('monthPick').value`), '2026-11');
-  await page.click('#monthNext');
+  await page.eval(`localStorage.setItem('lg_month', '{"month":"2026-11","current":"2026-12"}')`);
+  await page.reload();
+  await app.settled();
+  assert.equal(await page.eval(`localStorage.getItem('lg_month')`), null);
   await page.waitFor(`document.getElementById('monthPick').value === '2026-12'`, { message: 'December again' });
   await app.idle();
 }));

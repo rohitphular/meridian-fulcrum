@@ -6,7 +6,7 @@ import { pageHead, toolbar, card, message, emptyState, button, icon, showMsg, di
 import { isOlder, heldText } from '../core/months.js';
 import { newRequestId, startRepeat } from './add.js';
 import { bulkOffer, selecting, _rows, _only, chosenRows, stillThere, tickAll, selectionBar, bulkReadable, bulkChange, undoAction, _pickDay } from './transactions-selection.js';
-import { screenActions, primaryAction, exportPanel, exportQuery, saveFile, deletedReadable, _deletedPage, _filterChips, groupNote, _day, listReadable } from './transactions-rows.js';
+import { screenActions, primaryAction, newButton, exportPanel, exportQuery, saveFile, deletedReadable, _deletedPage, _filterChips, groupNote, _day, listReadable } from './transactions-rows.js';
 import { columnHead } from './transactions-cells.js';
 import { waitingBlock, openWaiting, offline } from './transactions-waiting.js';
 import { WORDS } from '../core/offline.js';
@@ -80,9 +80,9 @@ function _page() {
   const t = state.transactions;
   if (t.status === 'failed') {
     // What is waiting on this device is shown even when the list could not be loaded.
-    return pageHead('Transactions') + waitingBlock() + card('', message('err', t.message) + button('Try again', { id: 'txRetry', iconName: 'sync', variant: 'primary' }));
+    return pageHead('Transactions', '', newButton()) + waitingBlock() + card('', message('err', t.message) + button('Try again', { id: 'txRetry', iconName: 'sync', variant: 'primary' }));
   }
-  if (t.status !== 'ok') return pageHead('Transactions', '', '', trailFromHome(state, 'transactions', 'Transactions')) + card('', '<p class="mut" role="status">Loading transactions…</p>');
+  if (t.status !== 'ok') return pageHead('Transactions', '', newButton(), trailFromHome(state, 'transactions', 'Transactions')) + card('', '<p class="mut" role="status">Loading transactions…</p>');
   const d = t.data;
   // The title with New transaction beside it; under it one row: the kind and
   // the search from the left, everything else the screen can do from the right.

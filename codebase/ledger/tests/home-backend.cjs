@@ -28,7 +28,7 @@ function setup({ rates = true } = {}) {
     runtime.ctx.bumpDataVersion_();
   }
   const ids = {
-    bank:    add(runtime, { name: 'Lloyds', opening_balance: '5000' }),
+    bank:    add(runtime, { name: 'Example Bank', opening_balance: '5000' }),
     savings: add(runtime, { name: 'Marcus', subtype_key: 'savings', opening_balance: '250' }),
     rupees:  add(runtime, { name: 'HDFC', subtype_key: 'savings', currency_code: 'INR', opening_balance: '0' }),
     card:    add(runtime, { name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }),

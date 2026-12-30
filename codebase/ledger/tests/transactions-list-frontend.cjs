@@ -17,7 +17,7 @@ function server() {
   runtime.post({ action: 'seed_lookups' });
   const add = fields => runtime.post({ action: 'create_account', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).data.id;
   const ids = {
-    bank: add({ name: 'Lloyds', subtype_key: 'current', opening_balance: '1000' }),
+    bank: add({ name: 'Example Bank', subtype_key: 'current', opening_balance: '1000' }),
     savings: add({ name: 'Marcus', subtype_key: 'savings' }),
     rupees: add({ name: 'HDFC', subtype_key: 'savings', currency_code: 'INR' }),
     card: add({ name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }),
@@ -143,11 +143,11 @@ test('editDraft fills the form from get_transaction, and what it sends back is s
     ...transactionBody(draft, category, draft.when, f) });
   assert.equal(send(filled.draft).ok, true);
   const changed = send({ ...filled.draft, amount: '400', amount2: '46,400' });
-  assert.equal(changed.data.message, 'Changes saved. Lloyds is now £600.00. HDFC is now ₹46,400.00.');
+  assert.equal(changed.data.message, 'Changes saved. Example Bank is now £600.00. HDFC is now ₹46,400.00.');
   // The To account changed to one in pounds: one amount, and the old second amount is not sent.
   const same = { ...filled.draft, amount: '400', to: ids.savings };
   assert.equal(twoCurrencies(f, category, same), null);
-  assert.equal(send(same).data.message, 'Changes saved. Lloyds is now £600.00. Marcus is now £400.00. HDFC is now ₹0.00.');
+  assert.equal(send(same).data.message, 'Changes saved. Example Bank is now £600.00. Marcus is now £400.00. HDFC is now ₹0.00.');
   // A spend: one amount, one account; changing its subcategory keeps what was typed.
   const spend = runtime.post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: WHEN, from_account_id: ids.card, from_amount: '9.80', description: 'Tesco' }).data;
   const one = editDraft(runtime.get({ action: 'get_transaction', id: spend.id }).data);

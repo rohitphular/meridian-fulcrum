@@ -182,6 +182,7 @@
    After a save or a change of month the screen keeps what it shows until the fresh answer replaces it in place
    (core/paint.js): dimmed after a moment, so a quick answer changes nothing to the eye, and not to be pressed. */
 #view[aria-busy="true"]>*{opacity:.55;pointer-events:none}
+#view[aria-busy="true"] [data-go="add"]{pointer-events:auto}
 /* A list a search is replacing (0.52): dimmed until the answer is drawn. */
 #txList[aria-busy="true"]{opacity:.55}
 @media(prefers-reduced-motion:no-preference){#view>*{transition:opacity var(--dur) linear}#view[aria-busy="true"]>*{transition-delay:.25s}}

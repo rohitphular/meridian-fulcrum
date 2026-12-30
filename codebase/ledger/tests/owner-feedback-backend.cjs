@@ -30,7 +30,7 @@ test('view_transactions leads with New transaction, the primary button that open
   assert.deepEqual(empty.actions.filter(action => action.primary === true).map(action => action.key), ['new']);
   assert.equal(empty.actions_menu.keys.includes('new'), false);
 
-  const bank = s.ok(s.post({ action: 'create_account', name: 'Lloyds', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '500' }));
+  const bank = s.ok(s.post({ action: 'create_account', name: 'Example Bank', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '500' }));
   s.ok(s.post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: '2026-12-02T10:00', from_account_id: bank.id, from_amount: '30' }));
   const month = s.get({ action: 'view_transactions', month: '2026-12' });
   assert.deepEqual(month.actions.map(action => [action.key, action.primary === true]), [['new', true], ['import', false], ['export', false], ['select', false], ['deleted', false]]);
@@ -42,7 +42,7 @@ test('view_transactions leads with New transaction, the primary button that open
 
 test('a saved transaction says which month it is in, so the list can show it', () => {
   const s = setup();
-  const bank = s.ok(s.post({ action: 'create_account', name: 'Lloyds', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '500' }));
+  const bank = s.ok(s.post({ action: 'create_account', name: 'Example Bank', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '500' }));
   const saved = s.ok(s.post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: '2026-11-28T09:30', from_account_id: bank.id, from_amount: '12.50' }));
   assert.equal(saved.month, '2026-11');
   assert.equal(typeof saved.message, 'string');
@@ -62,8 +62,8 @@ test('the form\u2019s second save is the server\u2019s word, and every screen th
 });
 
 test('the version is 0.47, in the backend, the page and the worker', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.66');
-  assert.match(read('api/app-config.gs'), /^const APP_VERSION {5}= '0\.66';$/m);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.66';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.66';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.67');
+  assert.match(read('api/app-config.gs'), /^const APP_VERSION {5}= '0\.67';$/m);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.67';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.67';/);
 });

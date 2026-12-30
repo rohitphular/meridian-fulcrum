@@ -24,7 +24,7 @@ function setup(options = {}) {
   });
   runtime.ctx.bumpDataVersion_();
   const post = body => { clock.now += 1000; return runtime.post(body); };
-  const ids = { bank: add(runtime, { name: 'Lloyds' }), rupees: add(runtime, { name: 'HDFC', subtype_key: 'savings', currency_code: 'INR' }) };
+  const ids = { bank: add(runtime, { name: 'Example Bank' }), rupees: add(runtime, { name: 'HDFC', subtype_key: 'savings', currency_code: 'INR' }) };
   return { runtime, clock, ids, post };
 }
 function add(runtime, fields) {

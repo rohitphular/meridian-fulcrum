@@ -30,7 +30,7 @@ function setup(now = NOON) {
   const saved = response => { assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
   const add = fields => saved(post({ action: 'create_account', name: 'Account', institution: '', subtype_key: 'current', currency_code: 'GBP',
     ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields })).id;
-  const ids = { bank: add({ name: 'Lloyds', opening_balance: '5000' }), rupees: add({ name: 'HDFC', subtype_key: 'savings', currency_code: 'INR', opening_balance: '500000' }) };
+  const ids = { bank: add({ name: 'Example Bank', opening_balance: '5000' }), rupees: add({ name: 'HDFC', subtype_key: 'savings', currency_code: 'INR', opening_balance: '500000' }) };
   const set = (key, amount, month = MONTH) => post({ action: 'set_budget', subcategory_key: key, amount, month });
   const spend = (key, amount, fields = {}) => saved(post({ action: 'create_transaction', subcategory_key: key, from_account_id: ids.bank, from_amount: amount, occurred_at: MONTH + '-10T12:00', ...fields }));
   const view = (month = MONTH) => saved(runtime.get({ action: 'view_budget', month }));

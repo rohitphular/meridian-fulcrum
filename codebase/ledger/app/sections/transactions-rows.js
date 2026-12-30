@@ -1,6 +1,7 @@
 import { state } from '../core/state.js';
 import { esc } from '../core/utils.js';
 import { pageHead, card, kindChip, message, emptyState, button, icon, cardHead } from '../core/ui.js';
+import { labelOf } from '../core/paint.js';
 import { trailOf } from '../core/trail.js';
 import { heldText } from '../core/months.js';
 import { selecting, _only } from './transactions-selection.js';
@@ -52,6 +53,10 @@ export function primaryAction(data, variant = 'primary') {
   if (main === undefined || selecting(data)) return '';
   return button(main.label, { iconName: main.icon, variant, data: { go: main.section } });
 }
+
+// The same button before the list has come, and when it could not be loaded
+// (0.67): the form does not need the list. Its word is the form's own name.
+export const newButton = () => button(labelOf('add'), { iconName: 'plus', variant: 'primary', data: { go: 'add' } });
 
 // The export choices, under the toolbar, while Export is open.
 export function exportPanel(data, exporting = false) {

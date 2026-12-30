@@ -199,10 +199,10 @@ test('a group of categories is one block that a column never parts; a long Recur
   assert.ok(css.includes('.kvt tr:has(button.link)>*{vertical-align:middle}'));
 });
 
-test('the month that was chosen is kept on this device and read back on a reload', async () => {
+test('the app opens on the current month: no month is kept on the device (0.67)', () => {
   const source = read('app/core/months.js');
-  assert.ok(source.includes('export function keptMonth()') || source.includes('export const keptMonth'));
-  assert.ok(/store\b/.test(source), 'through the one place that reaches localStorage');
+  assert.equal(/store\.(set|get)\(/.test(source), false);
+  assert.ok(source.includes('store.remove(KEPT_ONCE)'), 'what an older version kept is taken away');
 });
 
 test('Home\u2019s legend shows the server\u2019s share beside each part, and an account group\u2019s heading the server\u2019s count', () => {

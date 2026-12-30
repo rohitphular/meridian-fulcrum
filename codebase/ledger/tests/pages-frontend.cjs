@@ -21,7 +21,7 @@ function server() {
   const runtime = gasRuntime({ clock });
   runtime.post({ action: 'seed_lookups' });
   const post = body => { clock.now += 1000; const response = runtime.post(body); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
-  const bank = post({ action: 'create_account', name: 'Lloyds', subtype_key: 'current', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '1000' }).id;
+  const bank = post({ action: 'create_account', name: 'Example Bank', subtype_key: 'current', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '1000' }).id;
   for (const [payee, amount] of [['Tesco', '10'], ['Shell', '30'], ['Boots', '5']]) post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: WHEN, from_account_id: bank, from_amount: amount, payee_name: payee });
   const get = (action, more = {}) => { const response = runtime.get({ action, ...more }); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
   return { runtime, post, get };

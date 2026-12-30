@@ -1,0 +1,637 @@
+# Ledger: the 22 tasks agreed after 0.66
+
+Written 30 December 2026. Live version then: 0.66. Paths are from `codebase/ledger` unless they say otherwise.
+Line numbers are left out on purpose: search for the names.
+
+This repo is public. Nothing here, in the code, in a test or in a screenshot may hold a real name, place,
+amount, account number, PIN or key.
+
+## Status
+
+| # | Task | Asked by | Status |
+|---|---|---|---|
+| 1 | Open on the current month | Visual test | Not started |
+| 2 | New transaction works while the list loads | Visual test | Not started |
+| 3 | Category list opens over the form | Visual test | Not started |
+| 4 | Payee example text is not a real payee | Visual test | Not started |
+| 5 | Budget offers Copy only when there is something to copy | Visual test | Not started |
+| 6 | Confirm keeps Recurring highlighted | Visual test | Not started |
+| 7 | Accounts bars have one length of track | Visual test | Not started |
+| 8 | Settings, Rates text uses the full width | Visual test | Not started |
+| 9 | Savings icon carries no currency sign | Visual test | Not started |
+| 10 | Projects does not repeat "transactions" | Visual test | Not started |
+| 11 | The Project field always shows | Owner | Not started |
+| 12 | The last field of a form fills its row | Owner | Not started |
+| 13 | Made-up names in examples and tests | Found on the way | Not started |
+| 14 | Explore: custom dates in a small box | Owner | Not started |
+| 15 | Category icons everywhere | Owner | Not started |
+| 16 | Factory reset button | Owner | Not started |
+| 17 | Release test pack | Owner | Not started |
+| 18 | No Import or Export on a phone | Owner | Not started |
+| 19 | Phone: buttons take less room | Owner | Not started |
+| 20 | Every screen built the same way | Owner | Not started |
+| 21 | One icon, one meaning | Owner | Not started |
+| 22 | Phone: rows spread evenly | Owner | Not started |
+
+**Order,** in eight steps, each released and looked at live before the next:
+
+| Step | Tasks |
+|---|---|
+| A. The standard | 20 (written part), 21 (the icon list) |
+| B. Quick fixes | 13, 1, 2, 5, 6 |
+| C. Icons | 21 (the rest), 15, 9 |
+| D. Forms | 4, 3, 11, then 12 |
+| E. Desktop layout and Explore | 14, 7, 8, 10 |
+| F. Phone | 18, 19, 22 |
+| G. Final pass | 20 (the sweep) |
+| H. Reset and test pack | 16, then 17 |
+
+12 comes after 11, which changes the same rows. 17 starts from 16 and must test the finished app.
+
+## How every task is done
+
+1. **Impact first:** what else uses the code, on the server, in the app, in the sync job and in the tests.
+2. **Code it.** Words, lists, rules, figures and icon names come from the server; the app only draws them.
+   Escape every value put into HTML. Validate before any write to the sheet.
+3. **Test it:** unit tests, browser tests, and a look at each changed screen at desktop and phone size, light and dark.
+   Add a test that fails without the change. Saving is tried on the made-up copy.
+4. **Release:** raise the version, deploy the server, push, watch CI to the end.
+5. **Look at it live,** then go to the next one. Update the table above.
+
+Useful commands and limits:
+
+- Unit tests: `node tests/support/run-all.cjs`. Browser tests: `node tests/e2e/support/run-e2e.cjs [names]`
+  (the whole suite in three parts at once).
+- Made-up copy: `make ledger-stand-in` from the repo root. Its data is invented and every start is fresh.
+- No app or API file over 500 lines, except `app/sections/add.js`, which must not grow.
+- A new app file goes in `LEDGER_MODULES` in `app/index.html`.
+- The version stands in `app/index.html`, `app/sw.js`, `api/app-config.gs` and some tests.
+- `api/appsscript.json` is not changed without the owner. Shipped migrations are never edited.
+
+---
+
+## 1. Open on the current month
+
+**Now:** the app opens on Home, but on the last month looked at. It opened on October in December.
+
+**Why:** `app/core/months.js` keeps the chosen month on the device (`lg_month`) and brings it back on every
+load until the calendar month changes.
+
+**Wanted:** opening the app's address shows Home on the current month.
+
+**How:** stop bringing the kept month back when the app is opened. Moving between screens keeps the chosen month,
+as now. A reload counts as opening, as it already does for the section (0.65). Remove the stored value and the
+code that only served it, and delete an old one left on a device.
+
+**Watch for:** the way back from a month the sheet no longer holds, and the change of month at midnight, both in
+the same file. Tests that expect the kept month.
+
+**Done when:** choose October, reload, and Home shows the current month. Going from October on Home to
+Transactions still shows October.
+
+## 2. New transaction works while the list loads
+
+**Found while fixing it:** a list already on screen stays there, dimmed, while another month loads, and the page ignored every press. That was the
+missed press; the missing button is the first load only. Both are fixed.
+
+**Then:** while Transactions is loading there is no New transaction button, so a press there does nothing.
+Confirmed on the made-up copy with answers held back 1.5 seconds: the screen had no button at all.
+
+**Why:** in `app/sections/transactions.js` the page head is drawn without its button until the list is there
+(`t.status !== 'ok'`); the button's words come with the list's answer (`primaryAction(d)`).
+
+**Wanted:** the button is there at once and works.
+
+**How:** draw it from what the app already holds (the form's options, or the last answer's words), also when the
+list failed to load. If the words have not arrived yet, the first load of the app is the only time it may be missing.
+Check the other screens with a "New ..." button for the same hole: Accounts, Recurring, Goals, Payees,
+Beneficiaries and Projects.
+
+**Done when:** with slow answers, pressing New transaction during loading opens the form, on both sizes.
+
+## 3. Category list opens over the form
+
+**Now:** in New transaction, opening Category pushes the other fields about. Payee and Who for open over the form.
+
+**Why:** the list is part of the form's grid (`.picker` in `app/sections/add-form.js`), and
+`app/style/ledger-system.css` lets the open field span five rows.
+
+**Wanted:** it behaves as Payee and Who for do: nothing moves.
+
+**How:** use the shared list in `app/core/combo.js` (0.66) or its placing code, which keeps a list inside the
+screen, the header, the dock and a phone's keyboard. Keep the search box, the icons, the group names and the
+arrow keys, Enter and Escape. Remove the five-row rule.
+
+**Watch for:** `add.js` may not grow. Recurring uses a plain list for "What it is": leave it, or change it on purpose.
+
+**Done when:** the position of every other field is the same with the list open and shut, at both sizes.
+
+## 4. Payee example text is not a real payee
+
+**Now:** an empty Payee box shows "Corner Grocer" in grey. That is a payee in the list, so the box looks filled in.
+
+**Why:** `placeholder: 'Corner Grocer'` in `api/payees-schema.gs`, for spending.
+
+**Wanted:** words that say what to do, such as "Search or add a payee". Check the word for income too.
+
+**Also:** the new recurring form shows the same example. The import's example column (`api/import-types.gs`) is a
+sample of a file and may keep a made-up name.
+
+**Done when:** no form shows a name as the example of a payee.
+
+## 5. Budget offers Copy only when there is something to copy
+
+**Now:** Budget always offers "Copy <month before>", even when that month has no targets. Pressing it answers
+"<month> has no targets to copy."
+
+**Why:** `copy_action` in `api/budgets-core.gs` is always sent. `copyBudget_` in `api/budgets-change.gs` works out
+how many there are only after the press.
+
+**Wanted:** the button shows only when a press would copy at least one target.
+
+**How:** the server sends `copy_action: null` otherwise; `app/sections/budget.js` already draws nothing for null.
+Use one shared rule for the view and the change: a target in force the month before, for an active spending
+category, that this month does not already have. Keep the server's messages for a press that comes too late.
+
+**Done when:** no button when the month before has no targets, or this month already has them all; the button
+otherwise, and it copies them.
+
+## 6. Confirm keeps Recurring highlighted
+
+**Now:** Confirm on Recurring opens the New transaction form. The trail reads "Recurring > New transaction", but the
+side menu highlights Transactions.
+
+**Wanted:** Recurring stays highlighted, in the side menu and in the phone's dock (under More), until the form is
+saved or left. The same goes for any other screen that opens this form and is named in its trail.
+
+**Where:** the highlighted entry is chosen in `app/core/nav.js` (`aria-current`); the form knows where it came from
+(`state.add.confirming`, in `app/core/state.js`).
+
+**Done when:** the trail and the menu always name the same screen, at both sizes.
+
+## 7. Accounts bars have one length of track
+
+**Now:** in "What you own" and "Held in" the grey tracks have different lengths (240, 221, 221, 254 and 240 px in
+one test), so the bars cannot be compared. Budget's "Essential and discretionary" does the same.
+
+**Why:** the track takes what the amount beside it leaves over, and amounts have different widths.
+
+**Wanted:** every track in a card has the same length.
+
+**How:** give the amounts of one card one column. The rows are `.meters > .row` in
+`app/style/ledger-system.css`; check every card that uses them.
+
+**Done when:** all tracks in one card measure the same, at both sizes, with long rupee amounts too.
+
+## 8. Settings, Rates text uses the full width
+
+**Now:** the text at the top of Settings, Rates turns to a new line at 53% of the card.
+
+**Why:** `.rate-intro` has `max-width: 76ch` in `app/style/ledger-additions.css`.
+
+**Wanted:** it uses the whole card, as "How this is worked out" does since 0.65. Look for other text with a
+`ch` limit: `.sub` (62ch) stands under every title.
+
+## 9. Savings icon carries no currency sign
+
+**Now:** a rupee savings account shows a £ icon.
+
+**Why:** the icon belongs to the kind of account and is stored with the list of account types in the sheet
+(`api/lookups-seed.gs`), so it is the same for every currency.
+
+**Wanted:** a savings icon without a currency sign, such as a piggy bank or a safe.
+
+**Watch for:** the live sheet already holds the old icon name. Changing the seed alone does not change the sheet:
+its name there is `coin`. Either draw `coin` without the £ (then nothing in the sheet changes), or have the server put the new one in. Check other icons with a £ in them.
+
+**Done when:** the live app shows the new icon for pounds and rupees alike.
+
+## 10. Projects does not repeat "transactions"
+
+**Now:** under the heading Transactions the row reads "0 transactions".
+
+**Wanted:** on a wide screen, where the column has its heading, only the number. On a phone, where there is no
+heading, the number with its word. One reads "1 transaction".
+
+**Where:** `api/projects-core.gs`, the projects view beside it, and `app/sections/projects.js`. Look for the same
+repetition in Payees and Beneficiaries.
+
+## 11. The Project field always shows
+
+**Now:** New transaction has no Project field, and nothing says why. The live app has no projects, and the field is
+hidden until there is one. That was deliberate; the silence was the gap.
+
+**Why:** the server sends no options while there is no project (`projectChoice_` in `api/projects-core.gs`), and
+`hasProjects` in `app/sections/project-field.js` then draws no field.
+
+**Wanted:** the field always shows, set to None, on the forms of a transaction, an account, a payee and a recurring
+transaction. With no projects its hint says so and gives a way to add one.
+
+**How:** the server always sends the field with None and the words. Choosing "Add a project" opens the New project
+form. What was typed in the first form must not be lost: come back to it afterwards with the new project chosen.
+If that proves too much, a hint with a link is enough, but it still may not lose what was typed.
+
+**Keep:** a category that cannot belong to a project shows no field. Closed projects are listed only where already used.
+Saving with None on purpose is different from saying nothing: the server fills it in only when nobody chose.
+
+**Also use the field in:** the import preview and bulk change, wherever they ask for a project.
+
+**Done when:** with no projects all four forms show it; adding one from there works and keeps the typed values.
+
+## 12. The last field of a form fills its row
+
+**Now:** when the last row of a form is not full, its last field keeps its normal width and the rest is blank.
+Owner's words: "description or notes covers 50% span while rest 50% is blank. It should show full in that case."
+
+**Rule:** the last field of a row that is not full fills the rest of that row. In every form.
+
+Measured at 1920 wide:
+
+| Form | Field | Width used |
+|---|---|---|
+| New transaction, Income, Transfer, Adjustment | Description | 50% |
+| New transaction, Spending, with no projects | Description | 50% |
+| New recurring transaction, with no projects | Payee | 75% |
+| New recurring transaction, with projects | Project | 50% |
+| New account, with no projects | Your share | 75% |
+| New payee | Name | 50% |
+| New payee, with projects | Project | 50% |
+| New goal | Reach it by | 50% |
+| New beneficiary | Birth year | 24% |
+| Import, every kind | What to import, and File | 50% |
+
+Task 11 changes some of these rows, so do 11 first, then measure again.
+
+**Not measured yet, so check them:** the edit form of each of these, revalue, reconcile and close on an account,
+a new category, bulk change, Export's choices, every kind of account and of goal (their fields differ), and widths
+between phone and desktop.
+
+**Where:** the grids are `.form`, `.add-form .form`, `.acc-form .form`, `.form-card .form` and `.form-card.imp` in
+`app/style/`. Prefer one rule for all of them. Fields come and go while typing, so it must hold without a list of cases.
+
+**Done when:** a browser test opens every form in every kind and finds no row with more than a gap left blank.
+
+## 13. Made-up names in examples and tests
+
+**Wanted:** every example text, sample and test uses made-up names, such as "Rent - Example Street".
+
+**How:** the owner's list of names to look for is not in this repo. Run the search on what is about to be committed, every time.
+
+## 14. Explore: custom dates in a small box
+
+**Now:** choosing Custom dates in Period adds From and To on a second row, where they stay.
+Owner's words: "It should ask then and there and after selection it should be hidden or removed to preserve the
+list of filter alignment."
+
+**Wanted:**
+
+1. Choosing **Custom dates...** opens a small box at the Period control, over the page, with From, To and Apply.
+   Nothing on the page moves.
+2. Apply closes it. The filters stay on one row, and Period itself shows the range: "15 Nov to 30 Dec 2026".
+3. Choosing Custom dates again opens the box with those dates.
+4. Escape, or a press elsewhere, closes it and changes nothing: Period goes back to what it was.
+5. The same on a phone, clear of the keyboard and the dock.
+
+**Where:** `_dates`, `datesSpan` and the date handling in `app/sections/explore.js`; `EXPLORE_CUSTOM`,
+`exploreSpans_`, `exploreDates_` in `api/explore-core.gs`; `api/explore-view.gs`.
+
+**Watch for:**
+
+- A browser's own list does not report choosing the same option twice, so step 3 needs an answer: for instance the
+  range as an option of its own, with Custom dates below it.
+- Choosing Custom dates now asks the server for this month so far straight away. It should ask only on Apply.
+- Apply is refused in place, with words, when From is after To or a date is missing.
+- The guard against asking again while drawing (`_drawing`, 0.66) was for the dates on the page. Remove it if unused.
+- Drilling into a row, filters and Back must keep the range.
+
+**Done when:** the filters stand in the same place before, during and after, and the figures are those of the range.
+
+## 15. Category icons everywhere
+
+**Now:** Home ("Where it went"), Transactions and Categories show a category's icon. Explore, Budget and Insights
+(Spending by category, What changed) do not. Owner's words: "make it standard."
+
+**Wanted:**
+
+- Everywhere the app lists categories, each shows the icon set on Categories.
+- In Explore, the other groupings show their own screen's icon: payee, account, beneficiary, project.
+- Budget: the icon on each group (Housing, Food). Subcategories stay indented without one, unless the owner asks.
+- Insights: in the figures, and beside the bars where there is room. Decide after a look at both sizes.
+
+**How:** the server sends the icon's name with each row (`explore-core.gs`, `explore-view.gs`, `budgets-core.gs`,
+`insights-core.gs`), from one shared function, with one fallback for "none" rows such as No payee or No project.
+The app draws it with `chip()`. Months that come back as monthly totals have the same icons.
+
+**Watch for:** sizes of answers and the cache; column alignment in `.rt` tables; two of these API files may be near 500 lines.
+
+**Done when:** a test goes through every list of categories and finds the icon Categories has.
+
+## 16. Factory reset button
+
+Owner's words: "on settings -> data - Add factory reset button that should wipe out all data from google excel sheet
+and database. Add a confirmation too."
+
+**Now:** only a command does it: `make reset` (`jobs/sync/reset.py` and `api/reset-core.gs`), behind a switch in
+the environment, a switch on the server (`LEDGER_RESET_ALLOWED`) and typed words. The app has no button.
+
+**The limit:** the database is on the owner's Mac, and the app cannot reach it. So it takes two steps:
+
+1. **The sheet, at once.** The button clears it and leaves a mark, "reset asked for", with an id.
+2. **The database, at the next sync.** The sync looks for the mark before anything else. It backs the database up,
+   empties it, then clears the mark and carries on.
+
+Until step 2, Settings, Data says: "The database will be cleared at the next sync."
+
+**Confirmation:** a box that names what goes, with counts ("75 transactions, 9 accounts"). The set phrase is typed
+out and the PIN is entered again. The button works only when both are filled in. Cancel is the default.
+
+**Goes:** transactions and their splits, accounts with their terms, valuations, checkpoints and reconciliations,
+payees, recurring, budgets, goals, projects and reports. The lists, categories and beneficiaries among them, go back
+to the starting set.
+
+**Stays:** settings, exchange rates, the sign-in log and the error log, as `make reset` does.
+
+**On the server:**
+
+- An action of its own, sharing the clearing code with `reset_data`. `make reset` keeps its own switches.
+- Order: session, lock, the words, then `checkLocked` before `checkPin`. A wrong PIN counts as a failed try.
+  The PIN is never logged.
+- The mark is written before the first row goes, so a run cut short is still known. The same request sent twice is
+  answered as done (as with `RESET_LAST_PROPERTY`).
+- The data version and epoch move, so no screen or cache shows the old data.
+
+**In the app:** changes waiting to be sent, on this and on any other device, must not be sent into the empty sheet.
+Kept screens are thrown away. When the page is served from the Mac (`make ledger-serve`) Settings has Sync now, so
+the database can be cleared straight after the sheet there.
+
+**In the sync:**
+
+- With the mark set, nothing is pulled, verified, pruned or restored before the database has been emptied. The danger
+  is the opposite order: old months coming back from the database, or the sync taking an empty sheet for a damaged one.
+- The backup goes first and must have worked, or the sync stops with nothing emptied. It goes in a folder git ignores.
+- A run cut short between the steps can be run again. `reset.py` already has a pending id of its own
+  (`RESET_PENDING`): use one idea for both.
+- Entries made after the reset and before the sync are new data and must survive.
+
+**No undo in the app.** A version of the sheet named beforehand (File, Version history) is a second way back; the README's
+*Going live* already asks for one. The backup lacks whatever was entered after the last sync; the box should say so.
+
+**Test:** only on the made-up copy and the test database. Update the README (it says the app has no button).
+
+**Done when:** on the copy, reset then sync leaves both sides empty and equal; an entry made in between is kept;
+a wrong phrase, a wrong PIN and a second press each do no harm; a cut at every step recovers.
+
+## 17. Release test pack
+
+**Purpose:** the end-to-end test run before every release.
+
+**Place:** `/Users/rohitphular/Data/personal/codebase/meridian/meridian-fulcrum/e2e-testing` (from the repo root:
+`e2e-testing/`). One file or several, with a short guide and one command to run it.
+
+**Decided by the owner:**
+
+- It runs against the **live app and the prod sheet** for now, because the app is not in real use yet.
+- It starts from a **factory reset**, a clean slate.
+- **No check** of what the sheet holds before clearing it: "no need of safeguards".
+- It covers create, read, change and delete for **every entity**, checks **every calculation** and **every operation**.
+- It runs in **Chrome at desktop size and again at phone size** (Chrome's phone emulation, with touch), each time in
+  full and from a clean slate.
+- It checks **both logic and UI**.
+
+**Before real data goes in (planned 1 January 2027): remind the owner.** From then on a run would wipe it, so the pack
+needs another target first, such as a test sheet or the made-up copy.
+
+### What it goes through
+
+1. **Reset,** then every screen in its empty state.
+2. **Each entity: add, see it, change it, delete or close it, and see it gone or closed.** Projects, beneficiaries, accounts
+   of every kind (pounds and rupees, a shared one, a debt), payees, categories, recurring transactions, transactions
+   (spending, income, transfer, adjustment), budget targets and goals.
+3. **The other operations:** splitting between people, a new payee while typing, confirming and skipping recurring,
+   revaluing and reconciling an account, closing and reopening, moving and merging payees, bulk change, undo, Recently deleted and restore,
+   import of each kind of file (and the same file twice; desktop only, task 18), export (desktop only), search and filters, months, custom dates, settings,
+   alerts, lock and sign-in, and entries made offline and sent later.
+4. **What must be refused:** missing and wrong values, deleting something in use, closing an account that holds money.
+5. **Calculations,** against figures worked out by hand and written in the pack, never against the app's own answer:
+   balances, net worth (shares and currencies), Home, budget and planned surplus, debts and their cost, goals and their pace,
+   each Insights view, Explore in every grouping and period, exchange rates, month totals.
+6. **The same figure in two places is the same:** Home, Insights, Explore, Budget and the list of transactions.
+7. **The database:** a sync, then sheet and database compared; the figures again after older months have left the sheet.
+
+### UI checks
+
+- **Automatic, on every screen and form, light and dark:** nothing cut off, overlapping or scrolling sideways; no half-empty
+  form rows (task 12); icons present (task 15); equal bar tracks (task 7); buttons big enough to tap; the right menu entry
+  highlighted; every screen follows the standard of task 20; no errors in the browser.
+- **By eye:** a screenshot of every screen at both sizes, looked through before each release.
+
+### How it is built
+
+- Build on `tests/e2e/support/browser.cjs` and what the present browser tests have learnt, but press real buttons and read the
+  screen, as a person would.
+- The owner **types the PIN** when a run starts. It is never kept in the pack, a log, a screenshot or the repo.
+- Made-up data only, and dates worked out from today, so the pack passes in any month.
+- Each step stands in a report as pass or fail, with a screenshot of a failure. Reports and screenshots are ignored by git.
+- A live answer takes 3 to 4 seconds, so a full run is long. Parts can be run alone, and a failed step says what was expected.
+- Everything it adds is recognisable as test data. It leaves the sheet as it found the clean slate: empty.
+
+**Limit:** Chrome's phone mode is not an iPhone. The keyboard and Safari can differ, so a short look on a real phone stays
+part of a release.
+
+**Done when:** the pack passes in full at both sizes on the live app, and a fault put in on purpose makes it fail.
+
+## 18. No Import or Export on a phone
+
+Owner's words: "Import option on modules should be hidden on the phone as imports are only possible via browser." Then: "same goes for export too."
+
+**Now:** a phone shows Import on every screen that has it, and it takes a good part of the first screen. Export is on
+Transactions, under More.
+
+**Wanted:** at phone size there is no way into Import: not on Accounts, Budget, Recurring, Payees, Beneficiaries and
+Projects, not on Transactions (Import statement, under More), and not in Settings, Data (the Import from CSV card).
+The same for Export, wherever it is offered. What is left on Transactions is laid out by task 19.
+Desktop and tablet keep it as it is.
+
+**How:** one rule for all of them, at the width where the app takes its phone layout (under 720 px), so a narrow browser window
+hides it too. The buttons left behind take the freed space: no half-empty row (task 12).
+
+**Watch for:** empty screens and messages that offer or mention an import; a window made narrow while an import is open
+must not lose it; the phone tests of the import and the export.
+
+**In the pack (17):** imports are tested at desktop size only. Export too. The phone run checks that neither shows.
+
+**Done when:** a browser test goes through every screen at phone size and finds no Import and no Export, and at desktop size finds them all.
+
+## 19. Phone: buttons take less room
+
+Owner's words, with a picture of Transactions on a phone: "These button on screen are occupying lot of space. you need to
+think when it comes to mobile device."
+
+**Now:** on Transactions the title, a full-width New transaction, the kind and the search, then Select and More take
+four rows, about 300 px with the header, before the first transaction. New transaction is there twice: the round New
+button in the dock does the same. Other screens are alike: Recurring and Beneficiaries stack two full-width buttons,
+and Budget stacks its two buttons and a form of four rows.
+
+**Wanted:** on a phone the content starts as high as it can, and nothing that can be done now is lost.
+
+**Proposed, one pattern for every screen:**
+
+1. **Title row:** the title on the left; on the right small icon buttons, at most two: the screen's own add (+) and "..." for the rest.
+2. **Transactions:** no New transaction button, as the dock has New. "..." opens a short menu with Select and Recently deleted.
+3. **Accounts, Recurring, Goals, Payees, Beneficiaries, Projects:** the wide "New ..." button becomes a + in the title row,
+   with its full name for screen readers. An empty screen keeps the wide button with its words, as nothing else is there.
+4. **Budget:** the target form is folded behind one "Set target" button. Copy goes under "...".
+5. **One row for finding:** filter and search side by side, as on Transactions now. Payees uses two rows today.
+6. Categories: Collapse all goes into the title row or beside the search.
+
+**Rules:** at least 44 px to tap; the menu opens over the page and moves nothing; it closes on Escape and on a press elsewhere;
+the keyboard's place goes back to its button. Under 720 px only: desktop and tablet stay as they are.
+
+**Watch for:** task 2 (the dock's New must work while a list loads); task 5 (Copy may not be there); task 18 (Import and Export are gone,
+so "..." may be empty and is then not drawn); selection mode, which has its own bar; long titles and 320 px wide phones; tests
+that press these buttons at phone size.
+
+**Done when:** on a 390 px wide phone the first transaction shows at least 100 px higher than now, every other screen has at most
+one row of controls under its title, and a browser test finds every action still reachable. Look at all screens, light and dark.
+
+## 20. Every screen built the same way
+
+Owner's words: "There should be consistency among all the screens to have better look and feel and this is applicable for
+both browser and mobile version."
+
+**Now:** the screens share their parts, but not the order or the words. Seen on 30 December:
+
+| What | How it differs |
+|---|---|
+| Save button of a form | "Add account" and "Add goal" have a plus; "Add payee", "Add project" and "Add beneficiary" a tick; recurring says only "Add" |
+| Leaving a form | "Cancel" on most, "Back to Recurring" when confirming, "Back to Budget" on import |
+| "How this is worked out" | Above the search on Projects and Beneficiaries, below it on Payees and Categories |
+| Figures at the top | A strip on Accounts, Budget, Debts, Recurring, Beneficiaries and Explore; none on Payees, Projects and Goals |
+| Line under a form's title | "Only the name is needed" on some, nothing on others |
+| Month control in the header | Shown on New recurring transaction, not on New transaction |
+| Filter labels | "Show", "Period" on Insights and Explore; no label on Transactions and Payees |
+| Icons in rows | On most lists; none on Explore, Budget and Insights (task 15) |
+| Fields in a form | Two or four to a row, with odd gaps (task 12) |
+
+**Wanted:** one standard, written down, that every screen follows, at desktop and at phone size.
+
+**The standard, proposed:**
+
+1. **Page, from the top:** title with one line under it, actions on the right; figures; filter and search in one row; notes
+   ("How this is worked out"); the list. A part a screen does not need is left out; the order never changes.
+2. **Actions:** the main one first, filled; the others outlined, in one fixed order. On a phone the pattern of task 19.
+3. **Lists:** icon, name with a line under it, columns, amount on the right, "..." at the end. Same height and spacing.
+4. **Forms:** the same grid, the last field fills its row, hints under fields, then save and Cancel. One icon and one wording for
+   saving a new record ("Add account") and one for a change ("Save changes").
+5. **Words:** the same word for the same thing on every screen, sent by the server.
+6. **Empty, loading and failed:** one look for each.
+7. **Lists to choose from, date boxes, menus and confirmations:** one look and one behaviour (tasks 3, 14, 19).
+8. **Space, corners, letter sizes and colours:** only from the shared values in `app/style/`, in light and dark.
+
+**How:**
+
+- **First, before the other tasks:** go through every screen and form at both sizes, side by side, and finish the table above. Write the
+  standard in the README. Tasks 1 to 19 then build to it.
+- **Last, before 16:** a sweep that brings the remaining screens into line, by changing the shared parts (`app/core/ui.js` and
+  `app/style/`), not each screen.
+- Remove styles that only one screen used.
+
+**Watch for:** consistent does not mean identical: Home and Insights are not lists and keep their own middle part. Keep the way
+things work that people have learnt, unless it breaks the standard.
+
+**Done when:** a browser test checks the order of the parts, the spacing, the buttons and the row pattern on every screen at both
+sizes, a sheet of all screens side by side looks like one app, and the pack (17) carries that test.
+
+## 21. One icon, one meaning
+
+Owner's words: "Use of icons is very very important and icons should be consistent to have better user experience."
+
+**Rule:** a thing or an action has one icon, everywhere, and an icon stands for one thing.
+
+**Now** (read from the code and the screens on 30 December; finish this list first):
+
+| What | How it differs |
+|---|---|
+| A payee | A shop in the menu, a question mark when its kind is not set, a dot for "No payee recorded" |
+| Saving a new record | A plus on some forms, a tick on others |
+| Copy (Budget) | A calendar, which says nothing about copying |
+| Coins | Exchange rates in Settings, and Net worth on Accounts |
+| Magnifying glass | Every search box, and the Explore screen in the menu |
+| Savings account | A coin with a pound sign, for rupees too (task 9) |
+| Categories | Icons on some lists, none on others (task 15) |
+| Accounts wallet | The Accounts screen, and the group Cash & Bank inside it |
+
+**Wanted:**
+
+1. **One list of icons** in one place: each screen, kind of record, action and state with its icon. Written in the README, and
+   used by the server and the app, so nothing picks its own.
+2. **Records:** a payee, account, category, beneficiary, project or goal shows the same icon in its own list, in Explore, Insights,
+   Budget, Home, Alerts, forms, lists to choose from and pages of its own.
+3. **Actions:** add, edit, delete, save, cancel, copy, import, export, repeat, restore, close and more each have one icon, with the same
+   word beside it. On a phone, where some buttons are an icon alone (task 19), each has a name for screen readers.
+4. **States:** done, to do, late, a warning and a failure each have one icon and one colour, and always words too.
+5. **Not set** has one icon, the same for payees, categories and projects, and is quiet.
+6. **Same drawing:** one size for each place, one line thickness, one kind of background, light and dark.
+7. **No icon that only decorates.** One that repeats the word beside it without helping is left out.
+
+**Open choices, to settle when the list is written:** Explore needs an icon other than the magnifying glass, such as a compass. Coins stay
+with one of rates and net worth. A new payee's kind is often not set, so its icon should be the shop, not a question mark.
+
+**Watch for:** the icons of categories and kinds of account are stored in the live sheet, so changing the starting list does not change
+them there (see task 9). The owner may have changed a category's icon: keep it. Names drawn but not used can go.
+
+**Done when:** a test reads the list and fails when a screen uses an icon that is not in it or uses one for something else, and a sheet of
+every icon with its uses, at both sizes and in both themes, has been looked at.
+
+## 22. Phone: rows spread evenly
+
+Owner's words, with a picture of the key under Home's bar on a phone: "there is space in the right side rather than evenly
+distributed. you need to ensure it is corrected for all the screens / sections."
+
+**Now:** the four words under the bar (Spending, Debt repaid, Invested, Left over) wrap to two rows of different lengths, bunched to the
+left. The second column does not line up and the right side is blank (87 and 110 px at 390 wide).
+
+**Why:** `.legend` (`app/style/ledger.css`, `.home-top .legend` in `ledger-pages.css`) is a line that wraps, so each item is as
+wide as its words.
+
+**Wanted:** two equal columns across the full width, lined up. On a wide screen one row, as now.
+
+**The others.** Every screen was measured at 390 wide with sample data, looking only for items that wrap to more rows:
+
+| Screen | What |
+|---|---|
+| Home | The key under the bar (above) |
+| Insights, Debt | The two buttons "What you owe" and "Repaid and what it cost" stand one above the other, each as wide as its words |
+| Categories | The badge under a long name (87 to 136 px blank): text that wraps, so leave it unless it looks wrong |
+
+Seen by eye in the same screenshots, single rows that fill only part of the width:
+
+| Screen | What |
+|---|---|
+| Transactions | Select and More on the right, blank on the left (gone with task 19) |
+| Categories | Collapse all alone on the right (task 19) |
+| Recurring | Expected income alone in its row, with a blank half beside it, above two others |
+
+**Not looked at yet:** the forms, a payee's and a project's own page, account actions, selection, Alerts with many kinds, Export and import
+(gone from phones with task 18), other widths (320 to 430), and long rupee amounts.
+
+**Rule for every screen on a phone:** items of one group stand in equal columns over the full width. Two, or four as two by two. An odd one
+out fills its row. Words do not decide the width. Buttons in a row share it equally. This belongs in the standard of task 20.
+
+**Watch for:** each item of the key opens its transactions and must stay 44 px to tap; long amounts in rupees; large letters set on the phone.
+
+**Done when:** a browser test measures every group on every screen and form at 320, 390 and 430 wide and finds no blank end, and the pack (17)
+carries that test.
+
+---
+
+## Seen in the same test, not on the list
+
+For the owner to add if wanted:
+
+- Typing part of a name in Payee and pressing Escape leaves it there, and saving would add it as a new payee.
+- On a wide screen Accounts has an empty space under Investments, beside Liabilities.
+- Budget's Progress bar shows the share of spending when there is no target, which can be taken for progress.
+- Alerts cover this month and the last only, while Recurring still shows older ones to confirm.
+- Explore's "A month on average" counts only months that have records, and says so only under How this is worked out.
+- Explore takes 3 to 4 seconds a change on the live app. The server's own part is about half a second.

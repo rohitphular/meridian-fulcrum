@@ -160,7 +160,7 @@ function server() {
   });
   runtime.ctx.bumpDataVersion_();
   const account = fields => post({ action: 'create_account', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).id;
-  const bank = account({ name: 'Lloyds', subtype_key: 'current', opening_balance: '5000' });
+  const bank = account({ name: 'Example Bank', subtype_key: 'current', opening_balance: '5000' });
   const card = account({ name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683', terms: { credit_limit: '3000', interest_rate: '24.9' } });
   const isa = account({ name: 'ISA', subtype_key: 'stocks-shares', opening_balance: '100' });
   const rupees = account({ name: 'HDFC', subtype_key: 'savings', currency_code: 'INR', opening_balance: '35200' });

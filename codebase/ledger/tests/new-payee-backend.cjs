@@ -23,7 +23,7 @@ function setup(options = {}) {
   const post = body => { clock.now += 1000; return runtime.post(body); };
   const account = fields => saved(post({ action: 'create_account', name: 'Account', institution: '', subtype_key: 'current', currency_code: 'GBP',
     ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields })).id;
-  const ids = { bank: account({ name: 'Lloyds', opening_balance: '1000' }), loan: account({ name: 'Lendable', subtype_key: 'personal-loan', opening_balance: '-1594' }),
+  const ids = { bank: account({ name: 'Example Bank', opening_balance: '1000' }), loan: account({ name: 'Lendable', subtype_key: 'personal-loan', opening_balance: '-1594' }),
     card: account({ name: 'Barclaycard', subtype_key: 'credit-card' }) };
   const spend = fields => saved(post({ action: 'create_transaction', occurred_at: '2026-12-20T18:30', subcategory_key: 'groceries', from_account_id: ids.bank, from_amount: '10', ...fields }));
   return { runtime, clock, ids, post, spend };
@@ -297,5 +297,5 @@ test('the router knows create_payee as a signed-in POST under the lock; each new
   saved(post(make({ name: 'Yellow Door' })));
   assert.equal(runtime.logs.some(line => /zebra|yellow|quayside/i.test(line)), false);
   assert.ok(runtime.logs.some(line => /^createPayee_: created=[0-9a-f-]{36}$/.test(line)) && runtime.logs.some(line => /^createPayee_: revived=[0-9a-f-]{36}$/.test(line)));
-  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.66');
+  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.67');
 });

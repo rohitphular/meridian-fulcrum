@@ -17,7 +17,7 @@ function server() {
   runtime.post({ action: 'seed_lookups' });
   const add = fields => runtime.post({ action: 'create_account', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).data.id;
   const ids = {
-    bank: add({ name: 'Lloyds', subtype_key: 'current', opening_balance: '1000' }),
+    bank: add({ name: 'Example Bank', subtype_key: 'current', opening_balance: '1000' }),
     savings: add({ name: 'Marcus', subtype_key: 'savings' }),
     rupees: add({ name: 'HDFC', subtype_key: 'savings', currency_code: 'INR' }),
     card: add({ name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }),
@@ -103,7 +103,7 @@ test('two currencies: a second amount with its own label; one currency: one amou
   assert.deepEqual(body, { subcategory_key: 'move-money', occurred_at: WHEN, description: '', from_account_id: ids.bank, from_amount: '500', to_account_id: ids.rupees, to_amount: '57,500' });
   const saved = runtime.post({ action: 'create_transaction', ...body });
   assert.equal(saved.ok, true, JSON.stringify(saved));
-  assert.equal(saved.data.message, 'Saved. Lloyds is now £500.00. HDFC is now ₹57,500.00.');
+  assert.equal(saved.data.message, 'Saved. Example Bank is now £500.00. HDFC is now ₹57,500.00.');
   // The second amount left empty: the server's sentence, nothing saved.
   const refused = runtime.post({ action: 'create_transaction', ...transactionBody({ ...cross, amount2: '' }, move, WHEN, f) });
   assert.deepEqual([refused.ok, refused.error], [false, 'to_amount_required']);   // it names the amount that is missing (0.42)
@@ -125,11 +125,11 @@ test('the server accepts exactly what the form sends for a repayment, borrowing 
   const { runtime, form, ids } = server();
   const f = form();
   const send = (key, fields) => runtime.post({ action: 'create_transaction', ...transactionBody(draft(fields), of(f, key), WHEN, f) });
-  assert.equal(send('debt-repayment', { amount: '100' }).data.message, 'Saved. Lloyds is now £900.00. Barclaycard is now −£583.00.');   // nothing chosen: the first of each list
-  assert.equal(send('borrowing', { amount: '600', from: ids.loan, to: ids.bank }).data.message, 'Saved. Lendable is now −£2,194.00. Lloyds is now £1,500.00.');
+  assert.equal(send('debt-repayment', { amount: '100' }).data.message, 'Saved. Example Bank is now £900.00. Barclaycard is now −£583.00.');   // nothing chosen: the first of each list
+  assert.equal(send('borrowing', { amount: '600', from: ids.loan, to: ids.bank }).data.message, 'Saved. Lendable is now −£2,194.00. Example Bank is now £1,500.00.');
   const up = transactionBody(draft({ amount: '12.34', to: ids.bank, from: ids.card }), of(f, 'balance-increase'), WHEN, f);
   assert.deepEqual(Object.keys(up).sort(), ['description', 'occurred_at', 'subcategory_key', 'to_account_id', 'to_amount']);   // a From left over from another category is not sent
-  assert.equal(runtime.post({ action: 'create_transaction', ...up }).data.message, 'Saved. Lloyds is now £1,512.34.');
+  assert.equal(runtime.post({ action: 'create_transaction', ...up }).data.message, 'Saved. Example Bank is now £1,512.34.');
   const down = transactionBody(draft({ amount: '12.34', from: ids.bank, to: ids.card }), of(f, 'balance-decrease'), WHEN, f);
   assert.deepEqual(Object.keys(down).sort(), ['description', 'from_account_id', 'from_amount', 'occurred_at', 'subcategory_key']);
   assert.equal(runtime.post({ action: 'create_transaction', ...down }).ok, true);
@@ -180,7 +180,7 @@ test('Transactions draws a transfer row as the server wrote it: From → To and 
   const { runtime, ids } = server();
   runtime.post({ action: 'create_transaction', subcategory_key: 'move-money', occurred_at: WHEN, from_account_id: ids.bank, from_amount: '500', to_account_id: ids.rupees, to_amount: '57500' });
   const row = runtime.get({ action: 'view_transactions', month: '2026-12' }).data.days[0].rows[0];
-  assert.deepEqual([row.title, row.line, row.amount_text, row.small_text], ['Move money', 'Lloyds → HDFC', '£500.00', '→ ₹57,500.00']);
+  assert.deepEqual([row.title, row.line, row.amount_text, row.small_text], ['Move money', 'Example Bank → HDFC', '£500.00', '→ ₹57,500.00']);
   const source = sectionSource('transactions');
   assert.ok(source.includes("row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`"));
   assert.equal(source.includes('→') || source.includes('\\u2192'), false);   // the arrow is the server's

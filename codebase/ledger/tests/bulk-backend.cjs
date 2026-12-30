@@ -18,7 +18,7 @@ function setup() {
   const account = fields => saved(post({ action: 'create_account', name: 'Account', institution: '', subtype_key: 'current', currency_code: 'GBP',
     ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields })).id;
   const ids = {
-    bank: account({ name: 'Lloyds', opening_balance: '1000' }), savings: account({ name: 'Marcus', subtype_key: 'savings' }),
+    bank: account({ name: 'Example Bank', opening_balance: '1000' }), savings: account({ name: 'Marcus', subtype_key: 'savings' }),
     card: account({ name: 'Barclaycard', subtype_key: 'credit-card' }), shares: account({ name: 'Trading212', subtype_key: 'stocks-shares' }),
   };
   const tx = fields => saved(post({ action: 'create_transaction', occurred_at: '2026-12-20T18:30', ...fields }));
@@ -517,7 +517,7 @@ test('Recently deleted: the last 30 days, last deleted first, each with Restore 
   assert.deepEqual([view.count, view.summary], [2, '2 transactions deleted in the last 30 days']);
   assert.match(view.hint, /exactly as it was/);
   const [closed, tesco] = view.rows;
-  assert.deepEqual([tesco.title, tesco.line, tesco.amount_text, tesco.deleted_text, tesco.locked_text], ['Tesco', 'Sun 20 Dec \u00b7 Groceries \u00b7 Lloyds \u00b7 weekly', '\u2212\u00a39.80', 'Deleted 21 Dec 2026', '']);
+  assert.deepEqual([tesco.title, tesco.line, tesco.amount_text, tesco.deleted_text, tesco.locked_text], ['Tesco', 'Sun 20 Dec \u00b7 Groceries \u00b7 Example Bank \u00b7 weekly', '\u2212\u00a39.80', 'Deleted 21 Dec 2026', '']);
   assert.deepEqual(tesco.actions, [{ key: 'restore', label: 'Restore', icon: 'undo' }]);
   assert.deepEqual(closed.actions, []);
   assert.match(closed.locked_text, /Marcus is closed, so it cannot be brought back/);
@@ -577,8 +577,8 @@ test('a goal\u2019s pace and what needs attention read the live rows: a restore 
 test('the version is 0.34, in the backend, the page and the worker', () => {
   const fs = require('node:fs'), path = require('node:path');
   const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.66';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.66';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.66';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.66');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.67';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.67';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.67';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.67');
 });

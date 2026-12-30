@@ -21,7 +21,7 @@ function setup(options = {}) {
   });
   runtime.ctx.bumpDataVersion_();
   const ids = {
-    bank:    add(runtime, { name: 'Lloyds', opening_balance: '1000' }),
+    bank:    add(runtime, { name: 'Example Bank', opening_balance: '1000' }),
     savings: add(runtime, { name: 'Marcus', subtype_key: 'savings', opening_balance: '250' }),
     rupees:  add(runtime, { name: 'HDFC', subtype_key: 'savings', currency_code: 'INR', opening_balance: '0' }),
     card:    add(runtime, { name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }),
@@ -87,7 +87,7 @@ test('a spend with a new name adds one payee with only a name, and the transacti
   assert.equal(stored(runtime)[0].payee_id, row.id);
   assert.deepEqual(data.payee, { id: row.id, name: "Sainsbury's", created: true, revived: false });
   assert.equal(data.transaction.payee_id, row.id);
-  assert.match(data.message, /^Saved\. New payee “Sainsbury's” added\. Lloyds is now £990\.00\.$/);
+  assert.match(data.message, /^Saved\. New payee “Sainsbury's” added\. Example Bank is now £990\.00\.$/);
 });
 
 test('a payee added with a transaction takes its location when one was given', () => {
@@ -521,10 +521,10 @@ test('view_transactions: the payee is the main text of a row, and search finds a
   const c = saved(post(spend(ids, { description: 'Corner shop' }))).id;
   const d = saved(post(spend(ids))).id;
   const rows = Object.fromEntries(listed(runtime).map(row => [row.id, row]));
-  assert.deepEqual([rows[a].title, rows[a].line, rows[a].payee_name], ["Sainsbury's", 'Groceries · Lloyds · weekly shop', "Sainsbury's"]);
-  assert.deepEqual([rows[b].title, rows[b].line], ['Tesco', 'Groceries · Lloyds']);
-  assert.deepEqual([rows[c].title, rows[c].line, rows[c].payee_name], ['Corner shop', 'Groceries · Lloyds', '']);
-  assert.deepEqual([rows[d].title, rows[d].line], ['Groceries', 'Lloyds']);
+  assert.deepEqual([rows[a].title, rows[a].line, rows[a].payee_name], ["Sainsbury's", 'Groceries · Example Bank · weekly shop', "Sainsbury's"]);
+  assert.deepEqual([rows[b].title, rows[b].line], ['Tesco', 'Groceries · Example Bank']);
+  assert.deepEqual([rows[c].title, rows[c].line, rows[c].payee_name], ['Corner shop', 'Groceries · Example Bank', '']);
+  assert.deepEqual([rows[d].title, rows[d].line], ['Groceries', 'Example Bank']);
   const found = q => saved(runtime.get({ action: 'view_transactions', month: '2026-12', q })).days.flatMap(day => day.rows).map(row => row.id);
   assert.deepEqual(found('sainsbury'), [a]);
   assert.deepEqual(found('TESCO'), [b]);

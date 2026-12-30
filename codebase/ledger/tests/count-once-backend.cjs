@@ -25,7 +25,7 @@ function setup() {
   const ok = response => { assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
   const account = fields => ok(post({ action: 'create_account', name: 'Account', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields })).id;
   const ids = {
-    bank:   account({ name: 'Lloyds', opening_balance: '5000' }),
+    bank:   account({ name: 'Example Bank', opening_balance: '5000' }),
     rupees: account({ name: 'HDFC', subtype_key: 'savings', currency_code: 'INR', opening_balance: '500000' }),
     card:   account({ name: 'Barclaycard', subtype_key: 'credit-card' }),
     later:  account({ name: 'Klarna', subtype_key: 'bnpl' }),

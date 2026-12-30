@@ -29,7 +29,7 @@ function setup() {
   return { runtime, clock, ids };
 }
 function add(runtime, fields) {
-  const response = runtime.post({ action: 'create_account', name: 'Lloyds Bank', institution: '', subtype_key: 'current', currency_code: 'GBP',
+  const response = runtime.post({ action: 'create_account', name: 'Example Bank Bank', institution: '', subtype_key: 'current', currency_code: 'GBP',
     ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields });
   assert.equal(response.ok, true, JSON.stringify(response));
   return response.data.id;
@@ -456,7 +456,7 @@ test('tracking_from may move back, but never past the account\'s first transacti
 
 test('a tab named transactions left by the old app is set aside, untouched', () => {
   const { Sheet } = require('./support/gas-runtime.cjs');
-  const old = new Sheet('transactions', [['date', 'type', 'amount', 'account', 'category'], ['2025-01-01', 'money-out', 5, 'Lloyds', 'Food']]);
+  const old = new Sheet('transactions', [['date', 'type', 'amount', 'account', 'category'], ['2025-01-01', 'money-out', 5, 'Example Bank', 'Food']]);
   const runtime = gasRuntime({ clock: { now: NOON }, sheets: [old] });
   runtime.post({ action: 'seed_lookups' });
   // A read writes nothing (0.47): the old tab reads as an empty one, and stays where it is.
@@ -466,7 +466,7 @@ test('a tab named transactions left by the old app is set aside, untouched', () 
   const bank = add(runtime, {});
   saved(runtime.post(tx({ subcategory_key: 'groceries', from_account_id: bank, from_amount: '20.00' })));
   assert.equal(old.name, 'old_transactions');
-  assert.deepEqual(old.rows[1], ['2025-01-01', 'money-out', 5, 'Lloyds', 'Food']);
+  assert.deepEqual(old.rows[1], ['2025-01-01', 'money-out', 5, 'Example Bank', 'Food']);
   assert.equal(tab(runtime, 'transactions').rows[0].includes('from_account_id'), true);
   assert.equal(stored(runtime).length, 1);
 });

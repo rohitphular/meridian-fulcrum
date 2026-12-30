@@ -26,7 +26,7 @@ function setup() {
   });
   runtime.ctx.bumpDataVersion_();
   const ids = {
-    bank:    add(runtime, { name: 'Lloyds', opening_balance: '5000' }),
+    bank:    add(runtime, { name: 'Example Bank', opening_balance: '5000' }),
     savings: add(runtime, { name: 'Marcus', subtype_key: 'savings', opening_balance: '250' }),
     rupees:  add(runtime, { name: 'ICICI', subtype_key: 'savings', currency_code: 'INR', opening_balance: '100000' }),
     card:    add(runtime, { name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }),
@@ -63,7 +63,7 @@ function refused(runtime, body, code) {
   return response;
 }
 
-const monthly = (fields = {}) => ({ action: 'create_recurring', name: 'Rent - OakHill', subcategory_key: 'rent', amount: '1000', frequency: 'monthly', day_of_month: '1', start_on: '2026-08-01', end_on: '', ...fields });
+const monthly = (fields = {}) => ({ action: 'create_recurring', name: 'Rent - OldMill', subcategory_key: 'rent', amount: '1000', frequency: 'monthly', day_of_month: '1', start_on: '2026-08-01', end_on: '', ...fields });
 const salary = ids => monthly({ name: 'Salary - Vega', subcategory_key: 'monthly-pay', to_account_id: ids.bank, amount: '6400', day_of_month: '24' });
 const rent = (ids, fields = {}) => monthly({ from_account_id: ids.bank, ...fields });
 const repayment = (ids, fields = {}) => monthly({ name: 'Lendable repayment', subcategory_key: 'debt-repayment', from_account_id: ids.bank, to_account_id: ids.loan, amount: '500', ...fields });
@@ -131,10 +131,10 @@ test('quarterly from March on the 1st falls in March, June, September and Decemb
 test('create_recurring stores a template row and never a transaction', () => {
   const { runtime, ids, post } = setup();
   const data = saved(post(rent(ids, { notes: 'flat 2' })));
-  assert.equal(data.message, 'Added Rent - OakHill.');
+  assert.equal(data.message, 'Added Rent - OldMill.');
   const [row] = objects(runtime, 'recurring_transactions');
   assert.deepEqual([row.name, row.subcategory_key, row.from_account_id, row.to_account_id, row.amount, row.frequency, row.day_of_month, row.day_of_week, row.month_of_year, row.start_on, row.end_on, row.payee_id, row.is_active, row.notes, row.deleted_at],
-    ['Rent - OakHill', 'rent', ids.bank, '', 1000, 'monthly', 1, '', '', '2026-08-01', '', '', true, 'flat 2', '']);
+    ['Rent - OldMill', 'rent', ids.bank, '', 1000, 'monthly', 1, '', '', '2026-08-01', '', '', true, 'flat 2', '']);
   assert.ok(row.id === data.id && row.created_at === row.updated_at);
   // The tab has every column of the specification, then the sync columns.
   assert.deepEqual([...tab(runtime, 'recurring_transactions').rows[0]], ['name', 'subcategory_key', 'from_account_id', 'to_account_id', 'amount', 'frequency', 'day_of_month',
@@ -199,12 +199,12 @@ test('the accounts follow the subcategory exactly as on a transaction: a debt re
 
 test('a payee follows the transaction rules: a new name is added, a known one reused, and a transfer has none', () => {
   const { runtime, ids, post } = setup();
-  const data = saved(post(rent(ids, { payee_name: 'OakHill Lettings' })));
-  assert.equal(data.message, 'Added Rent - OakHill. New payee “OakHill Lettings” added.');
+  const data = saved(post(rent(ids, { payee_name: 'OldMill Lettings' })));
+  assert.equal(data.message, 'Added Rent - OldMill. New payee “OldMill Lettings” added.');
   const payee = objects(runtime, 'payees')[0];
-  assert.deepEqual([payee.name, payee.is_active], ['OakHill Lettings', true]);
+  assert.deepEqual([payee.name, payee.is_active], ['OldMill Lettings', true]);
   assert.equal(objects(runtime, 'recurring_transactions')[0].payee_id, payee.id);
-  saved(post(rent(ids, { name: 'Service charge', subcategory_key: 'service-charge', payee_name: ' oakhill lettings ' })));
+  saved(post(rent(ids, { name: 'Service charge', subcategory_key: 'service-charge', payee_name: ' oldmill lettings ' })));
   assert.equal(objects(runtime, 'payees').length, 1);
   assert.equal(objects(runtime, 'recurring_transactions')[1].payee_id, payee.id);
   refused(runtime, repayment(ids, { payee_name: 'Lendable' }), 'payee_not_allowed');
@@ -220,31 +220,31 @@ test('a payee follows the transaction rules: a new name is added, a known one re
 test('an occurrence with a matching transaction is done and shows the actual amount; deleted, it is due again', () => {
   const { runtime, ids, post } = setup();
   const id = saved(post(rent(ids))).id;
-  let row = rowOf(view(runtime), 'Rent - OakHill');
+  let row = rowOf(view(runtime), 'Rent - OldMill');
   assert.deepEqual([row.date, row.day, row.month_short, row.status, row.badge, row.amount_text, row.small_text], ['2026-12-01', '1', 'Dec', 'due', null, '−£1,000.00', 'expected']);
-  assert.equal(row.line, 'Rent · Lloyds');
+  assert.equal(row.line, 'Rent · Example Bank');
   // Due: Confirm is there with what the add form starts from.
-  assert.deepEqual(row.confirm.prefill, { recurring_id: id, name: 'Rent - OakHill', subcategory_key: 'rent', from_account_id: ids.bank, to_account_id: '', amount: '1000.00', payee_name: '', project_id: '', description: 'Rent - OakHill', payee_hint: '', date: '2026-12-01', possible: null,
-    occurred_at: '2026-12-01T09:00', note: 'Confirming Rent - OakHill, expected 1 Dec 2026. Change anything that was different, then save.', back_label: 'Back to Recurring' });
+  assert.deepEqual(row.confirm.prefill, { recurring_id: id, name: 'Rent - OldMill', subcategory_key: 'rent', from_account_id: ids.bank, to_account_id: '', amount: '1000.00', payee_name: '', project_id: '', description: 'Rent - OldMill', payee_hint: '', date: '2026-12-01', possible: null,
+    occurred_at: '2026-12-01T09:00', note: 'Confirming Rent - OldMill, expected 1 Dec 2026. Change anything that was different, then save.', back_label: 'Back to Recurring' });
   assert.equal(row.confirm.label, 'Confirm');
 
   // Confirmed with a slightly different amount: the transaction carries the id.
   const tx = saved(post(confirm(ids, id, { from_amount: '1012.50', occurred_at: '2026-12-03T10:00' })));
   assert.equal(objects(runtime, 'transactions')[0].recurring_id, id);
-  row = rowOf(view(runtime), 'Rent - OakHill');
+  row = rowOf(view(runtime), 'Rent - OldMill');
   assert.deepEqual([row.status, row.badge, row.amount_text, row.small_text, row.confirm], ['done', { label: 'done', tone: 'positive' }, '−£1,000.00', 'actual £1,012.50', null]);
   assert.equal(runtime.ctx.matchOccurrence_({ id, frequency: 'monthly', subcategory_key: 'rent' }, '2026-12-01').id, tx.id);
   // Another month is not this one.
   assert.equal(runtime.ctx.matchOccurrence_({ id, frequency: 'monthly', subcategory_key: 'rent' }, '2026-11-01'), null);
-  assert.equal(rowOf(view(runtime, '2026-11'), 'Rent - OakHill').status, 'due');
+  assert.equal(rowOf(view(runtime, '2026-11'), 'Rent - OldMill').status, 'due');
 
   // Editing the confirmed transaction keeps the link.
   const edited = saved(post({ action: 'update_transaction', id: tx.id, expected_updated_at: tx.transaction.updated_at, subcategory_key: 'rent', from_account_id: ids.bank, from_amount: '1015', occurred_at: '2026-12-03T10:00' }));
   assert.equal(objects(runtime, 'transactions')[0].recurring_id, id);
-  assert.equal(rowOf(view(runtime), 'Rent - OakHill').small_text, 'actual £1,015.00');
+  assert.equal(rowOf(view(runtime), 'Rent - OldMill').small_text, 'actual £1,015.00');
 
   saved(post({ action: 'delete_transaction', id: tx.id, expected_updated_at: edited.transaction.updated_at }));
-  row = rowOf(view(runtime), 'Rent - OakHill');
+  row = rowOf(view(runtime), 'Rent - OldMill');
   assert.deepEqual([row.status, row.small_text, row.confirm === null], ['due', 'expected', false]);
   assert.equal(runtime.ctx.matchOccurrence_({ id, frequency: 'monthly', subcategory_key: 'rent' }, '2026-12-01'), null);
 });
@@ -294,11 +294,11 @@ const update = (item, fields = {}) => ({ action: 'update_recurring', id: item.id
 
 test('update_recurring replaces the row; a stale copy and an unknown id are refused', () => {
   const { runtime, ids, post } = setup();
-  saved(post(rent(ids, { payee_name: 'OakHill Lettings' })));
-  let item = itemOf(view(runtime), 'Rent - OakHill');
-  assert.deepEqual(item.form, { name: 'Rent - OakHill', subcategory_key: 'rent', from_account_id: ids.bank, to_account_id: '', amount: '1000', frequency: 'monthly',
-    day_of_month: '1', day_of_week: '', month_of_year: '', start_on: '2026-08-01', end_on: '', payee_name: 'OakHill Lettings', project_id: '' });
-  assert.deepEqual([item.amount_locked, item.can_stop, item.line], [false, true, 'Rent · Lloyds · Monthly on the 1st']);
+  saved(post(rent(ids, { payee_name: 'OldMill Lettings' })));
+  let item = itemOf(view(runtime), 'Rent - OldMill');
+  assert.deepEqual(item.form, { name: 'Rent - OldMill', subcategory_key: 'rent', from_account_id: ids.bank, to_account_id: '', amount: '1000', frequency: 'monthly',
+    day_of_month: '1', day_of_week: '', month_of_year: '', start_on: '2026-08-01', end_on: '', payee_name: 'OldMill Lettings', project_id: '' });
+  assert.deepEqual([item.amount_locked, item.can_stop, item.line], [false, true, 'Rent · Example Bank · Monthly on the 1st']);
   const data = saved(post(update(item, { name: 'Rent', amount: '1050', day_of_month: '3', end_on: '2027-03-31' })));
   assert.equal(data.message, 'Saved Rent.');
   const row = objects(runtime, 'recurring_transactions')[0];
@@ -309,7 +309,7 @@ test('update_recurring replaces the row; a stale copy and an unknown id are refu
   refused(runtime, update(item, { name: 'Again' }), 'stale_write');
   refused(runtime, { ...update(item), id: 'no-such' }, 'recurring_not_found');
   item = itemOf(view(runtime), 'Rent');
-  assert.equal(item.line, 'Rent · Lloyds · Monthly on the 3rd · ends 31 Mar 2027');
+  assert.equal(item.line, 'Rent · Example Bank · Monthly on the 3rd · ends 31 Mar 2027');
   refused(runtime, update(item, { amount: '0' }), 'recurring_amount_invalid');
   saved(post(update(item, { payee_name: '' })));
   assert.equal(objects(runtime, 'recurring_transactions')[0].payee_id, '');
@@ -319,7 +319,7 @@ test('the amount cannot change after one confirmation: recurring_amount_locked s
   const { runtime, ids, post } = setup();
   const id = saved(post(rent(ids))).id;
   const tx = saved(post(confirm(ids, id)));
-  let item = itemOf(view(runtime), 'Rent - OakHill');
+  let item = itemOf(view(runtime), 'Rent - OldMill');
   assert.equal(item.amount_locked, true);
   assert.match(item.locked_reason, /stop this one and add another/);
   const response = refused(runtime, update(item, { amount: '1100' }), 'recurring_amount_locked');
@@ -339,24 +339,24 @@ test('stop_recurring ends it today: still listed in past months and this one, ab
   const { runtime, ids, post } = setup();
   saved(post(rent(ids)));
   saved(post(rent(ids, { name: 'Gym', subcategory_key: 'groceries', amount: '30', day_of_month: '28' })));
-  const item = itemOf(view(runtime), 'Rent - OakHill');
+  const item = itemOf(view(runtime), 'Rent - OldMill');
   refused(runtime, { action: 'stop_recurring', id: item.id, expected_updated_at: 'old' }, 'stale_write');
   refused(runtime, { action: 'stop_recurring', id: 'no-such', expected_updated_at: item.updated_at }, 'recurring_not_found');
   const data = saved(post({ action: 'stop_recurring', id: item.id, expected_updated_at: item.updated_at }));
-  assert.deepEqual([data.end_on, data.message], [TODAY, 'Rent - OakHill ends today. Past months still show it.']);
+  assert.deepEqual([data.end_on, data.message], [TODAY, 'Rent - OldMill ends today. Past months still show it.']);
   const row = objects(runtime, 'recurring_transactions')[0];
   assert.deepEqual([row.end_on, row.is_active, row.deleted_at], [TODAY, true, '']);
-  assert.ok(rowOf(view(runtime, '2026-11'), 'Rent - OakHill') !== undefined);
-  assert.ok(rowOf(view(runtime, '2026-12'), 'Rent - OakHill') !== undefined);
-  assert.equal(rowOf(view(runtime, '2027-01'), 'Rent - OakHill'), undefined);
+  assert.ok(rowOf(view(runtime, '2026-11'), 'Rent - OldMill') !== undefined);
+  assert.ok(rowOf(view(runtime, '2026-12'), 'Rent - OldMill') !== undefined);
+  assert.equal(rowOf(view(runtime, '2027-01'), 'Rent - OldMill'), undefined);
   assert.ok(rowOf(view(runtime, '2027-01'), 'Gym') !== undefined);
   // One that falls later this month is gone from this month too.
   const gym = itemOf(view(runtime), 'Gym');
   saved(post({ action: 'stop_recurring', id: gym.id, expected_updated_at: gym.updated_at }));
   assert.equal(rowOf(view(runtime), 'Gym'), undefined);
   // It is still in the list of everything, and cannot be stopped twice.
-  const stopped = itemOf(view(runtime), 'Rent - OakHill');
-  assert.deepEqual([stopped.can_stop, stopped.line], [false, 'Rent · Lloyds · Monthly on the 1st · ends 21 Dec 2026']);
+  const stopped = itemOf(view(runtime), 'Rent - OldMill');
+  assert.deepEqual([stopped.can_stop, stopped.line], [false, 'Rent · Example Bank · Monthly on the 1st · ends 21 Dec 2026']);
   refused(runtime, { action: 'stop_recurring', id: stopped.id, expected_updated_at: stopped.updated_at }, 'recurring_stopped');
 });
 
@@ -377,14 +377,14 @@ test('the figures: salary 6,400, rent 1,000, a repayment 500 and a transfer to s
   assert.equal(figure(data, 'commitments').note, 'bills and debt repayments');
   // By date, each with its sign: income +, spending −, a transfer none.
   assert.deepEqual(data.rows.map(row => [row.day, row.name, row.amount_text, row.tone, row.line]), [
-    ['1', 'Lendable repayment', '£500.00', '', 'Debt repayment · Lloyds → Lendable'],
-    ['1', 'Rent - OakHill', '−£1,000.00', '', 'Rent · Lloyds'],
-    ['24', 'Salary - Vega', '+£6,400.00', 'pos', 'Monthly pay · Lloyds'],
-    ['26', 'To savings', '£200.00', '', 'Move money · Lloyds → Marcus'],
+    ['1', 'Lendable repayment', '£500.00', '', 'Debt repayment · Example Bank → Lendable'],
+    ['1', 'Rent - OldMill', '−£1,000.00', '', 'Rent · Example Bank'],
+    ['24', 'Salary - Vega', '+£6,400.00', 'pos', 'Monthly pay · Example Bank'],
+    ['26', 'To savings', '£200.00', '', 'Move money · Example Bank → Marcus'],
   ]);
   assert.deepEqual([data.count, data.month, data.month_label, data.sub, data.how.lines[0]], [4, '2026-12', 'December 2026', '4 expected \u00b7 2 to confirm', 'Nothing is posted until you confirm it.']);   // facts on the line, the rule behind the disclosure (0.46)
   // A confirmed item still counts as expected, at its expected amount.
-  saved(post(confirm(ids, itemOf(data, 'Rent - OakHill').id, { from_amount: '1040' })));
+  saved(post(confirm(ids, itemOf(data, 'Rent - OldMill').id, { from_amount: '1040' })));
   assert.equal(figure(view(runtime), 'commitments').amount, '1500.00');
   // Commitments above income: the figure is red.
   saved(post(rent(ids, { name: 'School fees', amount: '6000', day_of_month: '15' })));
@@ -398,15 +398,15 @@ test('the figures: salary 6,400, rent 1,000, a repayment 500 and a transfer to s
 
 test('an INR commitment is converted for the figure and shown in INR in its row', () => {
   const { runtime, ids, post } = setup();
-  saved(post(monthly({ name: 'Service charge - Rosa Oasis', subcategory_key: 'service-charge', from_account_id: ids.rupees, amount: '5573', day_of_month: '10' })));
-  saved(post(monthly({ name: 'Rent received - Rosa Oasis', subcategory_key: 'rent-received', to_account_id: ids.rupees, amount: '37000' })));
+  saved(post(monthly({ name: 'Service charge - Rose Villa', subcategory_key: 'service-charge', from_account_id: ids.rupees, amount: '5573', day_of_month: '10' })));
+  saved(post(monthly({ name: 'Rent received - Rose Villa', subcategory_key: 'rent-received', to_account_id: ids.rupees, amount: '37000' })));
   const data = view(runtime);
   const expected = Number((5573 * GBP / INR).toFixed(2));   // 48.46
   assert.equal(expected, 48.46);
   assert.deepEqual([figure(data, 'commitments').amount, figure(data, 'commitments').text], ['48.46', '£48']);
   assert.equal(figure(data, 'income').amount, (37000 * GBP / INR).toFixed(2));
-  assert.equal(rowOf(data, 'Service charge - Rosa Oasis').amount_text, '−₹5,573.00');
-  assert.equal(rowOf(data, 'Rent received - Rosa Oasis').amount_text, '+₹37,000.00');
+  assert.equal(rowOf(data, 'Service charge - Rose Villa').amount_text, '−₹5,573.00');
+  assert.equal(rowOf(data, 'Rent received - Rose Villa').amount_text, '+₹37,000.00');
   assert.equal(data.note, '');
   // In rupees the same figures are the rupee amounts.
   saved(post({ action: 'update_setting', key: 'display_currency', value: 'INR' }));
@@ -431,7 +431,7 @@ test('a currency with no rate is left out of the figures with a note, and the ro
 test('merging a payee used by a recurring row points the row at the survivor; a payee on a recurring row is retired, not removed', () => {
   const { runtime, ids, post } = setup();
   saved(post(rent(ids, { payee_name: 'Oak Hill' })));
-  saved(post(rent(ids, { name: 'Service charge', subcategory_key: 'service-charge', payee_name: 'OakHill Lettings' })));
+  saved(post(rent(ids, { name: 'Service charge', subcategory_key: 'service-charge', payee_name: 'OldMill Lettings' })));
   const payee = name => objects(runtime, 'payees').find(row => row.name === name);
   const listed = name => saved(runtime.get({ action: 'view_payees' })).rows.find(row => row.name === name);
   // Never on a transaction, but expected again: it is in use.
@@ -440,24 +440,24 @@ test('merging a payee used by a recurring row points the row at the survivor; a 
   assert.match(row.line, /on 1 recurring transaction/);
   assert.match(row.retire.ask, /^Retire Oak Hill\?/);
 
-  const from = payee('Oak Hill'), into = payee('OakHill Lettings');
+  const from = payee('Oak Hill'), into = payee('OldMill Lettings');
   const data = saved(post({ action: 'merge_payee', from_id: from.id, into_id: into.id, expected_updated_at: from.updated_at }));
   assert.deepEqual([data.moved, data.moved_recurring], [0, 1]);
   const rows = objects(runtime, 'recurring_transactions');
   assert.deepEqual(rows.map(r => r.payee_id), [into.id, into.id]);
   assert.ok(rows[0].updated_at > rows[0].created_at);
-  assert.equal(itemOf(view(runtime), 'Rent - OakHill').form.payee_name, 'OakHill Lettings');
-  assert.match(listed('OakHill Lettings').line, /on 2 recurring transactions/);
+  assert.equal(itemOf(view(runtime), 'Rent - OldMill').form.payee_name, 'OldMill Lettings');
+  assert.match(listed('OldMill Lettings').line, /on 2 recurring transactions/);
 
   // Retiring keeps it on the rows that have it, and an edit of such a row keeps it too.
-  const retired = saved(post({ action: 'retire_payee', id: into.id, expected_updated_at: payee('OakHill Lettings').updated_at }));
+  const retired = saved(post({ action: 'retire_payee', id: into.id, expected_updated_at: payee('OldMill Lettings').updated_at }));
   assert.equal(retired.removed, false);
-  const item = itemOf(view(runtime), 'Rent - OakHill');
+  const item = itemOf(view(runtime), 'Rent - OldMill');
   const { payee_name, ...fields } = item.form;
   saved(post({ action: 'update_recurring', id: item.id, expected_updated_at: item.updated_at, ...fields, name: 'Rent' }));
   assert.equal(objects(runtime, 'recurring_transactions')[0].payee_id, into.id);
   // The prefill for Confirm carries the payee's name.
-  assert.equal(rowOf(view(runtime), 'Rent').confirm.prefill.payee_name, 'OakHill Lettings');
+  assert.equal(rowOf(view(runtime), 'Rent').confirm.prefill.payee_name, 'OldMill Lettings');
 });
 
 // ── The rest of the payload ───────────────────────────────────────────────────
@@ -538,7 +538,7 @@ test('the router knows the four actions behind sign-in, each change bumps the da
   assert.equal(runtime.ctx.dataVersion_(), version);
   saved(post(rent(ids)));
   assert.equal(runtime.ctx.dataVersion_(), ++version);
-  const item = itemOf(view(runtime), 'Rent - OakHill');
+  const item = itemOf(view(runtime), 'Rent - OldMill');
   saved(post(update(item, { name: 'Rent' })));
   assert.equal(runtime.ctx.dataVersion_(), ++version);
   // Each new code has a sentence of its own.

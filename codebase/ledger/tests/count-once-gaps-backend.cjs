@@ -42,7 +42,7 @@ function setup() {
 function debtsBook() {
   const s = setup();
   const ids = {
-    bank:  s.account({ name: 'Lloyds', opening_balance: '5000' }),
+    bank:  s.account({ name: 'Example Bank', opening_balance: '5000' }),
     card:  s.account({ name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-900' }),
     other: s.account({ name: 'Amex', subtype_key: 'credit-card', opening_balance: '-100' }),
     later: s.account({ name: 'Klarna', subtype_key: 'bnpl', opening_balance: '-150' }),
@@ -56,7 +56,7 @@ const figureOf = (view, key) => view.figures.find(entry => entry.key === key);
 
 test('when the latest valuation is deleted in the sheet, the one before it values the account with what moved after it, from the report, without a sync', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '10000' }), shares = s.account({ name: 'ISA', subtype_key: 'stocks-shares' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '10000' }), shares = s.account({ name: 'ISA', subtype_key: 'stocks-shares' });
   s.ok(s.post({ action: 'create_valuation', account_id: shares, valued_on: '2026-06-30', value: '4000', note: '' }));
   s.ok(s.post({ action: 'create_valuation', account_id: shares, valued_on: '2026-07-31', value: '5000', note: '' }));
   s.ok(s.post({ action: 'create_transaction', subcategory_key: 'invest', from_account_id: bank, from_amount: '250', to_account_id: shares, to_amount: '250', occurred_at: '2026-10-02T10:00' }));

@@ -41,7 +41,7 @@ function setup(rates = [['2026-11-01', 'GBP', GBP], ['2026-11-01', 'INR', INR]])
 function book() {
   const s = setup();
   const ids = {
-    bank: s.account({ name: 'Lloyds', opening_balance: '5000' }),
+    bank: s.account({ name: 'Example Bank', opening_balance: '5000' }),
     card: s.account({ name: 'Barclaycard', subtype_key: 'credit-card' }),
     loan: s.account({ name: 'Lendable', subtype_key: 'personal-loan', opening_balance: '-1594' }),
     home: s.account({ name: 'Mortgage', subtype_key: 'mortgage', opening_balance: '-90000' }),
@@ -178,7 +178,7 @@ test('a currency switched on later: a transaction dated before its first rate is
   usd[head.indexOf('currency_code')] = 'USD'; usd[head.indexOf('currency_value')] = 'US Dollar'; usd[head.indexOf('symbol')] = '$'; usd[head.indexOf('id')] = 'usd-row';
   currencies.rows.push(usd);
   s.runtime.ctx.bumpDataVersion_();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '1000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '1000' });
   const dollars = s.account({ name: 'Chase', currency_code: 'USD', opening_balance: '0' });
   s.pay('3000', '01', bank);
   s.spend(dollars, '50', '05');    // before the first dollar rate: no rate on or before the day
@@ -213,7 +213,7 @@ test('a later rate is never used for an earlier day, and with no rate at all not
 
 test('shown in gold, every figure keeps two places: a total is not rounded to a whole gram', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   s.pay('3000', '01', bank);
   s.spend(bank, '30', '02');
   s.ok(s.post({ action: 'update_setting', key: 'display_currency', value: 'XAU' }));
@@ -231,7 +231,7 @@ test('shown in gold, every figure keeps two places: a total is not rounded to a 
 
 test('view_transactions says which actions a narrow screen folds: all but Select, or all but Import statement while there is nothing to tick', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   let view = s.get({ action: 'view_transactions', month: MONTH });
   assert.deepEqual(view.actions.map(action => action.key), ['new', 'import', 'export', 'deleted']);
   assert.deepEqual(view.actions_menu, { label: 'More', icon: 'more', keys: ['export', 'deleted'] });
@@ -244,5 +244,5 @@ test('view_transactions says which actions a narrow screen folds: all but Select
 });
 
 test('the version is 0.47', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.66');
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.67');
 });

@@ -20,7 +20,7 @@ function server() {
   const runtime = gasRuntime({ clock });
   runtime.post({ action: 'seed_lookups' });
   const add = fields => runtime.post({ action: 'create_account', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).data.id;
-  const ids = { bank: add({ name: 'Lloyds', subtype_key: 'current', opening_balance: '1000' }), savings: add({ name: 'Marcus', subtype_key: 'savings' }) };
+  const ids = { bank: add({ name: 'Example Bank', subtype_key: 'current', opening_balance: '1000' }), savings: add({ name: 'Marcus', subtype_key: 'savings' }) };
   const post = body => { clock.now += 1000; const response = runtime.post(body); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
   const get = fields => runtime.get(fields).data;
   return { runtime, ids, post, get, form: () => get({ action: 'get_options' }).add_form };
@@ -125,7 +125,7 @@ test('transactionBody sends the selected keys on spending, without shares, and n
   assert.equal(saved.ok, true, JSON.stringify(saved));
   // The server's answer says the split it stored; the form shows that message as it is.
   const made = runtime.post({ action: 'create_transaction', ...spend });
-  assert.equal(made.data.message, 'Saved. Lloyds is now £980.00. For Rohit 34%, Reena 33%, Aryan 33%.');
+  assert.equal(made.data.message, 'Saved. Example Bank is now £980.00. For Rohit 34%, Reena 33%, Aryan 33%.');
 });
 
 test('editing preselects the transaction\'s beneficiaries; unchanged they are not sent, so a custom split survives an edit', async () => {
@@ -185,7 +185,7 @@ test('Transactions shows who a spend was for in the server\'s line, and a benefi
   const { ids, post, get } = server();
   post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: WHEN, from_account_id: ids.bank, from_amount: '10', beneficiaries: [{ beneficiary_key: 'rohit' }, { beneficiary_key: 'reena' }] });
   const data = get({ action: 'view_transactions', month: '2026-12', ...listFilter({ kind: '', q: '', sub: '', who: 'reena' }) });
-  assert.deepEqual([data.days[0].rows[0].line, data.filter.beneficiary_value], ['Lloyds · for Rohit 50%, Reena 50%', 'For Reena']);
+  assert.deepEqual([data.days[0].rows[0].line, data.filter.beneficiary_value], ['Example Bank · for Rohit 50%, Reena 50%', 'For Reena']);
 });
 
 test('the payee edit form offers the people a payee can be, from the payload, and sends the one chosen', async () => {

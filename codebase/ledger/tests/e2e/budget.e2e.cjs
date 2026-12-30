@@ -85,8 +85,7 @@ test('Copy from the month before fills in the target that was ended, and says so
   await app.says('body', '1 target copied from January 2027 to February 2027.');
   await app.settled();
   assert.ok((await app.text('#view')).includes('\u00a3150.00'));
-  await page.click('#budCopy');
-  await app.says('body', 'February 2027 already has every target of January 2027, so nothing was copied.');
+  assert.equal(await page.eval(`document.getElementById('budCopy')`), null, 'nothing is left to copy, so it is not offered (0.67)');
 }));
 
 test('both controls fit the screen at every width, and the amount keeps room to type in', attempt(() => app, async () => {

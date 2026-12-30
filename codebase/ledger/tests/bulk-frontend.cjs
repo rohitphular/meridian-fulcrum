@@ -30,7 +30,7 @@ function server() {
   runtime.ctx.bumpDataVersion_();
   const account = fields => post({ action: 'create_account', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).id;
   const ids = {
-    bank: account({ name: 'Lloyds', subtype_key: 'current', opening_balance: '5000' }), card: account({ name: 'Barclaycard', subtype_key: 'credit-card' }),
+    bank: account({ name: 'Example Bank', subtype_key: 'current', opening_balance: '5000' }), card: account({ name: 'Barclaycard', subtype_key: 'credit-card' }),
     rupees: account({ name: 'HDFC', subtype_key: 'savings', currency_code: 'INR' }), old: account({ name: 'Old saver', subtype_key: 'savings' }),
   };
   const tx = fields => post({ action: 'create_transaction', occurred_at: '2026-12-10T12:00', ...fields });
@@ -591,6 +591,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '0\.66';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.66';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.67';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.67';/);
 });

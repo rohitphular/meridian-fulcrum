@@ -8,14 +8,14 @@ import { state } from '../core/state.js';
 // the navigation shows as current while one is open, and the one the app
 // comes back to when it is opened again.
 // The form a transaction is added and edited in is one of them (0.39): it is
-// part of Transactions. `dock` gives it the raised button in the middle of the
+// part of Transactions, unless it confirms a recurring one (0.67): then it is part of Recurring, as its trail says. `dock` gives it the raised button in the middle of the
 // phone's dock (`dockLabel` under it), a shortcut that opens it; `sheetOnly`
 // and `headingTitle` are as in sections.js.
 // Import is opened from several screens (Transactions, Accounts, Payees,
 // Recurring, Settings): its `parent` is the one it was opened from this time
 // (importParent), so the navigation never shows a section the user did not choose.
 export const FORMS = [
-  { key: 'add', label: 'New transaction', dockLabel: 'New', icon: 'plus', render: renderAdd, parent: 'transactions', dock: true, sheetOnly: true, headingTitle: true },
+  { key: 'add', label: 'New transaction', dockLabel: 'New', icon: 'plus', render: renderAdd, get parent() { return (state.add.confirming ?? null) === null ? 'transactions' : 'recurring'; }, home: 'transactions', dock: true, sheetOnly: true, headingTitle: true },
   { key: 'import', label: 'Import statement', icon: 'upload', render: renderImport, get parent() { return importParent(state.import.from); }, headingTitle: true },
   { key: 'reconcile', label: 'Reconcile', icon: 'check', render: renderReconcile, parent: 'accounts' },
 ];
@@ -31,13 +31,13 @@ export function importParent(from) {
 }
 
 // What the phone's dock is laid out from: the sections, with the form that has
-// a shortcut there (`dock`) after the section it belongs to. The side bar and
+// a shortcut there (`dock`) after the section it belongs to (`home`). The side bar and
 // the More sheet list the sections alone.
 // On a phone Alerts is in the More sheet, wherever it stands in the order: the bell is always in sight there.
 export function dockKeys(sectionKeys) {
   const keys = sectionKeys.filter(key => key !== 'alerts');
   if (keys.length < sectionKeys.length) keys.splice(3, 0, 'alerts');
   const shortcut = FORMS.find(form => form.dock === true);
-  if (shortcut !== undefined) keys.splice(keys.indexOf(shortcut.parent) + 1, 0, shortcut.key);
+  if (shortcut !== undefined) keys.splice(keys.indexOf(shortcut.home) + 1, 0, shortcut.key);
   return keys;
 }

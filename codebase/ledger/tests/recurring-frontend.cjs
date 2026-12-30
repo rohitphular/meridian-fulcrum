@@ -20,14 +20,14 @@ function server({ empty = false } = {}) {
   const runtime = gasRuntime({ clock });
   runtime.post({ action: 'seed_lookups' });
   const add = fields => runtime.post({ action: 'create_account', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).data.id;
-  const ids = { bank: add({ name: 'Lloyds', subtype_key: 'current', opening_balance: '5000' }), rupees: add({ name: 'ICICI', subtype_key: 'savings', currency_code: 'INR' }),
+  const ids = { bank: add({ name: 'Example Bank', subtype_key: 'current', opening_balance: '5000' }), rupees: add({ name: 'ICICI', subtype_key: 'savings', currency_code: 'INR' }),
     card: add({ name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }),
     loan: add({ name: 'Lendable', subtype_key: 'personal-loan', opening_balance: '-1594', terms: { end_on: '2027-06-01' } }) };
   const post = body => { clock.now += 1000; const response = runtime.post(body); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
   const make = fields => post({ action: 'create_recurring', frequency: 'monthly', day_of_month: '1', start_on: '2026-08-01', end_on: '', ...fields });
   if (!empty) {
     make({ name: 'Salary - Vega', subcategory_key: 'monthly-pay', to_account_id: ids.bank, amount: '6400', day_of_month: '24' });
-    make({ name: 'Rent <OakHill>', subcategory_key: 'rent', from_account_id: ids.bank, amount: '1000', payee_name: 'OakHill Lettings' });
+    make({ name: 'Rent <OldMill>', subcategory_key: 'rent', from_account_id: ids.bank, amount: '1000', payee_name: 'OldMill Lettings' });
     make({ name: 'Lendable repayment', subcategory_key: 'debt-repayment', from_account_id: ids.bank, to_account_id: ids.loan, amount: '239.50', day_of_month: '4', end_on: '2027-06-01' });
   }
   const view = (month = '2026-12') => runtime.get({ action: 'view_recurring', month }).data;
@@ -95,9 +95,9 @@ test('the page from a real answer: three figures, the rows by date with status, 
   // Rows: the day chip, the name (escaped), one muted line, the amount with "expected" under it.
   const rows = [...html.matchAll(/<div class="row tap" data-open="([^"]+)" role="button" tabindex="0" aria-expanded="false"><span class="datechip" title="[^"]+"><b>(\d+)<\/b>Dec<\/span><div class="body"><div class="t">([^<]+)<\/div><div class="m">([^<]+)<\/div>(?:<div class="fl"><span class="badge b-([a-z]*)">([^<]+)<\/span><\/div>)?(?:<div class="(?:m rt-d|rt-c[^"]*)">(?:<span class="badge b-\w+">[^<]*<\/span>|[^<]*)<\/div>)*<\/div><div class="amt ([a-z]*)">([^<]+)<small>([^<]+)<\/small><\/div><span class="more">[\s\S]*?<\/span><\/div>/g)].map(m => m.slice(2));
   assert.deepEqual(rows, [
-    ['1', 'Rent &lt;OakHill&gt;', 'Rent · Lloyds', undefined, undefined, '', '−£1,000.00', 'expected'],
-    ['4', 'Lendable repayment', 'Debt repayment · Lloyds → Lendable · ends 1 Jun 2027', undefined, undefined, '', '£239.50', 'expected'],
-    ['24', 'Salary - Vega', 'Monthly pay · Lloyds', 'neutral', 'upcoming', 'pos', '+£6,400.00', 'expected'],
+    ['1', 'Rent &lt;OldMill&gt;', 'Rent · Example Bank', undefined, undefined, '', '−£1,000.00', 'expected'],
+    ['4', 'Lendable repayment', 'Debt repayment · Example Bank → Lendable · ends 1 Jun 2027', undefined, undefined, '', '£239.50', 'expected'],
+    ['24', 'Salary - Vega', 'Monthly pay · Example Bank', 'neutral', 'upcoming', 'pos', '+£6,400.00', 'expected'],
   ]);
   // The two due rows show Confirm, the one thing they are waiting for; the upcoming one shows nothing until tapped.
   // (One action rule since 0.46: Skip, like Edit, is behind the row's tap, and the three dots say there is more.)
@@ -114,7 +114,7 @@ test('the page from a real answer: three figures, the rows by date with status, 
 test('a tapped row shows Edit; a done row shows its badge and the actual under the expected', async () => {
   const { recurringPage } = await load('app/sections/recurring.js');
   const s = server();
-  const rent = s.view().rows.find(row => row.name === 'Rent <OakHill>');
+  const rent = s.view().rows.find(row => row.name === 'Rent <OldMill>');
   s.post({ action: 'create_transaction', subcategory_key: 'rent', from_account_id: s.ids.bank, from_amount: '1012.50', occurred_at: '2026-12-02T09:00', recurring_id: rent.id });
   const data = s.view();
   const salary = data.rows.find(row => row.name === 'Salary - Vega');
@@ -130,7 +130,7 @@ test('a tapped row shows Edit; a done row shows its badge and the actual under t
   // The list of everything, unfolded, with one of its rows tapped.
   html = recurringPage(screen(data, { allOpen: true, open: 'all:' + loan.id }), s.options());
   assert.ok(html.includes('<details class="card fold" id="recAll" open>'));
-  assert.ok(text(html).includes('Lendable repayment Debt repayment · Lloyds → Lendable · Monthly on the 4th · ends 1 Jun 2027 £239.50 Edit'));
+  assert.ok(text(html).includes('Lendable repayment Debt repayment · Example Bank → Lendable · Monthly on the 4th · ends 1 Jun 2027 £239.50 Edit'));
 });
 
 test('nothing set up, a month with nothing, loading, a failure and an answer the app cannot read', async () => {
@@ -178,7 +178,7 @@ test('the new form: the server\'s lists, the account fields of the chosen subcat
   assert.equal(html.includes('id="recAdd"'), false);
   assert.ok(html.includes('<label for="rec_from">Paid from</label>') && !html.includes('id="rec_to"'));
   assert.ok(html.includes('<label for="recAmount">Expected amount (GBP)</label>'));
-  assert.ok(html.includes('<label for="recPayee">Payee</label>') && html.includes('<option value="OakHill Lettings"></option>'));
+  assert.ok(html.includes('<label for="recPayee">Payee</label>') && html.includes('<option value="OldMill Lettings"></option>'));
   assert.ok(html.includes('id="recDay"') && html.includes('A shorter month uses its last day.') && !html.includes('id="recWeekday"') && !html.includes('id="recMonth"'));
   assert.ok(html.includes('<input id="recAmount" data-field="amount" inputmode="decimal"'));
   // The subcategories are grouped by kind, in the server's order, with no adjustment among them.
@@ -233,18 +233,18 @@ test('a debt with an end date: Ends starts on it, and the hint says where it cam
 test('the edit form: the stored values, a fixed amount once confirmed, and Stop from today asking first', async () => {
   const { recurringPage, editDraft } = await load('app/sections/recurring.js');
   const s = server();
-  const rent = s.view().all.items.find(item => item.name === 'Rent <OakHill>');
-  assert.deepEqual(editDraft(rent), { name: 'Rent <OakHill>', subcategory_key: 'rent', from: s.ids.bank, to: '', amount: '1000', payee: 'OakHill Lettings',
+  const rent = s.view().all.items.find(item => item.name === 'Rent <OldMill>');
+  assert.deepEqual(editDraft(rent), { name: 'Rent <OldMill>', subcategory_key: 'rent', from: s.ids.bank, to: '', amount: '1000', payee: 'OldMill Lettings',
     frequency: 'monthly', day_of_month: '1', day_of_week: '', month_of_year: '', start_on: '2026-08-01', end_on: '', project_id: '' });
   const form = (data, item, extra = {}) => recurringPage(screen(data, { form: { id: item.id, sub: null, draft: editDraft(item), error: '', stopping: false, endTouched: false, ...extra } }), s.options());
   let html = form(s.view(), rent);
-  assert.ok(html.includes('<h1>Edit Rent &lt;OakHill&gt;</h1>') && html.includes('value="OakHill Lettings"'));
+  assert.ok(html.includes('<h1>Edit Rent &lt;OldMill&gt;</h1>') && html.includes('value="OldMill Lettings"'));
   assert.ok(/<button type="submit" class="primary" id="recSave">[\s\S]*?Save changes<\/button>/.test(html));
   assert.ok(/<span class="acc-end"><button type="button" id="recStop">[\s\S]*?Stop from today<\/button><\/span>/.test(html));
   assert.ok(html.includes('<input id="recAmount" data-field="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" value="1000">'));
   // Asking: the server's question, and nothing else to press but yes or keep.
   html = form(s.view(), rent, { stopping: true });
-  assert.ok(html.includes('<span class="acc-ask">Stop Rent &lt;OakHill&gt; from today? Past months still show it.</span>'));
+  assert.ok(html.includes('<span class="acc-ask">Stop Rent &lt;OldMill&gt; from today? Past months still show it.</span>'));
   assert.ok(/id="recStopYes" class="danger">[\s\S]*?Yes, stop<\/button>/.test(html) && html.includes('id="recStopNo"') && !html.includes('id="recSave"'));
   // Confirmed once: the amount cannot be typed in, and the server says why.
   s.post({ action: 'create_transaction', subcategory_key: 'rent', from_account_id: s.ids.bank, from_amount: '1000', occurred_at: '2026-12-02T09:00', recurring_id: rent.id });
@@ -268,10 +268,10 @@ test('recurringBody sends only the sides and schedule fields that apply, and the
   const of = key => categories.find(row => row.subcategory_key === key);
   const body = draft => recurringBody(draft, of(draft.subcategory_key), chosenFrequency(data.form, draft));
 
-  const rent = { ...newDraft(data.form, categories, 'rent'), name: 'Rent', amount: '1000', payee: 'OakHill Lettings', day_of_week: '3', month_of_year: '7', to: 'left over from another category' };
-  assert.deepEqual(body(rent), { name: 'Rent', subcategory_key: 'rent', amount: '1000', frequency: 'monthly', start_on: '2026-12-21', end_on: '', from_account_id: s.ids.bank, day_of_month: '1', payee_name: 'OakHill Lettings' });
+  const rent = { ...newDraft(data.form, categories, 'rent'), name: 'Rent', amount: '1000', payee: 'OldMill Lettings', day_of_week: '3', month_of_year: '7', to: 'left over from another category' };
+  assert.deepEqual(body(rent), { name: 'Rent', subcategory_key: 'rent', amount: '1000', frequency: 'monthly', start_on: '2026-12-21', end_on: '', from_account_id: s.ids.bank, day_of_month: '1', payee_name: 'OldMill Lettings' });
   const saved = s.post({ action: 'create_recurring', ...body(rent) });
-  assert.equal(saved.message, 'Added Rent. New payee “OakHill Lettings” added.');
+  assert.equal(saved.message, 'Added Rent. New payee “OldMill Lettings” added.');
 
   const move = { ...newDraft(data.form, categories, 'move-money'), name: 'To India', amount: '1465', frequency: 'weekly', day_of_week: '5', payee: 'ignored', to: s.ids.rupees };
   assert.deepEqual(body(move), { name: 'To India', subcategory_key: 'move-money', amount: '1465', frequency: 'weekly', start_on: '2026-12-21', end_on: '', from_account_id: s.ids.bank, to_account_id: s.ids.rupees, day_of_week: '5' });
@@ -285,22 +285,22 @@ test('recurringBody sends only the sides and schedule fields that apply, and the
   const item = s.view().all.items.find(entry => entry.name === 'Rent');
   const changed = s.post({ action: 'update_recurring', id: item.id, expected_updated_at: item.updated_at, ...body({ ...editDraft(item), name: 'Rent - flat', day_of_month: '3' }) });
   assert.equal(changed.message, 'Saved Rent - flat.');
-  assert.equal(s.view().all.items.find(entry => entry.id === item.id).form.payee_name, 'OakHill Lettings');
+  assert.equal(s.view().all.items.find(entry => entry.id === item.id).form.payee_name, 'OldMill Lettings');
 });
 
 test('Confirm fills the add form from the server\'s prefill and keeps the entry it held; the save carries recurring_id; leaving puts it back', async () => {
   const { startConfirm, endConfirm, transactionBody, settle } = await load('app/sections/add.js');
   const s = server();
-  const row = s.view().rows.find(entry => entry.name === 'Rent <OakHill>');
+  const row = s.view().rows.find(entry => entry.name === 'Rent <OldMill>');
   const form = s.options().data.add_form;
   const held = { amount: '12', amount2: '', from: s.ids.card, to: '', when: '', description: 'half typed', payee: 'Tesco', who: null };
   const add = { sub: 'groceries', kind: 'spending', subOf: {}, pick: true, q: 'x', draft: { ...held }, payeeHint: 'old', touched: { sub: false, from: true, to: false }, error: 'old', flash: { text: 'x', warn: '' }, saving: false, editing: null, confirming: null };
   startConfirm(add, row.confirm.prefill);
-  assert.deepEqual(add.draft, { amount: '1000.00', amount2: '', from: s.ids.bank, to: '', when: '2026-12-01T09:00', description: 'Rent <OakHill>', payee: 'OakHill Lettings', who: null });   // the recurring's name, so the transaction can be found by it (W12, 0.43)
+  assert.deepEqual(add.draft, { amount: '1000.00', amount2: '', from: s.ids.bank, to: '', when: '2026-12-01T09:00', description: 'Rent <OldMill>', payee: 'OldMill Lettings', who: null });   // the recurring's name, so the transaction can be found by it (W12, 0.43)
   assert.deepEqual([add.sub, add.kind, add.pick, add.q, add.error, add.flash, add.payeeHint], ['rent', null, false, '', '', null, '']);
   assert.deepEqual(add.touched, { sub: true, from: true, to: true });   // a payee used before fills in nothing
   assert.deepEqual([add.confirming.recurring_id, add.confirming.back_label], [row.id, 'Back to Recurring']);
-  assert.match(add.confirming.note, /^Confirming Rent <OakHill>, expected 1 Dec 2026\./);
+  assert.match(add.confirming.note, /^Confirming Rent <OldMill>, expected 1 Dec 2026\./);
   // The form stands on the expected subcategory, and what it sends is a normal entry plus the id.
   Object.assign(add, settle(add, form));
   assert.deepEqual([add.sub, add.kind], ['rent', 'spending']);
@@ -308,7 +308,7 @@ test('Confirm fills the add form from the server\'s prefill and keeps the entry 
   const changed = { ...add.draft, amount: '1012.50' };   // the actual may differ from the expected
   const body = transactionBody(changed, category, changed.when, form, null, add.confirming.recurring_id);
   assert.equal(body.recurring_id, row.id);
-  assert.deepEqual([body.from_amount, body.payee_name, body.occurred_at], ['1012.50', 'OakHill Lettings', '2026-12-01T09:00']);
+  assert.deepEqual([body.from_amount, body.payee_name, body.occurred_at], ['1012.50', 'OldMill Lettings', '2026-12-01T09:00']);
   // Without one, nothing about recurring is sent.
   assert.equal('recurring_id' in transactionBody(changed, category, changed.when, form), false);
   const saved = s.post({ action: 'create_transaction', ...body });

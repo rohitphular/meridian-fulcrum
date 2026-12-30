@@ -19,7 +19,7 @@ function server({ empty = false, targets = true } = {}) {
   const runtime = gasRuntime({ clock });
   runtime.post({ action: 'seed_lookups' });
   const post = body => { clock.now += 1000; const response = runtime.post(body); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
-  const bank = post({ action: 'create_account', name: 'Lloyds', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '5000' }).id;
+  const bank = post({ action: 'create_account', name: 'Example Bank', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '5000' }).id;
   const spend = (key, amount, fields = {}) => post({ action: 'create_transaction', subcategory_key: key, from_account_id: bank, from_amount: amount, occurred_at: '2026-11-10T12:00', ...fields });
   if (!empty) {
     if (targets) {
@@ -83,7 +83,7 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.equal(budgetGroupsReadable(options), true);
   const html = budgetPage(screen(data), options);
   // One line of facts under the title (0.46); the line about the bars is behind the disclosure.
-  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">5 subcategories · 3 targets</p></div><div class="ph-acts"><button type="button" id="budCopy">'), html.slice(0, 200));
+  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">5 subcategories · 3 targets</p></div><div class="ph-acts"><button type="button" data-go="import:budget">'), html.slice(0, 200));
   assert.ok(data.how.lines.includes('The line on each bar is how far through the month you are.') && html.includes('<p>The line on each bar is how far through the month you are.</p>'));
   // The set-target row: the server's list grouped by category, the amount on the decimal keypad, one primary button, the hint.
   assert.ok(html.includes('<div class="tools bud-set"><div class="tools-l"><select id="budSub" aria-label="Subcategory"><optgroup label="'));
@@ -91,7 +91,9 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.equal(html.includes('monthly-pay'), false);
   assert.ok(html.includes('<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="Monthly target in GBP" aria-describedby="budHint" enterkeyhint="done" placeholder="Monthly target in GBP" value="">'));
   assert.ok(/<button type="button" id="budSet" class="primary"><svg[\s\S]*?<\/svg>Set target<\/button><\/div><\/div>/.test(html));
-  assert.ok(/<div class="ph-acts"><button type="button" id="budCopy"><svg[\s\S]*?<\/svg>Copy Oct 2026<\/button><button type="button" data-go="import:budget"><svg[\s\S]*?<\/svg>Import budget<\/button><\/div>/.test(html));
+  assert.equal(data.copy_action, null, 'nothing to copy: Copy is not offered (0.67)');
+  const offered = budgetPage(screen({ ...data, copy_action: { label: 'Copy Oct 2026', icon: 'calendar' } }), options);
+  assert.ok(/<div class="ph-acts"><button type="button" id="budCopy"><svg[\s\S]*?<\/svg>Copy Oct 2026<\/button><button type="button" data-go="import:budget"><svg[\s\S]*?<\/svg>Import budget<\/button><\/div>/.test(offered));
   // Since 0.62 Copy and Import end the title's row, and the hint is in the disclosure, and read out with the amount.
   assert.ok(html.includes('<p class="vh" id="budHint">Applies from November 2026. Leave the amount empty to remove a target.</p>'));
   assert.ok(html.includes('<p>A target you set applies from November 2026 on. To remove one, leave its amount empty.</p>'));
@@ -151,7 +153,7 @@ test('with no targets the list still shows the spending, with the server\u2019s 
   const data = s.view();
   assert.equal(budgetReadable(data), true);
   const html = budgetPage(screen(data), s.options());
-  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">4 subcategories · no targets yet</p></div><div class="ph-acts"><button type="button" id="budCopy">'), html.slice(0, 200));
+  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">4 subcategories · no targets yet</p></div><div class="ph-acts"><button type="button" data-go="import:budget">'), html.slice(0, 200));
   // The strip says there are none and where to set the first (0.46); the invitation is no longer a paragraph over the list.
   assert.match(html, /<dt>Targets<\/dt><dd><b>None<\/b><small>set the first one above<\/small><\/dd>/);
   assert.equal(html.includes('bud-invite'), false);

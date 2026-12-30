@@ -20,7 +20,7 @@ function setup() {
   });
   runtime.ctx.bumpDataVersion_();
   const ids = {
-    bank:    add(runtime, { name: 'Lloyds', opening_balance: '1000' }),
+    bank:    add(runtime, { name: 'Example Bank', opening_balance: '1000' }),
     savings: add(runtime, { name: 'Marcus', subtype_key: 'savings', opening_balance: '250' }),
     card:    add(runtime, { name: 'Barclaycard', subtype_key: 'credit-card', opening_balance: '-683' }),
   };
@@ -85,7 +85,7 @@ test('spend with no split sent: one row, yourself at 100', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(data.beneficiaries)), [{ beneficiary_key: 'rohit', share_percent: 100 }]);
   // Just for you: nothing to say about it, in the answer or in the list.
   assert.equal(data.who_for, '');
-  assert.equal(data.message, 'Saved. Lloyds is now £990.00.');
+  assert.equal(data.message, 'Saved. Example Bank is now £990.00.');
   assert.equal(listed(runtime)[0].who_for, '');
   assert.equal(/for /.test(listed(runtime)[0].line), false);
   // The tab has its own columns and the four sync columns, and each row is stamped.
@@ -101,7 +101,7 @@ test('spend with three keys and no shares: 34, 33, 33, and the first key gets 34
   const data = saved(post(spend(ids, { beneficiaries: keys('rohit', 'reena', 'aryan') })));
   assert.deepEqual(live(runtime, data.id), [['rohit', 34], ['reena', 33], ['aryan', 33]]);
   assert.equal(data.who_for, 'Rohit 34%, Reena 33%, Aryan 33%');
-  assert.equal(data.message, 'Saved. Lloyds is now £990.00. For Rohit 34%, Reena 33%, Aryan 33%.');
+  assert.equal(data.message, 'Saved. Example Bank is now £990.00. For Rohit 34%, Reena 33%, Aryan 33%.');
   // "First" is the first key sent, whoever that is. Bare keys are taken too.
   const other = saved(post(spend(ids, { beneficiaries: ['aryan', 'rohit', 'reena'] })));
   assert.deepEqual(live(runtime, other.id), [['aryan', 34], ['rohit', 33], ['reena', 33]]);
@@ -192,7 +192,7 @@ test('update a spend from one beneficiary to two: the old row is marked deleted,
   assert.ok(rows[0].deleted_at !== '' && rows[0].deleted_at === rows[0].updated_at);
   assert.ok(stored(runtime)[0].updated_at > before);
   assert.equal(data.transaction.updated_at, stored(runtime)[0].updated_at);
-  assert.equal(data.message, 'Changes saved. Lloyds is now £990.00. For Rohit 50%, Reena 50%.');
+  assert.equal(data.message, 'Changes saved. Example Bank is now £990.00. For Rohit 50%, Reena 50%.');
   // Down to one other person, then back to yourself.
   saved(post(change(runtime, made.id, { beneficiaries: keys('reena') })));
   assert.deepEqual(live(runtime, made.id), [['reena', 100]]);

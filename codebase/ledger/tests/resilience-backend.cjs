@@ -37,7 +37,7 @@ const objects = (runtime, name) => { const sheet = tab(runtime, name); if (sheet
 
 test('a recurring item saved again with the same request id is answered with the row it already is, and nothing is added', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '1000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '1000' });
   const rent = { action: 'create_recurring', name: 'Rent', subcategory_key: 'rent', from_account_id: bank, amount: '950', frequency: 'monthly', day_of_month: '1', start_on: '2026-12-01', request_id: ID };
   const first = s.ok(s.post(rent));
   assert.equal(first.already_saved, undefined);
@@ -70,7 +70,7 @@ test('the request id is the last column of the recurring tab, and a tab made bef
   const old = { name: 'Gym', subcategory_key: 'groceries', from_account_id: '', to_account_id: '', amount: 30, frequency: 'monthly', day_of_month: 5, start_on: '2026-01-01', is_active: true,
     id: OTHER, created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z', deleted_at: '' };
   s.runtime.sheets.push(new Sheet('recurring_transactions', [before, before.map(name => old[name] ?? '')]));
-  const bank = s.account({ name: 'Lloyds' });
+  const bank = s.account({ name: 'Example Bank' });
   s.ok(s.post({ action: 'create_recurring', name: 'Rent', subcategory_key: 'rent', from_account_id: bank, amount: '950', frequency: 'monthly', day_of_month: '1', start_on: '2026-12-01', request_id: ID }));
   const sheet = tab(s.runtime, 'recurring_transactions');
   assert.deepEqual(sheet.rows[0], [...before, 'request_id', 'skipped_on', 'not_matched', 'recorded_on', 'project_id']);
@@ -104,7 +104,7 @@ test('an account or a beneficiary created again with the same request id is not 
 
 test('an amount may lead with a currency sign, and a point may have nothing before it or nothing after it', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '1000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '1000' });
   const amount = text => s.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: bank, from_amount: text, occurred_at: '2026-12-10T12:00' });
   const good = { '.5': '0.50', '1.': '1.00', '0.': '0.00', '£5': '5.00', '£ 5': '5.00', ' £5.25 ': '5.25', '£1,234.56': '1234.56', '₹1,23,456': '123456.00', '$.5': '0.50', '€12.': '12.00', '1,234.': '1234.00' };
   for (const [text, stored] of Object.entries(good)) {
@@ -151,7 +151,7 @@ test('the rate hint in the browser reads an amount exactly as the server does', 
 
 test('a row of a closed account carries the sentence that says it cannot be changed; every other row carries none', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '1000' }), savings = s.account({ name: 'Old Saver', subtype_key: 'savings' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '1000' }), savings = s.account({ name: 'Old Saver', subtype_key: 'savings' });
   const move = (from, to, at) => s.ok(s.post({ action: 'create_transaction', subcategory_key: 'move-money', from_account_id: from, from_amount: '100', to_account_id: to, to_amount: '100', occurred_at: at })).id;
   const into = move(bank, savings, '2026-12-05T10:00'), back = move(savings, bank, '2026-12-06T10:00');
   const shop = s.ok(s.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: bank, from_amount: '5', occurred_at: '2026-12-07T10:00' })).id;

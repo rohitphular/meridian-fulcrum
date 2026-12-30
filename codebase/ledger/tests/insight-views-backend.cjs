@@ -25,7 +25,7 @@ function server({ empty = false } = {}) {
   const post = body => { clock.now += 1000; const response = runtime.post(body); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
   post({ action: 'seed_lookups' });
   const add = fields => post({ action: 'create_account', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).id;
-  const ids = { bank: add({ name: 'Lloyds', subtype_key: 'current', opening_balance: String(OPENING) }), card: add({ name: 'Card', subtype_key: 'credit-card', opening_balance: String(CARD_OPENING) }) };
+  const ids = { bank: add({ name: 'Example Bank', subtype_key: 'current', opening_balance: String(OPENING) }), card: add({ name: 'Card', subtype_key: 'credit-card', opening_balance: String(CARD_OPENING) }) };
   const tx = fields => post({ action: 'create_transaction', ...fields });
   if (!empty) {
     for (const [month, pay, food] of MONTHS) {
@@ -230,7 +230,7 @@ test('Net worth over time: what was owned minus what was owed at each month end,
   assert.deepEqual(kinds.chart.series.map(series => [series.label, series.type]), [['Cash & Bank', 'line'], ['Liabilities', 'line']]);
   assert.deepEqual(kinds.chart.buckets.map(bucket => bucket.values), ends.map(end => [end.bank, end.card]));
   const october = data.nodes['worth/2026-10'];
-  assert.deepEqual(october.chart.items.map(item => [item.label, item.value]), [['Lloyds', ends[1].bank], ['Card', ends[1].card]]);
+  assert.deepEqual(october.chart.items.map(item => [item.label, item.value]), [['Example Bank', ends[1].bank], ['Card', ends[1].card]]);
   assert.equal(october.chart.diverging, true);
   assert.deepEqual(october.table.foot.cells.map(cell => cell.text), ['Net worth', '', whole(ends[1].net)]);
   // Three months or fewer of history is said plainly, with what there is still drawn.

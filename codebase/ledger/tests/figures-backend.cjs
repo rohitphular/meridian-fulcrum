@@ -44,7 +44,7 @@ const netWorth = s => [s.get({ action: 'view_home' }).net_worth.amount, s.get({ 
 
 test('a transaction that touches a closed account can be neither deleted nor changed, so the account stays at zero and net worth stays true', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '1000' }), savings = s.account({ name: 'Old Saver', subtype_key: 'savings' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '1000' }), savings = s.account({ name: 'Old Saver', subtype_key: 'savings' });
   const into = s.move(bank, savings, '100'), back = s.move(savings, bank, '100', { occurred_at: '2026-12-06T10:00' });
   const view = s.get({ action: 'view_accounts' });
   s.ok(s.post({ action: 'close_account', id: savings, updated_at: accountRow(view, savings).updated_at }));
@@ -71,7 +71,7 @@ test('a transaction that touches a closed account can be neither deleted nor cha
 
 test('planned surplus counts a recurring spend as a commitment and the rest of its subcategory\u2019s target as a target', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   const recurring = fields => s.ok(s.post({ action: 'create_recurring', frequency: 'monthly', day_of_month: '5', start_on: '2026-07-24', ...fields }));
   recurring({ name: 'Pay', subcategory_key: 'monthly-pay', to_account_id: bank, amount: '3000', day_of_month: '25' });
   recurring({ name: 'Veg box', subcategory_key: 'groceries', from_account_id: bank, amount: '40' });
@@ -97,7 +97,7 @@ test('planned surplus counts a recurring spend as a commitment and the rest of i
 
 test('a valued account is worth its latest valuation plus what moved on the days after it; net worth no longer drops when money is invested', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '10000' }), shares = s.account({ name: 'ISA', subtype_key: 'stocks-shares' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '10000' }), shares = s.account({ name: 'ISA', subtype_key: 'stocks-shares' });
   const invest = (amount, on) => s.ok(s.post({ action: 'create_transaction', subcategory_key: 'invest', from_account_id: bank, from_amount: amount, to_account_id: shares, to_amount: amount, occurred_at: on + 'T10:00' }));
   invest('5000', '2026-12-01');
   s.ok(s.post({ action: 'create_valuation', account_id: shares, valued_on: '2026-12-05', value: '5200', note: '' }));
@@ -138,7 +138,7 @@ test('an investment cannot be closed while it still has a value, even when its b
 
 test('once history has left the sheet, a valued account reads what moved before the cut-off from the valuation-carry report, and a new valuation cannot be dated in frozen history', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '10000', tracking_from: '2026-06-01' }), shares = s.account({ name: 'ISA', subtype_key: 'stocks-shares', tracking_from: '2026-06-01' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '10000', tracking_from: '2026-06-01' }), shares = s.account({ name: 'ISA', subtype_key: 'stocks-shares', tracking_from: '2026-06-01' });
   s.ok(s.post({ action: 'create_valuation', account_id: shares, valued_on: '2026-07-31', value: '5000', note: '' }));
   s.ok(s.post({ action: 'create_transaction', subcategory_key: 'invest', from_account_id: bank, from_amount: '250', to_account_id: shares, to_amount: '250', occurred_at: '2026-10-02T10:00' }));
   // The job has pruned up to 1 September: August's 400 into the ISA is now only in its checkpoint.
@@ -197,7 +197,7 @@ test('once history has left the sheet, a valued account reads what moved before 
 
 test('an amount is a well-formed number to the penny, below the ceiling: nothing is guessed, rounded or cut', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '1000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '1000' });
   const amount = text => s.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: bank, from_amount: text, occurred_at: '2026-12-10T12:00' });
   // ('1.', '.5' and '£5' were in this list until version 0.23 made them the amounts they plainly are: see resilience-backend.)
   for (const text of ['12,50', '1,2,3', '1,00', ',5', '5,', '1,,000', '1 000', '.', '1..', '1e3', '0x10', '１２', '١٢', '--5', '+5', '5-', '1.2.3', 'NaN', 'Infinity', '5£', '££5', '5 GBP', '1,0000', '12,3456', '1,23,45']) {
@@ -221,7 +221,7 @@ test('an amount is a well-formed number to the penny, below the ceiling: nothing
 
 test('the same reading applies wherever money is typed: opening balances, terms, valuations, recurring amounts and targets', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds' }), shares = s.account({ name: 'ISA', subtype_key: 'stocks-shares' });
+  const bank = s.account({ name: 'Example Bank' }), shares = s.account({ name: 'ISA', subtype_key: 'stocks-shares' });
   const opening = text => s.post({ action: 'create_account', name: 'N' + text, institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: text });
   assert.deepEqual(['12,50', '1.005', '1000000000000', '-1000000000000', '1e21'].map(text => opening(text).error), ['account_opening_invalid', 'amount_decimals', 'amount_too_large', 'amount_too_large', 'account_opening_invalid']);
   assert.equal(s.ok(s.post({ action: 'create_account', name: 'Loan', institution: '', subtype_key: 'personal-loan', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '-1,510.25' })).id.length, 36);
@@ -242,7 +242,7 @@ test('the same reading applies wherever money is typed: opening balances, terms,
 
 test('a repayment schedule that has not started is no part of the monthly repayments, though its payments are still to come', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   // A loan: a card's repayment is in no monthly total (count once), started or not.
   const card = s.account({ name: 'Loan', subtype_key: 'personal-loan', opening_balance: '-1200' });
   s.ok(s.post({ action: 'create_recurring', name: 'Card plan', subcategory_key: 'debt-repayment', from_account_id: bank, to_account_id: card, amount: '100', frequency: 'monthly', day_of_month: '10', start_on: '2027-06-01', end_on: '2027-12-31' }));
@@ -253,7 +253,7 @@ test('a repayment schedule that has not started is no part of the monthly repaym
   assert.deepEqual(debts.timeline.rows.map(row => [row.name, row.frees, row.remaining]), [['Loan', '0.00', '0.00']]);
   // The same schedule seen on its first day counts.
   const later = setup({ now: Date.parse('2027-06-01T12:00:00Z') });
-  const bank2 = later.account({ name: 'Lloyds', opening_balance: '5000' }), card2 = later.account({ name: 'Loan', subtype_key: 'personal-loan', opening_balance: '-1200' });
+  const bank2 = later.account({ name: 'Example Bank', opening_balance: '5000' }), card2 = later.account({ name: 'Loan', subtype_key: 'personal-loan', opening_balance: '-1200' });
   later.ok(later.post({ action: 'create_recurring', name: 'Card plan', subcategory_key: 'debt-repayment', from_account_id: bank2, to_account_id: card2, amount: '100', frequency: 'monthly', day_of_month: '10', start_on: '2027-06-01', end_on: '2027-12-31' }));
   debts = later.get({ action: 'view_debts' });
   assert.deepEqual([figure('monthly'), debts.debts[0].monthly], ['100.00', '100.00']);
@@ -261,7 +261,7 @@ test('a repayment schedule that has not started is no part of the monthly repaym
 
 test('a debt with two schedules frees each at its own end on the timeline, and the steps add up to its monthly figure', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   const loan = s.account({ name: 'Loan', subtype_key: 'personal-loan', opening_balance: '-5000' });
   const plan = (name, amount, day, end) => s.ok(s.post({ action: 'create_recurring', name, subcategory_key: 'debt-repayment', from_account_id: bank, to_account_id: loan, amount, frequency: 'monthly', day_of_month: day, start_on: '2026-08-01', end_on: end }));
   plan('Main', '100', '5', '2027-06-05');
@@ -279,7 +279,7 @@ test('a debt with two schedules frees each at its own end on the timeline, and t
 
 test('a category is over only when the subcategories that have targets are: spending with no target cannot put it over', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   s.ok(s.post({ action: 'set_budget', subcategory_key: 'groceries', amount: '200', month: '2026-12' }));
   s.spend(bank, '150');
   s.spend(bank, '100', { subcategory_key: 'takeaway-delivery' });
@@ -365,7 +365,7 @@ test('when older rates leave the sheet each currency keeps the day it shares wit
 
 test('a recurring occurrence is confirmed once, by a transaction in its own subcategory; moved to another subcategory it is due again', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   const rent = s.ok(s.post({ action: 'create_recurring', name: 'Rent', subcategory_key: 'rent', from_account_id: bank, amount: '1000', frequency: 'monthly', day_of_month: '1', start_on: '2026-08-01' })).id;
   const confirm = fields => s.post({ action: 'create_transaction', recurring_id: rent, subcategory_key: 'rent', from_account_id: bank, from_amount: '1000', occurred_at: '2026-12-01T09:00', ...fields });
   const status = (month = '2026-12') => s.get({ action: 'view_recurring', month }).rows.find(row => row.name === 'Rent').status;
@@ -401,7 +401,7 @@ test('a recurring occurrence is confirmed once, by a transaction in its own subc
 
 test('stopping a recurring transaction that has not started switches it off on its first day instead of ending it before it begins', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   const made = s.ok(s.post({ action: 'create_recurring', name: 'Gym', subcategory_key: 'gym', from_account_id: bank, amount: '30', frequency: 'monthly', day_of_month: '1', start_on: '2027-02-01' }));
   const row = () => rowOf(s.runtime, 'recurring_transactions', made.id);
   const stopped = s.ok(s.post({ action: 'stop_recurring', id: made.id, expected_updated_at: row().updated_at }));
@@ -418,7 +418,7 @@ test('stopping a recurring transaction that has not started switches it off on i
 
 test('when the list is cut at its cap the last day shown still says what the whole day spent', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   const cap = 250;   // TRANSACTION_LIST_CAP
   const sheet = s.runtime.ctx.transactionsSheet_();
   const headers = sheet.rows[0];
@@ -455,7 +455,7 @@ test('a payee is the same payee whatever its accents, capitals, width or ligatur
 
 test('typing a name with or without its accent uses the one payee, and a name that was merged away is the payee it became', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   const first = s.spend(bank, '3', { payee_name: 'Café Nero' });
   const second = s.spend(bank, '4', { payee_name: 'cafe nero' });
   assert.equal(objects(s.runtime, 'payees').length, 1);
@@ -480,7 +480,7 @@ test('typing a name with or without its accent uses the one payee, and a name th
 
 test('free text has a length: a longer one is refused with a sentence naming the field, and nothing is cut', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   const long = n => 'x'.repeat(n);
   const tx = fields => s.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: bank, from_amount: '5', occurred_at: '2026-12-10T12:00', ...fields });
   const cases = [
@@ -513,7 +513,7 @@ test('free text has a length: a longer one is refused with a sentence naming the
 
 test('a date before 2000 or after 2100 is a slip of the keyboard and is refused wherever a date is typed', () => {
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '5000', tracking_from: '2000-01-01' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '5000', tracking_from: '2000-01-01' });
   const shares = s.account({ name: 'ISA', subtype_key: 'stocks-shares', tracking_from: '2000-01-01' });
   const account = fields => s.post({ action: 'create_account', name: 'New', institution: '', subtype_key: 'personal-loan', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields });
   const sentence = 'Enter a date between 1 January 2000 and 31 December 2100.';
@@ -544,7 +544,7 @@ test('a date before 2000 or after 2100 is a slip of the keyboard and is refused 
   sheet.rows.find(row => row[id] === bank)[at] = '1990-01-01T00:00:00';
   s.runtime.ctx.bumpDataVersion_();
   const row = accountRow(s.get({ action: 'view_accounts' }), bank);
-  const edit = s.post({ action: 'update_account', id: bank, updated_at: row.updated_at, ...row.form, name: 'Lloyds Bank', institution: '' });
+  const edit = s.post({ action: 'update_account', id: bank, updated_at: row.updated_at, ...row.form, name: 'Example Bank Bank', institution: '' });
   assert.equal(edit.ok, true, JSON.stringify(edit));
 });
 
@@ -553,7 +553,7 @@ test('a date before 2000 or after 2100 is a slip of the keyboard and is refused 
 test('a home timezone typed into the sheet that is not a timezone falls back to London instead of failing every screen', () => {
   for (const typed of ['Not/AZone', 'GMT+5', 'London', '12345', 'Europe/London; DROP']) {
     const s = setup();
-    const bank = s.account({ name: 'Lloyds', opening_balance: '10' });
+    const bank = s.account({ name: 'Example Bank', opening_balance: '10' });
     s.ok(s.post({ action: 'update_setting', key: 'home_timezone', value: 'Europe/Paris' }));
     const sheet = tab(s.runtime, 'settings');
     const key = sheet.rows[0].indexOf('key'), value = sheet.rows[0].indexOf('value');
@@ -590,7 +590,7 @@ test('a timezone is saved only when the script engine and Apps Script read it th
 test('a reset asked for again with the same id, after its answer was lost, says it was done and touches nothing; any other request is refused as before', () => {
   const ALLOWED = 'LEDGER_RESET_ALLOWED', CONFIRM = 'CLEAR ALL LEDGER DATA';
   const s = setup();
-  const bank = s.account({ name: 'Lloyds', opening_balance: '10' });
+  const bank = s.account({ name: 'Example Bank', opening_balance: '10' });
   s.spend(bank, '1');
   const id = '6f0c2a54-3f55-4c1e-9d9c-1f6d1a1b2c3d', other = '6f0c2a54-3f55-4c1e-9d9c-1f6d1a1b2c3e';
   s.refused({ action: 'reset_data', confirm: CONFIRM, reset_id: 'not an id' }, 'request_id_invalid');

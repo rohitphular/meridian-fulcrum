@@ -42,7 +42,7 @@ function fixture() {
   const s = base();
   const { add, recur, tx, post, runtime } = s;
   const ids = {
-    bank:   add({ name: 'Lloyds', opening_balance: '5000' }),
+    bank:   add({ name: 'Example Bank', opening_balance: '5000' }),
     rupees: add({ name: 'ICICI', subtype_key: 'savings', currency_code: 'INR', opening_balance: '500000' }),
     a:      add({ name: 'Loan A', subtype_key: 'personal-loan', opening_balance: '-1510', terms: { interest_rate: '105.9' } }),
     b:      add({ name: 'Card B', subtype_key: 'credit-card', opening_balance: '-903.14', terms: { interest_rate: '34.9', credit_limit: '500' } }),

@@ -33,7 +33,7 @@ function setup() {
 
 test('every row of Transactions says its kind in the server\u2019s words and names the kind\u2019s icon: four kinds, four icons', () => {
   const s = setup();
-  const bank = s.account('Lloyds', 'current'), card = s.account('Card', 'credit-card', '-100');
+  const bank = s.account('Example Bank', 'current'), card = s.account('Card', 'credit-card', '-100');
   s.post({ action: 'create_transaction', subcategory_key: 'monthly-pay', occurred_at: '2026-12-01T09:00', to_account_id: bank, to_amount: '2000' });
   s.post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: '2026-12-02T10:00', from_account_id: bank, from_amount: '30' });
   s.post({ action: 'create_transaction', subcategory_key: 'debt-repayment', occurred_at: '2026-12-03T10:00', from_account_id: bank, from_amount: '50', to_account_id: card, to_amount: '50' });
@@ -54,7 +54,7 @@ test('every row of Transactions says its kind in the server\u2019s words and nam
 
 test('the recently deleted rows and the recurring transactions carry the same marker', () => {
   const s = setup();
-  const bank = s.account('Lloyds', 'current');
+  const bank = s.account('Example Bank', 'current');
   const spent = s.post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: '2026-12-02T10:00', from_account_id: bank, from_amount: '30' });
   s.post({ action: 'delete_transaction', id: spent.id, expected_updated_at: spent.transaction.updated_at });
   const gone = s.get({ action: 'view_deleted_transactions' }).rows[0];
@@ -72,7 +72,7 @@ test('Accounts names its main button, says its line only when there is an accoun
   assert.deepEqual({ ...empty.add_action }, { key: 'add', label: 'New account', icon: 'plus', primary: true });
   assert.equal(empty.sub, '');
   assert.deepEqual(empty.groups.map(group => [group.type_value, group.type_icon]), [['Cash & Bank', 'wallet'], ['Investments', 'pie'], ['Liabilities', 'down']]);
-  s.account('Lloyds', 'current');
+  s.account('Example Bank', 'current');
   assert.equal(s.get({ action: 'view_accounts' }).sub, '1 account');   // one line of facts (0.46)
   // A type nobody has named an icon for still gets one.
   assert.equal(s.runtime.ctx.accountTypeIcon_('something-new'), 'wallet');

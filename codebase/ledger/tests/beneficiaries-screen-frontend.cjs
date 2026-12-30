@@ -30,7 +30,7 @@ function server({ bare = false } = {}) {
   const runtime = gasRuntime({ clock });
   const post = body => { clock.now += 1000; const response = runtime.post(body); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
   post({ action: 'seed_lookups' });
-  const bank = post({ action: 'create_account', name: 'Lloyds', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '5000' }).id;
+  const bank = post({ action: 'create_account', name: 'Example Bank', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '5000' }).id;
   const spend = (amount, at, who, more = {}) => post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: bank, from_amount: String(amount), occurred_at: at, ...(who === null ? {} : { beneficiaries: who }), ...more });
   if (!bare) {
     spend(90, '2026-11-10T12:00', null, { payee_name: 'Tesco' });
