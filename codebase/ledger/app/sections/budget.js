@@ -23,6 +23,8 @@ export function renderBudget(mount) {
   mount.innerHTML = `<div id="budRoot">${budgetPage(state.budget, state.options)}</div>`;
   _attachEvents();
   if (state.budget.status === 'idle') { _load(); return; }
+  // The amount cannot take the keyboard in a form that is folded.
+  if (state.budget.focus && state.budget.open !== true) { state.budget.open = true; renderBudget(mount); return; }
   // Categories → Budget target: the amount is ready to type.
   if (state.budget.focus && el('budAmount') !== null) {
     state.budget.focus = false;
@@ -79,7 +81,7 @@ export function budgetPage(b, options) {
   if (b.status !== 'ok' || !budgetGroupsReadable(options)) return pageHead('Budget') + card('', '<p class="mut" role="status">Loading the budget…</p>');
   const d = b.data;
   // Copy and Import end the title's row, as Import does on every screen (0.62): the toolbar is the form. Its hint is in the disclosure, and read out with the amount.
-  return pageHead(d.title, d.sub, _copyButton(d.copy_action) + importButton(d.import_action))
+  return pageHead(d.title, d.sub, _openButton(d, b) + _copyButton(d.copy_action) + importButton(d.import_action))
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + (b.error === '' ? '' : message('err', b.error))
     + _form(d, options.data.budget_form.groups, b)
@@ -114,8 +116,12 @@ function _form(d, groups, b) {
   return toolbar(`<select id="budSub" aria-label="${esc(form.subcategory_label)}">${choices}</select>`
     + `<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="${esc(form.amount_label)}" aria-describedby="budHint" enterkeyhint="done" placeholder="${esc(form.amount_label)}" value="${esc(b.amount)}">`
     + (typeof form.notes_label !== 'string' ? '' : `<input id="budNotes" autocomplete="off" aria-label="${esc(form.notes_label)}" enterkeyhint="done" maxlength="${esc(form.notes_max)}" placeholder="${esc(form.notes_label)}" value="${esc(b.notes ?? '')}">`)
-    + button(form.button, { id: 'budSet', iconName: 'check', variant: 'primary' }), '', { className: 'bud-set' });
+    + button(form.button, { id: 'budSet', iconName: 'check', variant: 'primary' }), '', { className: 'bud-set' + (_open(d, b) ? ' open' : '') });
 }
+
+// On a phone the form is folded under a button beside the title (0.71); it is open while the month has no target. A wider screen always shows it.
+const _open = (d, b) => b.open ?? Object.keys(d.form.targets ?? {}).length === 0;
+const _openButton = (d, b) => `<button type="button" class="primary phone-only" id="budOpen" aria-expanded="${_open(d, b)}">${icon('plus')}${esc(d.form.button)}</button>`;
 
 // Fill the month from the one before it, as the server words it (0.60); nothing
 // when a server that has no such change sends none.
@@ -177,6 +183,7 @@ function _attachEvents() {
     if (b === null) return;
     if (b.id === 'budRetry') _load();
     if (b.id === 'budSet') _set();
+    if (b.id === 'budOpen') { state.budget.open = !_open(state.budget.data, state.budget); _repaint(); el(state.budget.open ? 'budAmount' : 'budOpen').focus({ preventScroll: true }); }
     if (b.id === 'budCopy') _copy();
     if (b.dataset.go !== undefined) document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } }));
   });

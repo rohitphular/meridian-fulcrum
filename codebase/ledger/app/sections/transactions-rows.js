@@ -32,16 +32,26 @@ export function screenActions(data, exporting = false, more = false) {
   // A selection has its own bar in their place.
   if (actions.length === 0 || selecting(data)) return '';
   const menu = _menu(data, actions);
-  const folded = action => menu !== null && menu.keys.includes(action.key);
   if (actions.every(action => action?.primary === true)) return '';
-  return `<div class="ctl tx-act${menu !== null && more ? ' open' : ''}">${actions.map(action => (action?.primary === true ? ''
-    : _isExport(action) ? `<button type="button"${folded(action) ? ' class="tx-sec"' : ''} data-export="${esc(action.key)}" aria-expanded="${exporting}">${icon(action.icon)}${esc(action.label)}</button>`
-    : typeof action?.mode === 'string' ? button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { mode: action.mode } })
-    : typeof action?.view === 'string' ? button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { view: action.view } })
-    : button(action.label, { iconName: action.icon, variant: folded(action) ? 'tx-sec' : '', data: { go: action.section } }))).join('')}`
-    + (menu === null ? '' : `<button type="button" class="tx-more-btn" data-more="actions" aria-expanded="${more}">${icon(menu.icon)}${esc(menu.label)}</button>`)
+  const folded = action => menu !== null && menu.keys.includes(action.key);
+  const one = action => (_isExport(action) ? `<button type="button" data-export="${esc(action.key)}" aria-expanded="${exporting}">${icon(action.icon)}${esc(action.label)}</button>`
+    : button(action.label, { iconName: action.icon, 
+      data: typeof action?.mode === 'string' ? { mode: action.mode } : typeof action?.view === 'string' ? { view: action.view } : { go: action.section } }));
+  const drawn = which => actions.map(action => (action?.primary !== true && which(action) ? one(action) : '')).join('');
+  return `<div class="ctl tx-act${menu !== null && more ? ' open' : ''}">${drawn(action => !folded(action))}`
+    + (menu === null ? '' : `<div class="tx-menu">${drawn(folded)}</div><button type="button" class="tx-more-btn" data-more="actions" aria-expanded="${more}">${icon(menu.icon)}${esc(menu.label)}</button>`)
     + '</div>';
 }
+
+// A press elsewhere puts the menu away; what was pressed does what it is for, and nothing is drawn again.
+globalThis.document?.addEventListener?.('click', e => {
+  const menu = state.transactions.more === true ? document.querySelector('.tx-act.open') : null;
+  // (The press that opened it was on a button the draw has replaced.)
+  if (menu === null || e.target.isConnected === false || menu.contains(e.target)) return;
+  state.transactions.more = false;
+  menu.classList.remove('open');
+  menu.querySelector('[data-more]').setAttribute('aria-expanded', 'false');
+});
 
 // The screen's main button, for the title row: the action the server marks
 // `primary`. `variant` '' draws the same action as a plain button (beside the

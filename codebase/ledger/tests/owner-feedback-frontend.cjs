@@ -102,7 +102,7 @@ test('Transactions draws the server\u2019s primary action as its primary button,
   // heading, and the other actions are the right-hand side of the toolbar.
   const main = primaryAction({ actions, actions_menu: { label: 'More', icon: 'more', keys: ['deleted', 'import'] } });
   assert.match(main, /^<button type="button" class="primary" data-go="add"><svg[\s\S]*?New &lt;transaction&gt;<\/button>$/);
-  assert.match(html, /^<div class="ctl tx-act"><button type="button" class="tx-sec" data-go="import">/);
+  assert.match(html, /^<div class="ctl tx-act"><button type="button" data-mode="select"><svg[\s\S]*?<\/button><div class="tx-menu"><button type="button" data-go="import">/);
   assert.equal((main + html).match(/class="primary"/g).length, 1);
   // Without the server's word there is no such button: the page has none of its own.
   assert.equal(primaryAction({ actions: actions.slice(1) }), '');

@@ -1,0 +1,48 @@
+/* A phone (under 720px), the same on every screen (SCREENS.md, 0.71). Loaded last. Desktop and tablet stay as the other sheets have them. */
+.phone-only{display:none}
+@media(max-width:719px){
+  .phone-only{display:inline-flex}
+  /* A file is imported or saved on a computer. */
+  [data-go^="import"],[data-export],#txExport,#setImport{display:none!important}
+
+  /* ── The title row: the title, and what the screen adds as one icon at its end ── */
+  .ph.ph-row{flex-wrap:nowrap;align-items:flex-start;gap:8px}
+  .ph-t{flex:1 1 0}
+  .ph-acts{flex:none;flex-wrap:nowrap}
+  .ph-acts>button{flex:none}
+  .ph-acts>button.primary,#budCopy,.tx-more-btn{width:44px;padding:0;font-size:0;gap:0;justify-content:center}
+  .ph-acts>button>.ic:first-child:not(:only-child),.tx-more-btn>.ic:first-child:not(:only-child){margin:0}
+  /* A place below a section has the way back above its title: the buttons stand beside the title. */
+  .ph-row:has(.crumbs) .ph-acts{align-self:flex-end}
+  /* The dock has New on every screen. */
+  .ph-acts>button[data-go="add"]{display:none}
+  /* An empty screen says it in words, on the button under its line. */
+  .ph-row:has(~.card>.empty>button) .ph-acts>button.primary,.ph-row:has(~* .empty>button) .ph-acts>button.primary{display:none}
+
+  /* ── Transactions: what else can be done opens over the page from the title row ── */
+  #txRoot,#catRoot{position:relative}
+  .tx-filter>.tools-r,.cat-tools>.tools-r{position:absolute;top:0;right:0;flex:none}
+  #txRoot:has(.tx-more-btn)>.ph{padding-right:52px}
+  .tx-act{position:relative}
+  .tx-more-btn{display:inline-flex}
+  .tx-menu{display:none}
+  .tx-act.open>.tx-menu{position:absolute;z-index:15;top:calc(100% + 4px);right:0;width:220px;display:flex;flex-direction:column;gap:2px;padding:6px;border:1px solid var(--hair-strong);border-radius:12px;background:var(--panel);box-shadow:0 12px 32px rgba(16,24,40,.18)}
+  .tx-menu>button{justify-content:flex-start;border:0;background:none;width:100%}
+  .cat-tools>.tools-r>button{border:0;background:none;color:var(--teal-text)}
+
+  /* ── One row to find with ── */
+  .pay-filter .tools-l{flex-wrap:nowrap}
+  .pay-filter .pick-l{flex:0 1 42%}
+  .pay-filter .search{flex:1 1 0;min-width:0}
+  .bud-set:not(.open){display:none}
+
+  /* ── Things of one group: equal columns over the whole width; an odd one out has its row ── */
+  .home-top .legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin:0}
+  .home-top .legend .lg{padding-inline:0;text-align:left;justify-content:flex-start}
+  .legend .lg:last-child:nth-child(odd){grid-column:1/-1}
+  .ins-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ins-tabs>button{border-radius:12px;text-align:center;justify-content:center;padding-inline:8px}
+  .ins-tabs>button:last-child:nth-child(odd){grid-column:1/-1}
+  .strip.ins-strip>.strip-i:last-child:nth-child(odd){grid-column:1/-1}
+  .ctl:not(.tx-act)>button,.row-acts>button{flex:1 1 auto}
+}

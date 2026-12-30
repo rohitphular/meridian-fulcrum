@@ -36,7 +36,7 @@
   // same query through an import map, so no import statement names a version.
   // LEDGER_MODULES is every module, relative to this page (a test compares it
   // with the files).
-  var LEDGER_VERSION = '0.70';
+  var LEDGER_VERSION = '0.71';
   var LEDGER_MODULES = [
     'main.js', 'core/api.js', 'core/api-words.js', 'core/attention.js', 'core/auth.js', 'core/batch.js', 'core/category-search.js', 'core/charts-bars.js', 'core/charts-scale.js', 'core/charts-tip.js', 'core/charts-xy.js', 'core/clock.js', 'core/combo.js', 'core/follow.js', 'core/form-rows.js', 'core/header.js',
     'core/implied-rate.js', 'core/month-picker.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/places.js', 'core/prefetch.js', 'core/report.js', 'core/state.js', 'core/trail.js', 'core/ui.js',
@@ -62,6 +62,7 @@
       + '<link rel="stylesheet" href="style/ledger-system.css' + query + '">'
       + '<link rel="stylesheet" href="style/ledger-insights.css' + query + '">'
       + '<link rel="stylesheet" href="style/ledger-pages.css' + query + '">'
+      + '<link rel="stylesheet" href="style/ledger-phone.css' + query + '">'
       // Every module is asked for at once, not one layer of imports after another (0.52).
       + Object.keys(imports).map(function (url) { return '<link rel="modulepreload" href="' + imports[url] + '">'; }).join(''));
   })();

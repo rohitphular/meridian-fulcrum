@@ -83,7 +83,7 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.equal(budgetGroupsReadable(options), true);
   const html = budgetPage(screen(data), options);
   // One line of facts under the title (0.46); the line about the bars is behind the disclosure.
-  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">5 subcategories · 3 targets</p></div><div class="ph-acts"><button type="button" data-go="import:budget">'), html.slice(0, 200));
+  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">5 subcategories · 3 targets</p></div><div class="ph-acts"><button type="button" class="primary phone-only" id="budOpen" aria-expanded="'), html.slice(0, 300));
   assert.ok(data.how.lines.includes('The line on each bar is how far through the month you are.') && html.includes('<p>The line on each bar is how far through the month you are.</p>'));
   // The set-target row: the server's list grouped by category, the amount on the decimal keypad, one primary button, the hint.
   assert.ok(html.includes('<div class="tools bud-set"><div class="tools-l"><select id="budSub" aria-label="Subcategory"><optgroup label="'));
@@ -93,7 +93,7 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.ok(/<button type="button" id="budSet" class="primary"><svg[\s\S]*?<\/svg>Set target<\/button><\/div><\/div>/.test(html));
   assert.equal(data.copy_action, null, 'nothing to copy: Copy is not offered (0.67)');
   const offered = budgetPage(screen({ ...data, copy_action: { label: 'Copy Oct 2026', icon: 'calendar' } }), options);
-  assert.ok(/<div class="ph-acts"><button type="button" id="budCopy"><svg[\s\S]*?<\/svg>Copy Oct 2026<\/button><button type="button" data-go="import:budget"><svg[\s\S]*?<\/svg>Import budget<\/button><\/div>/.test(offered));
+  assert.ok(/<button type="button" id="budCopy"><svg[\s\S]*?<\/svg>Copy Oct 2026<\/button><button type="button" data-go="import:budget"><svg[\s\S]*?<\/svg>Import budget<\/button><\/div>/.test(offered));
   // Since 0.62 Copy and Import end the title's row, and the hint is in the disclosure, and read out with the amount.
   assert.ok(html.includes('<p class="vh" id="budHint">Applies from November 2026. Leave the amount empty to remove a target.</p>'));
   assert.ok(html.includes('<p>A target you set applies from November 2026 on. To remove one, leave its amount empty.</p>'));
@@ -153,7 +153,7 @@ test('with no targets the list still shows the spending, with the server\u2019s 
   const data = s.view();
   assert.equal(budgetReadable(data), true);
   const html = budgetPage(screen(data), s.options());
-  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">4 subcategories · no targets yet</p></div><div class="ph-acts"><button type="button" data-go="import:budget">'), html.slice(0, 200));
+  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">4 subcategories · no targets yet</p></div><div class="ph-acts"><button type="button" class="primary phone-only" id="budOpen" aria-expanded="'), html.slice(0, 300));
   // The strip says there are none and where to set the first (0.46); the invitation is no longer a paragraph over the list.
   assert.match(html, /<dt>Targets<\/dt><dd><b>None<\/b><small>set the first one above<\/small><\/dd>/);
   assert.equal(html.includes('bud-invite'), false);
@@ -268,7 +268,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
     for (const match of uses) assert.ok(match[1].includes('esc('), `${field}: ${match[0]}`);
   }
   // The shared pieces escape what they are given.
-  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'meterCard(d.split)', 'meterCard(d.progress)', 'cardHead(people.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'disclosure(d.how)', 'recordHead(d)', 'pageHead(d.title, d.sub, _copyButton(d.copy_action) + importButton(d.import_action))', 'id="budHint">${esc(d.form.hint)}</p>', "warning(d.note, d.note_link)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'check', variant: 'primary' })"])
+  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'meterCard(d.split)', 'meterCard(d.progress)', 'cardHead(people.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'disclosure(d.how)', 'recordHead(d)', 'pageHead(d.title, d.sub, _openButton(d, b) + _copyButton(d.copy_action) + importButton(d.import_action))', 'id="budHint">${esc(d.form.hint)}</p>', "warning(d.note, d.note_link)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'check', variant: 'primary' })"])
     assert.ok(source.includes(use), use);
   // The words that are rules or lists are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');

@@ -385,7 +385,7 @@ function viewTransactions_(params) {
       // rest under one button (0.38): `keys` are the folded ones, `label` and
       // `icon` the button's. What stays is Select, or Import statement while
       // there is nothing to tick. New transaction is never folded.
-      actions_menu:     { label: 'More', icon: 'more', keys: ['export', 'deleted'].concat(count === 0 ? [] : ['import']) },
+      actions_menu:     { label: 'More', icon: 'more', keys: ['import', 'export', 'select', 'deleted'] },
       bulk:             bulkOffer_(),
       truncated:        truncated,
       truncated_text:   truncated ? 'Showing the newest ' + TRANSACTION_LIST_CAP + ' of ' + count + '. Narrow the list to see the rest.' : '',

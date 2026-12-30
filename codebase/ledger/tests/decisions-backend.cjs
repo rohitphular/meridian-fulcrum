@@ -229,20 +229,20 @@ test('shown in gold, every figure keeps two places: a total is not rounded to a 
 
 // ── 5. What a narrow screen folds on Transactions ─────────────────────────────
 
-test('view_transactions says which actions a narrow screen folds: all but Select, or all but Import statement while there is nothing to tick', () => {
+test('view_transactions says which actions a phone folds: all but New transaction (0.71)', () => {
   const s = setup();
   const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   let view = s.get({ action: 'view_transactions', month: MONTH });
   assert.deepEqual(view.actions.map(action => action.key), ['new', 'import', 'export', 'deleted']);
-  assert.deepEqual(view.actions_menu, { label: 'More', icon: 'more', keys: ['export', 'deleted'] });
+  assert.deepEqual(view.actions_menu, { label: 'More', icon: 'more', keys: ['import', 'export', 'select', 'deleted'] });
   s.spend(bank, '30', '02');
   view = s.get({ action: 'view_transactions', month: MONTH });
   assert.deepEqual(view.actions.map(action => action.key), ['new', 'import', 'export', 'select', 'deleted']);
-  assert.deepEqual(view.actions_menu, { label: 'More', icon: 'more', keys: ['export', 'deleted', 'import'] });
+  assert.deepEqual(view.actions_menu, { label: 'More', icon: 'more', keys: ['import', 'export', 'select', 'deleted'] });
   // Every folded key is an action that is there.
   view.actions_menu.keys.forEach(key => assert.ok(view.actions.some(action => action.key === key), key));
 });
 
 test('the version is 0.47', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.70');
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.71');
 });

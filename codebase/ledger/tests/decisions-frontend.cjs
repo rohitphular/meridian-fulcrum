@@ -23,17 +23,17 @@ const MENU = { label: 'More <actions>', icon: 'more', keys: ['export', 'deleted'
 
 // ── 1. The folded actions ─────────────────────────────────────────────────────
 
-test('the server\u2019s folded actions are marked and its button comes after them; the order and every other button are as before', async () => {
+test('the server\u2019s folded actions stand together, in its order, with its button after them', async () => {
   stubDom();
   const { screenActions } = await load('app/sections/transactions.js');
   const html = screenActions({ actions: ACTIONS, actions_menu: MENU });
-  assert.match(html, /^<div class="ctl tx-act"><button type="button" class="tx-sec" data-go="import"><svg/);
-  assert.ok(html.includes('<button type="button" class="tx-sec" data-export="export" aria-expanded="false">'));
-  assert.match(html, /<button type="button" data-mode="select"><svg/);      // the one that stays in sight
-  assert.ok(html.includes('<button type="button" class="tx-sec" data-view="deleted">'));
+  assert.match(html, /^<div class="ctl tx-act"><button type="button" data-mode="select"><svg[\s\S]*?<\/button><div class="tx-menu"><button type="button" data-go="import"><svg/);
+  assert.ok(html.includes('<button type="button" data-export="export" aria-expanded="false">'));
+  assert.ok(html.includes('<button type="button" data-view="deleted">'));
   // The button is the server's words, escaped, after the actions, and says whether they are shown.
   assert.match(html, /<button type="button" class="tx-more-btn" data-more="actions" aria-expanded="false"><svg[\s\S]*?More &lt;actions&gt;<\/button><\/div>$/);
-  assert.deepEqual(['data-go', 'data-export', 'data-mode', 'data-view', 'data-more'].map(name => html.indexOf(name)).slice().sort((a, b) => a - b), ['data-go', 'data-export', 'data-mode', 'data-view', 'data-more'].map(name => html.indexOf(name)));
+  const order = ['data-mode', 'data-go', 'data-export', 'data-view', 'data-more'].map(name => html.indexOf(name));
+  assert.deepEqual(order, order.slice().sort((a, b) => a - b));
 
   const open = screenActions({ actions: ACTIONS, actions_menu: MENU }, false, true);
   assert.match(open, /^<div class="ctl tx-act open">/);
@@ -48,7 +48,7 @@ test('nothing is folded unless the server says so, and never fewer than two or a
     { label: 'More', icon: 'more', keys: ACTIONS.map(action => action.key) }, { label: 7, icon: 'more', keys: ['export', 'deleted'] }]) {
     assert.equal(screenActions({ actions: ACTIONS, actions_menu: menu }), plain, JSON.stringify(menu));
   }
-  assert.equal(/tx-sec|tx-more-btn|data-more/.test(plain), false);
+  assert.equal(/tx-menu|tx-more-btn|data-more/.test(plain), false);
 });
 
 test('the section holds no list of its own: which actions fold and the button\u2019s word are not written in the page', () => {
@@ -58,7 +58,7 @@ test('the section holds no list of its own: which actions fold and the button\u2
   assert.ok(source.includes('screenActions(d, t.exporting === true, t.more === true)'));
   // The button shows and puts away; choosing a folded action puts them away; Escape does too, like any layer.
   assert.ok(source.includes('if (b !== null && b.dataset.more !== undefined) { _showMore(state.transactions.more !== true); return; }'));
-  assert.ok(source.includes("const target = el('txRoot').querySelector(open ? '.tx-act > .tx-sec' : 'button[data-more]');"));
+  assert.ok(source.includes("const target = el('txRoot').querySelector(open ? '.tx-menu > [data-mode], .tx-menu > [data-view]' : 'button[data-more]');"));
 });
 
 test('Escape puts the folded actions away before anything else of the list, and a reload closes them', async () => {
@@ -72,10 +72,12 @@ test('Escape puts the folded actions away before anything else of the list, and 
   assert.ok(sectionSource('transactions').includes("status: 'loading', data: null, message: '', open: null, deleting: null, more: false };"));
 });
 
-test('the stylesheet folds only on a phone, shows the folded ones one to a line, and leaves a wide screen as it was', () => {
+test('the stylesheet folds only on a phone, opens them over the page, and leaves a wide screen as it was', () => {
   const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
   assert.ok(css.includes('.tx-more-btn{display:none}'));
-  assert.ok(css.includes('@media(max-width:719px){.tx-more-btn{display:inline-flex}.tx-act>.tx-sec{display:none}.tx-act.open>.tx-sec{display:inline-flex;order:1;flex:1 1 100%;justify-content:flex-start}}'));
+  assert.ok(css.includes('.tx-menu{display:contents}'));
+  const phone = read('app/style/ledger-phone.css');
+  assert.ok(/^@media\(max-width:719px\)\{$/m.test(phone) && phone.includes('.tx-act.open>.tx-menu{position:absolute;') && phone.includes('.tx-more-btn{display:inline-flex}'));
   // Every button is at least 44px tall: the folded ones are ordinary buttons.
   assert.match(css, /\nbutton\{[^}]*min-height:44px/);
 });
@@ -178,7 +180,7 @@ test('Home draws the server\u2019s sentence about interest already in Spending, 
 });
 
 test('the page, the worker and the backend are version 0.47', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.70';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.70';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.70';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.71';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.71';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.71';/);
 });

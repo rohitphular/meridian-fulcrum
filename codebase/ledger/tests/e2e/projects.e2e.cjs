@@ -53,7 +53,7 @@ test('files of projects and of beneficiaries go in from their own screens', atte
   await app.says('#benList', 'Asha');
   await app.open('projects');
   const list = await app.text('#proList');
-  for (const piece of ['Harbour Flat', 'Lakes Trip', 'Trip', '0 transactions']) assert.ok(list.includes(piece), `${piece} in ${list}`);
+  for (const piece of ['Harbour Flat', 'Lakes Trip', 'Trip', 'Open 0']) assert.ok(list.includes(piece), `${piece} in ${list}`);
 }));
 
 test('a project is added, changed, closed, opened again and removed, and the list is sound at every width', attempt(() => app, async () => {

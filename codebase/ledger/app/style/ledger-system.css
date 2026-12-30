@@ -284,7 +284,7 @@ input[type=file]::file-selector-button{font:500 var(--text-md) var(--grotesk);co
 .how[open]:not(.card>.how){margin-bottom:10px}
 
 /* The head already offers what an empty list would: the line under it does not say it a second time. */
-.ph-row:has(.ph-acts>button.primary)~* .empty>button{display:none}
+@media(min-width:720px){.ph-row:has(.ph-acts>button.primary)~* .empty>button{display:none}}
 
 /* Payees: while the form of a new payee is open, the button that opened it is put away, as on Accounts and Goals. */
 .ph-row:has(~#payAdd>*) #payNew{display:none}

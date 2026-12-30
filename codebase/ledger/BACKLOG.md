@@ -27,11 +27,11 @@ amount, account number, PIN or key.
 | 15 | Category icons everywhere | Owner | Live in 0.68 |
 | 16 | Factory reset button | Owner | Not started |
 | 17 | Release test pack | Owner | Not started |
-| 18 | No Import or Export on a phone | Owner | Not started |
-| 19 | Phone: buttons take less room | Owner | Not started |
+| 18 | No Import or Export on a phone | Owner | Live in 0.71 |
+| 19 | Phone: buttons take less room | Owner | Live in 0.71 |
 | 20 | Every screen built the same way | Owner | Not started |
 | 21 | One icon, one meaning | Owner | Live in 0.68 |
-| 22 | Phone: rows spread evenly | Owner | Not started |
+| 22 | Phone: rows spread evenly | Owner | Live in 0.71 |
 
 **Order,** in eight steps, each released and looked at live before the next:
 

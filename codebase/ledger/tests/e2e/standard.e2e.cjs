@@ -22,8 +22,8 @@ test('New transaction can be pressed while another month is on its way', attempt
       await page.eval(`(() => { const back = document.getElementById('monthPrev'); for (let i = 0; i < ${steps}; i++) back.click(); })()`);
       await page.waitFor(`document.getElementById('view').getAttribute('aria-busy') === 'true'`, { message: 'the list to be on its way' });
       // A press by the pointer: what it lands on is the button itself.
-      const at = await page.eval(`(() => { const r = document.querySelector('#txRoot .ph-acts [data-go="add"]').getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const b = document.elementFromPoint(x, y).closest('button'); b?.click(); return b?.textContent; })()`);
-      assert.equal(at, 'New transaction');
+      const at = await page.eval(`(() => { const r = [...document.querySelectorAll('#txRoot .ph-acts [data-go="add"], #dock [data-section="add"]')].find(n => n.getClientRects().length > 0).getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const b = document.elementFromPoint(x, y).closest('button'); b?.click(); return b?.textContent; })()`);
+      assert.equal(at, one === PHONE ? 'New' : 'New transaction');   // a phone has it in the dock (0.71)
       await page.waitFor(`document.getElementById('addForm') !== null`, { message: 'the form' });
     } finally { app.standIn.serve.delay = 0; }
     await app.settled();
