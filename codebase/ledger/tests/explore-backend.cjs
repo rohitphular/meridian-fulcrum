@@ -180,17 +180,18 @@ test('custom dates (0.66): to the day while the sheet has them, in either order,
   const bank = b.account('Everyday', 'current', '10000');
   for (const [day, amount] of [['2026-10-31', '1'], ['2026-11-01', '2'], ['2026-11-30', '4'], ['2026-12-02', '8'], ['2026-12-03', '16'], ['2026-12-05', '32'], ['2026-12-06', '64']]) b.add('groceries', bank, null, amount, day);
   const of = (span, more = {}) => { const data = b.explore({ span, ...more }); return [data.sub.split(' \u00b7 ')[1], totalOf(data), data.figures.find(entry => entry.key === 'before')?.amount ?? null]; };
-  assert.deepEqual(of('2026-12-03_2026-12-05'), ['3 Dec 2026 to 5 Dec 2026', '48.00', '12.00']);
-  assert.deepEqual(of('2026-12-05_2026-12-03'), ['3 Dec 2026 to 5 Dec 2026', '48.00', '12.00']);
+  assert.deepEqual(of('2026-12-03_2026-12-05'), ['3 Dec to 5 Dec 2026', '48.00', '12.00']);
+  assert.deepEqual(of('2026-12-05_2026-12-03'), ['3 Dec to 5 Dec 2026', '48.00', '12.00']);
   assert.deepEqual(of('2026-12-06_2026-12-06'), ['6 Dec 2026', '64.00', '32.00']);
   assert.deepEqual(of('2026-11-01_2026-11-30'), ['Nov 2026', '6.00', '1.00']);
-  assert.deepEqual(of('2026-10-31_2026-11-01'), ['31 Oct 2026 to 1 Nov 2026', '3.00', '0.00']);
+  assert.deepEqual(of('2026-10-31_2026-11-01'), ['31 Oct to 1 Nov 2026', '3.00', '0.00']);
   const first = b.explore({ span: 'custom' });
-  assert.deepEqual([first.span.value, first.dates.from, first.dates.to], ['custom', { label: 'From', value: '2026-12-01' }, { label: 'To', value: '2026-12-15' }]);
+  assert.deepEqual([first.span.value, first.custom.from, first.custom.to], ['2026-12-01_2026-12-15', { label: 'From', value: '2026-12-01' }, { label: 'To', value: '2026-12-15' }]);
   assert.equal(totalOf(first), '120.00');
   // What is no date is as if none was given; no other period has dates to change.
-  assert.equal(b.explore({ span: '2026-02-30_2026-12-05' }).dates.from.value, '2026-12-01');
-  assert.equal(b.explore({ span: '6m' }).dates, null);
+  assert.equal(b.explore({ span: '2026-02-30_2026-12-05' }).custom.from.value, '2026-12-01');
+  const plainly = b.explore({ span: '6m' });
+  assert.deepEqual([plainly.span.value, plainly.span.options.length, plainly.custom.from.value, plainly.custom.to.value], ['6m', first.span.options.length - 1, '2026-12-01', '2026-12-15'], 'the box starts from this month so far');
   for (const by of first.by.options) { const data = b.explore({ span: '2026-11-01_2026-12-05', by: by.value }); assert.equal(sumOf(data), pence(totalOf(data)), by.value); }
 });
 
@@ -203,11 +204,11 @@ test('custom dates in months that have left the sheet are whole months, and the 
   b.runtime.ctx.reportOf_ = key => (key === 'history-lines' ? { generated_at: 'x', payload: { display_currency: 'GBP', cutoff: '2026-11-01', pages: 1, names: ['spent', 'groceries'], rows } } : null);
   const of = span => plain(b.runtime.ctx.viewExplore_({ span })).data;
   const mixed = of('2026-10-20_2026-11-03');
-  assert.deepEqual([mixed.dates.from.value, mixed.dates.to.value, totalOf(mixed)], ['2026-10-01', '2026-11-03', '18.00']);
-  assert.equal(mixed.note, 'Days before 1 Nov 2026 are kept as whole months, so this counts 1 Oct 2026 to 3 Nov 2026.');
+  assert.deepEqual([mixed.custom.from.value, mixed.custom.to.value, totalOf(mixed)], ['2026-10-01', '2026-11-03', '18.00']);
+  assert.equal(mixed.note, 'Days before 1 Nov 2026 are kept as whole months, so this counts 1 Oct to 3 Nov 2026.');
   assert.ok(!mixed.figures.some(entry => entry.key === 'before'), 'the days before are not known one by one');
   const old = of('2026-09-10_2026-09-12');
-  assert.deepEqual([old.dates.to.value, totalOf(old), old.figures.find(entry => entry.key === 'before').amount], ['2026-09-30', '11.00', '7.00']);
+  assert.deepEqual([old.custom.to.value, totalOf(old), old.figures.find(entry => entry.key === 'before').amount], ['2026-09-30', '11.00', '7.00']);
   // To the day where the days are known, nothing is said.
   assert.equal(of('2026-11-02_2026-11-05').note, '');
 });

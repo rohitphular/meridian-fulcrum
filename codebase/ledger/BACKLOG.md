@@ -16,14 +16,14 @@ amount, account number, PIN or key.
 | 4 | Payee example text is not a real payee | Visual test | Live in 0.69 |
 | 5 | Budget offers Copy only when there is something to copy | Visual test | Live in 0.67 |
 | 6 | Confirm keeps Recurring highlighted | Visual test | Live in 0.67 |
-| 7 | Accounts bars have one length of track | Visual test | Not started |
-| 8 | Settings, Rates text uses the full width | Visual test | Not started |
+| 7 | Accounts bars have one length of track | Visual test | Live in 0.70 |
+| 8 | Settings, Rates text uses the full width | Visual test | Live in 0.70 |
 | 9 | Savings icon carries no currency sign | Visual test | Live in 0.68 |
-| 10 | Projects does not repeat "transactions" | Visual test | Not started |
+| 10 | Projects does not repeat "transactions" | Visual test | Live in 0.70 |
 | 11 | The Project field always shows | Owner | Live in 0.69 |
 | 12 | The last field of a form fills its row | Owner | Live in 0.69 |
 | 13 | Made-up names in examples and tests | Found on the way | Live in 0.67 |
-| 14 | Explore: custom dates in a small box | Owner | Not started |
+| 14 | Explore: custom dates in a small box | Owner | Live in 0.70 |
 | 15 | Category icons everywhere | Owner | Live in 0.68 |
 | 16 | Factory reset button | Owner | Not started |
 | 17 | Release test pack | Owner | Not started |

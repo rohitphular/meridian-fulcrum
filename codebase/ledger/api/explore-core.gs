@@ -104,10 +104,24 @@ function exploreDates_(text, cutoff, first) {
   return { from: from, to: to, months: months, before: known ? before : null, whole: whole, widened: from !== days[0] || to !== days[1] };
 }
 
-// '3 Dec 2026 to 17 Dec 2026', and the months alone when they are whole.
+// '3 Dec to 17 Dec 2026' (each with its year when they differ), and the months alone when they are whole.
 function exploreRange_(from, to) {
   if (from.slice(8) === '01' && to === monthEnd_(to.slice(0, 7))) return insightRange_(from.slice(0, 7) === to.slice(0, 7) ? [from.slice(0, 7)] : [from.slice(0, 7), to.slice(0, 7)]);
-  return from === to ? shortDay_(from) : shortDay_(from) + ' to ' + shortDay_(to);
+  return from === to ? shortDay_(from) : (from.slice(0, 4) === to.slice(0, 4) ? shortDay_(from).slice(0, -5) : shortDay_(from)) + ' to ' + shortDay_(to);
+}
+
+// The Period control: with custom dates, the range itself stands above 'Custom dates' and is what is chosen (0.70).
+function explorePeriod_(span, dates) {
+  const options = exploreSpans_().map(function(one) { return { value: one.value, label: one.label }; });
+  if (dates !== null) options.splice(options.length - 1, 0, { value: dates.from + '_' + dates.to, label: exploreRange_(dates.from, dates.to) });
+  return { label: 'Period', value: dates === null ? span.value : dates.from + '_' + dates.to, options: options };
+}
+
+// The box 'Custom dates' opens (0.70): the two days it starts from (this month so far until some were chosen) and its words.
+function exploreCustom_(dates) {
+  const days = dates === null ? exploreDates_(EXPLORE_CUSTOM, '', '') : dates;
+  return { value: EXPLORE_CUSTOM, title: 'Custom dates', from: { label: 'From', value: days.from }, to: { label: 'To', value: days.to }, apply_label: 'Apply',
+    missing_text: 'Choose both dates.', order_text: 'From is after To.' };
 }
 
 // What `lines` come to by a measure, in pence.

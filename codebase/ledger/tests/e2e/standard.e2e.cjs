@@ -169,3 +169,21 @@ test('with no projects every form shows the field on None, and one added from th
   await page.click('#proNew'); await page.click('[data-act="cancel-form"]'); await app.settled();
   assert.equal(await has('#proNew'), true, 'opened on its own screen, it stays there');
 }));
+
+// ── Bars, text and counts ─────────────────────────────────────────────────────
+
+test('the bars of one card have tracks of one length, text under a title and on Rates uses the width, and Projects says a number under its heading', attempt(() => app, async () => {
+  const page = app.page;
+  for (const one of [DESKTOP, PHONE]) {
+    await size(one);
+    for (const section of ['accounts', 'budget']) {
+      await app.open(section); await app.settled();
+      const tracks = await page.eval(`[...document.querySelectorAll('.meters')].map(list => [...new Set([...list.querySelectorAll('.bar')].map(bar => Math.round(bar.getBoundingClientRect().width)))])`);
+      assert.ok(tracks.length > 0 && tracks.every(card => card.length === 1 && card[0] > 60), `${section} at ${one.width}: ${JSON.stringify(tracks)}`);
+    }
+    await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'settings:rates' } }))`); await app.settled();
+    assert.equal(await page.eval(`(() => { const n = document.querySelector('.rate-intro'), s = getComputedStyle(n.parentNode); return Math.round(n.parentNode.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - n.getBoundingClientRect().width); })()`), 0);
+    await app.open('projects'); await app.settled();
+    assert.equal(await page.eval(`document.querySelector('#proList .amt small').getClientRects().length > 0`), one === PHONE);
+  }
+}));

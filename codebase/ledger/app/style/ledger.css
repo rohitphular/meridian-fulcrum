@@ -13,7 +13,7 @@ body{margin:0;background:var(--canvas);color:var(--ink);font:var(--text-lg)/1.5 
 h1{font-size:var(--text-6xl);line-height:1.15;margin:0;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
 h2,h3{font-size:var(--text-lg);margin:0 0 10px;font-weight:600}
 .eyebrow,label,th{font:500 var(--text-sm)/1.4 var(--grotesk);color:var(--muted)}
-.sub{color:var(--muted);margin:4px 0 0;max-width:62ch;font-size:var(--text-md)}
+.sub{color:var(--muted);margin:4px 0 0;font-size:var(--text-md)}
 .pos{color:var(--teal-text)}.neg{color:var(--neg)}.mut{color:var(--muted)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 

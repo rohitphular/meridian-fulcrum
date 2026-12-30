@@ -155,7 +155,10 @@
 .bud-all-sub{margin:0 0 6px}
 .bud-side{display:grid;gap:var(--gap);align-content:start;min-width:0}
 .bud-side>.card{margin:0}
-.meters>.row{min-height:var(--row-h-compact)}
+/* The amounts of one card share a column, so its tracks are all of one length and can be compared (0.70). */
+.meters{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px}
+.meters>.row{display:grid;grid-column:1/-1;grid-template-columns:subgrid;min-height:var(--row-h-compact)}
+.meters>.row>.amt{max-width:none}
 .meters .bar{margin-top:6px}
 /* A measure's name takes a second line before it is cut, in any font. */
 .meters>.row>.body>.t{white-space:normal;overflow-wrap:anywhere}

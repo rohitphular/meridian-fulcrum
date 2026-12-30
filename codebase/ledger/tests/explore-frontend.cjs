@@ -80,15 +80,17 @@ test('every question is a place: its link opens it, the same link asks nothing a
   assert.equal(placeOf(state), 'explore');
 });
 
-test('custom dates (0.66): two fields under the controls only for them; a year half typed asks for nothing', async () => {
+test('custom dates (0.70): a box of their own, never on the page; the range is what Period shows; what cannot be asked is said', async () => {
   const b = book();
   const page = await load('app/sections/explore.js');
   const drawn = data => page.explorePage({ status: 'ok', data, message: '', filters: [] });
   const data = b.get('view_explore', { span: '2026-12-03_2026-12-12' });
   assert.equal(page.exploreReadable(data), true);
-  assert.ok(drawn(data).includes('<input id="expFrom" type="date" value="2026-12-03">') && drawn(data).includes('<input id="expTo" type="date" value="2026-12-12">'));
-  assert.ok(drawn(data).includes('<option value="custom" selected>'));
-  assert.equal(drawn(b.get('view_explore')).includes('type="date"'), false);
-  assert.equal(page.datesSpan('2026-12-03', '2026-12-12'), '2026-12-03_2026-12-12');
-  for (const day of ['', '0002-12-03', '0202-12-03']) assert.equal(page.datesSpan(day, '2026-12-12'), '');
+  assert.equal(drawn(data).includes('type="date"'), false);
+  assert.ok(drawn(data).includes('<option value="2026-12-03_2026-12-12" selected>3 Dec to 12 Dec 2026</option><option value="custom">'));
+  const box = page.datesBox(data.custom);
+  assert.ok(box.includes('<input id="expFrom" type="date" value="2026-12-03">') && box.includes('<input id="expTo" type="date" value="2026-12-12">') && box.includes('Apply</button>'));
+  assert.deepEqual(page.datesSpan(data.custom, '2026-12-03', '2026-12-12'), { span: '2026-12-03_2026-12-12' });
+  assert.deepEqual(page.datesSpan(data.custom, '2026-12-13', '2026-12-12'), { error: 'From is after To.' });
+  for (const day of ['', '0002-12-03', '0202-12-03']) assert.deepEqual(page.datesSpan(data.custom, day, '2026-12-12'), { error: 'Choose both dates.' });
 });

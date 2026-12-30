@@ -4,7 +4,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, assertSound, DESKTOP, PHONE } = require('./support/harness.cjs');
 
 let app, flat;
 const size = to => app.page.setViewport(to.width, to.height);
@@ -87,28 +87,49 @@ test('the controls: another measure, grouping and period, and only one project; 
   assert.equal((await chips()).length, 2);
 }));
 
-test('custom dates (0.66): this month so far, then the days asked for; Back is the days before; sound at three widths', attempt(() => app, async () => {
+test('custom dates (0.70): a box at Period, over the page; Apply asks once and shuts it; Escape and a press elsewhere change nothing', attempt(() => app, async () => {
   const page = app.page;
-  const days = () => page.eval(`[document.getElementById('expFrom')?.value ?? null, document.getElementById('expTo')?.value ?? null]`);
-  await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'explore', exact: true } }))`);
-  await ready('group');
-  await page.choose('#expSpan', 'custom');
-  await page.waitFor(`document.getElementById('expFrom') !== null`, { message: 'the two dates' });
-  await app.settled();
-  assert.deepEqual(await days(), ['2026-12-01', '2026-12-20']);
-  await page.eval(`(() => { const f = document.getElementById('expFrom'); f.focus(); f.value = '2026-12-05'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-  await app.says('#view', '5 Dec 2026 to 20 Dec 2026');
-  await app.settled();
-  assert.deepEqual([await days(), await page.eval('document.activeElement.id')], [['2026-12-05', '2026-12-20'], 'expFrom']);
-  assert.deepEqual((await rows()).find(row => row[0] === 'Food'), ['Food', '\u00a3160.40']);
-  for (const width of [320, 768, 1280]) {
-    await size({ width, height: 900 });
+  const at = () => page.eval(`JSON.stringify([...document.querySelectorAll('.exp-tools .pick-l, .stats, #expList')].map(n => { const r = n.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width].map(Math.round); }))`);
+  const box = () => page.eval(`(() => { const n = document.getElementById('expDates'); if (n === null) return null; const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, whole: n.scrollHeight <= n.clientHeight + 1 }; })()`);
+  const day = (id, value) => page.eval(`document.getElementById('${id}').value = '${value}'`);
+  const period = () => page.eval(`document.getElementById('expSpan').selectedOptions[0].textContent`);
+  const asked = () => app.calls('view_explore').length;
+  for (const one of [DESKTOP, { width: 768, height: 900 }, PHONE]) {
+    await size(one);
+    await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'explore', exact: true } }))`);
+    await ready('group'); await app.settled();
+    const still = await at(), before = asked();
+    await page.choose('#expSpan', 'custom');
+    const shown = await box();
+    assert.ok(shown.left >= 0 && shown.right <= one.width && shown.bottom <= one.height && shown.whole, JSON.stringify(shown));
+    assert.deepEqual([await at(), await period(), asked(), await page.eval('document.activeElement.id')], [still, 'Last 6 months', before, 'expFrom']);
+    await assertSound(page, `Explore with its dates at ${one.width}px`);
+    await page.press('Escape');
+    assert.deepEqual([await box(), await period(), asked()], [null, 'Last 6 months', before]);
+    // The same choice again opens it again; a press elsewhere shuts it.
+    await page.choose('#expSpan', 'custom');
+    assert.notEqual(await box(), null);
+    await page.click('#view h1');
+    assert.deepEqual([await box(), await period()], [null, 'Last 6 months']);
+    await page.choose('#expSpan', 'custom');
+    await day('expFrom', '2026-12-25'); await day('expTo', '2026-12-20'); await page.click('#expApply');
+    assert.equal(await app.text('#expDatesError'), 'From is after To.');
+    await day('expFrom', ''); await page.click('#expApply');
+    assert.deepEqual([await app.text('#expDatesError'), asked()], ['Choose both dates.', before]);
+    await day('expFrom', '2026-12-05'); await page.click('#expApply');
+    await page.waitFor(`document.getElementById('expSpan')?.value === '2026-12-05_2026-12-20'`, { message: 'the figures of the range' });
     await app.settled();
-    await assertSound(page, `Explore with dates at ${width}px`);
+    assert.deepEqual([await box(), await period()], [null, '5 Dec to 20 Dec 2026']);
+    assert.equal(JSON.stringify(JSON.parse(await at()).slice(0, 4)), JSON.stringify(JSON.parse(still).slice(0, 4)), 'the filters stand where they stood');
+    assert.deepEqual((await rows()).find(row => row[0] === 'Food'), ['Food', '\u00a3160.40']);
+    // Opened again it has those dates, and a row opened keeps the range.
+    await page.choose('#expSpan', 'custom');
+    assert.deepEqual(await page.eval(`[document.getElementById('expFrom').value, document.getElementById('expTo').value]`), ['2026-12-05', '2026-12-20']);
+    await page.press('Escape');
+    await page.click('#expList .row.tap'); await ready('sub');
+    assert.equal(await period(), '5 Dec to 20 Dec 2026');
   }
   await size(DESKTOP);
-  await page.eval('history.back()');
-  await app.says('#view', '1 Dec 2026 to 20 Dec 2026');
 }));
 
 test('sound at every width, plain and narrowed; and a project\u2019s page opens it on that project', attempt(() => app, async () => {

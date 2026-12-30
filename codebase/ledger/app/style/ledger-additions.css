@@ -336,7 +336,9 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .ben-tx td:first-child{white-space:nowrap;color:var(--muted)}
 @media(max-width:719px){.ben-recent{padding-left:2px}.ben-tx td:nth-child(3){display:none}}
 /* ── Projects (0.61): name, type, dates, transactions, status, then the budget; under an open row what names it ── */
-@media(min-width:1280px){.rt.rt-projects{--rt-grid:minmax(0,1.5fr) minmax(64px,.6fr) minmax(188px,1.4fr) minmax(76px,.5fr);--rt-end:136px;--rt-acts:28px}}
+@media(min-width:1280px){.rt.rt-projects{--rt-grid:minmax(0,1.5fr) minmax(64px,.6fr) minmax(188px,1.4fr) minmax(76px,.5fr);--rt-end:136px;--rt-acts:28px}
+/* The number stands under its heading, so its word is not said again (0.70). */
+.rt.rt-projects .row>.amt small{display:none}}
 .pro-facts{margin:0;padding:0 2px 12px 50px;display:grid;gap:6px}
 .pro-facts>div{display:grid;grid-template-columns:minmax(84px,120px) minmax(0,1fr);gap:12px}
 .pro-facts dt{color:var(--muted)}
@@ -356,17 +358,21 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 }
 /* ── Explore (0.64): what is asked for in one row of controls, then the rows, each with a bar as long as its share of the largest ── */
 .exp-chips{margin:0 0 var(--gap)}
-.exp-dates{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 var(--gap)}
-.exp-day{display:flex;align-items:center;gap:10px;flex:0 1 240px;min-width:0;margin:0}
-.exp-day>span{font:500 var(--text-md) var(--grotesk);color:var(--muted);flex:none}
-.exp-day>input{flex:1;min-width:0}
-@media(max-width:719px){.exp-day{flex:1 1 0;flex-direction:column;align-items:stretch;gap:4px}}
+.combo-l.exp-box{right:auto;width:max(100%,300px);padding:12px;gap:10px}
+.exp-day{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:10px;margin:0}
+.exp-day>span{font:500 var(--text-md) var(--grotesk);color:var(--muted)}
+.exp-box .msg{margin:0}
+.combo-l.exp-box button.primary{justify-content:center;font-weight:600;background:var(--ember)}
 .rt-explore .row>.body>.bar{margin:6px 0 2px}
 /* Every amount has the same room, so every bar has the same length to be a part of; the arrow says a row opens. */
 .rt-explore .row>.amt{min-width:104px}
 .exp-go{flex:0 0 18px;color:var(--muted);display:flex}
 .exp-go .ic{width:16px;height:16px}
-@media(max-width:1099px){.exp-tools .tools-l{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.exp-tools .pick-l{width:100%;min-width:0}.exp-tools select{flex:1;width:100%;min-width:0}}
+/* The four choices share the row evenly, so none moves when another's words are longer (0.70). */
+.exp-tools .tools-l{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.exp-tools .pick-l{width:100%;min-width:0;max-width:none}
+.exp-tools select{flex:1;width:100%;min-width:0;max-width:none}
+@media(max-width:1099px){.exp-tools .tools-l{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1280px){
   .rt.rt-explore{--rt-grid:minmax(0,1fr);--rt-end:140px;--rt-acts:18px}
   .rt.rt-explore[data-cols="1"]{--rt-grid:minmax(0,1fr) 72px}
@@ -375,7 +381,7 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
   .rt.rt-explore .row>.body>.bar{grid-column:1;grid-row:2;margin:4px 0 0}
 }
 /* Settings → Rates (0.54): one sentence of what a rate is for, facts with their buttons, a table whose headings read as sentences. */
-.rate-intro{margin:0 0 12px;max-width:76ch;line-height:1.5}
+.rate-intro{margin:0 0 12px;line-height:1.5}
 .rate-act{margin-top:8px}
 .rate-t{width:100%}
 .rate-t th[scope="row"]{text-align:left;font:inherit;font-weight:500;color:var(--ink);padding:10px;border-bottom:1px solid var(--hair);white-space:normal}
@@ -399,3 +405,5 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .combo-l .tick{flex:0 0 20px;height:20px;border:1.5px solid var(--field-edge);border-radius:5px;display:grid;place-items:center;color:transparent}
 .combo-l .tick .ic{width:16px;height:16px}
 .combo-l [aria-checked="true"] .tick{background:var(--teal);border-color:var(--teal);color:var(--on-teal)}
+/* A way out of a field's hint (Add a project, 0.69): on the line of its words, with the room below it to be pressed. */
+.hint>button.link[data-new-project]{display:inline-flex;align-items:flex-start;vertical-align:top;min-height:44px;margin-bottom:-14px;padding-block:0;font-size:inherit;line-height:inherit}

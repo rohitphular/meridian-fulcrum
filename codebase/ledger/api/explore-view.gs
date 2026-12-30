@@ -137,9 +137,8 @@ function viewExplore_(params) {
     display_currency: display,
     measure: { label: 'Show',     value: measure.value, options: list(measures, measure.value) },
     by:      { label: 'Group by', value: by.value,      options: list(dims, by.value) },
-    span:    { label: 'Period',   value: span.value,    options: list(exploreSpans_(), span.value) },
-    // The two days of a custom period, to change; null for any other.
-    dates:   dates === null ? null : { from: { label: 'From', value: dates.from }, to: { label: 'To', value: dates.to } },
+    span:    explorePeriod_(span, dates),
+    custom:  exploreCustom_(dates),
     narrow:  { label: 'Filter',   prompt: 'Add a filter', groups: offered },
     filters: filters.map(function(filter) { return { key: filter.dim.value, value: filter.key, label: filter.dim.label + ': ' + nameOf(filter.dim, filter.key) }; }),
     remove_label: 'Remove this filter',
