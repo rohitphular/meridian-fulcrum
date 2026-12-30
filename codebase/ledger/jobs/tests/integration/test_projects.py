@@ -118,3 +118,19 @@ def test_a_project_and_what_names_it_reach_postgres_survive_a_restore_and_are_cl
     assert removed["postgres"][TABLE] == removed["sheet"][TABLE] >= 2
     assert query("SELECT count(*) FROM projects")[0][0] == 0
     assert _sync(live, connect) == ALL_DONE
+
+
+def test_a_sheet_made_before_projects_syncs_and_the_first_project_follows(live, connect, query):
+    live.wipe(["projects"], drop=True)
+    live.control(op="dropcolumn", tabs=list(NAMING), column="project_id")
+    tabs = live.tabs()
+    assert TABLE not in tabs and not any("project_id" in row for name in NAMING for row in tabs.get(name, []))
+    assert _sync(live, connect) == ALL_DONE
+    assert query("SELECT count(*) FROM projects") == [(0,)]
+    assert query("SELECT count(*) FROM transactions WHERE project_id IS NOT NULL") == [(0,)]
+    assert query("SELECT count(*) > 0 FROM transactions") == [(True,)]
+    # The first project, and the first transaction that names it, add the tab and the column.
+    works = _made(live.post(action="create_project", name="Flat works", type_key="property"))["id"]
+    _made(live.post(action="create_transaction", subcategory_key="groceries", from_account_id=live.ids["bank"], from_amount="30", occurred_at="2026-10-10T10:00", project_id=works))
+    assert _sync(live, connect) == ALL_DONE
+    assert query("SELECT p.name FROM transactions t JOIN projects p ON p.id = t.project_id") == [("Flat works",)]

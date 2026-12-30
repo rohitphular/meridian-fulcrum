@@ -255,3 +255,47 @@ test('a Project column names an open project in every other file; without the co
   b.change('close_project', id);
   assert.deepEqual(b.preview('transactions', head + 'R3,2026-12-03,Everyday,Food,Groceries,Shop,-7,Harbour Flat').counts, { ok: 0, update: 0, exists: 1, refused: 0 });
 });
+
+// ── A sheet made before 0.61 ──────────────────────────────────────────────────
+
+test('a sheet with no projects tab and no project_id column: everything reads, and writes nothing; the first save adds the column and moves no other cell', () => {
+  const b = book();
+  const bank = b.account('Everyday'), flat = b.account('Flat costs');
+  b.ok('create_payee', { name: 'Builder' });
+  b.ok('create_recurring', { name: 'Charge', subcategory_key: 'groceries', from_account_id: bank, amount: '10', frequency: 'monthly', day_of_month: '10', start_on: '2026-12-01' });
+  const spend = b.ok('create_transaction', { subcategory_key: 'groceries', from_account_id: bank, from_amount: '5', occurred_at: '2026-12-09T10:00', payee_name: 'Builder' }).id;
+  const TABS = ['accounts', 'payees', 'recurring_transactions', 'transactions'];
+  const sheets = b.runtime.sheets;
+  const at = sheets.findIndex(sheet => sheet.name === 'projects');
+  if (at !== -1) sheets.splice(at, 1);
+  for (const name of TABS) {
+    const sheet = sheets.find(entry => entry.name === name), n = sheet.rows[0].indexOf('project_id');
+    assert.notEqual(n, -1, name);
+    sheet.rows.forEach(row => row.splice(n, 1));
+  }
+  b.runtime.ctx.bumpDataVersion_();
+  const shape = () => JSON.stringify(sheets.map(sheet => [sheet.name, sheet.rows]));
+  const was = shape();
+  for (const [action, params] of [['get_options'], ['view_home', { month: '2026-12' }], ['view_accounts'], ['view_payees'], ['view_recurring', { month: '2026-12' }], ['view_transactions', { month: '2026-12' }], ['view_transactions', { q: 'builder' }], ['view_beneficiaries'],
+    ['view_projects'], ['view_import'], ['view_debts', { month: '2026-12' }], ['view_budget', { month: '2026-12' }], ['view_insights'], ['view_goals'], ['view_attention'], ['view_settings'], ['view_months'], ['view_categories'], ['match_payee', { name: 'builder' }], ['get_transaction', { id: spend }], ['export_transactions', { month: '2026-12' }]]) b.get(action, params);
+  assert.equal(b.get('get_options').add_form.project, null);
+  assert.equal(shape(), was, 'a read writes nothing');
+  // Each tab as it was, by column name, whatever was added after.
+  const kept = Object.fromEntries(TABS.map(name => [name, b.rows(name)]));
+  const same = (name, except = '') => kept[name].forEach(old => { if (old.id !== except) for (const [key, value] of Object.entries(old)) assert.deepEqual(b.row(name, old.id)[key], value, `${name}.${key}`); });
+  const save = (id, more) => { const row = b.row('accounts', id); return b.ok('update_account', { id, updated_at: b.stamp('accounts', id), name: row.name, institution: 'Bank', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '1000', ...more }); };
+  save(bank, {});
+  same('accounts', bank);
+  const made = b.ok('create_transaction', { subcategory_key: 'groceries', from_account_id: bank, from_amount: '7', occurred_at: '2026-12-10T10:00', payee_name: 'Builder' }).id;
+  assert.equal(b.row('transactions', made).project_id, '');
+  same('transactions');
+  const id = b.project('Harbour Flat');
+  save(flat, { project_id: id });
+  assert.equal(b.row('accounts', flat).project_id, id);
+  b.ok('update_transaction', { id: spend, expected_updated_at: b.stamp('transactions', spend), subcategory_key: 'groceries', from_account_id: bank, from_amount: '5', occurred_at: '2026-12-09T10:00', payee_name: 'Builder', project_id: id });
+  assert.equal(b.row('transactions', spend).project_id, id);
+  assert.equal(b.row('transactions', made).project_id, '');
+  same('payees');
+  same('recurring_transactions');
+  for (const sheet of sheets) assert.equal(new Set(sheet.rows[0]).size, sheet.rows[0].length, sheet.name + ' has a column twice');
+});
