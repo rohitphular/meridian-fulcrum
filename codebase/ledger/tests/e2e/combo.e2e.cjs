@@ -92,3 +92,20 @@ test('both lists are inside the window and sound from 320px to 1800px; the payee
   await page.click('#recPayee');
   assert.equal(await page.eval(`document.getElementById('recPayeeList').hidden`), false);
 }));
+
+test('on a phone with the keyboard up, the list is in what is left of the screen; a tap on plain page shuts it', attempt(() => app, async () => {
+  const page = app.page;
+  await page.setViewport(390, 844);
+  await form();
+  await page.eval(`document.getElementById('addPayee').scrollIntoView({ block: 'center' })`);
+  await page.click('#addPayee');
+  await page.fill('#addPayee', '');   // a name an earlier test left is one row, not a list
+  // Chrome without a window has no keyboard: what a phone says of one is said here.
+  await page.eval(`(() => { Object.defineProperty(visualViewport, 'height', { value: 480, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); })()`);
+  const box = await page.eval(`(() => { const r = document.getElementById('addPayeeList').getBoundingClientRect(), f = document.getElementById('addPayee').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height, apart: r.bottom <= f.top || r.top >= f.bottom }; })()`);
+  assert.ok(box.top >= 0 && box.bottom <= 480 && box.height >= 100 && box.apart, JSON.stringify(box));
+  await page.eval(`delete visualViewport.height`);
+  await page.eval(`document.querySelector('#view h1').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))`);
+  assert.equal((await at('addPayeeList')).hidden, true);
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+}));

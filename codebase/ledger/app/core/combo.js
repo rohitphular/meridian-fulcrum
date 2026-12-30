@@ -13,7 +13,10 @@ import { icon } from './ui.js';
 // never shows its own.
 
 const NEW_NAME = name => `Add \u201c${name}\u201d as a new payee`;
-const ROOM = 300;   // what a list wants under its field, else it opens over it
+// The heights of a list, and what is left free beside it, in px.
+const TALLEST = 290;
+const SHORTEST = 100;
+const GAP = 8;
 
 export const nameList = (id, names) => `<datalist id="${esc(id)}">${names.map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>`;
 
@@ -57,11 +60,16 @@ function _close() {
   _open = null;
 }
 
-// Under its field, or over it when there is more room there.
-function _place(field, list) {
-  const box = field.getBoundingClientRect(), dock = document.querySelector('.dock')?.getBoundingClientRect();
-  const end = dock !== undefined && dock.height > 0 ? dock.top : globalThis.visualViewport?.height ?? globalThis.innerHeight;
-  list.classList.toggle('up', end - box.bottom < ROOM && box.top > end - box.bottom);
+// Under its field, or over it when there is more room there; never taller than that room. What can be seen ends at the
+// bar at the foot of a phone, or higher up at the keyboard on the screen, which covers the page without making it smaller.
+function _place() {
+  const { field, list } = _open, box = field.getBoundingClientRect();
+  const bar = document.querySelector('.dock')?.getBoundingClientRect(), head = document.querySelector('.top')?.getBoundingClientRect(), seen = globalThis.visualViewport ?? null;
+  const from = Math.max(seen?.offsetTop ?? 0, head?.bottom ?? 0);
+  const to = Math.min(seen === null ? globalThis.innerHeight : seen.offsetTop + seen.height, bar !== undefined && bar.height > 0 ? bar.top : Infinity);
+  const under = to - box.bottom - GAP, over = box.top - from - GAP, up = under < TALLEST && over > under;
+  list.classList.toggle('up', up);
+  list.style.maxHeight = `${Math.max(SHORTEST, Math.min(TALLEST, Math.floor(up ? over : under)))}px`;
 }
 
 function _show(field) {
@@ -72,7 +80,7 @@ function _show(field) {
   if (field.dataset.combo !== undefined && !_fill()) return;
   list.hidden = false;
   field.setAttribute('aria-expanded', 'true');
-  _place(field, list);
+  _place();
   list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -113,12 +121,12 @@ let _picking = false;
 
 // Called once, by main.js. Everything is listened for on the document, so a field works as soon as it is drawn.
 export function initCombo() {
-  // A press in the list leaves the keyboard in the field; one anywhere else shuts it.
-  document.addEventListener('mousedown', e => {
-    if (_open === null) return;
-    if (_open.list.contains(e.target)) { if (_open.field.dataset.combo !== undefined && e.target !== _open.list) e.preventDefault(); return; }
-    if (!_open.field.contains(e.target)) _close();
-  });
+  // A press anywhere else shuts it. `pointerdown`, as a phone sends no mouse event for a tap on plain page.
+  document.addEventListener('pointerdown', e => { if (_open !== null && !_open.list.contains(e.target) && !_open.field.contains(e.target)) _close(); });
+  // One in the list leaves the keyboard in the field.
+  document.addEventListener('mousedown', e => { if (_open !== null && _open.field.dataset.combo !== undefined && e.target !== _open.list && _open.list.contains(e.target)) e.preventDefault(); });
+  // The keyboard on the screen came or went.
+  globalThis.visualViewport?.addEventListener('resize', () => { if (_open !== null && _open.field.isConnected) _place(); });
   document.addEventListener('click', e => {
     const field = e.target.closest?.('[data-combo],[data-ticks]') ?? null;
     if (field !== null) {

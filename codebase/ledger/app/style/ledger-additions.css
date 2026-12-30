@@ -390,7 +390,7 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .combo>input,.combo>.combo-b{width:100%;background-image:var(--chevron);background-repeat:no-repeat;background-position:right 12px center;background-size:12px 12px;padding-inline-end:36px}
 .combo>.combo-b{justify-content:flex-start;text-align:left;font:var(--text-xl) var(--grotesk);min-height:44px;padding-inline-start:12px;border-color:var(--field-edge);border-radius:10px}
 .combo>.combo-b>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.combo-l{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);max-height:290px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;padding:6px;border:1px solid var(--hair-strong);border-radius:12px;background:var(--panel);box-shadow:0 12px 32px rgba(16,24,40,.18)}
+.combo-l{position:absolute;z-index:15;left:0;right:0;top:calc(100% + 4px);max-height:290px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;padding:6px;border:1px solid var(--hair-strong);border-radius:12px;background:var(--panel);box-shadow:0 12px 32px rgba(16,24,40,.18)}
 .combo-l[hidden]{display:none}
 .combo-l.up{top:auto;bottom:calc(100% + 4px)}
 .combo-l button{justify-content:flex-start;gap:10px;text-align:left;border:0;background:none;padding:6px 10px;min-height:44px;width:100%;flex:none;font-weight:400;border-radius:8px}
