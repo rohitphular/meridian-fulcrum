@@ -18,6 +18,8 @@ const PROJECT_KEY_COLUMNS = ['type_key', 'starts_on', 'closed_on'];
 
 const PROJECTS_TITLE = 'Projects';
 const PROJECT_NONE   = 'None';
+const PROJECT_NO_YET = 'There are no projects yet.';
+const PROJECT_ADD    = 'Add a project';
 const PROJECT_DASH   = '\u2013';
 
 // The kinds of project, in form order.

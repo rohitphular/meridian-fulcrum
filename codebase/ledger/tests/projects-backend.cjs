@@ -158,9 +158,9 @@ test('what is recorded keeps its project: the account changes, the project close
   assert.equal(kept(), two);
 });
 
-test('the forms are sent the field, its list and what each account and payee brings; with no project there is no field', () => {
+test('the forms are sent the field, its list and what each account and payee brings; with no project the field is None alone', () => {
   const b = book();
-  assert.equal(b.get('get_options').add_form.project, null);
+  assert.deepEqual(b.get('get_options').add_form.project.options.map(option => option.label), ['None']);
   const open = b.project('Harbour Flat'), closed = b.project('Old Trip', { type_key: 'trip' });
   const flat = b.account('Flat costs', { project_id: closed }), house = b.account('House', { project_id: open });
   b.change('close_project', closed);
@@ -278,7 +278,7 @@ test('a sheet with no projects tab and no project_id column: everything reads, a
   const was = shape();
   for (const [action, params] of [['get_options'], ['view_home', { month: '2026-12' }], ['view_accounts'], ['view_payees'], ['view_recurring', { month: '2026-12' }], ['view_transactions', { month: '2026-12' }], ['view_transactions', { q: 'builder' }], ['view_beneficiaries'],
     ['view_projects'], ['view_import'], ['view_debts', { month: '2026-12' }], ['view_budget', { month: '2026-12' }], ['view_insights'], ['view_goals'], ['view_attention'], ['view_settings'], ['view_months'], ['view_categories'], ['match_payee', { name: 'builder' }], ['get_transaction', { id: spend }], ['export_transactions', { month: '2026-12' }]]) b.get(action, params);
-  assert.equal(b.get('get_options').add_form.project, null);
+  assert.deepEqual(b.get('get_options').add_form.project.options.map(option => option.label), ['None']);
   assert.equal(shape(), was, 'a read writes nothing');
   // Each tab as it was, by column name, whatever was added after.
   const kept = Object.fromEntries(TABS.map(name => [name, b.rows(name)]));

@@ -16,6 +16,7 @@ import { initReporting } from './core/report.js';
 import { prefetchSoon, prefetchNear, stopPrefetch } from './core/prefetch.js';
 import { endEdit, endConfirm } from './sections/add.js';
 import { endSelection } from './sections/transactions.js';
+import { startProject } from './sections/project-field.js';
 import { SECTIONS } from './sections/sections.js';
 import { FORMS } from './sections/forms.js';
 
@@ -211,6 +212,8 @@ function init() {
     closeAll(state);
     document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: crumb.dataset.crumb, exact: true } }));
   });
+  // Add a project, under the Project field of any form that has none to choose.
+  el('view').addEventListener('click', e => { if (e.target.closest?.('button[data-new-project]')) startProject(); });
   // A warning's way to the screen that deals with it (`warning` in _shared/components.js), on whichever screen it is.
   el('view').addEventListener('click', e => {
     const way = e.target.closest?.('button[data-jump]') ?? null;
@@ -331,7 +334,7 @@ function init() {
     // What needs attention is asked for again: what is shown stays until it answers.
     loadAttention();
     // Unlocked while it stayed open, it is where it was; opened anew, it is on Home (0.65).
-    showSection(state.section ?? 'home');
+    showSection(e.detail?.section ?? state.section ?? 'home');
     // Signed in again: what waited on this device is sent.
     if (signedIn) sendOutbox();
     // The screens likely to be opened next are asked for behind this one.

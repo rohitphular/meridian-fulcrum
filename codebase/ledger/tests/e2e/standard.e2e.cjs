@@ -53,3 +53,119 @@ test('while a recurring transaction is confirmed the menu shows Recurring, as th
     await page.click('#addCancel'); await app.settled();
   }
 }));
+
+// ── Forms ─────────────────────────────────────────────────────────────────────
+
+const SIZES = [{ width: 1920, height: 1000 }, DESKTOP, { width: 1100, height: 800 }, { width: 900, height: 900 }, PHONE];
+
+// The rows of every form on screen that are not full: what is on them, and how much is left.
+const gaps = () => app.page.eval(`(() => {
+  const out = [];
+  for (const form of document.querySelectorAll('.form')) {
+    const box = form.getBoundingClientRect(), rows = new Map();
+    for (const node of form.children) { const r = node.getBoundingClientRect(); if (r.width > 0) rows.set(Math.round(r.top), [...(rows.get(Math.round(r.top)) ?? []), [r.right, node.textContent.trim().slice(0, 24)]]); }
+    for (const fields of rows.values()) { const right = Math.max(...fields.map(([at]) => at)); if (box.right - right > 2) out.push(fields.map(([, name]) => name).join(' | ') + ': ' + Math.round(box.right - right) + 'px'); }
+  }
+  return out;
+})()`);
+// (A change of the window's size is heard on the next frame.)
+const frame = () => app.page.eval('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+const full = async what => { for (const one of SIZES) { await size(one); await app.settled(); await frame(); assert.deepEqual(await gaps(), [], `${what} at ${one.width}`); } await size(DESKTOP); await frame(); };
+const has = selector => app.page.eval(`document.querySelector(${JSON.stringify(selector)}) !== null`);
+const press = async words => { await app.page.eval(`[...document.querySelectorAll('#view button')].find(b => b.textContent.trim() === ${JSON.stringify(words)}).click()`); await app.settled(); };
+
+test('every row of every form is full, in each of its kinds, at every width', attempt(() => app, async () => {
+  const page = app.page;
+  await size(DESKTOP);
+  await app.open('transactions'); await app.newTransaction(); await app.settled();
+  for (const kind of ['spending', 'income', 'transfer', 'adjustment']) { await page.eval(`document.querySelector('[data-kind="${kind}"]').click()`); await full('New transaction, ' + kind); }
+  await page.eval(`document.querySelector('[data-kind="spending"]').click()`); await app.settled();
+  await page.click('#addCancel'); await app.settled();
+  await app.open('accounts'); await press('New account');
+  for (const type of await page.eval(`[...document.querySelector('#accForm select[data-field="subtype_key"]').options].map(o => o.value)`)) {
+    await page.choose('#accForm select[data-field="subtype_key"]', type);
+    await full('New account, ' + type);
+  }
+  await page.click('#accCancel'); await app.settled();
+  await app.open('recurring'); await page.click('#recAdd'); await app.settled();
+  await full('New recurring transaction');
+  for (const every of await page.eval(`[...document.querySelector('[data-field="frequency"]').options].map(o => o.value)`)) { await page.choose('[data-field="frequency"]', every); await full('Recurring, ' + every); }
+  await page.click('#recCancel'); await app.settled();
+  await app.open('goals'); await page.click('#goalAdd'); await app.settled();
+  await full('New goal');
+  await page.click('#goalCancel'); await app.settled();
+  for (const [section, button, cancel] of [['payees', '#payNew', '[data-act="cancel-new"]'], ['beneficiaries', '#benNew', '[data-act="cancel-new"]'], ['projects', '#proNew', '[data-act="cancel-form"]']]) {
+    await app.open(section); await page.click(button); await app.settled();
+    await full('New, on ' + section);
+    await page.click(cancel); await app.settled();
+  }
+  await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'import' } }))`); await app.settled();
+  for (const kind of await page.eval(`[...document.querySelector('#impType').options].map(o => o.value)`)) { await page.choose('#impType', kind); await app.settled(); await full('Import, ' + kind); }
+}));
+
+test('the category list opens over the form: no other field moves, and a press elsewhere, Escape and a choice shut it', attempt(() => app, async () => {
+  const page = app.page;
+  for (const one of [DESKTOP, PHONE]) {
+    await size(one);
+    await app.open('transactions'); await app.newTransaction(); await app.settled();
+    const at = () => page.eval(`(() => { const top = document.getElementById('addForm').getBoundingClientRect().top; return JSON.stringify([...document.querySelectorAll('#addForm .field')].map(n => { const r = n.getBoundingClientRect(); return [Math.round(r.top - top), Math.round(r.left), Math.round(r.height)]; })); })()`);
+    const shut = await at();
+    await page.click('#addPick');
+    await page.waitFor(`document.activeElement?.id === 'addPickQ'`, { message: 'the search box' });
+    assert.equal(await at(), shut, 'nothing moves');
+    const list = await page.eval(`(() => { const r = document.getElementById('addPickList').getBoundingClientRect(); return { left: r.left, right: r.right, height: r.height, rows: document.querySelectorAll('#addPicks button').length }; })()`);
+    assert.ok(list.left >= 0 && list.right <= one.width && list.height >= 100 && list.rows > 5, JSON.stringify(list));
+    // A press on another field shuts it, and lands on that field.
+    await page.click('#addAmount');
+    assert.deepEqual([await has('#addPickList'), await page.eval('document.activeElement.id')], [false, 'addAmount']);
+    await page.click('#addPick'); await page.press('Escape');
+    assert.deepEqual([await has('#addPickList'), await has('#addForm'), await page.eval('document.activeElement.id')], [false, true, 'addPick']);
+    await page.click('#addPick'); await page.fill('#addPickQ', 'coffee'); await page.click('#addPicks button');
+    assert.equal(await app.text('#addPickT'), 'Coffee & snacks');
+    assert.equal(await has('#addPickList'), false);
+    await page.click('#addCancel'); await app.settled();
+  }
+}));
+
+test('with no projects every form shows the field on None, and one added from there comes back chosen, with what was typed', attempt(() => app, async () => {
+  const page = app.page;
+  await size(DESKTOP);
+  // The copy with no project in it, and nothing that has one.
+  const { runtime } = app.standIn;
+  for (const sheet of runtime.sheets) {
+    const at = sheet.rows[0]?.indexOf('project_id') ?? -1;
+    if (at >= 0) sheet.rows.slice(1).forEach(row => { row[at] = ''; });
+    if (sheet.name === 'projects') sheet.rows.length = 1;
+  }
+  runtime.ctx.bumpDataVersion_();
+  await page.eval(`document.dispatchEvent(new CustomEvent('lg:reload'))`); await app.settled();
+  const value = selector => page.eval(`document.querySelector(${JSON.stringify(selector)}).value`);
+  await app.open('transactions'); await app.newTransaction(); await app.settled();
+  await page.fill('#addAmount', '12.34'); await page.fill('#addDescription', 'Half typed');
+  assert.equal(await value('#addProject'), '');
+  await page.click('[data-new-project]'); await app.settled();
+  assert.equal(await has('#proForm'), true, 'the form of a new project');
+  // Put away: the first form is as it was.
+  await page.click('[data-act="cancel-form"]'); await app.settled();
+  assert.deepEqual([await value('#addAmount'), await value('#addDescription'), await value('#addProject')], ['12.34', 'Half typed', '']);
+  // The other three forms have it too.
+  await app.open('accounts'); await press('New account'); await page.fill('#accForm [data-field="name"]', 'A Pot');
+  assert.equal(await has('#accForm [data-new-project]'), true);
+  await app.open('recurring'); await page.click('#recAdd'); await app.settled();
+  assert.equal(await has('#recProject') && await has('#view [data-new-project]'), true);
+  await page.click('#recCancel'); await app.settled();
+  await app.open('payees'); await page.click('#payNew'); await app.settled();
+  assert.equal(await has('#payProject') && await has('#view [data-new-project]'), true);
+  await page.click('[data-act="cancel-new"]'); await app.settled();
+  // Saved from the account's form: chosen there, and to choose on the others.
+  await app.open('accounts'); await app.settled();
+  await page.click('[data-new-project]'); await app.settled();
+  await page.fill('#proName', 'Harbour Flat'); await page.click('#proSave');
+  await page.waitFor(`document.querySelector('#aProject')?.selectedOptions[0]?.textContent === 'Harbour Flat'`, { message: 'the account form with the new project' });
+  assert.equal(await value('#accForm [data-field="name"]'), 'A Pot');
+  await app.settled();
+  await page.click('#accCancel'); await app.settled();
+  await app.open('projects'); await app.settled();
+  await page.click('#proNew'); await page.click('[data-act="cancel-form"]'); await app.settled();
+  assert.equal(await has('#proNew'), true, 'opened on its own screen, it stays there');
+}));

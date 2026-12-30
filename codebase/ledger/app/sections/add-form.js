@@ -5,7 +5,7 @@ import { pageHead, card, chip, message, emptyState, button, icon, segmented } fr
 import { trailOf } from '../core/trail.js';
 import { _category, settle, pickList, chosenSides, twoCurrencies, amountLabel, rateLine, blocked, needsSecond, hasWho, chosenWho, whoChips, whoTicks, splitHint } from './add-draft.js';
 import { payeeList } from './add-payee.js';
-import { nameField, nameList, tickField } from '../core/combo.js';
+import { nameField, nameList, tickField, placeList } from '../core/combo.js';
 import { takesProject, projectField, shownProject, projectReminder } from './project-field.js';
 
 // The add form's markup: the page in each of its states, the form and its
@@ -109,9 +109,9 @@ function _form(form) {
   const rule = category.rule_text ?? '';
   _now = nowIn(form.timezone);
   const kinds = segmented(form.kinds.map(kind => ({ key: kind.kind_key, label: kind.kind_value, icon: kind.icon, hint: kind.hint })), { value: a.kind, name: 'kind', className: 'kinds', labelledBy: 'addKindL' });
-  const picker = a.pick
-    ? `<div class="picker"><div class="search full">${icon('search')}<input id="addPickQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="Search categories" placeholder="Search categories" value="${esc(a.q)}"></div><div class="picklist" id="addPicks"></div></div>`
-    : `<span class="hint" id="addPickHint">${esc(category.description)}</span>`;
+  // The list opens over the form (0.69), as every list to choose from does: nothing under it moves.
+  const picker = !a.pick ? ''
+    : `<div class="combo-l picker" id="addPickList"><div class="search full">${icon('search')}<input id="addPickQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="Search categories" placeholder="Search categories" value="${esc(a.q)}"></div><div class="picklist" id="addPicks"></div></div>`;
 
   const e = a.editing;
   const c = a.confirming ?? null;
@@ -137,9 +137,9 @@ function _form(form) {
     + '<div class="form">'
     + `<div class="field wide amount"><label for="addAmount" id="addAmountL">${esc(amountLabel(form, category, d))}</label><input id="addAmount" data-field="amount" inputmode="decimal" placeholder="0.00" value="${esc(d.amount)}"></div>`
     + (pair === null ? '' : `<div class="field wide"><label for="addAmount2">${esc(pair.received.received_label)}</label><input id="addAmount2" data-field="amount2" inputmode="decimal" placeholder="0.00" value="${esc(d.amount2)}"><span class="hint" id="addRate" aria-live="polite">${esc(rateLine(form, pair, d))}</span></div>`)
-    + `<div class="field wide"><span class="eyebrow" id="addPickL">Category</span>`
-    + `<button type="button" class="pick" id="addPick" aria-expanded="${a.pick}" aria-labelledby="addPickL addPickT"${a.pick ? '' : ' aria-describedby="addPickHint"'}>${chip(category.icon, category.kind_key)}<span class="body"><span class="t" id="addPickT">${esc(category.subcategory_value)}</span><span class="m">${esc(category.category_value)}</span></span>${icon(a.pick ? 'x' : 'search')}</button>`
-    + picker + '</div>'
+    + `<div class="field wide"><span class="eyebrow" id="addPickL">Category</span><div class="combo">`
+    + `<button type="button" class="pick" id="addPick" aria-expanded="${a.pick}" aria-labelledby="addPickL addPickT" aria-describedby="addPickHint">${chip(category.icon, category.kind_key)}<span class="body"><span class="t" id="addPickT">${esc(category.subcategory_value)}</span><span class="m">${esc(category.category_value)}</span></span>${icon(a.pick ? 'x' : 'search')}</button>`
+    + picker + `</div><span class="hint" id="addPickHint">${esc(category.description)}</span></div>`
     + _side('from', category.from, category.from === null ? [] : category.from.account_ids, chosen.from, category.from === null ? '' : category.from.empty_text, form)
     + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : form.other_empty_text), form)
     + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local"${typeof form.earliest_at === 'string' && form.earliest_at !== '' ? ` min="${esc(form.earliest_at)}"` : ''} value="${esc(d.whenEmpty === true ? '' : d.when === '' ? _now : d.when)}">${lastLine(a)}</div>`
@@ -159,10 +159,29 @@ export function lastLine(add) {
   return `<span class="add-kept" id="addKept"><button type="button" class="link" id="addWhenLast">${icon('calendar')}${esc(LAST_LABEL)}</button></span>`;
 }
 
+// The categories under their field or over it, wherever there is room; tall enough for the search box and a few rows.
+const PICKS_TALLEST = 380;
+function _placePicks() {
+  const list = el('addPickList');
+  if (list !== null && list.hidden !== true) placeList(el('addPick'), list, PICKS_TALLEST);
+}
+globalThis.visualViewport?.addEventListener?.('resize', _placePicks);
+
+// A press elsewhere, or the keyboard in another field, shuts the list and does what it was for: nothing is drawn again.
+function _shutPicks(e) {
+  const list = state.add.pick === true ? el('addPickList') : null;
+  if (list === null || typeof e.target?.closest !== 'function' || el('addPick').parentNode.contains(e.target)) return;
+  Object.assign(state.add, { pick: false, q: '' });
+  list.remove();
+  el('addPick').setAttribute('aria-expanded', 'false');
+}
+for (const type of ['pointerdown', 'focusin']) globalThis.document?.addEventListener?.(type, _shutPicks);
+
 // Draws the picker's list only, leaving its search box alone so typing is
 // never interrupted.
 export function _paintPicks() {
   const a = state.add;
+  _placePicks();
   const rows = pickList(state.options.data.add_form.categories, a.kind, a.q);
   el('addPicks').innerHTML = rows.length === 0
     ? `<p class="mut add-none">No category matches “${esc(a.q.trim())}”.</p>`

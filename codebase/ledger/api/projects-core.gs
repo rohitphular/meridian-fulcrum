@@ -103,10 +103,11 @@ function transactionProject_(body, kindKey, context, sides, payee) {
 // while there is no project at all: the form then has no such field.
 function projectChoice_(hint) {
   const rows = readProjects_();
-  if (rows.length === 0) return null;
   const byName = function(a, b) { return textOf_(a.name).toLowerCase().localeCompare(textOf_(b.name).toLowerCase()); };
   return {
-    label: 'Project', hint: hint,
+    label: 'Project', hint: rows.length === 0 ? PROJECT_NO_YET : hint,
+    // With none to choose the field still shows (0.69), and is the way to the first one.
+    add_label: rows.length === 0 ? PROJECT_ADD : '',
     options: [{ value: '', label: PROJECT_NONE, closed: false }].concat(rows.slice().sort(byName).map(function(row) {
       const open = isOpenProject_(row);
       return { value: String(row.id), label: textOf_(row.name) + (open ? '' : ' (closed)'), closed: !open };

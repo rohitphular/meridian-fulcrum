@@ -326,6 +326,7 @@ function viewRecurring_(params) {
         defaults:         { frequency: RECURRING_MONTHLY, day_of_month: '1', day_of_week: '1', month_of_year: String(Number(today.slice(5, 7))), start_on: today, end_on: '' },
         ends_by_account:  endsByAccount,
         name_placeholder: 'Rent - Example Street',
+        save_new_label: 'Add recurring transaction', save_label: 'Save changes',
         amount_label:     'Expected amount',
         amount_label_in:  'Expected amount ({currency})',
         day_hint:         'A shorter month uses its last day.',

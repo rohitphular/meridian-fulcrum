@@ -194,5 +194,7 @@ export const state = {
   // actions), 'edit', 'close' or 'remove' (the row asks first) or 'new'.
   // `projectPage` is the page of one project in front of the list (view_project, 0.63); no id, no page.
   projectPage: { id: '', status: 'idle', data: null, message: '' },
+  // The section whose form asked for a new project, '' for none (sections/project-field.js).
+  projectFor: '',
   projects: { status: 'idle', data: null, message: '', q: '', sort: null, open: null, mode: null, draft: null, kept: null, error: '' },
 };

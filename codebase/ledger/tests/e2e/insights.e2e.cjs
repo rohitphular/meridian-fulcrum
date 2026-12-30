@@ -38,7 +38,7 @@ test('the dropdown lists the server\u2019s eight insights; choosing one asks the
     const at = await now();
     // One request for a view the app has not shown yet; none when it is already in front.
     assert.ok(asked() - before <= 1, `${key}: ${asked() - before} requests for one insight`);
-    assert.equal(await page.eval(`['#insTitle', '.ins-strip', '.ins-chart', '#insChart svg'].map(s => document.querySelectorAll(s).length).join()`), key === 'changes' ? '1,0,1,0' : '1,1,1,1', key);
+    assert.equal(await page.eval(`['#insTitle', '.ins-strip', '.ins-chart', '#insChart svg.ch, #insChart svg.donut'].map(s => document.querySelectorAll(s).length).join()`), key === 'changes' ? '1,0,1,0' : '1,1,1,1', key);
     assert.equal(await page.eval('document.querySelectorAll("#view .card").length'), key === 'changes' ? 1 : 2, key + ': one chart card and one table card, nothing else');
     findings.add(at.finding);
     kinds[key] = at.kind;

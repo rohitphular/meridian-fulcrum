@@ -214,10 +214,9 @@
 .goals:has(.row[aria-expanded="true"]){align-items:start}
 
 /* The transaction form from 1100px. An account's name is read whole: its field and When take half the form each.
-   An open list of categories runs down beside the fields that follow, instead of holding a gap open under Amount. */
+*/
 @media(min-width:1100px){
   .add-form .field:has(>select[data-field="from"]),.add-form .field:has(>select[data-field="to"]),.add-form .field:has(>#addWhen){grid-column:span 2}
-  .add-form .field.wide:has(>#addPick[aria-expanded="true"]){grid-row:span 5}
 }
 
 /* Recurring in columns: Confirm stands where the status is said, on the row that is waiting for it, so every amount

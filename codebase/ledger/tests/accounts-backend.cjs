@@ -299,7 +299,7 @@ test('get_options carries the account form: types, currencies, term fields per s
   assert.deepEqual(form.term_fields[1].options, [{ value: '', label: 'Not set' }, { value: 'fixed', label: 'Fixed' }, { value: 'variable', label: 'Variable' }]);
   assert.deepEqual(form.term_fields[7].options, [{ value: '', label: 'Not set' }, { value: flat, label: 'Flat' }]);
   assert.deepEqual(form.defaults, { subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', opening_balance: '0', project_id: '' });
-  assert.equal(form.project, null, 'no Project field while there is no project');
+  assert.deepEqual(form.project, { label: 'Project', hint: 'There are no projects yet.', add_label: 'Add a project', options: [{ value: '', label: 'None', closed: false }] }, 'with no project the field stands on None, with the way to add one (0.69)');
   for (const text of [form.tracking_hint, form.ownership_hint]) assert.ok(text.length > 0);
   // The line under Terms is each subtype's own (0.42, accounts-fixes-backend.cjs).
   assert.equal(form.types.every(type => type.subtypes.every(subtype => subtype.terms_hint.length > 0)), true);

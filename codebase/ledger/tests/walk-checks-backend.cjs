@@ -235,10 +235,9 @@ test('retiring a payee that a recurring transaction still names says so in the q
 
 // ── W09: the example in the payee field ───────────────────────────────────────
 
-test('the example shown in an empty payee field is an invented name, the same one the sample files use, and no real shop', () => {
+test('an empty payee field says what to do, and never a name, which would read as chosen (0.69)', () => {
   const w = world();
   const form = saved(w.runtime.get({ action: 'get_options' })).add_form;
   const placeholders = [...new Set(form.categories.flatMap(category => (category.payee === null || category.payee === undefined ? [] : [category.payee.placeholder])))];
-  assert.ok(placeholders.includes('Corner Grocer'));
-  for (const text of placeholders) assert.equal(/tesco|sainsbury|asda|aldi|lidl|waitrose|amazon/i.test(text), false, text);
+  assert.deepEqual(placeholders, ['Search or add a payee']);
 });

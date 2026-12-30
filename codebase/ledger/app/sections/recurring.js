@@ -200,7 +200,7 @@ function _form(r, d, addForm, categories, limits) {
   const off = blocked(category) || needsSecond(category, draft) ? ' disabled' : '';
   const ends = f.stopping === true && item !== null
     ? `<span class="acc-ask">${esc(item.stop.ask)}</span>${button(item.stop.yes, { id: 'recStopYes', iconName: 'stop', variant: 'danger' })}${button('Keep', { id: 'recStopNo', iconName: 'x' })}`
-    : `<button type="submit" class="primary" id="recSave"${off}>${icon('check')}${f.id === null ? 'Add' : 'Save changes'}</button>${button('Cancel', { id: 'recCancel', iconName: 'x' })}`
+    : `<button type="submit" class="primary" id="recSave"${off}>${icon('check')}${esc(f.id === null ? info.save_new_label : info.save_label)}</button>${button('Cancel', { id: 'recCancel', iconName: 'x' })}`
       + (item !== null && item.can_stop === true ? `<span class="acc-end">${button(item.stop.label, { id: 'recStop', iconName: 'stop' })}</span>` : '');
 
   return `<form class="card acc-form form-card" id="recForm" novalidate autocomplete="off">`

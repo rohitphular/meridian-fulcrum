@@ -62,14 +62,16 @@ function _close() {
 
 // Under its field, or over it when there is more room there; never taller than that room. What can be seen ends at the
 // bar at the foot of a phone, or higher up at the keyboard on the screen, which covers the page without making it smaller.
-function _place() {
-  const { field, list } = _open, box = field.getBoundingClientRect();
+const _place = () => placeList(_open.field, _open.list, TALLEST);
+export function placeList(field, list, tallest) {
+  const box = field?.getBoundingClientRect?.();
+  if (box === undefined) return;
   const bar = document.querySelector('.dock')?.getBoundingClientRect(), head = document.querySelector('.top')?.getBoundingClientRect(), seen = globalThis.visualViewport ?? null;
   const from = Math.max(seen?.offsetTop ?? 0, head?.bottom ?? 0);
   const to = Math.min(seen === null ? globalThis.innerHeight : seen.offsetTop + seen.height, bar !== undefined && bar.height > 0 ? bar.top : Infinity);
-  const under = to - box.bottom - GAP, over = box.top - from - GAP, up = under < TALLEST && over > under;
+  const under = to - box.bottom - GAP, over = box.top - from - GAP, up = under < tallest && over > under;
   list.classList.toggle('up', up);
-  list.style.maxHeight = `${Math.max(SHORTEST, Math.min(TALLEST, Math.floor(up ? over : under)))}px`;
+  list.style.maxHeight = `${Math.max(SHORTEST, Math.min(tallest, Math.floor(up ? over : under)))}px`;
 }
 
 function _show(field) {

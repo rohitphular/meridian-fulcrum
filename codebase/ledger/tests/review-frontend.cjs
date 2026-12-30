@@ -145,8 +145,6 @@ test('the layout rules of the review are in the stylesheet, each once', () => {
     '.strip{min-height:82px}', '.strip:not(:has(small))>.strip-i{align-items:center}',
     // Goals: an opened card grows alone.
     '.goals:has(.row[aria-expanded="true"]){align-items:start}',
-    // The form: an account is read whole, and an open list of categories holds no gap open.
-    '.add-form .field.wide:has(>#addPick[aria-expanded="true"]){grid-row:span 5}',
     // Recurring: the amount ends the row; Confirm stands where the status is said.
     '.rt.rt-recurring .rec-item>.row>.amt{margin-right:0}',
     '.rt.rt-recurring .rec-item:not(.open):has(>.row-acts.due)>.row>.body>.rt-c:last-child>.badge{visibility:hidden}',

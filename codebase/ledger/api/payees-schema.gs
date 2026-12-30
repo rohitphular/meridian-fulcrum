@@ -19,6 +19,9 @@ const PAYEE_OTHER_PLACES = 'Other places';
 
 const PAYEE_ICON = 'store';
 
+// In the empty payee field: what to do, never a name, which reads as chosen (0.69).
+const PAYEE_PROMPT = 'Search or add a payee';
+
 // Under the payee field while it is empty.
 const PAYEE_HINT = 'Pick a payee, or type a new name to add it.';
 
@@ -49,7 +52,7 @@ function payeeChannels_() {
 // transfer or an adjustment has none: both sides are your own accounts.
 function payeeFields_() {
   return {
-    income:   { label: 'Paid by', placeholder: 'Vega Investments' },
-    spending: { label: 'Payee',   placeholder: 'Corner Grocer' },
+    income:   { label: 'Paid by', placeholder: PAYEE_PROMPT },
+    spending: { label: 'Payee',   placeholder: PAYEE_PROMPT },
   };
 }

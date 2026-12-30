@@ -73,10 +73,11 @@ test('with no project: one sentence and its button; a failed load can be tried a
   assert.ok(section.projectsPage().includes('id="proRetry"') && section.projectsPage().includes('No answer.'));
 });
 
-test('the Project field: absent with no project, a closed one only on what has it, and shown as the server will fill it in', async () => {
+test('the Project field: on None with no project and the way to add one, a closed one only on what has it, and shown as the server will fill it in', async () => {
   const field = await load('app/sections/project-field.js');
   const s = server();
-  assert.equal(field.projectField(s.get('get_options').add_form.project, 'x', ''), '');
+  assert.match(field.projectField(s.get('get_options').add_form.project, 'x', '', { reminder: 'Choose one' }), /<option value="" selected>None<\/option><\/select><span class="hint">There are no projects yet\. <button type="button" class="link" data-new-project>Add a project<\/button><\/span>/);
+  assert.equal(field.projectField(null, 'x', ''), '', 'a server that sends no field');
   const one = s.project('One'), two = s.project('Two'), old = s.project('Old');
   s.close(old);
   const flat = s.account('Flat costs', { project_id: one }), other = s.account('Other costs', { project_id: two }), bank = s.account('Everyday');

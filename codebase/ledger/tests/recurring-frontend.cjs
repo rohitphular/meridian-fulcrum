@@ -166,7 +166,7 @@ test('the new form: the server\'s lists, the account fields of the chosen subcat
   assert.ok(categories.length > 0 && categories.every(row => row.kind_key !== 'adjustment'));
   // A new draft is the server's defaults on the first subcategory, or on the one asked for.
   const blank = newDraft(data.form, categories);
-  assert.deepEqual(blank, { name: '', subcategory_key: categories[0].subcategory_key, from: '', to: '', amount: '', payee: '', frequency: 'monthly', day_of_month: '1', day_of_week: '1', month_of_year: '12', start_on: '2026-12-21', end_on: '' });
+  assert.deepEqual(blank, { name: '', subcategory_key: categories[0].subcategory_key, from: '', to: '', amount: '', payee: '', frequency: 'monthly', day_of_month: '1', day_of_week: '1', month_of_year: '12', start_on: '2026-12-21', end_on: '', project_id: '' });
   assert.equal(newDraft(data.form, categories, 'rent').subcategory_key, 'rent');
   assert.equal(newDraft(data.form, categories, 'balance-increase').subcategory_key, categories[0].subcategory_key);
 
@@ -269,16 +269,16 @@ test('recurringBody sends only the sides and schedule fields that apply, and the
   const body = draft => recurringBody(draft, of(draft.subcategory_key), chosenFrequency(data.form, draft));
 
   const rent = { ...newDraft(data.form, categories, 'rent'), name: 'Rent', amount: '1000', payee: 'OldMill Lettings', day_of_week: '3', month_of_year: '7', to: 'left over from another category' };
-  assert.deepEqual(body(rent), { name: 'Rent', subcategory_key: 'rent', amount: '1000', frequency: 'monthly', start_on: '2026-12-21', end_on: '', from_account_id: s.ids.bank, day_of_month: '1', payee_name: 'OldMill Lettings' });
+  assert.deepEqual(body(rent), { name: 'Rent', subcategory_key: 'rent', amount: '1000', frequency: 'monthly', start_on: '2026-12-21', end_on: '', from_account_id: s.ids.bank, day_of_month: '1', payee_name: 'OldMill Lettings', project_id: '' });
   const saved = s.post({ action: 'create_recurring', ...body(rent) });
   assert.equal(saved.message, 'Added Rent. New payee “OldMill Lettings” added.');
 
   const move = { ...newDraft(data.form, categories, 'move-money'), name: 'To India', amount: '1465', frequency: 'weekly', day_of_week: '5', payee: 'ignored', to: s.ids.rupees };
-  assert.deepEqual(body(move), { name: 'To India', subcategory_key: 'move-money', amount: '1465', frequency: 'weekly', start_on: '2026-12-21', end_on: '', from_account_id: s.ids.bank, to_account_id: s.ids.rupees, day_of_week: '5' });
+  assert.deepEqual(body(move), { name: 'To India', subcategory_key: 'move-money', amount: '1465', frequency: 'weekly', start_on: '2026-12-21', end_on: '', from_account_id: s.ids.bank, to_account_id: s.ids.rupees, day_of_week: '5', project_id: '' });
   s.post({ action: 'create_recurring', ...body(move) });
 
   const yearly = { ...newDraft(data.form, categories, 'monthly-pay'), name: 'Bonus', amount: '500', frequency: 'yearly', day_of_month: '31', month_of_year: '3' };
-  assert.deepEqual(body(yearly), { name: 'Bonus', subcategory_key: 'monthly-pay', amount: '500', frequency: 'yearly', start_on: '2026-12-21', end_on: '', to_account_id: s.ids.bank, day_of_month: '31', month_of_year: '3', payee_name: '' });
+  assert.deepEqual(body(yearly), { name: 'Bonus', subcategory_key: 'monthly-pay', amount: '500', frequency: 'yearly', start_on: '2026-12-21', end_on: '', to_account_id: s.ids.bank, day_of_month: '31', month_of_year: '3', payee_name: '', project_id: '' });
   s.post({ action: 'create_recurring', ...body(yearly) });
 
   // An edit sends the same body with the id and the updated_at it last saw.

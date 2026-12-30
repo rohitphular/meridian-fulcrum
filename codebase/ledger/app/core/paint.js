@@ -15,6 +15,7 @@
 //      sentence that says why (`viewMount`).
 //   5. A tap that lands while the screen is being drawn again is not lost
 //      (`initPress`, 0.38).
+import { fillRows } from './form-rows.js';
 import { state } from './state.js';
 import { esc } from './utils.js';
 import { pageHead, card, message, button } from './ui.js';
@@ -62,6 +63,7 @@ export function draw(key, render, mount) {
   if (mount === null || mount === undefined || state.locked) return;
   try { render(mount); }
   catch (error) { report(error, { kind: 'render', section: key }); failSection(key, mount); }
+  fillRows();
   takeFocus(mount.element ?? mount);
   if (_afterDraw !== null) _afterDraw();
 }

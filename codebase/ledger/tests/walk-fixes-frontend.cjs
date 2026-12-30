@@ -535,7 +535,7 @@ test('what Reconcile relies on: the form goes back to its list in the two ways i
   const main = read('app/main.js');
   assert.ok(main.indexOf('function init()') !== -1 && main.indexOf('function init()') < main.indexOf("document.addEventListener('lg:open'"));
   assert.ok(read('app/core/places.js').includes("const [key, ...rest] = String(link ?? '').split(':');"));
-  assert.ok(main.includes('showSection(state.section ?? \'home\');'));
+  assert.ok(main.includes('showSection(e.detail?.section ?? state.section ?? \'home\');'));
   // Reconcile listens as soon as it is read, in the capture phase, and once per page.
   const rec = read('app/sections/reconcile.js');
   assert.match(rec, /\n_wire\(\);\n/);

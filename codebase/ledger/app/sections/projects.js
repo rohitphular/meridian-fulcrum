@@ -5,6 +5,7 @@ import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { importButton } from './import-table.js';
 import { renderProjectPage } from './project-page.js';
+import { projectAdded } from './project-field.js';
 import { pageHead, toolbar, card, chip, message, emptyState, button, icon, showMsg, disclosure, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 
@@ -28,6 +29,9 @@ export function renderProjects(mount) {
   // One project in front (0.63): its page, in place of the list.
   if (state.projectPage.id !== '') { renderProjectPage(mount); return; }
   _mount = mount;
+  // Opened to add one for another form (project-field.js); drawn as a list, no form waits for one any more.
+  if (state.projects.wantNew === true && state.projects.status === 'ok') { state.projects.wantNew = false; _startNew(); }
+  else if (state.projects.status === 'ok' && state.projects.mode !== 'new' && state.projects.wantNew !== true) state.projectFor = '';
   mount.innerHTML = `<div id="proRoot">${_page()}</div>`;
   if (state.projects.status === 'ok') _paint();
   _attachEvents();
@@ -167,9 +171,12 @@ function _open(id, mode) {
 }
 
 // Opens the form of a new project; what was typed in one that was put away comes back.
-function _openNew() {
+function _startNew() {
   const p = state.projects;
   if (p.mode !== 'new') Object.assign(p, { open: null, mode: 'new', error: '', draft: p.kept ?? newProjectDraft(p.data.add, newRequestId()), kept: null });
+}
+function _openNew() {
+  _startNew();
   _repaint();
   el('proName')?.focus({ preventScroll: true });
 }
@@ -178,6 +185,8 @@ function _closeForm() {
   const p = state.projects;
   if (p.mode === 'edit') { _open(p.open, null); return; }
   Object.assign(p, _closed, { kept: null });
+  const back = projectAdded(state, '');
+  if (back !== '') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: back } })); return; }
   _repaint();
   el('proNew')?.focus({ preventScroll: true });
 }
@@ -197,7 +206,9 @@ async function _send(action, fields) {
     // The keyboard goes to the row that was saved; to the button that adds one when there is no such row.
     focusNext(response.data.removed === true || action === 'create_project' ? '#proNew' : '.row.tap' + byAttr('data-open', response.data.id));
     p.kept = null;
-    document.dispatchEvent(new CustomEvent('lg:reload'));
+    const back = action === 'create_project' ? projectAdded(state, response.data.id) : '';
+    if (back !== '') { Object.assign(p, _closed); focusNext('[data-project],[data-field="project_id"]'); }
+    document.dispatchEvent(new CustomEvent('lg:reload', { detail: back === '' ? {} : { keepForms: true, section: back } }));
     return;
   }
   // Changed or removed somewhere else: show what is there now.

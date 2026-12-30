@@ -12,16 +12,16 @@ amount, account number, PIN or key.
 |---|---|---|---|
 | 1 | Open on the current month | Visual test | Live in 0.67 |
 | 2 | New transaction works while the list loads | Visual test | Live in 0.67 |
-| 3 | Category list opens over the form | Visual test | Not started |
-| 4 | Payee example text is not a real payee | Visual test | Not started |
+| 3 | Category list opens over the form | Visual test | Live in 0.69 |
+| 4 | Payee example text is not a real payee | Visual test | Live in 0.69 |
 | 5 | Budget offers Copy only when there is something to copy | Visual test | Live in 0.67 |
 | 6 | Confirm keeps Recurring highlighted | Visual test | Live in 0.67 |
 | 7 | Accounts bars have one length of track | Visual test | Not started |
 | 8 | Settings, Rates text uses the full width | Visual test | Not started |
 | 9 | Savings icon carries no currency sign | Visual test | Live in 0.68 |
 | 10 | Projects does not repeat "transactions" | Visual test | Not started |
-| 11 | The Project field always shows | Owner | Not started |
-| 12 | The last field of a form fills its row | Owner | Not started |
+| 11 | The Project field always shows | Owner | Live in 0.69 |
+| 12 | The last field of a form fills its row | Owner | Live in 0.69 |
 | 13 | Made-up names in examples and tests | Found on the way | Live in 0.67 |
 | 14 | Explore: custom dates in a small box | Owner | Not started |
 | 15 | Category icons everywhere | Owner | Live in 0.68 |

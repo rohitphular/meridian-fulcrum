@@ -165,8 +165,7 @@
 @media(min-width:1100px){
   .card.narrow{max-width:none}
   .form-card.imp .field.wide{grid-column:span 2}
-  .form-card.imp .field.wide.ctl,.form-card.imp .field.wide:has(#impType){grid-column:1/-1}
-  .form-card.imp .field.wide:has(#impType)>select{max-width:calc(50% - 7px)}
+  .form-card.imp .field.wide.ctl{grid-column:1/-1}
   .rec-two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:var(--gap);align-items:start}
   .rec-two>.card{margin:0}
 }
