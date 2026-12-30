@@ -7,6 +7,7 @@
 // written to the device.
 import { state } from './state.js';
 import { LedgerAPI } from './api.js';
+import { exploreAsked } from './trail.js';
 import { isOlder, monthStep } from './months.js';
 
 // Long enough for the screen in front to have asked for what it needs.
@@ -35,6 +36,7 @@ const _VIEWS = {
   categories: () => LedgerAPI.viewCategories(),
   beneficiaries: () => LedgerAPI.viewBeneficiaries(),
   projects: () => LedgerAPI.viewProjects(),
+  explore: () => LedgerAPI.viewExplore(exploreAsked(state.explore)),
 };
 // The screens about one month.
 const _MONTHLY = ['home', 'transactions', 'budget', 'debts', 'recurring'];
@@ -59,7 +61,7 @@ const _rounds = [
   () => [..._around(), ..._otherInsights()],
   () => [LedgerAPI.getOptions(), _VIEWS.home(_month()), _VIEWS.transactions(_month()), _VIEWS.accounts()],
   () => [_VIEWS.insights(), _VIEWS.recurring(_month()), _VIEWS.budget(_month()), _VIEWS.payees()],
-  () => [_VIEWS.debts(_month()), _VIEWS.goals(), _VIEWS.categories(), _VIEWS.beneficiaries(), _VIEWS.projects()],
+  () => [_VIEWS.debts(_month()), _VIEWS.goals(), _VIEWS.categories(), _VIEWS.beneficiaries(), _VIEWS.projects(), _VIEWS.explore()],
 ];
 
 // What the first screen asks the moment someone has signed in: sent with the sign-in itself, so the session

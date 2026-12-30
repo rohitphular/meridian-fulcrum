@@ -77,7 +77,7 @@ function clearFormErrors(s) {
 
 // The screens that are a list or a view of the data. The header, the form
 // lists and the month list are not among them.
-const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'deleted', 'payees', 'beneficiaries', 'projects', 'projectPage', 'import', 'goals', 'reconcile'];
+const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'explore', 'transactions', 'deleted', 'payees', 'beneficiaries', 'projects', 'projectPage', 'import', 'goals', 'reconcile'];
 
 // Each of them goes back to "not asked for yet", so it asks again the next
 // time it is drawn. Everything else about it stays: the form that is open,
@@ -301,6 +301,8 @@ function init() {
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
     // The same view and period stay chosen, and so does the place in the view.
     state.insights = { ...state.insights, status: 'idle', data: null, message: '' };
+    // What Explore was asked stays, and its figures are asked for again.
+    state.explore = { ...state.explore, status: 'idle', data: null, message: '' };
     // The list comes back on the same month and filter.
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false };
     // What is ticked stays ticked (the list says which rows are still there);

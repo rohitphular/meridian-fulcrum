@@ -66,6 +66,7 @@ function readPlans_() {
     view_goals:                kept(book),
     view_projects:             kept(book),
     view_project:              kept(book),
+    view_explore:              kept(book),
     view_attention:            kept(book),
   };
 }

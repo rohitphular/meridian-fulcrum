@@ -64,8 +64,10 @@ export function segmented(options, { value = '', name = 'seg', labelledBy = '', 
 // every other choice of what a screen shows. `options` is [{ value, label }].
 export function picker(id, label, options, value = '', { className = '' } = {}) {
   const list = (Array.isArray(options) ? options : []).filter(one => one !== null && typeof one === 'object');
+  const option = one => `<option value="${esc(one.value)}"${one.value === value ? ' selected' : ''}>${esc(one.label)}</option>`;
   return `<label class="pick-l${className === '' ? '' : ' ' + esc(className)}" for="${esc(id)}"><span>${esc(label)}</span><select id="${esc(id)}">`
-    + list.map(one => `<option value="${esc(one.value)}"${one.value === value ? ' selected' : ''}>${esc(one.label)}</option>`).join('') + '</select></label>';
+    // An entry with `options` of its own is a named group of them (0.64).
+    + list.map(one => (Array.isArray(one.options) ? `<optgroup label="${esc(one.label)}">${one.options.map(option).join('')}</optgroup>` : option(one))).join('') + '</select></label>';
 }
 
 // The one row of controls under the head (0.41): what narrows the list

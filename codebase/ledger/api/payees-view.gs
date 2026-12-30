@@ -28,15 +28,7 @@ function payeeAllTime_() {
   const columns = Array.isArray(report.payload.columns) ? report.payload.columns : [];
   const at = function(name) { return columns.indexOf(name); };
   const amount = function(values, name) { const found = at(name) === -1 ? null : reportAmount_(values[at(name)]); return found === null ? 0 : found; };
-  // Each payee id as the id it ends up as after merges.
-  const mergedInto = {};
-  sheetToObjects(payeesSheet_()).forEach(function(row) { if (textOf_(row.merged_into_id) !== '') mergedInto[String(row.id)] = textOf_(row.merged_into_id); });
-  const kept = function(id) {
-    const seen = {};
-    let current = id;
-    while (Object.prototype.hasOwnProperty.call(mergedInto, current) && seen[current] !== true) { seen[current] = true; current = mergedInto[current]; }
-    return current;
-  };
+  const kept = mergedPayeeId_();
   const byId = {};
   report.rows.forEach(function(values) {
     if (!Array.isArray(values)) return;

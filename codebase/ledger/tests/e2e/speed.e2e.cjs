@@ -37,7 +37,7 @@ test('signing in and the first screen are one request to the backend; every othe
   for (const first of ['view_settings', 'view_attention', 'view_months']) assert.equal(asks.flat().includes(first), false, first + ' came with the sign-in and was asked for again');
   // Behind it and without the loader, in at most four requests: the months beside this one, then every screen of the navigation.
   assert.ok(sent.length <= 4 && sent.every(request => request.action === 'view_batch'), JSON.stringify(asks));
-  assert.deepEqual(asks.slice(-3), [['view_transactions', 'view_accounts'], ['view_insight', 'view_recurring', 'view_budget', 'view_payees'], ['view_debts', 'view_goals', 'view_categories', 'view_beneficiaries', 'view_projects']]);
+  assert.deepEqual(asks.slice(-3), [['view_transactions', 'view_accounts'], ['view_insight', 'view_recurring', 'view_budget', 'view_payees'], ['view_debts', 'view_goals', 'view_categories', 'view_beneficiaries', 'view_projects', 'view_explore']]);
   // No read writes: no cell, no tab, no property. Each request opened the spreadsheet once at most and read each tab once.
   for (const request of sent) {
     const s = request.services;
@@ -53,7 +53,7 @@ test('a screen asked for ahead of time is drawn at once, never says Loading, and
   await page.eval(WATCH);
   app.standIn.serve.delay = SLOW_MS;
   try {
-    for (const [key, heading] of [['transactions', 'Transactions'], ['accounts', 'Accounts'], ['insights', 'Insights'], ['budget', 'Budget'], ['recurring', 'Recurring'], ['payees', 'Payees'], ['beneficiaries', 'Beneficiaries'], ['debts', 'Debts'], ['goals', 'Goals'], ['categories', 'Categories'], ['home', '']]) {
+    for (const [key, heading] of [['transactions', 'Transactions'], ['accounts', 'Accounts'], ['insights', 'Insights'], ['explore', 'Explore'], ['budget', 'Budget'], ['recurring', 'Recurring'], ['payees', 'Payees'], ['beneficiaries', 'Beneficiaries'], ['debts', 'Debts'], ['goals', 'Goals'], ['categories', 'Categories'], ['home', '']]) {
       const before = gets().length;
       const began = Date.now();
       await page.click(`#tabNav [data-section="${key}"]`);

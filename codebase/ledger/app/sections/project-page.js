@@ -2,8 +2,9 @@ import { state } from '../core/state.js';
 import { draw, labelOf } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, statStrip, disclosure, card, cardHead, chip, message, emptyState, button, warning, meterCard, listColumns, recordHead, recordCells } from '../core/ui.js';
+import { pageHead, statStrip, disclosure, card, cardHead, message, emptyState, button, warning, meterCard, listColumns, recordHead, recordCells } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
+import { briefRow } from './explore.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -61,9 +62,9 @@ function _moneyTable(table) {
 
 function _latest(latest) {
   if (latest.rows.length === 0) return '';
-  return `<div class="card">${cardHead(latest.title)}<div class="list">${latest.rows.map(row => `<div class="row">${chip(row.icon)}<div class="body"><div class="t">${esc(row.title)}</div><div class="m">${esc(row.line)}</div></div>`
-    + `<div class="amt">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div></div>`).join('')}</div>`
-    + (_object(latest.link) ? button(latest.link.label, { iconName: 'list', data: { go: latest.link.go, month: latest.link.month } }) : '') + '</div>';
+  return `<div class="card">${cardHead(latest.title)}<div class="list">${latest.rows.map(briefRow).join('')}</div><div class="ctl">`
+    + (_object(latest.link) ? button(latest.link.label, { iconName: 'list', data: { go: latest.link.go, month: latest.link.month } }) : '')
+    + (_object(latest.explore) ? button(latest.explore.label, { iconName: 'search', data: { go: latest.explore.go } }) : '') + '</div></div>';
 }
 
 // ── Loading ───────────────────────────────────────────────────────────────────

@@ -78,6 +78,8 @@ const STATES = [
   { name: 'insights', open: () => go('insights:categories'), trail: [] },
   ...[['flow', 'Income and spending over time'], ['split', 'Where the money went'], ['beneficiaries', 'By beneficiary'], ['payees', 'Top payees'], ['worth', 'Net worth over time'], ['debt', 'Debt'], ['changes', 'What changed']]
     .map(([key, label]) => ({ name: 'insights: ' + key, open: () => go('insights:' + key), trail: ['Insights', label] })),
+  { name: 'explore', open: () => go('explore'), trail: [] },
+  { name: 'explore: narrowed', open: () => go('explore:spending/sub/6m/group=food'), trail: [] },
   { name: 'payees', open: () => go('payees:all'), trail: [], list: true },
   ...[['type', 'By type'], ['place', 'By place'], ['channel', 'Online and in person'], ['unset', 'Not set up']].map(([key, label]) => ({ name: 'payees: ' + key, open: () => go('payees:' + key), trail: ['Payees', label], list: true })),
   { name: 'payees: new payee', open: async () => { await go('payees:all'); await app.page.click('#payNew'); await app.settled(); }, trail: ['Payees', 'New payee'], form: '#payForm', close: escape },

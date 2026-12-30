@@ -463,7 +463,7 @@ export const LedgerAPI = {
   saveReconciliation: fields => _post({ action: 'save_reconciliation', ...fields }),
 
   // Projects, since 0.61: `action` is create_, update_, close_, reopen_ or remove_project.
-  viewProjects:  (filter = {}, quiet = false) => _get({ action: 'view_projects', ...filter }, quiet), viewProject: id => _get({ action: 'view_project', id }),
+  viewProjects:  (filter = {}, quiet = false) => _get({ action: 'view_projects', ...filter }, quiet), viewProject: id => _get({ action: 'view_project', id }), viewExplore: asked => _get(_filled({ action: 'view_explore', ...asked })),
   changeProject: (action, fields) => _post({ action, ...fields }),
   // Goals, since 0.33: a create adds the form's request_id, an update and a close send the updated_at they last saw.
   viewGoals:  () => _get({ action: 'view_goals' }),

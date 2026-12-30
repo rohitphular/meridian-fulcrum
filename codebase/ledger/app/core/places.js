@@ -29,6 +29,12 @@ export function applyPlace(s, link, { exact = false } = {}) {
     if (view !== s.insights.view || (span !== '' && span !== s.insights.span)) openInsight(s, view, span);
     Object.assign(s.insights, { tab, path, selected: '', sort: null });
   }
+  // Explore on what it is asked: 'explore:cost/group/all/project=<id>' (0.64). Alone and exact, it is as it first opens.
+  if (key === 'explore' && (typeof rest[0] === 'string' || exact)) {
+    const [measure = '', by = '', span = '', ...more] = String(rest[0] ?? '').split('/').map(_decode);
+    const filters = more.filter(part => part.indexOf('=') > 0).map(part => ({ key: part.slice(0, part.indexOf('=')), value: part.slice(part.indexOf('=') + 1) }));
+    if (JSON.stringify([measure, by, span, filters]) !== JSON.stringify([s.explore.measure, s.explore.by, s.explore.span, s.explore.filters])) s.explore = { status: 'idle', data: null, message: '', measure, by, span, filters };
+  }
   if (key === 'import') openImport(s, rest.join(':'));
   // Transactions narrowed to one beneficiary: 'transactions:for:reena' (0.54).
   if (key === 'transactions' && rest[0] === 'for' && typeof rest[1] === 'string' && rest[1] !== '') s.transactions = { ...s.transactions, who: rest[1], group: '', via: false, status: 'idle', data: null, message: '', open: null };

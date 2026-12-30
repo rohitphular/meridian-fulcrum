@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
 const { start, attempt, TODAY, PHONE, DESKTOP } = require('./support/harness.cjs');
 const { importSamples } = require('./support/samples-import.cjs');
 
-const SECTIONS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
+const SECTIONS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
 
 let app;
 before(async () => {

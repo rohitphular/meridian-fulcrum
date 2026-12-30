@@ -110,7 +110,7 @@ test('Beneficiaries is in the main menu beside Payees, named by one word; Settin
   assert.equal(/beneficiariesCard|benCard|viewBeneficiaries/.test(settings), false);
   // It is asked for ahead with the other lists, under its own name.
   const prefetch = read('app/core/prefetch.js');
-  assert.ok(prefetch.includes('beneficiaries: () => LedgerAPI.viewBeneficiaries(),') && prefetch.includes('_VIEWS.categories(), _VIEWS.beneficiaries(), _VIEWS.projects()]'));
+  assert.ok(prefetch.includes('beneficiaries: () => LedgerAPI.viewBeneficiaries(),') && prefetch.includes('_VIEWS.categories(), _VIEWS.beneficiaries(), _VIEWS.projects(), _VIEWS.explore()]'));
 });
 
 test('the api calls: the list takes a search, a new beneficiary its attributes, and a restore is an update', async () => {

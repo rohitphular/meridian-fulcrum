@@ -62,6 +62,17 @@ export function insightPlace(view, tab = '', path = []) {
   return 'insights' + (view === '' ? '' : ':' + view) + (nodes.length === 0 ? '' : '/' + [tab, ...nodes].map(_part).join('/'));
 }
 
+// What Explore is asked, as view_explore takes it: its three choices and a value for each thing it is narrowed by (0.64).
+export function exploreAsked(s) {
+  return { measure: s.measure, by: s.by, span: s.span, ...Object.fromEntries(s.filters.map(one => [one.key, one.value])) };
+}
+
+// Explore as it stands: 'explore:cost/group/all/project=<id>', a filter for each further part in the order they were made.
+export function explorePlace(s) {
+  const parts = [s.measure, s.by, s.span].map(_part).concat(s.filters.map(one => one.key + '=' + _part(one.value)));
+  return parts.every(part => part === '') ? 'explore' : 'explore:' + parts.join('/');
+}
+
 // The place the state is at, as the link that opens it: 'settings:rates',
 // 'insights:beneficiaries/…', 'payees:type', 'categories:income'. A section
 // that shows one thing is its own key.
@@ -75,6 +86,7 @@ export function placeOf(s) {
   if (key === 'insights') return insightPlace(s.insights.view ?? '', s.insights.tab ?? '', s.insights.path);
   if (key === 'payees') return typeof s.payees.view === 'string' && s.payees.view !== '' ? 'payees:' + s.payees.view : 'payees';
   if (key === 'categories') return typeof s.categories.kind === 'string' && s.categories.kind !== '' ? 'categories:' + s.categories.kind : 'categories';
+  if (key === 'explore') return explorePlace(s.explore);
   if (key === 'projects') return s.projectPage?.id ? 'projects:see:' + s.projectPage.id : 'projects';
   return String(key ?? '');
 }

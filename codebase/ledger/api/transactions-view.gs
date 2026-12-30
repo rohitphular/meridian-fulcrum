@@ -148,6 +148,13 @@ function searchSides_(context, row) {
   return texts;
 }
 
+// A transaction in one short line, for a card that lists a few (a project's page, Explore): what, when and where, and its amount.
+function briefRow_(context, entry) {
+  const listed = listRow_(context, entry, context.money);
+  return { id: listed.id, icon: listed.icon, title: listed.title, line: [shortDay_(entry.at.slice(0, 10)), listed.cells.category, listed.cells.account].filter(function(text) { return text !== '' && text !== listed.title; }).join(' \u00b7 '),
+    amount_text: listed.amount_text, small_text: listed.converted_text };
+}
+
 // The columns a wide window draws the list in (0.43), in order, each with the
 // word over it. A row's `cells` carry `what` (with `detail` under it),
 // `category` and `account`; `amount` is the row's amount_text with its small

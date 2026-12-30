@@ -132,6 +132,7 @@ const SCREENS = {
   recurring: ['view_recurring', 'get_options'],
   goals: ['view_goals'],
   insights: ['view_insights'],
+  explore: ['view_explore'],
   payees: ['view_payees'],
   categories: ['view_categories'],
   beneficiaries: ['view_beneficiaries'],

@@ -105,12 +105,10 @@ function viewProject_(params) {
     months:     { title: 'By month', columns: columns('Month'), rows: monthRows },
     budget: bare || budget === null ? null : { title: 'Budget', rows: [{ key: 'budget', label: exact(spent) + ' of ' + exact(budget), text: over ? exact(spent - budget) + ' over' : exact(budget - spent) + ' left',
       small: insightShare_(spent, budget) === '' ? '0%' : insightShare_(spent, budget), bar: screenBar_(Math.min(100, share), over ? 'over' : '', 'Share of the budget used') }] },
-    latest: { title: 'Latest transactions', rows: all.slice(0, PROJECT_LATEST_SHOWN).map(function(entry) {
-      const listed = listRow_(context, entry, money);
-      return { id: listed.id, icon: listed.icon, title: listed.title, line: shortDay_(entry.at.slice(0, 10)) + ' \u00b7 ' + [listed.cells.category, listed.cells.account].filter(function(text) { return text !== '' && text !== listed.title; }).join(' \u00b7 '),
-        amount_text: listed.amount_text, small_text: listed.converted_text };
+    latest: { title: 'Latest transactions', rows: all.slice(0, PROJECT_LATEST_SHOWN).map(function(entry) { return briefRow_(context, entry); }),
     // (The list is one month at a time: it opens on the month of the newest.)
-    }), link: all.length === 0 ? null : { label: 'See ' + monthOption_(all[0].at.slice(0, 7)).short_label + ' in Transactions', month: all[0].at.slice(0, 7), go: 'transactions:group:' + TRANSACTION_GROUP_PROJECT + id } },
+    link: all.length === 0 ? null : { label: 'See ' + monthOption_(all[0].at.slice(0, 7)).short_label + ' in Transactions', month: all[0].at.slice(0, 7), go: 'transactions:group:' + TRANSACTION_GROUP_PROJECT + id },
+    explore: { label: 'Explore it', go: 'explore:cost/group/all/project=' + id } },
     empty_text: 'Nothing recorded for ' + name + ' yet. Choose it under Project when you add a transaction.',
     empty_icon: 'briefcase',
   } };

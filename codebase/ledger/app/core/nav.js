@@ -238,6 +238,14 @@ const _UPS = {
     focusNext('#insTitle');
     return true;
   },
+  // Explore: the last thing it was narrowed by, back to the list it was chosen from (0.64).
+  explore: s => {
+    const last = s.explore.filters[s.explore.filters.length - 1];
+    if (last === undefined) return false;
+    s.explore = { ...s.explore, by: last.key, filters: s.explore.filters.slice(0, -1), status: 'idle', data: null, message: '' };
+    focusNext('#expList .row.tap' + byAttr('data-row', last.value));
+    return true;
+  },
   // The page of a project: back to the list, on its row (0.63).
   projects: s => (s.projectPage.id === '' ? false : (focusNext('.row.tap' + byAttr('data-open', s.projectPage.id)), s.projects.open = s.projectPage.id, s.projectPage = { id: '', status: 'idle', data: null, message: '' }, true)),
   // A view of Payees, a type of Categories: back to the one the screen opens on.

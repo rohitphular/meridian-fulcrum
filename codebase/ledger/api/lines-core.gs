@@ -47,7 +47,7 @@ function lineFlow_(row, category, accountOf, cardLike) {
   return null;
 }
 
-// Every line: { lines, since, gap_text }.
+// Every line: { lines, since, gap_text }. (One of the sheet also has `id`, its transaction's.)
 //   lines     [{ month, flow, sub, account, payee, project, person, pence, count }]. Spending is one line
 //             for each person it was for; `count` is 1 on the first of them, so counts add up as well
 //   since     '' when the lines are the whole history, else the first day they cover
@@ -64,7 +64,7 @@ function bookLines_(display) {
     if (move === null) return;
     const line = function(person, pence, count) {
       lines.push({ month: day.slice(0, 7), flow: move.flow, sub: sub, account: String(move.account.id), payee: textOf_(row.payee_id), project: textOf_(row.project_id),
-        person: person, pence: pence, count: count });
+        person: person, pence: pence, count: count, id: String(row.id) });
     };
     let amount;
     try { amount = roundMoney_(convert_(move.amount, textOf_(move.account.currency_code), display, day)); }

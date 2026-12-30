@@ -186,6 +186,10 @@ export const state = {
   // in a form, `kept` a new beneficiary's draft put away, `error` a refusal.
   beneficiaries: { status: 'idle', data: null, message: '', q: '', sort: null, open: null, mode: null, draft: null, kept: null, error: '' },
 
+  // Explore (view_explore, 0.64): what is asked for. '' for a choice is the server's own; `filters` are
+  // [{ key, value }] in the order they were made, so Escape takes back the last.
+  explore: { status: 'idle', data: null, message: '', measure: '', by: '', span: '', filters: [] },
+
   // Projects (view_projects, 0.61), as Beneficiaries: `mode` is null (a row's
   // actions), 'edit', 'close' or 'remove' (the row asks first) or 'new'.
   // `projectPage` is the page of one project in front of the list (view_project, 0.63); no id, no page.

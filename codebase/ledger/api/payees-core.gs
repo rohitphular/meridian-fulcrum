@@ -21,6 +21,18 @@ function payeeNames_() {
   return names;
 }
 
+// Each payee id as the id it ends up as after merges: what the reports hold may still say the old one.
+function mergedPayeeId_() {
+  const mergedInto = {};
+  sheetToObjects(payeesSheet_()).forEach(function(row) { if (textOf_(row.merged_into_id) !== '') mergedInto[String(row.id)] = textOf_(row.merged_into_id); });
+  return function(id) {
+    const seen = {};
+    let current = id;
+    while (Object.prototype.hasOwnProperty.call(mergedInto, current) && seen[current] !== true) { seen[current] = true; current = mergedInto[current]; }
+    return current;
+  };
+}
+
 // The payee in use that a merged-away payee of this name ended up as, or
 // undefined. `key` is normalise_ of the name typed; `payees` are the rows in
 // use. A merged payee is a deleted row with `merged_into_id`; a chain of
