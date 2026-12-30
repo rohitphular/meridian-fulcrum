@@ -4,6 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { importButton } from './import-table.js';
+import { renderProjectPage } from './project-page.js';
 import { pageHead, toolbar, card, chip, message, emptyState, button, icon, showMsg, disclosure, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 
@@ -24,6 +25,8 @@ let _sending = false;
 // being changed. Every word, figure and list is the server's (view_projects),
 // and the search is sent to it: nothing is filtered or worked out here.
 export function renderProjects(mount) {
+  // One project in front (0.63): its page, in place of the list.
+  if (state.projectPage.id !== '') { renderProjectPage(mount); return; }
   _mount = mount;
   mount.innerHTML = `<div id="proRoot">${_page()}</div>`;
   if (state.projects.status === 'ok') _paint();
@@ -229,6 +232,7 @@ function _pressed(b) {
   if (act === 'cancel-form') { _closeForm(); return; }
   const row = act === undefined ? undefined : _find(b.dataset.id);
   if (row === undefined) return;
+  if (act === 'page') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'projects:see:' + row.id } })); return; }
   if (act === 'edit' || ASKED[act] !== undefined) _open(row.id, act);
   if (act === 'cancel') _open(row.id, null);
   if (act === 'yes') _change(ASKED[p.mode], row);
@@ -237,6 +241,8 @@ function _pressed(b) {
 
 function _attachEvents() {
   const root = el('proRoot');
+  // The page of a project still stands here, dimmed, while the list loads (core/paint.js).
+  if (root === null) return;
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b !== null && b.id === 'proRetry') { _load(); return; }

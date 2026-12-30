@@ -5,7 +5,7 @@ import { pageHead, card, chip, message, emptyState, button, icon, segmented } fr
 import { trailOf } from '../core/trail.js';
 import { _category, settle, pickList, chosenSides, twoCurrencies, amountLabel, rateLine, blocked, needsSecond, hasWho, chosenWho, whoChips, splitHint } from './add-draft.js';
 import { payeeList } from './add-payee.js';
-import { takesProject, projectField, shownProject } from './project-field.js';
+import { takesProject, projectField, shownProject, projectReminder } from './project-field.js';
 
 // The add form's markup: the page in each of its states, the form and its
 // fields, and the category picker's list. Drawn from state.add and get_options.
@@ -144,7 +144,7 @@ function _form(form) {
     + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local"${typeof form.earliest_at === 'string' && form.earliest_at !== '' ? ` min="${esc(form.earliest_at)}"` : ''} value="${esc(d.whenEmpty === true ? '' : d.when === '' ? _now : d.when)}">${lastLine(a)}</div>`
     + (category.payee ? _payee(form, category, d) : '')
     + (hasWho(form, category) ? _who(form, d) : '')
-    + (takesProject(form, category) ? projectField(form.project, 'addProject', shownProject(a, form, category), { data: 'data-project', wide: true }) : '')
+    + (takesProject(form, category) ? projectField(form.project, 'addProject', shownProject(a, form, category), { data: 'data-project', wide: true, reminder: projectReminder(a, category) }) : '')
     + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description"${maxLength(state.options.data.limits, 'description')} placeholder="Optional" value="${esc(d.description)}"></div>`
     + `<div class="field wide"><div class="ctl">${save}</div></div>`
     + '</div></form>'

@@ -181,3 +181,87 @@ test('an account and a payee take a project; a transaction fills it in, lets it 
   await page.waitFor(`document.querySelectorAll('#txList .row.tap').length === 1`, { message: 'the one transaction of the project' });
   assert.ok((await app.text('#txList')).includes('Harbour Flat'));
 }));
+
+test('the page of a project: opened from its row, what it cost, sound at every width, with Escape and Back, and its transactions', attempt(() => app, async () => {
+  const page = app.page, house = project('Harbour Flat').id, bank = rows('accounts').find(row => row.name === 'Everyday').id;
+  const loan = make('create_account', { ...ACCOUNT, name: 'Flat loan', subtype_key: 'mortgage', opening_balance: '-90000' });
+  const add = (subcategory_key, from, to, amount, day, project_id = house) => make('create_transaction', { subcategory_key, ...(from ? { from_account_id: from, from_amount: amount } : {}), ...(to ? { to_account_id: to, to_amount: amount } : {}), occurred_at: day + 'T10:00', project_id });
+  for (const month of ['2026-11', '2026-12']) { add('rent-received', null, bank, '900', month + '-03'); add('service-charge', bank, null, '120.50', month + '-04'); add('interest-charged', loan, null, '310.25', month + '-05'); add('debt-repayment', bank, loan, '520', month + '-06'); }
+  add('flights', bank, null, '950', '2027-01-04', project('Lakes Trip').id);
+  await size(DESKTOP);
+  await page.reload();
+  await app.settled();
+  await app.open('projects');
+  await openRow('#proList', 'Harbour Flat');
+  await page.click('#proList button[data-act="page"]');
+  await app.says('#view h1', 'Harbour Flat');
+  await app.settled();
+  await app.says('#prpRoot', 'By category');
+  const shown = await app.text('#prpRoot');
+  for (const piece of ['Real cost', 'Money in', '\u00a31,800', 'By category', 'Rent received', 'Service charge', 'By month', 'Latest transactions']) assert.ok(shown.includes(piece), `${piece} in ${shown}`);
+  for (const width of [320, 390, 768, 1024, 1280, 1800]) {
+    await size({ width, height: 900 });
+    await app.settled();
+    assert.equal(await page.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, `${width}px`);
+    await assertSound(page, `the page of a project at ${width}px`);
+  }
+  await size(DESKTOP);
+  // Escape goes back to the list, and so does the browser's Back.
+  await page.press('Escape');
+  await app.says('#view h1', 'Projects');
+  await app.settled();
+  await openRow('#proList', 'Lakes Trip');
+  await page.click('#proList button[data-act="page"]');
+  await app.says('#prpRoot', '\u00a362.00 over');
+  await page.eval('history.back()');
+  await app.says('#view h1', 'Projects');
+  await app.settled();
+  await openRow('#proList', 'Harbour Flat');
+  await page.click('#proList button[data-act="page"]');
+  await app.says('#prpRoot', 'See Jan 2027 in Transactions');
+  await page.click('#prpRoot [data-go^="transactions:group:project:"]');
+  await app.says('#view h1', 'Transactions');
+  await app.settled();
+  await app.says('#txRoot', 'Harbour Flat');
+  // A project whose money is all in an earlier month opens on that month, with its rows.
+  const shed = make('create_project', { name: 'Garden shed', type_key: 'project' });
+  add('repairs', bank, null, '44', '2026-11-20', shed);
+  await page.reload();
+  await app.settled();
+  await app.open('projects');
+  await openRow('#proList', 'Garden shed');
+  await page.click('#proList button[data-act="page"]');
+  await app.says('#prpRoot', 'See Nov 2026 in Transactions');
+  await page.click('#prpRoot [data-go^="transactions:group:project:"]');
+  await app.says('#view h1', 'Transactions');
+  await app.settled();
+  await page.waitFor(`document.querySelectorAll('#txList .row.tap').length === 1`, { message: 'the one transaction of November' });
+  assert.ok((await app.text('#txList')).includes('Repairs'));
+}));
+
+test('a repair with no project is reminded of one, and what has none is listed under No project', attempt(() => app, async () => {
+  const page = app.page;
+  await size(PHONE);
+  await app.newTransaction();
+  await page.click('#addPick');
+  await page.locate('#addPickQ');
+  await page.type('repairs');
+  await page.click('[data-pick="repairs"]');
+  await page.choose('#add_from', rows('accounts').find(row => row.name === 'Everyday').id);
+  await fill('#addAmount', '15');
+  await app.says('#addRoot .pro-remind', 'usually belongs to a project');
+  await assertSound(page, 'Add with the reminder on a phone');
+  await page.choose('#addProject', project('Lakes Trip').id);
+  await page.waitFor(`document.querySelector('.pro-remind') === null`, { message: 'the reminder to go' });
+  await page.choose('#addProject', '');
+  assert.equal(await page.eval(`document.querySelector('.pro-remind') === null`), true, 'None is an answer');
+  await page.click('#addSave');
+  await app.says('#view h1', 'Transactions');
+  await app.settled();
+  assert.equal(rows('transactions').at(-1).project_id, '');
+  await size(DESKTOP);
+  await app.open('transactions');
+  await page.choose('#txKind', 'no-project');
+  await app.settled();
+  await page.waitFor(`document.getElementById('txList').textContent.includes('Repairs') && !document.getElementById('txList').textContent.includes('Lakes Trip')`, { message: 'only what has no project' });
+}));

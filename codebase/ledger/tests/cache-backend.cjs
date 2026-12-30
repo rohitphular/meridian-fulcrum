@@ -46,7 +46,7 @@ test('ping makes no Spreadsheet call at all: one read of the properties and one 
   const w = world();
   w.get('ping');
   const { answer, services } = w.cost(() => w.get('ping'));
-  assert.equal(answer.data.version, '0.62');
+  assert.equal(answer.data.version, '0.63');
   assert.deepEqual([services.sheet, services.props_read, services.props_write, services.cache_read, services.cache_write], [0, 1, 0, 1, 0]);
 });
 
@@ -68,6 +68,21 @@ test('a kept answer is given without a single Spreadsheet call; with only the ta
     assert.deepEqual(warm.answer, first, action);
     assert.equal(warm.services.sheet, 0, `${action} went to the sheet with its tabs cached`);
   }
+});
+
+test('the page of a project is asked for again once a sync has written the reports it is made from', () => {
+  const w = world();
+  const ask = () => w.get('view_project', { id: w.ids.project });
+  w.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: w.ids.current, from_amount: '5', occurred_at: MONTH + '-02T10:00', project_id: w.ids.project });
+  const before = ask();
+  assert.equal(before.data.figures[0].amount, '5.00');
+  w.runtime.ctx.currentCutoff_ = () => '2026-01-01';
+  w.runtime.ctx.storeReports_([{ report_key: 'history-lines', period: 'all', generated_at: '2026-01-02T00:00:00.000Z',
+    payload: JSON.stringify({ display_currency: 'GBP', cutoff: '2026-01-01', pages: 1, names: ['spent', 'groceries', w.ids.current, w.ids.project], rows: [['2025-12', 0, 1, 2, -1, 3, -1, 700, 1]] }) }]);
+  assert.equal(ask().data.figures[0].amount, '12.00');
+  w.runtime.cache.puts.length = 0;
+  ask();
+  assert.equal(w.runtime.cache.puts.length, 0, 'and is kept again');
 });
 
 test('the answers that are kept are the screens; a check of the sheet, a search as you type and an export are worked out every time', () => {

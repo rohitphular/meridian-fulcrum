@@ -238,6 +238,8 @@ const _UPS = {
     focusNext('#insTitle');
     return true;
   },
+  // The page of a project: back to the list, on its row (0.63).
+  projects: s => (s.projectPage.id === '' ? false : (focusNext('.row.tap' + byAttr('data-open', s.projectPage.id)), s.projects.open = s.projectPage.id, s.projectPage = { id: '', status: 'idle', data: null, message: '' }, true)),
   // A view of Payees, a type of Categories: back to the one the screen opens on.
   payees: s => (typeof s.payees.view === 'string' && s.payees.view !== '' ? (s.payees.view = '', focusNext('#payShow'), true) : false),
   categories: s => (typeof s.categories.kind === 'string' && s.categories.kind !== '' ? (s.categories.kind = '', s.categories.open = null, focusNext('#catKinds button[aria-pressed="true"]'), true) : false),
@@ -255,7 +257,7 @@ export function goUp(s) {
 // no screen of its own.
 const _ROWS = {
   transactions: s => s.transactions, categories: s => s.categories, recurring: s => s.recurring, accounts: s => s.accounts,
-  goals: s => s.goals, payees: s => s.payees, beneficiaries: s => s.beneficiaries, projects: s => s.projects,
+  goals: s => s.goals, payees: s => s.payees, beneficiaries: s => s.beneficiaries, projects: s => (s.projectPage.id === '' ? s.projects : null),
 };
 
 // Pure: closes the row that is open in the section on screen. True when one was.

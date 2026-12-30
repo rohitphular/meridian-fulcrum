@@ -22,6 +22,7 @@ from decimal import Decimal
 from typing import Any
 
 import database.store as store
+from reports.history import HISTORY, HISTORY_COLUMNS, add_lines, history_pages
 from views.figures import (
     BORROWING,
     DEBT_COST_CATEGORY,
@@ -476,7 +477,20 @@ def valuation_carry(conn: Any, today: date, display: str) -> list[tuple[str, Pay
     return [(PERIOD_ALL, {"display_currency": display, "cutoff": cutoff.isoformat(), "accounts": accounts})]
 
 
+def history_lines(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]:
+    """Every day before the cut-off as lines to be added up (reports/history.py), over as many pages as
+    that takes; no row while nothing has left the sheet."""
+    cutoff = _cutoff(conn)
+    if cutoff is None:
+        return []
+    book = _book(conn, today, display)
+    missing: dict[str, bool] = {}
+    pages = history_pages(add_lines(book, cutoff, lambda amount, account, day: _in(book, amount, account, display, day, missing), beneficiary_parts), PAGE_ROOM)
+    first = {"cutoff": cutoff.isoformat(), "columns": list(HISTORY_COLUMNS), "pages": len(pages), "missing_rates": sorted(missing)}
+    return [(page_period(n + 1), {"display_currency": display, "currency": display, **(first if n == 0 else {"page": n + 1}), "names": names, "rows": rows}) for n, (names, rows) in enumerate(pages)]
+
+
 REPORTS: dict[str, Report] = {MONTHLY: monthly_summary, NET_WORTH: net_worth, PAYEES: payee_totals, BENEFICIARIES: beneficiary_totals, DEBTS: debt_cost, RECURRING: recurring_use}
 # Figures the sheet's server needs from the full history and no screen shows as a report. They travel
 # with the reports, in the same tab, and are replaced with them.
-CARRIED: dict[str, Report] = {VALUATION_CARRY: valuation_carry}
+CARRIED: dict[str, Report] = {VALUATION_CARRY: valuation_carry, HISTORY: history_lines}

@@ -46,6 +46,9 @@ function world() {
   const wipe = () => { for (const key of [...runtime.cache.store.keys()]) if (/^lg:[qt]:/.test(key)) runtime.cache.store.delete(key); };
   const answers = () => { for (const key of [...runtime.cache.store.keys()]) if (key.startsWith('lg:q:')) runtime.cache.store.delete(key); };
   const cost = fn => { runtime.services.reset(); const answer = fn(); return { answer, services: runtime.services.read() }; };
+  // The sample book has no project: one, so that its page can be asked for.
+  ids.project = post({ action: 'create_project', name: 'Loft works', type_key: 'project' }).data.id;
+  wipe();
   return { runtime, clock, source, ids, tab, objects, iso, get, send, post, wipe, answers, cost, signIn, tomorrow };
 }
 
@@ -56,12 +59,12 @@ function questions(w) {
     ['ping'], ['get_options'], ['view_categories'], ['check_lookups'], ['view_settings'], ['view_accounts'], ['view_transactions', { month: MONTH }], ['view_months'],
     ['get_transaction', { id: tx }], ['match_payee', { name: 'Cor' }], ['view_payees'], ['view_beneficiaries'], ['view_home', { month: MONTH }], ['view_recurring', { month: MONTH }],
     ['view_debts', { month: MONTH }], ['view_budget', { month: MONTH }], ['check_balances'], ['view_report', { report_key: 'net-worth' }], ['view_import'], ['view_insights'],
-    ['view_insight'], ['export_transactions', { month: MONTH }], ['view_reconcile', { account_id: w.ids.current }], ['view_goals'], ['view_projects'], ['view_attention'], ['view_deleted_transactions'],
+    ['view_insight'], ['export_transactions', { month: MONTH }], ['view_reconcile', { account_id: w.ids.current }], ['view_goals'], ['view_projects'], ['view_project', { id: w.ids.project }], ['view_attention'], ['view_deleted_transactions'],
   ];
 }
 // The ones whose whole answer is kept.
 const KEPT = ['get_options', 'view_categories', 'view_settings', 'view_accounts', 'view_transactions', 'view_months', 'view_payees', 'view_beneficiaries', 'view_home', 'view_recurring',
-  'view_debts', 'view_budget', 'view_import', 'view_insights', 'view_insight', 'view_reconcile', 'view_goals', 'view_projects', 'view_attention', 'view_deleted_transactions'];
+  'view_debts', 'view_budget', 'view_import', 'view_insights', 'view_insight', 'view_reconcile', 'view_goals', 'view_projects', 'view_project', 'view_attention', 'view_deleted_transactions'];
 // The most Spreadsheet calls a GET may make with nothing cached: one to open, then two per tab (find it, read it).
 const MOST_TABS = 14;
 

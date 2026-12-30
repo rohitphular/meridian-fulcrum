@@ -5,6 +5,7 @@
 //     debt                      Debt repaid: repayments to a debt that is not a card
 //     invest                    Invested: money invested, and money that came back
 //     essential, discretionary  the two halves of Spending
+//     project:<id>              everything recorded for a project (0.63)
 //   Each is the rule monthSums_ (home-core.gs) counts that figure by, so the
 //   list adds up to the figure that was pressed. Debt repaid is the one figure
 //   that is less than its transactions: the part that paid interest already in
@@ -14,6 +15,7 @@
 const TRANSACTION_GROUP_DEBT     = 'debt';
 const TRANSACTION_GROUP_INVEST   = 'invest';
 const TRANSACTION_GROUP_CATEGORY = 'category:';
+const TRANSACTION_GROUP_PROJECT  = 'project:';
 
 // The group a request names, or null for none and for one the server does not
 // know: { key, label, has(entry), side }. `side` is what the head adds up:
@@ -30,6 +32,11 @@ function transactionGroup_(value, context) {
       key: key, label: textOf_(found.category_value), side: textOf_(found.kind_key),
       has: function(entry) { return entry.category !== null && textOf_(entry.category.category_key) === wanted; },
     };
+  }
+  if (key.indexOf(TRANSACTION_GROUP_PROJECT) === 0) {
+    const project = findProject_(readProjects_(), key.slice(TRANSACTION_GROUP_PROJECT.length));
+    if (project === undefined) return null;
+    return { key: key, label: textOf_(project.name), side: '', has: function(entry) { return textOf_(entry.row.project_id) === String(project.id); } };
   }
   if (key === HOME_ESSENTIAL || key === HOME_DISCRETIONARY) {
     return {

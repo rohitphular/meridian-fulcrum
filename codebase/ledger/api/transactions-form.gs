@@ -79,6 +79,8 @@ function addFormOptions_(categories, scopes, accounts, payees) {
         rule_text:         Object.prototype.hasOwnProperty.call(rules, textOf_(row.kind_key)) ? rules[textOf_(row.kind_key)] : '',
         // Whether it can belong to a project: everything but an adjustment.
         project:           textOf_(row.kind_key) !== ADJUSTMENT_KIND,
+        // Said under the field while it has none (0.63); '' for a category that is as likely to have none.
+        project_reminder:  projectReminder_(row),
         // Only spending says who it was for.
         who_for:           textOf_(row.kind_key) === SPENDING_KIND,
         // Null on the kinds that take no payee. `ids` lead the suggestions.

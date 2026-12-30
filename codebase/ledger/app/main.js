@@ -77,7 +77,7 @@ function clearFormErrors(s) {
 
 // The screens that are a list or a view of the data. The header, the form
 // lists and the month list are not among them.
-const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'deleted', 'payees', 'beneficiaries', 'projects', 'import', 'goals', 'reconcile'];
+const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'deleted', 'payees', 'beneficiaries', 'projects', 'projectPage', 'import', 'goals', 'reconcile'];
 
 // Each of them goes back to "not asked for yet", so it asks again the next
 // time it is drawn. Everything else about it stays: the form that is open,
@@ -311,6 +311,8 @@ function init() {
     // The list comes back on the same search.
     state.beneficiaries = { ...state.beneficiaries, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, error: '' };
     state.projects = { ...state.projects, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, error: '' };
+    // The page of a project stays in front, with its figures asked for again.
+    state.projectPage = { ...state.projectPage, status: 'idle', data: null, message: '' };
     // The import keeps its file and what was chosen; its lists are asked for again.
     state.import = { ...state.import, status: 'idle', data: null, message: '' };
     // What was typed for a reconciliation stays; what the server said about it is asked for again.

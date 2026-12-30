@@ -45,6 +45,10 @@ function viewMonths_() {
 
 // ── view_transactions ─────────────────────────────────────────────────────────
 
+// The choice beside the kinds that lists what belongs to no project (0.63): an adjustment never does, so it is not listed.
+const NO_PROJECT_KIND  = 'no-project';
+const NO_PROJECT_LABEL = 'No project';
+
 // What the search box says it looks in (matchingTransactions_).
 const TRANSACTION_SEARCH_LABEL = 'Search payee, description, category, account or amount';
 
@@ -64,6 +68,7 @@ function transactionListContext_() {
     display: settingValue_('display_currency'),
     money: moneyFormatter_(),
     categories: categories, accountOf: accountOf, kindNames: kindNames,
+    hasProjects: Object.keys(projectNames).length > 0,
     beneficiaryNames: beneficiaryNames_(beneficiaries), self: selfKey_(beneficiaries),
     payeeOf: function(row) {
       const id = textOf_(row.payee_id);
@@ -86,7 +91,8 @@ function transactionListContext_() {
 function transactionFilter_(params, context) {
   const has = function(object, key) { return Object.prototype.hasOwnProperty.call(object, key); };
   const filter = {
-    kind: has(context.kindNames, textOf_(params.kind)) ? textOf_(params.kind) : '',
+    // NO_PROJECT_KIND is offered beside the kinds, only while there is a project to have none of (0.63).
+    kind: has(context.kindNames, textOf_(params.kind)) || (textOf_(params.kind) === NO_PROJECT_KIND && context.hasProjects) ? textOf_(params.kind) : '',
     sub: has(context.categories, textOf_(params.subcategory_key)) ? textOf_(params.subcategory_key) : '',
     who: textOf_(params.beneficiary) !== '' && has(context.beneficiaryNames, textOf_(params.beneficiary)) ? textOf_(params.beneficiary) : '',
     search: textOf_(params.q),
@@ -110,7 +116,9 @@ function matchingTransactions_(context, filter, month) {
     const category = entry.category;
     entry.split = splitOf_(entry.row, category === null ? '' : textOf_(category.kind_key), context.self);
     if (filter.who !== '' && !entry.split.some(function(part) { return part.beneficiary_key === filter.who; })) return false;
-    if (filter.kind !== '' && (category === null || textOf_(category.kind_key) !== filter.kind)) return false;
+    if (filter.kind === NO_PROJECT_KIND) {
+      if (textOf_(entry.row.project_id) !== '' || (category !== null && textOf_(category.kind_key) === ADJUSTMENT_KIND)) return false;
+    } else if (filter.kind !== '' && (category === null || textOf_(category.kind_key) !== filter.kind)) return false;
     if (filter.sub !== '' && textOf_(entry.row.subcategory_key) !== filter.sub) return false;
     if (filter.group !== null && !filter.group.has(entry)) return false;
     if (filter.needle === '') return true;
@@ -255,7 +263,7 @@ function viewTransactions_(params) {
   const kindNames = context.kindNames;
   const kinds = [{ kind_key: '', kind_value: 'All kinds' }].concat(ADD_FORM_KINDS.filter(function(key) {
     return Object.prototype.hasOwnProperty.call(kindNames, key);
-  }).map(function(key) { return { kind_key: key, kind_value: kindNames[key] }; }));
+  }).map(function(key) { return { kind_key: key, kind_value: kindNames[key] }; }), context.hasProjects ? [{ kind_key: NO_PROJECT_KIND, kind_value: NO_PROJECT_LABEL }] : []);
 
   const filter = transactionFilter_(params, context);
   const kindFilter = filter.kind, subFilter = filter.sub, whoFilter = filter.who, search = filter.search, filtered = filter.filtered, group = filter.group;
@@ -329,11 +337,11 @@ function viewTransactions_(params) {
       month_label:      monthLabel,
       display_currency: display,
       count:            count,
-      summary:          count === 0 ? '' : count + (count === 1 ? ' transaction' : ' transactions') + ' \u00b7 ' + (group === null ? 'in ' + money(income, display, 0) + ' \u00b7 out ' + money(spending, display, 0) : groupTotalText_(group, rows, context, inDisplay, income, spending)),
+      summary:          count === 0 ? '' : count + (count === 1 ? ' transaction' : ' transactions') + ' \u00b7 ' + (group === null || group.side === '' ? 'in ' + money(income, display, 0) + ' \u00b7 out ' + money(spending, display, 0) : groupTotalText_(group, rows, context, inDisplay, income, spending)),
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out of the totals.',
       // What Home's figure is, where these rows do not add up to it by themselves.
       group_note:       alone && group !== null && count > 0 ? groupNote_(group, month, context) : '',
-      empty_text:       alone ? 'Nothing under ' + (group === null ? kindNames[kindFilter] : group.label) + ' in ' + monthLabel + '.' : filtered ? 'Nothing in ' + monthLabel + ' matches.' : 'Nothing recorded in ' + monthLabel + '.',
+      empty_text:       alone ? 'Nothing under ' + (group === null ? (kindFilter === NO_PROJECT_KIND ? NO_PROJECT_LABEL : kindNames[kindFilter]) : group.label) + ' in ' + monthLabel + '.' : filtered ? 'Nothing in ' + monthLabel + ' matches.' : 'Nothing recorded in ' + monthLabel + '.',
       // What the list was narrowed by, as the server understood it, and the
       // words the controls show.
       filtered:         filtered,

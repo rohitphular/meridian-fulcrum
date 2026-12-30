@@ -36,6 +36,7 @@ function getActions_() {
     view_reconcile: viewReconcile_,
     view_goals: viewGoals_,
     view_projects: viewProjects_,
+    view_project: viewProject_,
     view_attention: viewAttention_,
     view_deleted_transactions: viewDeletedTransactions_,
   };

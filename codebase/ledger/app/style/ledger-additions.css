@@ -342,6 +342,20 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .pro-facts dt{color:var(--muted)}
 .pro-facts dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:719px){.pro-facts{padding-left:2px}}
+.pro-remind{color:var(--ink);font-weight:500}
+/* The page of a project (0.63): two tables of money side by side, then its budget and its latest transactions. */
+.prp-two{align-items:start}
+.prp-more{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr);align-items:start}
+.prp-more>.card,.prp-two>.card{margin:0}
+@media(min-width:861px){.prp-two{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.prp-two{margin-bottom:var(--gap)}
+@media(min-width:1100px){.prp-more:has(>.card+.card){grid-template-columns:minmax(300px,1fr) minmax(0,2fr)}}
+@media(min-width:1280px){
+  .rt.rt-money{--rt-grid:minmax(76px,1.2fr) repeat(2,minmax(80px,1fr));--rt-end:100px;--rt-lead:0px}
+  .rt.rt-money .rt-head::before{display:none}
+  .rt.rt-money .rt-head-b,.rt.rt-money .row>.body{column-gap:12px}
+  .rt.rt-money .amt small{display:none}
+}
 /* Settings → Rates (0.54): one sentence of what a rate is for, facts with their buttons, a table whose headings read as sentences. */
 .rate-intro{margin:0 0 12px;max-width:76ch;line-height:1.5}
 .rate-act{margin-top:8px}

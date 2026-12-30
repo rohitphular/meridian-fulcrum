@@ -9,7 +9,7 @@ import { keep, WAITS } from '../core/outbox.js';
 import { WORDS, keptText } from '../core/offline.js';
 import { newRequestId, draftRequestId, _category, twoCurrencies, rateLine, transactionBody, whenSent, chosenWho, whoChips, toggleWho, splitHint, editDraft, endEdit, endConfirm, rememberSent, correctionLost, correctSaved, CORRECTION_TEXT } from './add-draft.js';
 import { payeePrefill, applyPayeeMemory, undoPayeeMemory } from './add-payee.js';
-import { takesProject, projectOptions, shownProject, repeatedProject } from './project-field.js';
+import { takesProject, projectOptions, shownProject, repeatedProject, projectHint, projectReminder } from './project-field.js';
 import { _now, UNREADABLE, _page, _stored, _paintPicks } from './add-form.js';
 
 // The form's pieces live beside this file: the draft and what a save sends
@@ -138,10 +138,15 @@ function _choose(key, kind) {
 // The project the server would fill in follows the payee as it is typed, until one is chosen.
 function _paintProject() {
   const field = el('addProject');
-  if (field === null || typeof state.add.draft.project === 'string') return;
+  if (field === null) return;
   const form = state.options.data.add_form;
   const category = _category(form, state.add.sub);
-  if (takesProject(form, category)) field.innerHTML = projectOptions(form.project, shownProject(state.add, form, category));
+  if (!takesProject(form, category)) return;
+  const shown = shownProject(state.add, form, category);
+  if (typeof state.add.draft.project !== 'string') field.innerHTML = projectOptions(form.project, shown);
+  // The hint, or the reminder that the category usually has one (0.63).
+  const hint = field.parentNode.querySelector('.hint');
+  if (hint !== null) { const id = hint.id; hint.outerHTML = projectHint(form.project, shown, projectReminder(state.add, category)); if (id !== '') field.parentNode.querySelector('.hint').id = id; }
 }
 
 // ── Payee ─────────────────────────────────────────────────────────────────────
@@ -527,7 +532,7 @@ function _attachEvents() {
     const name = e.target.dataset.field;
     // A name picked from the suggestions, or the field left: no need to wait.
     if (name === 'payee') { if (e.target.value.trim() !== '' && e.target.value.trim() !== _payeeAsked) { state.add.draft.payee = e.target.value.trim(); _matchPayee(); } return; }
-    if (e.target.id === 'addProject') { state.add.draft.project = e.target.value; return; }
+    if (e.target.id === 'addProject') { state.add.draft.project = e.target.value; _paintProject(); return; }
     if (name !== 'from' && name !== 'to') return;
     state.add.touched[name] = true;
     state.add.filled = null;

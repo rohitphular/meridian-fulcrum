@@ -11,11 +11,14 @@ export const hasProjects = choice => choice !== null && typeof choice === 'objec
 export const projectOptions = (choice, value) => choice.options.filter(option => option.closed !== true || option.value === value)
   .map(option => `<option value="${esc(option.value)}"${option.value === value ? ' selected' : ''}>${esc(option.label)}</option>`).join('');
 
+export const projectHint = (choice, value, reminder = '') => (reminder !== '' && (value ?? '') === '' ? `<span class="hint pro-remind">${esc(reminder)}</span>` : `<span class="hint">${esc(choice.hint)}</span>`);
+
 // `data` is the field's own attribute: the forms that copy every [data-field]
 // into their draft name it there.
-export function projectField(choice, id, value, { data = 'data-field="project_id"', wide = false } = {}) {
+// `reminder` takes the hint's place while the field has none (0.63): the server's words for a category that nearly always has one.
+export function projectField(choice, id, value, { data = 'data-field="project_id"', wide = false, reminder = '' } = {}) {
   if (!hasProjects(choice)) return '';
-  return `<div class="field${wide ? ' wide' : ''}"><label for="${esc(id)}">${esc(choice.label)}</label><select id="${esc(id)}" ${data}>${projectOptions(choice, value ?? '')}</select><span class="hint">${esc(choice.hint)}</span></div>`;
+  return `<div class="field${wide ? ' wide' : ''}"><label for="${esc(id)}">${esc(choice.label)}</label><select id="${esc(id)}" ${data}>${projectOptions(choice, value ?? '')}</select>${projectHint(choice, value, reminder)}</div>`;
 }
 
 // ── On the form of a transaction ──────────────────────────────────────────────
@@ -43,6 +46,9 @@ export function suggestedProject(add, form, category) {
 
 // What the field stands on: what was chosen (none is a choice too), or the suggestion.
 export const shownProject = (add, form, category) => (typeof add.draft.project === 'string' ? add.draft.project : suggestedProject(add, form, category));
+
+// The reminder for a category, while nobody has said it is for none (choosing None is an answer).
+export const projectReminder = (add, category) => (typeof add.draft.project !== 'string' && typeof category.project_reminder === 'string' ? category.project_reminder : '');
 
 // The project a repeated transaction starts from: the one it had, unless that
 // one has been closed since; then the field fills itself in again.

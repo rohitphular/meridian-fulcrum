@@ -44,6 +44,15 @@ const PROJECT_HINTS = {
   recurring:   'The project its transactions are for. With None, they take the account\u2019s or the payee\u2019s.',
 };
 
+// Categories that nearly always belong to a project: the form says so while none is chosen (0.63).
+// It is a reminder, never a rule: the transaction saves either way.
+const PROJECT_LIKELY = ['service-charge', 'repairs', 'rent-received', 'flights', 'accommodation', 'activities'];
+
+// The reminder for a category (its row), or ''.
+function projectReminder_(category) {
+  return PROJECT_LIKELY.indexOf(textOf_(category.subcategory_key)) === -1 ? '' : 'This category usually belongs to a project. Choose one, or save it with none.';
+}
+
 // Every other word of the screen.
 function projectWords_() {
   return {
@@ -51,6 +60,7 @@ function projectWords_() {
     empty_text:    'No projects yet. Add a home, a trip or a piece of work to keep what it costs together.',
     search_empty:  'No project matches.',
     search_label:  'Search projects',
+    page_label:    'See what it cost',
     close_label:   'Close',
     reopen_label:  'Reopen',
     remove_label:  'Remove',

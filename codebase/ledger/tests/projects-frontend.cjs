@@ -49,7 +49,7 @@ test('the list, an open row, its questions and its form are drawn from what the 
   assert.ok(section.projectsPage().includes('data-go="import:projects"'));
   state.projects.open = id;
   assert.match(text(draw()), /Let & kept/);
-  assert.deepEqual([...draw().matchAll(/data-act="(\w+)"/g)].map(match => match[1]), ['edit', 'close']);
+  assert.deepEqual([...draw().matchAll(/data-act="(\w+)"/g)].map(match => match[1]), ['page', 'edit', 'close']);
   for (const mode of ['close', 'remove']) {
     state.projects.mode = mode;
     assert.ok(text(draw()).includes(row.ask[mode].yes), mode);
@@ -101,6 +101,50 @@ test('the Project field: absent with no project, a closed one only on what has i
     const id = s.ok('create_transaction', body).id;
     assert.equal(s.get('get_transaction', { id }).project_id, expected);
   }
+});
+
+test('the page of a project: loading, failed, empty and full are drawn from what the server sent; its link, its way up and its trail', async () => {
+  const s = server();
+  const id = s.project('Harbour <b>Flat</b>', { budget_amount: '100', currency_code: 'GBP' });
+  const page = await load('app/sections/project-page.js');
+  const { state } = await load('app/core/state.js');
+  const { applyPlace } = await load('app/core/places.js');
+  const { placeOf, fromNav } = await load('app/core/trail.js');
+  const { goUp, closeRow } = await load('app/core/nav.js');
+  const drawn = more => page.projectPage({ id, status: 'ok', data: null, message: '', ...more });
+  assert.ok(text(drawn({ status: 'loading' })).includes('Loading the project'));
+  assert.ok(drawn({ status: 'failed', message: 'No answer.' }).includes('id="prpRetry"'));
+  const none = s.get('view_project', { id });
+  assert.equal(page.projectPageReadable(none), true);
+  assert.ok(text(drawn({ data: none })).includes('yet. Choose it under Project'));
+  const bank = s.account('Everyday');
+  s.ok('create_transaction', { subcategory_key: 'repairs', from_account_id: bank, from_amount: '80', occurred_at: '2026-12-10T10:00', project_id: id });
+  const full = drawn({ data: s.get('view_project', { id }) });
+  assert.ok(full.includes('Harbour &lt;b&gt;Flat') && !full.includes('<b>Flat'));
+  for (const piece of ['Real cost', 'By category', 'Repairs', 'By month', '\u00a380.00 of \u00a3100.00', 'Latest transactions', 'See Dec 2026 in Transactions']) assert.ok(text(full).includes(piece), piece);
+  assert.ok(full.includes(`data-go="transactions:group:project:${id}" data-month="2026-12"`));
+  for (const bad of [null, {}, { ...none, months: null }, { ...none, figures: 'x' }, { ...none, latest: {} }]) assert.equal(page.projectPageReadable(bad), false);
+  // Its link opens it; the same link keeps what is loaded; any other link to Projects is the list; Escape goes to the row it came from.
+  state.section = 'projects';
+  applyPlace(state, 'projects:see:' + id);
+  assert.deepEqual([state.projectPage.id, state.projectPage.status, placeOf(state)], [id, 'idle', 'projects:see:' + id]);
+  state.projectPage.status = 'ok';
+  applyPlace(state, 'projects:see:' + id);
+  assert.equal(state.projectPage.status, 'ok');
+  state.projects.open = null;
+  assert.equal(closeRow(state), false);
+  assert.equal(goUp(state), true);
+  assert.deepEqual([state.projectPage.id, state.projects.open, placeOf(state)], ['', id, 'projects']);
+  assert.equal(goUp(state), false);
+  for (const leave of [() => applyPlace(state, 'projects'), () => fromNav(state, 'projects')]) { applyPlace(state, 'projects:see:' + id); leave(); assert.equal(state.projectPage.id, ''); }
+});
+
+test('the reminder stands in for the hint until a project is chosen, or None is', async () => {
+  const field = await load('app/sections/project-field.js');
+  const choice = { hint: 'A hint.' }, category = { project_reminder: 'Usually one.' };
+  const says = (draft, value) => text(field.projectHint(choice, value, field.projectReminder({ draft }, category)));
+  assert.deepEqual([says({ project: null }, ''), says({ project: null }, 'p1'), says({ project: '' }, ''), says({ project: 'p1' }, 'p1')], ['Usually one.', 'A hint.', 'A hint.', 'A hint.']);
+  assert.equal(field.projectReminder({ draft: { project: null } }, {}), '');
 });
 
 test('the rules every screen keeps: one reload after a save, events after the page, under 500 lines, the state it starts from', () => {

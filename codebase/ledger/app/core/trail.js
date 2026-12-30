@@ -42,6 +42,7 @@ export function trailFromHome(s, key, label, trail = []) {
 // itself is kept, as ever.
 export function fromNav(s, key) {
   s.came = '';
+  if (key === 'projects') s.projectPage = { id: '', status: 'idle', data: null, message: '' };
   if (key !== 'transactions' || s.transactions?.via !== true) return;
   s.transactions = { ...s.transactions, kind: '', group: '', via: false, status: 'idle', data: null, message: '', open: null };
 }
@@ -74,5 +75,6 @@ export function placeOf(s) {
   if (key === 'insights') return insightPlace(s.insights.view ?? '', s.insights.tab ?? '', s.insights.path);
   if (key === 'payees') return typeof s.payees.view === 'string' && s.payees.view !== '' ? 'payees:' + s.payees.view : 'payees';
   if (key === 'categories') return typeof s.categories.kind === 'string' && s.categories.kind !== '' ? 'categories:' + s.categories.kind : 'categories';
+  if (key === 'projects') return s.projectPage?.id ? 'projects:see:' + s.projectPage.id : 'projects';
   return String(key ?? '');
 }
