@@ -462,9 +462,10 @@ export const LedgerAPI = {
   previewReconcile:   fields => _post({ action: 'preview_reconcile', ...fields }),
   saveReconciliation: fields => _post({ action: 'save_reconciliation', ...fields }),
 
-  // Goals, since 0.33. `fields` is { name, kind, account_id, target_amount,
-  // start_amount, target_on }; a create adds the form's request_id, an update
-  // and a close send the updated_at they last saw.
+  // Projects, since 0.61: `action` is create_, update_, close_, reopen_ or remove_project.
+  viewProjects:  (filter = {}, quiet = false) => _get({ action: 'view_projects', ...filter }, quiet),
+  changeProject: (action, fields) => _post({ action, ...fields }),
+  // Goals, since 0.33: a create adds the form's request_id, an update and a close send the updated_at they last saw.
   viewGoals:  () => _get({ action: 'view_goals' }),
   createGoal: fields => _post({ action: 'create_goal', ...fields }),
   updateGoal: fields => _post({ action: 'update_goal', ...fields }),
@@ -473,8 +474,7 @@ export const LedgerAPI = {
   deleteGoal:  (id, expectedUpdatedAt) => _post({ action: 'delete_goal', id, expected_updated_at: expectedUpdatedAt }),
   restoreGoal: id => _post({ action: 'restore_goal', id }),
 
-  // What needs attention, since 0.33: the bell, Home's two cards and the app's
-  // badge. Asked for behind the screen, so it never raises the loader.
+  // What needs attention, since 0.33. Asked for behind the screen, so it never raises the loader.
   viewAttention: () => _get({ action: 'view_attention' }, true),
 
   // App problems, since 0.35. logClientError is sent behind the screen by

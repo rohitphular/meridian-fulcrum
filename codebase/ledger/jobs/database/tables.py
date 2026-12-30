@@ -54,6 +54,18 @@ TABLES: dict[str, dict[str, str]] = {
     },
     "exchange_rates": {"rate_on": "date", "currency_code": "text", "rate": "rate", "source": "text"},
     "settings": {"key": "text", "value": "text"},
+    # What money can belong to besides its category: a home, a trip, a piece of work (0.61, migration 0012).
+    "projects": {
+        "name": "text",
+        "type_key": "text",
+        "starts_on": "date",
+        "ends_on": "date",
+        "budget_amount": "money",
+        "currency_code": "text",
+        "notes": "text",
+        "closed_on": "date",
+        "request_id": "uuid",
+    },
     "accounts": {
         "name": "text",
         "institution": "text",
@@ -66,6 +78,8 @@ TABLES: dict[str, dict[str, str]] = {
         "opening_balance": "money",
         "is_active": "boolean",
         "notes": "text",
+        # The project it belongs to, on these four tables (migration 0012).
+        "project_id": "uuid",
     },
     "account_terms": {
         "account_id": "uuid",
@@ -114,6 +128,7 @@ TABLES: dict[str, dict[str, str]] = {
         "is_active": "boolean",
         "merged_into_id": "uuid",
         "notes": "text",
+        "project_id": "uuid",
     },
     "recurring_transactions": {
         "name": "text",
@@ -138,6 +153,7 @@ TABLES: dict[str, dict[str, str]] = {
         "not_matched": "text",
         # The latest day of a transaction that stood for an occurrence without Confirm and has left the sheet (migration 0011).
         "recorded_on": "date",
+        "project_id": "uuid",
     },
     "budgets": {"subcategory_key": "text", "amount": "money", "currency_code": "text", "start_month": "date", "end_month": "date"},
     "transactions": {
@@ -160,6 +176,7 @@ TABLES: dict[str, dict[str, str]] = {
         # What marks the statement line an imported row came from, so the same line is never imported
         # twice (migration 0007). Empty on every row that was not imported.
         "import_ref": "text",
+        "project_id": "uuid",
     },
     "transaction_beneficiaries": {"transaction_id": "uuid", "beneficiary_key": "text", "share_percent": "number"},
 }

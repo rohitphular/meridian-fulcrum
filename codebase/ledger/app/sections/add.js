@@ -9,6 +9,7 @@ import { keep, WAITS } from '../core/outbox.js';
 import { WORDS, keptText } from '../core/offline.js';
 import { newRequestId, draftRequestId, _category, twoCurrencies, rateLine, transactionBody, whenSent, chosenWho, whoChips, toggleWho, splitHint, editDraft, endEdit, endConfirm, rememberSent, correctionLost, correctSaved, CORRECTION_TEXT } from './add-draft.js';
 import { payeePrefill, applyPayeeMemory, undoPayeeMemory } from './add-payee.js';
+import { takesProject, projectOptions, shownProject, repeatedProject } from './project-field.js';
 import { _now, UNREADABLE, _page, _stored, _paintPicks } from './add-form.js';
 
 // The form's pieces live beside this file: the draft and what a save sends
@@ -79,7 +80,7 @@ export function startRepeat(add, transaction) {
   add.sub = from.sub;
   add.kind = from.kind;
   if (typeof from.kind === 'string') add.subOf[from.kind] = from.sub;
-  add.draft = { ...from.draft, when: '', who: active.length === 0 ? null : active.map(person => person.beneficiary_key) };
+  add.draft = { ...from.draft, project: repeatedProject(state.options.data?.add_form, from.draft.project), when: '', who: active.length === 0 ? null : active.map(person => person.beneficiary_key) };
   add.split = active.length === 0 || active.length !== people.length ? null
     : { keys: active.map(person => person.beneficiary_key), shares: active.map(person => ({ beneficiary_key: person.beneficiary_key, share_percent: person.share_percent })), text: transaction.split_text ?? '' };
   // Everything was chosen for this entry: its payee fills in nothing.
@@ -134,6 +135,15 @@ function _choose(key, kind) {
   _repaint();
 }
 
+// The project the server would fill in follows the payee as it is typed, until one is chosen.
+function _paintProject() {
+  const field = el('addProject');
+  if (field === null || typeof state.add.draft.project === 'string') return;
+  const form = state.options.data.add_form;
+  const category = _category(form, state.add.sub);
+  if (takesProject(form, category)) field.innerHTML = projectOptions(form.project, shownProject(state.add, form, category));
+}
+
 // ── Payee ─────────────────────────────────────────────────────────────────────
 
 // Something the payee filled in was changed by hand: the line that offered to take it all back goes.
@@ -152,6 +162,7 @@ function _payeeTyped() {
   state.add.draft.payee = name;
   // Another name: what the last one filled in stays, and is no longer offered back.
   if ((state.add.filled ?? null) !== null && state.add.filled.name !== name) { state.add.filled = null; const line = el('addFilled'); if (line !== null) line.remove(); }
+  _paintProject();
   if (name !== '') { _payeeTimer = setTimeout(_matchPayee, PAYEE_PAUSE_MS); return; }
   _payeeAsked = null;
   state.add.payeeHint = '';
@@ -171,6 +182,8 @@ async function _matchPayee() {
   if (response.ok !== true || response.data === null || typeof response.data !== 'object' || typeof response.data.hint !== 'string') return;
   _payeeAsked = name;
   state.add.payeeHint = response.data.hint;
+  state.add.payeeProject = { name, project_id: response.data.match?.project_id ?? '' };
+  _paintProject();
   el('addPayeeHint').textContent = response.data.hint;
   _capture();
   const a = state.add;
@@ -276,7 +289,7 @@ async function _save(more = false) {
     if (a.requestId === requestId) a.requestId = null;
     // An expected item being confirmed: the form goes back to the entry it held.
     if (confirming !== null) { if (a.confirming === confirming) endConfirm(a); }
-    else Object.assign(a, { draft: { ...a.draft, amount: '', amount2: '', description: '', when: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false } });
+    else Object.assign(a, { draft: { ...a.draft, amount: '', amount2: '', description: '', when: '', payee: '', project: null, who: null }, payeeHint: '', touched: { sub: false, from: false, to: false } });
     if (confirming === null) { a.split = null; a.filled = null; _wantAmount = true; }
     a.error = '';
     // `waiting` marks the line as one about the outbox: it goes when the entry has been sent (core/outbox.js).
@@ -297,6 +310,7 @@ async function _save(more = false) {
     a.draft.when = '';
     a.draft.whenEmpty = false;
     a.draft.payee = '';
+    a.draft.project = null;
     a.split = null;
     a.filled = null;
     // The amount takes the keyboard when the form is drawn for the next entry.
@@ -513,6 +527,7 @@ function _attachEvents() {
     const name = e.target.dataset.field;
     // A name picked from the suggestions, or the field left: no need to wait.
     if (name === 'payee') { if (e.target.value.trim() !== '' && e.target.value.trim() !== _payeeAsked) { state.add.draft.payee = e.target.value.trim(); _matchPayee(); } return; }
+    if (e.target.id === 'addProject') { state.add.draft.project = e.target.value; return; }
     if (name !== 'from' && name !== 'to') return;
     state.add.touched[name] = true;
     state.add.filled = null;

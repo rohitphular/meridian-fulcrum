@@ -7,6 +7,7 @@ import { startReconcile } from './reconcile.js';
 import { importButton } from './import-table.js';
 import { loadOptions } from '../core/options.js';
 import { cardHead, badge, badges, pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg, meterCard, warning } from '../core/ui.js';
+import { projectField } from './project-field.js';
 import { trailOf, trailFromHome } from '../core/trail.js';
 
 let _mount = null;
@@ -45,6 +46,7 @@ export function accountBody(draft, termKeys) {
     tracking_from: draft.tracking_from,
     opening_balance: draft.opening_balance,
     ownership_percent: draft.ownership_percent,
+    ...(draft.project_id === undefined ? {} : { project_id: draft.project_id }),
     terms,
   };
 }
@@ -200,6 +202,7 @@ function _form() {
     + `<div class="field"><label for="aFrom">Tracking from</label><input id="aFrom" data-field="tracking_from" type="date" max="${esc(state.accounts.data.today)}" value="${esc(d.tracking_from)}"><span class="hint">${esc(o.tracking_hint)}</span></div>`
     + `<div class="field"><label for="aOpen">Opening balance</label><input id="aOpen" data-field="opening_balance" value="${esc(d.opening_balance)}"><span class="hint">${esc(known ? subtype.opening_hint : '')}</span></div>`
     + `<div class="field"><label for="aOwn">Your share (%)</label><input id="aOwn" data-field="ownership_percent" inputmode="decimal" value="${esc(d.ownership_percent)}"><span class="hint">${esc(o.ownership_hint)}</span></div>`
+    + projectField(o.project, 'aProject', d.project_id)
     + (termFields.length === 0 ? '' : `<div class="field wide acc-terms"><h2>Terms</h2><span class="hint">${esc(subtype.terms_hint)}</span></div>${termFields.map(field => _termField(field, d)).join('')}`)
     + `<div class="field wide"><div class="ctl">${ends}</div>${why}</div>`
     + '</div></form>';

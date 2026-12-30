@@ -82,6 +82,11 @@ function changes(w) {
     ['close_goal', () => w.post({ action: 'close_goal', id: made.goal.id, expected_updated_at: stamp('goals', made.goal.id) })],
     ['delete_goal', () => w.post({ action: 'delete_goal', id: made.goal.id, expected_updated_at: stamp('goals', made.goal.id) })],
     ['restore_goal', () => w.post({ action: 'restore_goal', id: made.goal.id })],
+    ['create_project', () => done('project', w.post({ action: 'create_project', name: 'Garden', type_key: 'project', request_id: uuid() }))],
+    ['update_project', () => w.post({ action: 'update_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id), name: 'Back garden', type_key: 'project', budget_amount: '900' })],
+    ['close_project', () => w.post({ action: 'close_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id) })],
+    ['reopen_project', () => w.post({ action: 'reopen_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id) })],
+    ['remove_project', () => w.post({ action: 'remove_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id) })],
     ['save_reconciliation', () => { const balance = w.get('check_balances').data.balances.find(entry => entry.account_id === w.ids.saver).balance; w.post({ action: 'save_reconciliation', account_id: w.ids.saver, statement_date: '2026-12-20', statement_balance: String(balance), request_id: uuid() }); }],
     ['commit_import', () => {
       const text = 'Date,Description,Amount\n01/12/2026,COFFEE HOUSE,-3.50\n02/12/2026,BOOKSHOP,-12.00\n';
@@ -125,7 +130,7 @@ test('after every kind of change, every screen says exactly what it would say wi
   // The changes really were changes: nearly every one moved a figure on some screen.
   for (const name of ['create_transaction', 'update_transaction', 'delete_transaction', 'restore_transactions', 'bulk_update_transactions', 'bulk_delete_transactions', 'create_account',
     'update_account', 'close_account', 'reopen_account', 'create_valuation', 'merge_payee', 'update_setting', 'fetch_rates_today', 'set_budget', 'create_recurring', 'skip_recurring',
-    'create_goal', 'save_reconciliation', 'commit_import', 'commit_import_file', 'write_rates', 'dailyRates', 'a hand edit']) assert.ok(moved.includes(name), name + ' changed no screen');
+    'create_goal', 'create_project', 'save_reconciliation', 'commit_import', 'commit_import_file', 'write_rates', 'dailyRates', 'a hand edit']) assert.ok(moved.includes(name), name + ' changed no screen');
 });
 
 test('the changes above are every change there is but the five the local job or the owner\u2019s switch sends', () => {

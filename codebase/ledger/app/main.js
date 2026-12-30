@@ -38,6 +38,7 @@ export function openForms(s) {
     payees: { open: s.payees.open, mode: s.payees.mode, draft: s.payees.draft, into: s.payees.into, error: s.payees.error },
     settings: { editing: s.settings.editing, draft: s.settings.draft ?? null },
     beneficiaries: { open: s.beneficiaries.open, mode: s.beneficiaries.mode, draft: s.beneficiaries.draft, error: s.beneficiaries.error },
+    projects: { open: s.projects.open, mode: s.projects.mode, draft: s.projects.draft, error: s.projects.error },
   };
 }
 
@@ -68,6 +69,7 @@ function clearFormErrors(s) {
   if (s.goals.form !== null) s.goals.form.error = '';
   s.payees.error = '';
   s.beneficiaries.error = '';
+  s.projects.error = '';
   s.budget.error = '';
   s.import.error = '';
   s.reconcile.error = '';
@@ -75,7 +77,7 @@ function clearFormErrors(s) {
 
 // The screens that are a list or a view of the data. The header, the form
 // lists and the month list are not among them.
-const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'deleted', 'payees', 'beneficiaries', 'import', 'goals', 'reconcile'];
+const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'transactions', 'deleted', 'payees', 'beneficiaries', 'projects', 'import', 'goals', 'reconcile'];
 
 // Each of them goes back to "not asked for yet", so it asks again the next
 // time it is drawn. Everything else about it stays: the form that is open,
@@ -308,6 +310,7 @@ function init() {
     state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' };
     // The list comes back on the same search.
     state.beneficiaries = { ...state.beneficiaries, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, error: '' };
+    state.projects = { ...state.projects, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, error: '' };
     // The import keeps its file and what was chosen; its lists are asked for again.
     state.import = { ...state.import, status: 'idle', data: null, message: '' };
     // What was typed for a reconciliation stays; what the server said about it is asked for again.

@@ -68,7 +68,7 @@ test('create_payee with only a name adds one row: stamped, in use, nothing else 
   assert.equal(row.created_at, new Date(NOON + 4000).toISOString());
   // No column was added for it.
   assert.deepEqual([...runtime.sheets.find(sheet => sheet.name === 'payees').rows[0]], ['name', 'payee_type_key', 'channel', 'area', 'city', 'country', 'linked_account_id', 'beneficiary_key',
-    'is_active', 'merged_into_id', 'notes', 'id', 'created_at', 'updated_at', 'deleted_at']);
+    'is_active', 'merged_into_id', 'notes', 'project_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
 });
 
 test('a payee with no transactions is drawn properly: zero totals, not used, Edit and Remove, found by search, offered on Add transaction', () => {
@@ -83,7 +83,7 @@ test('a payee with no transactions is drawn properly: zero totals, not used, Edi
   // Alone in the list there is nothing to merge into.
   assert.deepEqual(row.actions.map(action => [action.key, action.label]), [['edit', 'Edit'], ['retire', 'Remove']]);
   assert.deepEqual(row.retire, { ask: "Remove Fred's Bakery? It was never used.", yes: 'Yes, remove' });
-  assert.deepEqual(row.form, { name: "Fred's Bakery", payee_type_key: '', channel: '', area: '', beneficiary_key: '', linked_account_id: '' });
+  assert.deepEqual(row.form, { name: "Fred's Bakery", payee_type_key: '', channel: '', area: '', beneficiary_key: '', linked_account_id: '', project_id: '' });
   for (const card of data.cards) assert.deepEqual(card.rows, []);
   // Search, by the normalised name; and the filter of payees with no type.
   assert.deepEqual(view(runtime, { q: 'FREDS bak' }).rows.map(entry => entry.id), [made.id]);
@@ -91,7 +91,7 @@ test('a payee with no transactions is drawn properly: zero totals, not used, Edi
   assert.deepEqual([view(runtime, { unset_only: 'true' }).rows.length, data.unset.count], [1, 1]);
   // The add form's picker has it, and its name typed there is this payee, not a second one.
   const options = saved(runtime.get({ action: 'get_options' }));
-  assert.deepEqual(options.add_form.payees, [{ id: made.id, name: "Fred's Bakery" }]);
+  assert.deepEqual(options.add_form.payees, [{ id: made.id, name: "Fred's Bakery", project_id: '' }]);
   const hint = saved(runtime.get({ action: 'match_payee', name: 'freds bakery' }));
   assert.deepEqual([hint.match.id, hint.is_new, hint.last, hint.hint], [made.id, false, null, "Existing payee: Fred's Bakery"]);
   const used = spend({ payee_name: 'FREDS BAKERY' });
@@ -187,7 +187,7 @@ test('a retired payee\u2019s name makes no second payee: the retired one comes b
   // Its own name and attributes are kept; only that it is in use changed, and its updated_at moved on.
   assert.deepEqual([rows[0].name, rows[0].payee_type_key, rows[0].area, rows[0].is_active, rows[0].deleted_at], ['Tesco', 'merchant', 'Leeds', true, '']);
   assert.ok(rows[0].updated_at > before);
-  assert.deepEqual(saved(runtime.get({ action: 'get_options' })).add_form.payees, [{ id: tesco.id, name: 'Tesco' }]);
+  assert.deepEqual(saved(runtime.get({ action: 'get_options' })).add_form.payees, [{ id: tesco.id, name: 'Tesco', project_id: '' }]);
   // A merged-away name whose payee has since been retired brings that payee back too.
   const old = spend({ payee_name: 'Tesco Express' }).payee;
   const from = view(runtime).rows.find(entry => entry.id === old.id);
@@ -246,7 +246,7 @@ test('view_payees says the screen can add: the button, the form\u2019s words, it
   assert.deepEqual(Object.keys(empty.add), ['label', 'title', 'hint', 'save_label', 'cancel_label', 'form', 'beneficiaries', 'debts']);
   assert.deepEqual([empty.add.label, empty.add.title, empty.add.hint, empty.add.save_label, empty.add.cancel_label],
     ['New payee', 'New payee', 'Only the name is needed. The rest can be set now or later.', 'Add payee', 'Cancel']);
-  assert.deepEqual(empty.add.form, { name: '', payee_type_key: '', channel: '', area: '', beneficiary_key: '', linked_account_id: '' });
+  assert.deepEqual(empty.add.form, { name: '', payee_type_key: '', channel: '', area: '', beneficiary_key: '', linked_account_id: '', project_id: '' });
   // The form's keys are the keys the edit form of a row has, and every one is a field create_payee takes.
   const row = (spend({ payee_name: 'Tesco' }), view(runtime).rows[0]);
   assert.deepEqual(Object.keys(empty.add.form), Object.keys(row.form));
@@ -297,5 +297,5 @@ test('the router knows create_payee as a signed-in POST under the lock; each new
   saved(post(make({ name: 'Yellow Door' })));
   assert.equal(runtime.logs.some(line => /zebra|yellow|quayside/i.test(line)), false);
   assert.ok(runtime.logs.some(line => /^createPayee_: created=[0-9a-f-]{36}$/.test(line)) && runtime.logs.some(line => /^createPayee_: revived=[0-9a-f-]{36}$/.test(line)));
-  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.60');
+  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.61');
 });

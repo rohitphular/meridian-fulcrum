@@ -37,6 +37,19 @@ function importAccountPick_(accounts, typed, column) {
   return closed ? { ok: false, message: 'The account ' + importQuoted_(typed) + ' (column ' + column + ') is closed, so nothing more can be recorded on it.' } : picked;
 }
 
+// Puts the project a cell names on `body`, and answers '' or why it cannot be:
+// it has to be there and open. An empty cell puts nothing on it, so what the
+// row belongs to is decided as it is for a form without the field.
+function importProjectPick_(context, typed, body) {
+  if (typed === '') return '';
+  const projects = contextProjects_(context);
+  const entries = projects.filter(isOpenProject_).map(function(row) { return { names: [textOf_(row.name)], row: row }; });
+  const picked = importPick_(entries, typed, 'Project', 'open project', 'Projects are imported first: none is made from this file.');
+  if (picked.ok === true) { body.project_id = String(picked.entry.row.id); return ''; }
+  const closed = projects.some(function(row) { return !isOpenProject_(row) && importNameKey_(row.name) === importNameKey_(typed); });
+  return closed ? 'The project ' + importQuoted_(typed) + ' (column Project) is closed. Reopen it on Projects first, or leave the cell empty.' : picked.message;
+}
+
 // The category a row names: { ok: true, category (its row) } or the refusal.
 // `categories` are the ones in use; the type and the group, when the file
 // gives them, must be the category's own.
@@ -97,6 +110,8 @@ function importAccountsPlan_(input) {
 
     const body = { name: name, institution: cell(source, 'institution'), ownership_percent: cell(source, 'ownership'), subtype_key: '', currency_code: '', tracking_from: '', opening_balance: '' };
     if (cell(source, 'notes') !== '') body.notes = cell(source, 'notes');
+    const project = importProjectPick_(context, cell(source, 'project'), body);
+    if (project !== '') return importRefused_(row, project);
 
     if (cell(source, 'subtype') !== '') {
       const group = cell(source, 'group');
@@ -202,6 +217,9 @@ function importPayeesPlan_(input) {
       body.linked_account_id = String(picked.entry.row.id);
     }
 
+    const project = importProjectPick_(context, cell(source, 'project'), body);
+    if (project !== '') return importRefused_(row, project);
+
     const plan = newPayeePlan_(body, context);
     if (plan.ok !== true) {
       if (plan.error !== 'payee_name_taken' && plan.error !== 'payee_name_merged') return importRefused_(row, importSentence_(plan));
@@ -301,6 +319,9 @@ function importRecurringPlan_(input) {
       body[date[1]] = read.day;
     }
     if (cell(source, 'payee') !== '') body.payee_name = cell(source, 'payee');
+
+    const project = importProjectPick_(context, cell(source, 'project'), body);
+    if (project !== '') return importRefused_(row, project);
 
     const checked = validateRecurring_(body, context);
     if (checked.ok !== true) return importRefused_(row, importSentence_(checked));

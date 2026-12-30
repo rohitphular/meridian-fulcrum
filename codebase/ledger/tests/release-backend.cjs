@@ -204,7 +204,7 @@ test('reset_data logs what it did by count only, and the app has no way to send 
   runtime.logs.length = 0;
   ok(post({ action: 'reset_data', confirm: CONFIRM }));
   const line = runtime.logs.find(entry => entry.startsWith('resetData_:'));
-  assert.match(line, /^resetData_: tabs=17 rows=\d+$/);
+  assert.match(line, /^resetData_: tabs=18 rows=\d+$/);
   assert.equal(runtime.logs.some(entry => /Northern|Corner Shop|Acme/.test(entry)), false);
   const app = path.resolve(API, '../app');
   const sources = fs.readdirSync(app, { recursive: true }).filter(file => /\.(js|html)$/.test(String(file))).map(file => fs.readFileSync(path.join(app, String(file)), 'utf8'));

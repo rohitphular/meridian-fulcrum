@@ -104,11 +104,11 @@ test('canAdd, newPayeeDraft and newPayeeBody: the button needs the server\u2019s
   for (const add of [undefined, null, 'x', {}, { ...data.add, label: '' }, { ...data.add, form: null }, { ...data.add, save_label: 7 }]) assert.equal(canAdd({ ...data, add }), false, JSON.stringify(add));
   assert.equal(canAdd(null), false);
   const draft = newPayeeDraft(data.add, ID);
-  assert.deepEqual(draft, { name: '', payee_type_key: '', channel: '', area: '', beneficiary_key: '', linked_account_id: '', request_id: ID });
+  assert.deepEqual(draft, { name: '', payee_type_key: '', channel: '', area: '', beneficiary_key: '', linked_account_id: '', project_id: '', request_id: ID });
   assert.notEqual(draft, data.add.form);   // typing never changes the server's empty form
   // What is typed goes as it is; the server takes it.
   const body = newPayeeBody({ ...draft, name: 'Lendable Ltd', payee_type_key: 'lender', channel: 'online', area: 'Hull', beneficiary_key: 'reena', linked_account_id: s.ids.loan });
-  assert.deepEqual(Object.keys(body), ['name', 'payee_type_key', 'channel', 'area', 'beneficiary_key', 'linked_account_id', 'request_id']);
+  assert.deepEqual(Object.keys(body), ['name', 'payee_type_key', 'channel', 'area', 'beneficiary_key', 'linked_account_id', 'project_id', 'request_id']);
   const made = s.runtime.post({ action: 'create_payee', ...body });
   assert.equal(made.ok, true, JSON.stringify(made));
   assert.equal(s.view().rows[0].line, 'Lender \u00b7 Online \u00b7 Hull \u00b7 not used \u00b7 debt: Lendable \u00b7 paid directly to Reena');
@@ -160,7 +160,7 @@ test('Save sends create_payee once with what was typed; the toast is the server\
   const id = p.state.payees.draft.request_id;
   await p.save();
   const sent = p.seen.filter(body => body.action === 'create_payee');
-  assert.deepEqual(sent, [{ action: 'create_payee', name: 'Corner Shop', payee_type_key: 'merchant', channel: '', area: 'Leeds', beneficiary_key: '', linked_account_id: '', request_id: id }]);
+  assert.deepEqual(sent, [{ action: 'create_payee', name: 'Corner Shop', payee_type_key: 'merchant', channel: '', area: 'Leeds', beneficiary_key: '', linked_account_id: '', project_id: '', request_id: id }]);
   assert.equal(p.toast(), 'Added Corner Shop. It is offered when you add a transaction.');
   assert.deepEqual(p.events, [null]);   // a plain reload: the form is done
   await p.reload();

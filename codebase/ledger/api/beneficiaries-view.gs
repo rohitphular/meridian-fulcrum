@@ -224,6 +224,8 @@ function buildBeneficiariesView_(params) {
     labels:           { beneficiary_value: 'Name', relationship_key: 'Relationship', is_dependent: 'Dependent', is_household: 'Household', birth_year: 'Birth year' },
     hints:            { is_dependent: 'You support them financially.', is_household: 'They live with you.', birth_year: 'Four digits. Only for reports by age.' },
     edit:             { title: 'Edit beneficiary', save_label: 'Save changes', cancel_label: 'Cancel', keep_label: 'Keep' },
+    // Opens Import on a file of beneficiaries (import-types.gs), since 0.61.
+    import_action:    importEntry_('beneficiaries'),
     // Adding one here (create_beneficiary): the button, and the form it opens. The form is the edit form, empty.
     add: {
       label:        'New beneficiary',

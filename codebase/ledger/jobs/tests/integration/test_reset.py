@@ -27,6 +27,7 @@ SHEET_EMPTIED = (
     "account_checkpoints",
     "reconciliations",
     "goals",
+    "projects",
     "reports",
 )
 SHEET_KEPT = ("exchange_rates", "settings")

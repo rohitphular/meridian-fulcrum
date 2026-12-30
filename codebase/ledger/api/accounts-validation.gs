@@ -159,6 +159,12 @@ function validateAccount_(body, existing, context) {
   // Not on the form yet: kept as stored unless sent.
   if (openedGiven) account.opened_on = openedOn;
   if (body.notes !== undefined && body.notes !== null) account.notes = textOf_(body.notes);
+  // The project what happens on it belongs to (0.61): kept as stored unless sent.
+  if (Object.prototype.hasOwnProperty.call(body, 'project_id')) {
+    const project = projectSent_(body, existing === null ? '' : existing.project_id, context);
+    if (project.ok !== true) return project;
+    account.project_id = project.projectId;
+  }
   return { ok: true, account: account, terms: terms.terms };
 }
 

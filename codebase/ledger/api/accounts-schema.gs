@@ -4,7 +4,7 @@
 // =============================================================================
 
 const ACCOUNT_COLUMNS = ['name', 'institution', 'subtype_key', 'currency_code', 'ownership_percent',
-  'opened_on', 'closed_on', 'tracking_from', 'opening_balance', 'is_active', 'notes'];
+  'opened_on', 'closed_on', 'tracking_from', 'opening_balance', 'is_active', 'notes', 'project_id'];
 // A tab named `accounts` without these belongs to the old app (see getOrCreateSheet).
 const ACCOUNT_KEY_COLUMNS = ['subtype_key', 'tracking_from', 'opening_balance', 'currency_code'];
 

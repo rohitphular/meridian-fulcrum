@@ -12,7 +12,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
-const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'];
+const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
 const TONES = ['b-neutral', 'b-positive', 'b-warning', 'b-danger', 'b-info'];
 
 let app, bare;
@@ -203,7 +203,7 @@ test('what explains a screen is behind the one disclosure, shut until asked for;
   const withHow = [];
   for (const size of [DESKTOP, PHONE]) {
     // (Home's two sentences of money and Accounts' small print are figures, said in words; they stay on the page.)
-    for (const key of ['transactions', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories']) {
+    for (const key of ['transactions', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'projects', 'categories']) {
       await at(app, size, key);
       const now = await page.call(parts);
       const where = `${key} at ${size.width}px`;
@@ -219,7 +219,7 @@ test('what explains a screen is behind the one disclosure, shut until asked for;
     }
   }
   // (Transactions since 0.48: the sample book has a row in rupees, and what its small print is stands here.)
-  assert.deepEqual(withHow, ['transactions', 'budget', 'debts', 'recurring', 'payees', 'beneficiaries', 'categories']);
+  assert.deepEqual(withHow, ['transactions', 'budget', 'debts', 'recurring', 'payees', 'beneficiaries', 'projects', 'categories']);
   // Asked for, it says its sentences; it is reached and opened with the keyboard alone.
   await at(app, DESKTOP, 'recurring');
   await page.eval(`document.querySelector('#view details.how > summary').focus()`);

@@ -29,6 +29,7 @@ function restoreTabs_() {
     { name: BENEFICIARIES_SHEET,             sheet: lookup('beneficiaries') },
     { name: EXCHANGE_RATES_SHEET,            sheet: ratesSheet_ },
     { name: SETTINGS_SHEET,                  sheet: settingsSheet_ },
+    { name: PROJECTS_SHEET,                  sheet: projectsSheet_ },
     { name: ACCOUNTS_SHEET,                  sheet: accountsSheet_ },
     { name: ACCOUNT_TERMS_SHEET,             sheet: termsSheet_ },
     { name: ACCOUNT_VALUATIONS_SHEET,        sheet: valuationsSheet_ },

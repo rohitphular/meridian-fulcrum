@@ -569,7 +569,7 @@ test('entering several in a row: the amount has the keyboard when the form opens
   assert.equal(/a\.draft\.(from|to) = ''|a\.sub = null/.test(saved), false);
   assert.ok(saved.indexOf('a.lastWhen = a.draft.when;') < saved.indexOf("a.draft.when = ''"), 'the date that was typed is remembered before When goes back to now');
   // An entry kept on this device because the server was not reached is as it was: nothing new rides on it.
-  assert.ok(source.includes("else Object.assign(a, { draft: { ...a.draft, amount: '', amount2: '', description: '', when: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false } });"));
+  assert.ok(source.includes("else Object.assign(a, { draft: { ...a.draft, amount: '', amount2: '', description: '', when: '', payee: '', project: null, who: null }, payeeHint: '', touched: { sub: false, from: false, to: false } });"));
 
   // The line under When: only for a new entry, only when the last one had a date of its own, only while this one has none.
   const add = { editing: null, confirming: null, lastWhen: '2026-12-10T12:00', draft: { when: '' } };
@@ -591,6 +591,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '0\.60';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.60';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.61';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.61';/);
 });

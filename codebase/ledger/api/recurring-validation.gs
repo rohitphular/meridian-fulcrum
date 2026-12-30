@@ -65,6 +65,10 @@ function validateRecurring_(body, context) {
   const payee = resolvePayee_(body, textOf_(category.kind_key), context);
   if (payee.ok !== true) return payee;
 
+  // The project its transactions belong to (0.61): kept as it is unless sent.
+  const project = projectSent_(body, context.currentProjectId, context);
+  if (project.ok !== true) return project;
+
   return {
     ok: true,
     payee: payee,
@@ -81,6 +85,7 @@ function validateRecurring_(body, context) {
       start_on: startOn,
       end_on: endOn,
       payee_id: payee.payeeId,
+      project_id: project.projectId,
     },
   };
 }

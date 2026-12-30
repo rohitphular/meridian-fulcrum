@@ -38,7 +38,7 @@ test('Transactions is a section, first after Home, and the form a transaction is
   const { FORMS, dockKeys } = await load('app/sections/forms.js');
   const sections = read('app/sections/sections.js');
   const entries = [...sections.matchAll(/\{ key: '([a-z]+)', label: '([A-Za-z ]+)',(?: dockLabel: '([A-Za-z]+)',)? icon: '([a-z]+)', render: \w+(, month: true)?(, sheetOnly: true)?(, headingTitle: true)?(?:, counted: true)? \}/g)];
-  assert.deepEqual(entries.map(m => m[1]), ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings']);
+  assert.deepEqual(entries.map(m => m[1]), ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
   for (const m of entries) assert.equal(hasIcon(m[4]), true, m[4]);
   assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['home', 'transactions', 'budget', 'debts', 'recurring']);   // Recurring is a month screen too (task 12), Debts (task 13) and Budget (task 14)
   // The screens that work on the sheet: for a month held in Postgres they show the held card (task 16).
@@ -57,7 +57,7 @@ test('Transactions is a section, first after Home, and the form a transaction is
   assert.deepEqual(dockKeys(['home', 'transactions', 'accounts']), ['home', 'transactions', 'add', 'accounts']);
   const nav = read('app/core/nav.js');
   assert.ok(nav.includes('dockLayout(dockKeys(SECTIONS.map(s => s.key)))') && nav.includes("el('tabNav').innerHTML = SECTIONS.map(s => button(s, false)).join('');") && nav.includes('const fab = dock && raised && section.dock === true;'));
-  assert.deepEqual(dockLayout(dockKeys(entries.map(m => m[1]))), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['alerts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'], raised: true });
+  assert.deepEqual(dockLayout(dockKeys(entries.map(m => m[1]))), { main: ['home', 'transactions', 'add', 'accounts'], rest: ['alerts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'], raised: true });
 });
 
 test('settle keeps a chosen subcategory and its kind, else falls to the first of the kind', async () => {

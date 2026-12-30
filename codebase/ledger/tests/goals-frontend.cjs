@@ -152,7 +152,7 @@ test('Goals is a section after Recurring, under More on a phone, not a month scr
   const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
-  assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings']);
+  assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'goals');
   assert.deepEqual([entry.label, entry.icon, entry.month, entry.sheetOnly, hasIcon(entry.icon), typeof entry.render], ['Goals', 'flag', undefined, undefined, true, 'function']);
   assert.equal(SECTIONS.filter(section => section.icon === entry.icon).length, 1);

@@ -126,6 +126,8 @@ export function transactionBody(draft, category, when, form, loaded = null, recu
   // The name as typed, on the kinds that take a payee: the server decides
   // whether it is one it knows or a new one. Empty means no payee.
   if (category.payee) body.payee_name = draft.payee ?? '';
+  // The project, only once it was chosen (none is a choice): otherwise the server fills it in (project-field.js).
+  if (category.project === true && typeof draft.project === 'string') body.project_id = draft.project;
   // Who it was for, where the category takes it: the keys only; the server does the split.
   // A transaction being edited whose people were not changed sends none, and
   // so keeps the split it has, whatever its shares.
@@ -200,6 +202,8 @@ export function editDraft(transaction) {
       from: transaction.from_account_id, to: transaction.to_account_id,
       when: transaction.occurred_at, description: transaction.description,
       payee: transaction.payee_name ?? '',
+      // Never filled in on an edit: what it has, or none. (A server that sends none is told none.)
+      ...(typeof transaction.project_id === 'string' ? { project: transaction.project_id } : {}),
       who: Array.isArray(transaction.beneficiaries) && transaction.beneficiaries.length > 0 ? transaction.beneficiaries.map(person => person.beneficiary_key) : null,
     },
   };
@@ -230,7 +234,7 @@ export function startConfirm(add, prefill) {
   // this one ({ transaction_id, text, label }), or null; `date` the day expected.
   const possible = prefill.possible !== null && typeof prefill.possible === 'object' && typeof prefill.possible.transaction_id === 'string'
     && typeof prefill.possible.text === 'string' && typeof prefill.possible.label === 'string' ? prefill.possible : null;
-  add.confirming = { recurring_id: prefill.recurring_id, date: prefill.date ?? '', note: prefill.note ?? '', back_label: prefill.back_label ?? '', possible, keep };
+  add.confirming = { recurring_id: prefill.recurring_id, date: prefill.date ?? '', note: prefill.note ?? '', back_label: prefill.back_label ?? '', project_id: prefill.project_id ?? '', possible, keep };
   add.requestId = null;
   add.sub = prefill.subcategory_key;
   add.kind = null;

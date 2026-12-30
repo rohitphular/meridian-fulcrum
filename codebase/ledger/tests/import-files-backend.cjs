@@ -52,17 +52,18 @@ const transactions = b => b.runtime.ctx.liveRows_(b.runtime.ctx.readTransactions
 const reasons = data => Object.fromEntries(data.rows.map(row => [row.line_text, row.reason]));
 const statuses = data => data.rows.slice().sort((a, c) => a.n - c.n).map(row => row.status);
 
-test('view_import lists the six kinds of file in loading order, each with its columns and a template; the statement is the one it opens on', () => {
+test('view_import lists the eight kinds of file in loading order, each with its columns and a template; the statement is the one it opens on', () => {
   const b = book();
   const data = b.runtime.get({ action: 'view_import' }).data;
-  assert.deepEqual(data.types.map(type => [type.key, type.title, type.needs_account, type.back_section]), [['accounts', 'Import accounts', false, 'accounts'], ['payees', 'Import payees', false, 'payees'],
+  assert.deepEqual(data.types.map(type => [type.key, type.title, type.needs_account, type.back_section]), [['projects', 'Import projects', false, 'projects'],
+    ['beneficiaries', 'Import beneficiaries', false, 'beneficiaries'], ['accounts', 'Import accounts', false, 'accounts'], ['payees', 'Import payees', false, 'payees'],
     ['recurring', 'Import recurring', false, 'recurring'], ['transactions', 'Import transactions', false, 'transactions'], ['budget', 'Import budget', false, 'budget'], ['statement', 'Import statement', true, 'transactions']]);
   assert.equal(data.default_type, 'statement');
-  assert.match(data.order_text, /accounts, then payees, then recurring transactions and transactions/);
+  assert.match(data.order_text, /projects, beneficiaries, accounts, payees, recurring transactions, then transactions/);
   assert.match(data.table_file_hint, /Up to 1 MB and 500 rows in one file/);
-  assert.equal(data.types[5].columns, null);
-  for (const type of data.types.slice(0, 5)) {
-    assert.ok(type.columns.length >= (type.key === 'budget' ? 5 : 9), type.key);
+  assert.equal(data.types[7].columns, null);
+  for (const type of data.types.slice(0, 7)) {
+    assert.ok(type.columns.length >= ({ budget: 5, projects: 7, beneficiaries: 6 }[type.key] ?? 10), type.key);
     for (const column of type.columns) assert.ok(column.name !== '' && column.help !== '' && column.needed !== '', `${type.key} ${column.name}`);
     assert.equal(type.template.filename, `ledger-import-${type.key}-template.csv`);
     assert.equal(type.template.text.charCodeAt(0), 0xfeff, 'a byte order mark, so Excel reads it as UTF-8');
@@ -80,13 +81,13 @@ test('view_import lists the six kinds of file in loading order, each with its co
   assert.equal(b.runtime.get({ action: 'view_payees' }).data.import_action.section, 'import:payees');
   assert.equal(b.runtime.get({ action: 'view_recurring' }).data.import_action.section, 'import:recurring');
   const card = b.runtime.get({ action: 'view_settings' }).data.import;
-  assert.deepEqual([card.title, card.action.section, card.action.label], ['Import from CSV', 'import:accounts', 'Import from CSV']);
+  assert.deepEqual([card.title, card.action.section, card.action.label], ['Import from CSV', 'import:projects', 'Import from CSV']);
 });
 
-test('every template imports as it is: the accounts template first, then the others, which name its accounts', () => {
+test('every template imports as it is: in the order they are listed', () => {
   const b = book();
   const types = Object.fromEntries(b.runtime.get({ action: 'view_import' }).data.types.map(type => [type.key, type]));
-  for (const key of ['accounts', 'payees', 'recurring', 'transactions', 'budget']) {
+  for (const key of ['projects', 'beneficiaries', 'accounts', 'payees', 'recurring', 'transactions', 'budget']) {
     const brought = b.bring(key, types[key].template.text, { ok: 2, update: 0, exists: 0, refused: 0 });
     assert.equal(brought.done.imported, 2, key);
     assert.deepEqual(b.preview(key, types[key].template.text).data.counts, { ok: 0, update: 0, exists: 2, refused: 0 }, `${key}, again`);

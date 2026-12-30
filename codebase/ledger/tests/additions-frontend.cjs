@@ -205,11 +205,11 @@ test('the restore\u2019s words and its two switches are written the same in the 
   // Version history is still the first choice.
   assert.ok(readme.indexOf('version history') !== -1 && readme.indexOf('version history') < readme.indexOf('make ledger-restore`, when'));
   // The messages a person will read are written for one.
-  const router = read('api/app-router.gs');
+  const router = read('api/app-messages.gs');
   for (const code of ['restore_not_confirmed', 'restore_not_allowed', 'restore_invalid', 'restore_not_empty']) assert.match(router, new RegExp(code + ":\\s+'Nothing was written\\."));
 });
 
 test('the page and the backend are both version 0.34', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.60';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.60';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.61';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.61';/);
 });

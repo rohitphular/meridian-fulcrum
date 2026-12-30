@@ -4,7 +4,7 @@
 // =============================================================================
 
 const PAYEE_COLUMNS = ['name', 'payee_type_key', 'channel', 'area', 'city', 'country',
-  'linked_account_id', 'beneficiary_key', 'is_active', 'merged_into_id', 'notes'];
+  'linked_account_id', 'beneficiary_key', 'is_active', 'merged_into_id', 'notes', 'project_id'];
 // A tab named `payees` without these belongs to the old app (see getOrCreateSheet).
 const PAYEE_KEY_COLUMNS = ['payee_type_key', 'merged_into_id'];
 

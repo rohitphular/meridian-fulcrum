@@ -171,6 +171,10 @@ function importChanges_(row, split, checked, context, money) {
     changes.push({ label: 'Payee', was: name(wasPayee) || 'none', now: payee.create !== null ? payee.create.name : name(payee.payeeId) || 'none' });
   }
   add('Description', textOf_(row.description), next.description);
+  if (textOf_(row.project_id) !== next.project_id) {
+    const project = function(id) { const found = findProject_(context.projects, id); return found === undefined ? '' : textOf_(found.name); };
+    add('Project', project(textOf_(row.project_id)), project(next.project_id));
+  }
   const same = split.length === checked.split.length && split.every(function(part, i) {
     return part.beneficiary_key === checked.split[i].beneficiary_key && Number(part.share_percent) === Number(checked.split[i].share_percent);
   });
@@ -193,7 +197,7 @@ function importUpdate_(rows, named) {
     return stampUpdate_(Object.assign(row.held, row.checked.transaction, { recurring_id: row.update.recurringId, import_ref: IMPORT_TYPED_REF_PREFIX + row.refKey }));
   });
   writeColumns_(transactionsSheet_(), changed, ['occurred_at', 'subcategory_key', 'from_account_id', 'from_amount', 'to_account_id', 'to_amount',
-    'payee_id', 'description', 'recurring_id', 'import_ref', 'updated_at']);
+    'payee_id', 'description', 'recurring_id', 'import_ref', 'project_id', 'updated_at']);
   rows.forEach(function(row) { if (row.update.split) saveSplit_(row.held.id, row.checked.split); });
   forgetTransactions_();
   forgetSplits_();

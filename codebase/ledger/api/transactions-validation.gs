@@ -53,7 +53,8 @@ function occurredAtFailure_(occurredAt, timezone, accounts, now) {
 // by scope_key), accounts (live rows), homeTimezone, now (a Date), payees (live
 // rows), currentPayeeId (the payee an edited row has; '' for a new one),
 // beneficiaries (live lookup rows), currentSplit (the split an edited spend
-// has; [] for a new one) }.
+// has; [] for a new one), currentProjectId (the project an edited row has; left
+// out for a new one), recurring (the recurring transaction a new one confirms) }.
 // Returns { ok: false, error } or { ok: true, transaction, from, to, payee,
 // split } where from / to are the account rows touched, or null, payee is
 // what resolvePayee_ decided (the payee to use, add or bring back) and split
@@ -127,6 +128,10 @@ function validateTransaction_(body, context) {
   const split = resolveSplit_(body, textOf_(category.kind_key), context);
   if (split.ok !== true) return split;
 
+  // 10. The project it belongs to: the one sent, or worked out for a new one.
+  const project = transactionProject_(body, textOf_(category.kind_key), context, sides, payee);
+  if (project.ok !== true) return project;
+
   return {
     ok: true,
     payee: payee,
@@ -146,6 +151,7 @@ function validateTransaction_(body, context) {
       area: textOf_(body.area),
       city: textOf_(body.city),
       country: textOf_(body.country),
+      project_id: project.projectId,
     },
   };
 }

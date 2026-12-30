@@ -11,7 +11,7 @@ const { API, gasRuntime, parseCsv } = require('./support/gas-runtime.cjs');
 const NOON = Date.parse('2026-12-21T12:00:00Z');
 const BOM = '\uFEFF';
 const COLUMNS = ['Date', 'Account', 'Type', 'Category group', 'Category', 'Payee', 'Description', 'Amount', 'Currency', 'Amount in display currency',
-  'Display currency', 'For', 'Other account', 'Other amount', 'Other currency', 'Id'];
+  'Display currency', 'For', 'Project', 'Other account', 'Other amount', 'Other currency', 'Id'];
 const SECRET = 'stand-in-job-secret-0123456789abcdef';
 
 const saved = response => { assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
@@ -85,7 +85,7 @@ test('each column: signed plain amounts, the account\u2019s currency, the displa
   const rows = Object.fromEntries(table(saved(w.get({ month: '2026-12' })).text).rows.map(row => [row.Id, row]));
   assert.deepEqual(rows[w.tx.groceries], {
     Date: '2026-12-10', Account: 'Monzo', Type: 'Spending', 'Category group': 'Food', Category: 'Groceries', Payee: 'Tesco', Description: 'weekly shop',
-    Amount: '-42.50', Currency: 'GBP', 'Amount in display currency': '-42.50', 'Display currency': 'GBP', For: 'Rohit 50%, Reena 50%',
+    Amount: '-42.50', Currency: 'GBP', 'Amount in display currency': '-42.50', 'Display currency': 'GBP', For: 'Rohit 50%, Reena 50%', Project: '',
     'Other account': '', 'Other amount': '', 'Other currency': '', Id: w.tx.groceries,
   });
   const pay = rows[w.tx.pay];

@@ -120,5 +120,11 @@ function validatePayee_(body, row, context) {
     if (key !== '' && !known && key !== textOf_(row.beneficiary_key)) return fail('payee_link_invalid');
     changes.beneficiary_key = key;
   }
+  // The project what is paid to it belongs to (0.61).
+  if (sent('project_id')) {
+    const project = projectSent_(body, row.project_id, context);
+    if (project.ok !== true) return project;
+    changes.project_id = project.projectId;
+  }
   return { ok: true, changes: changes };
 }

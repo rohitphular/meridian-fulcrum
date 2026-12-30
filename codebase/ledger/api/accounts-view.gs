@@ -16,7 +16,7 @@ function accountOptions_() {
   return readAccounts_().filter(isActive_).sort(function(a, b) {
     return order(a) - order(b) || textOf_(a.name).toLowerCase().localeCompare(textOf_(b.name).toLowerCase());
   }).map(function(row) {
-    return { id: String(row.id), name: textOf_(row.name), subtype_key: textOf_(row.subtype_key), currency_code: textOf_(row.currency_code) };
+    return { id: String(row.id), name: textOf_(row.name), subtype_key: textOf_(row.subtype_key), currency_code: textOf_(row.currency_code), project_id: textOf_(row.project_id) };
   });
 }
 
@@ -80,12 +80,14 @@ function accountFormOptions_(typeRows, currencyRows, accounts) {
     currencies: currencies,
     term_fields: termFields,
     tracking_hint: 'The day the opening balance was true.',
+    project: projectChoice_(PROJECT_HINTS.account),
     ownership_hint: '100 unless jointly owned or owed. Above 0, up to 100.',
     defaults: {
       subtype_key: types.length > 0 && types[0].subtypes.length > 0 ? types[0].subtypes[0].subtype_key : '',
       currency_code: currencies.some(function(c) { return c.value === display; }) ? display : (currencies.length > 0 ? currencies[0].value : ''),
       ownership_percent: '100',
       opening_balance: '0',
+      project_id: '',
     },
   };
 }
@@ -213,6 +215,7 @@ function viewAccounts_() {
         ownership_percent: fieldText_(row.ownership_percent),
         tracking_from:     dayText_(row.tracking_from),
         opening_balance:   fieldText_(row.opening_balance),
+        project_id:        textOf_(row.project_id),
         terms:             formTerms,
       },
     });

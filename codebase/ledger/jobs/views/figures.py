@@ -99,6 +99,8 @@ class Book:
     valuations: dict[str, list[tuple[date, float]]] = field(default_factory=dict)
     rates: dict[str, list[tuple[date, float]]] = field(default_factory=dict)
     payees: dict[str, str] = field(default_factory=dict)
+    # Each project's name by its id, closed ones included.
+    projects: dict[str, str] = field(default_factory=dict)
     # Each payee id as the id it ends up as after merges, and the debt a payee's interest and fees belong to.
     payee_ids: dict[str, str] = field(default_factory=dict)
     payee_debts: dict[str, str] = field(default_factory=dict)
@@ -284,16 +286,22 @@ def load(cursor: Any, today: date, display: str | None = None) -> Book:
         # Only a payee that is still there links to a debt, as on the sheet's Debts screen.
         if payees[current]["deleted_at"] is None and payees[current]["linked_account_id"] is not None:
             book.payee_debts[payee_id] = str(payees[current]["linked_account_id"])
+    book.projects = {str(row["id"]): text_of(row["name"]) for row in _rows(cursor, "projects", ["id", "name"])}
     book.beneficiaries = _rows(cursor, "beneficiaries", ["beneficiary_key", "beneficiary_value", "relationship_key", "is_active"])
     # In the order written (the sheet stamps a split's rows a millisecond apart): the first part takes the rounding penny.
     for row in _rows(cursor, "transaction_beneficiaries", ["transaction_id", "beneficiary_key", "share_percent"]):
         book.splits.setdefault(str(row["transaction_id"]), []).append({"beneficiary_key": text_of(row["beneficiary_key"]), "share_percent": number(row["share_percent"])})
     book.transactions = _text_ids(
-        _rows(cursor, "transactions", ["id", "occurred_at", "subcategory_key", "from_account_id", "from_amount", "to_account_id", "to_amount", "payee_id", "description", "created_at", "updated_at"]),
+        _rows(
+            cursor,
+            "transactions",
+            ["id", "occurred_at", "subcategory_key", "from_account_id", "from_amount", "to_account_id", "to_amount", "payee_id", "project_id", "description", "created_at", "updated_at"],
+        ),
         "id",
         "from_account_id",
         "to_account_id",
         "payee_id",
+        "project_id",
     )
     for row in book.transactions:
         row["at"] = "" if row["occurred_at"] is None else row["occurred_at"].isoformat(timespec="seconds")

@@ -66,9 +66,9 @@ test('a first import: accounts, payees, recurring, transactions and a bank state
   await app.says('#accRoot', 'No accounts yet');
   await page.click('#accRoot [data-go="import:accounts"]');
   await app.says('#view h1', 'Import accounts');
-  await app.says('#impRoot', 'Import in this order: accounts, then payees, then recurring transactions and transactions.');
+  await app.says('#impRoot', 'Import in this order: projects, beneficiaries, accounts, payees, recurring transactions, then transactions.');
   await app.says('#impRoot', 'Up to 1 MB and 500 rows in one file.');
-  assert.deepEqual(await page.eval('[...document.getElementById("impType").options].map(o => o.value)'), ['accounts', 'payees', 'recurring', 'transactions', 'budget', 'statement']);
+  assert.deepEqual(await page.eval('[...document.getElementById("impType").options].map(o => o.value)'), ['projects', 'beneficiaries', 'accounts', 'payees', 'recurring', 'transactions', 'budget', 'statement']);
   assert.equal(await page.eval('document.getElementById("impPreview").disabled'), true, 'nothing to preview before a file is chosen');
   // The columns of the kind chosen, as the server lists them.
   await page.click('#impCols summary');
@@ -177,7 +177,7 @@ test('a file with new rows, rows already there and rows refused: refused come fi
     '2026-12-12,Sample Rewards Card,Clothing,E2E Bookshop,E2E novel,-8.99,,'].join('\r\n') + '\r\n');
   await app.openSettings('data');
   await page.click('#setImport [data-go]');
-  await app.says('#view h1', 'Import accounts');
+  await app.says('#view h1', 'Import projects');
   await preview(page, 'transactions', file);
   await page.locate('#impTable');
   await app.says('#impRoot .msg', '6 rows in this file: 1 refused, 3 OK, 2 already there.');

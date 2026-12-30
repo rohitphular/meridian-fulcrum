@@ -185,4 +185,8 @@ export const state = {
   // a new beneficiary, which belongs to no row). `draft` holds what is typed
   // in a form, `kept` a new beneficiary's draft put away, `error` a refusal.
   beneficiaries: { status: 'idle', data: null, message: '', q: '', sort: null, open: null, mode: null, draft: null, kept: null, error: '' },
+
+  // Projects (view_projects, 0.61), as Beneficiaries: `mode` is null (a row's
+  // actions), 'edit', 'close' or 'remove' (the row asks first) or 'new'.
+  projects: { status: 'idle', data: null, message: '', q: '', sort: null, open: null, mode: null, draft: null, kept: null, error: '' },
 };

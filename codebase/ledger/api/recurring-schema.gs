@@ -6,7 +6,7 @@
 
 const RECURRING_COLUMNS = ['name', 'subcategory_key', 'from_account_id', 'to_account_id', 'amount', 'frequency',
   'day_of_month', 'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'request_id', 'skipped_on',
-  'not_matched', 'recorded_on'];
+  'not_matched', 'recorded_on', 'project_id'];
 // request_id is the id the form gave the draft an item was created from, so a
 // save whose answer was lost is not made twice (as on transactions).
 // skipped_on holds the days (yyyy-MM-dd, separated by ", ") this one was
@@ -17,7 +17,8 @@ const RECURRING_COLUMNS = ['name', 'subcategory_key', 'from_account_id', 'to_acc
 // recorded_on (0.43) is the latest day of a transaction that stood for one of
 // its occurrences without Confirm and has since left the sheet with its month
 // (keepRecordedLocks_): the amount stays fixed after that, as it was before.
-// All four were added after the tab was first made, each as the last column: a
+// project_id (0.61): the project its transactions belong to.
+// All five were added after the tab was first made, each as the last column: a
 // tab made before one gets it added at the end, no cell moved.
 // A tab named `recurring_transactions` without these belongs to the old app (see getOrCreateSheet).
 const RECURRING_KEY_COLUMNS = ['subcategory_key', 'frequency', 'start_on'];

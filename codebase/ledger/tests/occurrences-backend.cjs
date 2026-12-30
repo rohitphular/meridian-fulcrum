@@ -254,12 +254,12 @@ test('a skipped occurrence is left out of Expected income, Commitments and Left 
   assert.equal(w.view('2027-01').sub, '2 expected');
 });
 
-test('skips are kept in a column of the recurring tab that came after the tab was first made (0.43 added two more after it); editing the item keeps them', () => {
+test('skips are kept in a column of the recurring tab that came after the tab was first made (0.43 and 0.61 added more after it); editing the item keeps them', () => {
   const w = world();
   const id = w.recurring();
   saved(w.post({ action: 'skip_recurring', id, date: '2026-12-01' }));
   const sheet = w.runtime.sheets.find(entry => entry.name === 'recurring_transactions');
-  assert.deepEqual([...sheet.rows[0]].filter(name => !['id', 'created_at', 'updated_at', 'deleted_at'].includes(name)).slice(-3), ['skipped_on', 'not_matched', 'recorded_on']);
+  assert.deepEqual([...sheet.rows[0]].filter(name => !['id', 'created_at', 'updated_at', 'deleted_at'].includes(name)).slice(-4), ['skipped_on', 'not_matched', 'recorded_on', 'project_id']);
   assert.equal(objects(w.runtime, 'recurring_transactions')[0].skipped_on, '2026-12-01');
   // A sheet hands a lone day back as a date: it is read all the same.
   sheet.rows[1][sheet.rows[0].indexOf('skipped_on')] = new Date('2026-12-01T00:00:00Z');

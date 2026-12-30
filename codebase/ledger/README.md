@@ -143,6 +143,8 @@ words, are the server's (`primary` on the action; `view_accounts.add_action`).
 
 Budget's side column gains *Essential and discretionary* and *The month so far*. Insights' period is a second dropdown, and how the keyboard moves in a chart is said to a screen reader only. Settings shows the authenticator code as plain "Off". Home's net worth by month is one line while there is one month. The layout rules are checked end to end in `tests/e2e/system.e2e.cjs`, the pieces in `tests/system-frontend.cjs` and `tests/system-backend.cjs`.
 
+**0.61: projects.** A project is what money belongs to besides its category: a home, a trip, a piece of work, an event, a vehicle. **Projects** is a screen after Beneficiaries (name, type, dates, budget, notes; the `projects` tab, `api/projects-*.gs`), and an account, a payee, a recurring transaction and a transaction each have an optional **Project** (`project_id`, the last column of those four tabs). There is no Project field while there is no project. A new transaction that says nothing about its project is given one by the server: the recurring transaction's it confirms, else its account's (for a transfer, the one that has it; none when both do and differ), else its payee's. It is stored on the transaction, so changing an account's project later changes nothing already recorded. Choosing **None** is a choice and is kept (`project_id` sent empty); a request without the field leaves a stored project alone. An adjustment belongs to none. A project in use is closed, not removed: it leaves the lists, stays on what has it, and can be opened again; one nothing uses can be removed. The list of transactions names the project and its search finds it; the export has a Project column. Import takes files of **projects** and of **beneficiaries**, and the accounts, payees, recurring and transactions files may have a Project column. Postgres has the table and the four columns from migration 0012. What a project costs, by category and month, is not in this release. Tests: `tests/projects-backend.cjs`, `tests/projects-frontend.cjs`, `tests/e2e/projects.e2e.cjs`, `jobs/tests/integration/test_projects.py`.
+
 **0.60: a budget from a CSV file, and copied from the month before.** Import has a sixth kind of file, **5. Budget, a target for each category** (Month, Category group, Category, Amount, and Currency when it is not the one shown), opened from **Import budget** on the Budget screen or from Settings. A row is a target from its month on; it carries on until a later month has its own, so a file lists only the months an amount changes. The month is read as `2027-01`, and as `Jan-27` or a whole day, which is what a spreadsheet makes of it. The preview marks a row **OK** (the month had no target), **Update** (another amount: old and new are said) or **Already there**; a category that is not spending, a minus amount, and a category twice in one month are refused. **Copy <last month>** beside it (`copy_budget`) gives the month on screen the targets of the month before that it does not have, in their own currency, and never changes one it has. The form, the file and the copy change targets by one rule (`placeTarget_`, `api/budgets-change.gs`), so periods never overlap whichever is used. No new column and no migration. Tests: `tests/budget-import-backend.cjs`.
 
 **0.59: a Ref on each row of a transactions file.** An optional column, Ref, holds a name the person gives a row once (`T2701-001`). It is stored in the transaction's `import_ref` as `ref_` and the Ref in small letters, where a row without one has `imp_` and a hash of its contents, so there is no new column. A row whose Ref a transaction carries is that transaction: the preview marks it **Update** and says each change, old and new, and the import changes it through the checks of an edit (`updatePlan_`). An empty cell empties its field; a column the file does not have, the time of day and the place are left as they are. A row imported, or typed, before it had a Ref is given it. Refused: a Ref twice in one file (every row that has it), and one that would move a transaction to another month or change its day, amount and description all at once, which is what a copied row with its old Ref looks like. What an update would change is part of `preview_id`, so an edit in the app after the preview stops the import. A row taken out of the file deletes nothing. `api/import-refs.gs`, `api/import-transactions.gs`; `import-refs-backend.cjs`.
@@ -308,28 +310,32 @@ backend the first time it opens the tab) and of the `transactions` table in Post
 like any other column, so a restored sheet still knows what was imported. An
 imported row's `request_id` is the id of the import it came in with.
 
-### Import from CSV: accounts, payees, recurring and transactions
+### Import from CSV: projects, beneficiaries, accounts, payees, recurring and transactions
 
-Since 0.40 the Import screen takes six kinds of file, chosen under **What to
+Since 0.40 the Import screen takes files with named columns, eight kinds in all with the statement, chosen under **What to
 import**. It is opened from Settings → **Import from CSV**, from the **Import**
-button on Accounts, Payees, Recurring and Budget (each opens it on its own kind), and from
+button on Projects, Beneficiaries, Accounts, Payees, Recurring and Budget (each opens it on its own kind), and from
 **Import statement** on Transactions (the bank statement above, unchanged).
 
 | What to import | One row is | Needed columns | Already there when |
 |---|---|---|---|
-| 1. Accounts, with opening balances | an account | Name, Type, Currency, Tracking from, Opening balance | an open account has that name |
-| 2. Payees | a payee | Name | a payee in use has that name, compared as the Payees screen compares names (a retired one comes back) |
-| 3. Recurring transactions | a recurring transaction | Name, Category, Account, Amount, Frequency, Starts on | one that is set up has the same name, category and accounts (the amount and schedule are not compared: a file never changes what is there) |
-| 4. Transactions, several accounts in one file | a transaction | Date, Account, Category, and Amount (or Money out and Money in) | its Ref is on a transaction that says the same (one that differs is an Update, 0.59); without a Ref, the same rule as a statement's line, worked out for the row's own account: its reference was imported before, or a transaction with that account, day and amount is recorded |
-| 5. Budget, a target for each category | the target of a spending category from a month on (0.60) | Month, Category, Amount | that month has the same amount; another amount is an Update |
+| 1. Projects | a project (0.61) | Name, Type | a project has that name; it is left as it is |
+| 2. Beneficiaries | a person (0.61) | Name | the person says the same; anything the file fills in differently is an Update, an empty cell changes nothing, and *Self* is refused |
+| 3. Accounts, with opening balances | an account | Name, Type, Currency, Tracking from, Opening balance | an open account has that name |
+| 4. Payees | a payee | Name | a payee in use has that name, compared as the Payees screen compares names (a retired one comes back) |
+| 5. Recurring transactions | a recurring transaction | Name, Category, Account, Amount, Frequency, Starts on | one that is set up has the same name, category and accounts (the amount and schedule are not compared: a file never changes what is there) |
+| 6. Transactions, several accounts in one file | a transaction | Date, Account, Category, and Amount (or Money out and Money in) | its Ref is on a transaction that says the same (one that differs is an Update, 0.59); without a Ref, the same rule as a statement's line, worked out for the row's own account: its reference was imported before, or a transaction with that account, day and amount is recorded |
+| 7. Budget, a target for each category | the target of a spending category from a month on (0.60) | Month, Category, Amount | that month has the same amount; another amount is an Update |
 | Bank statement, into one account | a line of the statement | (the columns are found, or chosen) | as described above |
 
 **Load them in that order.** A row that names an account that is not there is
-refused; no account is ever made from a payees, recurring or transactions file. A
+refused; no account is ever made from a payees, recurring or transactions file. The
+optional Project column of files 3 to 6 names an open project the same way; an empty
+cell leaves an existing transaction's project as it is. A
 payee named in a recurring or transactions file that is not a payee yet *is* added,
 as the Add form adds one, and the preview says how many and which.
 
-How it works, for the five kinds of file with named columns:
+How it works, for the seven kinds of file with named columns:
 
 1. Choose the kind. The screen lists its columns (name, needed or optional, what goes
    in it, allowed values, an example), all from the server, and **Download template**
@@ -414,6 +420,7 @@ are left out. The columns are fixed, in this order:
 | `Amount in display currency` | The same amount in the display currency at that day's rate; empty when there is no rate for the day (the sentence says how many). |
 | `Display currency` | The display currency's code, so the header never changes with the setting. |
 | `For` | Who it was for, with shares: `Rohit 50%, Reena 50%`. |
+| `Project` | The project it belongs to (0.61), or empty. |
 | `Other account` | For a row with two accounts, the one the money arrived in. |
 | `Other amount` | What arrived there, positive, in that account's currency. |
 | `Other currency` | That account's currency code. |
@@ -1054,6 +1061,7 @@ on a temporary profile, and stops both when it ends, pass or fail.
 | `offline.e2e.cjs` | With the network gone: the page still opens from the service worker and the lock screen says it needs a connection; signed in, a seen screen is shown with the offline notice and an unseen one says why it cannot be; a new transaction waits in the outbox (the pill says 1) and is sent on reconnecting. Cache Storage holds the app's own files only, never an answer of the backend |
 | `topbar.e2e.cjs` | 0.57. The bar at every width from 280px to 760px; the month picker on a phone and a wide window; the theme and the currency in More. Runs as Linux too |
 | `keep.e2e.cjs` | 0.58. The files of `tests/support/keep/` imported through the page on 3 February 2027, with the figures worked out by hand; a book from 2026 opened on 2 January 2027, every screen, phone and wide |
+| `projects.e2e.cjs` | 0.61. Files of projects and beneficiaries imported from their screens; a project added, changed, closed, opened again and removed, at six widths; an account's and a payee's project filled in on a new transaction, changed to none, and found by the search. Runs as Linux too |
 | `budget.e2e.cjs` | 0.60. A budget file from **Import budget** to the targets on the screen, sent again with one amount changed; **Copy** the month before, once with something to copy and once without; both controls at 1280px and 375px. |
 | `home.e2e.cjs` | 0.56. On the sample files: every figure on Home pressed, and the total above the list that opens compared with it; a column's month, the chip, Back and the navigation; the keyboard; Alerts and the drawer at 1600px and on a phone. Runs as Linux too |
 | `consistency.e2e.cjs` | 0.55. Every screen and every state below one, at 1280px and 1800px, held to the five layout rules (spans the body, shared form, one h1 with its trail, main action in the head, one toolbar); the allow-list with a reason for each entry; the trail's words and links, Back and Forward, deep links, Escape and the tab's name on Settings, Payees, Categories, Insights, Reconcile and Import; the single back link on a phone |

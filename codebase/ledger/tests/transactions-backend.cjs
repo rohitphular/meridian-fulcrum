@@ -99,7 +99,7 @@ test('the saved row has its sync columns, the home timezone, and no kind anywher
     ['2026-12-20T18:30:00', 'Europe/London', 'groceries', ids.current, 20, '', '', '', '', '']);
   assert.deepEqual([row.description, row.area, row.city, row.country], ['Tesco', 'Isleworth', 'London', 'UK']);
   assert.deepEqual([...tab(runtime, 'transactions').rows[0]], ['occurred_at', 'timezone', 'subcategory_key', 'from_account_id', 'from_amount', 'to_account_id', 'to_amount',
-    'payee_id', 'description', 'area', 'city', 'country', 'recurring_id', 'request_id', 'import_ref', 'id', 'created_at', 'updated_at', 'deleted_at']);
+    'payee_id', 'description', 'area', 'city', 'country', 'recurring_id', 'request_id', 'import_ref', 'project_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
   for (const sheet of runtime.sheets) assert.equal(sheet.rows[0].includes('kind'), false, sheet.name);
   assert.equal(Object.keys(data.transaction).includes('kind'), false);
   assert.equal(runtime.ctx.dataVersion_() > 0, true);
@@ -293,7 +293,7 @@ test('get_options gives the add form its kinds, and each subcategory the account
   const known = new Set(form.accounts.map(account => account.id));
   for (const row of form.categories) for (const side of [row.from, row.to]) if (side !== null) for (const id of side.account_ids) assert.ok(known.has(id));
   assert.deepEqual(form.accounts.find(account => account.id === ids.current), { id: ids.current, label: 'My Current · Current · GBP', amount_label: 'Amount (GBP)',
-    currency_code: 'GBP', sent_label: 'Amount sent (GBP)', received_label: 'Amount received (GBP)' });
+    currency_code: 'GBP', project_id: '', sent_label: 'Amount sent (GBP)', received_label: 'Amount received (GBP)' });
   assert.equal(form.amount_label, 'Amount');
   // What the form offers is exactly what the server accepts.
   for (const id of of('groceries').from.account_ids) saved(runtime.post(spend(ids, { from_account_id: id })));

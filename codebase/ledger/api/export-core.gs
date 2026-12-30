@@ -24,7 +24,7 @@ const EXPORT_SCOPE_ALL  = 'all';
 // one row: `Account` is the one the money left, and the three `Other` columns
 // say where it arrived and how much arrived there, in that account's currency.
 const EXPORT_COLUMNS = ['Date', 'Account', 'Type', 'Category group', 'Category', 'Payee', 'Description', 'Amount', 'Currency',
-  'Amount in display currency', 'Display currency', 'For', 'Other account', 'Other amount', 'Other currency', 'Id'];
+  'Amount in display currency', 'Display currency', 'For', 'Project', 'Other account', 'Other amount', 'Other currency', 'Id'];
 
 // The byte order mark Excel needs to read the file as UTF-8, and the line end
 // RFC 4180 asks for.
@@ -128,6 +128,7 @@ function exportTransactions_(params) {
       exportAmount_(inDisplay),
       exportText_(display),
       exportText_(splitText_(entry.split, context.beneficiaryNames)),
+      exportText_(context.projectOf(row)),
       exportText_(two && to !== null ? textOf_(to.name) : ''),
       exportAmount_(two ? (Number(row.to_amount) || 0) : null),
       exportText_(two && to !== null ? textOf_(to.currency_code) : ''),

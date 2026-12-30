@@ -260,10 +260,10 @@ test('get_options lists active accounts and, for each scope, the ones it allows'
   runtime.post({ action: 'close_account', id: closed, updated_at: shown(runtime, closed).updated_at });
   const options = runtime.get({ action: 'get_options' }).data;
   assert.deepEqual(JSON.parse(JSON.stringify(options.accounts)), [
-    { id: bank, name: 'Lloyds Bank', subtype_key: 'current', currency_code: 'GBP' },
-    { id: flat, name: 'Flat', subtype_key: 'property', currency_code: 'INR' },
-    { id: card, name: 'Barclaycard', subtype_key: 'credit-card', currency_code: 'GBP' },
-    { id: loan, name: 'Reena', subtype_key: 'personal-loan', currency_code: 'GBP' },
+    { id: bank, name: 'Lloyds Bank', subtype_key: 'current', currency_code: 'GBP', project_id: '' },
+    { id: flat, name: 'Flat', subtype_key: 'property', currency_code: 'INR', project_id: '' },
+    { id: card, name: 'Barclaycard', subtype_key: 'credit-card', currency_code: 'GBP', project_id: '' },
+    { id: loan, name: 'Reena', subtype_key: 'personal-loan', currency_code: 'GBP', project_id: '' },
   ]);
   const ids = key => options.account_scopes.find(scope => scope.scope_key === key).account_ids;
   assert.deepEqual(ids('liability'), [card, loan]);
@@ -298,7 +298,8 @@ test('get_options carries the account form: types, currencies, term fields per s
     ['original_principal', 'decimal'], ['term_months', 'integer'], ['end_on', 'date'], ['linked_account_id', 'account']]);
   assert.deepEqual(form.term_fields[1].options, [{ value: '', label: 'Not set' }, { value: 'fixed', label: 'Fixed' }, { value: 'variable', label: 'Variable' }]);
   assert.deepEqual(form.term_fields[7].options, [{ value: '', label: 'Not set' }, { value: flat, label: 'Flat' }]);
-  assert.deepEqual(form.defaults, { subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', opening_balance: '0' });
+  assert.deepEqual(form.defaults, { subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', opening_balance: '0', project_id: '' });
+  assert.equal(form.project, null, 'no Project field while there is no project');
   for (const text of [form.tracking_hint, form.ownership_hint]) assert.ok(text.length > 0);
   // The line under Terms is each subtype's own (0.42, accounts-fixes-backend.cjs).
   assert.equal(form.types.every(type => type.subtypes.every(subtype => subtype.terms_hint.length > 0)), true);

@@ -18,17 +18,18 @@ const { start, attempt, assertSound, TODAY, DESKTOP } = require('./support/harne
 const { importSamples } = require('./support/samples-import.cjs');
 
 const SIZES = [{ width: 320, height: 640 }, { width: 375, height: 812 }];
-const SECTIONS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'];
+const SECTIONS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
 
 let app;
 before(async () => {
   app = await start({ seed: 'empty' });
   await app.signIn();
   await importSamples(app, TODAY);
-  // The sample files hold no goal: one is put in the sheet, so Goals has a row to open.
+  // The sample files hold no goal and no project: one of each is put in the sheet, so both screens have a row to open.
   const runtime = app.standIn.runtime, token = runtime.ctx.createSession_().token;
   const saver = runtime.get({ action: 'view_accounts', token }).data.groups.flatMap(group => group.accounts).find(account => account.name === 'Rainy Day Saver');
   assert.equal(runtime.post({ action: 'create_goal', token, name: 'Holiday', kind: 'save', account_id: saver.id, target_amount: '10000', target_on: '2027-06-30' }).ok, true);
+  assert.equal(runtime.post({ action: 'create_project', token, name: 'Harbour Flat', type_key: 'property' }).ok, true);
 });
 after(() => app?.stop());
 
@@ -130,7 +131,7 @@ for (const size of SIZES) {
     await page.press('Escape');
     await app.idle();
     // The forms opened from a list.
-    for (const [key, opener, field] of [['accounts', '#accAdd', '#aName'], ['recurring', '#recAdd', '#recName'], ['goals', '#goalAdd', '#goalName'], ['payees', '#payNew', '#payName'], ['beneficiaries', '#benNew', '#benName']]) {
+    for (const [key, opener, field] of [['accounts', '#accAdd', '#aName'], ['recurring', '#recAdd', '#recName'], ['goals', '#goalAdd', '#goalName'], ['payees', '#payNew', '#payName'], ['beneficiaries', '#benNew', '#benName'], ['projects', '#proNew', '#proName']]) {
       await app.open(key);
       await page.click(opener);
       await page.locate(field);
@@ -140,7 +141,7 @@ for (const size of SIZES) {
       assert.equal(await shownIn(field), false, `Escape closes the form of ${key}`);
     }
     // An open row of every list that has them.
-    for (const key of ['accounts', 'recurring', 'goals', 'payees', 'beneficiaries', 'categories']) {
+    for (const key of ['accounts', 'recurring', 'goals', 'payees', 'beneficiaries', 'projects', 'categories']) {
       await app.open(key);
       await page.click('#view .row.tap');
       await page.waitFor(`document.querySelector('#view .row.tap[aria-expanded="true"]') !== null`, { message: `a row of ${key} to open` });

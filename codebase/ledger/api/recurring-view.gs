@@ -180,6 +180,8 @@ function viewRecurring_(params) {
             to_account_id:   textOf_(row.to_account_id),
             amount:          amountText_(item.amount),
             payee_name:      item.payeeName,
+            // Its own project, or '': the form then goes by the account and the payee, as a save does.
+            project_id:      openProjectId_(row.project_id),
             // The transaction it becomes says what it was for (0.43): the
             // recurring transaction's own name, there to be changed.
             description:     item.name,
@@ -238,7 +240,7 @@ function viewRecurring_(params) {
         from_account_id: textOf_(row.from_account_id), to_account_id: textOf_(row.to_account_id),
         amount: fieldText_(row.amount), frequency: textOf_(row.frequency),
         day_of_month: textOf_(row.day_of_month), day_of_week: textOf_(row.day_of_week), month_of_year: textOf_(row.month_of_year),
-        start_on: dayText_(row.start_on), end_on: item.endOn, payee_name: item.payeeName,
+        start_on: dayText_(row.start_on), end_on: item.endOn, payee_name: item.payeeName, project_id: textOf_(row.project_id),
       },
       note:          notes.join(' '),
       // Confirmed at least once: past months keep this amount.
@@ -329,6 +331,7 @@ function viewRecurring_(params) {
         day_hint:         'A shorter month uses its last day.',
         end_hint:         'Empty means until stopped. For a loan: the final payment.',
         end_from_account: 'Taken from the account\u2019s end date. Change it if the last payment is another day.',
+        project:          projectChoice_(PROJECT_HINTS.recurring),
         payee_hint:       'Copied onto each transaction when you confirm.',
         empty_text:       'The category lists have not been set up yet. Set them up on Categories first.',
       },

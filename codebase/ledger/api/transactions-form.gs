@@ -77,6 +77,8 @@ function addFormOptions_(categories, scopes, accounts, payees) {
         from:              side(labels.from, textOf_(row.from_scope_key)),
         to:                side(labels.to, textOf_(row.to_scope_key)),
         rule_text:         Object.prototype.hasOwnProperty.call(rules, textOf_(row.kind_key)) ? rules[textOf_(row.kind_key)] : '',
+        // Whether it can belong to a project: everything but an adjustment.
+        project:           textOf_(row.kind_key) !== ADJUSTMENT_KIND,
         // Only spending says who it was for.
         who_for:           textOf_(row.kind_key) === SPENDING_KIND,
         // Null on the kinds that take no payee. `ids` lead the suggestions.
@@ -94,12 +96,16 @@ function addFormOptions_(categories, scopes, accounts, payees) {
         amount_label: 'Amount (' + account.currency_code + ')',
         // A transfer between two currencies asks for both amounts.
         currency_code:  account.currency_code,
+        // The project a new entry on it belongs to, unless something says otherwise.
+        project_id:     openProjectId_(account.project_id),
         sent_label:     'Amount sent (' + account.currency_code + ')',
         received_label: 'Amount received (' + account.currency_code + ')',
       };
     }),
     payees: payeeLists.list,
     payee_hint: PAYEE_HINT,
+    // The Project field (0.61), or null while there is no project to choose.
+    project: projectChoice_(PROJECT_HINTS.transaction),
     who_for: whoForOptions_(),
     amount_label: 'Amount',
     // Shown under the second amount: a hint about what was typed, never stored.

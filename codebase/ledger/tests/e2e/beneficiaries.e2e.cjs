@@ -53,7 +53,7 @@ function drawn() {
   return {
     h1: [...document.querySelectorAll('#view h1')].filter(seen).map(text),
     sub: text(document.querySelector('#view .ph .sub')),
-    button: button === null || !seen(button) ? null : { words: text(button), box: box(button), primary: button.classList.contains('primary') },
+    button: button === null || !seen(button) ? null : { words: text(button), box: box(button), primary: button.classList.contains('primary'), end: box(button.parentElement.lastElementChild).right },
     title: seen(document.querySelector('#view h1')) ? box(document.querySelector('#view h1')) : null,
     strip: [...document.querySelectorAll('#benTop .strip-i')].filter(seen).map(item => [text(item.querySelector('dt')), text(item.querySelector('dd b'))]),
     stripBox: document.querySelector('#benTop .strip') === null ? null : box(document.querySelector('#benTop .strip')),
@@ -118,9 +118,9 @@ for (const to of [DESKTOP, WIDE]) {
     assert.deepEqual(now.head, data.columns.filter(column => column.sort === true).map(column => column.label));
     assert.deepEqual(now.rows.map(row => [row.key, row.name, row.cells, row.total, row.line]),
       data.rows.map(row => [row.beneficiary_key, row.name, [row.cells.relationship, row.cells.month, row.cells.year, row.cells.share, row.cells.status.text], row.amount_text, '']));
-    // Nothing is shrunk into a corner: the strip and the list are as wide as the body, and the button ends the title's row.
+    // Nothing is shrunk into a corner: the strip and the list are as wide as the body, and the buttons (New, then Import) end the title's row.
     for (const [name, box] of [['the strip', now.stripBox], ['the list', now.listBox]]) assert.deepEqual([Math.abs(box.left - now.body.left) <= 1, Math.abs(box.right - now.body.right) <= 1], [true, true], `${name} at ${to.width}px: ${box.left} to ${box.right} in a body of ${now.body.left} to ${now.body.right}`);
-    assert.deepEqual([now.button.words, now.button.primary, Math.abs(now.button.box.right - now.body.right) <= 1, now.button.box.top < now.title.bottom && now.button.box.bottom > now.title.top], ['New beneficiary', true, true, true]);
+    assert.deepEqual([now.button.words, now.button.primary, Math.abs(now.button.end - now.body.right) <= 1, now.button.box.top < now.title.bottom && now.button.box.bottom > now.title.top], ['New beneficiary', true, true, true]);
     for (const row of now.rows) assert.ok(row.height >= 44 && row.height <= 84, `${row.name} is ${row.height}px high`);
     await assertSound(page, `Beneficiaries at ${to.width}px`);
     // A heading sorts by its column, and turns round on a second press; the server is not asked.

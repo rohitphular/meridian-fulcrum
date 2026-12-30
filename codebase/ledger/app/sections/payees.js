@@ -50,7 +50,7 @@ export function payeeFilter(p) {
 // What a save of the edit form sends: the fields on screen, and the
 // updated_at the row had when it was drawn.
 export function payeeBody(row, draft) {
-  return { id: row.id, expected_updated_at: row.updated_at, name: draft.name, payee_type_key: draft.payee_type_key, channel: draft.channel, area: draft.area, beneficiary_key: draft.beneficiary_key, linked_account_id: draft.linked_account_id };
+  return { id: row.id, expected_updated_at: row.updated_at, name: draft.name, payee_type_key: draft.payee_type_key, channel: draft.channel, area: draft.area, beneficiary_key: draft.beneficiary_key, linked_account_id: draft.linked_account_id, ...(draft.project_id === undefined ? {} : { project_id: draft.project_id }) };
 }
 
 // What the server's `add` must hold for the button and its form to be drawn.

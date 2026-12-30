@@ -65,7 +65,7 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
 
 def test_every_foreign_key_is_deferred_and_the_soft_delete_keys_are_partial(query):
     keys = query("SELECT conrelid::regclass::text, condeferrable, condeferred FROM pg_constraint WHERE contype = 'f'")
-    assert len(keys) == 28 and all(deferrable and deferred for _, deferrable, deferred in keys)
+    assert len(keys) == 33 and all(deferrable and deferred for _, deferrable, deferred in keys)
     assert {table for table, _, _ in keys} == {
         "account_scopes",
         "exchange_rates",
@@ -75,6 +75,7 @@ def test_every_foreign_key_is_deferred_and_the_soft_delete_keys_are_partial(quer
         "account_checkpoints",
         "reconciliations",
         "goals",
+        "projects",
         "payees",
         "recurring_transactions",
         "budgets",
@@ -116,7 +117,7 @@ def test_values_survive_the_round_trip_exactly(connect, query, ledger):
     assert query("SELECT is_active, opening_balance FROM accounts WHERE id = %s", (ledger.ids["bank"],)) == [(True, Decimal("1234.50"))]
     assert query("SELECT rate::text FROM exchange_rates ORDER BY rate_on DESC LIMIT 1") == [("8210.40123456",)]
     # An instant is stored in UTC whatever zone the session shows it in.
-    assert query("SELECT to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS') FROM transactions WHERE id = %s", (ledger.ids["tx"]["salary"],)) == [("2026-11-19T12:00:11.000",)]
+    assert query("SELECT to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS') FROM transactions WHERE id = %s", (ledger.ids["tx"]["salary"],)) == [("2026-11-19T12:00:12.000",)]
 
 
 def test_second_pull_with_nothing_changed_moves_no_rows_and_leaves_the_cursors(connect, query, ledger):
@@ -256,7 +257,7 @@ def test_verify_with_a_tampered_postgres_row_fails_naming_the_table_the_id_and_b
     query("UPDATE transactions SET updated_at = updated_at + interval '1 second' WHERE id = %s", (salary,))
     with pytest.raises(VerifyFailure) as raised:
         verify(connect(), tables, ledger.balances("base"))
-    assert str(raised.value) == f"transactions {salary}: updated_at is 2026-11-19T12:00:11.000+00:00 in the sheet and 2026-11-19T12:00:12.000+00:00 in Postgres"
+    assert str(raised.value) == f"transactions {salary}: updated_at is 2026-11-19T12:00:12.000+00:00 in the sheet and 2026-11-19T12:00:13.000+00:00 in Postgres"
     assert (raised.value.table, raised.value.row_id) == ("transactions", salary)
 
 
@@ -290,7 +291,7 @@ def test_verify_fails_on_a_missing_transaction_a_wrong_count_and_a_wrong_balance
     query("DELETE FROM transactions WHERE id = %s", (ledger.ids["tx"]["adjustment"],))
     with pytest.raises(VerifyFailure) as raised:
         verify(connect(), tables, balances)
-    assert str(raised.value) == f"transactions {ledger.ids['tx']['adjustment']}: updated_at is 2026-11-19T12:00:17.000+00:00 in the sheet and missing in Postgres"
+    assert str(raised.value) == f"transactions {ledger.ids['tx']['adjustment']}: updated_at is 2026-11-19T12:00:18.000+00:00 in the sheet and missing in Postgres"
 
 
 def test_a_whole_run_pulls_then_verifies_and_a_second_run_finds_nothing(connect, query, ledger):

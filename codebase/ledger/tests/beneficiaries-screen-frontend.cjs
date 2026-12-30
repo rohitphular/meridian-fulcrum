@@ -110,7 +110,7 @@ test('Beneficiaries is in the main menu beside Payees, named by one word; Settin
   assert.equal(/beneficiariesCard|benCard|viewBeneficiaries/.test(settings), false);
   // It is asked for ahead with the other lists, under its own name.
   const prefetch = read('app/core/prefetch.js');
-  assert.ok(prefetch.includes('beneficiaries: () => LedgerAPI.viewBeneficiaries(),') && prefetch.includes('_VIEWS.categories(), _VIEWS.beneficiaries()]'));
+  assert.ok(prefetch.includes('beneficiaries: () => LedgerAPI.viewBeneficiaries(),') && prefetch.includes('_VIEWS.categories(), _VIEWS.beneficiaries(), _VIEWS.projects()]'));
 });
 
 test('the api calls: the list takes a search, a new beneficiary its attributes, and a restore is an update', async () => {
@@ -159,7 +159,7 @@ test('the screen: the head with its line and its button, the strip, the search, 
   await p.show();
   assert.deepEqual(p.seen.map(body => body.action), ['view_beneficiaries']);
   const page = p.dom.mount.innerHTML;
-  assert.match(page, /^<div id="benRoot"><div class="ph[^"]*">[\s\S]*?<h1>Beneficiaries<\/h1>[\s\S]*?<div class="ph-acts"><button type="button" id="benNew" class="primary"><svg[\s\S]*?<\/svg>New beneficiary<\/button><\/div><\/div><div id="benAdd"><\/div><div id="benTop">/);
+  assert.match(page, /^<div id="benRoot"><div class="ph[^"]*">[\s\S]*?<h1>Beneficiaries<\/h1>[\s\S]*?<div class="ph-acts"><button type="button" id="benNew" class="primary"><svg[\s\S]*?<\/svg>New beneficiary<\/button><button type="button" data-go="import:beneficiaries"><svg[\s\S]*?<\/svg>Import beneficiaries<\/button><\/div><\/div><div id="benAdd"><\/div><div id="benTop">/);
   assert.ok(page.includes('<input id="benQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="Search beneficiaries" placeholder="Search beneficiaries" value="">'));
   // The strip: four figures, the server's, and the disclosure under it.
   const top = p.part('benTop');
@@ -361,7 +361,7 @@ test('an empty book of people: the sentence, one button to add the first, and no
   const p = await screen(s);
   await p.show();
   const page = p.dom.mount.innerHTML;
-  assert.equal(text(page), 'Beneficiaries New beneficiary No beneficiaries yet. Add the people your spending is for. New beneficiary');
+  assert.equal(text(page), 'Beneficiaries New beneficiary Import beneficiaries No beneficiaries yet. Add the people your spending is for. New beneficiary');
   assert.equal(/id="benQ"|class="strip/.test(page), false);
   assert.match(page, /<div class="empty"><svg[\s\S]*?<\/svg><p>No beneficiaries yet\. Add the people your spending is for\.<\/p><button type="button" data-add="beneficiary">/);
   await p.press({ dataset: { add: 'beneficiary' } });

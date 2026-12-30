@@ -185,8 +185,8 @@ function scheduleText_(recurring) {
 
 // ── create_recurring, update_recurring, stop_recurring ────────────────────────
 
-function recurringContext_(currentPayeeId) {
-  return { categories: categoryIndex_(), scopes: scopeMembers_(), accounts: readAccounts_(), payees: readPayees_(), currentPayeeId: currentPayeeId };
+function recurringContext_(currentPayeeId, currentProjectId) {
+  return { categories: categoryIndex_(), scopes: scopeMembers_(), accounts: readAccounts_(), payees: readPayees_(), currentPayeeId: currentPayeeId, currentProjectId: currentProjectId };
 }
 
 // The row a new recurring transaction is stored as, stamped and not yet
@@ -208,7 +208,7 @@ function createRecurring_(body) {
       return { ok: true, data: { id: String(saved.id), updated_at: isoText_(saved.updated_at), already_saved: true, message: 'Already saved.' } };
     }
   }
-  const checked = validateRecurring_(body, recurringContext_(''));
+  const checked = validateRecurring_(body, recurringContext_('', ''));
   if (checked.ok !== true) return checked;
 
   // Every check has passed: a payee typed for the first time is added now.
@@ -228,7 +228,7 @@ function updateRecurring_(body) {
   if (row === undefined) return { ok: false, error: 'recurring_not_found' };
   const stale = checkFresh_(row, body.expected_updated_at);
   if (stale !== null) return stale;
-  const checked = validateRecurring_(body, recurringContext_(textOf_(row.payee_id)));
+  const checked = validateRecurring_(body, recurringContext_(textOf_(row.payee_id), textOf_(row.project_id)));
   if (checked.ok !== true) return checked;
   if (checked.recurring.amount !== roundMoney_(Number(row.amount) || 0) && recurringLocked_(row)) return { ok: false, error: 'recurring_amount_locked' };
 

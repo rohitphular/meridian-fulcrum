@@ -85,10 +85,12 @@ const STATES = [
     trail: ['Payees', 'Corner Grocer', 'Edit payee'], form: '#payForm', close: escape },
   { name: 'beneficiaries', open: () => go('beneficiaries'), trail: [], list: true },
   { name: 'beneficiaries: new beneficiary', open: async () => { await go('beneficiaries'); await app.page.click('#benNew'); await app.settled(); }, trail: ['Beneficiaries', 'New beneficiary'], form: '#benForm', close: escape },
+  { name: 'projects', open: () => go('projects'), trail: [], list: true },
+  { name: 'projects: new project', open: async () => { await go('projects'); await app.page.click('#proNew'); await app.settled(); }, trail: ['Projects', 'New project'], form: '#proForm', close: escape },
   { name: 'categories', open: () => go('categories:spending'), trail: [] },
   ...[['income', 'Income'], ['transfer', 'Transfer'], ['adjustment', 'Adjustment']].map(([key, label]) => ({ name: 'categories: ' + key, open: () => go('categories:' + key), trail: ['Categories', label] })),
   ...[['general', 'General'], ['rates', 'Rates'], ['data', 'Data'], ['security', 'Security'], ['about', 'About']].map(([key, label]) => ({ name: 'settings: ' + key, open: () => go('settings:' + key), trail: ['Settings', label] })),
-  { name: 'settings: data: import', open: async () => { await go('settings:data'); await app.page.click('#setImport button[data-go]'); await app.settled(); }, trail: ['Settings', 'Data', 'Import accounts'] },
+  { name: 'settings: data: import', open: async () => { await go('settings:data'); await app.page.click('#setImport button[data-go]'); await app.settled(); }, trail: ['Settings', 'Data', 'Import projects'] },
 ];
 
 // Runs in the page: what breaks one of the five rules on the screen in front.
@@ -316,7 +318,7 @@ test('Insights: every level opened is a place in the trail, with a link of its o
   await go('settings:data');
   await page.click('#setImport button[data-go]');
   await app.settled();
-  assert.deepEqual(await trail(), ['Settings', 'Data', 'Import accounts']);
+  assert.deepEqual(await trail(), ['Settings', 'Data', 'Import projects']);
   await page.click('#view .ph .crumbs a', 'Data');
   await app.settled();
   assert.deepEqual(await trail(), ['Settings', 'Data']);

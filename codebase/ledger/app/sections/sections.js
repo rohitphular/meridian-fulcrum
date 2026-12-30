@@ -22,6 +22,7 @@ import { renderGoals } from './goals.js';
 import { renderHome } from './home.js';
 import { renderInsights } from './insights.js';
 import { renderPayees } from './payees.js';
+import { renderProjects } from './projects.js';
 import { renderRecurring } from './recurring.js';
 import { renderSettings } from './settings.js';
 import { renderTransactions } from './transactions.js';
@@ -38,6 +39,7 @@ export const SECTIONS = [
   { key: 'insights', label: 'Insights', icon: 'bars', render: renderInsights },
   { key: 'payees', label: 'Payees', icon: 'store', render: renderPayees },
   { key: 'beneficiaries', label: 'Beneficiaries', icon: 'users', render: renderBeneficiaries },
+  { key: 'projects', label: 'Projects', icon: 'briefcase', render: renderProjects },
   { key: 'categories', label: 'Categories', icon: 'tag', render: renderCategories },
   { key: 'settings', label: 'Settings', icon: 'sliders', render: renderSettings },
 ];

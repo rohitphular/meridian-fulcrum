@@ -6,6 +6,7 @@ import { loadOptions } from '../core/options.js';
 import { importButton } from './import-table.js';
 import { pageHead, statStrip, disclosure, badge, badges, card, kindChip, message, emptyState, button, icon, showMsg, listColumns, recordHead, recordCells, cardHead, warning } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
+import { projectField } from './project-field.js';
 import { chosenSides, blocked, needsSecond, payeeList, startConfirm, newRequestId } from './add.js';
 
 // Answers that mean the form on screen is out of date: the screen is loaded again.
@@ -39,24 +40,22 @@ export function recurringReadable(data) {
     && form.defaults !== null && typeof form.defaults === 'object' && form.ends_by_account !== null && typeof form.ends_by_account === 'object';
 }
 
-// The subcategories the form offers: the add form's, narrowed to the ones the
-// server says may recur, in the add form's order.
+// The subcategories the form offers: the add form's that the server says may recur, in its order.
 export function recurringCategories(info, addForm) {
   return addForm.categories.filter(row => info.subcategory_keys.includes(row.subcategory_key));
 }
 
-// What a new form starts with: the server's defaults, on `sub` when that is
-// one that may recur, else on the first that may.
+// What a new form starts with: the server's defaults, on `sub` when that may recur, else on the first that may.
 export function newDraft(info, categories, sub = null) {
   const first = categories.find(row => row.subcategory_key === sub) ?? categories[0];
-  return { name: '', subcategory_key: first === undefined ? '' : first.subcategory_key, from: '', to: '', amount: '', payee: '', ...info.defaults };
+  return { name: '', subcategory_key: first === undefined ? '' : first.subcategory_key, from: '', to: '', amount: '', payee: '', ...(info.project ? { project_id: '' } : {}), ...info.defaults };
 }
 
 // What the form holds for one being edited, from its `form` in view_recurring.
 export function editDraft(item) {
   const f = item.form;
   return { name: f.name, subcategory_key: f.subcategory_key, from: f.from_account_id, to: f.to_account_id, amount: f.amount, payee: f.payee_name,
-    frequency: f.frequency, day_of_month: f.day_of_month, day_of_week: f.day_of_week, month_of_year: f.month_of_year, start_on: f.start_on, end_on: f.end_on };
+    frequency: f.frequency, day_of_month: f.day_of_month, day_of_week: f.day_of_week, month_of_year: f.month_of_year, start_on: f.start_on, end_on: f.end_on, project_id: f.project_id };
 }
 
 // The frequency the form stands on: the draft's when the server lists it, else the first.
@@ -64,8 +63,7 @@ export function chosenFrequency(info, draft) {
   return info.frequencies.find(entry => entry.value === draft.frequency) ?? info.frequencies[0];
 }
 
-// Where Ends starts for the account money goes into: the end date the server
-// gives for a debt that has one, else empty.
+// Where Ends starts for the account money goes into: the end date the server gives for a debt that has one, else empty.
 export function endDefault(info, accountId) {
   return info.ends_by_account[accountId] ?? '';
 }
@@ -80,6 +78,7 @@ export function recurringBody(draft, category, frequency) {
   if (category.to !== null) body.to_account_id = chosen.to;
   frequency.fields.forEach(field => { body[field] = draft[field] ?? ''; });
   if (category.payee) body.payee_name = draft.payee ?? '';
+  if (draft.project_id !== undefined) body.project_id = draft.project_id;
   return body;
 }
 
@@ -221,6 +220,7 @@ function _form(r, d, addForm, categories, limits) {
       + `<input id="recPayee" data-field="payee" list="recPayees" autocomplete="off" autocapitalize="words"${maxLength(limits, 'name')} placeholder="${esc(category.payee.placeholder)}" value="${esc(draft.payee)}">`
       + `<datalist id="recPayees">${payeeList(addForm, category).map(payee => `<option value="${esc(payee.name)}"></option>`).join('')}</datalist>`
       + `<span class="hint">${esc(info.payee_hint)}</span></div>` : '')
+    + projectField(info.project, 'recProject', draft.project_id, { wide: true })
     + `<div class="field wide"><div class="ctl">${ends}</div></div>`
     + '</div></form>';
 }

@@ -69,7 +69,7 @@ test('Recurring is a section after Accounts, a month screen under More on a phon
   const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
-  assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings']);
+  assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'recurring');
   assert.deepEqual([entry.label, entry.month, hasIcon(entry.icon), typeof entry.render], ['Recurring', true, true, 'function']);
   const dock = dockLayout(dockKeys(keys));   // the dock also holds the shortcut to the form (0.39)
@@ -235,7 +235,7 @@ test('the edit form: the stored values, a fixed amount once confirmed, and Stop 
   const s = server();
   const rent = s.view().all.items.find(item => item.name === 'Rent <OakHill>');
   assert.deepEqual(editDraft(rent), { name: 'Rent <OakHill>', subcategory_key: 'rent', from: s.ids.bank, to: '', amount: '1000', payee: 'OakHill Lettings',
-    frequency: 'monthly', day_of_month: '1', day_of_week: '', month_of_year: '', start_on: '2026-08-01', end_on: '' });
+    frequency: 'monthly', day_of_month: '1', day_of_week: '', month_of_year: '', start_on: '2026-08-01', end_on: '', project_id: '' });
   const form = (data, item, extra = {}) => recurringPage(screen(data, { form: { id: item.id, sub: null, draft: editDraft(item), error: '', stopping: false, endTouched: false, ...extra } }), s.options());
   let html = form(s.view(), rent);
   assert.ok(html.includes('<h1>Edit Rent &lt;OakHill&gt;</h1>') && html.includes('value="OakHill Lettings"'));

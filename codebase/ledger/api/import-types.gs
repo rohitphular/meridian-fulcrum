@@ -1,8 +1,8 @@
 // =============================================================================
-// LEDGER — Import: what can be imported (since 0.40). One screen, six kinds
-// of file: accounts, payees, recurring transactions, transactions of several
-// accounts, a budget (0.60), and a bank's statement into one account (import-core.gs, as
-// before). For each of the first five: its columns, what goes in each, an
+// LEDGER — Import: what can be imported (since 0.40). One screen, eight
+// kinds of file: projects and beneficiaries (0.61), accounts, payees, recurring
+// transactions, transactions of several accounts, a budget (0.60), and a bank's
+// statement into one account (import-core.gs, as before). For each but the last: its columns, what goes in each, an
 // example, and the template the screen offers to download. Every word the
 // screen shows for them is here. Nothing here reads a file or writes.
 // =============================================================================
@@ -34,19 +34,25 @@ const IMPORT_TEMPLATE_MIME = 'text/csv;charset=utf-8';
 //   one/many — what a row of it is
 function importTypeDefs_() {
   return [
-    { key: 'accounts', label: '1. Accounts, with opening balances', title: 'Import accounts', entry: 'Import accounts', one: 'account', many: 'accounts',
+    { key: 'projects', label: '1. Projects', title: 'Import projects', entry: 'Import projects', one: 'project', many: 'projects',
+      back_section: 'projects', back_label: 'Back to Projects',
+      intro: 'Bring your projects (homes, trips, pieces of work) in from a CSV file: one row each. The other files can then name them. Nothing is saved until you have seen every row and pressed Import.' },
+    { key: 'beneficiaries', label: '2. Beneficiaries', title: 'Import beneficiaries', entry: 'Import beneficiaries', one: 'beneficiary', many: 'beneficiaries',
+      back_section: 'beneficiaries', back_label: 'Back to Beneficiaries',
+      intro: 'Bring the people your spending is for in from a CSV file: one row each. Someone already there is brought up to date with what the file says. Nothing is saved until you have seen every row and pressed Import.' },
+    { key: 'accounts', label: '3. Accounts, with opening balances', title: 'Import accounts', entry: 'Import accounts', one: 'account', many: 'accounts',
       back_section: 'accounts', back_label: 'Back to Accounts',
       intro: 'Bring your accounts in from a CSV file: one row per account, with what it held on the day you start from. Nothing is saved until you have seen every row and pressed Import.' },
-    { key: 'payees', label: '2. Payees', title: 'Import payees', entry: 'Import payees', one: 'payee', many: 'payees',
+    { key: 'payees', label: '4. Payees', title: 'Import payees', entry: 'Import payees', one: 'payee', many: 'payees',
       back_section: 'payees', back_label: 'Back to Payees',
       intro: 'Bring a list of payees in from a CSV file: one row per payee. Only the name is needed. Nothing is saved until you have seen every row and pressed Import.' },
-    { key: 'recurring', label: '3. Recurring transactions', title: 'Import recurring', entry: 'Import recurring', one: 'recurring transaction', many: 'recurring transactions',
+    { key: 'recurring', label: '5. Recurring transactions', title: 'Import recurring', entry: 'Import recurring', one: 'recurring transaction', many: 'recurring transactions',
       back_section: 'recurring', back_label: 'Back to Recurring',
       intro: 'Bring what comes round (pay, rent, bills, repayments) in from a CSV file: one row each. Its accounts must be there already. Nothing is saved until you have seen every row and pressed Import.' },
-    { key: 'transactions', label: '4. Transactions, several accounts in one file', title: 'Import transactions', entry: 'Import transactions', one: 'transaction', many: 'transactions',
+    { key: 'transactions', label: '6. Transactions, several accounts in one file', title: 'Import transactions', entry: 'Import transactions', one: 'transaction', many: 'transactions',
       back_section: 'transactions', back_label: 'Back to Transactions',
       intro: 'Bring transactions of any of your accounts in from one CSV file: each row names its account and its category. A transfer is one row. Nothing is saved until you have seen every row and pressed Import.' },
-    { key: 'budget', label: '5. Budget, a target for each category', title: 'Import budget', entry: 'Import budget', one: 'budget target', many: 'budget targets',
+    { key: 'budget', label: '7. Budget, a target for each category', title: 'Import budget', entry: 'Import budget', one: 'budget target', many: 'budget targets',
       back_section: 'budget', back_label: 'Back to Budget',
       intro: 'Bring your monthly targets in from a CSV file: one row for each spending category and the month its target starts. A target carries on until a later month has its own. Nothing is saved until you have seen every row and pressed Import.' },
     { key: IMPORT_TYPE_STATEMENT, label: 'Bank statement, into one account', title: IMPORT_TITLE, entry: IMPORT_TITLE, one: 'transaction', many: 'transactions',
@@ -72,9 +78,9 @@ function importEntry_(key) {
 function importTableWords_() {
   return {
     type_label:    'What to import',
-    order_text:    'Loading your data for the first time? Import in this order: accounts, then payees, then recurring transactions and transactions. A budget can come at any time. A row that names an account that is not there yet is refused, and no account is made for it.',
+    order_text:    'Loading your data for the first time? Import in this order: projects, beneficiaries, accounts, payees, recurring transactions, then transactions. A budget can come at any time. A row that names a project or an account that is not there yet is refused, and none is made for it.',
     columns_title: 'Columns of the file',
-    columns_hint:  'The first row of the file holds the column names, in any order; other columns are ignored. Accounts, categories, payees and people are named as the app shows them: capitals and spaces do not matter, the spelling does.',
+    columns_hint:  'The first row of the file holds the column names, in any order; other columns are ignored. Accounts, projects, categories, payees and people are named as the app shows them: capitals and spaces do not matter, the spelling does.',
     column_headings: { name: 'Column', needed: 'Needed', help: 'What goes in it', example: 'Example' },
     needed:        'Needed',
     optional:      'Optional',
@@ -93,7 +99,7 @@ function importTableWords_() {
     status:        { ok: 'OK', update: 'Update', exists: 'Already there', refused: 'Refused' },
     settings: {
       title: 'Import from CSV',
-      hint:  'Load accounts, payees, recurring transactions, transactions and a budget from CSV files. Each kind has a template to download, and nothing is saved until you have seen every row.',
+      hint:  'Load projects, beneficiaries, accounts, payees, recurring transactions, transactions and a budget from CSV files. Each kind has a template to download, and nothing is saved until you have seen every row.',
       label: 'Import from CSV',
     },
   };
@@ -142,6 +148,32 @@ function importColumns_(typeKey, lists) {
   const termLabel = {};
   termFieldDefs_().forEach(function(field) { termLabel[field.key] = field.label; });
   const names = function(rows, column) { return rows.map(function(row) { return textOf_(row[column]); }); };
+  const project = { key: 'project', name: 'Project', help: 'The project everything on it is for: the name of an open one, already there. Empty means none.', examples: ['', ''] };
+  const notes = { key: 'notes', name: 'Notes', help: 'Anything worth remembering.', examples: ['', ''] };
+
+  if (typeKey === 'projects') {
+    return [
+      { key: 'name', name: 'Name', required: true, help: 'What it is called. No two projects share a name, closed ones included.', examples: ['Harbour Flat', 'Lakes trip 2027'] },
+      { key: 'type', name: 'Type', required: true, help: importOneOf_(projectTypes_().map(function(type) { return type.label; })), examples: ['Property', 'Trip'] },
+      { key: 'starts', name: 'Starts on', aliases: ['start on', 'start'], help: 'Optional. ' + day, examples: ['', '2027-05-01'] },
+      { key: 'ends', name: 'Ends on', aliases: ['end on', 'end'], help: 'Optional, not before it starts. ' + day, examples: ['', '2027-05-08'] },
+      { key: 'budget', name: 'Budget', num: true, help: 'Optional: what it may cost in all, greater than zero.', examples: ['', '900.00'] },
+      { key: 'currency', name: 'Currency', aliases: ['budget currency'], help: 'The currency of the budget. Empty means the currency Ledger shows. ' + importOneOf_(names(lists.currencies, 'currency_code')), examples: ['', 'GBP'] },
+      notes,
+    ];
+  }
+
+  if (typeKey === 'beneficiaries') {
+    const yesNo = 'Yes or No. Empty leaves it as it is.';
+    return [
+      { key: 'name', name: 'Name', required: true, help: 'The person, as you want them shown. A name that is already there is brought up to date.', examples: ['Asha', 'Ben'] },
+      { key: 'relationship', name: 'Relationship', help: importOneOf_(RELATIONSHIP_VALUES.filter(function(key) { return key !== SELF_RELATIONSHIP; }).map(relationshipLabel_)) + ' Empty leaves it as it is.', examples: ['Partner', 'Child'] },
+      { key: 'dependent', name: 'Dependent', help: 'You support them financially. ' + yesNo, examples: ['No', 'Yes'] },
+      { key: 'household', name: 'Lives with me', aliases: ['household', 'lives with you'], help: yesNo, examples: ['Yes', 'Yes'] },
+      { key: 'birth_year', name: 'Birth year', num: true, help: 'Four digits. Empty leaves it as it is.', examples: ['', '2015'] },
+      notes,
+    ];
+  }
 
   if (typeKey === 'accounts') {
     return [
@@ -163,7 +195,8 @@ function importColumns_(typeKey, lists) {
       { key: 'term_months', name: termLabel.term_months, aliases: ['term'], num: true, help: 'A whole number of months.', examples: ['', ''] },
       { key: 'end_on', name: termLabel.end_on, help: 'The day a loan or a deposit ends. ' + day, examples: ['', ''] },
       { key: 'linked', name: termLabel.linked_account_id, help: 'For a mortgage: the name of the property account it is secured on, already there or in an earlier row of this file.', examples: ['', ''] },
-      { key: 'notes', name: 'Notes', help: 'Anything worth remembering.', examples: ['', ''] },
+      project,
+      notes,
     ];
   }
 
@@ -178,7 +211,8 @@ function importColumns_(typeKey, lists) {
       { key: 'beneficiary', name: 'Paid directly to', aliases: ['person', 'beneficiary'],
         help: 'Set when this payee is one of the people you spend on. ' + importOneOf_(names(lists.beneficiaries, 'beneficiary_value')), examples: ['', ''] },
       { key: 'debt', name: 'Debt account', aliases: ['interest and fees belong to'], help: 'For a lender: the name of the open debt its interest and fees belong to.', examples: ['', ''] },
-      { key: 'notes', name: 'Notes', help: 'Anything worth remembering.', examples: ['', ''] },
+      project,
+      notes,
     ];
   }
 
@@ -213,7 +247,8 @@ function importColumns_(typeKey, lists) {
       { key: 'start', name: 'Starts on', aliases: ['start on', 'start'], required: true, help: 'The first day it can fall on. ' + day, examples: [dayText, dayText] },
       { key: 'end', name: 'Ends on', aliases: ['end on', 'end'], help: 'The last day it can fall on; empty when it has no end.', examples: ['', ''] },
       { key: 'payee', name: 'Payee', help: 'For income and spending only. A name that is not a payee yet is added with the import.', examples: ['Example Lettings', ''] },
-      { key: 'notes', name: 'Notes', help: 'Anything worth remembering.', examples: ['', ''] },
+      project,
+      notes,
     ]);
   }
 
@@ -239,6 +274,7 @@ function importColumns_(typeKey, lists) {
     { key: 'for', name: 'For', aliases: ['who for'],
       help: 'Spending only: who it was for, as names (shared evenly) or with shares that add up to 100: Name 50%, Name 50%. Empty means you. ' + importOneOf_(names(lists.beneficiaries, 'beneficiary_value')),
       examples: ['', ''] },
+    { key: 'project', name: 'Project', help: 'The project it is for: the name of an open one, already there. Empty on a new transaction takes the project of its account or its payee; empty on one already there leaves it as it is.', examples: ['', ''] },
     { key: 'other', name: 'Other account', help: 'Only for a category with two accounts (a transfer, a repayment): the other one. Write such a row once, from either account, never from both.', examples: ['', 'Sample Card'] },
     { key: 'other_amount', name: 'Other amount', num: true, help: 'Only when the two accounts hold different currencies: what arrived in, or left, the other account, in its currency, with no sign.', examples: ['', ''] },
   ]);

@@ -4,6 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { pageHead, toolbar, card, chip, message, warning, emptyState, button, icon, showMsg, statStrip, disclosure, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
+import { importButton } from './import-table.js';
 import { trailOf } from '../core/trail.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
@@ -81,7 +82,7 @@ function _page() {
       trailOf('beneficiaries', editing === undefined ? [{ label: title }] : [{ label: editing.name, go: 'beneficiaries:open:' + editing.beneficiary_key }, { label: title }], _title()))
       + '<div id="benAdd"></div>';
   }
-  const acts = canAdd(d) ? button(d.add.label, { id: 'benNew', iconName: 'plus', variant: 'primary' }) : '';
+  const acts = (canAdd(d) ? button(d.add.label, { id: 'benNew', iconName: 'plus', variant: 'primary' }) : '') + importButton(d.import_action);
   const top = '<div id="benAdd"></div>';
   if (d.count === 0) return pageHead(_title(), '', acts) + top + card('', emptyState(d.empty_icon ?? 'users', d.empty_text, canAdd(d) ? button(d.add.label, { iconName: 'plus', data: { add: 'beneficiary' } }) : ''));
   return pageHead(_title(), ' ', acts)

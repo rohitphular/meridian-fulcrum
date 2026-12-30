@@ -274,7 +274,7 @@ test('edit a two-currency transfer: both amounts come back and both are saved', 
   const was = saved(post({ ...move('move-money', ids.bank, ids.rupees, '500', '57500'), description: 'To India' })).transaction;
   const got = saved(runtime.get({ action: 'get_transaction', id: was.id }));
   assert.deepEqual(got, {
-    id: was.id, updated_at: was.updated_at, payee_id: '', payee_name: '', beneficiaries: [], split_text: '', subcategory_key: 'move-money', kind_key: 'transfer',
+    id: was.id, updated_at: was.updated_at, payee_id: '', project_id: '', payee_name: '', beneficiaries: [], split_text: '', subcategory_key: 'move-money', kind_key: 'transfer',
     from_account_id: ids.bank, from_amount: '500.00', to_account_id: ids.rupees, to_amount: '57500.00',
     amount: '500.00', amount2: '57500.00', occurred_at: '2026-12-20T18:30', timezone: 'Europe/London', description: 'To India', month: '2026-12', note: '',
   });
@@ -370,7 +370,7 @@ test('nothing reads the transactions tab without liveRows_', () => {
       if (match[1].includes('function ')) continue;                                             // readTransactions_'s own definition
       if (match[2].startsWith('sheetToObjects')) { assert.ok(['accounts-core.gs', 'window-core.gs'].includes(file), file); continue; }   // its one read of the tab, and the prune, which removes deleted rows too
       if (['import-rows.gs', 'import-refs.gs'].includes(file) && match[1].endsWith('const all = ')) continue;   // the import's duplicate check and its Refs, which tell a deleted import apart (0.29, 0.59)
-      if (['transactions-bulk.gs', 'transactions-restore.gs'].includes(file) && match[1].endsWith(' every = ')) continue;      // a restore and Recently deleted are about the deleted rows (0.34)
+      if (['transactions-bulk.gs', 'transactions-restore.gs', 'projects-core.gs'].includes(file) && match[1].endsWith(' every = ')) continue;      // a restore and Recently deleted are about the deleted rows (0.34)
       reads++;
       assert.ok(match[1].endsWith('liveRows_('), `${file}: ${match[0]}`);
     }

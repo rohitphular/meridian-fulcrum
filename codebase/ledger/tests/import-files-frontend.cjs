@@ -258,7 +258,7 @@ test('Accounts, Payees, Recurring and Settings each offer the server\u2019s way 
   const s = server();
   const card = importCard({ status: 'ok', data: s.runtime.get({ action: 'view_settings' }).data });
   // The card's header, its one button, and what it is for behind the card's disclosure (0.46).
-  assert.match(card, /^<div class="card" id="setImport"><div class="card-h"><h2>Import from CSV<\/h2><\/div><div class="ctl"><button type="button" data-go="import:accounts"><svg[\s\S]*<\/svg>Import from CSV<\/button><\/div><details class="how"><summary>About this<\/summary><div class="how-b"><p>[^<]+<\/p><\/div><\/details><\/div>$/);
+  assert.match(card, /^<div class="card" id="setImport"><div class="card-h"><h2>Import from CSV<\/h2><\/div><div class="ctl"><button type="button" data-go="import:projects"><svg[\s\S]*<\/svg>Import from CSV<\/button><\/div><details class="how"><summary>About this<\/summary><div class="how-b"><p>[^<]+<\/p><\/div><\/details><\/div>$/);
   assert.equal(importCard({ status: 'ok', data: {} }), '');
   assert.equal(importCard({ status: 'loading', data: null }), '');
   assert.equal(/Import from CSV|import:accounts/.test(read('app/sections/settings.js')), false);

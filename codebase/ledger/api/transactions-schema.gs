@@ -13,7 +13,11 @@
 // line imported again is found by it and adds nothing; or the Ref its row has
 // in a file (import-refs.gs). Empty on every other.
 const TRANSACTION_COLUMNS = ['occurred_at', 'timezone', 'subcategory_key', 'from_account_id', 'from_amount',
-  'to_account_id', 'to_amount', 'payee_id', 'description', 'area', 'city', 'country', 'recurring_id', 'request_id', 'import_ref'];
+  'to_account_id', 'to_amount', 'payee_id', 'description', 'area', 'city', 'country', 'recurring_id', 'request_id', 'import_ref',
+  'project_id'];
+// project_id (0.61) names the project it belongs to (projects-core.gs), worked
+// out when it is saved and kept: a change of the account or the payee later
+// moves nothing that is already recorded.
 // What a request_id looks like: a UUID, as crypto.randomUUID() makes one.
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // A tab named `transactions` without these belongs to the old app (see getOrCreateSheet).

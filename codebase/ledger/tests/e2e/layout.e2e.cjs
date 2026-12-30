@@ -55,7 +55,7 @@ async function at(one, [width, height], key) {
 
 // ── The title row ─────────────────────────────────────────────────────────────
 
-const MAIN = { transactions: 'New transaction', accounts: 'New account', recurring: 'New recurring transaction', goals: 'New goal', payees: 'New payee', beneficiaries: 'New beneficiary' };
+const MAIN = { transactions: 'New transaction', accounts: 'New account', recurring: 'New recurring transaction', goals: 'New goal', payees: 'New payee', beneficiaries: 'New beneficiary', projects: 'New project' };
 
 test('from 1280px up the main button shares the title\u2019s row, at its right, and is the first thing the keyboard reaches', attempt(() => app, async () => {
   for (const size of WIDTHS) {
@@ -421,7 +421,7 @@ test('under 1440px the toolbar\u2019s other actions are their icons alone, each 
 test('every amount is set in tabular figures, and each screen has at most one primary button', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  await app.visit(['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'categories', 'settings'], async (name, key) => {
+  await app.visit(['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'], async (name, key) => {
     await app.idle();
     const seen = await page.eval(`(() => { const view = document.getElementById('view'); const on = n => n.getBoundingClientRect().width > 0;
       const money = [...view.querySelectorAll('.amt, .big, .stat b, .strip dd b, .hero-side b, .head b, .bud-v, .ins-sv, td.n')].filter(on);

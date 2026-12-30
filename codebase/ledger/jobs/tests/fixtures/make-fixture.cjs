@@ -32,18 +32,20 @@ runtime.ctx.bumpDataVersion_();
 post({ action: 'update_setting', key: 'home_timezone', value: 'Europe/London' });
 
 const account = fields => post({ action: 'create_account', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).id;
+// A project (0.61) named by an account and by a transaction: one row in `projects`.
+const project = post({ action: 'create_project', name: 'Flat works', type_key: 'property', starts_on: '2026-09-01', budget_amount: '4000', currency_code: 'GBP', notes: 'New windows', request_id: '2d7e9a4c-6b1f-4c3a-8d52-9e0f1a2b3c4d' }).id;
 const ids = {
   bank: account({ name: 'Northern Current', institution: 'Northern Bank', opening_balance: '1234.50' }),
   rupees: account({ name: 'Rupee Savings', subtype_key: 'savings', currency_code: 'INR', opening_balance: '35200' }),
   card: account({ name: 'Blue Card', subtype_key: 'credit-card', opening_balance: '-463.20', terms: { interest_rate: '29.9', credit_limit: '500', statement_day: '12' } }),
-  property: account({ name: 'Flat', subtype_key: 'property', currency_code: 'INR', ownership_percent: '50', opening_balance: '9000000' }),
+  property: account({ name: 'Flat', subtype_key: 'property', currency_code: 'INR', ownership_percent: '50', opening_balance: '9000000', project_id: project }),
 };
 post({ action: 'create_valuation', account_id: ids.property, valued_on: '2026-09-01', value: '12500000', note: 'estimate' });
 
 const add = fields => post({ action: 'create_transaction', ...fields }).id;
 const tx = {
   salary: add({ subcategory_key: 'monthly-pay', to_account_id: ids.bank, to_amount: '6400', occurred_at: '2026-11-01T09:00', payee_name: 'Acme Works', description: 'Salary' }),
-  groceries: add({ subcategory_key: 'groceries', from_account_id: ids.bank, from_amount: '54.20', occurred_at: '2026-11-03T18:30', payee_name: 'Corner Shop', description: 'Weekly shop' }),
+  groceries: add({ subcategory_key: 'groceries', from_account_id: ids.bank, from_amount: '54.20', occurred_at: '2026-11-03T18:30', payee_name: 'Corner Shop', description: 'Weekly shop', project_id: project }),
   express: add({ subcategory_key: 'groceries', from_account_id: ids.card, from_amount: '23.10', occurred_at: '2026-11-03T19:10', payee_name: 'Corner Shop Express', beneficiaries: ['rohit', 'reena'] }),
   dinner: add({ subcategory_key: 'eating-out', from_account_id: ids.card, from_amount: '31', occurred_at: '2026-11-05T20:00', description: '=not a formula' }),
   // Two currencies: pounds leave, rupees arrive.
@@ -96,6 +98,6 @@ const payee = name => payees.find(row => row.name === name);
 post({ action: 'merge_payee', from_id: payee('Corner Shop Express').id, into_id: payee('Corner Shop').id, expected_updated_at: payee('Corner Shop Express').updated_at });
 snap('merged');
 
-const out = { timezone: 'Europe/London', ids: { ...ids, tx, payee_merged: payee('Corner Shop Express').id, payee_kept: payee('Corner Shop').id }, snapshots };
+const out = { timezone: 'Europe/London', ids: { ...ids, tx, project, payee_merged: payee('Corner Shop Express').id, payee_kept: payee('Corner Shop').id }, snapshots };
 fs.writeFileSync(path.join(__dirname, 'ledger-sheet.json'), JSON.stringify(out, null, 1) + '\n');
 console.log('wrote ledger-sheet.json: ' + Object.keys(snapshots).map(name => name + '=' + Object.keys(snapshots[name].tabs).length + ' tabs').join(' '));

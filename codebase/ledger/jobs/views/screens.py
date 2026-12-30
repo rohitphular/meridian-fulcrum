@@ -299,6 +299,9 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
     def payee_of(row: dict[str, Any]) -> str:
         return book.payees.get(row["payee_id"] or "", "")
 
+    def project_of(row: dict[str, Any]) -> str:
+        return book.projects.get(row["project_id"] or "", "")
+
     def split_of(row: dict[str, Any], kind: str) -> list[dict[str, Any]]:
         if kind != SPENDING:
             return []
@@ -322,7 +325,7 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
             continue
         if needle != "":
             name = text_of(row["subcategory_key"]) if category is None else text_of(category["subcategory_value"])
-            if not any(needle in text.lower() for text in (payee_of(row), text_of(row["description"]), name, *_search_sides(book, row))):
+            if not any(needle in text.lower() for text in (payee_of(row), text_of(row["description"]), name, project_of(row), *_search_sides(book, row))):
                 continue
         entries.append((row, category, split))
     # Newest first; the same minute, the one entered last first. Stable, as the sheet's sort is.
@@ -388,13 +391,15 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
         payee_name = payee_of(row)
         accounts_text = " \u2192 ".join(text_of(account["name"]) for account in (source, target) if account is not None)
         for_whom = who_for(split)
-        line = ["" if payee_name == "" and description == "" else subcategory, accounts_text, "" if payee_name == "" else description, "" if for_whom == "" else "for " + for_whom]
+        project = project_of(row)
+        line = ["" if payee_name == "" and description == "" else subcategory, accounts_text, "" if payee_name == "" else description, "" if for_whom == "" else "for " + for_whom, project]
         closed = next((account for account in (source, target) if account is not None and account["is_active"] is not True), None)
         converted_text = _converted_text(book, from_amount, from_currency, day) if has_from else _converted_text(book, to_amount, to_currency, day)
         converted = converted or converted_text != ""
         group["rows"].append(
             {
                 "id": row["id"],
+                "project_name": project,
                 "updated_at": _stamp(row["updated_at"]),
                 "kind_key": kind,
                 "kind_value": "" if kind not in KIND_ICONS else text_of(category["kind_value"]),
@@ -406,7 +411,7 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
                 "line": " \u00b7 ".join(part for part in line if part != ""),
                 "cells": {
                     "what": payee_name if payee_name != "" else subcategory if description == "" else description,
-                    "detail": " \u00b7 ".join(part for part in ("" if payee_name == "" else description, "" if for_whom == "" else "for " + for_whom) if part != ""),
+                    "detail": " \u00b7 ".join(part for part in ("" if payee_name == "" else description, "" if for_whom == "" else "for " + for_whom, project) if part != ""),
                     "category": subcategory,
                     "account": accounts_text,
                 },

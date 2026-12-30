@@ -121,6 +121,7 @@ function viewPayees_(params) {
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
   const types = payeeTypes_(), channels = payeeChannels_();
   const payees = readPayees_();
+  const projectNames = projectNames_();
   // The people a payee can be: the ones in use, and a retired one a payee still names.
   const linked = {};
   payees.forEach(function(row) { linked[textOf_(row.beneficiary_key)] = true; });
@@ -327,11 +328,12 @@ function viewPayees_(params) {
         { label: 'Used', text: stat.used === 0 ? 'Not used' : stat.used === 1 ? 'Once' : stat.used + ' times' },
         { label: 'First used', text: stat.firstDay === '' ? PAYEE_DASH : shortDay_(stat.firstDay) },
       ].concat(person === '' ? [] : [{ label: 'Paid directly to', text: Object.prototype.hasOwnProperty.call(beneficiaryName, person) ? beneficiaryName[person] : person }])
-        .concat(account === undefined ? [] : [{ label: 'Interest and fees', text: textOf_(account.name) }]),
+        .concat(account === undefined ? [] : [{ label: 'Interest and fees', text: textOf_(account.name) }])
+        .concat(Object.prototype.hasOwnProperty.call(projectNames, textOf_(row.project_id)) ? [{ label: 'Project', text: projectNames[textOf_(row.project_id)] }] : []),
       sort: { payee: name.toLowerCase(), type: typeKey === '' ? null : labelOf_(types, typeKey).toLowerCase(), place: area === '' ? null : area.toLowerCase(),
         channel: channel === '' ? null : labelOf_(channels, channel).toLowerCase(), used: stat.used, last: stat.lastDay === '' ? null : stat.lastDay,
         total: spent > 0 ? spent : received > 0 ? received : null },
-      form:        { name: name, payee_type_key: typeKey, channel: channel, area: area, beneficiary_key: person, linked_account_id: account === undefined ? '' : String(account.id) },
+      form:        { name: name, payee_type_key: typeKey, channel: channel, area: area, beneficiary_key: person, linked_account_id: account === undefined ? '' : String(account.id), project_id: textOf_(row.project_id) },
       actions:     actions,
       // Every transaction that names the payee, the ones Postgres alone holds included.
       merge:       { label: 'Merge ' + everUsed, note: older === 0
@@ -441,6 +443,7 @@ function viewPayees_(params) {
       debts:        debts,
       debt_label:   'Interest and fees belong to',
       debt_hint:    'Set on a lender whose interest or fees leave your bank. Debts then counts them against that debt.',
+      project:      projectChoice_(PROJECT_HINTS.payee),
       area_placeholder: 'No single place',
       merge_targets: targets,
       rows:         rows,

@@ -207,6 +207,7 @@ const _LAYERS = {
   },
   payees: s => (s.payees.mode !== null ? (s.payees.mode = null, s.payees.draft = null, s.payees.error = '', true) : false),
   beneficiaries: s => (s.beneficiaries.mode !== null ? (s.beneficiaries.mode = null, s.beneficiaries.draft = null, s.beneficiaries.error = '', true) : false),
+  projects: s => (s.projects.mode !== null ? (s.projects.mode = null, s.projects.draft = null, s.projects.error = '', true) : false),
   settings: s => {
     if (s.settings.clearing === true) { s.settings.clearing = false; return true; }
     if (s.settings.editing !== null) { s.settings.editing = null; return true; }
@@ -254,7 +255,7 @@ export function goUp(s) {
 // no screen of its own.
 const _ROWS = {
   transactions: s => s.transactions, categories: s => s.categories, recurring: s => s.recurring, accounts: s => s.accounts,
-  goals: s => s.goals, payees: s => s.payees, beneficiaries: s => s.beneficiaries,
+  goals: s => s.goals, payees: s => s.payees, beneficiaries: s => s.beneficiaries, projects: s => s.projects,
 };
 
 // Pure: closes the row that is open in the section on screen. True when one was.
@@ -291,6 +292,7 @@ export function layerOpen(s) {
   if (s.section === 'goals') return s.goals.form !== null;
   if (s.section === 'payees') return s.payees.mode !== null;
   if (s.section === 'beneficiaries') return s.beneficiaries.mode !== null;
+  if (s.section === 'projects') return s.projects.mode !== null;
   // (A section of Settings in front on a phone, and a node opened in Insights, are places with entries of their own: 0.55.)
   if (s.section === 'settings') return s.settings.editing !== null;
   return false;

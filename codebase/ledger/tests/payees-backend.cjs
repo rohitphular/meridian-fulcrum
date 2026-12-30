@@ -284,7 +284,7 @@ test('merge A (1 transaction) into B (5): B has 6; A has deleted_at and merged_i
   const from = byName(runtime, 'Apple Store'), into = byName(runtime, 'Apple');
   assert.ok(from.deleted_at !== '' && from.deleted_at === from.updated_at);
   assert.deepEqual([from.merged_into_id, into.merged_into_id, into.deleted_at], [b, '', '']);
-  assert.deepEqual(options(runtime).payees, [{ id: b, name: 'Apple' }]);
+  assert.deepEqual(options(runtime).payees, [{ id: b, name: 'Apple', project_id: '' }]);
   const rows = view(runtime).rows;
   assert.deepEqual(rows.map(row => [row.name, row.used]), [['Apple', 6]]);
   assert.deepEqual(listed(runtime).map(row => row.title), Array(6).fill('Apple'));
@@ -388,7 +388,7 @@ test('get_options: active payees by name, and each subcategory names the ones mo
   const data = options(runtime);
   const id = name => data.payees.find(row => row.name === name).id;
   assert.deepEqual(data.payees.map(row => row.name), ['Aldi', 'Boots', 'Tesco', 'Vega Investments', 'Wahaca']);
-  assert.deepEqual(Object.keys(data.payees[0]), ['id', 'name']);
+  assert.deepEqual(Object.keys(data.payees[0]), ['id', 'name', 'project_id']);
   const form = data.add_form;
   assert.deepEqual(form.payees, data.payees);
   assert.equal(form.payee_hint, 'Pick a payee, or type a new name to add it.');
@@ -409,7 +409,7 @@ test('match_payee: the existing payee and what it was last used for, a new name,
   const match = name => saved(runtime.get({ action: 'match_payee', name }));
   const id = byName(runtime, "Sainsbury's").id;
   assert.deepEqual(match(' SAINSBURYS '), {
-    name: 'SAINSBURYS', match: { id, name: "Sainsbury's", is_active: true }, is_new: false,
+    name: 'SAINSBURYS', match: { id, name: "Sainsbury's", is_active: true, project_id: '' }, is_new: false,
     last: { subcategory_key: 'eating-out', subcategory_value: 'Eating out', from_account_id: ids.bank, to_account_id: '', area: '', city: '', country: '',
       beneficiaries: [], fill_text: "Filled from your last Sainsbury's.", undo_label: 'Undo' },   // the people and the words joined it in 0.34
     hint: "Existing payee: Sainsbury's · last used for Eating out",
@@ -477,7 +477,7 @@ test('view_payees rows: most spent first, with type, channel, place, uses, spent
   const row = data.rows[1];
   assert.deepEqual([row.line, row.used, row.spent, row.received, row.amount_text, row.small_text, row.tone],
     ['Merchant · In person · Isleworth · used 3 times · last 20 Dec 2026', 3, '45.50', '5.00', '£45.50', '+£5.00 received', '']);
-  assert.deepEqual(row.form, { name: 'Tesco', payee_type_key: 'merchant', channel: 'in-person', area: 'Isleworth', beneficiary_key: '', linked_account_id: '' });   // the debt joined the form in task 13
+  assert.deepEqual(row.form, { name: 'Tesco', payee_type_key: 'merchant', channel: 'in-person', area: 'Isleworth', beneficiary_key: '', linked_account_id: '', project_id: '' });   // the debt joined the form in task 13
   assert.deepEqual(row.actions, [{ key: 'edit', label: 'Edit', icon: 'pencil' }, { key: 'merge', label: 'Merge into…', icon: 'merge' }, { key: 'retire', label: 'Retire', icon: 'stop' }]);
   assert.deepEqual(row.merge, { label: 'Merge 3 transactions', note: '3 transactions will move to the payee you choose, and Tesco is removed. This cannot be undone.' });
   assert.equal(row.updated_at, byName(runtime, 'Tesco').updated_at);
@@ -538,7 +538,7 @@ test("a tab named payees left by the old app is set aside as old_payees, untouch
   saved(post(spend(ids, { payee_name: 'Aldi' })));
   assert.deepEqual(tab(runtime, 'old_payees').rows, [['name', 'category', 'is_active'], ['Tesco', 'Groceries', true]]);
   assert.deepEqual([...tab(runtime, 'payees').rows[0]], ['name', 'payee_type_key', 'channel', 'area', 'city', 'country', 'linked_account_id', 'beneficiary_key',
-    'is_active', 'merged_into_id', 'notes', 'id', 'created_at', 'updated_at', 'deleted_at']);
+    'is_active', 'merged_into_id', 'notes', 'project_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
   assert.deepEqual(payees(runtime).map(row => row.name), ['Aldi']);
 });
 

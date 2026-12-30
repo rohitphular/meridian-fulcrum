@@ -55,6 +55,7 @@ function transactionListContext_() {
   const accountOf = {};
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
   const payeeNames = payeeNames_();
+  const projectNames = projectNames_();
   const beneficiaries = readLookup_('beneficiaries');
   // The kinds, named as the lookups name them.
   const kindNames = {};
@@ -67,6 +68,10 @@ function transactionListContext_() {
     payeeOf: function(row) {
       const id = textOf_(row.payee_id);
       return id !== '' && Object.prototype.hasOwnProperty.call(payeeNames, id) ? payeeNames[id] : '';
+    },
+    projectOf: function(row) {
+      const id = textOf_(row.project_id);
+      return id !== '' && Object.prototype.hasOwnProperty.call(projectNames, id) ? projectNames[id] : '';
     },
     categoryOf: function(row) {
       const key = textOf_(row.subcategory_key);
@@ -110,7 +115,7 @@ function matchingTransactions_(context, filter, month) {
     if (filter.group !== null && !filter.group.has(entry)) return false;
     if (filter.needle === '') return true;
     const name = category === null ? textOf_(entry.row.subcategory_key) : textOf_(category.subcategory_value);
-    return [context.payeeOf(entry.row), textOf_(entry.row.description), name].concat(searchSides_(context, entry.row)).some(function(text) { return text.toLowerCase().indexOf(filter.needle) !== -1; });
+    return [context.payeeOf(entry.row), textOf_(entry.row.description), name, context.projectOf(entry.row)].concat(searchSides_(context, entry.row)).some(function(text) { return text.toLowerCase().indexOf(filter.needle) !== -1; });
   }).sort(function(a, b) {
     if (a.at !== b.at) return a.at < b.at ? 1 : -1;
     const x = isoText_(a.row.created_at), y = isoText_(b.row.created_at);
@@ -182,8 +187,10 @@ function listRow_(context, entry, money) {
   const accountsText = [from, to].filter(function(a) { return a !== null; }).map(function(a) { return textOf_(a.name); }).join(' \u2192 ');
   // Empty when the spend was just for you.
   const whoFor = whoForText_(entry.split, context.beneficiaryNames, context.self);
+  const project = context.projectOf(row);
   return {
     id:          String(row.id),
+    project_name: project,
     updated_at:  isoText_(row.updated_at),
     kind_key:    kind,
     // The kind in words and its icon: the marker on the row's tile (0.41).
@@ -194,12 +201,12 @@ function listRow_(context, entry, money) {
     payee_name:  payeeName,
     title:       payeeName !== '' ? payeeName : description === '' ? subcategory : description,
     who_for:     whoFor,
-    line:        [payeeName === '' && description === '' ? '' : subcategory, accountsText, payeeName === '' ? '' : description, whoFor === '' ? '' : 'for ' + whoFor]
+    line:        [payeeName === '' && description === '' ? '' : subcategory, accountsText, payeeName === '' ? '' : description, whoFor === '' ? '' : 'for ' + whoFor, project]
       .filter(function(part) { return part !== ''; }).join(' \u00b7 '),
     // The same words in parts, for a window wide enough for columns (transactionColumns_).
     cells: {
       what:     payeeName !== '' ? payeeName : description === '' ? subcategory : description,
-      detail:   [payeeName === '' ? '' : description, whoFor === '' ? '' : 'for ' + whoFor].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      detail:   [payeeName === '' ? '' : description, whoFor === '' ? '' : 'for ' + whoFor, project].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       category: subcategory,
       account:  accountsText,
     },

@@ -49,17 +49,19 @@ function createTransaction_(body) {
     if (saved !== undefined) return alreadySaved_(saved);
   }
 
+  // Confirming an expected item: the recurring transaction it belongs to must be there (said below, after
+  // the entry's own checks), and says first which project it is for.
+  const recurringId = textOf_(body.recurring_id);
+  const recurring = recurringId === '' ? undefined : findRecurring_(readRecurring_(), recurringId);
+
   const accounts = readAccounts_();
   const checked = validateTransaction_(body, {
     categories: categoryIndex_(), scopes: scopeMembers_(), accounts: accounts,
     homeTimezone: settingValue_('home_timezone'), now: new Date(),
     payees: readPayees_(), currentPayeeId: '',
-    beneficiaries: readLookup_('beneficiaries'), currentSplit: [],
+    beneficiaries: readLookup_('beneficiaries'), currentSplit: [], recurring: recurring,
   });
   if (checked.ok !== true) return checked;
-  // Confirming an expected item: the recurring transaction it belongs to must be there.
-  const recurringId = textOf_(body.recurring_id);
-  const recurring = recurringId === '' ? undefined : findRecurring_(readRecurring_(), recurringId);
   if (recurringId !== '' && recurring === undefined) return { ok: false, error: 'recurring_not_found' };
   if (recurring !== undefined) {
     const refused = confirmationFailure_(recurring, checked.transaction, '');
@@ -147,7 +149,7 @@ function transactionResult_(row, touched, lead, payee, split) {
         occurred_at: occurredAt, timezone: row.timezone, subcategory_key: row.subcategory_key,
         from_account_id: row.from_account_id, from_amount: textOf_(row.from_amount) === '' ? '' : amountText_(row.from_amount),
         to_account_id: row.to_account_id, to_amount: textOf_(row.to_amount) === '' ? '' : amountText_(row.to_amount),
-        payee_id: textOf_(row.payee_id), description: row.description,
+        payee_id: textOf_(row.payee_id), project_id: textOf_(row.project_id), description: row.description,
       },
       payee: payee === undefined ? null : payee,
       beneficiaries: stored,
@@ -188,7 +190,7 @@ function editContext_() {
   return {
     accounts: readAccounts_(), categories: categoryIndex_(), scopes: scopeMembers_(),
     beneficiaries: beneficiaries, self: selfKey_(beneficiaries), payees: readPayees_(),
-    homeTimezone: settingValue_('home_timezone'), now: new Date(), recurring: null,
+    homeTimezone: settingValue_('home_timezone'), now: new Date(), recurring: null, projects: readProjects_(),
   };
 }
 
@@ -215,6 +217,7 @@ function updatePlan_(row, body, context) {
     homeTimezone: context.homeTimezone, now: context.now,
     payees: context.payees, currentPayeeId: textOf_(row.payee_id),
     beneficiaries: context.beneficiaries, currentSplit: currentSplit,
+    currentProjectId: textOf_(row.project_id), projects: context.projects,
   });
   if (checked.ok !== true) return checked;
 
@@ -392,6 +395,7 @@ function getTransaction_(params) {
       id:              String(row.id),
       updated_at:      isoText_(row.updated_at),
       payee_id:        payeeId,
+      project_id:      textOf_(row.project_id),
       payee_name:      Object.prototype.hasOwnProperty.call(payeeNames, payeeId) ? payeeNames[payeeId] : '',
       beneficiaries:   split.map(function(part, i) {
         const known = beneficiaries.find(function(entry) { return textOf_(entry.beneficiary_key) === part.beneficiary_key; });

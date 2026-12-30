@@ -266,7 +266,7 @@ function hasAnyTerm_(terms) {
 // returned. Shared by create_account and the import of an accounts file
 // (import-table-rows.gs), so an account is stored one way only.
 function newAccountRows_(checked) {
-  const account = stampCreate_(Object.assign({ opened_on: '', closed_on: '', notes: '', is_active: true }, checked.account));
+  const account = stampCreate_(Object.assign({ opened_on: '', closed_on: '', notes: '', is_active: true, project_id: '' }, checked.account));
   return { account: account, terms: hasAnyTerm_(checked.terms) ? stampCreate_(Object.assign({ account_id: account.id }, checked.terms)) : null };
 }
 

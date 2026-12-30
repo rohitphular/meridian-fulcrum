@@ -129,6 +129,13 @@ function importTransactionsPlan_(input) {
       body.beneficiaries = who.value;
     }
 
+    const project = importProjectPick_(context, cell(source, 'project'), body);
+    if (project !== '') {
+      // A closed project stays on the transaction that has it: the file an export wrote says so.
+      const own = refs.held(row);
+      if (own === null || importNameKey_(projectNames_()[textOf_(own.project_id)]) !== importNameKey_(cell(source, 'project'))) return importRefused_(row, project);
+    }
+
     row.accountId = String(account.account.id);
     row.body = body;
     row.kind = textOf_(category.kind_key);

@@ -90,7 +90,7 @@ function savePayeeFor_(checked) {
     const row = stampCreate_({
       name: payee.create.name, payee_type_key: '', channel: '',
       area: transaction.area, city: transaction.city, country: transaction.country,
-      linked_account_id: '', beneficiary_key: '', is_active: true, merged_into_id: '', notes: '',
+      linked_account_id: '', beneficiary_key: '', is_active: true, merged_into_id: '', notes: '', project_id: '',
     });
     appendObject_(payeesSheet_(), row);
     transaction.payee_id = row.id;
@@ -168,7 +168,7 @@ function matchPayee_(params) {
     hint += ' \u00b7 last used for ' + subName;
   }
   if (!active) hint += ' \u00b7 retired; saving brings it back';
-  return answer({ id: String(row.id), name: textOf_(row.name), is_active: active }, false, last, hint);
+  return answer({ id: String(row.id), name: textOf_(row.name), is_active: active, project_id: openProjectId_(row.project_id) }, false, last, hint);
 }
 
 // ── get_options ───────────────────────────────────────────────────────────────
@@ -177,7 +177,7 @@ function matchPayee_(params) {
 // it, most used first (`bySub`): the form lists those first.
 function payeeOptions_() {
   const byName = function(a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); };
-  const list = readPayees_().filter(isActive_).map(function(row) { return { id: String(row.id), name: textOf_(row.name) }; }).sort(byName);
+  const list = readPayees_().filter(isActive_).map(function(row) { return { id: String(row.id), name: textOf_(row.name), project_id: openProjectId_(row.project_id) }; }).sort(byName);
   const usage = payeeUsage_();
   const bySub = {};
   list.forEach(function(payee) {
@@ -198,7 +198,7 @@ function payeeOptions_() {
 // The empty form the Payees screen opens for a new payee, and what a new
 // payee's checks start from: nothing set, nothing linked.
 function blankPayee_() {
-  return { name: '', payee_type_key: '', channel: '', area: '', beneficiary_key: '', linked_account_id: '' };
+  return { name: '', payee_type_key: '', channel: '', area: '', beneficiary_key: '', linked_account_id: '', project_id: '' };
 }
 
 // Everything create_payee checks, with nothing written: the refusal, or
@@ -217,7 +217,7 @@ function newPayeePlan_(body, context) {
   // Everything but the name, checked as an edit of a payee with nothing set.
   const rest = Object.assign({}, body);
   delete rest.name;
-  const checked = validatePayee_(rest, blankPayee_(), { payees: payees, accounts: context.accounts, beneficiaries: context.beneficiaries });
+  const checked = validatePayee_(rest, blankPayee_(), { payees: payees, accounts: context.accounts, beneficiaries: context.beneficiaries, projects: context.projects });
   if (checked.ok !== true) return checked;
 
   const live = payees.find(function(payee) { return normalise_(payee.name) === key; });
@@ -236,7 +236,7 @@ function newPayeePlan_(body, context) {
 function newPayeeRow_(plan) {
   return stampCreate_(Object.assign({
     payee_type_key: '', channel: '', area: '', city: '', country: '',
-    linked_account_id: '', beneficiary_key: '', is_active: true, merged_into_id: '', notes: '',
+    linked_account_id: '', beneficiary_key: '', is_active: true, merged_into_id: '', notes: '', project_id: '',
   }, plan.changes, { name: plan.name }));
 }
 
