@@ -42,7 +42,8 @@ function importBudgetCategory_(categories, typed, group) {
 // The rows are worked out in the order of their months, each on what the ones
 // before it left, and answered in the file's order.
 //   OK             a target where the month had none
-//   Update         the month has another amount in the book: old and new are said
+//   Update         the month has another amount, or other notes, in the book: old
+//                  and new are said. An empty Notes cell changes no notes (0.62)
 //   Already there  the month has this very target already
 function importBudgetPlan_(input) {
   const cell = importCellReader_(input);
@@ -77,6 +78,10 @@ function importBudgetPlan_(input) {
       if (currency.ok !== true) return importRefused_(row, currency.message);
       row.currency = textOf_(currency.entry.row.currency_code);
     } else shown = true;
+    const notes = cell(source, 'notes');
+    const long = textTooLong_(notes, TEXT_LIMITS.notes, 'The notes');
+    if (long !== null) return importRefused_(row, importSentence_(long));
+    row.notes = notes === '' ? undefined : notes;
     const same = row.month + ' ' + row.key;
     if (Object.prototype.hasOwnProperty.call(inFile, same)) return importRefused_(row, 'Row ' + inFile[same] + ' of this file is the same category and month. Each month has one target for a category.');
     inFile[same] = source.line;
@@ -86,8 +91,10 @@ function importBudgetPlan_(input) {
   rows.filter(function(row) { return row.status === IMPORT_ROW_OK; }).sort(function(a, b) { return a.month < b.month ? -1 : a.month > b.month ? 1 : a.n - b.n; }).forEach(function(row) {
     const label = monthOption_(row.month).label;
     const held = targetInForce_(targets, row.key, row.month);
-    const was = held === undefined ? null : { amount: roundMoney_(Number(held.row.amount) || 0), currency: textOf_(held.row.currency_code) };
-    if (was !== null && was.amount === row.amount && was.currency === row.currency) {
+    const was = held === undefined ? null : { amount: roundMoney_(Number(held.row.amount) || 0), currency: textOf_(held.row.currency_code), notes: textOf_(held.row.notes) };
+    const sameAmount = was !== null && was.amount === row.amount && was.currency === row.currency;
+    const sameNotes = was === null || row.notes === undefined || row.notes === was.notes;
+    if (sameAmount && sameNotes) {
       row.status = IMPORT_ROW_EXISTS;
       row.reason = held.start === row.month ? 'This is the target of ' + label + ' already.' : 'The target from ' + monthOption_(held.start).label + ' carries on, and it is the same.';
       return;
@@ -95,9 +102,10 @@ function importBudgetPlan_(input) {
     if (held !== undefined && held.made !== true) {
       row.status = IMPORT_ROW_UPDATE;
       row.held = held.row;
-      row.reason = money(was.amount, was.currency) + ' now, ' + money(row.amount, row.currency) + ' from ' + label + '.';
+      row.reason = [sameAmount ? '' : money(was.amount, was.currency) + ' now, ' + money(row.amount, row.currency) + ' from ' + label + '.',
+        sameNotes ? '' : 'Notes: ' + (was.notes === '' ? 'none' : importQuoted_(was.notes)) + ' \u2192 ' + importQuoted_(row.notes) + '.'].filter(function(text) { return text !== ''; }).join(' ');
     }
-    const placed = placeTarget_(targets, row.key, row.month, row.amount, row.currency);
+    const placed = placeTarget_(targets, row.key, row.month, row.amount, row.currency, row.notes);
     // Said only of a month that has its own target in the book.
     if (placed.next !== '') row.reason += (row.reason === '' ? '' : ' ') + monthOption_(placed.next).label + ' already has a target of its own.';
   });

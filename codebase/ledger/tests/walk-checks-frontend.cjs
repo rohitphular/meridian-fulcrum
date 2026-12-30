@@ -246,8 +246,8 @@ test('the amount starts from the target the chosen subcategory has, follows anot
   // The rule that fills it: only while the field is empty or still holds what it was filled with.
   const source = read('app/sections/budget.js');
   const fill = source.split('function _prefill(b, groups)')[1].split('\n}')[0];
-  assert.ok(fill.includes("if (b.amount !== '' && b.amount !== b.filled) return;"));
-  assert.ok(fill.includes('b.amount = presentTarget(b.data.form, chosenSub(b, groups));') && fill.includes('b.filled = b.amount;'));
+  assert.ok(fill.includes("if (b.amount === '' || b.amount === b.filled) { b.amount = presentTarget(b.data.form, sub); b.filled = b.amount; }"));
+  assert.ok(fill.includes("if (b.notes === '' || b.notes === b.notesFilled) { b.notes = presentNotes(b.data.form, sub); b.notesFilled = b.notes; }"));
   assert.ok(source.includes("if (state.budget.status === 'ok' && budgetGroupsReadable(state.options)) _prefill(state.budget, state.options.data.budget_form.groups);"));
   assert.equal(/Number\(|parseFloat|toFixed/.test(fill), false);
 });

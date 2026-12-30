@@ -349,14 +349,14 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 /* the set-target row (0.41) is the screen's toolbar: the subcategory grows, then the amount, the button, and the hint on the same line while there is room */
 .bud-set .tools-l>select{flex:2 1 240px;max-width:520px;width:auto}
 .bud-set .tools-l>input{flex:1 1 150px;min-width:150px;max-width:240px}
-/* Copy and Import are a row of their own until the form and both fit on one line (0.60). */
-@media(max-width:1099px){.tools.bud-set{flex-wrap:wrap}.bud-set .tools-l{flex:1 1 100%}}
-.bud-set .hint{flex:3 1 280px;min-width:0}
+/* The notes and the button are a second row until the whole form fits on one line (0.62). */
+.bud-set .tools-l>#budNotes{flex:3 1 260px;max-width:none}
+@media(max-width:1099px){.bud-set .tools-l{flex-wrap:wrap}.bud-set .tools-l>#budAmount{max-width:none}}
 .bud-set~.two .card{margin-bottom:0}
 /* by beneficiary, all time: a second list under the month's, in the same card */
 .bud-all{border-top:1px solid var(--hair);margin-top:14px;padding-top:14px}
 .bud-all .m{white-space:normal;overflow-wrap:anywhere}
-@media(max-width:479px){.bud-set .tools-l>select,.bud-set .tools-l>input{flex:1 1 100%;max-width:none}.bud-set .tools-l>button{flex:1 1 100%}.bud-set .tools-r{flex:1 1 100%}.bud-set .tools-r>button{flex:1 1 auto;padding-inline:10px}}
+@media(max-width:479px){.bud-set .tools-l>select,.bud-set .tools-l>input{flex:1 1 100%;max-width:none}.bud-set .tools-l>button{flex:1 1 100%}}
 
 /* sync card: where the app runs, the figures, Sync now and the steps of a run */
 .sync-sub{margin:0 0 6px}

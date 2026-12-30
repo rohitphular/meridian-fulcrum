@@ -148,7 +148,7 @@
 .bud.bud-sub{border-top:0}
 .bud.bud-sub>.body>.t{font-weight:400;padding-left:16px}
 .bud.bud-sub>.body>.m{padding-left:16px}
-.bud>.amt{flex:0 0 96px;max-width:none}
+.row.bud>.amt{flex:0 0 96px;max-width:none}
 .bud>.amt>.bar{min-width:0}
 .bud .bar u{border-radius:1px}
 .bud-all-sub{margin:0 0 6px}

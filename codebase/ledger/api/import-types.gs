@@ -223,6 +223,7 @@ function importColumns_(typeKey, lists) {
       { key: 'category', name: 'Category', aliases: ['subcategory'], required: true, help: 'A spending category as the Categories screen shows it: Groceries, Rent.', examples: ['Groceries', 'Rent'] },
       { key: 'amount', name: 'Amount', aliases: ['target'], required: true, num: true, help: 'The target for a month, zero or more. No minus sign.', examples: ['250.00', '950.00'] },
       { key: 'currency', name: 'Currency', template: false, help: 'Empty means the currency Ledger shows. ' + importOneOf_(names(lists.currencies, 'currency_code')), examples: ['', ''] },
+      { key: 'notes', name: 'Notes', help: 'Why the target is what it is. An empty cell leaves the notes that are there.', examples: ['', 'Goes up in April'] },
     ];
   }
 

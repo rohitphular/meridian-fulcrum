@@ -244,9 +244,6 @@ input::placeholder{color:var(--muted);opacity:1}
 #addPossible{margin-bottom:14px}
 /* A toast never lies over the More sheet's tiles: while the sheet is open it is shown at the top. */
 body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px)}
-/* Budget: the form's hint ends the title's row, at the right, on its baseline. */
-.bud-hint{text-align:right;max-width:62ch;align-self:flex-end;padding-bottom:3px}
-@media(max-width:479px){.bud-hint{text-align:left}}
 
 /* ── 0.43: what the review and the walkthrough left open ──────────────────────
    Sizes come from the type scale (--text-*, _shared/style-tokens.css) throughout both stylesheets since this version. */

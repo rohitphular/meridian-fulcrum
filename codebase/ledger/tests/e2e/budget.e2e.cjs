@@ -43,6 +43,31 @@ test('a budget file goes in from the Budget screen and its targets are on it; se
   await assertSound(page, 'Budget');
 }));
 
+test('notes on a target are typed beside its amount, shown under its name, and stay when only the amount is changed', attempt(() => app, async () => {
+  const page = app.page;
+  await app.open('budget');
+  await page.choose('#budSub', 'rent');
+  await page.fill('#budNotes', 'Goes up <in> April');
+  await page.click('#budSet');
+  await app.says('body', 'Target for Rent is');
+  await app.settled();
+  await app.says('#view .bud-list', 'Goes up <in> April');
+  for (const width of [320, 390, 768, 1024, 1100, 1280, 1800]) {
+    await page.setViewport(width, 900);
+    await app.settled();
+    assert.equal(await page.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, `${width}px`);
+    await assertSound(page, `Budget with notes at ${width}px`);
+    // The bar on a line is drawn at every width (0.62: a later rule had taken its width on a phone).
+    assert.ok(await page.eval(`[...document.querySelectorAll('.bud-list .bud .bar')].every(bar => bar.getBoundingClientRect().width >= 80)`), `bars at ${width}px`);
+    if (width >= 1100) assert.equal(await page.eval(`new Set([...document.querySelectorAll('.bud-set .tools-l > *')].map(node => Math.round(node.getBoundingClientRect().top))).size`), 1, `one row at ${width}px`);
+  }
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+  await page.choose('#budSub', 'rent');
+  assert.equal(await page.eval(`document.getElementById('budNotes').value`), 'Goes up <in> April');
+  await page.choose('#budSub', 'groceries');
+  assert.equal(await page.eval(`document.getElementById('budNotes').value`), '');
+}));
+
 test('Copy from the month before fills in the target that was ended, and says so when there is none to copy', attempt(() => app, async () => {
   const page = app.page;
   await app.open('budget');

@@ -62,7 +62,8 @@ function budgetGroups_(categories) {
 
 // Sets the target of one subcategory from `month` on; an empty amount removes
 // it from that month on (placeTarget_ in budgets-change.gs has the rule).
-// The amount is in the display currency of the moment it is set.
+// The amount is in the display currency of the moment it is set. `notes`
+// (0.62) is what is written about the target: not sent, they stay as they are.
 function setBudget_(body) {
   if (!isMonth_(body.month)) return { ok: false, error: 'budget_month_invalid' };
   const month = textOf_(body.month);
@@ -77,12 +78,15 @@ function setBudget_(body) {
   if (!removing && typed.ok !== true) return typed;
   if (!removing && typed.value < 0) return { ok: false, error: 'budget_amount_invalid' };
   const amount = removing ? null : typed.value;
+  const notes = body.notes === undefined ? undefined : textOf_(body.notes);
+  const long = textTooLong_(notes, TEXT_LIMITS.notes, 'The notes');
+  if (long !== null) return long;
 
   // Every check has passed.
   const display = settingValue_('display_currency');
   const sheet = budgetsSheet_();
   const targets = readBudgets_(sheet);
-  const placed = placeTarget_(targets, key, month, amount, display);
+  const placed = placeTarget_(targets, key, month, amount, display, notes);
   storeTargets_(sheet, targets);
   const action = placed.action, next = placed.next, until = placed.until;
   const name = textOf_(category.subcategory_value);
@@ -161,10 +165,11 @@ function viewBudget_(params) {
 
   // The targets in force this month, at today's rate.
   const budgets = readBudgets_(budgetsSheet_());
-  const targetOf = {}, targetFields = {};
+  const targetOf = {}, targetFields = {}, notesOf = {};
   budgets.forEach(function(budget) {
     if (!budgetCovers_(budget, month)) return;
     const target = exchange(roundMoney_(Number(budget.row.amount) || 0), textOf_(budget.row.currency_code), today);
+    if (textOf_(budget.row.notes) !== '') notesOf[budget.key] = textOf_(budget.row.notes);
     if (target !== null) { targetOf[budget.key] = target; targetFields[budget.key] = Number.isInteger(target) ? String(target) : amountText_(target); }
   });
 
@@ -181,7 +186,7 @@ function viewBudget_(params) {
   // subcategories only (`against`); what its other subcategories spent has no
   // target to be measured by and is said beside it (`rest_text`), never mixed
   // into either half. A line with no target shows all that was spent.
-  const line = function(key, name, shown, target, badge, against) {
+  const line = function(key, name, shown, target, badge, against, notes) {
     const has = target !== null;
     const spent = has && against !== undefined ? against : shown;
     const rest = roundMoney_(shown - spent);
@@ -214,7 +219,8 @@ function viewBudget_(params) {
       // under the headings of a wide window, and its bar at every width.
       line:        has ? exact(spent) + ' of ' + exact(target) + ' \u00b7 ' + (over ? exact(spent - target) + ' over' : exact(target - spent) + ' left') : exact(shown) + ' \u00b7 ' + shareText,
       cells: {
-        detail: restText,
+        // A subcategory says its target's notes here (0.62), a category what no target covers.
+        detail: notes === undefined ? restText : notes,
         target: has ? exact(target) : BUDGET_DASH,
         spent:  exact(spent),
         left:   !has ? BUDGET_DASH : over ? { text: exact(spent - target) + ' over', tone: 'danger' } : exact(target - spent),
@@ -244,7 +250,7 @@ function viewBudget_(params) {
     group.spent += spent;
     if (hasTarget) { group.target = (group.target === null ? 0 : group.target) + targetOf[key]; group.targeted += spent; }
     group.rows.push(line(key, textOf_(row.subcategory_value), spent, hasTarget ? targetOf[key] : null,
-      textOf_(row.necessity) === BUDGET_DISCRETIONARY ? 'Discretionary' : ''));
+      textOf_(row.necessity) === BUDGET_DISCRETIONARY ? 'Discretionary' : '', undefined, Object.prototype.hasOwnProperty.call(notesOf, key) ? notesOf[key] : ''));
     if (hasTarget) { targetTotal += targetOf[key]; targetSpent += spent; }
     lines++;
   });
@@ -293,6 +299,8 @@ function viewBudget_(params) {
       how:              screenHow_(bare && !planned.show ? [] : [planned.show ? planned.line : '', planned.show ? planned.note : '',
         anyTarget ? 'The line on each bar is how far through the month you are.' : 'With no target, a bar is the line\u2019s share of the month\u2019s spending.',
         'A category\u2019s target is the sum of its subcategories\u2019 targets.',
+        // How the form works (0.62: it stood beside the title).
+        'A target you set applies from ' + monthLabel + ' on. To remove one, leave its amount empty.',
         people.length === 0 ? '' : 'By beneficiary comes from the beneficiary split on each spending transaction.']),
       columns: [
         screenColumn_('category', 'Category'), screenColumn_('target', 'Target', { numeric: true }), screenColumn_('spent', 'Spent', { numeric: true }),
@@ -327,6 +335,10 @@ function viewBudget_(params) {
         // The target each subcategory has in this month, as the amount field
         // takes it: choosing one that has a target shows what it is now.
         targets:           targetFields,
+        // Their notes, the same way (0.62).
+        notes_label:       'Notes',
+        notes:             notesOf,
+        notes_max:         TEXT_LIMITS.notes,
       },
       // Beside the form (0.60): fill the month from the one before it, and bring a budget in from a file.
       copy_action:   { label: 'Copy ' + monthOption_(previousMonth_(month)).short_label, icon: BUDGET_COPY_ICON },

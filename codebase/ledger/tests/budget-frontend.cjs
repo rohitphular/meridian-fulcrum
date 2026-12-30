@@ -35,7 +35,7 @@ function server({ empty = false, targets = true } = {}) {
   return { runtime, post, view: (month = '2026-11') => runtime.get({ action: 'view_budget', month }).data, options: () => ({ status: 'ok', data: runtime.get({ action: 'get_options' }).data, message: '' }) };
 }
 const text = html => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-const screen = (data, more = {}) => ({ status: 'ok', data, message: '', sub: '', amount: '', error: '', focus: false, ...more });
+const screen = (data, more = {}) => ({ status: 'ok', data, message: '', sub: '', amount: '', notes: '', error: '', focus: false, ...more });
 
 test('the api has viewBudget, a GET carrying the month, and setBudget, a POST with the subcategory, the amount as typed and the month', async () => {
   const { LedgerAPI } = await load('app/core/api.js');
@@ -83,16 +83,18 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.equal(budgetGroupsReadable(options), true);
   const html = budgetPage(screen(data), options);
   // One line of facts under the title (0.46); the line about the bars is behind the disclosure.
-  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">5 subcategories · 3 targets</p></div><div class="ph-acts"><span class="hint bud-hint" id="budHint">'), html.slice(0, 200));
+  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">5 subcategories · 3 targets</p></div><div class="ph-acts"><button type="button" id="budCopy">'), html.slice(0, 200));
   assert.ok(data.how.lines.includes('The line on each bar is how far through the month you are.') && html.includes('<p>The line on each bar is how far through the month you are.</p>'));
   // The set-target row: the server's list grouped by category, the amount on the decimal keypad, one primary button, the hint.
   assert.ok(html.includes('<div class="tools bud-set"><div class="tools-l"><select id="budSub" aria-label="Subcategory"><optgroup label="'));
   assert.ok(html.includes('<optgroup label="Food"><option value="groceries">Groceries</option><option value="eating-out">Eating out</option>'));
   assert.equal(html.includes('monthly-pay'), false);
   assert.ok(html.includes('<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="Monthly target in GBP" aria-describedby="budHint" enterkeyhint="done" placeholder="Monthly target in GBP" value="">'));
-  assert.ok(/<button type="button" id="budSet" class="primary"><svg[\s\S]*?<\/svg>Set target<\/button><\/div><div class="tools-r"><button type="button" id="budCopy"><svg[\s\S]*?<\/svg>Copy Oct 2026<\/button><button type="button" data-go="import:budget"><svg[\s\S]*?<\/svg>Import budget<\/button><\/div><\/div>/.test(html));
-  // Since 0.42 the hint ends the title's row, so the set-target row is its three controls and nothing else.
-  assert.ok(html.includes('<div class="ph-acts"><span class="hint bud-hint" id="budHint">Applies from November 2026. Leave the amount empty to remove a target.</span></div>'));
+  assert.ok(/<button type="button" id="budSet" class="primary"><svg[\s\S]*?<\/svg>Set target<\/button><\/div><\/div>/.test(html));
+  assert.ok(/<div class="ph-acts"><button type="button" id="budCopy"><svg[\s\S]*?<\/svg>Copy Oct 2026<\/button><button type="button" data-go="import:budget"><svg[\s\S]*?<\/svg>Import budget<\/button><\/div>/.test(html));
+  // Since 0.62 Copy and Import end the title's row, and the hint is in the disclosure, and read out with the amount.
+  assert.ok(html.includes('<p class="vh" id="budHint">Applies from November 2026. Leave the amount empty to remove a target.</p>'));
+  assert.ok(html.includes('<p>A target you set applies from November 2026 on. To remove one, leave its amount empty.</p>'));
   assert.equal((html.match(/class="primary"/g) || []).length, 1);
   // A category line, then its subcategories indented: one table of records (0.46), every row amount to two decimals.
   const list = html.split('<div class="two bud-two"><div class="card">')[1].split('<div class="bud-side">')[0];
@@ -149,7 +151,7 @@ test('with no targets the list still shows the spending, with the server\u2019s 
   const data = s.view();
   assert.equal(budgetReadable(data), true);
   const html = budgetPage(screen(data), s.options());
-  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">4 subcategories · no targets yet</p></div><div class="ph-acts"><span class="hint bud-hint" id="budHint">Applies from '), html.slice(0, 200));
+  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">4 subcategories · no targets yet</p></div><div class="ph-acts"><button type="button" id="budCopy">'), html.slice(0, 200));
   // The strip says there are none and where to set the first (0.46); the invitation is no longer a paragraph over the list.
   assert.match(html, /<dt>Targets<\/dt><dd><b>None<\/b><small>set the first one above<\/small><\/dd>/);
   assert.equal(html.includes('bud-invite'), false);
@@ -193,8 +195,8 @@ test('Set target sends what is chosen and typed for the month on screen; then th
   const source = read('app/sections/budget.js');
   const set = source.split('async function _set()')[1].split('\n}')[0];
   assert.ok(set.includes("const sub = el('budSub').value;"));
-  assert.ok(set.includes('LedgerAPI.setBudget(sub, state.budget.amount, state.budget.data.month)'));
-  assert.ok(/if \(response\.ok === true\) \{\s*state\.budget = \{ \.\.\.state\.budget, sub, amount: '', filled: '', error: '' \};\s*showMsg\(response\.data\.message\);\s*(?:\/\/[^\n]*\s*)?focusNext\([^;]*\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\);\s*return;/.test(set));
+  assert.ok(set.includes('LedgerAPI.setBudget(sub, state.budget.amount, state.budget.data.month, '));
+  assert.ok(/if \(response\.ok === true\) \{\s*state\.budget = \{ \.\.\.state\.budget, sub, amount: '', filled: '', notes: '', notesFilled: '', error: '' \};\s*showMsg\(response\.data\.message\);\s*(?:\/\/[^\n]*\s*)?focusNext\([^;]*\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\);\s*return;/.test(set));
   // A refusal shows the server's sentence and keeps what was typed.
   assert.ok(/state\.budget\.error = response\.message;\s*_repaint\(\);/.test(set));
   assert.equal(/_load\(\)|amount: ''[^}]*\}[^;]*;\s*_repaint/.test(set.split('return;')[1]), false);
@@ -203,8 +205,8 @@ test('Set target sends what is chosen and typed for the month on screen; then th
   // Typing and choosing are remembered without drawing the screen again; Enter in the amount sets.
   // (Choosing also shows the target that subcategory has now, since 0.42: the server's, looked up, never worked out.)
   assert.ok(/root\.addEventListener\('change', e => \{\s*if \(e\.target\.id !== 'budSub'\) return;\s*const b = state\.budget;\s*b\.sub = e\.target\.value;\s*_prefill\(b, state\.options\.data\.budget_form\.groups\);/.test(source));
-  assert.ok(source.includes("root.addEventListener('input', e => { if (e.target.id === 'budAmount') state.budget.amount = e.target.value; });"));
-  assert.ok(source.includes("if (e.key === 'Enter' && e.target.id === 'budAmount') { e.preventDefault(); _set(); }"));
+  assert.ok(source.includes("root.addEventListener('input', e => { if (e.target.id === 'budAmount') state.budget.amount = e.target.value; if (e.target.id === 'budNotes') state.budget.notes = e.target.value; });"));
+  assert.ok(source.includes("if (e.key === 'Enter' && (e.target.id === 'budAmount' || e.target.id === 'budNotes')) { e.preventDefault(); _set(); }"));
 });
 
 test('the round trip: a target set through the api\u2019s body is on the next view, and the message names it and its month', async () => {
@@ -241,7 +243,7 @@ test('Budget is asked for again after every change and every change of month, an
   const main = read('app/main.js');
   const body = event => main.split(`addEventListener('${event}'`)[1].split('});')[0];
   for (const event of ['lg:reload', 'lg:month']) assert.ok(body(event).includes("state.budget = { ...state.budget, status: 'idle', data: null, message: '' };"), event);
-  assert.ok(read('app/core/state.js').includes("budget: { status: 'idle', data: null, message: '', sub: '', amount: '', error: '', focus: false },"));
+  assert.ok(read('app/core/state.js').includes("budget: { status: 'idle', data: null, message: '', sub: '', amount: '', notes: '', error: '', focus: false },"));
   const source = read('app/sections/budget.js');
   assert.ok(source.includes("if (state.budget.status === 'idle') { _load(); return; }"));
   assert.ok(source.includes("Promise.all([LedgerAPI.viewBudget(state.month ?? ''), loadOptions()])") && source.includes('if (ticket !== _ticket) return;'));
@@ -264,7 +266,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
     for (const match of uses) assert.ok(match[1].includes('esc('), `${field}: ${match[0]}`);
   }
   // The shared pieces escape what they are given.
-  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'meterCard(d.split)', 'meterCard(d.progress)', 'cardHead(people.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'disclosure(d.how)', 'recordHead(d)', 'pageHead(d.title, d.sub, `<span class="hint bud-hint" id="budHint">${esc(d.form.hint)}</span>`)', "warning(d.note, d.note_link)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })"])
+  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'meterCard(d.split)', 'meterCard(d.progress)', 'cardHead(people.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'disclosure(d.how)', 'recordHead(d)', 'pageHead(d.title, d.sub, _copyButton(d.copy_action) + importButton(d.import_action))', 'id="budHint">${esc(d.form.hint)}</p>', "warning(d.note, d.note_link)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })"])
     assert.ok(source.includes(use), use);
   // The words that are rules or lists are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');
@@ -280,7 +282,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
 
 test('the styles Budget uses exist', () => {
   const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css'));
-  for (const rule of ['.bud.bud-sub{', '.bud>.amt{', '.bud-side{', '.rt.rt-budget{', '.bar u{', '.bar i.over{', '.bar i.share{', '.two{', '.tools{', '.tools-l{', '.bud-set .tools-l>select{', '.bud-set .tools-l>input{',
+  for (const rule of ['.bud.bud-sub{', '.row.bud>.amt{', '.bud-side{', '.rt.rt-budget{', '.bar u{', '.bar i.over{', '.bar i.share{', '.two{', '.tools{', '.tools-l{', '.bud-set .tools-l>select{', '.bud-set .tools-l>input{',
     '.bud-none{', '.how{', '.strip{', '.card-h{'])
     assert.ok(css.includes(rule), rule);
 });

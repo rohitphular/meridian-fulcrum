@@ -155,7 +155,7 @@ TABLES: dict[str, dict[str, str]] = {
         "recorded_on": "date",
         "project_id": "uuid",
     },
-    "budgets": {"subcategory_key": "text", "amount": "money", "currency_code": "text", "start_month": "date", "end_month": "date"},
+    "budgets": {"subcategory_key": "text", "amount": "money", "currency_code": "text", "start_month": "date", "end_month": "date", "notes": "text"},
     "transactions": {
         "occurred_at": "wall",
         "timezone": "text",

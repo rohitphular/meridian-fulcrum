@@ -370,7 +370,7 @@ test('with no targets at all the list still shows the month\u2019s spending, wit
 test('the words of the set-target row come with the view, and its list with get_options: spending subcategories only, grouped by category', () => {
   const { runtime, view } = setup();
   assert.deepEqual(view('2026-12').form, { subcategory_label: 'Subcategory', amount_label: 'Monthly target in GBP', button: 'Set target',
-    hint: 'Applies from December 2026. Leave the amount empty to remove a target.', targets: {} });
+    hint: 'Applies from December 2026. Leave the amount empty to remove a target.', targets: {}, notes_label: 'Notes', notes: {}, notes_max: 500 });
   const options = runtime.get({ action: 'get_options' }).data;
   const groups = options.budget_form.groups;
   const spending = options.categories.filter(row => row.kind_key === 'spending');
@@ -446,5 +446,5 @@ test('set_budget is a POST behind sign-in that bumps the data version; view_budg
   const source = fs.readFileSync(path.join(API, 'budgets-core.gs'), 'utf8') + fs.readFileSync(path.join(API, 'budgets-plan.gs'), 'utf8');
   assert.equal(/getSheetByName|rateOn_\(/.test(source), false);
   assert.ok(source.includes('getOrCreateSheet(BUDGETS_SHEET, BUDGET_COLUMNS, { keyColumns: BUDGET_KEY_COLUMNS })'));
-  assert.deepEqual([...tab(runtime, 'budgets').rows[0]], ['subcategory_key', 'amount', 'currency_code', 'start_month', 'end_month', 'id', 'created_at', 'updated_at', 'deleted_at']);
+  assert.deepEqual([...tab(runtime, 'budgets').rows[0]], ['subcategory_key', 'amount', 'currency_code', 'start_month', 'end_month', 'notes', 'id', 'created_at', 'updated_at', 'deleted_at']);
 });

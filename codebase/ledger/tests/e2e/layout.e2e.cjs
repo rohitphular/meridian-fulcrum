@@ -188,7 +188,7 @@ test('from 1280px up the figures are one strip of one row, no taller than 84px: 
 // Since 0.46 Budget, Recurring and Payees have that row of headings too, and the disclosure ("How this is worked out",
 // one 44px line) stands between the figures and the list in place of the paragraphs that used to.
 const FILLED = { transactions: 208 /* 228 */, accounts: 225 /* 353; a group's title is the shared card header since 0.46; since 0.48 the strip is the 82px of every other screen's (it was 66px), so 218 */, budget: 300 /* 289 before 0.41; since 0.46 the strip has a note line, the disclosure follows it and the list has its row of headings */, recurring: 245 /* 262 */, payees: 225 /* about 370 */, categories: 230 /* 232; every column starts at the same height since 0.46; since 0.55 the first subcategory stands under its category's heading, which is the first line of the list, 56px above it */, insights: 190 };
-const EMPTY = { transactions: 140 /* 181 */, accounts: 180 /* 302; 169 since the strip is 82px on every screen (0.48) */, budget: 130 /* 152 */, recurring: 170 /* 262 */, goals: 115 /* 171 */, payees: 85 /* 125 */, insights: 190 };
+const EMPTY = { transactions: 140 /* 181 */, accounts: 180 /* 302; 169 since the strip is 82px on every screen (0.48) */, budget: 135 /* 152; since 0.62 the title row has its two 44px buttons, 131 */, recurring: 170 /* 262 */, goals: 115 /* 171 */, payees: 85 /* 125 */, insights: 190 };
 
 test('the list starts near the top of the body at 1280px and at 2000px, with rows and with none', attempt(() => app, async () => {
   for (const size of [WIDTHS[0], WIDTHS[3]]) {

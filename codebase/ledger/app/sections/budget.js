@@ -59,14 +59,17 @@ export function presentTarget(form, sub) {
   return typeof targets[sub] === 'string' ? targets[sub] : '';
 }
 
-// The amount field shows the present target of the subcategory chosen, so a
-// change starts from what is there and "empty" plainly means remove. Never
-// over something typed: only while the field is empty or still holds the
-// target it was filled with (`b.filled`).
+// The notes of that target (0.62), '' when it has none.
+export const presentNotes = (form, sub) => presentTarget({ targets: form?.notes }, sub);
+
+// The two fields show the present target of the subcategory chosen and its
+// notes, so a change starts from what is there and an empty amount plainly
+// means remove. Never over something typed: only while a field is empty or
+// still holds what it was filled with (`b.filled`, `b.notesFilled`).
 function _prefill(b, groups) {
-  if (b.amount !== '' && b.amount !== b.filled) return;
-  b.amount = presentTarget(b.data.form, chosenSub(b, groups));
-  b.filled = b.amount;
+  const sub = chosenSub(b, groups);
+  if (b.amount === '' || b.amount === b.filled) { b.amount = presentTarget(b.data.form, sub); b.filled = b.amount; }
+  if (b.notes === '' || b.notes === b.notesFilled) { b.notes = presentNotes(b.data.form, sub); b.notesFilled = b.notes; }
 }
 
 export function budgetPage(b, options) {
@@ -75,11 +78,12 @@ export function budgetPage(b, options) {
   }
   if (b.status !== 'ok' || !budgetGroupsReadable(options)) return pageHead('Budget') + card('', '<p class="mut" role="status">Loading the budget…</p>');
   const d = b.data;
-  // The form's hint ends the title's row (0.42), so the toolbar is its three controls and nothing else.
-  return pageHead(d.title, d.sub, `<span class="hint bud-hint" id="budHint">${esc(d.form.hint)}</span>`)
+  // Copy and Import end the title's row, as Import does on every screen (0.62): the toolbar is the form. Its hint is in the disclosure, and read out with the amount.
+  return pageHead(d.title, d.sub, _copyButton(d.copy_action) + importButton(d.import_action))
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + (b.error === '' ? '' : message('err', b.error))
     + _form(d, options.data.budget_form.groups, b)
+    + `<p class="vh" id="budHint">${esc(d.form.hint)}</p>`
     + budgetStrip(d)
     + disclosure(d.how)
     + `<div class="two bud-two"><div class="card">${_list(d)}</div><div class="bud-side">${meterCard(d.split)}${meterCard(d.progress)}${_people(d.beneficiaries)}</div></div>`;
@@ -99,18 +103,18 @@ export function budgetStrip(d) {
 // (The small card of measures beside the list is `meterCard`, shared with Accounts since 0.48: _shared/components.js.)
 export { meterCard };
 
-// Choose a subcategory, type an amount, Set target. What was chosen and typed
-// is drawn back in, so a refusal keeps both.
+// Choose a subcategory, type an amount and, if there is something to say, its notes, then Set target. What was
+// chosen and typed is drawn back in, so a refusal keeps it.
 function _form(d, groups, b) {
   const form = d.form;
   const choices = groups.map(group => `<optgroup label="${esc(group.label)}">${group.options.map(option =>
     `<option value="${esc(option.value)}"${option.value === b.sub ? ' selected' : ''}>${esc(option.label)}</option>`).join('')}</optgroup>`).join('');
   // The screen's toolbar (0.41): the row is as wide as the page, the
-  // subcategory takes the spare width; the hint (in the title's row) is read out with the amount.
+  // subcategory and the notes take the spare width; the hint is read out with the amount.
   return toolbar(`<select id="budSub" aria-label="${esc(form.subcategory_label)}">${choices}</select>`
     + `<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="${esc(form.amount_label)}" aria-describedby="budHint" enterkeyhint="done" placeholder="${esc(form.amount_label)}" value="${esc(b.amount)}">`
-    + button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })
-    , _copyButton(d.copy_action) + importButton(d.import_action), { className: 'bud-set' });
+    + (typeof form.notes_label !== 'string' ? '' : `<input id="budNotes" autocomplete="off" aria-label="${esc(form.notes_label)}" enterkeyhint="done" maxlength="${esc(form.notes_max)}" placeholder="${esc(form.notes_label)}" value="${esc(b.notes ?? '')}">`)
+    + button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' }), '', { className: 'bud-set' });
 }
 
 // Fill the month from the one before it, as the server words it (0.60); nothing
@@ -176,16 +180,17 @@ function _attachEvents() {
     if (b.id === 'budCopy') _copy();
     if (b.dataset.go !== undefined) document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } }));
   });
-  // Another subcategory: the amount shows the target that one has now (_prefill).
+  // Another subcategory: the fields show the target that one has now (_prefill).
   root.addEventListener('change', e => {
     if (e.target.id !== 'budSub') return;
     const b = state.budget;
     b.sub = e.target.value;
     _prefill(b, state.options.data.budget_form.groups);
     if (el('budAmount') !== null) el('budAmount').value = b.amount;
+    if (el('budNotes') !== null) el('budNotes').value = b.notes;
   });
-  root.addEventListener('input', e => { if (e.target.id === 'budAmount') state.budget.amount = e.target.value; });
-  root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'budAmount') { e.preventDefault(); _set(); } });
+  root.addEventListener('input', e => { if (e.target.id === 'budAmount') state.budget.amount = e.target.value; if (e.target.id === 'budNotes') state.budget.notes = e.target.value; });
+  root.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'budAmount' || e.target.id === 'budNotes')) { e.preventDefault(); _set(); } });
 }
 
 // The server decides whether the amount is one and what an empty one means.
@@ -193,10 +198,10 @@ async function _set() {
   if (_sending || el('budSub') === null) return;
   const sub = el('budSub').value;
   _sending = true;
-  const response = await LedgerAPI.setBudget(sub, state.budget.amount, state.budget.data.month);
+  const response = await LedgerAPI.setBudget(sub, state.budget.amount, state.budget.data.month, el('budNotes') === null ? undefined : state.budget.notes);
   _sending = false;
   if (response.ok === true) {
-    state.budget = { ...state.budget, sub, amount: '', filled: '', error: '' };
+    state.budget = { ...state.budget, sub, amount: '', filled: '', notes: '', notesFilled: '', error: '' };
     showMsg(response.data.message);
     // The keyboard stays in the form, ready for the next target (0.43).
     focusNext('#budAmount');

@@ -139,3 +139,51 @@ test('the Budget screen offers both, worded for the month on it', () => {
   assert.equal(data.copy_action.label, 'Copy Dec 2026');
   assert.deepEqual([data.import_action.label, data.import_action.section], ['Import budget', 'import:budget']);
 });
+
+// ── Notes on a target (0.62) ──────────────────────────────────────────────────
+
+const notesOf = runtime => { const sheet = runtime.sheets.find(one => one.name === 'budgets'), at = name => sheet.rows[0].indexOf(name); return sheet.rows.slice(1).filter(row => row[at('deleted_at')] === '').map(row => [row[at('start_month')], row[at('amount')], row[at('notes')] ?? '']).sort(); };
+
+test('notes on a target: set, kept when they are not sent, emptied, carried to the next target and by a copy, and shown with the target', () => {
+  const s = setup();
+  const put = more => s.saved(s.post({ action: 'set_budget', subcategory_key: 'groceries', amount: '100', month: '2027-01', ...more }));
+  put({ notes: '  Goes up in <April>  ' });
+  put({ amount: '110' });
+  assert.deepEqual(notesOf(s.runtime), [['2027-01-01', 110, 'Goes up in <April>']]);
+  const view = month => s.saved(s.runtime.get({ action: 'view_budget', month }));
+  assert.deepEqual([view('2027-02').form.notes, view('2027-02').groups[0].rows[0].cells.detail, view('2027-02').groups[0].cells.detail], [{ groceries: 'Goes up in <April>' }, 'Goes up in <April>', '']);
+  put({ amount: '120', month: '2027-03' });
+  put({ notes: '', month: '2027-05', amount: '130' });
+  assert.deepEqual(notesOf(s.runtime).map(row => row[2]), ['Goes up in <April>', 'Goes up in <April>', '']);
+  put({ amount: '', month: '2027-04' });
+  assert.equal(s.saved(s.copy('2027-04')).copied, 1);
+  assert.deepEqual(notesOf(s.runtime).find(row => row[0] === '2027-04-01'), ['2027-04-01', 120, 'Goes up in <April>']);
+  const long = s.post({ action: 'set_budget', subcategory_key: 'groceries', amount: '1', month: '2027-01', notes: 'x'.repeat(501) });
+  assert.deepEqual([long.ok, long.error], [false, 'text_too_long']);
+});
+
+test('a Notes column in a budget file: other notes are an Update, an empty cell or no column changes none', () => {
+  const s = setup();
+  const file = lines => ['Month,Category,Amount,Notes', ...lines].join('\n') + '\n';
+  s.bring(file(['2027-01,Groceries,100,Weekly shop', '2027-01,Rent,900,']));
+  assert.deepEqual(s.saved(s.preview(file(['2027-01,Groceries,100,', '2027-01,Rent,900,']))).counts, { ok: 0, update: 0, exists: 2, refused: 0 });
+  assert.equal(s.saved(s.preview(s.file(['2027-01,,Groceries,100']))).counts.exists, 1);
+  const seen = s.bring(file(['2027-01,Groceries,100,Two shops', '2027-01,Rent,950,Goes up', `2027-02,Rent,950,${'x'.repeat(501)}`])).seen;
+  assert.deepEqual(statuses(seen), ['update', 'update', 'refused']);
+  assert.match(reasons(seen)[0], /^Notes: .Weekly shop. \u2192 .Two shops.\.$/);
+  assert.match(reasons(seen)[1], /^£900\.00 now, £950\.00 from January 2027\. Notes: none \u2192 .Goes up.\.$/);
+  assert.deepEqual(notesOf(s.runtime).map(row => row[2]).sort(), ['Goes up', 'Two shops']);
+});
+
+test('a budgets tab made before the column reads as before, and the first note adds the column', () => {
+  const s = setup();
+  s.set('groceries', '100', '2027-01');
+  const sheet = s.runtime.sheets.find(one => one.name === 'budgets'), at = sheet.rows[0].indexOf('notes');
+  sheet.rows.forEach(row => row.splice(at, 1));
+  s.runtime.ctx.bumpDataVersion_();
+  const was = JSON.stringify(sheet.rows);
+  assert.deepEqual(s.saved(s.runtime.get({ action: 'view_budget', month: '2027-01' })).form.notes, {});
+  assert.equal(JSON.stringify(sheet.rows), was);
+  s.saved(s.post({ action: 'set_budget', subcategory_key: 'groceries', amount: '100', month: '2027-01', notes: 'Kept' }));
+  assert.deepEqual(notesOf(s.runtime), [['2027-01-01', 100, 'Kept']]);
+});

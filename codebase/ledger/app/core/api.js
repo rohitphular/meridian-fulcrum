@@ -441,7 +441,7 @@ export const LedgerAPI = {
   // Budget (task 14). '' is this month. An empty amount removes the target from `month` on.
   viewBudget: month => _get(_filled({ action: 'view_budget', month })),
   copyBudget: month => _post({ action: 'copy_budget', month }),
-  setBudget:  (subcategoryKey, amount, month) => _post({ action: 'set_budget', subcategory_key: subcategoryKey, amount, month }),
+  setBudget:  (subcategoryKey, amount, month, notes) => _post({ action: 'set_budget', subcategory_key: subcategoryKey, amount, month, ...(notes === undefined ? {} : { notes }) }),
 
   // Bank statements, since 0.29. `fields` is { account_id, text (the file as it
   // was read, never parsed here), mapping? }; a commit adds preview_id, the

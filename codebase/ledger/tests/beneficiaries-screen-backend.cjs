@@ -328,8 +328,8 @@ test('with no spending in the period the view says so plainly; a period or view 
 });
 
 test('the version is 0.54, in the backend, the page and the worker', () => {
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.61';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.61';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.61';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.61');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.62';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.62';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.62';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.62');
 });

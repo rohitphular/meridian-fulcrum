@@ -13,7 +13,9 @@ function targetInForce_(targets, key, month) {
 }
 
 // Sets the target of `key` from `month` on, in `targets`; `amount` null
-// removes it from that month on. Earlier months keep the target they had:
+// removes it from that month on. `notes` is what is written about it (0.62);
+// undefined leaves the notes as they are, and a target that starts in `month`
+// then takes those of the one it follows. Earlier months keep the target they had:
 //   1. a row that starts in `month` is changed (or marked removed);
 //   2. otherwise the row in force is ended the month before, and a new row
 //      starts in `month` (unless the target is being removed).
@@ -21,7 +23,7 @@ function targetInForce_(targets, key, month) {
 // the month before that one starts (else it has no end), so the periods never
 // overlap. Answers { action: none | added | updated | removed, next (the
 // later month that has its own target, or ''), until (the month before it) }.
-function placeTarget_(targets, key, month, amount, currency) {
+function placeTarget_(targets, key, month, amount, currency, notes) {
   const removing = amount === null;
   const own = targets.filter(function(budget) { return budget.key === key && budget.removed !== true; });
   const starting = own.find(function(budget) { return budget.start === month; });
@@ -45,6 +47,7 @@ function placeTarget_(targets, key, month, amount, currency) {
     } else {
       starting.row.amount = amount;
       starting.row.currency_code = currency;
+      if (notes !== undefined) starting.row.notes = notes;
       starting.changed = true;
       // The month it already ends in stays: correcting October's amount
       // must not stretch it over a November that was given no target.
@@ -58,7 +61,8 @@ function placeTarget_(targets, key, month, amount, currency) {
     }
     if (!removing) {
       targets.push({ key: key, start: month, end: until, made: true,
-        row: { subcategory_key: key, amount: amount, currency_code: currency, start_month: month + '-01', end_month: until === '' ? '' : until + '-01' } });
+        row: { subcategory_key: key, amount: amount, currency_code: currency, start_month: month + '-01', end_month: until === '' ? '' : until + '-01',
+          notes: notes !== undefined ? notes : inForce !== undefined ? textOf_(inForce.row.notes) : '' } });
       action = 'added';
     }
   }
@@ -81,7 +85,7 @@ function storeTargets_(sheet, targets) {
 
 // Gives `month` the targets of the month before that it does not have: every
 // spending subcategory in use with a target there and none here, with the
-// same amount in the same currency. A target `month` has is never changed. A
+// same amount in the same currency and the same notes. A target `month` has is never changed. A
 // target carries on by itself, so this fills the months one was ended for.
 function copyBudget_(body) {
   if (!isMonth_(body.month)) return { ok: false, error: 'budget_month_invalid' };
@@ -100,7 +104,7 @@ function copyBudget_(body) {
     if (from === undefined) return;
     had++;
     if (targetInForce_(targets, key, month) !== undefined) return;
-    placeTarget_(targets, key, month, roundMoney_(Number(from.row.amount) || 0), textOf_(from.row.currency_code));
+    placeTarget_(targets, key, month, roundMoney_(Number(from.row.amount) || 0), textOf_(from.row.currency_code), textOf_(from.row.notes));
     copied++;
   });
   if (copied > 0) storeTargets_(sheet, targets);
