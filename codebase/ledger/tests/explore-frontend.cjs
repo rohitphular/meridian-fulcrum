@@ -79,3 +79,16 @@ test('every question is a place: its link opens it, the same link asks nothing a
   applyPlace(state, 'explore', { exact: true });
   assert.equal(placeOf(state), 'explore');
 });
+
+test('custom dates (0.66): two fields under the controls only for them; a year half typed asks for nothing', async () => {
+  const b = book();
+  const page = await load('app/sections/explore.js');
+  const drawn = data => page.explorePage({ status: 'ok', data, message: '', filters: [] });
+  const data = b.get('view_explore', { span: '2026-12-03_2026-12-12' });
+  assert.equal(page.exploreReadable(data), true);
+  assert.ok(drawn(data).includes('<input id="expFrom" type="date" value="2026-12-03">') && drawn(data).includes('<input id="expTo" type="date" value="2026-12-12">'));
+  assert.ok(drawn(data).includes('<option value="custom" selected>'));
+  assert.equal(drawn(b.get('view_explore')).includes('type="date"'), false);
+  assert.equal(page.datesSpan('2026-12-03', '2026-12-12'), '2026-12-03_2026-12-12');
+  for (const day of ['', '0002-12-03', '0202-12-03']) assert.equal(page.datesSpan(day, '2026-12-12'), '');
+});

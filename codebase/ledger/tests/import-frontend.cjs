@@ -217,7 +217,7 @@ test('a row opens to the server\u2019s category list; choosing one ticks it; the
   assert.equal(ui.html().includes('data-all="1"'), false);
   await ui.change({ dataset: { cat: '1' }, value: 'coffee-snacks' });
   assert.deepEqual([imp().choices[1].selected, imp().choices[1].subcategory_key, imp().choices[2].selected], [true, 'coffee-snacks', false]);
-  assert.match(ui.html(), /<input id="imp1Payee" data-payee="1" list="impPayees" autocomplete="off" autocapitalize="words" maxlength="80"/);
+  assert.match(ui.html(), /<input id="imp1Payee" data-combo="impPayees" role="combobox"[^>]* data-payee="1" autocapitalize="words" maxlength="80"/);
   assert.ok(ui.html().includes('<datalist id="impPayees"><option value="Tesco"></option></datalist>'));
   await ui.type(1, 'Corner Coffee');
   assert.equal(imp().choices[1].payee_name, 'Corner Coffee');

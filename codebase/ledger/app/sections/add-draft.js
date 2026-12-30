@@ -171,6 +171,9 @@ export function whoChips(whoFor, extra = []) {
   return [...whoFor.chips, ...extra.filter(person => !whoFor.chips.some(chip => chip.beneficiary_key === person.beneficiary_key))];
 }
 
+// Everyone, as the field ticks them (core/combo.js).
+export const whoTicks = (chips, keys) => chips.map(chip => ({ key: chip.beneficiary_key, label: chip.beneficiary_value, on: keys.includes(chip.beneficiary_key) }));
+
 // A chip pressed: that person in or out, the rest kept in the chips' order.
 // Never nobody: with the last one taken out it is the server's default again.
 export function toggleWho(whoFor, chips, selected, key) {

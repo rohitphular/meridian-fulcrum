@@ -87,6 +87,30 @@ test('the controls: another measure, grouping and period, and only one project; 
   assert.equal((await chips()).length, 2);
 }));
 
+test('custom dates (0.66): this month so far, then the days asked for; Back is the days before; sound at three widths', attempt(() => app, async () => {
+  const page = app.page;
+  const days = () => page.eval(`[document.getElementById('expFrom')?.value ?? null, document.getElementById('expTo')?.value ?? null]`);
+  await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'explore', exact: true } }))`);
+  await ready('group');
+  await page.choose('#expSpan', 'custom');
+  await page.waitFor(`document.getElementById('expFrom') !== null`, { message: 'the two dates' });
+  await app.settled();
+  assert.deepEqual(await days(), ['2026-12-01', '2026-12-20']);
+  await page.eval(`(() => { const f = document.getElementById('expFrom'); f.focus(); f.value = '2026-12-05'; f.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await app.says('#view', '5 Dec 2026 to 20 Dec 2026');
+  await app.settled();
+  assert.deepEqual([await days(), await page.eval('document.activeElement.id')], [['2026-12-05', '2026-12-20'], 'expFrom']);
+  assert.deepEqual((await rows()).find(row => row[0] === 'Food'), ['Food', '\u00a3160.40']);
+  for (const width of [320, 768, 1280]) {
+    await size({ width, height: 900 });
+    await app.settled();
+    await assertSound(page, `Explore with dates at ${width}px`);
+  }
+  await size(DESKTOP);
+  await page.eval('history.back()');
+  await app.says('#view', '1 Dec 2026 to 20 Dec 2026');
+}));
+
 test('sound at every width, plain and narrowed; and a project\u2019s page opens it on that project', attempt(() => app, async () => {
   const page = app.page;
   for (const place of ['explore:spending/payee/month', 'explore:cost/sub/all/project=' + flat]) {

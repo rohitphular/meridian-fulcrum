@@ -3,8 +3,9 @@ import { el, esc, maxLength } from '../core/utils.js';
 import { nowIn } from '../core/clock.js';
 import { pageHead, card, chip, message, emptyState, button, icon, segmented } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
-import { _category, settle, pickList, chosenSides, twoCurrencies, amountLabel, rateLine, blocked, needsSecond, hasWho, chosenWho, whoChips, splitHint } from './add-draft.js';
+import { _category, settle, pickList, chosenSides, twoCurrencies, amountLabel, rateLine, blocked, needsSecond, hasWho, chosenWho, whoChips, whoTicks, splitHint } from './add-draft.js';
 import { payeeList } from './add-payee.js';
+import { nameField, nameList, tickField } from '../core/combo.js';
 import { takesProject, projectField, shownProject, projectReminder } from './project-field.js';
 
 // The add form's markup: the page in each of its states, the form and its
@@ -60,14 +61,14 @@ function _side(name, side, ids, chosen, emptyText, form) {
     + `<span class="hint">${esc(side.hint)}</span></div>`;
 }
 
-// The payee: a text field that suggests the payees there are. The line under
+// The payee: a field to type a name in or pick one of the payees there are. The line under
 // it is the server's, about the name as typed (match_payee).
 function _payee(form, category, d) {
   // With a name in the field the line is the server's about that name, or nothing until it has answered.
   const hint = d.payee === '' ? form.payee_hint : state.add.payeeHint;
   return `<div class="field wide"><label for="addPayee">${esc(category.payee.label)}</label>`
-    + `<input id="addPayee" data-field="payee" list="addPayees" autocomplete="off" autocapitalize="words"${maxLength(state.options.data.limits, 'name')} placeholder="${esc(category.payee.placeholder)}" value="${esc(d.payee)}">`
-    + `<datalist id="addPayees">${payeeList(form, category).map(payee => `<option value="${esc(payee.name)}"></option>`).join('')}</datalist>`
+    + `${nameField('addPayee', 'addPayees', d.payee, `data-field="payee" autocapitalize="words"${maxLength(state.options.data.limits, 'name')} placeholder="${esc(category.payee.placeholder)}"`)}`
+    + nameList('addPayees', payeeList(form, category).map(payee => payee.name))
     + `<span class="hint" id="addPayeeHint" aria-live="polite">${esc(hint)}</span>${filledLine(state.add)}</div>`;
 }
 
@@ -79,15 +80,15 @@ export function filledLine(add) {
     + (f.undo_label === '' ? '' : `<button type="button" class="link" id="addFillUndo">${icon('undo')}${esc(f.undo_label)}</button>`) + '</p>';
 }
 
-// Who it was for: a chip per person, pressed for the ones chosen, and under
-// them the split that will be stored.
+// Who it was for: one field that says who is chosen and opens on everyone, to tick (0.66), and under
+// it the split that will be stored.
 function _who(form, d) {
   const w = form.who_for;
   const e = state.add.editing;
   const chips = whoChips(w, e === null ? [] : e.whoExtra ?? []);
   const keys = chosenWho(w, d);
   return `<div class="field wide"><span class="eyebrow" id="addWhoL">${esc(w.label)}</span>`
-    + `<div class="chips" id="addWho" role="group" aria-labelledby="addWhoL" aria-describedby="addWhoHint">${chips.map(chip => `<button type="button" data-who="${esc(chip.beneficiary_key)}" aria-pressed="${keys.includes(chip.beneficiary_key)}">${esc(chip.beneficiary_value)}</button>`).join('')}</div>`
+    + tickField('addWho', 'addWhoL', 'addWhoHint', whoTicks(chips, keys), 'who')
     + `<span class="hint" id="addWhoHint" aria-live="polite">${esc(splitHint(w, chips, keys, _stored()))}</span></div>`;
 }
 

@@ -165,8 +165,8 @@ test('an edited transaction carries its payee into the form by name, and saving 
 test('the payee field is drawn from the payload, escaped; the hint is the server\'s and is asked for after a pause', () => {
   const source = sectionSource('add');
   const field = source.split('function _payee(form, category, d)')[1].split('\n}')[0];
-  for (const use of ['esc(category.payee.label)', 'esc(category.payee.placeholder)', 'esc(d.payee)', 'esc(payee.name)', 'esc(hint)', 'form.payee_hint']) assert.ok(field.includes(use), use);
-  assert.ok(field.includes('list="addPayees"') && field.includes('<datalist id="addPayees">') && field.includes('data-field="payee"'));
+  for (const use of ['esc(category.payee.label)', 'esc(category.payee.placeholder)', 'esc(hint)', 'form.payee_hint']) assert.ok(field.includes(use), use);
+  assert.ok(field.includes("nameField('addPayee', 'addPayees'") && field.includes("nameList('addPayees'") && field.includes('data-field="payee"'));
   assert.ok(source.includes("(category.payee ? _payee(form, category, d) : '')"));   // no field on a transfer or an adjustment
   for (const word of ['Paid by', 'Payee<', 'New payee', 'Existing payee', 'Pick a payee', 'Tesco', 'retired;']) assert.equal(source.includes(word), false, word);
   // No matching in the browser: the name goes to the server as typed.

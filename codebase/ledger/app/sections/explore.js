@@ -7,8 +7,13 @@ import { icon, pageHead, toolbar, picker, statStrip, disclosure, card, cardHead,
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
+const DATES = ['expFrom', 'expTo'];
+const DATE_PAUSE_MS = 900;
+
 let _mount = null;
 let _ticket = 0;
+let _typing = null;
+let _drawing = false;
 
 // Explore (0.64): one measure (spending, money in, money out, real cost) over
 // one period, grouped by one thing and narrowed by any others. Pressing a row
@@ -17,7 +22,11 @@ let _ticket = 0;
 // (view_explore); nothing is added up here.
 export function renderExplore(mount) {
   _mount = mount;
+  // Drawing takes the field that has the keyboard away, which is not the user leaving it (_attachEvents).
+  clearTimeout(_typing);
+  _drawing = true;
   mount.innerHTML = `<div id="expRoot">${explorePage(state.explore)}</div>`;
+  _drawing = false;
   _attachEvents();
   if (state.explore.status === 'idle') _load();
 }
@@ -31,6 +40,7 @@ export function exploreReadable(data) {
   return _object(data) && typeof data.title === 'string' && typeof data.sub === 'string' && typeof data.note === 'string' && [data.measure, data.by, data.span].every(_choice)
     && _object(data.narrow) && Array.isArray(data.narrow.groups) && data.narrow.groups.every(group => _object(group) && Array.isArray(group.options))
     && Array.isArray(data.filters) && Array.isArray(data.figures) && _object(data.list) && Array.isArray(data.list.rows) && data.list.rows.every(row => _object(row) && _object(row.cells) && _object(row.bar))
+    && (data.dates === null || (_object(data.dates) && _object(data.dates.from) && _object(data.dates.to)))
     && (data.latest === null || (_object(data.latest) && Array.isArray(data.latest.rows)));
 }
 
@@ -39,7 +49,7 @@ export function explorePage(s) {
   if (s.status === 'failed') return pageHead(title) + card('', message('err', s.message) + button('Try again', { id: 'expRetry', iconName: 'sync', variant: 'primary' }));
   if (s.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading\u2026</p>');
   const d = s.data;
-  return pageHead(d.title, d.sub) + _tools(d) + _chips(d)
+  return pageHead(d.title, d.sub) + _tools(d) + _dates(d.dates) + _chips(d)
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip(d.figures)
     + disclosure(d.how)
@@ -50,6 +60,12 @@ export function explorePage(s) {
 function _tools(d) {
   return toolbar(picker('expMeasure', d.measure.label, d.measure.options, d.measure.value) + picker('expBy', d.by.label, d.by.options, d.by.value) + picker('expSpan', d.span.label, d.span.options, d.span.value)
     + picker('expOnly', d.narrow.label, [{ value: '', label: d.narrow.prompt }, ...d.narrow.groups]), '', { className: 'exp-tools' });
+}
+
+// The first and last day of a custom period (0.66), under the controls.
+function _dates(dates) {
+  const day = (id, one) => `<label class="exp-day" for="${id}"><span>${esc(one.label)}</span><input id="${id}" type="date" value="${esc(one.value)}"></label>`;
+  return dates === null ? '' : `<div class="exp-dates">${day('expFrom', dates.from)}${day('expTo', dates.to)}</div>`;
 }
 
 // What it is narrowed to: each is taken away by pressing it.
@@ -84,6 +100,12 @@ export function narrowed(s, value) {
   return group === undefined ? null : { by: group.by, filters: [...s.filters, { key: group.key, value: value.slice(group.key.length + 1) }] };
 }
 
+// The period two days make, as view_explore takes it, or '' while one of them is not a whole date yet (a year being typed). Pure.
+export function datesSpan(from, to) {
+  const whole = day => /^(19|2\d)\d{2}-\d{2}-\d{2}$/.test(day);
+  return whole(from) && whole(to) ? `${from}_${to}` : '';
+}
+
 // ── Events and loading ────────────────────────────────────────────────────────
 
 // Something else is asked for: the server works it out, and what is shown stays until it answers.
@@ -97,8 +119,18 @@ function _ask(change, focus) {
 function _attachEvents() {
   const root = el('expRoot');
   const opened = key => { const change = openedRow(state.explore, key); if (change !== null) { _ask(change, '#view h1'); globalThis.scrollTo?.(0, 0); } };
+  // A date is asked for when its field is left, on Enter, or a moment after the last change: typing one changes it at every digit.
+  const dated = id => {
+    clearTimeout(_typing);
+    if (el('expFrom') === null) return;
+    const span = datesSpan(el('expFrom').value, el('expTo').value), now = state.explore.data?.dates ?? null;
+    if (span === '' || now === null || span === `${now.from.value}_${now.to.value}`) return;
+    _ask({ span }, '#' + id);
+  };
+  root.addEventListener('focusout', e => { if (!_drawing && DATES.includes(e.target.id) && !DATES.includes(e.relatedTarget?.id)) dated(e.relatedTarget?.id || e.target.id); });
   root.addEventListener('change', e => {
     const { id, value } = e.target;
+    if (DATES.includes(id)) { clearTimeout(_typing); _typing = setTimeout(() => dated(id), DATE_PAUSE_MS); return; }
     if (id === 'expMeasure') _ask({ measure: value }, '#expMeasure');
     if (id === 'expBy') _ask({ by: value }, '#expBy');
     if (id === 'expSpan') _ask({ span: value }, '#expSpan');
@@ -115,6 +147,7 @@ function _attachEvents() {
     if (row !== null) opened(row.dataset.row);
   });
   root.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && DATES.includes(e.target.id)) { e.preventDefault(); dated(e.target.id); return; }
     if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.classList.contains('tap')) return;
     e.preventDefault();
     opened(e.target.dataset.row);

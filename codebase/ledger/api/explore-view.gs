@@ -16,7 +16,7 @@ function viewExplore_(params) {
   const pick = function(list, value, fallback) { return list.filter(function(one) { return one.value === textOf_(value); })[0] || list.filter(function(one) { return one.value === fallback; })[0]; };
   const context = transactionListContext_(), display = context.display;
   const dims = exploreDims_(context), filters = exploreFilters_(asked, dims);
-  const by = pick(dims, asked.by, EXPLORE_DEFAULTS.by), span = pick(exploreSpans_(), asked.span, EXPLORE_DEFAULTS.span);
+  const by = pick(dims, asked.by, EXPLORE_DEFAULTS.by), dated = /_/.test(textOf_(asked.span)) ? EXPLORE_CUSTOM : asked.span, span = pick(exploreSpans_(), dated, EXPLORE_DEFAULTS.span);
   // Only spending is shared out between people: by or for one of them there is nothing else to add up.
   const perPerson = by.value === 'person' || filters.some(function(filter) { return filter.dim.value === 'person'; });
   const measures = exploreMeasures_().filter(function(one) { return !perPerson || one.value === 'spending'; });
@@ -28,20 +28,27 @@ function viewExplore_(params) {
   const book = bookLines_(display), current = currentMonth_();
   const first = book.lines.reduce(function(least, line) { return least === '' || line.month < least ? line.month : least; }, '');
   const last = book.lines.reduce(function(most, line) { return line.month > most ? line.month : most; }, '');
-  const period = exploreMonths_(span, current, first, last);
+  const cutoffDay = currentCutoff_(), dates = span.custom === true ? exploreDates_(textOf_(asked.span), cutoffDay, first) : null;
+  const period = dates === null ? exploreMonths_(span, current, first, last) : { months: dates.months, before: dates.before === null ? [] : [dates.before.from.slice(0, 7), dates.before.to.slice(0, 7)] };
+  // Its months there can be anything in: none before the first recorded, none still to come.
+  const recorded = period.months.filter(function(month) { return (first === '' || month >= first) && month <= (last > current ? last : current); });
   const inside = function(months) {
     const wanted = {};
     months.forEach(function(month) { wanted[month] = true; });
     return book.lines.filter(function(line) { return wanted[line.month] === true; });
   };
-  const narrowed = function(lines, except) {
-    return lines.filter(function(line) { return filters.every(function(filter) { return filter.dim.value === except || exploreKey_(filter.dim, line) === filter.key; }); });
+  // By the day, a line of the sheet is in when its day is; one that has left it when its month is, whole by then.
+  const between = function(days) {
+    return book.lines.filter(function(line) { return line.day === undefined ? line.month + '-01' >= days.from && monthEnd_(line.month) <= days.to : line.day >= days.from && line.day <= days.to; });
+  };
+  const narrowed = function(lines) {
+    return lines.filter(function(line) { return filters.every(function(filter) { return exploreKey_(filter.dim, line) === filter.key; }); });
   };
   const counts = function(line) { return measure.flows.indexOf(line.flow) !== -1 || measure.less.indexOf(line.flow) !== -1; };
-  const everything = inside(period.months), lines = narrowed(everything, ''), counted = lines.filter(counts);
+  const lines = narrowed(dates === null ? inside(period.months) : between(dates)), counted = lines.filter(counts);
   // A chosen month, or a list by month, has no period before it to be set against.
   const compared = by.value !== 'month' && !filters.some(function(filter) { return filter.dim.value === 'month'; }) ? period.before : [];
-  const earlier = narrowed(inside(compared), '').filter(counts);
+  const past = compared.length === 0 ? [] : narrowed(dates === null ? inside(compared) : between(dates.before)), earlier = past.filter(counts);
 
   // ── The rows ────────────────────────────────────────────────────────────────
   const grouped = function(list) {
@@ -53,7 +60,7 @@ function viewExplore_(params) {
   const now = grouped(counted), then = grouped(earlier), of = function(sums, key) { return Object.prototype.hasOwnProperty.call(sums, key) ? sums[key] : 0; };
   // By month, a month with nothing in it is still a month.
   if (by.value === 'month' && counted.length > 0) {
-    period.months.filter(function(month) { return month >= first && !filters.some(function(filter) { return filter.dim.value === 'month'; }); }).forEach(function(month) { now[month] = of(now, month); });
+    recorded.filter(function(month) { return !filters.some(function(filter) { return filter.dim.value === 'month'; }); }).forEach(function(month) { now[month] = of(now, month); });
   }
   const nameOf = function(dim, key) { return key === EXPLORE_NONE ? dim.none : dim.name(key); };
   const total = explorePence_(counted, measure), before = explorePence_(earlier, measure);
@@ -97,22 +104,23 @@ function viewExplore_(params) {
 
   // ── What is said about it ───────────────────────────────────────────────────
   // Only for the days this looks at: a period that begins after the cut-off is whole.
-  const cutoff = currentCutoff_().slice(0, 7), looked = period.before.concat(period.months)[0];
+  const cutoff = cutoffDay.slice(0, 7), looked = period.before.concat(period.months)[0];
   // Some of the transactions behind the figure have left the sheet, so the ones here are not all of them.
   const partly = cutoff !== '' && period.months[0] < cutoff;
-  const missing = missingRates_(lines.concat(compared.length === 0 ? [] : narrowed(inside(compared), '')));
-  const notes = [book.gap_text !== '' && (span.all === true || looked < cutoff) ? book.gap_text : '',
+  const missing = missingRates_(lines.concat(past));
+  const range = dates === null ? insightRange_(period.months) : exploreRange_(dates.from, dates.to);
+  const rangeBefore = compared.length === 0 ? '' : dates === null ? insightRange_(compared) : exploreRange_(dates.before.from, dates.before.to);
+  const notes = [dates !== null && dates.widened ? 'Days before ' + shortDay_(cutoffDay) + ' are kept as whole months, so this counts ' + range + '.' : '', book.gap_text !== '' && (span.all === true || looked < cutoff) ? book.gap_text : '',
     missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out.'].filter(function(text) { return text !== ''; });
-  const range = insightRange_(period.months);
-  const months = period.months.filter(function(month) { return first === '' || month >= first; }).length;
+  const months = recorded.length;
   const oneMonth = filters.some(function(filter) { return filter.dim.value === 'month'; });
   const bare = all.length === 0;
   const figures = bare ? [] : [screenStat_('total', measure.label, whole(total), { amount: amountText_(roundMoney_(total / 100)), note: range })];
   if (!bare && compared.length > 0) {
-    figures.push(screenStat_('before', 'The period before', whole(before), { amount: amountText_(roundMoney_(before / 100)), note: insightRange_(compared) }));
+    figures.push(screenStat_('before', 'The period before', whole(before), { amount: amountText_(roundMoney_(before / 100)), note: rangeBefore }));
     figures.push(screenStat_('change', 'Change', total === before ? 'same' : (total > before ? '+' : '') + whole(total - before), { note: before > 0 && total !== before ? (insightShare_(Math.abs(total - before), before) + (total > before ? ' more' : ' less')) : '' }));
   }
-  if (!bare && months > 1 && !oneMonth) figures.push(screenStat_('average', 'A month', whole(Math.round(total / months)), { note: 'on average' }));
+  if (!bare && months > 1 && !oneMonth && (dates === null || dates.whole)) figures.push(screenStat_('average', 'A month', whole(Math.round(total / months)), { note: 'on average' }));
 
   // The transactions behind a figure that has been narrowed, of the days the sheet holds.
   const ids = {};
@@ -130,6 +138,8 @@ function viewExplore_(params) {
     measure: { label: 'Show',     value: measure.value, options: list(measures, measure.value) },
     by:      { label: 'Group by', value: by.value,      options: list(dims, by.value) },
     span:    { label: 'Period',   value: span.value,    options: list(exploreSpans_(), span.value) },
+    // The two days of a custom period, to change; null for any other.
+    dates:   dates === null ? null : { from: { label: 'From', value: dates.from }, to: { label: 'To', value: dates.to } },
     narrow:  { label: 'Filter',   prompt: 'Add a filter', groups: offered },
     filters: filters.map(function(filter) { return { key: filter.dim.value, value: filter.key, label: filter.dim.label + ': ' + nameOf(filter.dim, filter.key) }; }),
     remove_label: 'Remove this filter',
@@ -140,7 +150,7 @@ function viewExplore_(params) {
       'Paying a card, moving money between your own accounts, investing and borrowing are not counted.',
       perPerson ? 'Only spending is shared out between beneficiaries, so it is all that can be shown for them.' : '',
       by.value === 'account' || filters.some(function(filter) { return filter.dim.value === 'account'; }) ? 'A repayment is under the account it was paid from. Interest is under the loan it was added to.' : '',
-      compared.length === 0 ? '' : 'Before is the same number of months just before: ' + insightRange_(compared) + '.' + (period.months[period.months.length - 1] === current ? ' This month is not over yet.' : ''),
+      compared.length === 0 ? '' : 'Before is the same number of ' + (dates === null || dates.whole ? 'months' : 'days') + ' just before: ' + rangeBefore + '.' + (dates !== null ? '' : period.months[period.months.length - 1] === current ? ' This month is not over yet.' : ''),
       'Each amount is in ' + display + ' at the rate of its own day.',
     ].filter(function(text) { return text !== ''; })),
     note:      notes.join(' '),

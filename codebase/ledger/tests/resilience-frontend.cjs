@@ -563,7 +563,7 @@ test('a name with a $ in it is only a name, the month list says when it failed, 
     assert.equal(/maxlength="\d/.test(source), false, file);
   }
   const fields = { 'add-form.js': ['addPayee', 'addDescription'], 'accounts.js': ['aName', 'aInst'], 'recurring.js': ['recName', 'recPayee'], 'payees-form.js': ['payName', 'payArea'], 'beneficiaries.js': ['benName'] };
-  for (const [file, ids] of Object.entries(fields)) for (const id of ids) assert.match(read('app/sections/' + file), new RegExp(`<input id="${id}"[^>]*\\$\\{maxLength\\(`), id);
+  for (const [file, ids] of Object.entries(fields)) for (const id of ids) assert.match(read('app/sections/' + file), new RegExp(`(?:<input id="${id}"[^>]*|nameField\\('${id}'.*)\\$\\{maxLength\\(`), id);
 });
 
 test('a row the server will not change shows its sentence in place of Edit and Delete, and the valuation field starts where the server says', () => {

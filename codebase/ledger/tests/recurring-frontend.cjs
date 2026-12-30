@@ -382,7 +382,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
   for (const field of ['row.key', 'row.day_label', 'row.day', 'row.month_short', 'row.name', 'row.line',
     'row.tone', 'row.amount_text', 'row.small_text', 'item.line', 'item.tone', 'item.amount_text', 'd.all.title',
     'item.stop.ask', 'item.locked_reason', 'info.name_placeholder', 'info.day_hint', 'info.payee_hint', 'frequency.month_hint', 'category.description', 'category.payee.label',
-    'draft.name', 'draft.amount', 'draft.day_of_month', 'draft.start_on', 'draft.end_on', 'draft.payee', 'side.label', 'side.hint', 'account.label', 'payee.name', 'kind.kind_value', 'o.label', 'o.value']) {
+    'draft.name', 'draft.amount', 'draft.day_of_month', 'draft.start_on', 'draft.end_on', 'side.label', 'side.hint', 'account.label', 'kind.kind_value', 'o.label', 'o.value']) {
     const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];
     assert.ok(uses.length > 0, field);
     for (const match of uses) assert.ok(match[1].includes('esc(') || /===|\?/.test(match[1]), `${field}: ${match[0]}`);

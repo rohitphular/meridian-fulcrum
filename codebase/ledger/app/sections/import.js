@@ -2,6 +2,7 @@ import { state } from '../core/state.js';
 import { draw, fill, labelOf, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
+import { nameField, nameList } from '../core/combo.js';
 import { newRequestId } from './add.js';
 import { pageHead, card, message, emptyState, button, icon, badge, disclosure } from '../core/ui.js';
 import { trailOf, trailFrom } from '../core/trail.js';
@@ -186,7 +187,7 @@ function _editor(p, row, choice) {
   const other = category === undefined || !_isObject(category.other) ? ''
     : `<div class="field"><label for="${id}Other">${esc(category.other.label)}</label><select id="${id}Other" data-other="${row.n}"><option value="">${esc(p.other_placeholder)}</option>${_options(category.other.accounts, choice.other_account_id)}</select>${choice.other_account_id === '' && typeof p.other_required_text === 'string' ? `<p class="hint">${esc(p.other_required_text)}</p>` : ''}</div>`;
   const payee = category === undefined || category.payee !== true ? ''
-    : `<div class="field"><label for="${id}Payee">${esc(p.payee_label)}</label><input id="${id}Payee" data-payee="${row.n}" list="impPayees" autocomplete="off" autocapitalize="words"${maxLength(p.limits, 'name')} placeholder="${esc(p.payee_placeholder)}" value="${esc(choice.payee_name)}"><p class="hint">${esc(p.payee_hint)}</p></div>`;
+    : `<div class="field"><label for="${id}Payee">${esc(p.payee_label)}</label>${nameField(`${id}Payee`, 'impPayees', choice.payee_name, `data-payee="${row.n}" autocapitalize="words"${maxLength(p.limits, 'name')} placeholder="${esc(p.payee_placeholder)}"`)}<p class="hint">${esc(p.payee_hint)}</p></div>`;
   const all = category !== undefined && row.group_count > 1 ? `<div class="field wide">${button(p.apply_all_label, { iconName: 'check', data: { all: row.n } })}</div>` : '';
   return `<div class="imp-edit">${reason}<div class="form">`
     + `<div class="field"><label for="${id}Cat">${esc(p.category_label)}</label><select id="${id}Cat" data-cat="${row.n}">${categoryOptions(list, choice.subcategory_key, p.category_placeholder)}</select>${needed}</div>`
@@ -220,7 +221,7 @@ function _preview(d, imp) {
   if (p.needs_mapping) return head + card('', _mapping(p, imp)) + `<div class="ctl imp-bar">${button(d.reset_label, { iconName: 'undo', data: { act: 'reset' } })}</div>`;
   return head + card('', _mapping(p, imp)) + _bar(d, p, imp, '')
     + `<div class="card imp-list">${p.rows.map(row => _row(p, imp, row)).join('')}</div>`
-    + `<datalist id="impPayees">${(Array.isArray(p.payees) ? p.payees : []).map(name => `<option value="${esc(name)}"></option>`).join('')}</datalist>`
+    + nameList('impPayees', Array.isArray(p.payees) ? p.payees : [])
     + _bar(d, p, imp, ' end');
 }
 

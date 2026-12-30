@@ -356,6 +356,11 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 }
 /* ── Explore (0.64): what is asked for in one row of controls, then the rows, each with a bar as long as its share of the largest ── */
 .exp-chips{margin:0 0 var(--gap)}
+.exp-dates{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 var(--gap)}
+.exp-day{display:flex;align-items:center;gap:10px;flex:0 1 240px;min-width:0;margin:0}
+.exp-day>span{font:500 var(--text-md) var(--grotesk);color:var(--muted);flex:none}
+.exp-day>input{flex:1;min-width:0}
+@media(max-width:719px){.exp-day{flex:1 1 0;flex-direction:column;align-items:stretch;gap:4px}}
 .rt-explore .row>.body>.bar{margin:6px 0 2px}
 /* Every amount has the same room, so every bar has the same length to be a part of; the arrow says a row opens. */
 .rt-explore .row>.amt{min-width:104px}
@@ -379,3 +384,19 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 /* On a phone a rate is a short list of its own: the currency, then each heading with its figure, so nothing runs off the side. */
 @media(max-width:719px){.rate-t,.rate-t tbody{display:block}.rate-t thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.rate-t tr{display:block;padding:10px 0;border-bottom:1px solid var(--hair)}.rate-t tr:last-child{border-bottom:0}.rate-t th[scope="row"]{display:block;padding:0 0 4px;border:0}.rate-t td{display:flex;justify-content:space-between;gap:12px;padding:2px 0;border:0;text-align:right}.rate-t td::before{content:attr(data-label);color:var(--muted);text-align:left;white-space:normal}}
 .rate-t td.n,.rate-t th.n{white-space:nowrap}
+
+/* The fields with a list of their own (core/combo.js, 0.66): the look of a dropdown, and a list that opens over what is under it */
+.combo{position:relative;min-width:0}
+.combo>input,.combo>.combo-b{width:100%;background-image:var(--chevron);background-repeat:no-repeat;background-position:right 12px center;background-size:12px 12px;padding-inline-end:36px}
+.combo>.combo-b{justify-content:flex-start;text-align:left;font:var(--text-xl) var(--grotesk);min-height:44px;padding-inline-start:12px;border-color:var(--field-edge);border-radius:10px}
+.combo>.combo-b>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combo-l{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);max-height:290px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;padding:6px;border:1px solid var(--hair-strong);border-radius:12px;background:var(--panel);box-shadow:0 12px 32px rgba(16,24,40,.18)}
+.combo-l[hidden]{display:none}
+.combo-l.up{top:auto;bottom:calc(100% + 4px)}
+.combo-l button{justify-content:flex-start;gap:10px;text-align:left;border:0;background:none;padding:6px 10px;min-height:44px;width:100%;flex:none;font-weight:400;border-radius:8px}
+.combo-l button>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combo-l button:hover,.combo-l button.at{background:var(--row-hover)}
+.combo-l button[aria-selected="true"]{background:var(--teal-soft);font-weight:600}
+.combo-l .tick{flex:0 0 20px;height:20px;border:1.5px solid var(--field-edge);border-radius:5px;display:grid;place-items:center;color:transparent}
+.combo-l .tick .ic{width:16px;height:16px}
+.combo-l [aria-checked="true"] .tick{background:var(--teal);border-color:var(--teal);color:var(--on-teal)}

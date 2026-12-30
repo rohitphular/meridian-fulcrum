@@ -2,6 +2,7 @@ import { state } from '../core/state.js';
 import { draw, fill, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
+import { nameField, nameList } from '../core/combo.js';
 import { loadOptions } from '../core/options.js';
 import { importButton } from './import-table.js';
 import { pageHead, statStrip, disclosure, badge, badges, card, kindChip, message, emptyState, button, icon, showMsg, listColumns, recordHead, recordCells, cardHead, warning } from '../core/ui.js';
@@ -217,8 +218,7 @@ function _form(r, d, addForm, categories, limits) {
     + `<div class="field"><label for="recStart">Starts</label><input id="recStart" data-field="start_on" type="date" value="${esc(draft.start_on)}"></div>`
     + `<div class="field"><label for="recEnd">Ends</label><input id="recEnd" data-field="end_on" type="date" value="${esc(draft.end_on)}"><span class="hint">${esc(fromAccount ? info.end_from_account : info.end_hint)}</span></div>`
     + (category.payee ? `<div class="field wide"><label for="recPayee">${esc(category.payee.label)}</label>`
-      + `<input id="recPayee" data-field="payee" list="recPayees" autocomplete="off" autocapitalize="words"${maxLength(limits, 'name')} placeholder="${esc(category.payee.placeholder)}" value="${esc(draft.payee)}">`
-      + `<datalist id="recPayees">${payeeList(addForm, category).map(payee => `<option value="${esc(payee.name)}"></option>`).join('')}</datalist>`
+      + nameField('recPayee', 'recPayees', draft.payee, `data-field="payee" autocapitalize="words"${maxLength(limits, 'name')} placeholder="${esc(category.payee.placeholder)}"`) + nameList('recPayees', payeeList(addForm, category).map(payee => payee.name))
       + `<span class="hint">${esc(info.payee_hint)}</span></div>` : '')
     + projectField(info.project, 'recProject', draft.project_id, { wide: true })
     + `<div class="field wide"><div class="ctl">${ends}</div></div>`

@@ -3,11 +3,12 @@ import { draw } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el } from '../core/utils.js';
 import { loadOptions } from '../core/options.js';
+import { tickedText } from '../core/combo.js';
 import { nowIn } from '../core/clock.js';
 import { showMsg } from '../core/ui.js';
 import { keep, WAITS } from '../core/outbox.js';
 import { WORDS, keptText } from '../core/offline.js';
-import { newRequestId, draftRequestId, _category, twoCurrencies, rateLine, transactionBody, whenSent, chosenWho, whoChips, toggleWho, splitHint, editDraft, endEdit, endConfirm, rememberSent, correctionLost, correctSaved, CORRECTION_TEXT } from './add-draft.js';
+import { newRequestId, draftRequestId, _category, twoCurrencies, rateLine, transactionBody, whenSent, chosenWho, whoChips, toggleWho, whoTicks, splitHint, editDraft, endEdit, endConfirm, rememberSent, correctionLost, correctSaved, CORRECTION_TEXT } from './add-draft.js';
 import { payeePrefill, applyPayeeMemory, undoPayeeMemory } from './add-payee.js';
 import { takesProject, projectOptions, shownProject, repeatedProject, projectHint, projectReminder } from './project-field.js';
 import { _now, UNREADABLE, _page, _stored, _paintPicks } from './add-form.js';
@@ -481,11 +482,12 @@ function _attachEvents() {
       return;
     }
     if (b.dataset.who !== undefined) {
-      // Only the chips and the line under them change; nothing typed is touched.
+      // Only the ticks, the field's words and the line under it change; nothing typed is touched, and the list stays open.
       const w = state.options.data.add_form.who_for;
       const chips = whoChips(w, a.editing === null ? [] : a.editing.whoExtra ?? []);
       a.draft.who = toggleWho(w, chips, chosenWho(w, a.draft), b.dataset.who);
-      el('addWho').querySelectorAll('button[data-who]').forEach(chip => chip.setAttribute('aria-pressed', String(a.draft.who.includes(chip.dataset.who))));
+      el('addWho').querySelectorAll('button[data-who]').forEach(tick => tick.setAttribute('aria-checked', String(a.draft.who.includes(tick.dataset.who))));
+      el('addWhoSaid').textContent = tickedText(whoTicks(chips, a.draft.who));
       el('addWhoHint').textContent = splitHint(w, chips, a.draft.who, _stored());
       // Chosen by hand: what the payee filled in is no longer one thing to take back.
       _dropFilled();

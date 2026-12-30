@@ -22,7 +22,14 @@ def _asked(live, **asked: str) -> dict:
 def _everything(live, flat: str) -> dict:
     questions = [{"span": "all", "by": by, "measure": measure} for by in GROUPINGS for measure in ("spending", "in", "out", "cost")]
     questions += [{"span": "all", "by": by, "project": flat} for by in GROUPINGS]
-    questions += [{"span": "all", "by": "group", "person": "reena"}, {"span": "12m", "by": "sub"}, {"span": "3m", "by": "sub"}, {"span": "all", "by": "sub", "month": "2026-06"}]
+    questions += [
+        {"span": "all", "by": "group", "person": "reena"},
+        {"span": "12m", "by": "sub"},
+        {"span": "3m", "by": "sub"},
+        {"span": "all", "by": "sub", "month": "2026-06"},
+        {"span": "2026-05-01_2026-06-30", "by": "sub"},
+        {"span": "2026-06-01_2026-09-12", "by": "group"},
+    ]
     return {str(question): _asked(live, **question) for question in questions}
 
 

@@ -348,6 +348,8 @@ test('on a phone no figure is broken over two lines, in pounds, rupees or grams,
     assert.equal(app.standIn.runtime.post({ action: 'update_setting', key: 'display_currency', value: currency }).ok, true);
     await page.reload();
     await app.settled();
+    await app.open('insights');
+    await app.settled();
     for (const width of [375, 320]) {
       await page.setViewport(width, 812);
       for (const key of ['categories', 'beneficiaries', 'payees', 'flow', 'worth', 'debt']) {

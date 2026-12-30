@@ -284,7 +284,7 @@ test('what an action asks is drawn from preview_bulk: only the categories that f
 
   const payee = ask(pick(s.made.shop, s.made.pay), 'payee');
   html = bulkForm(form(payee, NASTY));
-  assert.ok(html.includes('list="txBulkNames"') && html.includes('maxlength="') && html.includes('<option value="Tesco"></option>') && html.includes('<option value="Vega"></option>'));
+  assert.ok(html.includes('data-combo="txBulkNames"') && html.includes('maxlength="') && html.includes('<option value="Tesco"></option>') && html.includes('<option value="Vega"></option>'));
   clean(html);
   assert.deepEqual(bulkChange(form(payee, 'Corner Shop')), { payee_name: 'Corner Shop' });
 
@@ -591,6 +591,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '0\.65';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.65';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.66';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.66';/);
 });

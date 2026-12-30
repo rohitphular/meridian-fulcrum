@@ -46,7 +46,8 @@ function exploreKey_(dim, line) {
   return key === '' ? EXPLORE_NONE : key;
 }
 
-// The periods, all of whole months: a month that has left the sheet is known by the month only.
+// The periods. All but the last are of whole months: a month that has left the sheet is known by the month only.
+const EXPLORE_CUSTOM = 'custom';
 function exploreSpans_() {
   return [
     { value: 'month', label: 'This month',     months: 1 },
@@ -56,6 +57,7 @@ function exploreSpans_() {
     { value: '12m',   label: 'Last 12 months', months: 12 },
     { value: 'year',  label: 'This year',      months: 0 },
     { value: 'all',   label: 'All time',       all: true },
+    { value: EXPLORE_CUSTOM, label: 'Custom dates\u2026', custom: true },
   ];
 }
 
@@ -70,6 +72,36 @@ function exploreMonths_(span, current, first, last) {
   const months = insightMonths_(span, span.back === 1 ? previousMonth_(current) : current);
   const before = insightMonths_({ months: months.length }, previousMonth_(months[0]));
   return { months: months, before: first !== '' && first <= before[0] ? before : [] };
+}
+
+// Custom dates (0.66), asked for as '2026-12-03_2026-12-17', or as 'custom' for this month so far: { from, to, months, before,
+// whole, widened }, or null when `text` asks for no dates.
+//   from, to  the first and last day counted, the earlier first whichever way round they were asked for
+//   before    { from, to } as long, just before it (whole months before whole months), or null when that was not recorded from
+//             its start, or its days are not known one by one
+//   whole     from the first of a month to the last of one
+//   widened   a day asked for has left the sheet, so its whole month is counted
+function exploreDates_(text, cutoff, first) {
+  const asked = /^(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})$/.exec(text), today = todayText_();
+  if (asked === null && text !== EXPLORE_CUSTOM) return null;
+  const good = asked === null ? [] : [cleanDay_(asked[1]), cleanDay_(asked[2])].filter(function(day) { return day !== '' && dayOutOfRange_(day) === null; });
+  const days = good.length === 2 ? good.sort() : [today.slice(0, 7) + '-01', today];
+  const left = function(day) { return cutoff !== '' && day < cutoff; };
+  const from = left(days[0]) ? days[0].slice(0, 7) + '-01' : days[0], to = left(days[1]) ? monthEnd_(days[1].slice(0, 7)) : days[1];
+  const months = [from.slice(0, 7)];
+  while (months[months.length - 1] < to.slice(0, 7)) months.push(nextMonth_(months[months.length - 1]));
+  const whole = from.slice(8) === '01' && to === monthEnd_(to.slice(0, 7));
+  const earlier = whole ? insightMonths_({ months: months.length }, previousMonth_(months[0])) : [];
+  const before = whole ? { from: earlier[0] + '-01', to: monthEnd_(earlier[earlier.length - 1]) } : { from: addDays_(from, -1 - daysBetween_(from, to)), to: addDays_(from, -1) };
+  // By the day, what came before must still be in the sheet, all of it.
+  const known = first !== '' && first <= before.from.slice(0, 7) && (whole || !left(before.from));
+  return { from: from, to: to, months: months, before: known ? before : null, whole: whole, widened: from !== days[0] || to !== days[1] };
+}
+
+// '3 Dec 2026 to 17 Dec 2026', and the months alone when they are whole.
+function exploreRange_(from, to) {
+  if (from.slice(8) === '01' && to === monthEnd_(to.slice(0, 7))) return insightRange_(from.slice(0, 7) === to.slice(0, 7) ? [from.slice(0, 7)] : [from.slice(0, 7), to.slice(0, 7)]);
+  return from === to ? shortDay_(from) : shortDay_(from) + ' to ' + shortDay_(to);
 }
 
 // What `lines` come to by a measure, in pence.

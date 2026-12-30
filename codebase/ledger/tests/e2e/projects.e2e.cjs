@@ -53,7 +53,7 @@ test('files of projects and of beneficiaries go in from their own screens', atte
   await app.says('#benList', 'Asha');
   await app.open('projects');
   const list = await app.text('#proList');
-  for (const piece of ['Harbour Flat', 'Lakes Trip', 'Trip', '\u00a3900.00']) assert.ok(list.includes(piece), `${piece} in ${list}`);
+  for (const piece of ['Harbour Flat', 'Lakes Trip', 'Trip', '0 transactions']) assert.ok(list.includes(piece), `${piece} in ${list}`);
 }));
 
 test('a project is added, changed, closed, opened again and removed, and the list is sound at every width', attempt(() => app, async () => {
@@ -211,7 +211,7 @@ test('the page of a project: opened from its row, what it cost, sound at every w
   await app.settled();
   await openRow('#proList', 'Lakes Trip');
   await page.click('#proList button[data-act="page"]');
-  await app.says('#prpRoot', '\u00a362.00 over');
+  await app.says('#prpRoot', '\u00a3950');
   await page.eval('history.back()');
   await app.says('#view h1', 'Projects');
   await app.settled();

@@ -128,7 +128,7 @@ test('New transaction is a button of Transactions, not a section: no Add in the 
   assert.equal(await page.eval('document.getElementById("txRoot")'), null);
   assert.equal(await page.eval('document.getElementById("announcer").textContent'), 'New transaction');
   assert.equal(await page.eval(`document.querySelector('#tabNav [data-section="transactions"]').getAttribute('aria-current')`), 'page');
-  assert.equal(await page.eval('localStorage.getItem("lg_section")'), 'transactions', 'opened again, the app is on Transactions');
+  assert.equal(await page.eval('localStorage.getItem("lg_section")'), null, 'no screen is remembered: opened again, the app is on Home (0.65)');
   // What is typed is kept when the form is left with Cancel, and nothing is sent.
   const created = app.calls('create_transaction').length;
   await page.fill('#addAmount', '12.34');
