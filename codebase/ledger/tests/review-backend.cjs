@@ -40,7 +40,7 @@ test('Import: under the title a line of facts, the same for every kind of file; 
   assert.equal(data.summary, 'CSV file \u00b7 up to 1 MB \u00b7 500 rows at most');
   assert.deepEqual([data.how.label, [...data.how.lines]], ['About this', [data.intro]]);
   assert.ok(data.intro.startsWith('Bring a bank statement into one account.'));
-  assert.equal(data.types.length, 5);
+  assert.equal(data.types.length, 6);
   for (const type of data.types) {
     assert.equal(type.summary, data.summary, type.key);
     assert.deepEqual([type.how.label, [...type.how.lines]], ['About this', [type.intro]], type.key);

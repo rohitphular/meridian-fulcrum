@@ -61,13 +61,7 @@ function budgetGroups_(categories) {
 // ── set_budget ────────────────────────────────────────────────────────────────
 
 // Sets the target of one subcategory from `month` on; an empty amount removes
-// it from that month on. Earlier months keep the target they had:
-//   1. a row that starts in `month` is updated (or marked deleted);
-//   2. otherwise the row in force is ended the month before, and a new row
-//      starts in `month` (unless the amount is empty).
-// A target set for a later month stays as it is: the new or changed row ends
-// the month before that one starts (else it has no end), so the periods never
-// overlap.
+// it from that month on (placeTarget_ in budgets-change.gs has the rule).
 // The amount is in the display currency of the moment it is set.
 function setBudget_(body) {
   if (!isMonth_(body.month)) return { ok: false, error: 'budget_month_invalid' };
@@ -87,42 +81,12 @@ function setBudget_(body) {
   // Every check has passed.
   const display = settingValue_('display_currency');
   const sheet = budgetsSheet_();
-  const own = readBudgets_(sheet).filter(function(budget) { return budget.key === key; });
-  const starting = own.find(function(budget) { return budget.start === month; });
-  const inForce = own.find(function(budget) { return budgetCovers_(budget, month); });
-  // The next target already set for a later month, if any.
-  let next = '';
-  own.forEach(function(budget) { if (budget.start > month && (next === '' || budget.start < next)) next = budget.start; });
-
-  // A new or changed target runs until the month before the next one starts.
-  const until = next === '' ? '' : previousMonth_(next);
+  const targets = readBudgets_(sheet);
+  const placed = placeTarget_(targets, key, month, amount, display);
+  storeTargets_(sheet, targets);
+  const action = placed.action, next = placed.next, until = placed.until;
   const name = textOf_(category.subcategory_value);
   const monthLabel = monthOption_(month).label;
-  let action = 'none';
-  if (starting !== undefined) {
-    if (removing) { softDelete_(starting.row); action = 'removed'; }
-    else {
-      starting.row.amount = amount;
-      starting.row.currency_code = display;
-      // The month it already ends in stays: correcting October's amount
-      // must not stretch it over a November that was given no target.
-      if (budgetMonth_(starting.row.end_month) === '') starting.row.end_month = until === '' ? '' : until + '-01';
-      stampUpdate_(starting.row);
-      action = 'updated';
-    }
-    writeObject_(sheet, starting.row);
-  } else {
-    if (inForce !== undefined) {
-      inForce.row.end_month = previousMonth_(month) + '-01';
-      writeObject_(sheet, stampUpdate_(inForce.row));
-      action = 'removed';
-    }
-    if (!removing) {
-      appendObject_(sheet, stampCreate_({ subcategory_key: key, amount: amount, currency_code: display,
-        start_month: month + '-01', end_month: until === '' ? '' : until + '-01' }));
-      action = 'added';
-    }
-  }
   console.log('setBudget_: action=' + action + ' month=' + month);
 
   const money = moneyFormatter_();
@@ -364,6 +328,9 @@ function viewBudget_(params) {
         // takes it: choosing one that has a target shows what it is now.
         targets:           targetFields,
       },
+      // Beside the form (0.60): fill the month from the one before it, and bring a budget in from a file.
+      copy_action:   { label: 'Copy ' + monthOption_(previousMonth_(month)).short_label, icon: BUDGET_COPY_ICON },
+      import_action: importEntry_('budget'),
       spending:   { amount: amountText_(spending), text: whole(spending) },
       planned:    planned,
       count:      lines,

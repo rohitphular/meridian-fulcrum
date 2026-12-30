@@ -1,8 +1,8 @@
 import { esc } from '../core/utils.js';
 import { message, button, icon, badge } from '../core/ui.js';
 
-// A file of named columns (accounts, payees, recurring transactions, or
-// transactions of several accounts; since 0.40): the form that asks for the
+// A file of named columns (accounts, payees, recurring transactions,
+// transactions of several accounts, or a budget; since 0.40): the form that asks for the
 // file, with the columns the server says that kind of file has, and the
 // preview, where the server says of every row whether it is OK, already there
 // or refused, and why. Nothing here reads the file or knows a rule about it:

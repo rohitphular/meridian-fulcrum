@@ -65,6 +65,7 @@ function changes(w) {
     ['install_triggers', () => w.post({ action: 'install_triggers' })],
     ['set_budget', () => w.post({ action: 'set_budget', subcategory_key: 'coffee-snacks', amount: '40', month: MONTH })],
     ['set_budget', () => w.post({ action: 'set_budget', subcategory_key: 'groceries', amount: '', month: MONTH })],
+    ['copy_budget', () => w.post({ action: 'copy_budget', month: MONTH })],
     ['create_recurring', () => done('rule', w.post({ action: 'create_recurring', name: 'Gym', subcategory_key: 'coffee-snacks', from_account_id: w.ids.current, amount: '25', frequency: 'monthly', day_of_month: '5', start_on: '2026-10-01', end_on: '', request_id: uuid() }))],
     ['update_recurring', () => w.post({ action: 'update_recurring', id: made.rule.id, expected_updated_at: stamp('recurring_transactions', made.rule.id), name: 'Gym', subcategory_key: 'coffee-snacks', from_account_id: w.ids.current, amount: '30', frequency: 'monthly', day_of_month: '5', start_on: '2026-10-01', end_on: '' })],
     ['skip_recurring', () => w.post({ action: 'skip_recurring', id: made.rule.id, date: '2026-12-05' })],

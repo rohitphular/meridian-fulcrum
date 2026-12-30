@@ -1,0 +1,75 @@
+// 0.60: a budget brought in from a CSV file, and copied from the month
+// before, through the page on an empty book.
+'use strict';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { start, attempt, assertSound, DESKTOP, PHONE } = require('./support/harness.cjs');
+
+let app;
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-budget-'));
+before(async () => { app = await start({ seed: 'empty', today: '2027-01-02' }); await app.signIn(); });
+after(async () => { await app?.stop(); fs.rmSync(folder, { recursive: true, force: true }); });
+
+async function bring(rows, done) {
+  const page = app.page, file = path.join(folder, 'budget.csv');
+  fs.writeFileSync(file, ['Month,Category group,Category,Amount', ...rows].join('\n') + '\n');
+  await app.open('budget');
+  await page.click('[data-go="import:budget"]');
+  await page.locate('#impFile');
+  assert.equal(await page.eval('document.getElementById("impType").value'), 'budget');
+  await page.setFiles('#impFile', [file]);
+  await page.waitFor('document.getElementById("impPreview").disabled === false', { message: 'the file to be read' });
+  await page.click('#impPreview');
+  await page.locate('#impTable');
+  const seen = await app.text('#impRoot');
+  await page.click('[data-act="commit-file"]');
+  await app.says('#impRoot', done);
+  return seen;
+}
+
+test('a budget file goes in from the Budget screen and its targets are on it; sent again with one amount changed, only that one changes', attempt(() => app, async () => {
+  const page = app.page;
+  await bring(['2027-01,Food,Groceries,138', '2027-01,Housing,Rent,1000', '2027-01,Income,Monthly pay,5'], 'Imported 2 budget targets.');
+  await app.open('budget');
+  const budget = await app.text('#view');
+  for (const figure of ['\u00a3138.00', '\u00a31,000.00']) assert.ok(budget.includes(figure), figure);
+  const seen = await bring(['2027-01,Food,Groceries,150', '2027-01,Housing,Rent,1000'], 'Updated 1 budget target.');
+  assert.ok(seen.includes('\u00a3138.00 now, \u00a3150.00 from January 2027.'), seen);
+  await app.open('budget');
+  assert.ok((await app.text('#view')).includes('\u00a3150.00'));
+  await assertSound(page, 'Budget');
+}));
+
+test('Copy from the month before fills in the target that was ended, and says so when there is none to copy', attempt(() => app, async () => {
+  const page = app.page;
+  await app.open('budget');
+  await page.click('#monthNext');
+  await app.settled();
+  // February: groceries ended, rent carries on.
+  await page.choose('#budSub', 'groceries');
+  await page.eval(`(() => { const box = document.getElementById('budAmount'); box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await page.click('#budSet');
+  await app.says('body', 'Target removed for Groceries from February 2027.');
+  await app.settled();
+  assert.equal((await app.text('#view')).includes('\u00a3150.00'), false);
+  assert.match(await app.text('#budCopy'), /Copy Jan 2027/);
+  await page.click('#budCopy');
+  await app.says('body', '1 target copied from January 2027 to February 2027.');
+  await app.settled();
+  assert.ok((await app.text('#view')).includes('\u00a3150.00'));
+  await page.click('#budCopy');
+  await app.says('body', 'February 2027 already has every target of January 2027, so nothing was copied.');
+}));
+
+test('both controls fit the screen on a wide window and on a phone', attempt(() => app, async () => {
+  const page = app.page;
+  for (const size of [DESKTOP, PHONE]) {
+    await page.setViewport(size.width, size.height);
+    await app.open('budget');
+    await assertSound(page, `Budget at ${size.width}px`);
+    if (process.env.SHOTS) await page.screenshot(path.join(process.env.SHOTS, `budget-${size.width}.png`));
+  }
+}));

@@ -354,7 +354,7 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 /* by beneficiary, all time: a second list under the month's, in the same card */
 .bud-all{border-top:1px solid var(--hair);margin-top:14px;padding-top:14px}
 .bud-all .m{white-space:normal;overflow-wrap:anywhere}
-@media(max-width:479px){.bud-set .tools-l>select,.bud-set .tools-l>input{flex:1 1 100%;max-width:none}.bud-set .tools-l>button{flex:1 1 100%}}
+@media(max-width:479px){.bud-set .tools-l>select,.bud-set .tools-l>input{flex:1 1 100%;max-width:none}.bud-set .tools-l>button{flex:1 1 100%}.bud-set .tools-r{flex:1 1 100%}.bud-set .tools-r>button{flex:1 1 auto;padding-inline:10px}}
 
 /* sync card: where the app runs, the figures, Sync now and the steps of a run */
 .sync-sub{margin:0 0 6px}

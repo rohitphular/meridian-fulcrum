@@ -3,6 +3,7 @@ import { draw, focusNext } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { loadOptions } from '../core/options.js';
 import { el, esc } from '../core/utils.js';
+import { importButton } from './import-table.js';
 import { pageHead, toolbar, statStrip, disclosure, badge, cardHead, progressBar, card, chip, message, emptyState, button, showMsg, listColumns, recordHead, recordCells, meterCard, warning } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
@@ -78,7 +79,7 @@ export function budgetPage(b, options) {
   return pageHead(d.title, d.sub, `<span class="hint bud-hint" id="budHint">${esc(d.form.hint)}</span>`)
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + (b.error === '' ? '' : message('err', b.error))
-    + _form(d.form, options.data.budget_form.groups, b)
+    + _form(d, options.data.budget_form.groups, b)
     + budgetStrip(d)
     + disclosure(d.how)
     + `<div class="two bud-two"><div class="card">${_list(d)}</div><div class="bud-side">${meterCard(d.split)}${meterCard(d.progress)}${_people(d.beneficiaries)}</div></div>`;
@@ -100,7 +101,8 @@ export { meterCard };
 
 // Choose a subcategory, type an amount, Set target. What was chosen and typed
 // is drawn back in, so a refusal keeps both.
-function _form(form, groups, b) {
+function _form(d, groups, b) {
+  const form = d.form;
   const choices = groups.map(group => `<optgroup label="${esc(group.label)}">${group.options.map(option =>
     `<option value="${esc(option.value)}"${option.value === b.sub ? ' selected' : ''}>${esc(option.label)}</option>`).join('')}</optgroup>`).join('');
   // The screen's toolbar (0.41): the row is as wide as the page, the
@@ -108,7 +110,14 @@ function _form(form, groups, b) {
   return toolbar(`<select id="budSub" aria-label="${esc(form.subcategory_label)}">${choices}</select>`
     + `<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="${esc(form.amount_label)}" aria-describedby="budHint" enterkeyhint="done" placeholder="${esc(form.amount_label)}" value="${esc(b.amount)}">`
     + button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' })
-, '', { className: 'bud-set' });
+    , _copyButton(d.copy_action) + importButton(d.import_action), { className: 'bud-set' });
+}
+
+// Fill the month from the one before it, as the server words it (0.60); nothing
+// when a server that has no such change sends none.
+function _copyButton(action) {
+  if (action === null || typeof action !== 'object' || typeof action.label !== 'string' || typeof action.icon !== 'string') return '';
+  return button(action.label, { id: 'budCopy', iconName: action.icon });
 }
 
 // Each category, then its subcategories indented under it: one table of
@@ -164,6 +173,8 @@ function _attachEvents() {
     if (b === null) return;
     if (b.id === 'budRetry') _load();
     if (b.id === 'budSet') _set();
+    if (b.id === 'budCopy') _copy();
+    if (b.dataset.go !== undefined) document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } }));
   });
   // Another subcategory: the amount shows the target that one has now (_prefill).
   root.addEventListener('change', e => {
@@ -201,6 +212,24 @@ async function _set() {
   }
   state.budget.error = response.message;
   _repaint();
+}
+
+// The server says which targets the month was missing and gives it those.
+async function _copy() {
+  if (_sending) return;
+  _sending = true;
+  const response = await LedgerAPI.copyBudget(state.budget.data.month);
+  _sending = false;
+  if (response.ok === true) {
+    state.budget.error = '';
+    showMsg(response.data.message);
+    focusNext('#budCopy');
+    document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
+    return;
+  }
+  state.budget.error = response.message;
+  if (LOST_ANSWERS.includes(response.error)) document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
+  else _repaint();
 }
 
 async function _load() {

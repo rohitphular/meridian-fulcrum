@@ -53,6 +53,8 @@ test('the api has viewBudget, a GET carrying the month, and setBudget, a POST wi
     await LedgerAPI.setBudget('groceries', '', '2026-12');
     assert.equal(seen.at(-1).options.method, 'POST');
     assert.deepEqual(JSON.parse(seen.at(-1).options.body), { action: 'set_budget', subcategory_key: 'groceries', amount: '', month: '2026-12', token: 'tok' });
+    await LedgerAPI.copyBudget('2026-12');
+    assert.deepEqual([seen.at(-1).options.method, JSON.parse(seen.at(-1).options.body)], ['POST', { action: 'copy_budget', month: '2026-12', token: 'tok' }]);
   } finally {
     globalThis.fetch = realFetch;
     LedgerAPI.setSession(null);
@@ -88,7 +90,7 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.ok(html.includes('<optgroup label="Food"><option value="groceries">Groceries</option><option value="eating-out">Eating out</option>'));
   assert.equal(html.includes('monthly-pay'), false);
   assert.ok(html.includes('<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="Monthly target in GBP" aria-describedby="budHint" enterkeyhint="done" placeholder="Monthly target in GBP" value="">'));
-  assert.ok(/<button type="button" id="budSet" class="primary"><svg[\s\S]*?<\/svg>Set target<\/button><\/div><\/div>/.test(html));
+  assert.ok(/<button type="button" id="budSet" class="primary"><svg[\s\S]*?<\/svg>Set target<\/button><\/div><div class="tools-r"><button type="button" id="budCopy"><svg[\s\S]*?<\/svg>Copy Oct 2026<\/button><button type="button" data-go="import:budget"><svg[\s\S]*?<\/svg>Import budget<\/button><\/div><\/div>/.test(html));
   // Since 0.42 the hint ends the title's row, so the set-target row is its three controls and nothing else.
   assert.ok(html.includes('<div class="ph-acts"><span class="hint bud-hint" id="budHint">Applies from November 2026. Leave the amount empty to remove a target.</span></div>'));
   assert.equal((html.match(/class="primary"/g) || []).length, 1);

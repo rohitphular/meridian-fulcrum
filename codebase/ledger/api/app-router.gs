@@ -72,7 +72,7 @@ function postActions_() {
     unlink_recurring: unlinkRecurring_,
     rematch_recurring: rematchRecurring_,
     link_recurring: linkRecurring_,
-    set_budget: setBudget_,
+    set_budget: setBudget_, copy_budget: copyBudget_,
     commit_import: commitImport_,
     commit_import_file: commitImportFile_,
     save_reconciliation: saveReconciliation_,

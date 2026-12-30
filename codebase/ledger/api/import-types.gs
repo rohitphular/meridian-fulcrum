@@ -1,8 +1,8 @@
 // =============================================================================
-// LEDGER — Import: what can be imported (since 0.40). One screen, five kinds
+// LEDGER — Import: what can be imported (since 0.40). One screen, six kinds
 // of file: accounts, payees, recurring transactions, transactions of several
-// accounts, and a bank's statement into one account (import-core.gs, as
-// before). For each of the first four: its columns, what goes in each, an
+// accounts, a budget (0.60), and a bank's statement into one account (import-core.gs, as
+// before). For each of the first five: its columns, what goes in each, an
 // example, and the template the screen offers to download. Every word the
 // screen shows for them is here. Nothing here reads a file or writes.
 // =============================================================================
@@ -46,6 +46,9 @@ function importTypeDefs_() {
     { key: 'transactions', label: '4. Transactions, several accounts in one file', title: 'Import transactions', entry: 'Import transactions', one: 'transaction', many: 'transactions',
       back_section: 'transactions', back_label: 'Back to Transactions',
       intro: 'Bring transactions of any of your accounts in from one CSV file: each row names its account and its category. A transfer is one row. Nothing is saved until you have seen every row and pressed Import.' },
+    { key: 'budget', label: '5. Budget, a target for each category', title: 'Import budget', entry: 'Import budget', one: 'budget target', many: 'budget targets',
+      back_section: 'budget', back_label: 'Back to Budget',
+      intro: 'Bring your monthly targets in from a CSV file: one row for each spending category and the month its target starts. A target carries on until a later month has its own. Nothing is saved until you have seen every row and pressed Import.' },
     { key: IMPORT_TYPE_STATEMENT, label: 'Bank statement, into one account', title: IMPORT_TITLE, entry: IMPORT_TITLE, one: 'transaction', many: 'transactions',
       back_section: 'transactions', back_label: 'Back to Transactions', intro: importWords_().intro },
   ];
@@ -69,7 +72,7 @@ function importEntry_(key) {
 function importTableWords_() {
   return {
     type_label:    'What to import',
-    order_text:    'Loading your data for the first time? Import in this order: accounts, then payees, then recurring transactions and transactions. A row that names an account that is not there yet is refused, and no account is made for it.',
+    order_text:    'Loading your data for the first time? Import in this order: accounts, then payees, then recurring transactions and transactions. A budget can come at any time. A row that names an account that is not there yet is refused, and no account is made for it.',
     columns_title: 'Columns of the file',
     columns_hint:  'The first row of the file holds the column names, in any order; other columns are ignored. Accounts, categories, payees and people are named as the app shows them: capitals and spaces do not matter, the spelling does.',
     column_headings: { name: 'Column', needed: 'Needed', help: 'What goes in it', example: 'Example' },
@@ -90,7 +93,7 @@ function importTableWords_() {
     status:        { ok: 'OK', update: 'Update', exists: 'Already there', refused: 'Refused' },
     settings: {
       title: 'Import from CSV',
-      hint:  'Load accounts, payees, recurring transactions and transactions from CSV files. Each kind has a template to download, and nothing is saved until you have seen every row.',
+      hint:  'Load accounts, payees, recurring transactions, transactions and a budget from CSV files. Each kind has a template to download, and nothing is saved until you have seen every row.',
       label: 'Import from CSV',
     },
   };
@@ -176,6 +179,16 @@ function importColumns_(typeKey, lists) {
         help: 'Set when this payee is one of the people you spend on. ' + importOneOf_(names(lists.beneficiaries, 'beneficiary_value')), examples: ['', ''] },
       { key: 'debt', name: 'Debt account', aliases: ['interest and fees belong to'], help: 'For a lender: the name of the open debt its interest and fees belong to.', examples: ['', ''] },
       { key: 'notes', name: 'Notes', help: 'Anything worth remembering.', examples: ['', ''] },
+    ];
+  }
+
+  if (typeKey === 'budget') {
+    return [
+      { key: 'month', name: 'Month', aliases: ['from', 'starts in'], required: true, help: 'The month the target starts, as 2027-01. It carries on until a later month has its own, so list only the months an amount changes.', examples: ['2027-01', '2027-01'] },
+      { key: 'group', name: 'Category group', help: 'Only needed when two categories share a name: the group as the Categories screen shows it.', examples: ['Food', 'Housing'] },
+      { key: 'category', name: 'Category', aliases: ['subcategory'], required: true, help: 'A spending category as the Categories screen shows it: Groceries, Rent.', examples: ['Groceries', 'Rent'] },
+      { key: 'amount', name: 'Amount', aliases: ['target'], required: true, num: true, help: 'The target for a month, zero or more. No minus sign.', examples: ['250.00', '950.00'] },
+      { key: 'currency', name: 'Currency', template: false, help: 'Empty means the currency Ledger shows. ' + importOneOf_(names(lists.currencies, 'currency_code')), examples: ['', ''] },
     ];
   }
 

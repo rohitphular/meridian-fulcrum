@@ -1,6 +1,6 @@
 // =============================================================================
 // LEDGER — Import: a file of named columns (since 0.40): accounts, payees,
-// recurring transactions, or transactions of several accounts.
+// recurring transactions, transactions of several accounts, or a budget (0.60).
 //   preview_import_file  reads the file and says what each row is: OK, an
 //                        update (a transaction's Ref, import-refs.gs), already
 //                        there, or refused and why. Writes nothing.
@@ -127,7 +127,7 @@ function importPick_(entries, typed, column, what, hint) {
 
 // The function that reads the rows of each kind of file (import-table-rows.gs).
 function importPlanners_() {
-  return { accounts: importAccountsPlan_, payees: importPayeesPlan_, recurring: importRecurringPlan_, transactions: importTransactionsPlan_ };
+  return { accounts: importAccountsPlan_, payees: importPayeesPlan_, recurring: importRecurringPlan_, transactions: importTransactionsPlan_, budget: importBudgetPlan_ };
 }
 
 // Everything both actions work out from the request, or the refusal:

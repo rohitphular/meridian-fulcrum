@@ -85,7 +85,7 @@ test('each screen that narrows its list does it in the toolbar: Transactions, Pa
   assert.match(read('app/sections/categories.js'), /segmented\(typesOf\(d\)[\s\S]*?id: 'catKinds'[\s\S]*?toolbar\(types \+ `<div class="search">\$\{icon\('search'\)\}<input id="catQ"[\s\S]*?`<button type="button" id="catFold"[\s\S]*?\{ className: 'cat-tools' \}\)/);
   assert.equal(read('app/sections/categories.js').includes('search full'), false);
   assert.match(read('app/sections/payees.js'), /picker\('payShow', d\.show\.label, d\.show\.options, view\.key\)[\s\S]*?toolbar\(show \+ search, '', \{ className: 'pay-filter' \}\)/);   // Show, then the search (0.55)
-  assert.match(read('app/sections/budget.js'), /toolbar\(`<select id="budSub"[\s\S]*?variant: 'primary' \}\)\s*, '', \{ className: 'bud-set' \}\)/);
+  assert.match(read('app/sections/budget.js'), /toolbar\(`<select id="budSub"[\s\S]*?variant: 'primary' \}\)\s*, _copyButton\(d\.copy_action\) \+ importButton\(d\.import_action\), \{ className: 'bud-set' \}\)/);
   // Insights: which insight, then over which period, two dropdowns side by side (0.46) and nothing else.
   assert.match(read('app/sections/insights.js'), /toolbar\(picker\('insView'[\s\S]*?picker\('insSpan'[\s\S]*?\{ className: 'ins-tools' \}\)/);   // the shared dropdown of a toolbar (0.55)
   assert.ok(read('app/style/ledger-insights.css').includes('.tools.ins-tools{justify-content:flex-start}'));

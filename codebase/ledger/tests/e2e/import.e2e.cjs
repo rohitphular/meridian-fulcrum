@@ -68,7 +68,7 @@ test('a first import: accounts, payees, recurring, transactions and a bank state
   await app.says('#view h1', 'Import accounts');
   await app.says('#impRoot', 'Import in this order: accounts, then payees, then recurring transactions and transactions.');
   await app.says('#impRoot', 'Up to 1 MB and 500 rows in one file.');
-  assert.deepEqual(await page.eval('[...document.getElementById("impType").options].map(o => o.value)'), ['accounts', 'payees', 'recurring', 'transactions', 'statement']);
+  assert.deepEqual(await page.eval('[...document.getElementById("impType").options].map(o => o.value)'), ['accounts', 'payees', 'recurring', 'transactions', 'budget', 'statement']);
   assert.equal(await page.eval('document.getElementById("impPreview").disabled'), true, 'nothing to preview before a file is chosen');
   // The columns of the kind chosen, as the server lists them.
   await page.click('#impCols summary');

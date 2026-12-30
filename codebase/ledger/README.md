@@ -143,6 +143,8 @@ words, are the server's (`primary` on the action; `view_accounts.add_action`).
 
 Budget's side column gains *Essential and discretionary* and *The month so far*. Insights' period is a second dropdown, and how the keyboard moves in a chart is said to a screen reader only. Settings shows the authenticator code as plain "Off". Home's net worth by month is one line while there is one month. The layout rules are checked end to end in `tests/e2e/system.e2e.cjs`, the pieces in `tests/system-frontend.cjs` and `tests/system-backend.cjs`.
 
+**0.60: a budget from a CSV file, and copied from the month before.** Import has a sixth kind of file, **5. Budget, a target for each category** (Month, Category group, Category, Amount, and Currency when it is not the one shown), opened from **Import budget** on the Budget screen or from Settings. A row is a target from its month on; it carries on until a later month has its own, so a file lists only the months an amount changes. The month is read as `2027-01`, and as `Jan-27` or a whole day, which is what a spreadsheet makes of it. The preview marks a row **OK** (the month had no target), **Update** (another amount: old and new are said) or **Already there**; a category that is not spending, a minus amount, and a category twice in one month are refused. **Copy <last month>** beside it (`copy_budget`) gives the month on screen the targets of the month before that it does not have, in their own currency, and never changes one it has. The form, the file and the copy change targets by one rule (`placeTarget_`, `api/budgets-change.gs`), so periods never overlap whichever is used. No new column and no migration. Tests: `tests/budget-import-backend.cjs`.
+
 **0.59: a Ref on each row of a transactions file.** An optional column, Ref, holds a name the person gives a row once (`T2701-001`). It is stored in the transaction's `import_ref` as `ref_` and the Ref in small letters, where a row without one has `imp_` and a hash of its contents, so there is no new column. A row whose Ref a transaction carries is that transaction: the preview marks it **Update** and says each change, old and new, and the import changes it through the checks of an edit (`updatePlan_`). An empty cell empties its field; a column the file does not have, the time of day and the place are left as they are. A row imported, or typed, before it had a Ref is given it. Refused: a Ref twice in one file (every row that has it), and one that would move a transaction to another month or change its day, amount and description all at once, which is what a copied row with its old Ref looks like. What an update would change is part of `preview_id`, so an edit in the app after the preview stops the import. A row taken out of the file deletes nothing. `api/import-refs.gs`, `api/import-transactions.gs`; `import-refs-backend.cjs`.
 
 **0.58: the open list closed, and files to keep from 1 January.** `tests/support/keep/` holds made-up copies of the CSV files (the owner's own are never in the repository) to fill in from 1 January 2027, before the app is in daily use: accounts, payees, recurring, one transactions file for each month, and a list of the names that can be used; `keep-samples-backend.cjs` imports them and compares every balance with sums done by hand. In Insights on a phone a figure is never broken over two lines: names give way first, a list of transactions has its category under its payee, and the column of how many is headed Count. Only a table whose figures alone are wider than the phone is moved sideways, inside its card. The axis of a chart in gold reads "1,500 g". The name in the trail of a goal or a recurring one being edited opens it in its list. The dark theme colours the window's bar from the first paint. A settings tab deleted from the sheet is said under Alerts: a change that finds the tab notes it with the versions (`s` in `LEDGER_TAB_VERSIONS`). The month picker works on an answer from the server of before 0.57. In Safari the share beside a bar stood too high; every screen was opened in Safari's engine for this version. CI runs on the current versions of the GitHub actions. Unused styles are gone.
@@ -308,9 +310,9 @@ imported row's `request_id` is the id of the import it came in with.
 
 ### Import from CSV: accounts, payees, recurring and transactions
 
-Since 0.40 the Import screen takes five kinds of file, chosen under **What to
+Since 0.40 the Import screen takes six kinds of file, chosen under **What to
 import**. It is opened from Settings → **Import from CSV**, from the **Import**
-button on Accounts, Payees and Recurring (each opens it on its own kind), and from
+button on Accounts, Payees, Recurring and Budget (each opens it on its own kind), and from
 **Import statement** on Transactions (the bank statement above, unchanged).
 
 | What to import | One row is | Needed columns | Already there when |
@@ -319,6 +321,7 @@ button on Accounts, Payees and Recurring (each opens it on its own kind), and fr
 | 2. Payees | a payee | Name | a payee in use has that name, compared as the Payees screen compares names (a retired one comes back) |
 | 3. Recurring transactions | a recurring transaction | Name, Category, Account, Amount, Frequency, Starts on | one that is set up has the same name, category and accounts (the amount and schedule are not compared: a file never changes what is there) |
 | 4. Transactions, several accounts in one file | a transaction | Date, Account, Category, and Amount (or Money out and Money in) | its Ref is on a transaction that says the same (one that differs is an Update, 0.59); without a Ref, the same rule as a statement's line, worked out for the row's own account: its reference was imported before, or a transaction with that account, day and amount is recorded |
+| 5. Budget, a target for each category | the target of a spending category from a month on (0.60) | Month, Category, Amount | that month has the same amount; another amount is an Update |
 | Bank statement, into one account | a line of the statement | (the columns are found, or chosen) | as described above |
 
 **Load them in that order.** A row that names an account that is not there is
@@ -326,7 +329,7 @@ refused; no account is ever made from a payees, recurring or transactions file. 
 payee named in a recurring or transactions file that is not a payee yet *is* added,
 as the Add form adds one, and the preview says how many and which.
 
-How it works, for the four kinds of file with named columns:
+How it works, for the five kinds of file with named columns:
 
 1. Choose the kind. The screen lists its columns (name, needed or optional, what goes
    in it, allowed values, an example), all from the server, and **Download template**
@@ -1051,6 +1054,7 @@ on a temporary profile, and stops both when it ends, pass or fail.
 | `offline.e2e.cjs` | With the network gone: the page still opens from the service worker and the lock screen says it needs a connection; signed in, a seen screen is shown with the offline notice and an unseen one says why it cannot be; a new transaction waits in the outbox (the pill says 1) and is sent on reconnecting. Cache Storage holds the app's own files only, never an answer of the backend |
 | `topbar.e2e.cjs` | 0.57. The bar at every width from 280px to 760px; the month picker on a phone and a wide window; the theme and the currency in More. Runs as Linux too |
 | `keep.e2e.cjs` | 0.58. The files of `tests/support/keep/` imported through the page on 3 February 2027, with the figures worked out by hand; a book from 2026 opened on 2 January 2027, every screen, phone and wide |
+| `budget.e2e.cjs` | 0.60. A budget file from **Import budget** to the targets on the screen, sent again with one amount changed; **Copy** the month before, once with something to copy and once without; both controls at 1280px and 375px. |
 | `home.e2e.cjs` | 0.56. On the sample files: every figure on Home pressed, and the total above the list that opens compared with it; a column's month, the chip, Back and the navigation; the keyboard; Alerts and the drawer at 1600px and on a phone. Runs as Linux too |
 | `consistency.e2e.cjs` | 0.55. Every screen and every state below one, at 1280px and 1800px, held to the five layout rules (spans the body, shared form, one h1 with its trail, main action in the head, one toolbar); the allow-list with a reason for each entry; the trail's words and links, Back and Forward, deep links, Escape and the tab's name on Settings, Payees, Categories, Insights, Reconcile and Import; the single back link on a phone |
 | `pages.e2e.cjs` | 0.55. Payees: what Show lists, the list's four columns and the opened row, each sum as a whole-width view, the choice kept, the form across the body in four columns (one on a phone), save and edit. Categories: one type at a time with its count, categories with their subcategories under them, fold one and all, by keyboard, the search across types, a phone. New transaction: Kind the width of the form, equal segments with icon, name and hint |
