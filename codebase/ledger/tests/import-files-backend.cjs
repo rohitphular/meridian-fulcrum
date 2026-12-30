@@ -63,7 +63,7 @@ test('view_import lists the eight kinds of file in loading order, each with its 
   assert.match(data.table_file_hint, /Up to 1 MB and 500 rows in one file/);
   assert.equal(data.types[7].columns, null);
   for (const type of data.types.slice(0, 7)) {
-    assert.ok(type.columns.length >= ({ budget: 5, projects: 7, beneficiaries: 6 }[type.key] ?? 10), type.key);
+    assert.ok(type.columns.length >= ({ budget: 5, projects: 5, beneficiaries: 6 }[type.key] ?? 10), type.key);
     for (const column of type.columns) assert.ok(column.name !== '' && column.help !== '' && column.needed !== '', `${type.key} ${column.name}`);
     assert.equal(type.template.filename, `ledger-import-${type.key}-template.csv`);
     assert.equal(type.template.text.charCodeAt(0), 0xfeff, 'a byte order mark, so Excel reads it as UTF-8');

@@ -83,7 +83,7 @@ function changes(w) {
     ['delete_goal', () => w.post({ action: 'delete_goal', id: made.goal.id, expected_updated_at: stamp('goals', made.goal.id) })],
     ['restore_goal', () => w.post({ action: 'restore_goal', id: made.goal.id })],
     ['create_project', () => done('project', w.post({ action: 'create_project', name: 'Garden', type_key: 'project', request_id: uuid() }))],
-    ['update_project', () => w.post({ action: 'update_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id), name: 'Back garden', type_key: 'project', budget_amount: '900' })],
+    ['update_project', () => w.post({ action: 'update_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id), name: 'Back garden', type_key: 'project', notes: 'More' })],
     ['close_project', () => w.post({ action: 'close_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id) })],
     ['reopen_project', () => w.post({ action: 'reopen_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id) })],
     ['remove_project', () => w.post({ action: 'remove_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id) })],

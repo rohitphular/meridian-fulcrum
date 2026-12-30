@@ -118,7 +118,7 @@ function projectChoice_(hint) {
 
 // The fields of a create or an update: { ok: true, project } with the values
 // to store, or the refusal. `existing` is the row being changed, or null.
-// `context`: { projects (live rows), currencies (active rows) }. Shared with
+// `context`: { projects (live rows) }. Shared with
 // the import of a projects file.
 function validateProject_(body, existing, context) {
   const fail = function(code) { return { ok: false, error: code }; };
@@ -139,21 +139,9 @@ function validateProject_(body, existing, context) {
   }
   if (days.starts_on !== '' && days.ends_on !== '' && days.ends_on < days.starts_on) return fail('project_dates_invalid');
 
-  let budget = '', currency = '';
-  if (textOf_(body.budget_amount) !== '') {
-    const typed = moneyField_(body.budget_amount, 'project_budget_invalid');
-    if (typed.ok !== true) return typed;
-    if (typed.value <= 0) return fail('project_budget_invalid');
-    budget = typed.value;
-    // A currency that has since been switched off stays on the row that has it.
-    currency = textOf_(body.currency_code) === '' ? settingValue_('display_currency') : textOf_(body.currency_code);
-    const known = currency !== GOLD_CODE && context.currencies.some(function(row) { return textOf_(row.currency_code) === currency; });
-    if (!known && !(existing !== null && textOf_(existing.currency_code) === currency)) return fail('project_currency_invalid');
-  }
-
   const taken = context.projects.some(function(row) { return (existing === null || String(row.id) !== String(existing.id)) && normalise_(row.name) === key; });
   if (taken) return fail('project_name_taken');
-  return { ok: true, project: { name: name, type_key: typeKey, starts_on: days.starts_on, ends_on: days.ends_on, budget_amount: budget, currency_code: currency, notes: textOf_(body.notes) } };
+  return { ok: true, project: { name: name, type_key: typeKey, starts_on: days.starts_on, ends_on: days.ends_on, notes: textOf_(body.notes) } };
 }
 
 // The row a new project is stored as, stamped and not yet written.
@@ -210,7 +198,7 @@ function createProject_(body) {
       return { ok: true, data: { id: String(saved.id), updated_at: isoText_(saved.updated_at), already_saved: true, message: 'Already saved: ' + textOf_(saved.name) + '.' } };
     }
   }
-  const checked = validateProject_(body, null, { projects: readProjects_(), currencies: activeCurrencies_() });
+  const checked = validateProject_(body, null, { projects: readProjects_() });
   if (checked.ok !== true) return checked;
   const row = appendObject_(projectsSheet_(), newProjectRow_(checked, request.id));
   forgetProjects_();
@@ -238,7 +226,7 @@ function savedProject_(row, action, message) {
 function updateProject_(body) {
   const found = projectToChange_(body);
   if (found.ok !== true) return found;
-  const checked = validateProject_(body, found.row, { projects: readProjects_(), currencies: activeCurrencies_() });
+  const checked = validateProject_(body, found.row, { projects: readProjects_() });
   if (checked.ok !== true) return checked;
   Object.assign(found.row, checked.project);
   return savedProject_(found.row, 'updateProject_', 'Saved ' + textOf_(found.row.name) + '.');

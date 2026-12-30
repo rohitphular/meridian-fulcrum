@@ -436,7 +436,7 @@ test('Import remembers the screen it was opened from: Back goes there in the ser
   } finally { p.done(); }
   // The navigation reads `parent` each time it is drawn, and remembers it as the section to open on.
   const nav = read('app/core/nav.js');
-  assert.ok(nav.includes('_byKey(state.section)?.parent ?? state.section') && nav.includes("store.set('section', section.parent ?? section.key)"));
+  assert.ok(nav.includes('_byKey(state.section)?.parent ?? state.section'));
   assert.ok(read('app/core/places.js').includes("if (key === 'import') openImport(s, rest.join(':'));\n"));
   assert.equal(/Back to /.test(read('app/sections/import.js')), false);
 });
@@ -535,7 +535,7 @@ test('what Reconcile relies on: the form goes back to its list in the two ways i
   const main = read('app/main.js');
   assert.ok(main.indexOf('function init()') !== -1 && main.indexOf('function init()') < main.indexOf("document.addEventListener('lg:open'"));
   assert.ok(read('app/core/places.js').includes("const [key, ...rest] = String(link ?? '').split(':');"));
-  assert.ok(main.includes('showSection(state.section ?? store.get(\'section\'));'));
+  assert.ok(main.includes('showSection(state.section ?? \'home\');'));
   // Reconcile listens as soon as it is read, in the capture phase, and once per page.
   const rec = read('app/sections/reconcile.js');
   assert.match(rec, /\n_wire\(\);\n/);

@@ -336,7 +336,7 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .ben-tx td:first-child{white-space:nowrap;color:var(--muted)}
 @media(max-width:719px){.ben-recent{padding-left:2px}.ben-tx td:nth-child(3){display:none}}
 /* ── Projects (0.61): name, type, dates, transactions, status, then the budget; under an open row what names it ── */
-@media(min-width:1280px){.rt.rt-projects{--rt-grid:minmax(0,1.5fr) minmax(64px,.6fr) minmax(188px,1.4fr) 92px minmax(76px,.5fr);--rt-end:136px;--rt-acts:28px}}
+@media(min-width:1280px){.rt.rt-projects{--rt-grid:minmax(0,1.5fr) minmax(64px,.6fr) minmax(188px,1.4fr) minmax(76px,.5fr);--rt-end:136px;--rt-acts:28px}}
 .pro-facts{margin:0;padding:0 2px 12px 50px;display:grid;gap:6px}
 .pro-facts>div{display:grid;grid-template-columns:minmax(84px,120px) minmax(0,1fr);gap:12px}
 .pro-facts dt{color:var(--muted)}
@@ -345,11 +345,9 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .pro-remind{color:var(--ink);font-weight:500}
 /* The page of a project (0.63): two tables of money side by side, then its budget and its latest transactions. */
 .prp-two{align-items:start}
-.prp-more{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr);align-items:start}
-.prp-more>.card,.prp-two>.card{margin:0}
+.prp-two>.card{margin:0}
 @media(min-width:861px){.prp-two{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .prp-two{margin-bottom:var(--gap)}
-@media(min-width:1100px){.prp-more:has(>.card+.card){grid-template-columns:minmax(300px,1fr) minmax(0,2fr)}}
 @media(min-width:1280px){
   .rt.rt-money{--rt-grid:minmax(76px,1.2fr) repeat(2,minmax(80px,1fr));--rt-end:100px;--rt-lead:0px}
   .rt.rt-money .rt-head::before{display:none}

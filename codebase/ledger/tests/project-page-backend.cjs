@@ -56,7 +56,7 @@ test('a loan repaid with no interest recorded says the cost reads too low; a pro
   const b = book();
   const flat = b.project('Harbour Flat'), bank = b.account('Everyday'), loan = b.account('Flat loan', 'mortgage');
   const none = b.page(flat);
-  assert.deepEqual([none.figures, none.categories.rows, none.budget, none.latest.link], [[], [], null, null]);
+  assert.deepEqual([none.figures, none.categories.rows, none.latest.link], [[], [], null]);
   assert.match(none.empty_text, /^Nothing recorded for Harbour Flat yet\./);
   b.add('debt-repayment', bank, loan, '500', flat);
   const data = b.page(flat);
@@ -88,15 +88,12 @@ test('an amount with no rate is said on the page of the project it is in, and on
   assert.doesNotMatch(page(flat).note, /EUR/);
 });
 
-test('the budget is set against the real cost: what is left, then what it is over by; a closed project keeps its page', () => {
+test('a closed project keeps its page; no project has a budget (0.65)', () => {
   const b = book();
   const trip = b.project('Lakes Trip', { type_key: 'trip', budget_amount: '100', currency_code: 'GBP' }), bank = b.account('Everyday');
   b.add('flights', bank, null, '80', trip);
-  assert.deepEqual(b.page(trip).budget.rows.map(row => [row.label, row.text, row.small, row.bar.tone]), [['\u00a380.00 of \u00a3100.00', '\u00a320.00 left', '80%', '']]);
   b.add('accommodation', bank, null, '45', trip);
-  const over = b.page(trip);
-  assert.deepEqual(over.budget.rows.map(row => [row.text, row.bar.tone, row.bar.percent]), [['\u00a325.00 over', 'over', '100.00']]);
-  assert.equal(over.figures.find(entry => entry.key === 'budget').note, '\u00a325 over');
+  assert.equal(JSON.stringify([b.page(trip), b.get('view_projects')]).toLowerCase().includes('budget'), false);
   const row = b.get('view_projects').rows[0];
   b.ok('close_project', { id: trip, expected_updated_at: row.updated_at });
   assert.match(b.page(trip).sub, /closed/);

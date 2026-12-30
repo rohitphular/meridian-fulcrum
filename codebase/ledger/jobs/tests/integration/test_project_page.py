@@ -29,7 +29,7 @@ def _pounds(live, rupees: str, month: str) -> Decimal:
 
 def _seed_flat(live) -> tuple[str, str]:
     """A flat with every kind of money in every month from June to October, and a project of nothing else."""
-    flat = _ok(live.post(action="create_project", name="Harbour Flat", type_key="property", budget_amount="900", currency_code="GBP"))["id"]
+    flat = _ok(live.post(action="create_project", name="Harbour Flat", type_key="property"))["id"]
     other = _ok(live.post(action="create_project", name="Lakes trip", type_key="trip"))["id"]
     bank, card, rupees = live.ids["bank"], live.ids["card"], live.ids["rupees"]
     loan = _ok(
@@ -53,7 +53,7 @@ def _seed_flat(live) -> tuple[str, str]:
 
 def _shown(live, project: str) -> dict:
     page = _ok(live.get(action="view_project", id=project))
-    return {key: page[key] for key in ("sub", "figures", "how", "note", "categories", "months", "budget")}
+    return {key: page[key] for key in ("sub", "figures", "how", "note", "categories", "months")}
 
 
 def test_the_page_says_the_same_before_and_after_its_months_leave_the_sheet(live, connect, query):

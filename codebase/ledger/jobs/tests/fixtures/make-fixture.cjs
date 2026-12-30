@@ -33,7 +33,7 @@ post({ action: 'update_setting', key: 'home_timezone', value: 'Europe/London' })
 
 const account = fields => post({ action: 'create_account', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '0', ...fields }).id;
 // A project (0.61) named by an account and by a transaction: one row in `projects`.
-const project = post({ action: 'create_project', name: 'Flat works', type_key: 'property', starts_on: '2026-09-01', budget_amount: '4000', currency_code: 'GBP', notes: 'New windows', request_id: '2d7e9a4c-6b1f-4c3a-8d52-9e0f1a2b3c4d' }).id;
+const project = post({ action: 'create_project', name: 'Flat works', type_key: 'property', starts_on: '2026-09-01', notes: 'New windows', request_id: '2d7e9a4c-6b1f-4c3a-8d52-9e0f1a2b3c4d' }).id;
 const ids = {
   bank: account({ name: 'Northern Current', institution: 'Northern Bank', opening_balance: '1234.50' }),
   rupees: account({ name: 'Rupee Savings', subtype_key: 'savings', currency_code: 'INR', opening_balance: '35200' }),

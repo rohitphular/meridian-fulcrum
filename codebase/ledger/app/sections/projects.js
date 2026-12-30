@@ -133,8 +133,6 @@ function _form(row) {
     + field('proType', 'type_key', select('proType', 'type_key', d.types), true)
     + field('proStarts', 'starts_on', input('proStarts', 'starts_on', ' type="date"'))
     + field('proEnds', 'ends_on', input('proEnds', 'ends_on', ' type="date"'))
-    + field('proBudget', 'budget_amount', input('proBudget', 'budget_amount', ' inputmode="decimal" placeholder="0.00"'))
-    + field('proCurrency', 'currency_code', select('proCurrency', 'currency_code', d.currencies))
     + field('proNotes', 'notes', input('proNotes', 'notes', maxLength(d.limits, 'notes')), true)
     + `<div class="field wide form-end"><div class="ctl"><button type="submit" class="primary" id="proSave">${icon('check')}${esc(words.save_label)}</button>${button(words.cancel_label, { iconName: 'x', data: { act: 'cancel-form' } })}</div></div>`
     + '</div></form>';
@@ -284,7 +282,7 @@ const _closed = { open: null, mode: null, draft: null, error: '' };
 const _object = value => value !== null && typeof value === 'object';
 
 function _readable(data) {
-  return _object(data) && typeof data.count === 'number' && typeof data.summary === 'string' && Array.isArray(data.types) && Array.isArray(data.currencies)
+  return _object(data) && typeof data.count === 'number' && typeof data.summary === 'string' && Array.isArray(data.types)
     && [data.labels, data.hints, data.edit, data.add].every(_object) && _object(data.add.form) && Array.isArray(data.rows)
     && data.rows.every(row => _object(row) && Array.isArray(row.actions) && Array.isArray(row.facts) && Array.isArray(row.flags) && _object(row.form) && _object(row.ask));
 }

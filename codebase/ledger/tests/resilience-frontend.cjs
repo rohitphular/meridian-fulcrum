@@ -136,6 +136,7 @@ const SCREENS = {
   payees: ['view_payees'],
   categories: ['view_categories'],
   beneficiaries: ['view_beneficiaries'],
+  projects: ['view_projects'],
   settings: ['view_settings'],
   // A form screen, opened from an Accounts row (0.32). Its comparison, which is
   // a POST, is put through the same in reconcile-frontend.cjs.

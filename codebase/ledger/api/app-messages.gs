@@ -170,8 +170,6 @@ function errorMessage_(code) {
     project_name_taken:         'Another project already has this name. A closed one counts too: give this one its own name, such as the year.',
     project_type_invalid:       'Choose what kind of project it is from the list.',
     project_dates_invalid:      'Enter the dates as days, or leave them empty. It cannot end before it starts.',
-    project_budget_invalid:     'A budget is a number greater than zero. Leave it empty for none.',
-    project_currency_invalid:   'Choose the currency of the budget from the list.',
     project_not_found:          'That project is no longer there. Reload and try again.',
     project_closed:             'That project is already closed.',
     project_not_closed:         'That project is already open.',

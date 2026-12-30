@@ -12,6 +12,7 @@
 //                         | { op: 'property', key, value } (a Script Property; null removes it, no value reads it)
 //                         | { op: 'wipe', tabs, drop } (the rows of tabs, or the tabs, are lost)
 //                         | { op: 'dropcolumn', tabs, column } (as a sheet made before the column existed)
+//                         | { op: 'addcolumn', tab, column, value } (as a sheet made before the column was taken away)
 //                         | { op: 'breakwrite', tab, times } (the next writes of rows to a tab fail)
 //
 // Started by tests/integration/conftest.py from the repository root; prints
@@ -111,6 +112,11 @@ function control(body) {
       if (body.drop === true) runtime.sheets.splice(at, 1);
       else runtime.sheets[at].rows.length = Math.min(1, runtime.sheets[at].rows.length);
     });
+    runtime.ctx.bumpDataVersion_();
+    return {};
+  }
+  if (body.op === 'addcolumn') {
+    runtime.sheets.find(entry => entry.name === body.tab).rows.forEach((row, n) => row.splice(1, 0, n === 0 ? body.column : body.value));
     runtime.ctx.bumpDataVersion_();
     return {};
   }

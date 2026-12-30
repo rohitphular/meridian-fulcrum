@@ -473,7 +473,7 @@ test('view_accounts with no accounts has three empty groups, a zero net worth an
   const data = view(runtime);
   assert.deepEqual(Object.keys(data).sort(), ['actions', 'add_action', 'close_form', 'closed', 'count', 'display_currency', 'empty_text', 'form', 'groups', 'import_action', 'net_worth', 'note', 'note_link', 'side', 'sub', 'today', 'valuation_form']);
   assert.equal(data.count, 0);
-  assert.deepEqual(JSON.parse(JSON.stringify(data.net_worth)), { label: 'Net worth today', amount: '0.00', text: '£0' });
+  assert.deepEqual(JSON.parse(JSON.stringify(data.net_worth)), { label: 'Net worth today', amount: '0.00', text: '£0', icon: 'coins' });
   assert.deepEqual(data.groups.map(g => [g.type_value, g.total_text, g.accounts.length, g.empty_text]), [['Cash & Bank', '£0', 0, 'None yet.'], ['Investments', '£0', 0, 'None yet.'], ['Liabilities', '£0', 0, 'None yet.']]);
   assert.ok(data.empty_text.length > 0);
   // Nothing internal leaves the server.

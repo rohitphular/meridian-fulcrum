@@ -1,7 +1,7 @@
 // =============================================================================
 // LEDGER — Projects: the page of one project (view_project, 0.63): what it
 // brought in, what was paid out for it and what it really cost, over the whole
-// history, by category and by month, and its budget against that cost. Added
+// history, by category and by month. Added
 // up from the money lines (lines-core.gs). Reads only.
 // =============================================================================
 
@@ -60,17 +60,7 @@ function viewProject_(params) {
       lineTotals_(earlier.reduce(function(all, month) { return all.concat(byMonth[month]); }, []))));
   }
 
-  // The budget is what it may cost in all: against the real cost, at today's rate.
   const missing = missingRates_(lines);
-  let budget = null;
-  if ((Number(row.budget_amount) || 0) > 0) {
-    const currency = textOf_(row.currency_code) === '' ? display : textOf_(row.currency_code);
-    try { budget = roundMoney_(convert_(Number(row.budget_amount), currency, display, todayText_())); }
-    catch (error) { if (error.message !== 'no_rate') throw error; if (missing.indexOf(currency) === -1) missing.push(currency); }
-  }
-  const spent = Math.max(0, sum.cost), over = budget !== null && spent > budget;
-  const share = budget === null ? 0 : spent / budget * 100;
-
   const bare = lines.length === 0;
   // A loan was paid but no interest was ever recorded: the cost is then lower than it was.
   const noInterest = sum.repaid > 0 && sum.charged === 0;
@@ -79,7 +69,6 @@ function viewProject_(params) {
     screenStat_('in', 'Money in', whole(sum.income), { amount: amountText_(sum.income), note: 'income' }),
     screenStat_('out', 'Money out', whole(sum.out), { amount: amountText_(sum.out), note: sum.repaid > 0 ? whole(sum.repaid) + ' of it repaid debts' : 'paid' }),
   ];
-  if (!bare && budget !== null) figures.push(screenStat_('budget', 'Budget', whole(budget), { amount: amountText_(budget), tone: over ? 'neg' : '', note: over ? whole(spent - budget) + ' over' : whole(budget - spent) + ' left' }));
 
   const all = matchingTransactions_(context, transactionFilter_({ group: TRANSACTION_GROUP_PROJECT + id }, context), '');
   const notes = [book.gap_text, missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out.'].filter(function(text) { return text !== ''; });
@@ -96,15 +85,12 @@ function viewProject_(params) {
       noInterest ? 'A repayment was recorded and no interest was. Record the interest a loan charges each month, or the real cost reads too low.' : '',
       other.length === 0 ? '' : 'Not in these figures: ' + insightList_(other) + '.',
       'Paying a card and moving money between your own accounts are not counted: what was bought on the card is.',
-      budget === null ? '' : 'The budget is set against the real cost' + (textOf_(row.currency_code) !== display ? ', at today\u2019s rate.' : '.'),
       'Each amount is in ' + display + ' at the rate of its own day.',
     ].filter(function(text) { return text !== ''; })),
     note:      notes.join(' '),
     note_link: missing.length > 0 ? ratesLink_() : null,
     categories: { title: 'By category', columns: columns('Category'), rows: categoryRows },
     months:     { title: 'By month', columns: columns('Month'), rows: monthRows },
-    budget: bare || budget === null ? null : { title: 'Budget', rows: [{ key: 'budget', label: exact(spent) + ' of ' + exact(budget), text: over ? exact(spent - budget) + ' over' : exact(budget - spent) + ' left',
-      small: insightShare_(spent, budget) === '' ? '0%' : insightShare_(spent, budget), bar: screenBar_(Math.min(100, share), over ? 'over' : '', 'Share of the budget used') }] },
     latest: { title: 'Latest transactions', rows: all.slice(0, PROJECT_LATEST_SHOWN).map(function(entry) { return briefRow_(context, entry); }),
     // (The list is one month at a time: it opens on the month of the newest.)
     link: all.length === 0 ? null : { label: 'See ' + monthOption_(all[0].at.slice(0, 7)).short_label + ' in Transactions', month: all[0].at.slice(0, 7), go: 'transactions:group:' + TRANSACTION_GROUP_PROJECT + id },

@@ -242,7 +242,7 @@ test('prefetch: beside the screen in front, the months on either side of the one
 });
 
 test('the page is wired to it: sign-in sends the first questions, a month and a section ask for their neighbours, and the page opens as the gate has it', () => {
-  assert.match(read('app/core/auth.js'), /verifyFn:\s+fields => LedgerAPI\.verify\(fields, firstQuestions\(store\.get\('section'\)\)\),/);
+  assert.match(read('app/core/auth.js'), /verifyFn:\s+fields => LedgerAPI\.verify\(fields, firstQuestions\('home'\)\),/);
   const main = read('app/main.js');
   assert.match(main, /onOpen\(\(\) => \{ paintNotice\(null\); LedgerAPI\.recheck\(\); refreshViews\(state\); prefetchNear\(\); \}\);/);
   assert.match(main, /showSection\(state\.section\);\n    \/\/ The months on either side of this one are asked for behind it\.\n    prefetchNear\(\);/);

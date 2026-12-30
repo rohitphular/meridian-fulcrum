@@ -55,7 +55,7 @@ def test_migration_0012_can_be_run_again_over_rows(connect, query):
     spec = importlib.util.spec_from_file_location("ledger_jobs_migration_0012_again", MIGRATION)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    query("INSERT INTO projects (id, updated_at, name, budget_amount) VALUES ('00000000-0000-4000-8000-000000000001', now(), 'Kept', 12.34)")
+    query("INSERT INTO projects (id, updated_at, name, notes) VALUES ('00000000-0000-4000-8000-000000000001', now(), 'Kept', 'All of it')")
     query("INSERT INTO payees (id, updated_at, name, project_id) VALUES ('00000000-0000-4000-8000-000000000002', now(), 'Builder', '00000000-0000-4000-8000-000000000001')")
     connection = connect()
     try:
@@ -63,12 +63,24 @@ def test_migration_0012_can_be_run_again_over_rows(connect, query):
         module.upgrade(connection)
     finally:
         connection.close()
-    assert query("SELECT p.name, r.name, r.budget_amount FROM payees p JOIN projects r ON r.id = p.project_id") == [("Builder", "Kept", Decimal("12.34"))]
+    assert query("SELECT p.name, r.name, r.notes FROM payees p JOIN projects r ON r.id = p.project_id") == [("Builder", "Kept", "All of it")]
     assert len(query("SELECT conname FROM pg_constraint WHERE confrelid = 'projects'::regclass")) == len(NAMING)
 
 
+def test_a_sheet_that_still_has_the_budget_columns_syncs_without_them(live, connect, query):
+    _made(live.post(action="create_project", name="Flat works", type_key="property", notes="New windows"))
+    for column, value in (("budget_amount", 900), ("currency_code", "GBP")):
+        live.control(op="addcolumn", tab=TABLE, column=column, value=value)
+    assert _sync(live, connect) == ALL_DONE
+    assert ("Flat works", "New windows") in query("SELECT name, notes FROM projects")
+    assert not query("SELECT 1 FROM information_schema.columns WHERE table_name = 'projects' AND column_name IN ('budget_amount', 'currency_code')")
+    second = _made(live.post(action="create_project", name="Lakes trip", type_key="trip", starts_on="2026-10-01"))["id"]
+    assert _sync(live, connect) == ALL_DONE
+    assert query("SELECT name, starts_on::text FROM projects WHERE id = %s", (second,)) == [("Lakes trip", "2026-10-01")]
+
+
 def test_a_project_and_what_names_it_reach_postgres_survive_a_restore_and_are_cleared_by_a_reset(live, connect, query):
-    works = _made(live.post(action="create_project", name="Flat works", type_key="property", starts_on="2026-09-01", budget_amount="4000.50", currency_code="GBP", notes="New windows"))["id"]
+    works = _made(live.post(action="create_project", name="Flat works", type_key="property", starts_on="2026-09-01", notes="New windows"))["id"]
     trip = _made(live.post(action="create_project", name="Lakes trip", type_key="trip"))["id"]
     _made(live.post(action="create_payee", name="Window Fitters", project_id=works))
     _made(
@@ -92,9 +104,7 @@ def test_a_project_and_what_names_it_reach_postgres_survive_a_restore_and_are_cl
     assert (of[filled], of[none] or "") == (works, "")
 
     assert _sync(live, connect) == ALL_DONE
-    assert query("SELECT id::text, name, type_key, starts_on::text, budget_amount, currency_code, closed_on FROM projects WHERE id = %s", (works,)) == [
-        (works, "Flat works", "property", "2026-09-01", Decimal("4000.50"), "GBP", None)
-    ]
+    assert query("SELECT id::text, name, type_key, starts_on::text, notes, closed_on FROM projects WHERE id = %s", (works,)) == [(works, "Flat works", "property", "2026-09-01", "New windows", None)]
     assert query("SELECT id::text, project_id::text FROM transactions WHERE id IN (%s, %s) ORDER BY project_id NULLS LAST", (filled, none)) == [(filled, works), (none, None)]
     assert query("SELECT project_id::text FROM payees WHERE name = 'Window Fitters'") == [(works,)]
     assert query("SELECT project_id::text FROM recurring_transactions WHERE name = 'Site rent'") == [(trip,)]

@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw, labelOf } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, statStrip, disclosure, card, cardHead, message, emptyState, button, warning, meterCard, listColumns, recordHead, recordCells } from '../core/ui.js';
+import { pageHead, statStrip, disclosure, card, cardHead, message, emptyState, button, warning, listColumns, recordHead, recordCells } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 import { briefRow } from './explore.js';
 
@@ -13,7 +13,7 @@ let _ticket = 0;
 
 // The page of one project (0.63), a place under Projects ('projects:see:<id>'):
 // what it brought in, what was paid out for it and what it really cost, by
-// category and by month, its budget, and its latest transactions. Every
+// category and by month, and its latest transactions. Every
 // figure, word and bar is the server's (view_project); nothing is added up here.
 export function renderProjectPage(mount) {
   _mount = mount;
@@ -50,7 +50,7 @@ export function projectPage(p) {
     + statStrip(d.figures)
     + disclosure(d.how)
     + (d.categories.rows.length === 0 ? card('', emptyState(d.empty_icon, d.empty_text)) : `<div class="two prp-two">${_moneyTable(d.categories)}${_moneyTable(d.months)}</div>`)
-    + (d.budget === null && d.latest.rows.length === 0 ? '' : `<div class="prp-more">${meterCard(d.budget)}${_latest(d.latest)}</div>`);
+    + (d.latest.rows.length === 0 ? '' : _latest(d.latest));
 }
 
 // In, out and real cost, by whatever the table is by: the one table of records.

@@ -39,15 +39,15 @@ test('a project is added, changed, closed and opened again; the same create sent
   assert.deepEqual([empty.count, empty.rows, b.rows('projects').length], [0, [], 0]);
   assert.equal(b.runtime.sheets.some(sheet => sheet.name === 'projects'), false);
   const request_id = crypto.randomUUID();
-  const fields = { name: 'Harbour Flat', type_key: 'property', starts_on: '2026-01-01', budget_amount: '4,000.50', currency_code: 'GBP', notes: 'Let', request_id };
+  const fields = { name: 'Harbour Flat', type_key: 'property', starts_on: '2026-01-01', notes: 'Let', request_id };
   const id = b.ok('create_project', fields).id;
   assert.equal(b.ok('create_project', fields).already_saved, true);
   assert.equal(b.rows('projects').length, 1);
   const row = b.shown(id);
-  assert.deepEqual([row.name, row.line, row.amount_text, row.is_open, row.cells.status.text], ['Harbour Flat', 'Property \u00b7 from 1 Jan 2026 \u00b7 no transactions', '\u00a34,000.50', true, 'Open']);
+  assert.deepEqual([row.name, row.line, row.amount_text, row.is_open, row.cells.status.text], ['Harbour Flat', 'Property \u00b7 from 1 Jan 2026', '0', true, 'Open']);
   assert.deepEqual(b.change('update_project', id, { name: 'Harbour House', type_key: 'project', ends_on: '2026-12-31' }).data.message, 'Saved Harbour House.');
   // What the form does not send is emptied: the form sends every field it shows.
-  assert.deepEqual([b.row('projects', id).budget_amount, b.row('projects', id).currency_code, b.row('projects', id).ends_on], ['', '', '2026-12-31']);
+  assert.deepEqual([b.row('projects', id).starts_on, b.row('projects', id).notes, b.row('projects', id).ends_on], ['', '', '2026-12-31']);
   assert.equal(b.change('reopen_project', id).error, 'project_not_closed');
   assert.equal(b.change('close_project', id).ok, true);
   assert.equal(b.row('projects', id).closed_on, '2026-12-15');
@@ -66,8 +66,7 @@ test('what a project cannot be is refused with a sentence, and nothing is writte
   const cases = [
     [{ name: ' ' }, 'project_name_required'], [{ name: 'harbour  flat!' }, 'project_name_taken'], [{ type_key: 'boat' }, 'project_type_invalid'], [{ type_key: '' }, 'project_type_invalid'],
     [{ starts_on: 'May' }, 'project_dates_invalid'], [{ starts_on: '2026-05-02', ends_on: '2026-05-01' }, 'project_dates_invalid'], [{ ends_on: '1802-01-01' }, 'date_out_of_range'],
-    [{ budget_amount: 'lots' }, 'project_budget_invalid'], [{ budget_amount: '0' }, 'project_budget_invalid'], [{ budget_amount: '-5' }, 'project_budget_invalid'],
-    [{ budget_amount: '5', currency_code: 'XAU' }, 'project_currency_invalid'], [{ budget_amount: '5', currency_code: 'ZZZ' }, 'project_currency_invalid'], [{ name: 'x'.repeat(81) }, 'text_too_long'],
+    [{ name: 'x'.repeat(81) }, 'text_too_long'],
   ];
   for (const [fields, error] of cases) {
     const answer = b.send('create_project', { name: 'Shed', type_key: 'project', ...fields });
@@ -184,7 +183,7 @@ test('the list, the search, the export and the Projects screen name it', () => {
   const [head, line] = b.get('export_transactions', { month: '2026-12' }).text.slice(1).split('\r\n').map(text => text.split(','));
   assert.equal(line[head.indexOf('Project')], 'Harbour Flat');
   const shown = b.shown(id);
-  assert.deepEqual([shown.cells.used, shown.facts], ['1', [{ label: 'Accounts', text: 'Everyday' }]]);
+  assert.deepEqual([shown.amount_text, shown.small_text, shown.facts], ['1', 'transaction', [{ label: 'Accounts', text: 'Everyday' }]]);
 });
 
 // ── Files ─────────────────────────────────────────────────────────────────────
@@ -195,12 +194,13 @@ test('a file of projects: new ones are added, one already there is left as it is
   const text = ['Name,Type,Starts on,Ends on,Budget,Currency,Notes', 'harbour flat,Trip,,,,,', 'Lakes trip,Trip,2027-05-01,2027-05-08,900,,Two of us', 'Car,Boat,,,,,', 'Shed,,,,,,', 'Lakes Trip,Trip,,,,,', 'Roof,Project,2027-05-08,2027-05-01,,,', 'Loft,Project,,,12,Gold,'].join('\n');
   const data = b.preview('projects', text);
   const rows = data.rows.slice().sort((x, y) => x.n - y.n);
-  assert.deepEqual(rows.map(row => row.status), ['exists', 'ok', 'refused', 'refused', 'refused', 'refused', 'refused'], JSON.stringify(why(data)));
+  assert.deepEqual(rows.map(row => row.status), ['exists', 'ok', 'refused', 'refused', 'refused', 'refused', 'ok'], JSON.stringify(why(data)));
   assert.match(rows[2].reason, /Boat.*Property, Trip, Project, Event, Vehicle/);
   assert.match(rows[4].reason, /same name/);
-  assert.equal(b.bring('projects', text).imported, 1);
+  // A file made before 0.65 has a Budget and a Currency column: they are not read.
+  assert.equal(b.bring('projects', text).imported, 2);
   const made = b.rows('projects').find(row => row.name === 'Lakes trip');
-  assert.deepEqual([made.type_key, made.starts_on, made.ends_on, Number(made.budget_amount), made.currency_code, made.notes], ['trip', '2027-05-01', '2027-05-08', 900, 'GBP', 'Two of us']);
+  assert.deepEqual([made.type_key, made.starts_on, made.ends_on, made.budget_amount, made.notes], ['trip', '2027-05-01', '2027-05-08', undefined, 'Two of us']);
   assert.equal(b.preview('projects', text).counts.ok, 0);
 });
 

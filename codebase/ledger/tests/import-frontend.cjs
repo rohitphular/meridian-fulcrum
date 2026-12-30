@@ -106,7 +106,7 @@ test('Import is a screen opened from Transactions, not an entry in the navigatio
   assert.deepEqual(FORMS.map(form => [form.key, form.parent, hasIcon(form.icon), typeof form.render]), [['add', 'transactions', true, 'function'], ['import', 'transactions', true, 'function'], ['reconcile', 'accounts', true, 'function']]);   // Reconcile joined in 0.32, the form a transaction is added in in 0.39
   const nav = read('app/core/nav.js');
   assert.ok(nav.includes('SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key)'));
-  assert.ok(nav.includes("store.set('section', section.parent ?? section.key)"));   // reopened, the app is on Transactions
+  assert.equal(nav.includes("store.set('section'"), false);   // opened anew, the app is on Home (0.65)
   assert.ok(nav.includes('_byKey(state.section)?.parent ?? state.section'));         // and the navigation shows Transactions meanwhile
   assert.match(read('app/index.html'), /'sections\/forms\.js', 'sections\/goals\.js', 'sections\/home\.js', 'sections\/import\.js'/);
   assert.ok(read('app/main.js').includes("state.import = { ...state.import, status: 'idle', data: null, message: '' };"));

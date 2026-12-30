@@ -46,6 +46,14 @@ test('Lock now takes every figure out of the page and ends the session on the se
   assert.match(await page.eval('document.title'), /(^|\u00b7 )Settings \u00b7 Ledger$/);   // Settings, on the section it was left on (0.55)
 }));
 
+test('opened anew the app is on Home, whatever it was left on (0.65)', attempt(() => app, async () => {
+  const page = app.page;
+  await app.open('payees');
+  await page.reload();
+  await page.waitFor(`document.querySelector('[data-section="home"][aria-current="page"]') !== null`, { message: 'Home after a reload' });
+  await app.settled();
+}));
+
 test('a second tab has no session of its own, and locking one tab leaves the other signed in', attempt(() => app, async () => {
   const first = app.page;
   const second = await app.newPage();

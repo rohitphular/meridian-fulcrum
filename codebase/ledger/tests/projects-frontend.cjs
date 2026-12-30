@@ -35,7 +35,7 @@ async function screen(data, more = {}) {
 
 test('the list, an open row, its questions and its form are drawn from what the server sent, and names are escaped', async () => {
   const s = server();
-  const id = s.project('Harbour <b>Flat</b>', { starts_on: '2026-01-01', budget_amount: '4000', currency_code: 'GBP', notes: 'Let & kept' });
+  const id = s.project('Harbour <b>Flat</b>', { starts_on: '2026-01-01', notes: 'Let & kept' });
   s.project('Unused');
   s.account('Flat costs', { project_id: id });
   const data = s.get('view_projects');
@@ -58,7 +58,7 @@ test('the list, an open row, its questions and its form are drawn from what the 
   Object.assign(state.projects, { mode: 'edit', draft: { ...row.form }, error: 'A sentence.' });
   const form = section.projectForm(row);
   assert.ok(form.includes('A sentence.') && form.includes('value="Harbour &lt;b&gt;Flat&lt;/b&gt;"'));
-  assert.deepEqual([...form.matchAll(/data-field="(\w+)"/g)].map(match => match[1]), ['name', 'type_key', 'starts_on', 'ends_on', 'budget_amount', 'currency_code', 'notes']);
+  assert.deepEqual([...form.matchAll(/data-field="(\w+)"/g)].map(match => match[1]), ['name', 'type_key', 'starts_on', 'ends_on', 'notes']);
   // Unchanged, the form goes back as the server takes it; a new one carries an id of its own.
   s.ok('update_project', section.projectBody(row, row.form));
   const made = s.ok('create_project', { ...section.newProjectDraft(data.add, '6f0d9f0e-3b8f-4c59-9f61-0c8d6a1f7a10'), name: 'Loft' });
@@ -105,7 +105,7 @@ test('the Project field: absent with no project, a closed one only on what has i
 
 test('the page of a project: loading, failed, empty and full are drawn from what the server sent; its link, its way up and its trail', async () => {
   const s = server();
-  const id = s.project('Harbour <b>Flat</b>', { budget_amount: '100', currency_code: 'GBP' });
+  const id = s.project('Harbour <b>Flat</b>');
   const page = await load('app/sections/project-page.js');
   const { state } = await load('app/core/state.js');
   const { applyPlace } = await load('app/core/places.js');
@@ -121,7 +121,7 @@ test('the page of a project: loading, failed, empty and full are drawn from what
   s.ok('create_transaction', { subcategory_key: 'repairs', from_account_id: bank, from_amount: '80', occurred_at: '2026-12-10T10:00', project_id: id });
   const full = drawn({ data: s.get('view_project', { id }) });
   assert.ok(full.includes('Harbour &lt;b&gt;Flat') && !full.includes('<b>Flat'));
-  for (const piece of ['Real cost', 'By category', 'Repairs', 'By month', '\u00a380.00 of \u00a3100.00', 'Latest transactions', 'See Dec 2026 in Transactions']) assert.ok(text(full).includes(piece), piece);
+  for (const piece of ['Real cost', 'By category', 'Repairs', 'By month', 'Latest transactions', 'See Dec 2026 in Transactions']) assert.ok(text(full).includes(piece), piece);
   assert.ok(full.includes(`data-go="transactions:group:project:${id}" data-month="2026-12"`));
   for (const bad of [null, {}, { ...none, months: null }, { ...none, figures: 'x' }, { ...none, latest: {} }]) assert.equal(page.projectPageReadable(bad), false);
   // Its link opens it; the same link keeps what is loaded; any other link to Projects is the list; Escape goes to the row it came from.

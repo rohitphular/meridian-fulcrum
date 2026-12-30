@@ -9,13 +9,12 @@
 // starts and ends on are for reading only; an end that has passed closes
 // nothing, because a trip's last bill often comes after the trip.
 //   type_key       one of projectTypes_()
-//   budget_amount  what it may cost in all, in currency_code, or empty
 //   request_id     the id the form gave the draft, so the same create sent
 //                  twice (its first answer was lost) is one row
 // Accounts, payees, recurring transactions and transactions each name at most
 // one project, in their column project_id.
-const PROJECT_COLUMNS = ['name', 'type_key', 'starts_on', 'ends_on', 'budget_amount', 'currency_code', 'notes', 'closed_on', 'request_id'];
-const PROJECT_KEY_COLUMNS = ['type_key', 'budget_amount', 'closed_on'];
+const PROJECT_COLUMNS = ['name', 'type_key', 'starts_on', 'ends_on', 'notes', 'closed_on', 'request_id'];
+const PROJECT_KEY_COLUMNS = ['type_key', 'starts_on', 'closed_on'];
 
 const PROJECTS_TITLE = 'Projects';
 const PROJECT_NONE   = 'None';

@@ -110,7 +110,7 @@ test('the strip is a list of labelled figures in one line: the first leads, ever
 });
 
 test('Accounts, Recurring, Goals and Budget each draw the server\u2019s figures in the strip, and none keeps a tall card for them', () => {
-  assert.ok(read('app/sections/accounts.js').includes("statStrip([{ label: d.net_worth.label, text: d.net_worth.text }, ...d.groups.map(g => ({ label: g.type_value, text: g.total_text, icon: g.type_icon }))], { className: 'acc-strip' })"));
+  assert.ok(read('app/sections/accounts.js').includes("statStrip([{ label: d.net_worth.label, text: d.net_worth.text, icon: d.net_worth.icon }, ...d.groups.map(g => ({ label: g.type_value, text: g.total_text, icon: g.type_icon }))], { className: 'acc-strip' })"));
   assert.ok(read('app/sections/recurring.js').includes("statStrip(d.figures, { className: 'rec-figures' })"));
   assert.ok(read('app/sections/goals.js').includes("statStrip(d.figures, { className: 'goal-strip' })"));
   assert.ok(read('app/sections/budget.js').includes("statStrip(d.figures, { className: 'bud-figures' })"));

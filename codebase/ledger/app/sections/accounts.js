@@ -80,7 +80,7 @@ function _page() {
   return pageHead('Accounts', d.sub,
     a.form === null ? button(add.label, { id: 'accAdd', iconName: add.icon, variant: 'primary' }) + importButton(a.data.import_action) : '', trailFromHome(state, 'accounts', 'Accounts'))
     + (d.note === '' ? '' : warning(d.note, d.note_link))
-    + statStrip([{ label: d.net_worth.label, text: d.net_worth.text }, ...d.groups.map(g => ({ label: g.type_value, text: g.total_text, icon: g.type_icon }))], { className: 'acc-strip' })
+    + statStrip([{ label: d.net_worth.label, text: d.net_worth.text, icon: d.net_worth.icon }, ...d.groups.map(g => ({ label: g.type_value, text: g.total_text, icon: g.type_icon }))], { className: 'acc-strip' })
     + (a.form === null ? '' : _form())
     + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text, button(add.label, { iconName: add.icon, data: { add: 'account' } }))) : '') : `<div class="acc-two"><div class="cols">${d.groups.map(_group).join('')}</div>${_side(d.side)}</div>`)
     + _closed(d.closed);

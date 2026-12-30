@@ -1,5 +1,5 @@
 import { state } from './state.js';
-import { el, esc, store, dockLayout, settingsWide } from './utils.js';
+import { el, esc, dockLayout, settingsWide } from './utils.js';
 import { icon, pageHead, card, button } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
 import { FORMS, dockKeys } from '../sections/forms.js';
@@ -28,7 +28,6 @@ export function showSection(key, { push = true } = {}) {
   if (changed) { forgetOpeners(); _settled = false; }
   state.section = section.key;
   _setMore(false);
-  store.set('section', section.parent ?? section.key);
   // The entry of something that was open (the More sheet a section was chosen
   // from) becomes this section's entry; otherwise a new section is a new entry.
   const reuse = _layerEntry && push && changed;

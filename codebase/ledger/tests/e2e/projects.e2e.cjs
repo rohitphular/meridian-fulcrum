@@ -47,7 +47,7 @@ async function bring(kind, screen, lines, done) {
 
 test('files of projects and of beneficiaries go in from their own screens', attempt(() => app, async () => {
   await size(DESKTOP);
-  await bring('projects', 'projects', ['Name,Type,Starts on,Ends on,Budget,Notes', 'Harbour Flat,Property,2026-01-01,,,Let to a tenant', 'Lakes Trip,Trip,2027-05-01,2027-05-08,900,'], 'Imported 2 projects.');
+  await bring('projects', 'projects', ['Name,Type,Starts on,Ends on,Notes', 'Harbour Flat,Property,2026-01-01,,Let to a tenant', 'Lakes Trip,Trip,2027-05-01,2027-05-08,'], 'Imported 2 projects.');
   await bring('beneficiaries', 'beneficiaries', ['Name,Relationship,Lives with me', 'Asha,Friend,No'], 'Imported 1 beneficiary.');
   await app.open('beneficiaries');
   await app.says('#benList', 'Asha');
@@ -66,7 +66,6 @@ test('a project is added, changed, closed, opened again and removed, and the lis
   await app.says('#proForm', 'name');
   await fill('#proName', 'Loft');
   await page.choose('#proType', 'project');
-  await fill('#proBudget', '2500');
   await assertSound(page, 'the form of a project');
   await page.click('#proSave');
   await app.says('body', 'Added Loft.');
@@ -78,7 +77,7 @@ test('a project is added, changed, closed, opened again and removed, and the lis
   await page.click('#proSave');
   await app.says('body', 'Saved Loft room.');
   await app.settled();
-  assert.deepEqual([project('Loft room').type_key, Number(project('Loft room').budget_amount)], ['project', 2500]);
+  assert.equal(project('Loft room').type_key, 'project');
   // Nothing uses it: it can be removed, not closed. An account that belongs to it makes that Close.
   await openRow('#proList', 'Loft room');
   await page.locate('#proList button[data-act="remove"]');

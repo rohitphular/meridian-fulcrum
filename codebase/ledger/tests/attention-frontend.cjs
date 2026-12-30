@@ -239,7 +239,7 @@ test('the badge on the installed app: set to the count where the browser can, cl
 test('it is asked for once after sign-in and once after every change, never with a screen that is opened', async () => {
   const main = read('app/main.js');
   assert.equal(main.split('loadAttention()').length - 1, 2);
-  assert.match(main, /if \(startAuth\(\)\) \{ state\.locked = false; paintPill\(\); loadSettings\(\); loadAttention\(\); showSection\(store\.get\('section'\)\); sendOutbox\(\); \}/);
+  assert.match(main, /if \(startAuth\(\)\) \{ state\.locked = false; paintPill\(\); loadSettings\(\); loadAttention\(\); showSection\('home'\); sendOutbox\(\); \}/);
   const reload = main.split("addEventListener('lg:reload'")[1].split('});')[0];
   assert.ok(reload.includes('loadAttention();') && reload.indexOf('if (state.locked) return;') < reload.indexOf('loadAttention();'));
   // No section asks for it, and showing a section does not. Alerts asks once more only when Try again is pressed.

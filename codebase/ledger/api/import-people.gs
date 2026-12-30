@@ -12,10 +12,8 @@
 function importProjectsPlan_(input) {
   const cell = importCellReader_(input);
   const dayOf = importDayReader_(input);
-  const lists = importLists_();
-  const context = { projects: readProjects_().slice(), currencies: activeCurrencies_() };
+  const context = { projects: readProjects_().slice() };
   const types = projectTypes_().map(function(type) { return { names: [type.label], value: type.value }; });
-  const currencies = lists.currencies.map(function(row) { return { names: [textOf_(row.currency_code), textOf_(row.currency_value)], value: textOf_(row.currency_code) }; });
   const existing = {}, inFile = {};
   context.projects.forEach(function(row) { existing[normalise_(row.name)] = row; });
 
@@ -31,7 +29,7 @@ function importProjectsPlan_(input) {
     }
     if (key !== '' && Object.prototype.hasOwnProperty.call(inFile, key)) return importRefused_(row, 'Row ' + inFile[key] + ' of this file has the same name. Each project has its own.');
     const body = { name: name, notes: cell(source, 'notes') };
-    for (const pick of [['type', 'type_key', types, 'Type', 'type of project'], ['currency', 'currency_code', currencies, 'Currency', 'currency']]) {
+    for (const pick of [['type', 'type_key', types, 'Type', 'type of project']]) {
       if (cell(source, pick[0]) === '') continue;
       const picked = importPick_(pick[2], cell(source, pick[0]), pick[3], pick[4], importOneOf_(pick[2].map(function(entry) { return entry.names[0]; })));
       if (picked.ok !== true) return importRefused_(row, picked.message);
@@ -42,9 +40,6 @@ function importProjectsPlan_(input) {
       if (read.ok !== true) return importRefused_(row, read.message);
       body[date[1]] = read.day;
     }
-    const budget = importAmount_(cell(source, 'budget'));
-    if (budget.ok !== true) return importRefused_(row, 'Budget: ' + importSentence_(budget));
-    if (!budget.empty) body.budget_amount = amountText_(budget.value);
     const checked = validateProject_(body, null, context);
     if (checked.ok !== true) return importRefused_(row, importSentence_(checked));
     row.checked = checked;

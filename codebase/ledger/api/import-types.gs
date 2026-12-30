@@ -157,8 +157,6 @@ function importColumns_(typeKey, lists) {
       { key: 'type', name: 'Type', required: true, help: importOneOf_(projectTypes_().map(function(type) { return type.label; })), examples: ['Property', 'Trip'] },
       { key: 'starts', name: 'Starts on', aliases: ['start on', 'start'], help: 'Optional. ' + day, examples: ['', '2027-05-01'] },
       { key: 'ends', name: 'Ends on', aliases: ['end on', 'end'], help: 'Optional, not before it starts. ' + day, examples: ['', '2027-05-08'] },
-      { key: 'budget', name: 'Budget', num: true, help: 'Optional: what it may cost in all, greater than zero.', examples: ['', '900.00'] },
-      { key: 'currency', name: 'Currency', aliases: ['budget currency'], help: 'The currency of the budget. Empty means the currency Ledger shows. ' + importOneOf_(names(lists.currencies, 'currency_code')), examples: ['', 'GBP'] },
       notes,
     ];
   }

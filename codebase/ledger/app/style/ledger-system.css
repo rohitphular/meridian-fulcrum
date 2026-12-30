@@ -38,7 +38,7 @@
 .how summary::before{content:"";width:0;height:0;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:6px solid currentColor;flex:none}
 .how[open] summary::before{transform:rotate(90deg)}
 .how summary:hover{color:var(--ink)}
-.how-b{padding:2px 0 6px 12px;border-left:2px solid var(--hair-strong);margin:0 0 4px 3px;max-width:96ch}
+.how-b{padding:2px 0 6px 12px;border-left:2px solid var(--hair-strong);margin:0 0 4px 3px}
 .how-b p{margin:0 0 6px;overflow-wrap:anywhere}
 .how-b p:last-child{margin-bottom:0}
 .card>.how{margin:8px 0 0}

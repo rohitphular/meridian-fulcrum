@@ -328,7 +328,8 @@ function init() {
     loadSettings();
     // What needs attention is asked for again: what is shown stays until it answers.
     loadAttention();
-    showSection(state.section ?? store.get('section'));
+    // Unlocked while it stayed open, it is where it was; opened anew, it is on Home (0.65).
+    showSection(state.section ?? 'home');
     // Signed in again: what waited on this device is sent.
     if (signedIn) sendOutbox();
     // The screens likely to be opened next are asked for behind this one.
@@ -342,7 +343,7 @@ function init() {
   globalThis.addEventListener('unhandledrejection', e => { if (e.reason instanceof Error) failCurrent(); });
 
   // Nothing is drawn or requested until there is a session.
-  if (startAuth()) { state.locked = false; paintPill(); loadSettings(); loadAttention(); showSection(store.get('section')); sendOutbox(); }
+  if (startAuth()) { state.locked = false; paintPill(); loadSettings(); loadAttention(); showSection('home'); sendOutbox(); }
   // The screens likely to be opened next are asked for behind the first one.
   if (!state.locked) prefetchSoon();
 }

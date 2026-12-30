@@ -77,7 +77,7 @@ module.exports = function seedSample(runtime) {
   recurring({ name: 'Car loan repayment', subcategory_key: 'debt-repayment', from_account_id: ids.current, to_account_id: ids.loan, amount: '120', day_of_month: String(Math.min(28, dayNow + 2)) });
 
   // One project (0.61); nothing recorded above belongs to it.
-  post({ action: 'create_project', name: 'Example Street', type_key: 'property', starts_on: `${back(5)}-01`, budget_amount: '5000', currency_code: 'GBP', notes: 'The flat and what it costs' });
+  post({ action: 'create_project', name: 'Example Street', type_key: 'property', starts_on: `${back(5)}-01`, notes: 'The flat and what it costs' });
 
   return ids;
 };

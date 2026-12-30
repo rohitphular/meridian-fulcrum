@@ -60,8 +60,6 @@ TABLES: dict[str, dict[str, str]] = {
         "type_key": "text",
         "starts_on": "date",
         "ends_on": "date",
-        "budget_amount": "money",
-        "currency_code": "text",
         "notes": "text",
         "closed_on": "date",
         "request_id": "uuid",
