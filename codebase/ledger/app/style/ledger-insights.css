@@ -82,6 +82,8 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
 .ch text{font-family:var(--grotesk);fill:var(--ink)}
 /* Centred by the chart (dy), not by dominant-baseline: Safari centres a smaller word inside a line on its own, which raised the share beside a figure (0.58). */
 .ch-lab,.ch-val{font-size:var(--text-md)}
+.ch-ico{width:16px;height:16px;color:var(--muted)}
+.ins-name>.ic{width:16px;height:16px;flex:none;color:var(--muted)}
 .ch-val{font-weight:600;font-variant-numeric:tabular-nums}
 .ch .ch-note{font-weight:400;font-size:var(--text-xs);fill:var(--muted)}
 .ch .ch-tick{font-size:var(--text-xs);fill:var(--muted);dominant-baseline:central;font-variant-numeric:tabular-nums}

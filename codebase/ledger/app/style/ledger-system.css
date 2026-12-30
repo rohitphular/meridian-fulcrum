@@ -146,8 +146,9 @@
 /* What a category spent on lines with no target is said under it at every width. */
 .bud>.body>.m.rt-d:not(:empty){display:block;white-space:normal;overflow-wrap:anywhere}
 .bud.bud-sub{border-top:0}
-.bud.bud-sub>.body>.t{font-weight:400;padding-left:16px}
-.bud.bud-sub>.body>.m{padding-left:16px}
+.bud>.body>.t>.ic{width:20px;height:20px;vertical-align:-4px;margin-right:8px;color:var(--muted)}
+.bud.bud-sub>.body>.t{font-weight:400;padding-left:28px}
+.bud.bud-sub>.body>.m{padding-left:28px}
 .row.bud>.amt{flex:0 0 96px;max-width:none}
 .bud>.amt>.bar{min-width:0}
 .bud .bar u{border-radius:1px}
@@ -169,7 +170,7 @@
   .rt.rt-budget{--rt-grid:minmax(0,1.6fr) repeat(3,minmax(84px,.6fr));--rt-lead:0px}
   .rt.rt-budget .rt-head::before{display:none}
   .rt.rt-budget .rt-head-a,.rt.rt-budget .row>.amt{flex:0 1 22%;min-width:112px;text-align:left;margin-left:12px}
-  .rt.rt-budget .row>.body>.m.rt-d{padding-left:16px;white-space:normal}
+  .rt.rt-budget .row>.body>.m.rt-d{padding-left:28px;white-space:normal}
   .rt.rt-budget .bud:not(.bud-sub)>.body>.rt-c.n{font-weight:600}
   .rt.rt-budget .bud>.body>.t{white-space:normal}
 }
@@ -300,6 +301,7 @@ input[type=file]::file-selector-button{font:500 var(--text-md) var(--grotesk);co
   .rt.rt-budget .rt-head-a,.rt.rt-budget .row>.amt{flex:0 1 16%;min-width:100px}
   .rt.rt-budget .bud>.body>.t{display:flex;align-items:center;gap:6px}
   .rt.rt-budget .bud>.body>.t>.badge{flex:none;margin-left:0}
+  .rt.rt-budget .bud>.body>.t>.ic{margin-right:2px}
 }
 
 /* Facts (Settings, a goal, a comparison): a value's button does not make its row taller; on a phone the label stands

@@ -17,7 +17,7 @@ import { state } from '../core/state.js';
 export const FORMS = [
   { key: 'add', label: 'New transaction', dockLabel: 'New', icon: 'plus', render: renderAdd, get parent() { return (state.add.confirming ?? null) === null ? 'transactions' : 'recurring'; }, home: 'transactions', dock: true, sheetOnly: true, headingTitle: true },
   { key: 'import', label: 'Import statement', icon: 'upload', render: renderImport, get parent() { return importParent(state.import.from); }, headingTitle: true },
-  { key: 'reconcile', label: 'Reconcile', icon: 'check', render: renderReconcile, parent: 'accounts' },
+  { key: 'reconcile', label: 'Reconcile', icon: 'scales', render: renderReconcile, parent: 'accounts' },
 ];
 
 // The section Import belongs to while it is open: the one it was opened from

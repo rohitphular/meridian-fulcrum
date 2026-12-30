@@ -20,20 +20,26 @@ function exploreMeasures_() {
 function exploreDims_(context) {
   const has = function(object, key) { return Object.prototype.hasOwnProperty.call(object, key); };
   const category = function(sub) { return has(context.categories, sub) ? context.categories[sub] : null; };
-  const groups = {}, projects = {}, names = payeeNames_(), endsAs = mergedPayeeId_(), months = {};
+  const groups = {}, projects = {}, names = payeeNames_(), endsAs = mergedPayeeId_();
+  // The icon of each, as its own screen draws it (0.68, app-icons.gs).
+  const icons = { group: categoryIcons_(context.categories), payee: payeeIcons_(), account: accountIcons_() };
+  const iconIn = function(list) { return function(key) { return has(list, key) ? list[key] : NO_ICON; }; };
   Object.keys(context.categories).forEach(function(key) { groups[textOf_(context.categories[key].category_key)] = textOf_(context.categories[key].category_value); });
   readProjects_().forEach(function(row) { projects[String(row.id)] = row; });
   const named = function(list) { return function(key) { return has(list, key) ? list[key] : key; }; };
   return [
-    { value: 'group',   label: 'Category group', none: 'No category',  next: 'sub',     of: function(line) { const row = category(line.sub); return row === null ? '' : textOf_(row.category_key); }, name: named(groups) },
-    { value: 'sub',     label: 'Category',       none: 'No category',  next: 'payee',   of: function(line) { return line.sub; }, name: function(key) { const row = category(key); return row === null ? key : textOf_(row.subcategory_value); } },
-    { value: 'payee',   label: 'Payee',          none: 'No payee',     next: 'month',   of: function(line) { return line.payee === '' ? '' : endsAs(line.payee); }, name: named(names) },
-    { value: 'person',  label: 'Beneficiary',    none: 'Nobody chosen',     next: 'group',   of: function(line) { return line.person; }, name: named(context.beneficiaryNames) },
-    { value: 'project', label: 'Project',        none: 'No project',   next: 'group',   of: function(line) { return line.project; }, name: function(key) { return has(projects, key) ? textOf_(projects[key].name) : key; } },
+    { value: 'group',   label: 'Category group', none: 'No category',  next: 'sub',     of: function(line) { const row = category(line.sub); return row === null ? '' : textOf_(row.category_key); }, name: named(groups), icon: iconIn(icons.group) },
+    { value: 'sub',     label: 'Category',       none: 'No category',  next: 'payee',   of: function(line) { return line.sub; }, name: function(key) { const row = category(key); return row === null ? key : textOf_(row.subcategory_value); },
+      icon: function(key) { return subcategoryIcon_(context.categories, key); } },
+    { value: 'payee',   label: 'Payee',          none: 'No payee',     next: 'month',   of: function(line) { return line.payee === '' ? '' : endsAs(line.payee); }, name: named(names), icon: iconIn(icons.payee) },
+    { value: 'person',  label: 'Beneficiary',    none: 'Nobody chosen',     next: 'group',   of: function(line) { return line.person; }, name: named(context.beneficiaryNames), icon: function() { return PERSON_ICON; } },
+    { value: 'project', label: 'Project',        none: 'No project',   next: 'group',   of: function(line) { return line.project; }, name: function(key) { return has(projects, key) ? textOf_(projects[key].name) : key; },
+      icon: function(key) { return projectIcon_(has(projects, key) ? textOf_(projects[key].type_key) : ''); } },
     { value: 'type',    label: 'Project type',   none: 'No project',   next: 'project', of: function(line) { return has(projects, line.project) ? textOf_(projects[line.project].type_key) : ''; },
-      name: function(key) { const type = projectType_(key); return type === undefined ? key : type.label; } },
-    { value: 'account', label: 'Account',        none: 'No account',   next: 'group',   of: function(line) { return line.account; }, name: function(key) { return has(context.accountOf, key) ? textOf_(context.accountOf[key].name) : key; } },
-    { value: 'month',   label: 'Month',          none: '',             next: 'group',   of: function(line) { return line.month; }, name: function(key) { return isMonth_(key) ? monthOption_(key).short_label : key; } },
+      name: function(key) { const type = projectType_(key); return type === undefined ? key : type.label; }, icon: projectIcon_ },
+    { value: 'account', label: 'Account',        none: 'No account',   next: 'group',   of: function(line) { return line.account; }, name: function(key) { return has(context.accountOf, key) ? textOf_(context.accountOf[key].name) : key; },
+      icon: function(key) { return has(context.accountOf, key) ? iconIn(icons.account)(textOf_(context.accountOf[key].subtype_key)) : NO_ICON; } },
+    { value: 'month',   label: 'Month',          none: '',             next: 'group',   of: function(line) { return line.month; }, name: function(key) { return isMonth_(key) ? monthOption_(key).short_label : key; }, icon: function() { return MONTH_ICON; } },
   ].filter(function(dim) { return Object.keys(projects).length > 0 || (dim.value !== 'project' && dim.value !== 'type'); });
 }
 

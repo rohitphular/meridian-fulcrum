@@ -197,5 +197,5 @@ test('one icon set: every icon on the same 24 grid, drawn as a stroke of one wid
   // No emoji anywhere in what the page draws.
   const emoji = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   for (const file of fs.readdirSync(path.join(ROOT, 'app/sections')).map(name => 'app/sections/' + name).concat(['_shared/components.js', '_shared/icons.js', 'app/index.html'])) assert.equal(emoji.test(read(file)), false, file);
-  for (const name of ['upload', 'coins', 'box', 'pie', 'door', 'question']) assert.equal(hasIcon(name), true, name);
+  for (const name of ['upload', 'coins', 'box', 'pie', 'door']) assert.equal(hasIcon(name), true, name);
 });

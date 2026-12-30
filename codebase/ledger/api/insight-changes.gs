@@ -146,7 +146,7 @@ function insightChangesView_(f) {
         kind: 'hbar', label: name + ': change in spending by ' + things[0] + ', against ' + before.words, hint: drawn.some(function(entry) { return drillOf(entry) !== ''; }) ? hint : '', diverging: true,
         items: drawn.map(function(entry) {
           const slot = entry.change > 0 ? INSIGHT_SLOT_SECOND : INSIGHT_SLOT_MAIN;
-          return { key: entry.key, label: entry.label, value: entry.change, text: insSigned_(f, entry.change), note: whole(entry.now) + ' now', slot: slot, drill: drillOf(entry),
+          return { key: entry.key, label: entry.label, icon: insIcon_(f, things, entry.key), value: entry.change, text: insSigned_(f, entry.change), note: whole(entry.now) + ' now', slot: slot, drill: drillOf(entry),
             tip: insTip_(entry.label, [['This period', whole(entry.now)], ['Before', whole(entry.before)], ['Change', insSigned_(f, entry.change), slot]], drillOf(entry) === '' ? '' : hint) };
         }),
       },
@@ -154,7 +154,7 @@ function insightChangesView_(f) {
       notes: extraNotes,
       table: insTable_(name + ': spending by ' + things[0] + ', this period and before', [[column, false], ['This period', true], ['Before', true], ['Change', true]], list.map(function(entry) {
         return insRow_(entry.key, [insCell_(entry.label), insCell_(whole(entry.now), entry.now), insCell_(whole(entry.before), entry.before), insCell_(entry.change === 0 ? 'No change' : insSigned_(f, entry.change), entry.change)],
-          { mark: drawnKey[entry.key] === true ? entry.key : '', drill: drillOf(entry) });
+          { icon: insIcon_(f, things, entry.key), mark: drawnKey[entry.key] === true ? entry.key : '', drill: drillOf(entry) });
       }), [3, 'down'], insRow_('_total', [insCell_('Total'), insCell_(whole(nowSum)), insCell_(whole(beforeSum)), insCell_(diff === 0 ? 'No change' : insSigned_(f, diff))])),
     });
   };

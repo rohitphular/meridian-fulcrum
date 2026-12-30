@@ -17,7 +17,7 @@ const PAYEE_DASH = '\u2014';
 const PAYEE_PLACES_SHOWN = 6;
 const PAYEE_OTHER_PLACES = 'Other places';
 
-const PAYEE_ICON = 'question';
+const PAYEE_ICON = 'store';
 
 // Under the payee field while it is empty.
 const PAYEE_HINT = 'Pick a payee, or type a new name to add it.';

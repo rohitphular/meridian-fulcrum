@@ -44,12 +44,12 @@ const INSIGHT_SLOT_MAIN = 0, INSIGHT_SLOT_SECOND = 1, INSIGHT_SLOT_THIRD = 2, IN
 // answers { root, nodes }.
 function insightViews_() {
   return [
-    { key: 'categories', label: 'Spending by category',          icon: 'pie',   build: insightCategoriesView_, description: 'What the money was spent on. Select a category to see what is in it, then a subcategory for its transactions.' },
+    { key: 'categories', label: 'Spending by category',          icon: 'tag',   build: insightCategoriesView_, description: 'What the money was spent on. Select a category to see what is in it, then a subcategory for its transactions.' },
     { key: 'flow',       label: 'Income and spending over time', icon: 'bars',  build: insightFlowView_,       description: 'What came in, what went out and what was left over. Select a column to see what that spending was.' },
     { key: 'split',      label: 'Where the money went',          icon: 'users', build: insightSplitView_,      description: 'How much of the spending was essential, and who it was for.' },
     { key: 'beneficiaries', label: 'By beneficiary',             icon: 'user',  build: insightBeneficiariesView_, description: 'Who the spending was for. Select a beneficiary to see their categories, then a category for its transactions.' },
     { key: 'payees',     label: 'Top payees',                    icon: 'store', build: insightPayeesView_,     description: 'Who was paid the most. Select a payee for its transactions.' },
-    { key: 'worth',      label: 'Net worth over time',           icon: 'chart', build: insightWorthView_,      description: 'What you owned minus what you owed. Select a point to see the accounts behind it.' },
+    { key: 'worth',      label: 'Net worth over time',           icon: 'layers',build: insightWorthView_,      description: 'What you owned minus what you owed. Select a point to see the accounts behind it.' },
     { key: 'debt',       label: 'Debt',                          icon: 'down',  build: insightDebtView_,       description: 'What you owe, what was repaid and what the debt cost in interest and fees.' },
     { key: 'changes',    label: 'What changed',                  icon: 'swap',  build: insightChangesView_,    description: 'Spending against the period of the same length just before: what rose and what fell.' },
   ];
@@ -140,7 +140,7 @@ function insCell_(text, sort, tone) {
   return { text: text, sort: sort === undefined ? text : sort, tone: tone === undefined ? '' : tone };
 }
 
-// A row of a table. `mark` is the chart mark it belongs to ('' for none) and
+// A row of a table. `icon` is drawn before its name ('' or absent: none). `mark` is the chart mark it belongs to ('' for none) and
 // `drill` the node a click opens; `slot` colours its swatch (-1: none).
 function insRow_(key, cells, extra) {
   const row = { key: key, mark: key, drill: '', slot: -1, cells: cells };
@@ -318,6 +318,14 @@ function insRankedName_(o) {
   return o.crumb.toLowerCase() === by ? o.crumb : o.crumb + ': ' + by;
 }
 
+// The icon of what a ranked list is of (0.68, app-icons.gs), by the word for one of them; '' for what has none.
+function insIcon_(f, things, key) {
+  if (f.icons === undefined) f.icons = { category: categoryIcons_(f.categories), payee: payeeIcons_() };
+  if (things[0] === 'subcategory') return subcategoryIcon_(f.categories, key);
+  if (!Object.prototype.hasOwnProperty.call(f.icons, things[0])) return '';
+  return Object.prototype.hasOwnProperty.call(f.icons[things[0]], key) ? f.icons[things[0]][key] : NO_ICON;
+}
+
 function insRanked_(f, o) {
   const groups = o.groups, total = o.total, counts = o.counts !== false;
   const top = groups.length > 0 ? groups[0] : null;
@@ -325,7 +333,7 @@ function insRanked_(f, o) {
   const item = function(group) {
     const drill = o.drillOf(group);
     return {
-      key: group.key, label: group.label, value: group.amount, text: f.whole(group.amount), note: insightShare_(group.amount, total), slot: INSIGHT_SLOT_MAIN, drill: drill,
+      key: group.key, label: group.label, icon: insIcon_(f, o.things, group.key), value: group.amount, text: f.whole(group.amount), note: insightShare_(group.amount, total), slot: INSIGHT_SLOT_MAIN, drill: drill,
       tip: insTip_(group.label, [['Spent', f.whole(group.amount), INSIGHT_SLOT_MAIN], ['Share', insightShare_(group.amount, total)]].concat(counts ? [['Transactions', String(group.count)]] : []), drill === '' ? '' : o.hint),
     };
   };
@@ -347,7 +355,7 @@ function insRanked_(f, o) {
     notes: o.notes === undefined ? [] : o.notes,
     table: insTable_(insRankedName_(o), columns, groups.map(function(group, i) {
       return insRow_(group.key, [insCell_(group.label), insCell_(f.whole(group.amount), group.amount), insCell_(insightShare_(group.amount, total), total > 0 ? group.amount / total : 0)]
-        .concat(counts ? [insCell_(String(group.count), group.count)] : []), { mark: i < INSIGHT_BARS_SHOWN ? group.key : '_rest', drill: o.drillOf(group) });
+        .concat(counts ? [insCell_(String(group.count), group.count)] : []), { icon: insIcon_(f, o.things, group.key), mark: i < INSIGHT_BARS_SHOWN ? group.key : '_rest', drill: o.drillOf(group) });
     }), [1, 'down'], insRow_('_total', [insCell_('Total'), insCell_(f.whole(total), total), insCell_(total > 0 ? '100%' : '', 1)].concat(counts ? [insCell_(String(insSum_(groups, function(group) { return group.count; })))] : []))),
   });
 }

@@ -10,6 +10,7 @@
 // sign: a mark is named beside it or in the legend, and every second place of
 // the palette is also hatched or dotted.
 import { esc } from './utils.js';
+import { ICONS, hasIcon } from '../../_shared/icons.js';
 import { extent, linearScale, textWidth, clipText, pieAngles, polar, arcPath } from './charts-scale.js';
 
 // The palette places that carry a pattern over their colour.
@@ -57,6 +58,9 @@ export const svgShell = _svg;
 // ── Ranked horizontal bars ────────────────────────────────────────────────────
 
 const HBAR_WIDE = 520;
+// The icon of what a bar is of (0.68), before its name, and the room it takes.
+const HBAR_ICON = 16, HBAR_ICON_ROOM = 24;
+const _barIcon = (item, middle) => (hasIcon(item.icon) ? `<svg class="ic ch-ico" x="0" y="${_n(middle - HBAR_ICON / 2)}" width="${HBAR_ICON}" height="${HBAR_ICON}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[item.icon]}</svg>` : '');
 
 // One bar per item, in the order sent. From 520px wide a row is name, bar,
 // figure; narrower, the name and figure sit on a line above the bar, so a
@@ -69,9 +73,10 @@ export function hbarChart(chart, { width, selected = '', minHeight = 220 } = {})
   const range = extent(items.map(item => item.value));
   const low = Math.min(0, range.min), high = Math.max(0, range.max, low === 0 && range.max === 0 ? 1 : 0);
   const pad = 8;
+  const room = items.some(item => hasIcon(item.icon)) ? HBAR_ICON_ROOM : 0;
   const valueOf = item => textWidth(item.text, 14) + (item.note === '' || item.note === undefined ? 0 : textWidth(item.note, 12) + 10);
   const valueWidth = Math.ceil(Math.max(0, ...items.map(valueOf))) + 4;
-  const labelWidth = wide ? Math.min(Math.max(64, Math.ceil(Math.max(0, ...items.map(item => textWidth(item.label, 14)))) + 4), Math.min(260, width * 0.3)) : 0;
+  const labelWidth = wide ? Math.min(Math.max(64, Math.ceil(Math.max(0, ...items.map(item => textWidth(item.label, 14)))) + 4 + room), Math.min(260, width * 0.3)) : 0;
   // A row is a finger tall (44px) at the least: it is what is pressed.
   const rowHeight = wide ? Math.max(44, Math.min(52, Math.floor((minHeight - pad * 2) / Math.max(1, items.length)))) : 52;
   const barHeight = wide ? Math.min(20, rowHeight - 14) : 12;
@@ -87,12 +92,13 @@ export function hbarChart(chart, { width, selected = '', minHeight = 220 } = {})
     const bar = `x="${_n(left)}" y="${_n(barTop)}" width="${_n(length)}" height="${barHeight}" rx="3"`;
     const middle = wide ? top + rowHeight / 2 : top + 16;
     const note = item.note === '' || item.note === undefined ? '' : `<tspan class="ch-note" dx="8">${esc(item.note)}</tspan>`;
-    const label = clipText(item.label, wide ? labelWidth : Math.max(40, width - valueWidth - 12), 14);
+    const label = clipText(item.label, (wide ? labelWidth : Math.max(40, width - valueWidth - 12)) - room, 14);
     return `<g${markAttrs(item, i, { selected })}>`
       + `<rect class="ch-hit" x="0" y="${_n(top)}" width="${_n(width)}" height="${rowHeight}" rx="6"/>`
       + `<rect class="ch-track" x="${_n(from)}" y="${_n(barTop)}" width="${_n(to - from)}" height="${barHeight}" rx="3"/>`
       + `<rect class="ch-bar" ${bar}/>${_pattern(item.slot, `<rect ${bar}`)}`
-      + `<text class="ch-lab" x="0" y="${_n(middle)}" dy=".35em">${esc(label)}</text>`
+      + _barIcon(item, middle)
+      + `<text class="ch-lab" x="${room}" y="${_n(middle)}" dy=".35em">${esc(label)}</text>`
       + `<text class="ch-val" x="${_n(width)}" y="${_n(middle)}" dy=".35em" text-anchor="end">${esc(item.text)}${note}</text></g>`;
   }).join('');
   const axis = chart.diverging === true && low < 0 ? `<line class="ch-zero" x1="${_n(zero)}" x2="${_n(zero)}" y1="${pad}" y2="${_n(pad + rowHeight * items.length)}"/>` : '';

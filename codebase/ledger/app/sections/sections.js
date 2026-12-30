@@ -38,7 +38,7 @@ export const SECTIONS = [
   { key: 'recurring', label: 'Recurring', icon: 'repeat', render: renderRecurring, month: true, sheetOnly: true },
   { key: 'goals', label: 'Goals', icon: 'flag', render: renderGoals },
   { key: 'insights', label: 'Insights', icon: 'bars', render: renderInsights },
-  { key: 'explore', label: 'Explore', icon: 'search', render: renderExplore },
+  { key: 'explore', label: 'Explore', icon: 'compass', render: renderExplore },
   { key: 'payees', label: 'Payees', icon: 'store', render: renderPayees },
   { key: 'beneficiaries', label: 'Beneficiaries', icon: 'users', render: renderBeneficiaries },
   { key: 'projects', label: 'Projects', icon: 'briefcase', render: renderProjects },

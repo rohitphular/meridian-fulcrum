@@ -106,7 +106,7 @@ function openingHint_(typeKey) {
 // its total. A type the lists have since gained gets the wallet.
 function accountTypeIcon_(typeKey) {
   const icons = {};
-  icons[CASH_BANK_TYPE] = 'wallet';
+  icons[CASH_BANK_TYPE] = 'bank';
   icons[INVESTMENT_TYPE] = 'pie';
   icons[LIABILITY_TYPE] = 'down';
   return Object.prototype.hasOwnProperty.call(icons, typeKey) ? icons[typeKey] : 'wallet';
@@ -115,9 +115,9 @@ function accountTypeIcon_(typeKey) {
 function accountActions_() {
   return [
     { key: 'edit',      label: 'Edit',          icon: 'pencil', types: [CASH_BANK_TYPE, INVESTMENT_TYPE, LIABILITY_TYPE] },
-    { key: 'valuation', label: 'Add valuation', icon: 'chart',  types: [INVESTMENT_TYPE] },
+    { key: 'valuation', label: 'Add valuation', icon: 'plus',   types: [INVESTMENT_TYPE] },
     // Opens the Reconcile screen for the row's account (reconcile-core.gs). An
     // investment is known by its valuations, so it does not carry this.
-    { key: 'reconcile', label: RECONCILE_TITLE, icon: 'check',  types: statementTypes_(), section: 'reconcile' },
+    { key: 'reconcile', label: RECONCILE_TITLE, icon: 'scales', types: statementTypes_(), section: 'reconcile' },
   ];
 }

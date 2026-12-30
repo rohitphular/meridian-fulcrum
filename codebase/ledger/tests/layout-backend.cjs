@@ -71,7 +71,7 @@ test('Accounts names its main button, says its line only when there is an accoun
   const empty = s.get({ action: 'view_accounts' });
   assert.deepEqual({ ...empty.add_action }, { key: 'add', label: 'New account', icon: 'plus', primary: true });
   assert.equal(empty.sub, '');
-  assert.deepEqual(empty.groups.map(group => [group.type_value, group.type_icon]), [['Cash & Bank', 'wallet'], ['Investments', 'pie'], ['Liabilities', 'down']]);
+  assert.deepEqual(empty.groups.map(group => [group.type_value, group.type_icon]), [['Cash & Bank', 'bank'], ['Investments', 'pie'], ['Liabilities', 'down']]);
   s.account('Example Bank', 'current');
   assert.equal(s.get({ action: 'view_accounts' }).sub, '1 account');   // one line of facts (0.46)
   // A type nobody has named an icon for still gets one.
@@ -127,9 +127,9 @@ test('every icon the server names exists in the one set, and the pairs that shar
   const types = ctx.payeeTypes_().map(type => type.icon);
   assert.equal(new Set(types).size, types.length, types.join(' '));
   for (const name of types) assert.equal(hasIcon(name), true, name);
-  assert.match(read('api/payees-schema.gs'), /^const PAYEE_ICON = 'question';$/m);
-  assert.equal(types.includes('question'), false);
-  for (const name of ['upload', 'coins', 'box', 'pie', 'door', 'question', 'in', 'out', 'swap', 'adjust', 'wallet', 'down']) assert.equal(hasIcon(name), true, name);
+  // (Since 0.68 that is the Payees screen's own, a shop: it is a payee, whatever its kind.)
+  assert.match(read('api/payees-schema.gs'), /^const PAYEE_ICON = 'store';$/m);
+  for (const name of ['upload', 'coins', 'box', 'pie', 'door', 'in', 'out', 'swap', 'adjust', 'wallet', 'down']) assert.equal(hasIcon(name), true, name);
 });
 
 test('a sheet seeded before 0.41 is read with the new icons, and an icon the owner chose is left alone', () => {

@@ -133,7 +133,7 @@ function _page() {
   const d = r.data;
   const back = button(d.back.label, { iconName: 'left', data: { go: d.back.section } });
   if (r.done !== '') {
-    return _head(d) + `<div class="card narrow rec">${message('ok', r.done)}<div class="ctl rec-end">${back}${button(d.again_label, { id: 'recAgain', iconName: 'check' })}</div></div>`;
+    return _head(d) + `<div class="card narrow rec">${message('ok', r.done)}<div class="ctl rec-end">${back}${button(d.again_label, { id: 'recAgain', iconName: 'scales' })}</div></div>`;
   }
   return _head(d)
     + `<form class="card narrow form-card rec" id="recForm" novalidate autocomplete="off">${r.error === '' ? '' : message('err', r.error)}`
@@ -141,7 +141,7 @@ function _page() {
     + '<div class="form">'
     + `<div class="field"><label for="recDate">${esc(d.date.label)}</label><input id="recDate" type="date" value="${esc(r.date ?? d.date.value)}" min="${esc(d.date.earliest_on)}" max="${esc(d.date.latest_on)}"></div>`
     + `<div class="field"><label for="recBalance">${esc(d.balance.label)}</label><input id="recBalance" autocomplete="off" value="${esc(r.balance)}"><span class="hint">${esc(d.balance.hint)}</span></div>`
-    + `<div class="ctl rec-end rec-bar">${back}<button type="submit" class="primary" id="recCheck"${r.busy ? ' disabled' : ''}>${icon('search')}${esc(d.check_label)}</button></div>`
+    + `<div class="ctl rec-end rec-bar">${back}<button type="submit" class="primary" id="recCheck"${r.busy ? ' disabled' : ''}>${icon('scales')}${esc(d.check_label)}</button></div>`
     + '</div></form>'
     + (r.preview === null ? '' : _preview(r));
 }

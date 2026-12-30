@@ -4,7 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { loadOptions } from '../core/options.js';
 import { el, esc } from '../core/utils.js';
 import { importButton } from './import-table.js';
-import { pageHead, toolbar, statStrip, disclosure, badge, cardHead, progressBar, card, chip, message, emptyState, button, showMsg, listColumns, recordHead, recordCells, meterCard, warning } from '../core/ui.js';
+import { pageHead, toolbar, statStrip, disclosure, badge, cardHead, progressBar, card, chip, message, emptyState, button, icon, showMsg, listColumns, recordHead, recordCells, meterCard, warning } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -114,7 +114,7 @@ function _form(d, groups, b) {
   return toolbar(`<select id="budSub" aria-label="${esc(form.subcategory_label)}">${choices}</select>`
     + `<input id="budAmount" inputmode="decimal" autocomplete="off" aria-label="${esc(form.amount_label)}" aria-describedby="budHint" enterkeyhint="done" placeholder="${esc(form.amount_label)}" value="${esc(b.amount)}">`
     + (typeof form.notes_label !== 'string' ? '' : `<input id="budNotes" autocomplete="off" aria-label="${esc(form.notes_label)}" enterkeyhint="done" maxlength="${esc(form.notes_max)}" placeholder="${esc(form.notes_label)}" value="${esc(b.notes ?? '')}">`)
-    + button(form.button, { id: 'budSet', iconName: 'target', variant: 'primary' }), '', { className: 'bud-set' });
+    + button(form.button, { id: 'budSet', iconName: 'check', variant: 'primary' }), '', { className: 'bud-set' });
 }
 
 // Fill the month from the one before it, as the server words it (0.60); nothing
@@ -138,7 +138,7 @@ function _list(d) {
 // spent, with the pace line across it, red only when over; without one it is
 // the line's share of the month's spending.
 function _line(line, columns, sub) {
-  return `<div class="row compact bud${sub ? ' bud-sub' : ''}"><div class="body"><div class="t">${esc(line.name)}${line.badge === '' ? '' : ' ' + badge(line.badge)}</div>`
+  return `<div class="row compact bud${sub ? ' bud-sub' : ''}"><div class="body"><div class="t">${sub ? '' : icon(line.icon)}${esc(line.name)}${line.badge === '' ? '' : ' ' + badge(line.badge)}</div>`
     + `<div class="m">${esc(line.line)}</div>${recordCells(line, columns)}</div><div class="amt">${progressBar(line.bar)}</div></div>`;
 }
 

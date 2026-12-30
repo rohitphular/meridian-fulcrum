@@ -83,15 +83,30 @@ An icon is drawn once, in `_shared/icons.js`, and has one meaning. Three lists a
 | Categories | tag |
 | Settings | sliders |
 | Net worth | layers |
-| Exchange rates | coins |
+| Exchange rates, a currency | coins |
 | The database, data | db |
 | Security, lock | lock |
+| Unlock, sign in | unlock |
+| The app on a phone, online | phone |
+| Colours, light or dark | moon |
+
+**Kinds of transaction, and what a month did**
+
+| Thing | Icon |
+|---|---|
+| Income | in |
+| Spending | out |
+| Transfer, a change either way | swap |
+| Adjustment | adjust |
+| Debt repaid, a goal to pay off a debt | card |
+| Invested, investing | chart |
+| Saving up, a goal to save | safe |
 
 **Actions**
 
 | Action | Icon |
 |---|---|
-| New, open a form for a new one | plus |
+| New, add one more, open a form for a new one | plus |
 | Save, add, confirm, yes to a change | check |
 | Cancel, keep as it is, close, clear | x |
 | Edit, change | pencil |
@@ -100,13 +115,13 @@ An icon is drawn once, in `_shared/icons.js`, and has one meaning. Three lists a
 | Import | upload |
 | Export, download | download |
 | Preview | eye |
-| Select | select |
-| Reconcile | scales |
+| Select, select all | select |
+| Reconcile, check against a statement | scales |
 | Skip | skip |
 | Restore, undo, open again | undo |
 | Close an account, retire, stop | stop |
 | Merge | merge |
-| Try again, fetch, sync | sync |
+| Try again, load again, fetch, sync | sync |
 | More | more |
 | Back | left |
 | Go to | right |
@@ -123,5 +138,6 @@ An icon is drawn once, in `_shared/icons.js`, and has one meaning. Three lists a
 | None, nothing chosen | dot |
 
 **The owner's own icons** are the fourth list and are not held to it: a category, a kind of account, a kind of payee and a
-kind of project carry the icon stored for them (a mortgage and Housing both show a house). What is held is that such a thing
+kind of project carry the icon stored for them (a mortgage and Housing both show a house). They come from one place,
+`api/app-icons.gs`. What is held is that such a thing
 shows the same icon everywhere. A payee or a project whose kind is not set shows the icon of its screen.

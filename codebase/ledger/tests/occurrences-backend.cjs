@@ -191,7 +191,7 @@ test('link_recurring refuses what it cannot tie: an unknown transaction or day, 
 test('skip_recurring leaves one occurrence out: its row says skipped, nothing asks for it, and Expect again brings it back', () => {
   const w = world();
   const id = w.recurring({ start_on: '2026-11-01' });
-  assert.deepEqual(w.row(id).acts, [{ key: 'skip', label: 'Skip', icon: 'x' }]);
+  assert.deepEqual(w.row(id).acts, [{ key: 'skip', label: 'Skip', icon: 'skip' }]);
   const version = w.runtime.ctx.dataVersion_();
   const data = saved(w.post({ action: 'skip_recurring', id, date: '2026-12-01' }));
   assert.equal(data.message, 'Skipped Rent for 1 Dec 2026. It is left out of what December 2026 expects.');

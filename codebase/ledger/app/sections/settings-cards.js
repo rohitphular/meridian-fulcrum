@@ -60,7 +60,7 @@ export function ratesCard(s) {
   // The server says whether there is something to fetch, and what the button is called (0.49).
   const canFetch = typeof r.can_fetch === 'boolean' ? r.can_fetch : r.has_today !== true;
   const fetch = canFetch ? button(_word(r, 'fetch_label', 'Fetch today\u2019s rates'), { id: 'ratesFetch', iconName: 'sync' }) : '';
-  const daily = s.data.daily_fetch === true ? '' : button(_word(w, 'daily_label', 'Turn on the daily fetch'), { id: 'ratesDaily', iconName: 'repeat' });
+  const daily = s.data.daily_fetch === true ? '' : button(_word(w, 'daily_label', 'Turn on the daily fetch'), { id: 'ratesDaily', iconName: 'sync' });
   const missing = said(r.missing_text);
   const rows = [[_word(w, 'as_of_label', 'Latest rates'), `<span${r.stale === true ? ' class="neg"' : ''}>${esc(r.as_of_text)}</span>${r.source === '' ? '' : ' ' + badge(r.source)}`
     + (r.stale === true ? `<br><span class="mut">${esc(r.stale_text)}</span>` : '') + (missing !== '' || fetch === '' ? '' : `<div class="ctl rate-act">${fetch}</div>`)]];

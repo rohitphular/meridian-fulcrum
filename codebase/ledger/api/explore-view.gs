@@ -77,7 +77,7 @@ function viewExplore_(params) {
   const shares = measure.less.length === 0 && total > 0;
   const rowOf = function(row, open) {
     const share = shares ? insightShare_(row.now, total) || '0%' : '';
-    return { key: row.key, name: row.name, amount: amountText_(roundMoney_(row.now / 100)), amount_text: exact(row.now),
+    return { key: row.key, name: row.name, icon: row.key === EXPLORE_NONE || row.key === 'rest' ? NO_ICON : by.icon(row.key), amount: amountText_(roundMoney_(row.now / 100)), amount_text: exact(row.now),
       line: [share, compared.length === 0 ? '' : row.now === row.then ? 'same as before' : exact(Math.abs(row.now - row.then)) + (row.now > row.then ? ' more' : ' less') + ' than before'].filter(function(text) { return text !== ''; }).join(' \u00b7 '),
       cells: { share: share, before: exact(row.then), change: change(row.now - row.then) },
       bar: screenBar_(most === 0 ? 0 : Math.abs(row.now) / most * 100, row.now < 0 ? 'warn' : 'share', ''),
@@ -159,6 +159,6 @@ function viewExplore_(params) {
     latest: found.length === 0 ? null : { title: partly ? 'Newest transactions' : found.length > EXPLORE_LATEST_SHOWN ? 'Newest ' + EXPLORE_LATEST_SHOWN + ' of ' + found.length + ' transactions' : countText_(found.length, 'transaction', 'transactions'),
       rows: found.slice(0, EXPLORE_LATEST_SHOWN).map(function(entry) { return briefRow_(context, entry); }) },
     empty_text: filters.length > 0 ? 'Nothing here with these filters. Remove one, or choose a longer period.' : 'Nothing recorded in this period yet.',
-    empty_icon: 'search',
+    empty_icon: 'compass',
   } };
 }

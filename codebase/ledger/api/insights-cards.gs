@@ -202,9 +202,10 @@ function insightPeople_(listMonths, months, spentWith, spentFor, noPayee, total,
   ranked.slice(INSIGHT_PAYEES_SHOWN).forEach(function(entry) { rest += entry.amount; });
   rest = roundMoney_(rest);
   const without = roundMoney_(noPayee);
-  const payees = top.map(function(entry) { return { key: entry.key, label: entry.label, icon: 'store', amount: entry.amount }; })
-    .concat(rest > 0 ? [{ key: '_rest', label: countText_(ranked.length - top.length, 'other payee', 'other payees'), icon: 'store', amount: rest }] : [])
-    .concat(without > 0 ? [{ key: '_none', label: 'No payee recorded', icon: 'dot', amount: without }] : []);
+  const payeeIcon = payeeIcons_();
+  const payees = top.map(function(entry) { return { key: entry.key, label: entry.label, icon: Object.prototype.hasOwnProperty.call(payeeIcon, entry.key) ? payeeIcon[entry.key] : PAYEE_ICON, amount: entry.amount }; })
+    .concat(rest > 0 ? [{ key: '_rest', label: countText_(ranked.length - top.length, 'other payee', 'other payees'), icon: PAYEE_ICON, amount: rest }] : [])
+    .concat(without > 0 ? [{ key: '_none', label: 'No payee recorded', icon: NO_ICON, amount: without }] : []);
   const people = Object.keys(spentFor).map(function(key) { return { key: key, label: has(names, key) ? names[key] : key, icon: BUDGET_BENEFICIARY_ICON, amount: roundMoney_(spentFor[key]) }; })
     .filter(function(entry) { return entry.amount > 0; })
     .sort(function(a, b) { return b.amount - a.amount || a.label.toLowerCase().localeCompare(b.label.toLowerCase()); });

@@ -12,6 +12,8 @@ function lookupSheet_(name) {
 function readLookup_(name) {
   const rows = liveRows_(sheetToObjects(lookupSheet_(name)));
   if (name === 'categories') rows.forEach(upgradeCategoryIcon_);
+  // Savings was first seeded with a coin that showed a pound sign (0.68); an icon chosen in the sheet stays.
+  if (name === 'account_types') rows.forEach(function(row) { if (textOf_(row.subtype_key) === 'savings' && textOf_(row.icon) === 'coin') row.icon = 'piggy'; });
   return rows;
 }
 

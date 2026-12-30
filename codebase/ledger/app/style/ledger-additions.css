@@ -368,11 +368,10 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .exp-go .ic{width:16px;height:16px}
 @media(max-width:1099px){.exp-tools .tools-l{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.exp-tools .pick-l{width:100%;min-width:0}.exp-tools select{flex:1;width:100%;min-width:0}}
 @media(min-width:1280px){
-  .rt.rt-explore{--rt-grid:minmax(0,1fr);--rt-end:140px;--rt-lead:0px;--rt-acts:18px}
+  .rt.rt-explore{--rt-grid:minmax(0,1fr);--rt-end:140px;--rt-acts:18px}
   .rt.rt-explore[data-cols="1"]{--rt-grid:minmax(0,1fr) 72px}
   .rt.rt-explore[data-cols="2"]{--rt-grid:minmax(0,1fr) repeat(2,128px)}
   .rt.rt-explore[data-cols="3"]{--rt-grid:minmax(0,1fr) 72px repeat(2,128px)}
-  .rt.rt-explore .rt-head::before{display:none}
   .rt.rt-explore .row>.body>.bar{grid-column:1;grid-row:2;margin:4px 0 0}
 }
 /* Settings → Rates (0.54): one sentence of what a rate is for, facts with their buttons, a table whose headings read as sentences. */

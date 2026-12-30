@@ -68,7 +68,7 @@ function recurringActions_() {
 // matching alone (recorded), say that the transaction is not this one (0.43).
 function occurrenceActions_() {
   return {
-    skip:   { key: 'skip', label: 'Skip', icon: 'x' },
+    skip:   { key: 'skip', label: 'Skip', icon: 'skip' },
     unskip: { key: 'unskip', label: 'Expect again', icon: 'undo' },
     unlink: { key: 'unlink', label: 'Not this one', icon: 'x' },
   };

@@ -77,7 +77,7 @@ function _list(list) {
   const columns = listColumns(list);
   return `<div class="card rt rt-explore" data-cols="${Math.max(0, columns.length - 3)}" id="expList">${cardHead(list.title)}${recordHead(list)}${list.rows.map(row => {
     const open = _object(row.open) ? ` tap" role="button" tabindex="0" data-row="${esc(row.key)}" title="${esc(row.open.label)}` : '';
-    return `<div class="row${open}"><div class="body"><div class="t">${esc(row.name)}</div>${progressBar(row.bar)}<div class="m">${esc(row.line)}</div>${recordCells(row, columns)}</div>`
+    return `<div class="row${open}">${chip(row.icon)}<div class="body"><div class="t">${esc(row.name)}</div>${progressBar(row.bar)}<div class="m">${esc(row.line)}</div>${recordCells(row, columns)}</div>`
       + `<div class="amt">${esc(row.amount_text)}</div><span class="exp-go" aria-hidden="true">${_object(row.open) ? icon('right') : ''}</span></div>`;
   }).join('')}</div>`;
 }

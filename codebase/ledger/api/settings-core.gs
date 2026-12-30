@@ -112,7 +112,7 @@ function syncCard_(today) {
     title: 'Sync',
     mode_label: 'Running as',
     modes: {
-      phone: { label: 'Online', icon: 'doc', text: 'Opened from GitHub Pages. Reads and writes the sheet only: the current month and the three before it.', note: 'Sync runs from your machine: open the app there and press Sync now.' },
+      phone: { label: 'Online', icon: 'phone', text: 'Opened from GitHub Pages. Reads and writes the sheet only: the current month and the three before it.', note: 'Sync runs from your machine: open the app there and press Sync now.' },
       local: { label: 'Local', icon: 'db', text: 'Opened on your machine. Entries still go to the sheet; any month can be read from Postgres; Sync now copies the sheet there and keeps the sheet to its window.', note: '' },
     },
     rows: [

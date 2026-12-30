@@ -243,7 +243,7 @@ function rowActions_(entry, from, to) {
   const category = entry.category;
   if (category === null || !isActive_(category) || ADD_FORM_KINDS.indexOf(textOf_(category.kind_key)) === -1) return [];
   if ([from, to].some(function(account) { return account !== null && !isActive_(account); })) return [];
-  return [{ key: 'repeat', label: 'Repeat', icon: 'repeat' }];
+  return [{ key: 'repeat', label: 'Repeat', icon: 'copy' }];
 }
 
 // One month, newest first, grouped by day, every row ready to render. A month
@@ -379,7 +379,7 @@ function viewTransactions_(params) {
       // `primary` marks the screen's main button, in sight at every width: New
       // transaction (0.39) opens the form a transaction is added in.
       actions:          [{ key: 'new', label: NEW_TRANSACTION_TITLE, icon: 'plus', section: 'add', primary: true }, { key: 'import', label: IMPORT_TITLE, icon: 'upload', section: 'import' }, exportAction_()]
-        .concat(count === 0 ? [] : [{ key: 'select', label: 'Select', icon: 'check', mode: 'select' }])
+        .concat(count === 0 ? [] : [{ key: 'select', label: 'Select', icon: 'select', mode: 'select' }])
         .concat([{ key: 'deleted', label: DELETED_TITLE, icon: 'trash', view: 'deleted' }]),
       // On a narrow screen the page keeps one action in sight and folds the
       // rest under one button (0.38): `keys` are the folded ones, `label` and

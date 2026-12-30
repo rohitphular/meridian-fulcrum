@@ -3,6 +3,7 @@
 // cell sorts by are the server's; this only puts them in order and draws.
 import { esc } from '../core/utils.js';
 import { slotOf } from '../core/charts-bars.js';
+import { icon } from '../core/ui.js';
 
 // `rows` in the order of column `column`: 'up' is smallest first (A to Z),
 // 'down' largest first. A cell with nothing to sort by (null) stays at the
@@ -46,7 +47,7 @@ export function insightTable(table, { sort = null, selected = '', words = {} } =
     if (words3 && i === 1) return `<td class="${esc(cell.tone)}">${text}<small class="ins-under">${esc(row.cells[2]?.text ?? '')}</small></td>`;
     if (i > 0) return `<td class="${table.columns[i]?.numeric ? 'n ' : ''}${esc(cell.tone)}">${text}</td>`;
     const swatch = Number.isInteger(row.slot) && row.slot >= 0 ? `<i class="ch-sw ch-s${slotOf(row.slot)}"></i>` : '';
-    return `<th scope="row"><div class="ins-name">${swatch}${!plain && row.drill !== '' ? `<button type="button" class="link ins-open" data-drill="${esc(row.drill)}">${text}</button>` : `<span>${text}</span>`}</div></th>`;
+    return `<th scope="row"><div class="ins-name">${swatch}${typeof row.icon === 'string' && row.icon !== '' ? icon(row.icon) : ''}${!plain && row.drill !== '' ? `<button type="button" class="link ins-open" data-drill="${esc(row.drill)}">${text}</button>` : `<span>${text}</span>`}</div></th>`;
   }).join('');
   const body = rows.map(row => `<tr data-row="${esc(row.key)}" data-mark="${esc(row.mark)}"${row.drill === '' ? '' : ` data-drill="${esc(row.drill)}"`}`
     + ` class="${row.mark !== '' && row.mark === selected ? 'sel' : ''}${row.drill === '' ? '' : ' drill'}">${cellsOf(row, false)}</tr>`).join('');

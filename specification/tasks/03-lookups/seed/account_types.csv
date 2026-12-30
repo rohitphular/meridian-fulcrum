@@ -1,6 +1,6 @@
 type_key,type_value,subtype_key,subtype_value,sort_order,is_active,icon
 cash-bank,Cash & Bank,current,Current,10,true,bank
-cash-bank,Cash & Bank,savings,Savings,20,true,coin
+cash-bank,Cash & Bank,savings,Savings,20,true,piggy
 cash-bank,Cash & Bank,cash,Cash,30,true,cash
 investment,Investments,stocks-shares,Stocks & Shares,40,true,chart
 investment,Investments,property,Property,50,true,building

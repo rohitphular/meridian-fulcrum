@@ -160,7 +160,7 @@ function _page() {
     + `<div class="field wide"><label for="impAccount">${esc(d.account_label)}</label><select id="impAccount">${_options(d.accounts, imp.account)}</select></div>`
     + `<div class="field wide"><label for="impFile">${esc(d.file_label)}</label><input id="impFile" type="file" accept="${esc(d.accept)}">${chosen}<p class="hint">${esc(d.file_hint)}</p></div>`
     + `<div class="field wide ctl imp-end">${button(back.label, { iconName: 'left', data: { go: back.section } })}`
-    + `<button type="button" id="impPreview" class="primary"${imp.text === '' || imp.busy ? ' disabled' : ''}>${icon('search')}${esc(d.preview_label)}</button></div>`
+    + `<button type="button" id="impPreview" class="primary"${imp.text === '' || imp.busy ? ' disabled' : ''}>${icon('eye')}${esc(d.preview_label)}</button></div>`
     + '</div></div>';
 }
 

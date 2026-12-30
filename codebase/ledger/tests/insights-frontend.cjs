@@ -144,6 +144,7 @@ test('the chart is drawn from the server\u2019s numbers at the width it is given
 
 test('the table is the chart in text: the server\u2019s rows and totals, a heading that sorts, and the row of the chosen mark marked', async () => {
   const { insightTable, sortRows, nextSort } = await load('app/sections/insights-table.js');
+  const { icon } = await load('_shared/icons.js');
   const data = server().view('categories');
   const table = data.nodes.categories.table;
   const html = insightTable(table, { words: data.words });
@@ -154,7 +155,7 @@ test('the table is the chart in text: the server\u2019s rows and totals, a headi
     [[undefined, 'none', '0', 'Sort by Category'], [' class="n"', 'descending', '1', 'Sort by Spent'], [' class="n"', 'none', '2', 'Sort by Share'], [' class="n"', 'none', '3', 'Sort by Count']]);
   assert.equal(count(html, 'class="ins-arrow down"'), 1);
   // A row that opens something has a button, so the keyboard reaches it; the total opens nothing.
-  assert.ok(html.includes('<tr data-row="travel" data-mark="travel" data-drill="categories/travel" class=" drill"><th scope="row"><div class="ins-name"><button type="button" class="link ins-open" data-drill="categories/travel">Travel</button></div></th><td class="n ">\u00a32,600</td>'));
+  assert.ok(html.includes(`<tr data-row="travel" data-mark="travel" data-drill="categories/travel" class=" drill"><th scope="row"><div class="ins-name">${icon(table.rows[0].icon)}<button type="button" class="link ins-open" data-drill="categories/travel">Travel</button></div></th><td class="n ">\u00a32,600</td>`));
   assert.equal(count(html, 'class="link ins-open"'), 3);
   assert.ok(html.includes('<tfoot><tr><th scope="row"><div class="ins-name"><span>Total</span></div></th>'));
   assert.ok(insightTable(table, { selected: 'food', words: data.words }).includes('<tr data-row="food" data-mark="food" data-drill="categories/food" class="sel drill">'));

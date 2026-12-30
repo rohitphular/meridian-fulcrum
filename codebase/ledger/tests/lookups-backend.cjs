@@ -230,7 +230,7 @@ test('view_categories carries every row in order with the words the screen shows
   assert.equal(data.summary, '66 subcategories in 22 categories');
   assert.deepEqual(data.kinds.map(kind => kind.kind_value), ['Income', 'Spending', 'Transfer', 'Adjustment']);
   assert.deepEqual(data.actions, [
-    { key: 'add', label: 'Transaction', icon: 'plus' }, { key: 'transactions', label: 'Transactions', icon: 'search' },
+    { key: 'add', label: 'Transaction', icon: 'plus' }, { key: 'transactions', label: 'Transactions', icon: 'list' },
     { key: 'budget', label: 'Budget target', icon: 'target' }, { key: 'recurring', label: 'Recurring', icon: 'repeat' }]);
   const row = key => data.rows.find(r => r.subcategory_key === key);
   assert.deepEqual(row('groceries'), {

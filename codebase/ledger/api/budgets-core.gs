@@ -126,7 +126,7 @@ function viewBudget_(params) {
   const exact = function(amount) { return money(amount, display); };
   // A summary figure: whole units.
   const whole = function(amount) { return money(amount, display, 0); };
-  const categories = categoryIndex_();
+  const categories = categoryIndex_(), icons = categoryIcons_(categories);
   const accountOf = {};
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
 
@@ -354,6 +354,8 @@ function viewBudget_(params) {
       empty_icon: BUDGET_EMPTY_ICON,
       groups:     groups.map(function(group) {
         const sent = line(group.key, group.name, roundMoney_(group.spent), group.target === null ? null : roundMoney_(group.target), '', roundMoney_(group.targeted));
+        // The category's icon, on its own line only (0.68).
+        sent.icon = Object.prototype.hasOwnProperty.call(icons, group.key) ? icons[group.key] : NO_ICON;
         sent.rows = group.rows;
         return sent;
       }),

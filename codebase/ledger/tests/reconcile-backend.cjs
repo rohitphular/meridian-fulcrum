@@ -370,7 +370,7 @@ test('the Accounts row says Reconciled to the date; a transaction on or before i
 test('Reconcile is offered on open bank, cash and debt accounts only: never on a valued account, never on a closed one', () => {
   const w = world();
   const view = saved(w.runtime.get({ action: 'view_accounts' }));
-  assert.deepEqual(view.actions.find(action => action.key === 'reconcile'), { key: 'reconcile', label: 'Reconcile', icon: 'check', section: 'reconcile' });
+  assert.deepEqual(view.actions.find(action => action.key === 'reconcile'), { key: 'reconcile', label: 'Reconcile', icon: 'scales', section: 'reconcile' });
   const rows = Object.fromEntries(view.groups.flatMap(group => group.accounts).map(row => [row.id, row]));
   assert.deepEqual([rows[w.ids.bank].actions, rows[w.ids.card].actions, rows[w.ids.rupees].actions, rows[w.ids.fund].actions],
     [['edit', 'reconcile'], ['edit', 'reconcile'], ['edit', 'reconcile'], ['edit', 'valuation']]);

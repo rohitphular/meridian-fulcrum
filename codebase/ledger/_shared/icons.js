@@ -40,7 +40,10 @@ export const ICONS = {
   users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3.2 3.2 0 0 1 0 6.2M17.5 14.5A6 6 0 0 1 21 20"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   bank: '<path d="M3 10 12 4l9 6z"/><path d="M5.5 10v8M10 10v8M14 10v8M18.5 10v8M3 20h18"/>',
-  coin: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 16h5M10.5 16v-5.5a2 2 0 0 1 3.7-1M9.5 12.5h3.5"/>',
+  // a coin, of no currency (0.68: it had a pound sign)
+  coin: '<circle cx="12" cy="12" r="8.5"/><path d="M7.5 12a4.5 4.5 0 0 1 4.5-4.5M12 16.5a4.5 4.5 0 0 0 4.5-4.5"/>',
+  // savings, in any currency: a money box
+  piggy: '<path d="M4 12.5C4 9.4 7.2 7 11.3 7c.9 0 1.8.1 2.6.3L17 5.3v3.2c1 .7 1.7 1.6 2.1 2.6H21v4h-2.1c-.5.8-1.2 1.5-2 2V20h-3v-1.6a13 13 0 0 1-4.6 0V20h-3v-3C4.8 15.9 4 14.3 4 12.5z"/><path d="M9.2 10.2h3.6M16 11.7h.01"/>',
   cash: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5h.01M17.5 14.5h.01"/>',
   chart: '<path d="M4 20h16"/><path d="M5 15l4.5-4.5 3 3L19 7"/><path d="M15 7h4v4"/>',
   building: '<path d="M4 20V9l8-5 8 5v11z"/><path d="M9.5 20v-5h5v5M9.5 10.5h.01M14.5 10.5h.01"/>',
@@ -79,8 +82,14 @@ export const ICONS = {
   pie: '<path d="M11 4.5a8 8 0 1 0 8.5 8.5H11z"/><path d="M14.5 3.5a6 6 0 0 1 6 6h-6z"/>',
   // a tenant: a door
   door: '<path d="M6.5 20.5v-16h11v16"/><path d="M4 20.5h16M14 12.5h.01"/>',
-  // a payee whose type is not set
-  question: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.5-1.2 1-1.2 1.9M12 16.6h.01"/>',
+  // 0.68: one icon for one thing (SCREENS.md)
+  compass: '<circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  layers: '<path d="M12 4 3.5 8.5 12 13l8.5-4.5z"/><path d="M3.5 12.5 12 17l8.5-4.5"/><path d="M3.5 16.5 12 21l8.5-4.5"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+  select: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.3l2.8 2.8 5.2-5.8"/>',
+  scales: '<path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-2.5 6.5a2.6 2.6 0 0 0 5 0z"/><path d="M19 7l-2.5 6.5a2.6 2.6 0 0 0 5 0z"/>',
+  skip: '<path d="M6 6l8 6-8 6z"/><path d="M17.5 6v12"/>',
   dot: '<circle cx="12" cy="12" r="2"/>'
 };
 

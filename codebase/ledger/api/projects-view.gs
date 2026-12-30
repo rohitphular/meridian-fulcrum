@@ -33,7 +33,7 @@ function viewProjects_(params) {
     const removable = projectRemovable_(row, uses);
     const status = isOpen ? screenBadgeCell_('Open', 'positive') : screenBadgeCell_('Closed', 'neutral');
     const list = function(label, names) { return names.length === 0 ? [] : [{ label: label, text: names.slice().sort().join(', ') }]; };
-    const actions = [{ key: 'page', label: words.page_label, icon: 'bars' }, { key: 'edit', label: 'Edit', icon: 'pencil' }];
+    const actions = [{ key: 'page', label: words.page_label, icon: 'right' }, { key: 'edit', label: 'Edit', icon: 'pencil' }];
     if (!isOpen) actions.push({ key: 'reopen', label: words.reopen_label, icon: 'undo' });
     if (removable) actions.push({ key: 'remove', label: words.remove_label, icon: 'trash' });
     else if (isOpen) actions.push({ key: 'close', label: words.close_label, icon: 'stop' });
@@ -41,7 +41,7 @@ function viewProjects_(params) {
       id:          id,
       updated_at:  isoText_(row.updated_at),
       name:        name,
-      icon:        type === undefined ? 'dot' : type.icon,
+      icon:        projectIcon_(textOf_(row.type_key)),
       is_open:     isOpen,
       flags:       isOpen ? [] : [screenBadge_('Closed', 'neutral')],
       line:        screenFacts_([typeLabel, dates]),

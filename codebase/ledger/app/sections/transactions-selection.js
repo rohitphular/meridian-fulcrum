@@ -58,7 +58,7 @@ export function selectionBar(data, selection) {
   const busy = selection.form !== null;
   return '<div class="tx-sel" id="txSel" role="group" aria-labelledby="txSelCount">'
     + `<div class="tx-sel-top"><b id="txSelCount" role="status">${esc(fill(b.count_text, { count: selection.ids.length }))}</b>`
-    + `<div class="ctl">${button(b.all_label, { iconName: 'list', data: { sel: 'all' } })}${button(b.clear_label, { iconName: 'x', data: { sel: 'clear' } })}${button(b.done_label, { iconName: 'check', data: { sel: 'done' } })}</div></div>`
+    + `<div class="ctl">${button(b.all_label, { iconName: 'select', data: { sel: 'all' } })}${button(b.clear_label, { iconName: 'x', data: { sel: 'clear' } })}${button(b.done_label, { iconName: 'check', data: { sel: 'done' } })}</div></div>`
     + `<p class="hint" id="txSelNote" aria-live="polite">${esc(b.hint)}</p>`
     + `<div class="ctl tx-sel-acts">${b.actions.map(action =>
       `<button type="button" class="${action.tone === 'danger' ? 'danger' : ''}" data-bulk="${esc(action.key)}"${none || busy ? ' disabled' : ''}>${icon(action.icon)}${esc(action.label)}</button>`).join('')}</div>`

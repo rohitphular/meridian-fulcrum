@@ -266,7 +266,7 @@ function viewPayees_(params) {
       id:          String(row.id),
       updated_at:  isoText_(row.updated_at),
       name:        name,
-      icon:        typeKey === '' ? PAYEE_ICON : types.find(function(type) { return type.value === typeKey; }).icon,
+      icon:        payeeIcon_(typeKey),
       is_active:   active,
       flags:       active ? [] : [screenBadge_('Retired', 'neutral')],
       // Type, channel, place, times used, last used: the muted line.

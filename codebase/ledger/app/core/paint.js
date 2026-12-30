@@ -26,7 +26,7 @@ export const RELOAD_LABEL = 'Reload';
 
 // The screen a section shows when it could not be drawn.
 export function failedPage(label) {
-  return `<div id="failRoot" class="narrow">${pageHead(label)}${card('', message('err', UNREADABLE) + `<div class="ctl">${button('Try again', { id: 'sectionRetry', iconName: 'sync', variant: 'primary' })}${button(RELOAD_LABEL, { id: 'sectionReload', iconName: 'download' })}</div>`)}</div>`;
+  return `<div id="failRoot" class="narrow">${pageHead(label)}${card('', message('err', UNREADABLE) + `<div class="ctl">${button('Try again', { id: 'sectionRetry', iconName: 'sync', variant: 'primary' })}${button(RELOAD_LABEL, { id: 'sectionReload', iconName: 'sync' })}</div>`)}</div>`;
 }
 
 let _labels = {};
