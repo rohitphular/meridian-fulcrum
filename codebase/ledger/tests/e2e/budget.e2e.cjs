@@ -64,12 +64,14 @@ test('Copy from the month before fills in the target that was ended, and says so
   await app.says('body', 'February 2027 already has every target of January 2027, so nothing was copied.');
 }));
 
-test('both controls fit the screen on a wide window and on a phone', attempt(() => app, async () => {
+test('both controls fit the screen at every width, and the amount keeps room to type in', attempt(() => app, async () => {
   const page = app.page;
-  for (const size of [DESKTOP, PHONE]) {
+  await app.open('budget');
+  for (const size of [DESKTOP, { width: 1100, height: 800 }, { width: 1024, height: 768 }, { width: 768, height: 1024 }, { width: 720, height: 900 }, { width: 480, height: 800 }, PHONE, { width: 320, height: 640 }]) {
     await page.setViewport(size.width, size.height);
-    await app.open('budget');
+    await app.settled();
     await assertSound(page, `Budget at ${size.width}px`);
+    assert.ok(await page.eval(`document.getElementById('budAmount').getBoundingClientRect().width`) >= 150, `the amount at ${size.width}px`);
     if (process.env.SHOTS) await page.screenshot(path.join(process.env.SHOTS, `budget-${size.width}.png`));
   }
 }));

@@ -348,7 +348,9 @@ select:disabled,input:disabled{opacity:.55;cursor:default}
 /* budget: the set-target row, the invitation above a list with no targets, and the beneficiary card */
 /* the set-target row (0.41) is the screen's toolbar: the subcategory grows, then the amount, the button, and the hint on the same line while there is room */
 .bud-set .tools-l>select{flex:2 1 240px;max-width:520px;width:auto}
-.bud-set .tools-l>input{flex:1 1 150px;max-width:240px}
+.bud-set .tools-l>input{flex:1 1 150px;min-width:150px;max-width:240px}
+/* Copy and Import are a row of their own until the form and both fit on one line (0.60). */
+@media(max-width:1099px){.tools.bud-set{flex-wrap:wrap}.bud-set .tools-l{flex:1 1 100%}}
 .bud-set .hint{flex:3 1 280px;min-width:0}
 .bud-set~.two .card{margin-bottom:0}
 /* by beneficiary, all time: a second list under the month's, in the same card */
