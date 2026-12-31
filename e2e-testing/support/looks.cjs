@@ -45,6 +45,12 @@ function measure(phone, signedIn) {
   // Every tile of a list has its icon, and every icon is drawn.
   for (const tile of view.querySelectorAll('.chip, .ico')) if (seen(tile) && tile.querySelector('svg') === null && tile.textContent.trim() === '') wrong.push('a tile without its icon');
   for (const svg of view.querySelectorAll('button svg, .chip svg')) if (seen(svg) && svg.childElementCount === 0) wrong.push(`an icon that is not drawn, in ${says(svg.closest('button, .chip'))}`);
+  // A row says a thing once: no line under its title is there again in another.
+  for (const row of view.querySelectorAll('.row > .body')) {
+    const lines = [...row.querySelectorAll('.m')].filter(seen).map(n => n.textContent.replace(/\s+/g, ' ').trim()).filter(words => words.length > 3);
+    const again = lines.find((words, i) => lines.some((other, j) => j !== i && other.includes(words)));
+    if (again !== undefined) wrong.push(`said twice in one row: "${again.slice(0, 40)}"`);
+  }
   // One entry of the menu is marked as the one in front.
   const marked = [...document.querySelectorAll('#tabNav [aria-current="page"], #dock [aria-current="page"], #dock .on')].filter(seen);
   if (signedIn && marked.length === 0) wrong.push('no entry of the menu is marked as the one in front');

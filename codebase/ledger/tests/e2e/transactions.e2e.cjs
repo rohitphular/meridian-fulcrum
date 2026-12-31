@@ -214,6 +214,14 @@ test('two transactions are given another category at once', attempt(() => app, a
   await page.click('label.tx-pick', 'Market Hall');
   await page.click('label.tx-pick', 'Coffee & snacks');
   await app.says('#txSelCount', '2 selected');
+  // On a phone the line under a title holds the description already: it is not said again below it (0.79).
+  await page.setViewport(PHONE.width, PHONE.height);
+  const twice = `[...document.querySelectorAll('#txRoot .tx-pick')].filter(row => (row.querySelector('.rt-d')?.textContent ?? '') !== '').map(row => row.querySelector('.rt-d').checkVisibility())`;
+  const details = await page.eval(twice);
+  assert.ok(details.length > 0, 'a row with a description is in the list');
+  assert.ok(details.every(shown => shown === false), 'a description is said once on a phone');
+  await page.setViewport(DESKTOP.width, DESKTOP.height);
+  assert.ok((await page.eval(twice)).every(Boolean), 'a description stands under its title on a wide screen');
   await page.click('[data-bulk="category"]');
   await page.choose('#txBulkValue', 'takeaway-delivery');
   await assertSound(page, 'Transactions, changing two');

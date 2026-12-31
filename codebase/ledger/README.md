@@ -152,6 +152,8 @@ Budget's side column gains *Essential and discretionary* and *The month so far*.
 
 Pressed twice, or cut short, it does no harm: press it again, or sync again. To put one table back from a backup, use `\copy <table> FROM '<file>' WITH (FORMAT csv, HEADER)` in `psql`, parents before children. The sheet's own second way back is File, Version history: name a version first.
 
+**0.79: a description is said once while selecting on a phone.** The line under a title holds it already; the styles of a row being selected also showed the wide screen's copy below it. The release test now fails when a row says the same words twice.
+
 **0.78: a transaction kept on the device waits for a busy server.** When its answer is lost, a new transaction is kept on the device and sent again. If another change held the server at that moment (`busy_retry`), it was marked as refused and not sent again by itself; now it waits and is tried again, as when the server cannot be reached (`core/outbox.js`). Google can hold one save for as long as six minutes, which the first live release test met.
 
 **0.78: a long run of changes no longer signs you out.** Google's cache holds 1,000 entries and past that drops the ones that end first. Kept screens lasted as long as a session (6 hours), so after about 45 changes the session, being older, was dropped and the PIN asked for. Kept screens now last one hour (`VIEW_CACHE_TTL_SECONDS`), so they go first. The stand-in's cache has the same limit.

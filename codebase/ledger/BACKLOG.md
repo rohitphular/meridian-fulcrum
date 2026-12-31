@@ -26,7 +26,7 @@ amount, account number, PIN or key.
 | 14 | Explore: custom dates in a small box | Owner | Live in 0.70 |
 | 15 | Category icons everywhere | Owner | Live in 0.68 |
 | 16 | Factory reset button | Owner | Live in 0.73 |
-| 17 | Release test pack | Owner | Built, passes in full on the made-up copy; the first live run waits for the owner's PIN |
+| 17 | Release test pack | Owner | Done: passed in full on the live app, both sizes, 31 December 2026 (0.78) |
 | 18 | No Import or Export on a phone | Owner | Live in 0.71 |
 | 19 | Phone: buttons take less room | Owner | Live in 0.71 |
 | 20 | Every screen built the same way | Owner | Live in 0.72 |
@@ -444,8 +444,11 @@ part of a release.
 
 **Where it stands (31 December 2026):** built in `e2e-testing/` (its README is the guide). On the made-up copy it passes in
 full at both sizes, also with the date set to 1 January and 1 March. A wrong share in net worth and a button over
-another were put in on purpose and each failed at the step it belongs to. Its way to the live app was tried up to the PIN.
-**Still to do:** `caffeinate -i node e2e-testing/run.cjs`, started by the owner, with PostgreSQL running and before real data goes in.
+another were put in on purpose and each failed at the step it belongs to.
+On the live app (0.78) it passed in full on 31 December 2026: 106 steps, none failed, 85 minutes. Two earlier live runs that day
+stopped part way and led to 0.78 (a long run of changes signed the owner out; a kept transaction was not sent again after a busy
+server). Its pictures, looked through by eye, showed a description twice while selecting on a phone: put right in 0.79, and the pack
+now checks for it. Before the next live run it needs another target: real data goes in on 1 January 2027.
 
 ## 18. No Import or Export on a phone
 

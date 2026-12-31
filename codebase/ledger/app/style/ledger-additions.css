@@ -76,7 +76,7 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .row.tx-pick.on{background:color-mix(in srgb,var(--teal) 10%,transparent)}
 .row.tx-pick.off{cursor:default}
 .row.tx-pick.off .t,.row.tx-pick.off .amt{color:var(--muted);font-weight:500}
-.row.tx-pick .body,.row.tx-pick .t,.row.tx-pick .m{display:block}
+.row.tx-pick .body,.row.tx-pick .t{display:block}
 .row.tx-pick .t{color:var(--ink);font-size:var(--text-lg)}
 .row.tx-pick .amt{color:var(--ink)}
 .row.tx-pick .amt.pos{color:var(--teal-text)}
