@@ -42,3 +42,6 @@ codebase/ledger/.dev-key
 
 # Ledger end-to-end tests: screenshots and console logs of failed tests (make ledger-e2e)
 codebase/ledger/tests/e2e/artifacts/
+
+# What the Ledger database held before a factory reset — real figures, never commit
+codebase/ledger/jobs/backups/

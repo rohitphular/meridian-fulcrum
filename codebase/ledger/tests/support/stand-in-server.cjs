@@ -71,7 +71,8 @@ window.CONFIG = { SCRIPT_URL: ${JSON.stringify(STAND_IN_URL)}, IS_LOCAL: false, 
 //           backend does what was asked and its answer breaks off as it starts. 'cut': it does it and half the answer
 //           arrives. 'html': Google's own page comes back instead (a 200, nothing done). 'error': a 500, nothing done.
 function startStandIn({ port = 0, clock = null, seed = seedSample, quiet = true } = {}) {
-  const runtime = gasRuntime({ clock });
+  // (A factory reset asks for the PIN again, and the backend itself checks it.)
+  const runtime = gasRuntime({ clock, properties: { MERIDIAN_FULCRUM_PIN: PIN } });
   const ids = seed(runtime);
   const calls = [];
   const requests = [];

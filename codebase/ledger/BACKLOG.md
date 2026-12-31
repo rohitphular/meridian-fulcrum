@@ -25,7 +25,7 @@ amount, account number, PIN or key.
 | 13 | Made-up names in examples and tests | Found on the way | Live in 0.67 |
 | 14 | Explore: custom dates in a small box | Owner | Live in 0.70 |
 | 15 | Category icons everywhere | Owner | Live in 0.68 |
-| 16 | Factory reset button | Owner | Not started |
+| 16 | Factory reset button | Owner | Live in 0.73 |
 | 17 | Release test pack | Owner | Not started |
 | 18 | No Import or Export on a phone | Owner | Live in 0.71 |
 | 19 | Phone: buttons take less room | Owner | Live in 0.71 |

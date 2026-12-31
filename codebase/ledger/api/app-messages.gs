@@ -52,6 +52,8 @@ function errorMessage_(code) {
     rates_invalid:              'The rates sent were not valid, so nothing was written.',
     reports_invalid:            'The reports sent were not valid, so nothing was written.',
     reset_not_confirmed:        'Nothing was cleared. The confirmation words were missing or not exactly right.',
+    reset_pin_wrong:            'Nothing was cleared. The PIN is not right.',
+    reset_pending:              'The data was cleared by a factory reset, so nothing was written to the sheet. Sync again: the database is cleared first.',
     reset_not_allowed:          'Nothing was cleared. Clearing the data is switched off; to allow it once, set the Script Property LEDGER_RESET_ALLOWED to yes.',
     restore_not_confirmed:      'Nothing was written. The confirmation words were missing or not exactly right.',
     restore_not_allowed:        'Nothing was written. Restoring the sheet is switched off; to allow it once, set the Script Property LEDGER_RESTORE_ALLOWED to yes.',

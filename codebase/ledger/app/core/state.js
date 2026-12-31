@@ -11,7 +11,7 @@ export const state = {
   // view_settings: the header badge and Settings → Currency and rates.
   // `editing` is the key of the setting being changed.
   // `clearing` is App problems asking "Clear?" (since 0.35).
-  settings: { status: 'idle', data: null, message: '', clearing: false, editing: null },
+  settings: { status: 'idle', data: null, message: '', clearing: false, reset: null, editing: null },
 
   // Which section of Settings is chosen (0.53): `key` is one of view_settings'
   // `sections` ('' for the first), kept for as long as the page is open and

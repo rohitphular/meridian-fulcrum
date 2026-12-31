@@ -145,6 +145,13 @@ Budget's side column gains *Essential and discretionary* and *The month so far*.
 
 **0.65: small corrections.** Opened anew or reloaded, the app starts on **Home**; unlocked while it stayed open, it is where it was. **Net worth today** on Accounts has an icon as the figures beside it do. The text under **How this is worked out** takes the whole width of the page. A project no longer has a **budget**: the form, the list, its page, the import file (a Budget or Currency column in an older file is not read), the tab's columns and, with migration 0014, the two columns in Postgres are gone.
 
+**0.73: Factory reset.** Settings, Data has a button that clears everything entered, on both sides:
+
+1. **The sheet, at once** (`factory_reset`, `api/reset-factory.gs`). It asks for the words `CLEAR ALL LEDGER DATA` and the PIN. The lists go back to the starting set; settings, rates, the sign-in log and the error log stay. It leaves a mark, the Script Property `LEDGER_FACTORY_RESET`.
+2. **The database, at the next sync** (`jobs/sync/factory_reset.py`). Before it reads anything, the sync looks for the mark, writes every table as CSV to `jobs/backups/factory-reset-<time>-<id>/` (ignored by git), empties the database and takes the mark away. What was entered after the reset is kept. While the mark is there the server refuses the job's checkpoints, prune, reports and restore.
+
+Pressed twice, or cut short, it does no harm: press it again, or sync again. To put one table back from a backup, use `\copy <table> FROM '<file>' WITH (FORMAT csv, HEADER)` in `psql`, parents before children. The sheet's own second way back is File, Version history: name a version first.
+
 **0.72: one order for every screen.** Title, figures, search, "How this is worked out", list: Beneficiaries and Projects had the note above the search. The transaction form's button says "Add transaction", as every other form's does, in the server's words. The month at the top is not shown over a form. `tests/e2e/standard.e2e.cjs` holds every screen to the order and every form to its buttons.
 
 **0.71: the phone.** Under 720px the title row has the title and at most two icons: the screen's own + and, on Transactions, "..." with Select and Recently deleted, which opens over the page. New transaction is the dock's alone. Budget's form is folded behind its +. The filter and the search share a row. A phone offers no Import and no Export. Things of one group stand in equal columns over the whole width. All of it is in `app/style/ledger-phone.css` and held to by `tests/e2e/standard-phone.e2e.cjs`.
@@ -1153,7 +1160,7 @@ written in this repository; these are the names.
 | `LEDGER_DEV_KEY` | Optional. The developer's read-only key: lets `make ledger-dev-read` read from the backend without a sign-in. It reaches no action that writes. Made by `make ledger-dev-key` (kept in `codebase/ledger/.dev-key`, which git ignores). Delete the property to switch it off |
 | `LEDGER_RESET_ALLOWED` | Set to `yes` only to arm one reset (see *Going live*); the reset removes it |
 | `LEDGER_RESTORE_ALLOWED` | Set to `yes` only to arm one restore of the sheet from Postgres (see *Recovery*); the restore removes it |
-| `DATA_VERSION`, `RATES_TRIGGER_INSTALLED`, `LEDGER_LAST_RESET` | Written by the backend itself. Do not set them by hand |
+| `DATA_VERSION`, `RATES_TRIGGER_INSTALLED`, `LEDGER_LAST_RESET`, `LEDGER_FACTORY_RESET` | Written by the backend itself. Do not set them by hand |
 
 **Environment variables** of the job (`infrastructure/.env.prod`, read by `jobs/cicd/start-up.sh`):
 
@@ -1364,8 +1371,8 @@ For the owner, in this order. Until step 6 the sheet holds only test data.
    Ledger table, `sync_state`, `sync_checks`, `reports` and `sheet_positions` in one transaction (the
    schema and the migration history stay), and only if the sheet side succeeded;
    the next sync copies the lists, rates and settings back. On success the backend
-   removes `LEDGER_RESET_ALLOWED` itself, so a second run is refused. There is no
-   button for this in the app.
+   removes `LEDGER_RESET_ALLOWED` itself, so a second run is refused. The
+   button in the app is another way (see *Factory reset* below).
 
    If the command ends with *could not be reached* the sheet may have been cleared
    although no answer came back. Run the same command again, without arming anything

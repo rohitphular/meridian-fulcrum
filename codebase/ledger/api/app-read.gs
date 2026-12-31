@@ -38,6 +38,9 @@ function readPlans_() {
     // Checks of the sheet as it is: worked out every time.
     check_lookups:             asked(lists),
     check_balances:            asked(book),
+    // What a factory reset would clear, and whether one waits for the local job.
+    view_reset:                asked(book),
+    check_reset:               asked([]),
     // Asked as the user types, or once for a file: not worth a place in the cache.
     match_payee:               asked(book),
     get_transaction:           asked(book),
@@ -89,8 +92,9 @@ function answerCacheKey_(action, params, plan) {
   const asked = Object.keys(params).filter(function(name) { return READ_META_FIELDS.indexOf(name) === -1; }).sort()
     .map(function(name) { return [name, String(params[name])]; });
   const tabs = plan.tabs.slice().sort().map(function(name) { return name + '=' + tabVersion_(name); });
-  // Whether sign-in takes an authenticator code is part of an answer too (Settings says it, 0.53): it is no tab's.
-  return 'lg:q:' + action + ':' + hexDigest_(JSON.stringify([APP_VERSION, action, asked, tabs, versions_().totp === true])).slice(0, 32);
+  // Whether sign-in takes an authenticator code (0.53) and whether a factory reset waits for a sync (0.73) are
+  // part of an answer too, as Settings says both: they are no tab's.
+  return 'lg:q:' + action + ':' + hexDigest_(JSON.stringify([APP_VERSION, action, asked, tabs, versions_().totp === true, versions_().factory])).slice(0, 32);
 }
 
 function homeDay_(zone) {

@@ -7,7 +7,8 @@
 //   2. its `confirm` field is exactly RESET_CONFIRM_TEXT;
 //   3. the Script Property RESET_ALLOWED_PROPERTY is exactly `yes`.
 // A run that succeeds removes that property, so the next request is refused.
-// The app has no button for it: `make reset` in jobs/ sends it.
+// `make reset` in jobs/ sends it. The app's own button is another action, with
+// its own checks and the same clearing (reset-factory.gs).
 // =============================================================================
 
 // The tabs that are emptied, header row kept, in the order they are emptied:
@@ -46,6 +47,35 @@ function emptySheet_(sheet) {
   return count;
 }
 
+// Every tab a reset empties, reached before any row goes: a tab whose header
+// row has been damaged stops the request here (sheet_header_damaged), with
+// nothing removed.
+function resetTabs_() {
+  return resetDataTabs_().map(function(tab) { return { name: tab.name, sheet: tab.sheet() }; })
+    .concat(Object.keys(lookupTables_()).map(function(name) { return { name: name, sheet: lookupSheet_(name) }; }));
+}
+
+// Empties those tabs and seeds the lists. The data version moves first, so
+// that a run cut short cannot leave a cached screen that still shows the rows.
+// The router bumps it again at the end.
+function clearData_(tabs) {
+  bumpDataVersion_();
+  const emptied = {};
+  let rows = 0;
+  tabs.forEach(function(tab) {
+    emptied[tab.name] = emptySheet_(tab.sheet);
+    rows += emptied[tab.name];
+  });
+  Object.keys(ACCOUNT_MEMO_).forEach(function(key) { delete ACCOUNT_MEMO_[key]; });
+  const seeded = seedLookups_();
+  if (seeded.ok !== true) {
+    // The data is gone and the lists are not right.
+    console.error('clearData_: error=' + seeded.error + ' rows=' + rows);
+    return seeded;
+  }
+  return { ok: true, data: { emptied: emptied, seeded: seeded.data.added } };
+}
+
 // Empties the data tabs, puts the five lookup tabs back to the seed, and
 // leaves exchange_rates, settings, audit_access and client_errors as they are.
 function resetData_(body) {
@@ -67,32 +97,12 @@ function resetData_(body) {
     return { ok: false, error: 'reset_not_allowed' };
   }
 
-  // Every tab is reached before any row goes: a tab whose header row has been
-  // damaged stops the request here (sheet_header_damaged), with nothing removed.
-  const data = resetDataTabs_().map(function(tab) { return { name: tab.name, sheet: tab.sheet() }; });
-  const lookups = Object.keys(lookupTables_()).map(function(name) { return { name: name, sheet: lookupSheet_(name) }; });
-
-  // Rows are about to go. The data version moves first, so that a run cut
-  // short cannot leave a cached screen that still shows them. The router
-  // bumps it again at the end.
-  bumpDataVersion_();
-  const emptied = {};
-  let rows = 0;
-  data.concat(lookups).forEach(function(tab) {
-    emptied[tab.name] = emptySheet_(tab.sheet);
-    rows += emptied[tab.name];
-  });
-  Object.keys(ACCOUNT_MEMO_).forEach(function(key) { delete ACCOUNT_MEMO_[key]; });
-
-  const seeded = seedLookups_();
-  if (seeded.ok !== true) {
-    // The data is gone and the lists are not right. The property stays, so
-    // the same command can be run again once the seed is put right.
-    console.error('resetData_: error=' + seeded.error + ' rows=' + rows);
-    return seeded;
-  }
+  const tabs = resetTabs_();
+  const cleared = clearData_(tabs);
+  // The property stays, so the same command can be run again once the seed is put right.
+  if (cleared.ok !== true) return cleared;
   if (resetId !== '') properties.setProperty(RESET_LAST_PROPERTY, resetId);
   properties.deleteProperty(RESET_ALLOWED_PROPERTY);
-  console.log('resetData_: tabs=' + (data.length + lookups.length) + ' rows=' + rows);
-  return { ok: true, data: { emptied: emptied, seeded: seeded.data.added, kept: resetKeptTabs_() } };
+  console.log('resetData_: tabs=' + tabs.length + ' rows=' + Object.keys(cleared.data.emptied).reduce(function(sum, name) { return sum + cleared.data.emptied[name]; }, 0));
+  return { ok: true, data: { emptied: cleared.data.emptied, seeded: cleared.data.seeded, kept: resetKeptTabs_() } };
 }

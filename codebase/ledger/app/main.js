@@ -9,7 +9,7 @@ import { initCombo } from './core/combo.js';
 import { startAuth } from './core/auth.js';
 import { loadSettings, paintHeader } from './core/header.js';
 import { initMonths } from './core/months.js';
-import { sendWaiting, retrySoon } from './core/outbox.js';
+import { sendWaiting, retrySoon, waiting, discard } from './core/outbox.js';
 import { initOffline, paintGate, paintNotice, paintPill, closeList, sentText } from './core/offline.js';
 import { initAttention, loadAttention, paintBell } from './core/attention.js';
 import { initReporting } from './core/report.js';
@@ -184,6 +184,8 @@ function init() {
   // An entry that waits while the device is online (its answer was lost) is tried again by itself (0.51).
   document.addEventListener('lg:outbox', () => retrySoon(sendOutbox));
   retrySoon(sendOutbox);
+  // After a factory reset: what waits here was entered against accounts that are gone, and nothing drawn from the old data stays.
+  document.addEventListener('lg:cleared', () => { for (const entry of waiting()) discard(entry.body.request_id); location.reload(); });
   // The app is in front again (a phone woken up): the same as being opened.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !state.locked) sendOutbox(); });
 

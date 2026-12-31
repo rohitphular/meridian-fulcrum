@@ -346,3 +346,8 @@ input[type=file]::file-selector-button{font:500 var(--text-md) var(--grotesk);co
 
 /* A form is about its own dates: the month at the top is not shown over one (0.72). */
 .app:has(#view .form-card) .monthbox{display:none}
+
+/* Factory reset (0.73): the words and the PIN side by side, one under the other on a phone. */
+.reset-goes{margin:0 0 8px}.reset-notes{margin:0 0 14px;padding-left:18px;color:var(--muted);line-height:1.5}
+.reset-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+@media(max-width:719px){.reset-two{grid-template-columns:minmax(0,1fr)}}

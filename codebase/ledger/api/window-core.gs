@@ -169,7 +169,7 @@ function jobAmount_(value) {
 // out, equals its balance now. So a checkpoint can never change a balance,
 // and the prune that follows cannot either.
 function writeCheckpoints_(body) {
-  const refused = jobRefusal_(body);
+  const refused = jobRefusal_(body) || resetRefusal_();
   if (refused !== null) return refused;
   const bad = { ok: false, error: 'checkpoint_invalid' };
 
@@ -333,7 +333,7 @@ function proofDifferences_(row, kinds, values) {
 //   - no account's balance would change.
 // `rows` is { tab: { id: { updated_at, values: { column: text } } } }.
 function pruneBefore_(body) {
-  const refused = jobRefusal_(body);
+  const refused = jobRefusal_(body) || resetRefusal_();
   if (refused !== null) return refused;
 
   const cutoff = cleanDay_(body.cutoff);

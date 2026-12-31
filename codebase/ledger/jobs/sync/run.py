@@ -1,6 +1,6 @@
 """Sync now: the steps in order. A failed step stops the run; the steps after it are not run.
 
-    1 Pull        copy what changed in the sheet to PostgreSQL
+    1 Pull        copy what changed in the sheet to PostgreSQL (after a factory reset, empty PostgreSQL first)
     2 Verify      PostgreSQL holds what the sheet holds
     3 Rates       fetch every day that has no rate set, into both sides
     4 Checkpoint  when a new month has moved the cut-off, write each account's balance at it
@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from py_logging import get_logger
@@ -30,6 +31,7 @@ from sheets.backend import BackendError
 from sheets.client import read_tables
 from sheets.rows import SheetRowError
 from sync.checkpoint import StepFailure, checkpoint
+from sync.factory_reset import BACKUPS, finish_factory_reset
 from sync.prune import prune
 from sync.pull import pull, pull_text
 from sync.rates import RateSource, backfill_rates
@@ -49,6 +51,7 @@ BALANCE_CHECK = "balances"
 # When the last run began, when one last finished every step, and where one last stopped: kept in
 # sync_checks for the Sync card, which says "Last synced" only of a run that finished.
 RUN_STARTED, RUN_COMPLETED, RUN_FAILED = "run_started", "run_completed", "run_failed"
+DATABASE_CLEARED = "The database was backed up and cleared after the factory reset. "
 BALANCES_AGREE = "Sheet and Postgres agree on every account"
 
 
@@ -65,6 +68,8 @@ class Sources:
     backend: Callable[[], Any]
     rates: RateSource
     now: Callable[[], datetime] | None = None
+    # Where the database is written before a factory reset empties it.
+    backups: Path = BACKUPS
 
 
 def blank_steps() -> list[dict[str, str]]:
@@ -135,13 +140,17 @@ def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], Non
         mark(0, RUNNING)
         conn = sources.connect()
         _record_run(conn, RUN_STARTED, True)
+        backend = sources.backend()
+        # Before the sheet is read: after a factory reset the database is emptied first (factory_reset.py).
+        cleared = finish_factory_reset(conn, backend, sources.backups)
+        if cleared:
+            _record_run(conn, RUN_STARTED, True)
         sheet = sources.sheet()
         tables = read_tables(sheet)
-        mark(0, DONE, pull_text(pull(conn, tables)))
+        mark(0, DONE, (DATABASE_CLEARED if cleared else "") + pull_text(pull(conn, tables)))
 
         index = 1
         mark(1, RUNNING)
-        backend = sources.backend()
         mark(1, DONE, verify(conn, tables, backend.check_balances()))
         _record_balance_check(conn, True, BALANCES_AGREE)
 

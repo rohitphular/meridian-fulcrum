@@ -244,5 +244,5 @@ test('view_transactions says which actions a phone folds: all but New transactio
 });
 
 test('the version is 0.47', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.72');
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.73');
 });

@@ -6,7 +6,7 @@
 // =============================================================================
 
 // Every card the Settings screen can draw, by the key the page knows it by.
-const SETTINGS_CARDS = ['preferences', 'rates', 'sync', 'import', 'security', 'connection', 'problems'];
+const SETTINGS_CARDS = ['preferences', 'rates', 'sync', 'import', 'reset', 'security', 'connection', 'problems'];
 function settingsCards_() { return SETTINGS_CARDS.slice(); }
 
 // Where the other screens send the user for one thing in Settings: the section
@@ -23,7 +23,7 @@ function settingsSectionDefs_() {
   return [
     { key: 'general',  label: 'General',  icon: 'sliders', cards: ['preferences'] },
     { key: 'rates',    label: 'Rates',    icon: 'coins',   cards: ['rates'] },
-    { key: 'data',     label: 'Data',     icon: 'db',      cards: ['sync', 'import'] },
+    { key: 'data',     label: 'Data',     icon: 'db',      cards: ['sync', 'import', 'reset'] },
     { key: 'security', label: 'Security', icon: 'lock',    cards: ['security'] },
     { key: 'about',    label: 'About',    icon: 'info',    cards: ['connection', 'problems'] },
   ];

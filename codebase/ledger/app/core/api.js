@@ -481,7 +481,7 @@ export const LedgerAPI = {
   // core/report.js (a report it has already scrubbed) and never raises the
   // loader; clearClientErrors is Settings → App problems → Clear.
   logClientError:    entry => _post({ action: 'log_client_error', ...entry }, true),
-  clearClientErrors: () => _post({ action: 'clear_client_errors' }),
+  clearClientErrors: () => _post({ action: 'clear_client_errors' }), viewReset: () => _get({ action: 'view_reset' }), factoryReset: fields => _post({ action: 'factory_reset', ...fields }),
 
   // Sync (task 15): the local job, in Local only. localSync sends this
   // session so the job can ask the sheet's server for its balances; it goes

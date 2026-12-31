@@ -8,6 +8,7 @@ import { loadSettings } from '../core/header.js';
 import { trailOf } from '../core/trail.js';
 import { syncCard, underSection, _loadSync, _syncNow } from './settings-sync.js';
 import { preferencesCard, ratesCard, securityCard, connectionCard, importCard, problemsCard } from './settings-cards.js';
+import { resetCard, resetTyped, openReset, closeReset, sendReset } from './settings-reset.js';
 
 // Settings is a list of sections (0.53), each one word, and the cards of the
 // one chosen. Which sections there are, what each is called and which cards
@@ -31,6 +32,7 @@ const CARDS = {
   rates: s => ratesCard(s),
   sync: s => `<div id="syncCard">${syncCard(s, state.sync, runMode())}</div>`,
   import: s => importCard(s),
+  reset: s => resetCard(s),
   security: s => securityCard(s),
   connection: s => `<div id="conCard">${connectionCard(state.connection, s)}</div>`,
   problems: s => problemsCard(s),
@@ -140,7 +142,7 @@ const _front = () => (settingsWide() ? '#setPane' : '#setTitle');
 // One section is chosen from the list: its cards are drawn, and it takes the keyboard.
 function _choose(key) {
   state.setNav = { key, open: true };
-  Object.assign(state.settings, { editing: null, draft: null, clearing: false });
+  Object.assign(state.settings, { editing: null, draft: null, clearing: false, reset: null });
   focusNext(_front());
   _repaint();
   if (!settingsWide()) globalThis.scrollTo?.(0, 0);
@@ -199,11 +201,17 @@ function _attachEvents() {
     if (b.id === 'probClear') { state.settings.clearing = true; _repaint(); el('probNo')?.focus({ preventScroll: true }); return; }
     if (b.id === 'probNo') { state.settings.clearing = false; _repaint(); el('probClear')?.focus({ preventScroll: true }); return; }
     if (b.id === 'probYes') { _clearProblems(); return; }
-    if (b.id === 'syncNow') _syncNow();
+    if (b.id === 'syncNow') { _syncNow(); return; }
+    if (b.id === 'resetOpen') { openReset(state.settings, _repaint); return; }
+    if (b.id === 'resetNo') closeReset(state.settings, _repaint);
+  });
+  el('setRoot').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (e.target.id === 'resetForm' && await sendReset(state.settings, _repaint)) document.dispatchEvent(new CustomEvent('lg:cleared'));
   });
   // What is typed in the setting's field is kept as it is typed; Enter saves
   // it (Escape closes it: see nav.js).
-  const typed = e => { if (e.target.id === 'setValue') state.settings.draft = e.target.value; };
+  const typed = e => { if (e.target.id === 'setValue') state.settings.draft = e.target.value; else resetTyped(state.settings); };
   el('setRoot').addEventListener('input', typed);
   el('setRoot').addEventListener('change', typed);
   el('setRoot').addEventListener('keydown', e => {

@@ -58,7 +58,7 @@ function questions(w) {
   return [
     ['ping'], ['get_options'], ['view_categories'], ['check_lookups'], ['view_settings'], ['view_accounts'], ['view_transactions', { month: MONTH }], ['view_months'],
     ['get_transaction', { id: tx }], ['match_payee', { name: 'Cor' }], ['view_payees'], ['view_beneficiaries'], ['view_home', { month: MONTH }], ['view_recurring', { month: MONTH }],
-    ['view_debts', { month: MONTH }], ['view_budget', { month: MONTH }], ['check_balances'], ['view_report', { report_key: 'net-worth' }], ['view_import'], ['view_insights'],
+    ['view_debts', { month: MONTH }], ['view_budget', { month: MONTH }], ['check_balances'], ['check_reset'], ['view_reset'], ['view_report', { report_key: 'net-worth' }], ['view_import'], ['view_insights'],
     ['view_insight'], ['export_transactions', { month: MONTH }], ['view_reconcile', { account_id: w.ids.current }], ['view_goals'], ['view_projects'], ['view_project', { id: w.ids.project }], ['view_explore'], ['view_attention'], ['view_deleted_transactions'],
   ];
 }

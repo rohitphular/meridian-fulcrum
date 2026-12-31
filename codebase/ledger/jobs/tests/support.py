@@ -17,6 +17,9 @@ class FakeBackend:
         self._balances = balances
         self.calls: list[tuple[str, Any]] = []
 
+    def check_reset(self) -> tuple[str, str]:
+        return "", ""
+
     def check_balances(self) -> dict[str, Decimal]:
         return self._balances()
 

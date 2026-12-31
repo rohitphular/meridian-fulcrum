@@ -103,7 +103,7 @@ function alreadyRestored_(sheet, filled, tab) {
 // already written are complete, the property stays, and the same request can
 // be sent again: it skips those tabs and writes the rest.
 function restoreData_(body) {
-  const refused = jobRefusal_(body);
+  const refused = jobRefusal_(body) || resetRefusal_();
   if (refused !== null) return refused;
   if (typeof body.confirm !== 'string' || body.confirm !== RESTORE_CONFIRM_TEXT) {
     console.warn('restoreData_: error=restore_not_confirmed');

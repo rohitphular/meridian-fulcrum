@@ -28,6 +28,8 @@ function getActions_() {
     view_debts: viewDebts_,
     view_budget: viewBudget_,
     check_balances: checkBalances_,
+    check_reset: checkReset_,
+    view_reset: viewReset_,
     view_report: viewReport_,
     view_import: viewImport_,
     view_insights: viewInsights_,
@@ -97,6 +99,9 @@ function postActions_() {
     write_reports: writeReports_,
     // Clears the data (reset-core.gs). Off unless the owner has switched it on.
     reset_data: resetData_,
+    // The button in Settings, and the job saying the database is done (reset-factory.gs).
+    factory_reset: factoryReset_,
+    finish_reset: finishReset_,
     // Fills an empty sheet from Postgres (restore-core.gs). The local job only, and off unless the owner has switched it on.
     restore_data: restoreData_,
   };

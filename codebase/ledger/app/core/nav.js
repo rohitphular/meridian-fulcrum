@@ -210,6 +210,7 @@ const _LAYERS = {
   settings: s => {
     if (s.settings.clearing === true) { s.settings.clearing = false; return true; }
     if (s.settings.editing !== null) { s.settings.editing = null; return true; }
+    if ((s.settings.reset ?? null) !== null) { s.settings.reset = null; return true; }
     return false;
   },
   add: s => (s.add.pick === true ? (s.add.pick = false, s.add.q = '', true) : false),
@@ -303,7 +304,7 @@ export function layerOpen(s) {
   if (s.section === 'beneficiaries') return s.beneficiaries.mode !== null;
   if (s.section === 'projects') return s.projects.mode !== null;
   // (A section of Settings in front on a phone, and a node opened in Insights, are places with entries of their own: 0.55.)
-  if (s.section === 'settings') return s.settings.editing !== null;
+  if (s.section === 'settings') return s.settings.editing !== null || (s.settings.reset ?? null) !== null;
   return false;
 }
 

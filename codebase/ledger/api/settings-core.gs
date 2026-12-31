@@ -225,6 +225,8 @@ function viewSettings_() {
       sync: sync,
       // The Import card (import-types.gs), since 0.40.
       import: importSettingsCard_(),
+      // Factory reset (reset-factory.gs), since 0.73.
+      reset: factoryResetCard_(),
       // What the disclosure in each card of Settings is called (0.46).
       about_label: 'About this',
       // What went wrong in the app lately (client-errors-core.gs).

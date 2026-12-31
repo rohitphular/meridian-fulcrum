@@ -193,6 +193,20 @@ class SheetBackend:
         logger.info(f"reset_data: tabs={len(emptied)} rows={sum(emptied.values())}")
         return emptied
 
+    def check_reset(self) -> tuple[str, str]:
+        """The mark a factory reset leaves for this job: (its id, its state), or ("", "") when there is none."""
+        query = urllib.parse.urlencode({"action": "check_reset", "token": self._session()})
+        data = _call(urllib.request.Request(f"{self._url}?{query}", method="GET"), "the reset check")
+        reset_id, state = data.get("id"), data.get("state")
+        if not isinstance(reset_id, str) or not isinstance(state, str):
+            raise BackendError("The sheet's server sent an answer that could not be read.")
+        return reset_id, state
+
+    def finish_reset(self, reset_id: str) -> None:
+        """Say that the database is empty, so the server takes that reset's mark away."""
+        data = self._write("finish_reset", {"reset_id": reset_id}, "the end of the reset")
+        logger.info(f"finish_reset: finished={data.get('finished') is True}")
+
     def restore_data(self, confirm: str, cutoff: date | None, tabs: dict[str, dict[str, Any]], reports: list[tuple[str, str, datetime, dict[str, Any]]]) -> dict[str, Any]:
         """Fill the sheet's empty tabs with the rows PostgreSQL holds (sync/restore.py). `tabs` is {tab:
         {"columns": [name], "rows": [[cell]]}}; `reports` are (report_key, period, generated_at,

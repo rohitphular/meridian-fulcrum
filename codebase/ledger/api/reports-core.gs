@@ -213,7 +213,7 @@ function storeReports_(entries) {
 // sent is gone: the tab holds the last run and nothing else. These rows are
 // the job's own output, so they are never pulled back into Postgres.
 function writeReports_(body) {
-  const refused = jobRefusal_(body);
+  const refused = jobRefusal_(body) || resetRefusal_();
   if (refused !== null) return refused;
   const checked = checkedReports_(body.reports, body.generated_at);
   if (checked === null) return { ok: false, error: 'reports_invalid' };
