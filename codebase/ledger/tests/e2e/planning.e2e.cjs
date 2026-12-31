@@ -78,3 +78,54 @@ test('Debts, the payoff planner (0.84): an amount and Enter; the figures, a refu
     assert.equal(await page.eval(`document.getElementById('planExtra').value + (document.getElementById('planAnswer') !== null)`), '50true');
   }
 }));
+
+for (const size of [DESKTOP, PHONE]) {
+  test(`Owed at ${size.width}px (0.85): a payment on Transactions is marked, some comes back, a slip is taken out and undone, and the rest settles it`, attempt(() => app, async () => {
+    const page = app.page, who = size === PHONE ? 'Arun' : 'Mina';
+    await page.setViewport(size.width, size.height);
+    await app.open('transactions');
+    const id = await page.eval(`[...document.querySelectorAll('#txList .row.tap')].filter(row => row.querySelector('.amt').textContent.includes('\u2212'))[${size === PHONE ? 1 : 0}].dataset.open`);
+    await page.click(`#txList .row.tap[data-open="${id}"]`);
+    await page.click('#txList [data-act="owed"]');
+    await app.says('#view h1', 'New: owed to you');
+    await app.settled();
+    await assertSound(page, 'the form of what is owed');
+    const amount = Number(await page.eval(`document.getElementById('owedAmount').value`));
+    assert.ok(amount > 3, String(amount));
+    // Nothing typed for who: the form says so and keeps the rest.
+    await page.click('#owedSave');
+    await app.says('#owedForm', 'Enter who owes you.');
+    await page.fill('#owedPerson', who);
+    await page.press('Escape');
+    await page.click('#owedSave');
+    await app.toast(`Saved: ${who} owes you`);
+    await app.settled();
+    const card = `[...document.querySelectorAll('.owed-p')].find(node => node.querySelector('h2').textContent === '${who}')`;
+    const act = async (name, words) => { await page.eval(`(() => { const row = ${card}.querySelector('.row.tap'); if (row.getAttribute('aria-expanded') !== 'true') row.click(); })()`); await page.eval(`${card}.querySelector('[data-act="${name}"]').click()`); if (words) await app.says('#view h1', words); await app.settled(); };
+    await act('repay', 'Money paid back');
+    await assertSound(page, 'the form of a payback');
+    await page.fill('#owedAmount', '3');
+    await page.click('#owedSave');
+    await app.toast(`${who} still owes`);
+    await app.settled();
+    const left = () => page.eval(`Number(${card}.querySelector('.row.tap .amt').firstChild.textContent.replace(/[^0-9.]/g, ''))`);
+    assert.equal((await left()).toFixed(2), (amount - 3).toFixed(2));
+    await act('unpay');
+    await app.toast('Deleted.');
+    await app.settled();
+    assert.equal(await left(), amount);
+    await page.click('#msgBanner button', 'Undo');
+    await app.toast('It is back.');
+    await app.settled();
+    assert.equal((await left()).toFixed(2), (amount - 3).toFixed(2));
+    await page.eval(`(() => { const row = ${card}.querySelector('.row.tap'); if (row.getAttribute('aria-expanded') !== 'true') row.click(); })()`);
+    await assertSound(page, 'Owed with a row open');
+    // The rest is filled in: one press settles it.
+    await act('repay', 'Money paid back');
+    await page.click('#owedSave');
+    await app.toast(`${who} has paid it all back.`);
+    await app.settled();
+    assert.equal(await page.eval(`${card} === undefined`), true);
+    assert.ok((await page.eval(`document.getElementById('owedRoot').textContent`)).includes('Paid back'));
+  }));
+}

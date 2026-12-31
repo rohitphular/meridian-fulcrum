@@ -79,9 +79,9 @@ class SyncService:
     sheet's own server, asked with the session the app sent; `rates` fetches missing rate sets."""
 
     def __init__(
-        self, connect: Callable[[], Any], sheet: Callable[[], Any], backend: Callable[[str], Any], rates: RateSource, now: Callable[[], datetime] | None = None, backups: Path = BACKUPS
+        self, connect: Callable[[], Any], sheet: Callable[[], Any], backend: Callable[[str], Any], rates: RateSource, now: Callable[[], datetime] | None = None, backups: Path | None = None
     ) -> None:
-        self._backups = backups
+        self._backups = BACKUPS if backups is None else backups
         self._connect, self._sheet, self._backend, self._rates, self._now = connect, sheet, backend, rates, now
         self._lock = threading.Lock()
         self._steps: list[dict[str, str]] = []

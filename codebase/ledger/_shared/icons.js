@@ -91,6 +91,7 @@ export const ICONS = {
   scales: '<path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-2.5 6.5a2.6 2.6 0 0 0 5 0z"/><path d="M19 7l-2.5 6.5a2.6 2.6 0 0 0 5 0z"/>',
   skip: '<path d="M6 6l8 6-8 6z"/><path d="M17.5 6v12"/>',
   // 0.83: what is still to come (Forecast): an hourglass
+  owed: '<circle cx="15" cy="6.5" r="3"/><path d="M3 13h3.5l3 1.5H13a1.5 1.5 0 0 1 0 3H9"/><path d="M14 16l4.6-2.1a1.6 1.6 0 0 1 1.4 2.9L13.5 20.5H7L3 19.5"/>',
   ahead: '<path d="M7 3.5h10M7 20.5h10"/><path d="M8.5 3.5v3c0 2.6 3.5 3.6 3.5 5.5s-3.5 2.9-3.5 5.5v3M15.5 3.5v3c0 2.6-3.5 3.6-3.5 5.5s3.5 2.9 3.5 5.5v3"/>',
   dot: '<circle cx="12" cy="12" r="2"/>'
 };

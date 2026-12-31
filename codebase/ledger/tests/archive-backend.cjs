@@ -1,4 +1,4 @@
-// Version 0.84, server side: the search over every month. What has left the
+// Version 0.85, server side: the search over every month. What has left the
 // sheet is in a tab of its own that the local job writes whole; the list over
 // all months is the sheet's rows and those, narrowed by the same rules, and
 // an older row can be read and never changed. Everything here is invented.
@@ -59,7 +59,7 @@ test('an older transaction is found by payee, description, amount and account, n
   const data = w.all({ q: 'apples' });
   assert.deepEqual([data.count, data.summary, data.note], [2, '2 transactions \u00b7 in \u00a30 \u00b7 out \u00a356', '']);
   const [now, then] = w.rows(data);
-  assert.deepEqual([now.locked_text, now.actions.map(action => action.key)], ['', ['repeat']]);
+  assert.deepEqual([now.locked_text, now.actions.map(action => action.key)], ['', ['repeat', 'owed']]);
   assert.deepEqual([then.locked_text, then.actions.length, then.amount_text], ['Before 1 Sep 2026: it can be read here, not changed.', 0, '\u2212\u00a335.50']);
   assert.equal(w.all({ q: 'nothing like it' }).empty_text, 'Nothing in any month matches.');
   // It is no transaction of the sheet: nothing can fetch, change or delete it.

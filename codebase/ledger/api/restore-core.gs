@@ -41,6 +41,7 @@ function restoreTabs_() {
     { name: BUDGETS_SHEET,                   sheet: budgetsSheet_ },
     { name: TRANSACTIONS_SHEET,              sheet: transactionsSheet_ },
     { name: TRANSACTION_BENEFICIARIES_SHEET, sheet: splitsSheet_ },
+    { name: OWED_SHEET,                      sheet: owedSheet_ },
   ];
 }
 

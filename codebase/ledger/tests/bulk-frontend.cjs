@@ -351,7 +351,7 @@ test('a row offers what the server lists between Edit and Delete, and Repeat ope
   const { startRepeat, transactionBody, settle, lastLine } = await load('app/sections/add.js');
   const data = s.view();
   const row = id => rowsOf(data).find(entry => entry.id === id);
-  assert.match(rowActions(row(s.made.shop.id)), /^<button type="button" data-id="[\w-]+" data-act="repeat"><svg[\s\S]*?<\/svg>Repeat<\/button>$/);
+  assert.match(rowActions(row(s.made.shop.id)), /^<button type="button" data-id="[\w-]+" data-act="repeat"><svg[\s\S]*?<\/svg>Repeat<\/button><button type="button" data-id="[\w-]+" data-act="owed"><svg[\s\S]*?<\/svg>To be paid back<\/button>$/);
   assert.equal(rowActions(row(s.made.out.id)), '', 'none on a row the server offers none for');
   for (const bad of [undefined, null, 'x', [null], [{ key: 'repeat' }], [{ label: 'Repeat' }]]) assert.equal(rowActions({ id: 'a', actions: bad }), '');
   clean(rowActions({ id: NASTY, actions: [{ key: NASTY, label: NASTY, icon: NASTY }] }));
@@ -524,6 +524,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '0\.84';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.84';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.85';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.85';/);
 });

@@ -328,6 +328,7 @@ function _attachEvents() {
       if (b.dataset.act === 'keep') { t.deleting = null; _paint(); _focus('button[data-act="delete"]', id); }
       if (b.dataset.act === 'yes') _delete(id);
       if (b.dataset.act === 'repeat') _repeat(id);
+      if (b.dataset.act === 'owed') document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'owed:from:' + id } }));
       return;
     }
     const row = e.target.closest('.row.tap');

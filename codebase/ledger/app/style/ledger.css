@@ -214,7 +214,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lock .chip .ic{width:24px;height:24px}
 
 /* widths */
-@media(max-width:1099px){.side{width:76px;padding:18px 10px}.side .brand span,.side nav button span{display:none}.side .brand{justify-content:center;padding:0}.side nav button{justify-content:center;padding:10px 0}}
+@media(max-width:1099px){.side{width:76px;padding:18px 10px;scrollbar-width:none}.side .brand span,.side nav button span{display:none}.side .brand{justify-content:center;padding:0}.side nav button{justify-content:center;padding:10px 0}}
 @media(max-width:860px){.two{grid-template-columns:1fr}}
 @media(max-width:719px){.side{display:none}.app{grid-template-columns:minmax(0,1fr)}.top .brand{display:flex}.app:not(.locked) .dock{display:grid}.wrap{padding-bottom:calc(var(--dock) + var(--sab) + 40px)}.tl{grid-template-columns:104px 1fr 56px}.card{padding:14px}.big{font-size:var(--text-8xl)}h1{font-size:var(--text-5xl)}.grid{grid-template-columns:1fr 1fr}.grid>:last-child:nth-child(odd){grid-column:1/-1}}
 @media(max-width:399px){.dock button{letter-spacing:-.02em}}

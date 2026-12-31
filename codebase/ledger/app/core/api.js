@@ -450,6 +450,8 @@ export const LedgerAPI = {
 
   // Forecast, since 0.83: `span` is '30', '60' or '90' days.
   viewForecast:  (span = '') => _get(_filled({ action: 'view_forecast', span })),
+  // Owed to you, since 0.85: `transactionId` is the payment a new one starts from; `action` is create_, update_, repay_, delete_ or restore_owed.
+  viewOwed: (transactionId = '') => _get(_filled({ action: 'view_owed', transaction_id: transactionId })), changeOwed: (action, fields) => _post({ action, ...fields }),
   // Projects, since 0.61: `action` is create_, update_, close_, reopen_ or remove_project.
   viewProjects:  (filter = {}, quiet = false) => _get({ action: 'view_projects', ...filter }, quiet), viewProject: id => _get({ action: 'view_project', id }), viewExplore: asked => _get(_filled({ action: 'view_explore', ...asked })),
   changeProject: (action, fields) => _post({ action, ...fields }),

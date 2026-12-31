@@ -74,6 +74,8 @@ export function applyPlace(s, link, { exact = false } = {}) {
   if (key === 'projects' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') s.projects.open = rest[1];
   // Goals and Recurring the same (0.58). A recurring one is opened in the list of everything that is set up, which is unfolded for it.
   if (key === 'goals' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') s.goals.open = rest[1];
+  // Owed to you with the form of a new one, started from a payment: 'owed:from:<id>' (0.85).
+  if (key === 'owed' && rest[0] === 'from' && typeof rest[1] === 'string' && rest[1] !== '') s.owed = { ...s.owed, status: 'idle', data: null, message: '', asking: null, error: '', from: rest[1], form: { kind: 'new', id: null, draft: null, note: '', error: '', requestId: '' } };
   if (key === 'recurring' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') Object.assign(s.recurring, { open: 'all:' + rest[1], allOpen: true });
   if (key === 'reconcile' && typeof rest[0] === 'string' && rest[0] !== '' && rest[0] !== s.reconcile.account) startReconcile(s, rest[0]);
   return key;

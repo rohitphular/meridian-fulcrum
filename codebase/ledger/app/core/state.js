@@ -187,6 +187,10 @@ export const state = {
   // [{ key, value }] in the order they were made, so Escape takes back the last.
   explore: { status: 'idle', data: null, message: '', measure: '', by: '', span: '', filters: [] },
 
+  // Owed to you (view_owed, 0.85). `form` is null or { kind: new | edit | repay, id, draft (null until the lists are
+  // there), note, error, requestId }; `from` the payment a new one starts from; `asking` the one a delete asks about.
+  owed: { status: 'idle', data: null, message: '', open: null, asking: null, form: null, from: '', error: '' },
+
   // Forecast (view_forecast, 0.83): `span` is how many days ahead, '' for the server's own.
   forecast: { status: 'idle', data: null, message: '', span: '' },
 

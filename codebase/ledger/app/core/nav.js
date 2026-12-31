@@ -206,6 +206,11 @@ const _LAYERS = {
     if (g.form !== null) { g.form = null; return true; }
     return false;
   },
+  owed: s => {
+    if (s.owed.asking !== null) { s.owed.asking = null; return true; }
+    if (s.owed.form !== null) { Object.assign(s.owed, { form: null, from: '' }); return true; }
+    return false;
+  },
   payees: s => (s.payees.mode !== null ? (s.payees.mode = null, s.payees.draft = null, s.payees.error = '', true) : false),
   beneficiaries: s => (s.beneficiaries.mode !== null ? (s.beneficiaries.mode = null, s.beneficiaries.draft = null, s.beneficiaries.error = '', true) : false),
   projects: s => (s.projects.mode !== null ? (s.projects.mode = null, s.projects.draft = null, s.projects.error = '', true) : false),
@@ -267,7 +272,7 @@ export function goUp(s) {
 // no screen of its own.
 const _ROWS = {
   transactions: s => s.transactions, categories: s => s.categories, recurring: s => s.recurring, accounts: s => s.accounts,
-  debts: s => s.debts, goals: s => s.goals, payees: s => s.payees, beneficiaries: s => s.beneficiaries, projects: s => (s.projectPage.id === '' ? s.projects : null),
+  debts: s => s.debts, owed: s => s.owed, goals: s => s.goals, payees: s => s.payees, beneficiaries: s => s.beneficiaries, projects: s => (s.projectPage.id === '' ? s.projects : null),
 };
 
 // Pure: closes the row that is open in the section on screen. True when one was.
@@ -303,6 +308,7 @@ export function layerOpen(s) {
   if (s.section === 'transactions') return s.selection?.on === true;
   if (s.section === 'recurring') return s.recurring.form !== null;
   if (s.section === 'goals') return s.goals.form !== null;
+  if (s.section === 'owed') return s.owed.form !== null;
   if (s.section === 'payees') return s.payees.mode !== null;
   if (s.section === 'beneficiaries') return s.beneficiaries.mode !== null;
   if (s.section === 'projects') return s.projects.mode !== null;

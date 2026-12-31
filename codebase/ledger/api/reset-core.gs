@@ -26,6 +26,7 @@ function resetDataTabs_() {
     { name: ACCOUNT_CHECKPOINTS_SHEET,       sheet: checkpointsSheet_ },
     { name: RECONCILIATIONS_SHEET,           sheet: reconciliationsSheet_ },
     { name: GOALS_SHEET,                     sheet: goalsSheet_ },
+    { name: OWED_SHEET,                      sheet: owedSheet_ },
     { name: REPORTS_SHEET,                   sheet: reportsSheet_ },
     { name: ARCHIVE_SHEET,                   sheet: archiveSheet_ },
     { name: ACCOUNTS_SHEET,                  sheet: accountsSheet_ },

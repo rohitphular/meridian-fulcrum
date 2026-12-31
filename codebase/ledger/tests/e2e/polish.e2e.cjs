@@ -73,7 +73,7 @@ function rowsOf() {
 test('on a phone no name on a list is cut, nor the line under it; every amount keeps one line, at the right, in tabular figures', attempt(() => app, async () => {
   const page = app.page;
   for (const size of PHONES) {
-    for (const key of ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'payees']) {
+    for (const key of ['home', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'payees']) {
       await at(size, key);
       const now = await page.eval(`(${rowsOf})()`);
       const where = `${key} at ${size.width}px`;

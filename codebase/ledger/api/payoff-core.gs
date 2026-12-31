@@ -10,8 +10,7 @@ const PAYOFF_TITLE = 'What if you paid more?';
 // What the card on Debts asks with; null when nothing is owed.
 function payoffWords_(owing, display) {
   if (!owing) return null;
-  return { title: PAYOFF_TITLE, label: 'Extra each month (' + display + ')', button: 'Work it out',
-    hint: 'See when each debt would be cleared and the interest it would save.' };
+  return { title: PAYOFF_TITLE, label: 'Extra each month (' + display + ')', button: 'Work it out' };
 }
 
 // A debt followed month by month until it is cleared, starting next month:
@@ -141,9 +140,9 @@ function previewPayoff_(body) {
       first_label: 'Pay first',
       note: missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + '. Fetch today\u2019s rates in Settings.',
       note_link: ratesLink_(),
-      how: ['Each line is worked out as if the whole extra went to that debt alone.',
+      how: screenHow_(['Each line is worked out as if the whole extra went to that debt alone.',
         'An estimate: interest once a month on what is owed, at the rate on the account, with the repayment after it. New borrowing and fees are not in it.',
-        'A long debt can show the larger saving, because the extra is paid for longer.'],
+        'A long debt can show the larger saving, because the extra is paid for longer.']),
       rows: rows,
     },
   };

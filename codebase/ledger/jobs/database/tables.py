@@ -177,6 +177,17 @@ TABLES: dict[str, dict[str, str]] = {
         "project_id": "uuid",
     },
     "transaction_beneficiaries": {"transaction_id": "uuid", "beneficiary_key": "text", "share_percent": "number"},
+    # What other people have to pay back, and what came back against it (repays_id): 0.85, migration 0015.
+    "owed": {
+        "repays_id": "uuid",
+        "person": "text",
+        "reason": "text",
+        "amount": "money",
+        "currency_code": "text",
+        "owed_on": "date",
+        "transaction_id": "uuid",
+        "request_id": "uuid",
+    },
 }
 
 TRANSACTIONS = "transactions"

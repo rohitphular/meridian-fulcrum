@@ -14,7 +14,7 @@ after(async () => { await app?.stop(); });
 // ── On a phone (0.71) ─────────────────────────────────────────────────────────
 
 const PHONES = [{ width: 320, height: 700 }, PHONE, { width: 430, height: 930 }];
-const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'insights:categories', 'insights:flow', 'insights:split', 'insights:worth', 'insights:debt', 'insights:changes', 'explore',
+const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights:categories', 'insights:flow', 'insights:split', 'insights:worth', 'insights:debt', 'insights:changes', 'explore',
   'payees', 'beneficiaries', 'projects', 'categories', 'settings:general', 'settings:rates', 'settings:data', 'settings:security', 'settings:about'];
 const go = async section => { await app.page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: '${section}', exact: true } }))`); await app.settled(); };
 const seen = pattern => app.page.eval(`[...document.querySelectorAll('#view button, #view a, #view h2')].filter(n => n.getClientRects().length > 0 && ${pattern}.test(n.textContent)).map(n => n.textContent.trim())`);

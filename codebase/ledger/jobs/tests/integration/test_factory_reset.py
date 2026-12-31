@@ -30,6 +30,7 @@ GONE = (
     "account_checkpoints",
     "reconciliations",
     "goals",
+    "owed",
     "projects",
 )
 ALL_DONE = ["done"] * 6

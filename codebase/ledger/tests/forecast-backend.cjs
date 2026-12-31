@@ -1,4 +1,4 @@
-// Version 0.84, server side: the forecast. Each bank and cash account from
+// Version 0.85, server side: the forecast. Each bank and cash account from
 // what it holds now, over the recurring transactions still expected and what
 // is entered with a later date. Everything here is invented; "today" is
 // Monday 21 December 2026.

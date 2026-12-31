@@ -232,7 +232,7 @@ test('a rupee spend, rupee income, pounds moved to rupees, investing, an extra l
   assert.equal(sums.income, before.income, 'an adjustment and a transfer are not income');
   assert.deepEqual(await differences({ months: MONTHS }), []);
 
-  const [kept, fresh] = await keptAndFresh(['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'payees']);
+  const [kept, fresh] = await keptAndFresh(['home', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'payees']);
   assert.deepEqual(kept, fresh);
 }));
 

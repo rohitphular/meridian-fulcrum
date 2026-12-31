@@ -37,6 +37,7 @@ export function openForms(s) {
     accounts: { form: s.accounts.form, valuing: s.accounts.valuing },
     recurring: { form: s.recurring.form },
     goals: { form: s.goals.form },
+    owed: { form: s.owed.form, from: s.owed.from },
     payees: { open: s.payees.open, mode: s.payees.mode, draft: s.payees.draft, into: s.payees.into, error: s.payees.error },
     settings: { editing: s.settings.editing, draft: s.settings.draft ?? null },
     beneficiaries: { open: s.beneficiaries.open, mode: s.beneficiaries.mode, draft: s.beneficiaries.draft, error: s.beneficiaries.error },
@@ -69,6 +70,7 @@ function clearFormErrors(s) {
   if (s.accounts.valuing !== null) s.accounts.valuing.error = '';
   if (s.recurring.form !== null) s.recurring.form.error = '';
   if (s.goals.form !== null) s.goals.form.error = '';
+  if (s.owed.form !== null) s.owed.form.error = '';
   s.payees.error = '';
   s.beneficiaries.error = '';
   s.projects.error = '';
@@ -79,7 +81,7 @@ function clearFormErrors(s) {
 
 // The screens that are a list or a view of the data. The header, the form
 // lists and the month list are not among them.
-const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'forecast', 'insights', 'explore', 'transactions', 'payees', 'beneficiaries', 'projects', 'projectPage', 'import', 'goals', 'reconcile'];
+const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'owed', 'budget', 'forecast', 'insights', 'explore', 'transactions', 'payees', 'beneficiaries', 'projects', 'projectPage', 'import', 'goals', 'reconcile'];
 
 // Each of them goes back to "not asked for yet", so it asks again the next
 // time it is drawn. Everything else about it stays: the form that is open,
@@ -311,6 +313,7 @@ function init() {
     // What Explore was asked stays, and its figures are asked for again.
     state.explore = { ...state.explore, status: 'idle', data: null, message: '' };
     state.forecast = { ...state.forecast, status: 'idle', data: null, message: '' };
+    state.owed = { ...state.owed, status: 'idle', data: null, message: '', asking: null, form: null, from: '', error: '' };
     // The list comes back on the same month and filter.
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false };
     // What is ticked stays ticked (the list says which rows are still there).

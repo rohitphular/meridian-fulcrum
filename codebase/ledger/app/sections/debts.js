@@ -78,12 +78,11 @@ function _planner(words, plan) {
   if (words === null || typeof words !== 'object' || typeof words.title !== 'string') return '';
   const busy = plan?.status === 'loading', wrong = plan?.status === 'failed', answer = plan?.status === 'ok' ? plan.data : null;
   return `<div class="card" id="debtPlan">${cardHead(words.title)}<form id="planForm" class="plan-f" novalidate><div class="field"><label for="planExtra">${esc(words.label)}</label>`
-    + `<input id="planExtra" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(plan?.extra ?? '')}" aria-describedby="planHint"${wrong ? ' aria-invalid="true"' : ''}></div>`
-    + `<button type="submit" class="primary" id="planAsk"${busy ? ' disabled' : ''}>${icon('scales')}${esc(words.button)}</button></form>`
-    + `<p class="facts mut" id="planHint">${esc(words.hint)}</p>`
+    + `<input id="planExtra" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(plan?.extra ?? '')}"${wrong ? ' aria-invalid="true"' : ''}></div>`
+    + `<button type="submit" id="planAsk"${busy ? ' disabled' : ''}>${icon('scales')}${esc(words.button)}</button></form>`
     + (wrong ? message('err', plan.message) : '')
     + (answer === null ? '' : `<div id="planAnswer" role="status"><p class="plan-t">${esc(answer.title)}</p><p class="facts">${esc(answer.advice)}</p>${answer.note === '' ? '' : warning(answer.note, answer.note_link)}`
-      + `<div class="rows">${answer.rows.map(row => _planned(row, answer.first_label)).join('')}</div>${answer.how.map(line => `<p class="facts mut">${esc(line)}</p>`).join('')}</div>`)
+      + `<div class="rows">${answer.rows.map(row => _planned(row, answer.first_label)).join('')}</div>${disclosure(answer.how)}</div>`)
     + '</div>';
 }
 
@@ -94,7 +93,7 @@ function _planned(row, first) {
 }
 
 export function planReadable(data) {
-  return data !== null && typeof data === 'object' && [data.title, data.advice, data.first_label, data.note].every(one => typeof one === 'string') && Array.isArray(data.how)
+  return data !== null && typeof data === 'object' && [data.title, data.advice, data.first_label, data.note].every(one => typeof one === 'string') && data.how !== null && typeof data.how === 'object'
     && Array.isArray(data.rows) && data.rows.every(row => row !== null && typeof row === 'object' && typeof row.name === 'string' && Array.isArray(row.lines));
 }
 

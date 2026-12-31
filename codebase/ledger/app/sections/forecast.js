@@ -37,10 +37,10 @@ export function forecastPage(s) {
   const d = s.data;
   if (d.list.rows.length === 0) return pageHead(d.title, d.sub) + card('', emptyState(d.empty_icon, d.empty_text));
   return pageHead(d.title, d.sub)
-    + toolbar(picker('fcSpan', d.span.label, d.span.options, d.span.value), '', { className: 'fc-tools' })
     + d.warnings.map(text => message('warn', text)).join('')
     + d.notes.map(note => warning(note.text, note.link)).join('')
     + statStrip(d.figures)
+    + toolbar(picker('fcSpan', d.span.label, d.span.options, d.span.value), '', { className: 'fc-tools' })
     + disclosure(d.how)
     + _accounts(d.list)
     + (d.days.length === 0 ? card('', emptyState('repeat', d.quiet_text)) : `<div class="card" id="fcDays">${cardHead(d.days_title)}${d.days.map(_day).join('')}</div>`);

@@ -77,6 +77,7 @@ An icon is drawn once, in `_shared/icons.js`, and has one meaning. Three lists a
 | Accounts | wallet |
 | Budget, a target | target |
 | Debts, a liability | down |
+| Owed | owed |
 | Recurring | repeat |
 | Forecast | ahead |
 | Goals | flag |

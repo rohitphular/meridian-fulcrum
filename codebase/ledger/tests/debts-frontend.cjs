@@ -58,7 +58,7 @@ test('Debts is a section between Accounts and Recurring, a month screen under Mo
   const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
-  assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
+  assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'debts');
   assert.deepEqual([entry.label, entry.month, hasIcon(entry.icon), typeof entry.render], ['Debts', true, true, 'function']);
   const dock = dockLayout(dockKeys(keys));   // the dock also holds the shortcut to the form (0.39)
@@ -202,10 +202,10 @@ test('the payoff planner (0.84): asked with the server\u2019s words, a refusal b
   const refused = page({ extra: '1<2', status: 'failed', data: null, message: 'No <number>.' });
   assert.ok(refused.includes('value="1&lt;2"') && refused.includes('aria-invalid="true"') && refused.includes('No &lt;number&gt;.'));
   const row = { id: 'a', icon: 'card', name: 'Loan <A>', first: true, amount_text: '\u00a35', amount_note: 'saved', lines: ['Now <x>.', 'Then.'] };
-  const answer = { title: 'With \u00a350 more', advice: 'Pay <A> first.', first_label: 'Pay first', note: '', note_link: null, how: ['An estimate.'], rows: [row, { ...row, id: 'b', name: 'B', first: false }] };
+  const answer = { title: 'With \u00a350 more', advice: 'Pay <A> first.', first_label: 'Pay first', note: '', note_link: null, how: { label: 'How', lines: ['An estimate.'] }, rows: [row, { ...row, id: 'b', name: 'B', first: false }] };
   assert.equal(planReadable(answer), true);
   const html = page({ extra: '50', status: 'ok', data: answer, message: '' });
   assert.ok(!/<A>|<x>/.test(html) && html.includes('Loan &lt;A&gt;') && html.includes('Now &lt;x&gt;.'));
   assert.equal(html.split('Pay first').length, 2);
-  for (const bad of [null, {}, { ...answer, rows: [null] }, { ...answer, how: 1 }, { ...answer, rows: [{ ...row, lines: '' }] }]) assert.equal(planReadable(bad), false);
+  for (const bad of [null, {}, { ...answer, rows: [null] }, { ...answer, how: null }, { ...answer, rows: [{ ...row, lines: '' }] }]) assert.equal(planReadable(bad), false);
 });

@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.84';
+const APP_VERSION     = '0.85';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -58,6 +58,7 @@ const REPORTS_SHEET             = 'reports';
 const RECONCILIATIONS_SHEET     = 'reconciliations';
 const GOALS_SHEET               = 'goals';
 const PROJECTS_SHEET            = 'projects';
+const OWED_SHEET                = 'owed';
 const CLIENT_ERRORS_SHEET       = 'client_errors';
 const ARCHIVE_SHEET             = 'older_transactions';
 

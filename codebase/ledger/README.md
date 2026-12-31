@@ -1180,6 +1180,22 @@ To put a copy back: empty database with the migrations applied, then
 `\copy <table> from '<folder>/<table>.csv' csv header` for each file, `accounts` and
 the lists before what refers to them.
 
+### Owed to you (0.85)
+
+**Owed** in the menu keeps count of what other people have to pay back (tab `owed`,
+`api/owed-*.gs`, `app/sections/owed.js`). *New* adds one by hand; **To be paid back** on a
+spending row of Transactions opens the same form filled in from that payment.
+
+- One tab holds both kinds of row. `repays_id` is empty on what is owed; on money that
+  came back it is the id of what it repays. Part of it can come back at a time, never more
+  than is left.
+- It is a count beside the books. Spending, income, balances and net worth do not change,
+  and money that reaches an account is added on Transactions as well.
+- What is owed is an amount of its own: changing or deleting the payment leaves it.
+- Deleting (with Undo) takes its paybacks out of the count too.
+- The tab is never pruned. It is copied to Postgres (migration 0015), restored and cleared
+  with the rest.
+
 ### Payoff planner on Debts (0.84)
 
 *What if you paid more?* takes an extra amount a month in the display currency and

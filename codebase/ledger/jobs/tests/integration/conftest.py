@@ -40,6 +40,12 @@ def apply_migrations(client: Any) -> None:
         module.upgrade(client)
 
 
+@pytest.fixture(autouse=True)
+def no_nightly_record(monkeypatch, tmp_path):
+    """Whether this computer has had a nightly run is no part of any test."""
+    monkeypatch.setattr("api.service.BACKUPS", tmp_path)
+
+
 @pytest.fixture(scope="session")
 def postgres_cluster() -> Iterator[dict[str, Any]]:
     initdb, pg_ctl = shutil.which("initdb"), shutil.which("pg_ctl")

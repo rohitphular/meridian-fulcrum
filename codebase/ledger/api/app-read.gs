@@ -29,7 +29,7 @@ function readPlans_() {
   const lists = [SETTINGS_SHEET, ACCOUNT_TYPES_SHEET, ACCOUNT_SCOPES_SHEET, CATEGORIES_SHEET, CURRENCIES_SHEET, BENEFICIARIES_SHEET];
   // Every tab a figure can come from.
   const book = lists.concat([EXCHANGE_RATES_SHEET, ACCOUNTS_SHEET, ACCOUNT_TERMS_SHEET, ACCOUNT_VALUATIONS_SHEET, TRANSACTIONS_SHEET, ACCOUNT_CHECKPOINTS_SHEET,
-    PAYEES_SHEET, TRANSACTION_BENEFICIARIES_SHEET, RECURRING_SHEET, BUDGETS_SHEET, GOALS_SHEET, RECONCILIATIONS_SHEET, REPORTS_SHEET, PROJECTS_SHEET]);
+    PAYEES_SHEET, TRANSACTION_BENEFICIARIES_SHEET, RECURRING_SHEET, BUDGETS_SHEET, GOALS_SHEET, RECONCILIATIONS_SHEET, REPORTS_SHEET, PROJECTS_SHEET, OWED_SHEET]);
   const kept = function(tabs) { return { tabs: tabs, keep: true }; };
   const asked = function(tabs) { return { tabs: tabs, keep: false }; };
   return {
@@ -69,6 +69,7 @@ function readPlans_() {
     view_reconcile:            kept(book),
     view_forecast:             kept(book),
     view_goals:                kept(book),
+    view_owed:                 kept(book),
     view_projects:             kept(book),
     view_project:              kept(book),
     view_explore:              kept(book),

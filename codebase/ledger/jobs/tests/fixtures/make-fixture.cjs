@@ -86,6 +86,10 @@ post({ action: 'save_reconciliation', account_id: ids.bank, statement_date: '202
 // A goal on the rupee account (0.33): one row in `goals`.
 post({ action: 'create_goal', name: 'Diwali trip', kind: 'save', account_id: ids.rupees, target_amount: '250000', start_amount: '35200', target_on: '2027-10-15', request_id: '7c1f8d2b-3a5e-4d9f-8b62-1d3e4f5a6b7c' });
 
+// Someone owes for the dinner, and paid some of it back (0.85): two rows in `owed`.
+const owed = post({ action: 'create_owed', person: 'Mina', reason: 'Dinner', amount: '24.50', currency_code: 'GBP', owed_on: '2026-11-08', transaction_id: tx.dinner, request_id: '9d2f7e3c-4b6f-4e0a-9c73-2e4f5a6b7c8d' });
+post({ action: 'repay_owed', id: owed.id, amount: '10', paid_on: '2026-11-09', request_id: 'ad3f8e4c-5b7f-4f1a-8d74-3f5a6b7c8d9e' });
+
 snap('base');
 edit(tx.groceries, { from_amount: '60.00' });
 snap('amount_changed');

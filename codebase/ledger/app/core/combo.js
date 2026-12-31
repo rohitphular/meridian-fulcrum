@@ -92,7 +92,7 @@ function _fill() {
   const names = [...(document.getElementById(field.dataset.combo)?.options ?? [])].map(option => option.value);
   const found = namesFor(names, field.value);
   const row = (name, label, extra = '') => `<button type="button" role="option" tabindex="-1" data-name="${esc(name)}" aria-selected="${name.toLowerCase() === field.value.trim().toLowerCase() && extra === ''}">${extra}<span>${esc(label)}</span></button>`;
-  const rows = found.names.map(name => row(name, name)).concat(found.isNew ? [row(field.value.trim(), NEW_NAME(field.value.trim()), icon('plus'))] : []);
+  const rows = found.names.map(name => row(name, name)).concat(found.isNew ? [row(field.value.trim(), field.dataset.new === undefined ? NEW_NAME(field.value.trim()) : `\u201c${field.value.trim()}\u201d`, icon('plus'))] : []);
   if (rows.length === 0) { _close(); return false; }
   list.innerHTML = rows.join('');
   [...list.children].forEach((node, i) => { node.id = `${list.id}${i}`; });

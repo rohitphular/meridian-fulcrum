@@ -27,6 +27,7 @@ SHEET_EMPTIED = (
     "account_checkpoints",
     "reconciliations",
     "goals",
+    "owed",
     "projects",
     "reports",
 )

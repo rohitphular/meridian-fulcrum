@@ -176,7 +176,7 @@ def test_a_pruned_month_reads_from_postgres_exactly_as_the_sheet_showed_it(live,
     # Postgres is read-only and offers nothing.
     # Export joined Import statement in 0.32, and is the sheet's too.
     # Select joined them in 0.34, with what a selection can do (`bulk`) and what each row
-    # offers (its `actions`: Repeat). All of it is the sheet's too.
+    # offers (its `actions`: Repeat, and To be paid back). All of it is the sheet's too.
     actions = listed.pop("actions")
     # New transaction leads them since 0.39 (the form is part of Transactions), as the screen's primary button.
     assert actions[0] == {"key": "new", "label": "New transaction", "icon": "plus", "section": "add", "primary": True}
@@ -186,7 +186,7 @@ def test_a_pruned_month_reads_from_postgres_exactly_as_the_sheet_showed_it(live,
     for answer in (listed, narrowed):
         for day in answer["days"]:
             for row in day["rows"]:
-                assert [action["key"] for action in row.pop("actions")] == ["repeat"]
+                assert [action["key"] for action in row.pop("actions")] == (["repeat", "owed"] if row["kind_key"] == "spending" else ["repeat"])
     assert body["data"] == listed
     body = route(service, "GET", "/view/transactions?month=2026-07&q=corner&kind=spending&beneficiary=reena", b"")[1]
     del body["data"]["held"]

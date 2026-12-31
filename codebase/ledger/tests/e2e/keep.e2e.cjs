@@ -115,7 +115,7 @@ test('the year turns over: Home opens on January 2027, one step back is December
     await page.click('#monthBody [data-month="2027-01"]');
     await turned.settled();
     assert.equal(await page.eval(`document.getElementById('monthPick').value`), '2027-01');
-    await turned.visit(['alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'insights'], async name => {
+    await turned.visit(['alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights'], async name => {
       assert.equal(/NaN|undefined|null|\[object|Infinity|Invalid/.test(await turned.text('#view')), false, name);
       await assertSound(page, `${name} at ${size.width}px on 2 January`);
     });

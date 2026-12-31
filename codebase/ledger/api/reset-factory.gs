@@ -64,6 +64,7 @@ function viewReset_() {
         count(readBudgets_(budgetsSheet_()), 'budget target', 'budget targets'),
         count(liveRows_(readGoals_()), 'goal', 'goals'),
         count(liveRows_(readProjects_()), 'project', 'projects'),
+        countText_(owedClaims_().length, 'amount owed to you', 'amounts owed to you'),
       ],
       notes: [
         'These are the sheet\u2019s counts. Older months that are only in the database go too.',

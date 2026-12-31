@@ -18,7 +18,7 @@ const { start, attempt, assertSound, TODAY, DESKTOP } = require('./support/harne
 const { importSamples } = require('./support/samples-import.cjs');
 
 const SIZES = [{ width: 320, height: 640 }, { width: 375, height: 812 }];
-const SECTIONS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
+const SECTIONS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
 
 let app;
 before(async () => {

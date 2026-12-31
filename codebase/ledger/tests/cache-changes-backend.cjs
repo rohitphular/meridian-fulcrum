@@ -87,6 +87,11 @@ function changes(w) {
     ['close_project', () => w.post({ action: 'close_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id) })],
     ['reopen_project', () => w.post({ action: 'reopen_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id) })],
     ['remove_project', () => w.post({ action: 'remove_project', id: made.project.id, expected_updated_at: stamp('projects', made.project.id) })],
+    ['create_owed', () => done('owed', w.post({ action: 'create_owed', person: 'Mina', reason: 'Dinner', amount: '84', currency_code: 'GBP', owed_on: '2026-12-10', transaction_id: '', request_id: uuid() }))],
+    ['update_owed', () => w.post({ action: 'update_owed', id: made.owed.id, expected_updated_at: stamp('owed', made.owed.id), person: 'Mina', reason: 'Lunch', amount: '80', currency_code: 'GBP', owed_on: '2026-12-10', transaction_id: '' })],
+    ['repay_owed', () => w.post({ action: 'repay_owed', id: made.owed.id, amount: '30', paid_on: '2026-12-11', request_id: uuid() })],
+    ['delete_owed', () => w.post({ action: 'delete_owed', id: made.owed.id, expected_updated_at: stamp('owed', made.owed.id) })],
+    ['restore_owed', () => w.post({ action: 'restore_owed', id: made.owed.id })],
     ['save_reconciliation', () => { const balance = w.get('check_balances').data.balances.find(entry => entry.account_id === w.ids.saver).balance; w.post({ action: 'save_reconciliation', account_id: w.ids.saver, statement_date: '2026-12-20', statement_balance: String(balance), request_id: uuid() }); }],
     ['commit_import', () => {
       const text = 'Date,Description,Amount\n01/12/2026,COFFEE HOUSE,-3.50\n02/12/2026,BOOKSHOP,-12.00\n';

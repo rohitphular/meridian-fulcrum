@@ -194,7 +194,7 @@ test('every screen has its parts in one order, and one main action, first', atte
   const page = app.page;
   for (const one of [DESKTOP, PHONE]) {
     await size(one);
-    for (const section of ['transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']) {
+    for (const section of ['transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']) {
       await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: '${section}', exact: true } }))`); await app.settled();
       const seen = await page.eval(`(() => { const tops = {}; for (const [name, selector] of Object.entries({ title: '#view h1', figures: '#view .strip', find: '#view .tools:not(.exp-tools,.bud-set) .tools-l', how: '#view .how', list: '#view .card, #view .goals, #view .cat-tree' })) {
         const node = [...document.querySelectorAll(selector)].find(n => n.getClientRects().length > 0 && !(name === 'how' && n.closest('.card'))); if (node) tops[name] = node.getBoundingClientRect().top; }
