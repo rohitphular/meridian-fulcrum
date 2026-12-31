@@ -96,7 +96,8 @@ for (const one of PHONES) test(`the things of one group fill their rows at ${one
         await page.press('Escape');
       }
     }
-    await app.newTransaction(); await app.settled(); await look(`New transaction at ${one.width}`); await page.click('#addCancel'); await app.settled();
+    await app.newTransaction(); await app.settled(); await look(`New transaction at ${one.width}`);
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#addForm .kinds .seg-l')].filter(n => n.getBoundingClientRect().height > 30).map(n => n.textContent)`), [], 'no word of a kind is broken'); await page.click('#addCancel'); await app.settled();
   }
   await size(DESKTOP);
   assert.deepEqual(found, []);

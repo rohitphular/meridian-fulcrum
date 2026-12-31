@@ -38,6 +38,7 @@ test('Who for is one shut field: opened, it ticks several and says them; Escape 
   const people = await page.eval(`[...document.querySelectorAll('#addWho [aria-checked="true"]')].map(row => row.dataset.who).sort()`);
   await page.fill('#addAmount', '10');
   await page.click('#addSave');
+  await app.says('#view h1', 'Transactions');   // saved, and back on the list
   await app.settled();
   const [head, ...saved] = app.standIn.runtime.sheets.find(tab => tab.name === 'transaction_beneficiaries').rows;
   const of = row => Object.fromEntries(head.map((name, i) => [name, row[i]]));

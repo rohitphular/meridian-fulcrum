@@ -291,6 +291,6 @@ test('an empty list offers its one next action once; a tab of the browser says w
     const title = await page.eval('document.title');
     const heading = await page.eval(`document.querySelector('#view h1').textContent.trim()`);
     assert.ok(title.includes(heading) && title.includes('Ledger') && title !== 'Ledger', `${key}: the tab says “${title}”`);
-    assert.ok(await page.eval(`document.querySelectorAll('#view button.primary').length`) <= 1, key + ': more than one main button');
+    assert.ok(await page.eval(`[...document.querySelectorAll('#view button.primary')].filter(b => b.getClientRects().length > 0).length`) <= 1, key + ': more than one main button');
   }
 }));

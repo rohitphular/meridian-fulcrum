@@ -343,3 +343,6 @@ input[type=file]::file-selector-button{font:500 var(--text-md) var(--grotesk);co
   #catList{columns:auto}
   #view>*{opacity:1!important}
 }
+
+/* A form is about its own dates: the month at the top is not shown over one (0.72). */
+.app:has(#view .form-card) .monthbox{display:none}

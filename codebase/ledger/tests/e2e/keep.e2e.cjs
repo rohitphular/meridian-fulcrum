@@ -73,9 +73,12 @@ test('a row corrected in the file updates its transaction: the preview says what
     const corrected = path.join(folder, '2027-01-transactions.csv');
     fs.writeFileSync(corrected, text);
     for (const size of [PHONE, DESKTOP]) {
-      await page.setViewport(size.width, size.height);
+      // Import is opened on a computer (0.71); a window made narrow with it open still works.
+      await page.setViewport(DESKTOP.width, DESKTOP.height);
       await app.openSettings('data');
       await page.click('#setImport [data-go]');
+      await app.settled();
+      await page.setViewport(size.width, size.height);
       await app.settled();
       await send('transactions', corrected);
       await app.says('#impRoot .msg', '21 rows in this file: 2 update, 1 OK, 18 already there.');

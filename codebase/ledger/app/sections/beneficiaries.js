@@ -89,6 +89,7 @@ function _page() {
     + top
     + '<div id="benTop"></div>'
     + toolbar(`<div class="search">${icon('search')}<input id="benQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(b.q)}"></div>`, '', { className: 'pay-filter' })
+    + '<div id="benHow"></div>'
     + '<div id="benList"></div>';
 }
 
@@ -101,7 +102,8 @@ function _paint() {
   if (el('benAdd') !== null) el('benAdd').innerHTML = (b.mode === 'new' && canAdd(d)) || editing !== undefined ? tieHints(_edit(editing ?? null)) : '';
   if (el('benList') === null) return;
   el('benRoot').querySelector('.ph .sub').textContent = d.summary;
-  el('benTop').innerHTML = statStrip(d.figures) + (d.note === '' || typeof d.note !== 'string' ? '' : warning(d.note, d.note_link ?? null)) + disclosure(d.how);
+  el('benTop').innerHTML = statStrip(d.figures) + (d.note === '' || typeof d.note !== 'string' ? '' : warning(d.note, d.note_link ?? null));
+  el('benHow').innerHTML = disclosure(d.how);
   const columns = listColumns(d);
   const sort = b.sort ?? null;
   const rows = sortRecords(d.rows, sort);

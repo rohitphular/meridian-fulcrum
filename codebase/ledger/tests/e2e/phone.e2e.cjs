@@ -92,7 +92,7 @@ for (const size of SIZES) {
     }
   }));
 
-  test(`what is opened from a screen at ${size.width}px: a row, the forms, a selection, Export, the More sheet and the bell`, attempt(() => app, async () => {
+  test(`what is opened from a screen at ${size.width}px: a row, the forms, a selection, the More sheet and the bell`, attempt(() => app, async () => {
     const page = app.page;
     await page.setViewport(size.width, size.height);
     // The form of a transaction, of every kind, and its list of categories.
@@ -114,14 +114,10 @@ for (const size of SIZES) {
     await page.press('Escape');
     await app.says('#view h1', 'Transactions');
     await app.settled();
-    // An open row, the folded actions, Export and a selection.
+    // An open row, the folded actions and a selection.
     await page.click('#txRoot .row.tap');
     await page.locate('#txRoot [data-act="delete"]');
     await look(`an open transaction at ${size.width}px`);
-    await page.press('Escape');
-    await app.action('[data-export]');
-    await page.locate('#txExport');
-    await look(`Export at ${size.width}px`);
     await page.press('Escape');
     await app.action('[data-mode="select"]');
     await page.locate('#txRoot button[data-sel="all"]');

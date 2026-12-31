@@ -135,7 +135,7 @@ for (const to of [PHONE, NARROW]) {
       now = await page.call(drawn);
       const where = `${section.key} at ${to.width}px`;
       assert.deepEqual([now.mode, now.nav, now.pane.back, now.h1], ['pane', null, ['Settings'], [section.label]], where);   // the trail is one link back on a phone (0.55)
-      assert.equal(now.pane.cards.length, section.cards.length, where);
+      assert.equal(now.pane.cards.length, section.cards.length - (section.cards.includes('import') ? 1 : 0), where);   // no Import on a phone (0.71)
       assert.equal(now.over, 0, where);
       await hasFocus('#setTitle');
       await assertSound(page, `Settings, ${where}`);
@@ -258,7 +258,7 @@ test('the keyboard alone: Tab reaches the list, the arrows move along it, Enter 
 
 test('Import is opened from Data, and its Back button returns to Data', attempt(() => app, async () => {
   const page = app.page;
-  for (const to of [DESKTOP, PHONE]) {
+  for (const to of [DESKTOP]) {
     await size(to);
     await app.open('home');
     await app.openSettings('data');

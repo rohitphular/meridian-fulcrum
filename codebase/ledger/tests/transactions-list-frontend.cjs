@@ -179,7 +179,7 @@ test('Edit opens the add form with an editing id: title, button and Cancel chang
   assert.ok(edit.includes("new CustomEvent('lg:open', { detail: { section: 'add' } })"));
   const source = sectionSource('add');
   assert.ok(source.includes("const title = e === null ? NEW_TITLE : 'Edit transaction';"));
-  assert.ok(source.includes("e === null ? 'Save transaction' : 'Save changes'"));
+  assert.ok(source.includes("e === null ? form.save_new_label : form.save_label"));
   // Cancel is there on a new entry too since 0.39 (the form is part of Transactions); an expected item being confirmed has its own way back.
   assert.ok(source.includes("(c !== null ? '' : button('Cancel', { id: 'addCancel', iconName: 'x' }))"));
   assert.ok(source.includes("if (b.id === 'addCancel') { _leaveEdit(false); return; }"));

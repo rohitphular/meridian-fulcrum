@@ -58,7 +58,7 @@ export function renderTransactions(mount) {
   // The form was left (Cancel, or a save): the keyboard is back on the button that opens it.
   if (state.transactions.focusNew === true && state.transactions.status !== 'idle' && state.transactions.status !== 'loading') {
     state.transactions.focusNew = false;
-    const again = el('txRoot').querySelector('.ph-acts > button.primary');
+    const own = el('txRoot').querySelector('.ph-acts > button.primary'), again = own?.getClientRects?.().length === 0 ? document.querySelector('#dock [data-section="add"]') : own;   // a phone has it in the dock
     if (again !== null) again.focus({ preventScroll: true });
   }
   if (state.transactions.status === 'idle') _load();

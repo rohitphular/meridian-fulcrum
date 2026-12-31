@@ -74,8 +74,8 @@ function _page() {
   const acts = button(d.add.label, { id: 'proNew', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action);
   if (d.count === 0) return pageHead(_title(), '', acts) + card('', emptyState(d.empty_icon, d.empty_text, button(d.add.label, { iconName: 'plus', data: { add: 'project' } })));
   return pageHead(_title(), d.summary, acts)
-    + `<div id="proTop">${disclosure(d.how)}</div>`
     + toolbar(`<div class="search">${icon('search')}<input id="proQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(p.q)}"></div>`, '', { className: 'pay-filter' })
+    + disclosure(d.how)
     + '<div id="proList"></div>';
 }
 

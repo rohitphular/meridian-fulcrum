@@ -59,7 +59,7 @@ for (const size of [DESKTOP, PHONE]) {
     await app.says('#view h1', 'Transactions');
     await rowSays(name, '\u2212£40.00');
     assert.equal(await page.eval('document.title'), 'Transactions \u00b7 Ledger');
-    await page.waitFor(`document.activeElement?.matches('#txRoot .ph-acts > button.primary') === true`, { message: 'New transaction to have the focus' });
+    await page.waitFor(`document.activeElement?.matches('#txRoot .ph-acts > button.primary, #dock [data-section="add"]') === true && document.activeElement.getClientRects().length > 0`, { message: 'New transaction to have the focus' });
     assert.equal(app.calls('create_transaction').at(-1).body.from_amount, '40.00');
     assert.equal(app.calls('create_transaction').filter(call => call.body.description === name).length, 1);
 
@@ -118,7 +118,7 @@ test('New transaction is a button of Transactions, not a section: no Add in the 
   const listed = await page.eval(`[...document.querySelectorAll('#tabNav [data-section], #moreGrid [data-section]')].map(b => [b.dataset.section, b.textContent.trim()])`);
   assert.equal(listed.some(([key, label]) => key === 'add' || /add|new transaction/i.test(label)), false, JSON.stringify(listed));
   // The first button on the screen, beside the title (0.41), and the screen's one primary button; the others are in the toolbar under it.
-  const buttons = await page.eval(`[...document.querySelectorAll('#txRoot .ph-acts > button, #txRoot .tx-act > button')].filter(b => b.getBoundingClientRect().height > 0).map(b => [b.textContent.trim(), b.classList.contains('primary')])`);
+  const buttons = await page.eval(`[...document.querySelectorAll('#txRoot .ph-acts > button, #txRoot .tx-act button')].filter(b => b.getBoundingClientRect().height > 0).map(b => [b.textContent.trim(), b.classList.contains('primary')])`);
   assert.deepEqual(buttons, [['New transaction', true], ['Import statement', false], ['Export', false], ['Select', false], ['Recently deleted', false]]);
 
   // Opened, the form takes the list's place: one h1, the tab says what it is, Transactions stays current.
@@ -189,7 +189,7 @@ test('a save shows the list on the entry\u2019s own month with nothing narrowing
   await rowSays('Market Hall', 'Groceries');
 }));
 
-test('on a phone the + of the dock opens the form with Transactions current, and New transaction has a line of its own above Select and More', attempt(() => app, async () => {
+test('on a phone the + of the dock opens the form with Transactions current, and the list has only More beside its title', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(PHONE.width, PHONE.height);
   await app.open('home');
@@ -201,13 +201,12 @@ test('on a phone the + of the dock opens the form with Transactions current, and
   await app.settled();
   assert.deepEqual(await page.eval(`[...document.querySelectorAll('#dock [aria-current="page"]')].map(b => b.dataset.section)`), ['transactions']);
   await assertSound(page, 'New transaction on a phone');
-  // The dock's Transactions shows the list; its primary button is as wide as the screen lets it be.
+  // The dock's Transactions shows the list; New transaction is the dock's alone (0.71).
   await page.click('#dock [data-section="transactions"]');
   await app.says('#view h1', 'Transactions');
   await app.idle();
   const seen = await actionsInSight();
-  assert.deepEqual(seen.map(b => b[0]), ['New transaction', 'Select', 'More']);
-  assert.ok(seen[0][1] < seen[1][1] && seen[1][1] === seen[2][1], 'New transaction, then Select and More in one row');
+  assert.deepEqual(seen.map(b => b[0]), ['More']);
   assert.ok(seen.every(b => b[2] >= 44));
   await assertSound(page, 'Transactions on a phone');
   await page.setViewport(DESKTOP.width, DESKTOP.height);
@@ -308,44 +307,39 @@ test('a statement is imported, and importing it again shows every row as already
 
 // The buttons above the list that are in sight, as [words, top, height, aria-expanded]: the main one beside
 // the title (0.41), then the toolbar's.
-const actionsInSight = () => app.page.eval(`[...document.querySelectorAll('#txRoot .ph-acts > button, #txRoot .tx-act > button')].filter(b => b.getBoundingClientRect().height > 0)
+const actionsInSight = () => app.page.eval(`[...document.querySelectorAll('#txRoot .ph-acts > button, #txRoot .tx-act button')].filter(b => b.getBoundingClientRect().height > 0)
   .map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim(), Math.round(r.top), Math.round(r.height), b.getAttribute('aria-expanded')]; })`);
 const focused = () => app.page.eval('document.activeElement === null ? "" : document.activeElement.textContent.trim()');
 
-test('on a phone the list keeps Select and More in one row under New transaction; More shows the rest, Escape puts them away, and a wide screen shows all five', attempt(() => app, async () => {
+test('on a phone the list folds its actions under More; Escape puts them away, and a wide screen shows all five', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(PHONE.width, PHONE.height);
   await app.open('transactions');
   await app.idle();
-  // (New transaction, 0.39, has the line above them: the rest of this test is about the others.)
   const others = async () => (await actionsInSight()).filter(b => b[0] !== 'New transaction');
   let seen = await others();
-  assert.deepEqual(seen.map(b => b[0]), ['Select', 'More']);
-  assert.equal(seen[0][1], seen[1][1], 'one row');
-  assert.equal(seen[1][3], 'false');
+  assert.deepEqual(seen.map(b => [b[0], b[3]]), [['More', 'false']]);
   await assertSound(page, 'Transactions on a phone, actions folded');
 
-  // More shows the three folded actions under the row, one to a line, each a 44px target, and takes the keyboard to the first.
+  // More shows them one to a line, each a 44px target, and takes the keyboard to the first. (No Import and no Export on a phone: 0.71.)
   await page.click('.tx-act [data-more]');
   await page.locate('.tx-act [data-view="deleted"]');
   seen = await others();
-  assert.deepEqual(seen.map(b => b[0]), ['Import statement', 'Export', 'Select', 'Recently deleted', 'More']);
-  assert.equal(seen[4][3], 'true');
-  const folded = [seen[0], seen[1], seen[3]];
-  assert.ok(folded.every(b => b[2] >= 44 && b[1] > seen[2][1]), 'each folded action is under the row and 44px tall');
-  assert.equal(new Set(folded.map(b => b[1])).size, 3, 'one to a line');
-  assert.equal(await focused(), 'Import statement');
+  assert.deepEqual(seen.map(b => b[0]), ['Select', 'Recently deleted', 'More']);
+  assert.equal(seen[2][3], 'true');
+  assert.ok(seen.every(b => b[2] >= 44) && seen[1][1] > seen[0][1], 'one to a line, 44px tall');
+  assert.equal(await focused(), 'Select');
   await assertSound(page, 'Transactions on a phone, More open');
 
   // Escape puts them away and the keyboard is back on More; Enter on it shows them again.
   await page.press('Escape');
   await page.waitFor(`document.querySelector('.tx-act [data-more]').getAttribute('aria-expanded') === 'false'`, { message: 'More to close' });
-  assert.deepEqual((await others()).map(b => b[0]), ['Select', 'More']);
+  assert.deepEqual((await others()).map(b => b[0]), ['More']);
   assert.equal(await focused(), 'More');
   await page.press('Enter');
   await page.locate('.tx-act [data-view="deleted"]');
   await page.press('Tab');
-  assert.equal(await focused(), 'Export');
+  assert.equal(await focused(), 'Recently deleted');
 
   // Choosing one of them does what it did before, and they are folded again afterwards.
   await page.click('.tx-act [data-view="deleted"]');
@@ -353,12 +347,7 @@ test('on a phone the list keeps Select and More in one row under New transaction
   await page.click('#txDeletedBack');
   await app.says('#view h1', 'Transactions');
   await app.idle();
-  assert.deepEqual((await others()).map(b => b[0]), ['Select', 'More']);
-  // Export from under More opens the choices, with the keyboard on the first of them.
-  await app.action('[data-export="export"]');
-  await page.locate('[data-scope="list"]');
-  assert.equal(await page.eval('document.activeElement.dataset.scope'), 'list');
-  await page.click('#txExportCancel');
+  assert.deepEqual((await others()).map(b => b[0]), ['More']);
 
   // A wide screen shows all of them and no More: New transaction first, in the title's row (0.41), then the
   // four there were in one row of their own, the toolbar's.

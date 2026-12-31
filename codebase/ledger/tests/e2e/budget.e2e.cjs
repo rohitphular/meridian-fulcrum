@@ -94,6 +94,7 @@ test('both controls fit the screen at every width, and the amount keeps room to 
   for (const size of [DESKTOP, { width: 1100, height: 800 }, { width: 1024, height: 768 }, { width: 768, height: 1024 }, { width: 720, height: 900 }, { width: 480, height: 800 }, PHONE, { width: 320, height: 640 }]) {
     await page.setViewport(size.width, size.height);
     await app.settled();
+    if (await page.eval(`(() => { const b = document.getElementById('budOpen'); return b.getClientRects().length > 0 && b.getAttribute('aria-expanded') !== 'true'; })()`)) await page.click('#budOpen');
     await assertSound(page, `Budget at ${size.width}px`);
     assert.ok(await page.eval(`document.getElementById('budAmount').getBoundingClientRect().width`) >= 150, `the amount at ${size.width}px`);
     if (process.env.SHOTS) await page.screenshot(path.join(process.env.SHOTS, `budget-${size.width}.png`));

@@ -238,8 +238,8 @@ input::placeholder{color:var(--muted);opacity:1}
   .bud-set .tools-l>button{flex:none}
 }
 @media(min-width:720px) and (max-width:1439px){
-  .tx-act>button{font-size:0;gap:0;width:44px;padding:0}
-  .tx-act>button>.ic:first-child:not(:only-child){margin-left:0}
+  .tx-act button{font-size:0;gap:0;width:44px;padding:0}
+  .tx-act button>.ic:first-child:not(:only-child){margin-left:0}
 }
 #addPossible{margin-bottom:14px}
 /* A toast never lies over the More sheet's tiles: while the sheet is open it is shown at the top. */

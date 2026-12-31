@@ -30,6 +30,9 @@
   .tx-menu>button{justify-content:flex-start;border:0;background:none;width:100%}
   .cat-tools>.tools-r>button{border:0;background:none;color:var(--teal-text)}
 
+  /* (With no month there, the app's name stands at the top, as on every other screen.) */
+  .app:has(#view .form-card) .top .brand{display:flex}
+
   /* ── One row to find with ── */
   .pay-filter .tools-l{flex-wrap:nowrap}
   .pay-filter .pick-l{flex:0 1 42%}
@@ -46,3 +49,6 @@
   .strip.ins-strip>.strip-i:last-child:nth-child(odd){grid-column:1/-1}
   .ctl:not(.tx-act)>button,.row-acts>button{flex:1 1 auto}
 }
+
+/* The kinds of a transaction, two by two where four would break their words. */
+@media(max-width:379px){.seg.kinds.segs{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}}

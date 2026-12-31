@@ -17,7 +17,8 @@ The order never changes. A part a screen does not need is left out.
 6. **How this is worked out**, shut until asked for.
 7. **The list**, or the screen's own content.
 
-Home is the one page with its own order: it is a summary, not a list.
+Home is the one page with its own order: it is a summary, not a list. On Budget the target form stands where finding does, above
+the figures it changes. On Transactions the note on converted amounts is under the list, as it comes and goes with the rows.
 
 ## Actions
 

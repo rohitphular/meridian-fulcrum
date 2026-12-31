@@ -187,3 +187,36 @@ test('the bars of one card have tracks of one length, text under a title and on 
     assert.equal(await page.eval(`document.querySelector('#proList .amt small').getClientRects().length > 0`), one === PHONE);
   }
 }));
+
+// ── The order of a screen, and the buttons of a form ──────────────────────────
+
+test('every screen has its parts in one order, and one main action, first', attempt(() => app, async () => {
+  const page = app.page;
+  for (const one of [DESKTOP, PHONE]) {
+    await size(one);
+    for (const section of ['transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']) {
+      await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: '${section}', exact: true } }))`); await app.settled();
+      const seen = await page.eval(`(() => { const tops = {}; for (const [name, selector] of Object.entries({ title: '#view h1', figures: '#view .strip', find: '#view .tools:not(.exp-tools,.bud-set) .tools-l', how: '#view .how', list: '#view .card, #view .goals, #view .cat-tree' })) {
+        const node = [...document.querySelectorAll(selector)].find(n => n.getClientRects().length > 0 && !(name === 'how' && n.closest('.card'))); if (node) tops[name] = node.getBoundingClientRect().top; }
+        const acts = [...document.querySelectorAll('#view .ph-acts>button')].filter(b => b.getClientRects().length > 0).map(b => b.classList.contains('primary')); return { tops, acts }; })()`);
+      if (section === 'transactions') delete seen.tops.how;   // under its list (SCREENS.md)
+      const order = ['title', 'figures', 'find', 'how', 'list'].filter(name => name in seen.tops), tops = order.map(name => seen.tops[name]);
+      assert.deepEqual(tops, tops.slice().sort((a, b) => a - b), `${section} at ${one.width}: ${JSON.stringify(seen.tops)}`);
+      assert.ok(seen.acts.filter(Boolean).length <= 1 && (seen.acts.indexOf(true) <= 0), `${section}: the main action is first`);
+    }
+  }
+}));
+
+test('every form for something new ends with "Add <thing>" and Cancel, the tick on the first, and shows no month at the top', attempt(() => app, async () => {
+  const page = app.page;
+  await size(DESKTOP);
+  for (const [section, open, words] of [['transactions', '#txRoot [data-go="add"]', 'Add transaction'], ['accounts', '#accAdd', 'Add account'], ['recurring', '#recAdd', 'Add recurring transaction'], ['goals', '#goalAdd', 'Add goal'],
+    ['payees', '#payNew', 'Add payee'], ['beneficiaries', '#benNew', 'Add beneficiary'], ['projects', '#proNew', 'Add project']]) {
+    await app.open(section); await page.click(open); await app.settled();
+    const buttons = await page.eval(`[...document.querySelectorAll('#view form .ctl button')].filter(b => b.getClientRects().length > 0 && b.closest('.field') !== null && b.type !== 'reset').map(b => [b.textContent.trim(), b.classList.contains('primary')])`);
+    const ctl = buttons.filter(([text]) => /^(Add |Save|Cancel)/.test(text));
+    assert.deepEqual([ctl[0], ctl.at(-1)], [[words, true], ['Cancel', false]], section);
+    assert.equal(await page.eval(`document.getElementById('monthPick').getClientRects().length`), 0, `${section}: no month`);
+    await page.eval('history.back()'); await app.settled();
+  }
+}));

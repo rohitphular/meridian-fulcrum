@@ -184,7 +184,7 @@ def test_a_pruned_month_reads_from_postgres_exactly_as_the_sheet_showed_it(live,
     assert [action["key"] for action in actions] == ["new", "import", "export", "select", "deleted"]
     assert listed.pop("bulk")["limit"] == 200
     # Which of them a narrow screen folds under More (0.38) is the sheet's as well.
-    assert listed.pop("actions_menu") == {"label": "More", "icon": "more", "keys": ["export", "deleted", "import"]}
+    assert listed.pop("actions_menu") == {"label": "More", "icon": "more", "keys": ["import", "export", "select", "deleted"]}
     for answer in (listed, narrowed):
         for day in answer["days"]:
             for row in day["rows"]:

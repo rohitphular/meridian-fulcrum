@@ -86,6 +86,8 @@ function dropdowns(dark) {
   return wrong;
 }
 
+const openImport = size => (size === PHONE ? app.page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'import' } }))`) : app.action('[data-go="import"]'));
+
 async function everyScreen(size, dark) {
   const page = app.page;
   const look = (label, options) => assertSound(page, `${label} at ${size.width}px, ${dark ? 'dark' : 'light'}`, options);
@@ -122,11 +124,14 @@ async function everyScreen(size, dark) {
   await look('New transaction');
   assert.deepEqual(await page.call(formWidth, '#addForm'), [], `the form keeps a readable width at ${size.width}px`);
   await app.open('transactions');
-  await app.action('[data-export="export"]');
-  await page.locate('[data-scope="list"]');
-  await look('Transactions, export open');
-  await page.click('#txExportCancel');
-  await page.click('[data-mode="select"]');
+  // (No Export on a phone, and Import opens there only by its address: 0.71.)
+  if (size !== PHONE) {
+    await app.action('[data-export="export"]');
+    await page.locate('[data-scope="list"]');
+    await look('Transactions, export open');
+    await page.click('#txExportCancel');
+  }
+  await app.action('[data-mode="select"]');
   await page.locate('label.tx-pick');
   await look('Transactions, selecting');
   await page.click('[data-sel="done"]');
@@ -135,7 +140,7 @@ async function everyScreen(size, dark) {
   await app.settled();
   await look('Recently deleted');
   await page.click('#txDeletedBack');
-  await app.action('[data-go="import"]');
+  await openImport(size);
   await app.says('#view h1', 'Import statement');
   await app.settled();
   assert.equal(await page.eval('document.title'), 'Import statement \u00b7 Transactions \u00b7 Ledger');   // the screen it was opened from (0.55)
@@ -155,7 +160,8 @@ async function everyScreen(size, dark) {
   await look('Reconcile');
 
   await app.open('goals');
-  await page.click('#goalAdd');
+  // (With no goal a phone has the button in the empty screen: 0.71.)
+  await page.click('#goalAdd, #goalRoot [data-add]');
   await page.locate('#goalForm');
   await look('Goals, new goal form');
   assert.deepEqual(await page.call(formWidth, '#goalForm'), [], `the goal form keeps a readable width at ${size.width}px`);
@@ -288,9 +294,10 @@ for (const [size, dark] of [[PHONE, false], [PHONE, true], [DESKTOP, false], [DE
     assert.equal(long.after, long.before, 'a long choice does not widen the field');
     assert.ok(long.cut && long.over <= 0, 'and does not widen the page');
     await app.open('budget');
+    if (size === PHONE && await page.eval(`document.getElementById('budOpen').getAttribute('aria-expanded') !== 'true'`)) await page.click('#budOpen');
     await check('Budget');
     await app.open('transactions');
-    await app.action('[data-go="import"]');
+    await openImport(size);
     await app.says('#view h1', 'Import statement');
     await app.settled();
     // The heading is there before the answer (0.52): wait for the form itself, or for the way back to it.

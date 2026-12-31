@@ -145,7 +145,7 @@ test('Save shows the list with the entry in sight and the keyboard on New transa
 
   const list = read('app/sections/transactions.js');
   assert.ok(list.includes("if (state.transactions.focusNew === true && state.transactions.status !== 'idle' && state.transactions.status !== 'loading') {"));
-  assert.ok(list.includes("const again = el('txRoot').querySelector('.ph-acts > button.primary');"));
+  assert.ok(list.includes("const own = el('txRoot').querySelector('.ph-acts > button.primary'), again = own?.getClientRects"));
   assert.ok(list.includes('if (again !== null) again.focus({ preventScroll: true });'));
   stubDom();
   const { state } = await load('app/core/state.js');

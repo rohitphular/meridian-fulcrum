@@ -106,6 +106,7 @@ function addFormOptions_(categories, scopes, accounts, payees) {
     }),
     payees: payeeLists.list,
     payee_hint: PAYEE_HINT,
+    save_new_label: 'Add transaction', save_label: 'Save changes',
     // The Project field (0.61), or null while there is no project to choose.
     project: projectChoice_(PROJECT_HINTS.transaction),
     who_for: whoForOptions_(),

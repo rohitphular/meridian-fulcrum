@@ -121,7 +121,7 @@ function _form(form) {
   // the form for the next entry, as every save did before 0.39.
   const more = e === null && c === null && typeof form.save_more_label === 'string' && form.save_more_label !== ''
     ? `<button type="button" id="addSaveMore"${off}>${icon('plus')}${esc(form.save_more_label)}</button>` : '';
-  const save = `<button type="submit" class="primary" id="addSave"${off}>${icon('check')}${e === null ? 'Save transaction' : 'Save changes'}</button>`
+  const save = `<button type="submit" class="primary" id="addSave"${off}>${icon('check')}${esc(e === null ? form.save_new_label : form.save_label)}</button>`
     + more
     + (c !== null ? '' : button('Cancel', { id: 'addCancel', iconName: 'x' }))
     + (c === null ? '' : button(c.back_label, { id: 'addBack', iconName: 'left' }));

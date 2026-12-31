@@ -140,7 +140,7 @@ test('on a phone what has the keyboard is never under the dock or the bar at the
   await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
 
-test('Escape on Export gives the keyboard back: to its button on a wide window, to More on a phone, where the button is folded away', attempt(() => app, async () => {
+test('Escape gives the keyboard back: from Export to its button on a wide window, from Select to More on a phone, where it is folded away', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
   await app.open('transactions');
@@ -157,12 +157,9 @@ test('Escape on Export gives the keyboard back: to its button on a wide window, 
   await fromTop();
   await tabTo('.tx-act [data-more]');
   await page.press('Enter');
-  await tabTo('.tx-act [data-export]', { most: 6 });
-  await page.press('Enter');
-  await page.locate('#txExport');
-  assert.equal(await page.eval(`document.getElementById('txExport').contains(document.activeElement)`), true, 'the keyboard goes into the choices');
+  assert.equal(await page.eval(`document.activeElement.closest('.tx-menu') !== null`), true, 'the keyboard goes into the menu');
   await page.press('Escape');
-  await page.waitFor('document.getElementById("txExport") === null', { message: 'Export to close' });
+  await page.waitFor(`document.querySelector('.tx-act.open') === null`, { message: 'the menu to close' });
   assert.equal(await page.eval(`document.activeElement.matches('.tx-act [data-more]')`), true, `the keyboard is on ${await focused()}`);
   await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));

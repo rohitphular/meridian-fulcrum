@@ -164,7 +164,8 @@ test('the screen: the head with its line and its button, the strip, the search, 
   // The strip: four figures, the server's, and the disclosure under it.
   const top = p.part('benTop');
   assert.equal(count(top, 'class="strip-i'), 4);
-  assert.equal(text(top), 'Beneficiaries 4 in use Spent this month \u00a3140 December 2026 Spent this year \u00a3230 2026 Most this month Reena \u00a390 \u00b7 64% How this is worked out ' + s.view().how.lines.join(' '));
+  assert.equal(text(top), 'Beneficiaries 4 in use Spent this month \u00a3140 December 2026 Spent this year \u00a3230 2026 Most this month Reena \u00a390 \u00b7 64%');
+  assert.equal(text(p.part('benHow')), 'How this is worked out ' + s.view().how.lines.join(' '), 'under the search, as on every screen (0.72)');
   // The list: one table of records, the server's headings (each one sorts), one row a person.
   const list = p.part('benList');
   assert.ok(list.startsWith('<div class="card rt rt-beneficiaries"><div class="rt-head">'));

@@ -55,15 +55,15 @@ test('the form\u2019s second save is the server\u2019s word, and every screen th
   // (This book has no account yet: since 0.52 Home then offers the account a transaction needs first. round5-speed-backend.cjs has both.)
   assert.equal(s.get({ action: 'view_home', month: '2026-12' }).bar.add_label, 'New account');
   assert.equal(s.get({ action: 'view_insights' }).add_label, 'New transaction');
-  // One constant, used by all of them; "Add transaction" is written nowhere in the backend.
+  // One constant, used by all of them; "Add transaction" is only what the form's own button says (0.72).
   assert.match(read('api/transactions-schema.gs'), /const NEW_TRANSACTION_TITLE = 'New transaction';/);
-  for (const file of fs.readdirSync(path.resolve(__dirname, '../api')).filter(name => name.endsWith('.gs'))) assert.equal(read('api/' + file).includes('Add transaction'), false, file);
+  for (const file of fs.readdirSync(path.resolve(__dirname, '../api')).filter(name => name.endsWith('.gs') && name !== 'transactions-form.gs')) assert.equal(read('api/' + file).includes('Add transaction'), false, file);
   for (const file of ['api/transactions-view.gs', 'api/home-core.gs', 'api/insights-core.gs', 'api/reconcile-schema.gs']) assert.ok(read(file).includes('NEW_TRANSACTION_TITLE'), file);
 });
 
 test('the version is 0.47, in the backend, the page and the worker', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.71');
-  assert.match(read('api/app-config.gs'), /^const APP_VERSION {5}= '0\.71';$/m);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.71';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.71';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.72');
+  assert.match(read('api/app-config.gs'), /^const APP_VERSION {5}= '0\.72';$/m);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.72';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.72';/);
 });
