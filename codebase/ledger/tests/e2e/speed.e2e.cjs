@@ -195,7 +195,8 @@ test('budget: another insight over the period on screen is drawn from memory; an
   await app.open('insights');
   const views = JSON.parse(await page.eval(`JSON.stringify([...document.getElementById('insView').options].map(option => option.value))`));
   assert.ok(views.length >= 5, views.join(','));
-  for (const view of views.slice(1)) {
+  // (The year in review has periods of its own: it is asked for when it is chosen.)
+  for (const view of views.slice(1).filter(one => one !== 'year')) {
     const seen = await held(`const select = document.getElementById('insView'); select.value = ${JSON.stringify(view)}; select.dispatchEvent(new Event('change', { bubbles: true }))`);
     fromMemory(seen, `the insight ${view}`);
   }

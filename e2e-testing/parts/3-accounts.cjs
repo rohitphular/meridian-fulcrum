@@ -16,15 +16,15 @@ module.exports = (steps, me) => {
       await me.send('#accSave');
       await me.says('#accRoot', name);
     };
-    await add('Test Current', 'Current', '1000');
+    await add('Test Current', 'Current', '100');
     await add('Test Saver', 'Savings', '5000');
-    await add('Test Shares', 'Stocks & Shares', '3000');
+    await add('Test Shares', 'Stocks & Shares', '0');
     await add('Test House', 'Property', '200000', { '#aOwn': '50', '#aProject': 'Test Flat' });
     await add('Test Card', 'Credit Card', '-50');
     await add('Test Loan', 'Personal Loan', '-6000');
     await add('Test Purse', 'Cash', '0');
-    // 1,000 + 5,000 + 3,000 + half of 200,000 - 50 - 6,000
-    await me.expect('#accRoot', { 'Net worth today': '\u00a3102,950', 'Cash & Bank': '\u00a36,000', Investments: '\u00a3103,000', Liabilities: '\u2212\u00a36,050' });
+    // 100 + 5,000 + 0 + half of 200,000 - 50 - 6,000
+    await me.expect('#accRoot', { 'Net worth today': '\u00a399,050', 'Cash & Bank': '\u00a35,100', Investments: '\u00a3100,000', Liabilities: '\u2212\u00a36,050' });
     await me.says('#accRoot', '\u00a3200,000.00 \u00a3100,000 yours');
     await me.look('accounts');
   });

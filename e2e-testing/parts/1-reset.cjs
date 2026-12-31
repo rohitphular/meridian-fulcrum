@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 
-const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories'];
+const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'owed', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories'];
 
 module.exports = (steps, me) => {
   const { app, page } = me;

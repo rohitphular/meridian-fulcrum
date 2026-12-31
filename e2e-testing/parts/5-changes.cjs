@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 
-const BOOK = 'transactions: sixteen entered, of spending, income and transfers';
+const BOOK = 'transactions: twenty-eight entered over six months, of spending, income and transfers';
 
 module.exports = (steps, me) => {
   const { app, page } = me;

@@ -50,15 +50,15 @@ module.exports = (steps, me) => {
 
   steps.add('payees, beneficiaries and projects: what was spent with, for and on each', { needs: [BOOK] }, async () => {
     await me.open('payees');
-    await me.shows('#payRoot', ['Test Lettings', '\u00a31,600.00', '\u00a3275.40', '\u00a360.00', '+\u00a35,000.00']);
+    await me.shows('#payRoot', ['Test Lettings', '\u00a34,000.00', '\u00a3405.40', '\u00a360.00', '\u00a31,070.00', '+\u00a312,500.00']);
     await me.look('payees, with the book');
     await me.pick('#payShow', 'By type');
     await me.quiet();
-    await me.shows('#payRoot', ['Landlord', '\u00a31,600']);
+    await me.shows('#payRoot', ['Landlord', '\u00a34,000']);
     await me.look('payees by type');
     await me.pick('#payShow', 'All payees');
     await me.open('beneficiaries');
-    await me.shows('#benRoot', ['Test Friend', '\u00a360.20', 'Spent this month \u00a334', `Spent this year ${me.whole(me.inThisYear({ 5: 45, 2: 880, 1: 1030.4, 0: 34 }))}`, me.pounds(1929.2)]);
+    await me.shows('#benRoot', ['Test Friend', '\u00a360.20', 'Spent this month \u00a334', `Spent this year ${me.whole(me.inThisYear({ 5: 845, 4: 860, 3: 1940, 2: 880, 1: 1030.4, 0: 34 }))}`, me.pounds(5529.2)]);
     await me.look('beneficiaries, with the book');
     await me.open('projects');
     await me.row('#proList', 'Test Holiday Trip');

@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 
 const ACCOUNTS = 'accounts: seven added, of five kinds, one of them shared';
-const BOOK = 'transactions: sixteen entered, of spending, income and transfers';
+const BOOK = 'transactions: twenty-eight entered over six months, of spending, income and transfers';
 
 module.exports = (steps, me) => {
   const { app, page } = me;
@@ -42,8 +42,16 @@ module.exports = (steps, me) => {
   };
 
   steps.add(BOOK, { needs: [ACCOUNTS, 'accounts: rename one, close it and reopen it; one that holds money cannot be closed', 'beneficiaries: add two, change one, remove one never used', 'payees: add, change, merge two into one, remove one never used'] }, async () => {
+    // Three months alike but for the food, and a flight in the last of them.
+    const usual = (back, food) => [
+      { kind: 'income', what: 'Monthly pay', amount: '2500', to: 'Test Current', on: me.day(back, 1), payee: 'Test Works' },
+      { what: 'Rent', amount: '800', from: 'Test Current', on: me.day(back, 2), payee: 'Test Lettings' },
+      { what: 'Groceries', amount: food, from: 'Test Current', on: me.day(back, 10), payee: 'Test Grocer' },
+      { kind: 'transfer', what: 'Invest', amount: '1000', from: 'Test Current', to: 'Test Shares', on: me.day(back, 20) },
+    ];
     const book = [
-      { what: 'Groceries', amount: '45', from: 'Test Current', on: me.day(5, 10), payee: 'Test Grocer' },
+      ...usual(5, '45'), ...usual(4, '60'), ...usual(3, '70'),
+      { what: 'Flights', amount: '1070', from: 'Test Current', on: me.day(3, 15), payee: 'Test Airline' },
       { kind: 'income', what: 'Monthly pay', amount: '2500', to: 'Test Current', on: me.day(2, 1), payee: 'Test Works', look: true },
       { what: 'Rent', amount: '800', from: 'Test Current', on: me.day(2, 2), payee: 'Test Lettings' },
       { what: 'Groceries', amount: '80', from: 'Test Current', on: me.day(2, 9), payee: 'Test Grocer' },

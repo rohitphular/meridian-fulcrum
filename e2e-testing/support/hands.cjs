@@ -52,10 +52,14 @@ function hands(app, now) {
     },
     month: back => me.day(back, 1).slice(0, 7),
     monthName: back => `${MONTHS[Number(me.month(back).slice(5)) - 1]} ${me.month(back).slice(0, 4)}`,
+    monthOf: iso => MONTHS[Number(iso.slice(5, 7)) - 1],
+    // 'Dec 2026', and after this month for a number below zero (never today's day: that may not be in it).
+    shortMonth(back) { const at = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1 - back; return `${MONTHS[at % 12].slice(0, 3)} ${Math.floor(at / 12)}`; },
     dayName: iso => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1].slice(0, 3)} ${iso.slice(0, 4)}`,
 
     // What the amounts of `months` ({ months back: amount }) come to within this calendar year.
-    inThisYear: months => Object.entries(months).reduce((sum, [back, amount]) => sum + (me.month(Number(back)).slice(0, 4) === today.slice(0, 4) ? amount : 0), 0),
+    inThisYear: months => me.inYear(today.slice(0, 4), months),
+    inYear: (year, months) => Object.entries(months).reduce((sum, [back, amount]) => sum + (me.month(Number(back)).slice(0, 4) === year ? amount : 0), 0),
     // An amount as the screens write it: pounds("1234.5") is £1,234.50; whole(1234.5) is £1,235.
     pounds: amount => `\u00a3${Number(amount).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
     whole: amount => `\u00a3${Math.round(amount).toLocaleString('en-GB')}`,

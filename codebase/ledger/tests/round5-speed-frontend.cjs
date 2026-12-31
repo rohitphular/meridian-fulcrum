@@ -219,7 +219,7 @@ test('prefetch: beside the screen in front, the months on either side of the one
   prefetchNear();
   await turn(450);
   await settle();
-  const others = insight.views.filter(view => view.selected !== true).map(view => view.key);
+  const others = insight.views.filter(view => view.selected !== true && view.own_period !== true).map(view => view.key);
   assert.equal(p.sent().flatMap(one => one.asks).length, others.length);
   await Promise.all(others.map(key => LedgerAPI.viewInsight(key, '')));
   assert.deepEqual(p.sent(), []);

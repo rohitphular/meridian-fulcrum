@@ -21,7 +21,7 @@ from typing import Any
 JOBS = Path(__file__).resolve().parents[2] / "codebase" / "ledger" / "jobs"
 sys.path.insert(0, str(JOBS))
 
-DATA = ("accounts", "projects", "payees", "transactions", "transaction_beneficiaries", "recurring_transactions", "budgets", "goals", "account_valuations", "reconciliations")
+DATA = ("accounts", "projects", "payees", "transactions", "transaction_beneficiaries", "recurring_transactions", "budgets", "goals", "owed", "account_valuations", "reconciliations")
 
 
 def look(connection: Any, now: datetime) -> dict[str, Any]:
