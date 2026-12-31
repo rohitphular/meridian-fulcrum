@@ -46,6 +46,7 @@ function insightViews_() {
   return [
     { key: 'categories', label: 'Spending by category',          icon: 'tag',   build: insightCategoriesView_, description: 'What the money was spent on. Select a category to see what is in it, then a subcategory for its transactions.' },
     { key: 'flow',       label: 'Income and spending over time', icon: 'bars',  build: insightFlowView_,       description: 'What came in, what went out and what was left over. Select a column to see what that spending was.' },
+    { key: 'year',       label: 'Year in review',                icon: 'calendar', build: insightYearView_, yearly: true, description: 'One calendar year: what came in and went out, how much debt was cleared, what it cost, and how net worth moved.' },
     { key: 'split',      label: 'Where the money went',          icon: 'users', build: insightSplitView_,      description: 'How much of the spending was essential, and who it was for.' },
     { key: 'beneficiaries', label: 'By beneficiary',             icon: 'user',  build: insightBeneficiariesView_, description: 'Who the spending was for. Select a beneficiary to see their categories, then a category for its transactions.' },
     { key: 'payees',     label: 'Top payees',                    icon: 'store', build: insightPayeesView_,     description: 'Who was paid the most. Select a payee for its transactions.' },
@@ -70,7 +71,7 @@ function viewInsight_(params) {
 function buildInsightView_(viewKey, spanValue, display, today) {
   const views = insightViews_();
   const view = views.filter(function(entry) { return entry.key === viewKey; })[0] || views.filter(function(entry) { return entry.key === INSIGHT_DEFAULT_VIEW; })[0];
-  const f = insightFacts_(spanValue, display, today);
+  const f = insightFacts_(spanValue, display, today, view.yearly === true);
   const built = f.empty ? { root: '', nodes: {} } : view.build(f);
   // Every value of a chart over the period is sent as its text as well, for the figure written over a column or a point.
   Object.keys(built.nodes).forEach(function(id) {
@@ -87,7 +88,7 @@ function buildInsightView_(viewKey, spanValue, display, today) {
     // The view the screen opens on (0.55): any other is a place below Insights, with its trail above the title.
     default_view:     INSIGHT_DEFAULT_VIEW,
     view_label:       'Show',
-    views:            views.map(function(entry) { return { key: entry.key, label: entry.label, icon: entry.icon, description: entry.description, selected: entry.key === view.key }; }),
+    views:            views.map(function(entry) { return { key: entry.key, label: entry.label, icon: entry.icon, description: entry.description, own_period: entry.yearly === true, selected: entry.key === view.key }; }),
     span:             f.span.value,
     span_label:       'Period',
     spans:            f.spans.map(function(entry) { return { value: entry.value, label: entry.label, selected: entry.value === f.span.value }; }),

@@ -11,8 +11,8 @@
 // Income and Spending as two columns per piece and Left over as a line, with
 // Home's own definitions. A column opens that piece's spending by category,
 // and (while the piece is in the sheet) a category opens its transactions.
-function insightFlowView_(f) {
-  const nodes = {}, root = 'flow', crumb = 'Income and spending over time';
+function insightFlowView_(f, id) {
+  const nodes = {}, root = id === undefined ? 'flow' : id, crumb = 'Income and spending over time';
   const months = f.months, flows = f.flows, known = f.known, unit = f.unit, whole = f.whole;
   let income = 0, spending = 0, left = 0, cards = 0, count = 0;
   known.forEach(function(flow) { income += flow.income; spending += flow.spending; left += flow.left; cards += flow.cards; count += flow.count; });

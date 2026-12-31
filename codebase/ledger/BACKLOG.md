@@ -40,7 +40,7 @@ amount, account number, PIN or key.
 | 28 | Debt payoff planner | Owner, 31 December 2026 | Live in 0.84 |
 | 29 | Money owed to you | Owner, 31 December 2026 | Live in 0.85 |
 | 30 | Price rises and yearly cost | Owner, 31 December 2026 | Live in 0.86 |
-| 31 | Year in review | Owner, 31 December 2026 | To do |
+| 31 | Year in review | Owner, 31 December 2026 | Live in 0.87 |
 | 32 | Release test: six months of data and tasks 25 to 31 | Owner, 31 December 2026 | To do |
 
 **Order,** in eight steps, each released and looked at live before the next:

@@ -76,6 +76,11 @@ module.exports = function seedSample(runtime) {
   recurring({ name: 'Rent', subcategory_key: 'rent', from_account_id: ids.current, amount: '900', day_of_month: '2', payee_name: 'Example Lettings' });
   recurring({ name: 'Car loan repayment', subcategory_key: 'debt-repayment', from_account_id: ids.current, to_account_id: ids.loan, amount: '120', day_of_month: String(Math.min(28, dayNow + 2)) });
 
+  // What two people have to pay back (0.85), one of them in part.
+  const owed = fields => post({ action: 'create_owed', currency_code: 'GBP', owed_on: `${back(1)}-14`, reason: '', ...fields });
+  owed({ person: 'Priya', reason: 'Train tickets for the long weekend away', amount: '64.20' });
+  post({ action: 'repay_owed', id: owed({ person: 'Tomas', reason: 'Dinner', amount: '31' }).id, amount: '11', paid_on: `${back(1)}-20` });
+
   // One project (0.61); nothing recorded above belongs to it.
   post({ action: 'create_project', name: 'Example Street', type_key: 'property', starts_on: `${back(5)}-01`, notes: 'The flat and what it costs' });
 

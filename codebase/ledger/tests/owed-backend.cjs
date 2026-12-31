@@ -30,7 +30,7 @@ test('people, what each owes and since when; partial paybacks; the last one sett
   const first = w.view();
   // Longest owed first; one person however the name was typed.
   assert.deepEqual(first.people.map(one => [one.name, one.total_text, one.items.map(i => i.title)]), [['Arun', '\u00a330.50', ['Since 15 Nov 2026']], ['Mina', '\u00a3100.00', ['Dinner', 'Cab']]]);
-  assert.deepEqual(first.figures.map(f => [f.text, f.note]), [['\u00a3130.50', ''], ['30 days', 'Arun']]);
+  assert.deepEqual(first.figures.map(f => [f.text, f.note]), [['\u00a3131', ''], ['30 days', 'Arun']]);
   assert.match(w.ok('repay_owed', { id: dinner, amount: '40', paid_on: '2026-12-05', request_id: randomUUID() }).message, /^Saved\. Mina still owes \u00a344\.00 of it\.$/);
   assert.deepEqual([w.item(dinner).amount_text, w.item(dinner).line, w.item(dinner).paid.map(p => [p.text, p.date_text])], ['\u00a344.00', '1 Dec 2026 \u00b7 \u00a340.00 of \u00a384.00 paid back', [['\u00a340.00', '5 Dec 2026']]]);
   const over = w.post('repay_owed', { id: dinner, amount: '44.01', paid_on: '2026-12-06', request_id: randomUUID() });
@@ -124,5 +124,5 @@ test('amounts in two currencies are added in the main one at today\u2019s rate, 
   const w = world();
   w.owe({ amount: '100' }); w.owe({ amount: '1150', currency_code: 'INR' });
   const data = w.view(), rupees = Math.round(w.runtime.ctx.convert_(1150, 'INR', 'GBP', '2026-12-15') * 100) / 100;
-  assert.deepEqual([data.people[0].total_text, data.figures[0].text], ['\u00a3100.00 + \u20b91,150.00', '\u00a3' + (100 + rupees).toFixed(2)]);
+  assert.deepEqual([data.people[0].total_text, data.figures[0].text], ['\u00a3100.00 + \u20b91,150.00', '\u00a3' + (100 + rupees).toFixed(0)]);
 });

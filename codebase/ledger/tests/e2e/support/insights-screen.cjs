@@ -4,7 +4,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 
-const INSIGHTS = { categories: 'Spending by category', flow: 'Income and spending over time', split: 'Where the money went', beneficiaries: 'By beneficiary', payees: 'Top payees', worth: 'Net worth over time', debt: 'Debt', changes: 'What changed' };
+const INSIGHTS = { categories: 'Spending by category', flow: 'Income and spending over time', year: 'Year in review', split: 'Where the money went', beneficiaries: 'By beneficiary', payees: 'Top payees', worth: 'Net worth over time', debt: 'Debt', changes: 'What changed' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const short = key => `${MONTHS[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
 

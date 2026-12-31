@@ -24,7 +24,7 @@ after(() => Promise.all([app?.stop(), bare?.stop()]));
 
 const { now, show, over, top, opened, markAt, asked } = insightsScreen(() => app);
 
-test('the dropdown lists the server\u2019s eight insights; choosing one asks the server once and draws one finding, one strip, one chart and one table', attempt(() => app, async () => {
+test('the dropdown lists the server\u2019s nine insights; choosing one asks the server once and draws one finding, one strip, one chart and one table', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
   await app.open('insights');
@@ -48,7 +48,7 @@ test('the dropdown lists the server\u2019s eight insights; choosing one asks the
   }
   assert.equal(findings.size, Object.keys(INSIGHTS).length, 'each insight has a finding of its own');
   // Six months back from December, on a book that starts in October: nothing to compare with yet, and it says so.
-  assert.deepEqual(kinds, { categories: 'hbar', flow: 'xy', split: 'donut', beneficiaries: 'donut', payees: 'hbar', worth: 'xy', debt: 'xy', changes: '' });
+  assert.deepEqual(kinds, { categories: 'hbar', flow: 'xy', year: 'xy', split: 'donut', beneficiaries: 'donut', payees: 'hbar', worth: 'xy', debt: 'xy', changes: '' });
   const changes = await now();
   assert.ok(changes.none.startsWith('Nothing to compare with yet.'), changes.none);
   assert.deepEqual(await page.eval(`[...document.querySelectorAll('.ins-chart .empty button')].map(b => b.textContent.trim())`), ['Last month', 'Last 30 days']);

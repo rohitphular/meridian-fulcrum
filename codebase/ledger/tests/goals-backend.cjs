@@ -563,7 +563,7 @@ test('reset_data empties the tab; the log never holds a name or an amount of a g
   saved(post({ action: 'update_goal', id, expected_updated_at: runtime.ctx.isoText_(row().updated_at), name: 'Lisbon trip', kind: 'save', account_id: pot, target_amount: '8765.43' }));
   saved(post({ action: 'close_goal', id, expected_updated_at: runtime.ctx.isoText_(row().updated_at) }));
   assert.ok(runtime.logs.some(line => line.startsWith('createGoal_: id=')) && runtime.logs.some(line => line.startsWith('closeGoal_: id=')));
-  assert.equal(runtime.logs.some(line => /Lisbon|Holiday pot|8765|1234\.56|4321/.test(line)), false, runtime.logs.join('\n'));
+  assert.equal(runtime.logs.some(line => /Lisbon|Holiday pot|8765|1234\.56|4321/.test(line.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ''))), false, runtime.logs.join('\n'));
   // The tab is one of those a reset empties, and the header row stays.
   assert.equal(objects(runtime, 'goals').length, 1);
   saved(post({ action: 'reset_data', confirm: 'CLEAR ALL LEDGER DATA' }));

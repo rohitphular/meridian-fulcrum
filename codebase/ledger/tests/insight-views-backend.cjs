@@ -51,7 +51,7 @@ const SPENT = FOOD + COST + FLIGHT;
 const spentIn = month => MONTHS.find(entry => entry[0] === month)[2] + INTEREST + (month === '2026-10' ? FLIGHT : 0);
 const marksOf = chart => chart.items ?? chart.slices ?? chart.buckets;
 const stat = (node, label) => node.stats.find(entry => entry.label === label);
-const VIEWS = ['categories', 'flow', 'split', 'beneficiaries', 'payees', 'worth', 'debt', 'changes'];
+const VIEWS = ['categories', 'flow', 'year', 'split', 'beneficiaries', 'payees', 'worth', 'debt', 'changes'];
 
 test('view_insight is a GET of its own, read with the session or the developer key, with nothing to write', () => {
   const router = read('api/app-router.gs');
@@ -75,7 +75,7 @@ test('the answer names every insight and every period, and which of each it is; 
   const s = server();
   const data = s.view('', '');
   assert.deepEqual(data.views.map(view => view.key), VIEWS);
-  assert.deepEqual(data.views.map(view => view.label), ['Spending by category', 'Income and spending over time', 'Where the money went', 'By beneficiary', 'Top payees', 'Net worth over time', 'Debt', 'What changed']);
+  assert.deepEqual(data.views.map(view => view.label), ['Spending by category', 'Income and spending over time', 'Year in review', 'Where the money went', 'By beneficiary', 'Top payees', 'Net worth over time', 'Debt', 'What changed']);
   for (const view of data.views) {
     assert.ok(/^[a-z]+$/.test(view.icon) && view.description.endsWith('.') && view.description.length > 20, view.key);
     assert.equal(view.selected, view.key === 'categories');
@@ -107,7 +107,7 @@ test('every view over every period: each node is whole, each thing that opens so
       assert.equal(data.nodes[node.id], node, at);
       for (const field of ['id', 'crumb', 'title', 'headline', 'sub', 'empty_text', 'empty_icon']) assert.equal(typeof node[field], 'string', at + ' ' + field);
       for (const field of ['stats', 'tabs', 'notes', 'suggest']) assert.ok(Array.isArray(node[field]), at + ' ' + field);
-      assert.ok(node.stats.length <= 4, at + ' has more than four figures');
+      assert.ok(node.stats.length <= (node.id === 'year' ? 5 : 4), at + ' has too many figures');
       // A node says something: a sentence with its chart, or why there is none.
       if (node.chart === null) assert.ok(node.empty_text.length > 20, at);
       else {
@@ -287,7 +287,7 @@ test('an empty book: every view says the same plain thing and how to start, and 
     assert.deepEqual([data.empty, data.view, data.add_label, typeof data.empty_icon], [true, key, 'New transaction', 'string'], key);
     assert.ok(data.empty_text.startsWith('Nothing to show yet.'), key);
     assert.equal(data.views.length, VIEWS.length);
-    assert.equal(data.spans.length, 7);
+    assert.equal(data.spans.length, key === 'year' ? 1 : 7);
   }
 });
 

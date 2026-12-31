@@ -44,7 +44,7 @@ function server({ empty = false } = {}) {
 const text = html => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const screen = (data, more = {}) => ({ status: 'ok', data, message: '', span: '', view: '', tab: '', path: [], selected: '', sort: null, ...more });
 const count = (html, piece) => html.split(piece).length - 1;
-const VIEWS = ['categories', 'flow', 'split', 'beneficiaries', 'payees', 'worth', 'debt', 'changes'];
+const VIEWS = ['categories', 'flow', 'year', 'split', 'beneficiaries', 'payees', 'worth', 'debt', 'changes'];
 
 test('the api has viewInsight: a GET carrying the insight and the period, or neither for the server\u2019s own', async () => {
   const { LedgerAPI } = await load('app/core/api.js');
@@ -90,7 +90,7 @@ test('the page is one insight: the title and its line, a dropdown of the server\
   assert.equal(insightsReadable(data), true);
   const html = insightsPage(screen(data));
   assert.ok(html.startsWith('<div class="ph'), html.slice(0, 80));
-  assert.ok(text(html).startsWith('Insights Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec. Show Spending by category Income and spending over time Where the money went By beneficiary Top payees Net worth over time Debt What changed Period Last 7 days Last week Last 30 days Last month Last 6 months Last 12 months This year'));
+  assert.ok(text(html).startsWith('Insights Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec. Show Spending by category Income and spending over time Year in review Where the money went By beneficiary Top payees Net worth over time Debt What changed Period Last 7 days Last week Last 30 days Last month Last 6 months Last 12 months This year'));
   // The dropdown: the server's list, in its order, with its choice chosen and its own label.
   assert.deepEqual([...html.split('<select id="insView">')[1].split('</select>')[0].matchAll(/<option value="([a-z]+)"( selected)?>/g)].map(match => [match[1], match[2] !== undefined]), VIEWS.map(key => [key, key === 'categories']));
   assert.ok(html.includes('<label class="pick-l" for="insView"><span>Show</span><select id="insView">'));   // the toolbar's own dropdown (0.55)
@@ -274,7 +274,7 @@ test('an empty book: the server\u2019s sentence with its icon and the way to add
   const html = insightsPage(screen(data));
   assert.ok(html.includes('<div class="card"><div class="empty">') && text(html).includes('Nothing to show yet.'));
   assert.ok(html.includes('<button type="button" id="insAdd" class="primary">') && text(html).includes('New transaction'));
-  assert.deepEqual([count(html, 'id="insBody"'), count(html, 'id="insChart"'), count(html, '<option value="worth" selected>'), count(html.split('<select id="insView">')[1].split('</select>')[0], '<option ')], [0, 0, 1, 8]);
+  assert.deepEqual([count(html, 'id="insBody"'), count(html, 'id="insChart"'), count(html, '<option value="worth" selected>'), count(html.split('<select id="insView">')[1].split('</select>')[0], '<option ')], [0, 0, 1, 9]);
   assert.ok(html.includes('<option value="6m" selected>'));
 });
 

@@ -16,6 +16,11 @@ function standInRates(app) {
 // Imports the five files into `app` (signed in, on an empty book) and answers
 // the book as the files alone say it is (`today` is yyyy-MM-dd).
 async function importSamples(app, today) {
+  // What two people have to pay back (0.85): no file brings it, so it is typed in at the server, before the import's own reload.
+  for (const [person, reason, amount] of [['Priya', 'Train tickets for the long weekend away', '64.20'], ['Tomas', 'Dinner', '31']]) {
+    const answer = app.standIn.runtime.post({ action: 'create_owed', person, reason, amount, currency_code: 'GBP', owed_on: '2026-11-14' });
+    if (answer.ok !== true) throw new Error('create_owed: ' + answer.error);
+  }
   const page = app.page;
   const book = sampleBook({ rates: standInRates(app), today });
   await app.openSettings('data');

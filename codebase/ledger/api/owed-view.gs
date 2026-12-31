@@ -99,7 +99,7 @@ function viewOwed_(params) {
       note: missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the total. Fetch today\u2019s rates in Settings.',
       note_link: ratesLink_(),
       figures: order.length === 0 ? [] : [
-        { key: 'total', label: 'Still owed to you', text: money(roundMoney_(total), display), note: '' },
+        { key: 'total', label: 'Still owed to you', text: money(roundMoney_(total), display, 0), note: '' },
         { key: 'oldest', label: 'Owed longest', text: days === 0 ? 'Since today' : countText_(days, 'day', 'days'), note: people[order[0]].name },
       ],
       icon: OWED_ICON, add_label: words.add_label, empty_text: words.empty_text,

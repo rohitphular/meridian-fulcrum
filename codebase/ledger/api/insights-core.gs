@@ -48,6 +48,21 @@ function insightSpans_() {
   ];
 }
 
+// The calendar years with records (0.87), newest first, this one always among
+// them. `start` is the first month with a record, '' when that is not known.
+function insightYears_(start, current) {
+  const now = Number(current.slice(0, 4)), years = [];
+  for (let year = now; year >= (start === '' ? now : Number(start.slice(0, 4))); year--) {
+    years.push({ value: 'y' + year, label: year + (year === now ? ' so far' : ''), months: 0, days: 0, by: 'month', year: String(year), current: year === now });
+  }
+  return years;
+}
+
+// The year a review opens on: this one, and in January the one just ended.
+function insightYearFirst_(years, current) {
+  return (current.slice(5, 7) === '01' && years.length > 1 ? years[1] : years[0]).value;
+}
+
 // The tones a spending group is drawn in, in order; each is a design token.
 function insightGroupTones_() {
   return ['ember', 'slate', 'amber', 'teal', 'ink'];
@@ -55,6 +70,7 @@ function insightGroupTones_() {
 
 // The months of a span, oldest first, ending with `current`.
 function insightMonths_(span, current) {
+  if (span.year !== undefined) return MONTH_NAMES.map(function(name, i) { return span.year + '-' + twoDigits_(i + 1); }).filter(function(month) { return month <= current; });
   const months = [current];
   if (span.months === 0) {
     while (months[0].slice(5, 7) !== '01') months.unshift(previousMonth_(months[0]));
@@ -198,12 +214,10 @@ function buildInsightsView_(spanValue, display, today) {
 
 // Everything the cards (and, since 0.45, the single views of insight-view.gs)
 // are put together from: the pieces of the period, their income, spending and
-// net worth, and what the reader should be told first.
-function insightFacts_(spanValue, display, today) {
+// net worth, and what the reader should be told first. `yearly` (0.87): only
+// calendar years are offered.
+function insightFacts_(spanValue, display, today, yearly) {
   const has = function(object, key) { return Object.prototype.hasOwnProperty.call(object, key); };
-  const spans = insightSpans_();
-  const span = spans.filter(function(entry) { return entry.value === spanValue; })[0]
-    || spans.filter(function(entry) { return entry.value === INSIGHT_DEFAULT_SPAN; })[0];
   const current = today.slice(0, 7);
   const money = moneyFormatter_();
   const whole = function(amount) { return money(amount, display, 0); };
@@ -235,6 +249,10 @@ function insightFacts_(spanValue, display, today) {
   if (cutoffMonth === '' || reported.length > 0) {
     start = [firstInSheet].concat(cutoffMonth === '' ? [] : reported.slice(0, 1)).filter(function(month) { return month !== ''; }).sort()[0] || '';
   }
+  const years = insightYears_(start, current);
+  const spans = yearly === true ? years : insightSpans_().concat(years.filter(function(entry) { return !entry.current; }));
+  const usual = yearly === true ? insightYearFirst_(years, current) : INSIGHT_DEFAULT_SPAN;
+  const span = spans.filter(function(entry) { return entry.value === spanValue; })[0] || spans.filter(function(entry) { return entry.value === usual; })[0];
   // A period of days is cut into days or weeks, all of them drawn.
   const short = span.days > 0;
   const unit = insightUnit_(span.by);
@@ -347,7 +365,7 @@ function insightFacts_(spanValue, display, today) {
     });
     return { net: roundMoney_(net), owed: roundMoney_(owed), types: types, accounts: parts };
   };
-  const worths = months.map(function(month) {
+  const worthAt = function(month) {
     if (inSheet(month)) {
       const day = short ? insightPeriod_(month).to : month === current ? today : monthEnd_(month);
       const worth = worthOn(day);
@@ -360,7 +378,11 @@ function insightFacts_(spanValue, display, today) {
     if (report.generated_at > reportAt) reportAt = report.generated_at;
     if (Array.isArray(report.payload.missing_rates) && report.payload.missing_rates.length > 0) reportRates = true;
     return { month: month, gap: false, net: net, owed: owed, types: null, accounts: null };
-  });
+  };
+  const worths = months.map(worthAt);
+  // A year is measured from the end of the December before it, when there are records of that (0.87).
+  const december = yearly === true ? previousMonth_(months[0]) : '';
+  const eveOfYear = december === '' || start === '' || december < start ? null : worthAt(december);
   // Over a period of days the change is measured from the evening before it
   // began, so the first day's own income and spending are part of it.
   const eve = short ? insightDayPlus_(insightPeriod_(months[0]).from, -1) : '';
@@ -421,7 +443,7 @@ function insightFacts_(spanValue, display, today) {
 
 
   return {
-    spans: spans, span: span, short: short, unit: unit, months: months, flows: flows, known: known, worths: worths, opening: opening,
+    spans: spans, span: span, short: short, unit: unit, months: months, flows: flows, known: known, worths: worths, opening: opening, eveOfYear: eveOfYear,
     listMonths: listMonths, spentWith: spentWith, spentFor: spentFor, noPayee: noPayee, listTotal: listTotal, names: names, cardKinds: cardKinds,
     ratesMissing: Object.keys(noRate).length > 0 || reportRates, empty: empty, notes: notes, display: display, today: today, current: current,
     whole: whole, money: money, categories: categories, accountOf: accountOf, inSheet: inSheet, keyOf: keyOf, firstInSheet: firstInSheet,
@@ -435,7 +457,7 @@ function insightSub_(f) {
   const range = insightRange_(f.months), unit = f.unit;
   const todayWords = shortDay_(f.today).split(' ').slice(0, 2).join(' ');
   return f.short ? range + ', in ' + f.display + ', ' + unit.by + (unit.key === 'week' ? ' (Monday to Sunday)' : '') + '.' + (insightPeriod_(f.months[f.months.length - 1]).to === f.today ? ' Today, ' + todayWords + ', is not over.' : '')
-    : range + ', in ' + f.display + '. ' + monthOption_(f.current).label.split(' ')[0] + ' is up to today, ' + todayWords + '.';
+    : range + ', in ' + f.display + '.' + (f.months[f.months.length - 1] !== f.current ? '' : ' ' + monthOption_(f.current).label.split(' ')[0] + ' is up to today, ' + todayWords + '.');
 }
 
 // The page of six cards (view_insights), from the facts.

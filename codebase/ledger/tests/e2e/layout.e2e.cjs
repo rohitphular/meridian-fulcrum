@@ -318,7 +318,7 @@ const SHORT = [
 ];
 const INSIGHTS = ['Spending by category', 'Income and spending over time', 'Where the money went', 'By beneficiary', 'Top payees', 'Net worth over time', 'Debt', 'What changed'];
 
-test('Insights offers eight insights and seven periods, and each of the four short periods draws every insight with figures that make sense', attempt(() => app, async () => {
+test('Insights offers nine insights and seven periods, and each of the four short periods draws every insight with figures that make sense', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
   await app.open('insights');
@@ -326,7 +326,7 @@ test('Insights offers eight insights and seven periods, and each of the four sho
   await showSpan(app, '6m', 'six months');
   const start = await page.call(insightsNow);
   assert.deepEqual(start.spans, ['Last 7 days', 'Last week', 'Last 30 days', 'Last month', 'Last 6 months', 'Last 12 months', 'This year']);
-  assert.deepEqual(start.views, INSIGHTS);
+  assert.deepEqual(start.views, [...INSIGHTS.slice(0, 2), 'Year in review', ...INSIGHTS.slice(2)]);   // the review has years only (0.87)
   assert.deepEqual(start.pressed, ['6m']);
   for (const [span, label, pieces, sub] of SHORT) {
     await showSpan(app, span, label);
@@ -395,7 +395,7 @@ test('a new book shows the empty state for every insight and a short period too,
     await showInsight(bare, name);
     assert.equal(await page.eval('document.querySelectorAll("#insChart, #insTable").length'), 0, name);
     assert.ok((await page.eval('document.querySelector("#view .empty").textContent')).includes('Nothing to show yet.'), name);
-    assert.equal(await page.eval('document.querySelectorAll("#insView option").length'), 8, name);
+    assert.equal(await page.eval('document.querySelectorAll("#insView option").length'), 9, name);
   }
   await showInsight(bare, INSIGHTS[0]);
   await showSpan(bare, '6m', 'six months');

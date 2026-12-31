@@ -51,10 +51,11 @@ function _around() {
 }
 
 // The other insights over the period on screen, while Insights is in front (0.52): choosing one is then drawn at once.
+// One with periods of its own (the year in review) is asked for when it is chosen: its answer is no other period's.
 function _otherInsights() {
   const s = state.insights;
   if (state.section !== 'insights' || s.status !== 'ok' || !Array.isArray(s.data.views)) return [];
-  return s.data.views.filter(view => view !== null && typeof view === 'object' && typeof view.key === 'string' && view.selected !== true).map(view => LedgerAPI.viewInsight(view.key, s.span));
+  return s.data.views.filter(view => view !== null && typeof view === 'object' && typeof view.key === 'string' && view.selected !== true && view.own_period !== true).map(view => LedgerAPI.viewInsight(view.key, s.span));
 }
 
 // Each list is one request (core/batch.js); the next goes when the one before is back. What matters to the

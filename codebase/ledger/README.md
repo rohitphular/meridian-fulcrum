@@ -1180,6 +1180,18 @@ To put a copy back: empty database with the migrations applied, then
 `\copy <table> from '<folder>/<table>.csv' csv header` for each file, `accounts` and
 the lists before what refers to them.
 
+### Year in review (0.87)
+
+A view of **Insights** (`api/insight-year.gs`) over one calendar year: income, spending, debt
+cleared, interest and fees, and the change in net worth, with the year month by month. Every
+year that has records can be chosen; in January it opens on the year just ended. A year that
+is over can be chosen for the other views too.
+
+- Months that have left the sheet come from the reports, as everywhere in Insights.
+- Debt and net worth are measured from the end of the December before, or, in the first year,
+  from the end of the first month with a figure: an opening balance is no gain.
+- Debt cleared is how much less is owed, so new borrowing and interest added take away from it.
+
 ### Price rises, and what subscriptions cost in a year (0.86)
 
 `api/recurring-costs.gs`; nothing is stored.

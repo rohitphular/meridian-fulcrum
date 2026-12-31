@@ -137,7 +137,7 @@ for (const size of SIZES) {
       assert.equal(await shownIn(field), false, `Escape closes the form of ${key}`);
     }
     // An open row of every list that has them.
-    for (const key of ['accounts', 'recurring', 'forecast', 'goals', 'payees', 'beneficiaries', 'projects', 'categories']) {
+    for (const key of ['accounts', 'owed', 'recurring', 'goals', 'payees', 'beneficiaries', 'projects', 'categories']) {
       await app.open(key);
       await page.click('#view .row.tap');
       await page.waitFor(`document.querySelector('#view .row.tap[aria-expanded="true"]') !== null`, { message: `a row of ${key} to open` });

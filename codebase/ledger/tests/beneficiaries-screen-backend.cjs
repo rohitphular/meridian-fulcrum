@@ -260,7 +260,7 @@ test('By beneficiary is one of the insights: a ring with its legend, and the sam
   const data = s.insight('6m');
   const entry = data.views.find(view => view.key === 'beneficiaries');
   assert.deepEqual([entry.label, entry.icon, entry.selected, data.view, data.root], ['By beneficiary', 'user', true, 'beneficiaries', 'beneficiaries']);
-  assert.equal(data.views.length, 8);
+  assert.equal(data.views.length, 9);
   const node = data.nodes.beneficiaries;
   assert.equal(node.headline, 'Most of the ' + whole(ALL) + ' spent from Nov 2026 to Dec 2026 was for Rohit: ' + whole(SPENT.rohit.month + SPENT.rohit.before) + ' (' + Math.round((SPENT.rohit.month + SPENT.rohit.before) / ALL * 100) + '%).');
   assert.deepEqual(node.stats.map(stat => [stat.label, stat.text]), [['Spent', whole(ALL)], ['Most for', whole(SPENT.rohit.month + SPENT.rohit.before)], ['Then', whole(SPENT.reena.month)], ['Beneficiaries', '3']]);
@@ -328,8 +328,8 @@ test('with no spending in the period the view says so plainly; a period or view 
 });
 
 test('the version is 0.54, in the backend, the page and the worker', () => {
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.86';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.86';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.86';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.86');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.87';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.87';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.87';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.87');
 });
