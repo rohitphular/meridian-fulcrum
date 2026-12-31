@@ -23,6 +23,16 @@ function measure(phone, signedIn) {
     const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
     if (w > 4 && h > 4 && a.closest('.search, .chart, svg') === null) wrong.push(`one over the other: ${says(a)} and ${says(b)}`);
   }
+  // Two controls of different rows with no room between them. (Of those with an edge that is drawn: words alone have their room inside.)
+  const edged = n => { const box = n.closest('.search') ?? n; return n.matches('summary') === false && [n, box].some(one => parseFloat(getComputedStyle(one).borderBottomWidth) > 0); };
+  for (let i = 0; i < controls.length; i++) for (let j = i + 1; j < controls.length && j < i + 40; j++) {
+    const [a, x] = controls[i], [b, y] = controls[j];
+    if (a.parentElement === b.parentElement || a.contains(b) || b.contains(a) || a.closest('.row, .chart, svg, table') !== null || !edged(a) || !edged(b)) continue;
+    const [over, under] = x.top <= y.top ? [x, y] : [y, x], w = Math.min(x.right, y.right) - Math.max(x.left, y.left), gap = under.top - over.bottom;
+    if (w > 4 && gap < 4 && gap > -8) wrong.push(`touching: ${says(a)} and ${says(b)}, ${Math.round(gap)}px between them`);
+  }
+  // A card cut in two by the columns it stands in.
+  for (const card of view.querySelectorAll('.card')) if (seen(card) && card.getClientRects().length > 1) wrong.push(`a card in ${card.getClientRects().length} pieces: ${says(card)}`);
   // Rows of a form that are not full.
   for (const form of view.querySelectorAll('.form')) {
     if (!seen(form)) continue;

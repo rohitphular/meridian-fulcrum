@@ -140,7 +140,9 @@
 .cat-type+.cat-type{margin-top:18px}
 .cat-type-h{display:flex;align-items:center;gap:8px;margin:0 2px 10px;font:700 var(--text-sm)/1.4 var(--grotesk);letter-spacing:.06em;text-transform:uppercase}
 .cat-type-h .ic{width:18px;height:18px}
-.cat-groups{columns:380px;column-gap:14px}
+/* The groups of one type run in columns, each in one piece; one alone has the whole width. */
+.cat-groups{columns:440px;column-gap:14px}
+.cat-groups:has(>.card:only-child){columns:auto}
 .cat-groups>.card.cat-group{break-inside:avoid;margin:0 0 14px;padding:6px 14px 8px}
 .cat-group.shut{padding-bottom:6px}
 .cat-h{margin:0;font:inherit}

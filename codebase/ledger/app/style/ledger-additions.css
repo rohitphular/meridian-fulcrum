@@ -157,9 +157,7 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 /* a section of one card gives it the width of the body (0.53) */
 .set-cols.set-one{columns:auto}
 /* ...and a form in it keeps a readable width, from the left */
-/* a long list of short rows (Categories) runs in columns on a wide window; a row keeps its actions under it */
-@media(min-width:1100px){.wrap{padding-left:max(24px,var(--sal));padding-right:max(24px,var(--sar))}
-  #catList{columns:440px;column-gap:36px}#catList .row,#catList .row-acts{break-inside:avoid}#catList .day{break-after:avoid;break-inside:avoid}#catList .row-acts{break-before:avoid}}
+@media(min-width:1100px){.wrap{padding-left:max(24px,var(--sal));padding-right:max(24px,var(--sar))}}
 
 /* one head on every screen (0.41) */
 /* The title row: the h1 with its line on the left, what the screen can start on the right of the same row (the main button last, at the far right). */
@@ -260,9 +258,6 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
   .imp-reason{display:block;position:sticky;left:0;width:calc(100vw - 96px);max-width:520px;font-size:var(--text-base);color:var(--ink);overflow-wrap:anywhere}
 }
 
-/* Categories in columns: a group stays in one piece, its heading with its rows. */
-.cat-group{break-inside:avoid}
-.cat-group+.cat-group>.day:first-child{padding-top:16px}
 
 /* Accounts: a group's heading says how many accounts; its total is in the strip. */
 .acc-n{font-size:var(--text-base);white-space:nowrap}

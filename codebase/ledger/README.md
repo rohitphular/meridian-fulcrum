@@ -152,6 +152,8 @@ Budget's side column gains *Essential and discretionary* and *The month so far*.
 
 Pressed twice, or cut short, it does no harm: press it again, or sync again. To put one table back from a backup, use `\copy <table> FROM '<file>' WITH (FORMAT csv, HEADER)` in `psql`, parents before children. The sheet's own second way back is File, Version history: name a version first.
 
+**0.75: two faults the release pack's pictures showed.** A search in Categories on a wide window keeps the group it finds in one piece, over the whole width (it was cut in two between columns). On a phone, Select stands clear of the search in Transactions also when nothing is found. The pack now fails on both: a card in two pieces, and two controls that touch.
+
 **0.74: a deleted transaction is gone, and an account shows its transactions.** Recently deleted, Restore and the Undo after a delete are removed from the page and the server; the question before a delete says it cannot be undone. Every account, closed ones too, has **Show Transactions**: Transactions for the month at the top, narrowed to that account (`group` = `account:<id>`), with what came in and what went out in the account's own currency. Recurring's button has the same name. Months read from Postgres do the same (`jobs/views/home_links.py`).
 
 **0.72: one order for every screen.** Title, figures, search, "How this is worked out", list: Beneficiaries and Projects had the note above the search. The transaction form's button says "Add transaction", as every other form's does, in the server's words. The month at the top is not shown over a form. `tests/e2e/standard.e2e.cjs` holds every screen to the order and every form to its buttons.

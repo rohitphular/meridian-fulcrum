@@ -294,3 +294,35 @@ test('an empty list offers its one next action once; a tab of the browser says w
     assert.ok(await page.eval(`[...document.querySelectorAll('#view button.primary')].filter(b => b.getClientRects().length > 0).length`) <= 1, key + ': more than one main button');
   }
 }));
+
+test('a search in Categories keeps each group it finds in one piece, and one group alone has the whole width', attempt(() => app, async () => {
+  const page = app.page;
+  for (const width of [1100, 1440, 2000]) {
+    await at({ width, height: 900 }, 'categories');
+    await page.fill('#catQ', 'grocer');
+    await page.waitFor(`document.querySelectorAll('#catList .cat-group').length === 1`, { message: 'one group found' });
+    await app.idle();
+    const found = await page.eval(`[...document.querySelectorAll('#catList .cat-group')].map(n => ({ pieces: n.getClientRects().length, left: Math.round(n.closest('#catList').getBoundingClientRect().width - n.getBoundingClientRect().width) }))`);
+    assert.deepEqual(found, [{ pieces: 1, left: 0 }], `${width}px`);
+    await page.fill('#catQ', '');
+    await app.idle();
+    assert.equal(await page.eval(`[...document.querySelectorAll('#catList .cat-group')].filter(n => n.getClientRects().length > 1).length`), 0, `${width}px, every group`);
+  }
+  await assertSound(page, 'categories, a search');
+}));
+
+test('Transactions on a phone: with nothing found, Select still stands clear of the search under it', attempt(() => app, async () => {
+  const page = app.page;
+  for (const phone of PHONES) {
+    await at(phone, 'transactions');
+    await page.fill('#txQ', 'zzzz');
+    await page.waitFor(`/matches/.test(document.getElementById('txList').textContent) && document.querySelector('.tx-act>[data-mode]') !== null`, { message: 'nothing found, and Select' });
+    await app.idle();
+    const room = await page.eval(`document.getElementById('txQ').closest('.search').getBoundingClientRect().top - document.querySelector('.tx-act>[data-mode]').getBoundingClientRect().bottom`);
+    assert.ok(room >= 6, `${phone.width}px: ${room}px`);
+    await page.fill('#txQ', '');
+    await page.waitFor(`document.querySelector('#txList .row') !== null`, { message: 'the list again' });
+    await app.idle();
+  }
+  await assertSound(page, 'transactions, nothing found');
+}));

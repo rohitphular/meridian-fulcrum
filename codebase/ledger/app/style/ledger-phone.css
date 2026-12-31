@@ -23,6 +23,8 @@
   #txRoot,#catRoot{position:relative}
   .tx-filter>.tools-r,.cat-tools>.tools-r{position:absolute;top:0;right:0;flex:none}
   #txRoot:has(.tx-act>[data-mode])>.ph{padding-right:52px}
+  /* (As tall as what stands beside it, also with no line under the title.) */
+  #txRoot>.ph,#catRoot>.ph{min-height:44px}
   .cat-tools>.tools-r>button{border:0;background:none;color:var(--teal-text)}
 
   /* (With no month there, the app's name stands at the top, as on every other screen.) */

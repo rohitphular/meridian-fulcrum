@@ -178,10 +178,6 @@
   .rt.rt-budget .bud>.body>.t{white-space:normal}
 }
 
-/* ── Categories ───────────────────────────────────────────────────────────────
-   In columns every column starts at the same height: the first group's heading has the room the others have. */
-@media(min-width:1100px){#catList .cat-group:first-child>.day:first-child{padding-top:16px}}
-
 /* ── A screen being asked for again (0.48) ────────────────────────────────────
    After a save or a change of month the screen keeps what it shows until the fresh answer replaces it in place
    (core/paint.js): dimmed after a moment, so a quick answer changes nothing to the eye, and not to be pressed. */
@@ -340,7 +336,7 @@ input[type=file]::file-selector-button{font:500 var(--text-md) var(--grotesk);co
   .row,.rec-item,tr,.strip-i,.day+.row{break-inside:avoid}
   .day{break-after:avoid}
   .scroll,.ch-host{overflow:visible}
-  #catList{columns:auto}
+  .cat-groups{columns:auto}
   #view>*{opacity:1!important}
 }
 
