@@ -236,6 +236,9 @@ function lookOver(heading = true) {
   const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
   if (overflow > 0) wrong.push(`the page is ${overflow}px wider than the window`);
 
+  // A date field left to the browser is wider than its place on an iPhone, with its date in the middle (0.80). Chrome does not show it, so the cause is looked for.
+  for (const n of document.querySelectorAll('input[type="date"], input[type="datetime-local"]')) if (seen(n) && getComputedStyle(n).appearance !== 'none') wrong.push(`a date field an iPhone would draw its own way: ${named(n)}`);
+
   // Every control is at least 44px each way. Exempt: a link inside a sentence,
   // the skip link (off screen until it has the focus), and a tick box or radio
   // button whose label is the 44px target.

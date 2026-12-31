@@ -45,6 +45,8 @@ function measure(phone, signedIn) {
   // Every tile of a list has its icon, and every icon is drawn.
   for (const tile of view.querySelectorAll('.chip, .ico')) if (seen(tile) && tile.querySelector('svg') === null && tile.textContent.trim() === '') wrong.push('a tile without its icon');
   for (const svg of view.querySelectorAll('button svg, .chip svg')) if (seen(svg) && svg.childElementCount === 0) wrong.push(`an icon that is not drawn, in ${says(svg.closest('button, .chip'))}`);
+  // A date field left to the browser is wider than its place on an iPhone, with its date in the middle (0.80). Chrome does not show it, so the cause is looked for.
+  for (const n of view.querySelectorAll('input[type="date"], input[type="datetime-local"]')) if (seen(n) && getComputedStyle(n).appearance !== 'none') wrong.push(`a date field an iPhone would draw its own way: #${n.id}`);
   // A row says a thing once: no line under its title is there again in another.
   for (const row of view.querySelectorAll('.row > .body')) {
     const lines = [...row.querySelectorAll('.m')].filter(seen).map(n => n.textContent.replace(/\s+/g, ' ').trim()).filter(words => words.length > 3);

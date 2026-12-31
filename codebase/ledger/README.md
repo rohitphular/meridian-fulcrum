@@ -152,6 +152,8 @@ Budget's side column gains *Essential and discretionary* and *The month so far*.
 
 Pressed twice, or cut short, it does no harm: press it again, or sync again. To put one table back from a backup, use `\copy <table> FROM '<file>' WITH (FORMAT csv, HEADER)` in `psql`, parents before children. The sheet's own second way back is File, Version history: name a version first.
 
+**0.80: date fields fit their place on an iPhone.** Safari there draws a date field as a button of its own, 26px too wide and with the date in the middle. All of them (When, Tracking from, Starts, Ends, statement and valuation dates, Explore's From and To) now have the look of the other fields and a calendar at the end. Chrome's phone mode does not show this fault, so the tests look for its cause: a date field left to the browser's own look.
+
 **0.79: a description is said once while selecting on a phone.** The line under a title holds it already; the styles of a row being selected also showed the wide screen's copy below it. The release test now fails when a row says the same words twice.
 
 **0.78: a transaction kept on the device waits for a busy server.** When its answer is lost, a new transaction is kept on the device and sent again. If another change held the server at that moment (`busy_retry`), it was marked as refused and not sent again by itself; now it waits and is tried again, as when the server cannot be reached (`core/outbox.js`). Google can hold one save for as long as six minutes, which the first live release test met.
