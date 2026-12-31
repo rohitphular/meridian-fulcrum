@@ -1180,6 +1180,23 @@ To put a copy back: empty database with the migrations applied, then
 `\copy <table> from '<folder>/<table>.csv' csv header` for each file, `accounts` and
 the lists before what refers to them.
 
+### Payoff planner on Debts (0.84)
+
+*What if you paid more?* takes an extra amount a month in the display currency and
+says, for each open debt, when it is cleared and what interest it costs, now and with
+the extra (`preview_payoff`, `api/payoff-core.gs`). It writes nothing.
+
+- Interest is worked out once a month on what is owed, then the repayment comes off.
+  The repayment is the debt's running monthly recurring transactions. Both answers come
+  from the same function (`payoffRun_`).
+- Each debt is answered as if the whole extra went to it alone.
+- **Pay first** is the highest rate. A long debt can still show the larger saving,
+  because the extra is paid for longer.
+- A debt with no rate counts no interest and says so. A repayment that does not cover
+  the interest says the debt is never cleared.
+- When the schedule's own end is more than a month away from the date worked out here,
+  the line says so.
+
 ### Forecast (0.83)
 
 What each bank and cash account is expected to hold over the next 30, 60 or 90 days

@@ -403,3 +403,20 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 /* Forecast (0.83): an account with what it holds now, what comes and goes, its lowest day and the last. */
 @media(min-width:1280px){.rt.rt-forecast{--rt-grid:minmax(0,1.5fr) repeat(3,minmax(96px,.8fr)) minmax(150px,1.2fr);--rt-end:136px}
   .rt.rt-forecast .amt small{display:none}}
+
+/* Debts, the payoff planner (0.84): the amount and its button on one line; each debt says its sentences in full. */
+.plan-f{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.plan-f .field{flex:0 1 240px;margin:0}
+.plan-f+.facts{margin-top:8px}
+.plan-t{font-weight:600;margin:14px 0 4px}
+#planAnswer>.rows{margin:12px 0}
+.plan-r{align-items:flex-start}
+.plan-r .m{display:block;-webkit-line-clamp:none;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.plan-r .t{white-space:normal}
+@media(max-width:719px){
+  .plan-f .field,.plan-f>button{flex:1 1 100%}
+  /* The sentences take the width, and what is saved stands under them. */
+  .plan-r{flex-wrap:wrap}
+  .plan-r .body{flex:1 1 calc(100% - 60px)}
+  .plan-r .amt{flex:1 1 100%;padding-left:50px;text-align:left;display:flex;gap:8px;align-items:baseline}
+}

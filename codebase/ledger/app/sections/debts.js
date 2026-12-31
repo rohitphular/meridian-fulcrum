@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw, fill } from '../core/paint.js';
+import { draw, fill, focusNext } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { pageHead, statStrip, disclosure, badge, badges, cardHead, progressBar, card, chip, message, emptyState, button, icon, warning } from '../core/ui.js';
@@ -45,6 +45,7 @@ export function debtsPage(s) {
     + (d.debts.length === 0
       ? `<div class="card">${emptyState(d.empty_icon, d.empty_text, add === null ? '' : button(add.label, { iconName: add.icon, data: { add: 'debt' } }))}</div>`
       : `<div class="debts">${d.debts.map(debt => _debt(debt, s.open === debt.id, d.actions ?? [])).join('')}</div>`)
+    + _planner(d.planner, s.plan ?? null)
     + _timeline(d.timeline)
     + _source(d.report);
 }
@@ -70,6 +71,31 @@ function _debt(debt, open, actions) {
     + (debt.more === '' ? '' : `<p class="facts mut">${esc(debt.more)}</p>`)
     + (open ? `<div class="row-acts goal-acts">${actions.map(one => button(one.label, { iconName: one.icon, data: { act: one.key, id: debt.id } })).join('')}</div>` : '')
     + '</div>';
+}
+
+// What paying more each month would do (0.84): the amount, then each debt as the server worked it out.
+function _planner(words, plan) {
+  if (words === null || typeof words !== 'object' || typeof words.title !== 'string') return '';
+  const busy = plan?.status === 'loading', wrong = plan?.status === 'failed', answer = plan?.status === 'ok' ? plan.data : null;
+  return `<div class="card" id="debtPlan">${cardHead(words.title)}<form id="planForm" class="plan-f" novalidate><div class="field"><label for="planExtra">${esc(words.label)}</label>`
+    + `<input id="planExtra" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(plan?.extra ?? '')}" aria-describedby="planHint"${wrong ? ' aria-invalid="true"' : ''}></div>`
+    + `<button type="submit" class="primary" id="planAsk"${busy ? ' disabled' : ''}>${icon('scales')}${esc(words.button)}</button></form>`
+    + `<p class="facts mut" id="planHint">${esc(words.hint)}</p>`
+    + (wrong ? message('err', plan.message) : '')
+    + (answer === null ? '' : `<div id="planAnswer" role="status"><p class="plan-t">${esc(answer.title)}</p><p class="facts">${esc(answer.advice)}</p>${answer.note === '' ? '' : warning(answer.note, answer.note_link)}`
+      + `<div class="rows">${answer.rows.map(row => _planned(row, answer.first_label)).join('')}</div>${answer.how.map(line => `<p class="facts mut">${esc(line)}</p>`).join('')}</div>`)
+    + '</div>';
+}
+
+function _planned(row, first) {
+  return `<div class="row plan-r">${chip(row.icon)}<div class="body"><div class="t">${esc(row.name)} ${row.first ? badge(first, 'positive') : ''}</div>`
+    + row.lines.map(line => `<div class="m">${esc(line)}</div>`).join('')
+    + `</div><div class="amt">${esc(row.amount_text)}<small>${esc(row.amount_note)}</small></div></div>`;
+}
+
+export function planReadable(data) {
+  return data !== null && typeof data === 'object' && [data.title, data.advice, data.first_label, data.note].every(one => typeof one === 'string') && Array.isArray(data.how)
+    && Array.isArray(data.rows) && data.rows.every(row => row !== null && typeof row === 'object' && typeof row.name === 'string' && Array.isArray(row.lines));
 }
 
 // One bar per debt from today to its end, and under it what that frees.
@@ -102,12 +128,29 @@ function _attachEvents() {
     if (row !== null) _toggle(row.dataset.open);
   });
 
+  el('planForm')?.addEventListener('submit', e => { e.preventDefault(); if (state.debts.plan?.status !== 'loading') _plan(el('planExtra').value); });
+  // What is typed is kept through a redraw; an answer to another amount stays until it is asked again.
+  el('planExtra')?.addEventListener('input', e => { if (state.debts.plan?.status !== 'loading') state.debts.plan = { ...(state.debts.plan ?? { status: 'idle', data: null, message: '' }), extra: e.target.value }; });
+
   el('debtRoot').addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
     e.preventDefault();
     _toggle(e.target.dataset.open);
   });
+}
+
+async function _plan(extra) {
+  const plan = { extra, status: 'loading', data: null, message: '' };
+  state.debts.plan = plan;
+  _repaint();
+  const response = await LedgerAPI.previewPayoff(extra);
+  // Asked again, or the figures were loaded again, while this was on its way.
+  if (state.debts.plan !== plan) return;
+  const data = response.ok === true ? response.data : null;
+  state.debts.plan = planReadable(data) ? { extra, status: 'ok', data, message: '' } : { extra, status: 'failed', data: null, message: response.ok === true ? UNREADABLE : response.message };
+  focusNext('#planExtra');
+  _repaint();
 }
 
 function _openForm(id, title) {
@@ -126,15 +169,16 @@ function _toggle(id) {
 async function _load() {
   const ticket = ++_ticket;
   const open = state.debts.open ?? null;
-  state.debts = { status: 'loading', data: null, message: '', open };
+  const plan = state.debts.plan ?? null;
+  state.debts = { status: 'loading', data: null, message: '', open, plan };
   _repaint();
   const response = await LedgerAPI.viewDebts(state.month ?? '');
   // The month was changed while this was on its way: the newer request draws the screen.
   if (ticket !== _ticket) return;
   const data = response.ok === true ? response.data : null;
   state.debts = debtsReadable(data)
-    ? { status: 'ok', data, message: '', open: state.debts.open ?? null }
-    : { status: 'failed', data: null, message: response.ok === true ? UNREADABLE : response.message, open: state.debts.open ?? null };
+    ? { status: 'ok', data, message: '', open: state.debts.open ?? null, plan: state.debts.plan ?? null }
+    : { status: 'failed', data: null, message: response.ok === true ? UNREADABLE : response.message, open: state.debts.open ?? null, plan: null };
   _repaint();
 }
 

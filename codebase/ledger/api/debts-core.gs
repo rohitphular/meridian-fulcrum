@@ -403,6 +403,8 @@ function viewDebts_(params) {
         Object.keys(debt).forEach(function(key) { if (key.charAt(0) !== '_') sent[key] = debt[key]; });
         return sent;
       }),
+      // What paying more would do: asked on this screen, answered by preview_payoff (payoff-core.gs, 0.84).
+      planner:    payoffWords_(debts.some(function(debt) { return Number(debt.owed) > 0; }), display),
       timeline: {
         show:  timelineRows.length > 0 || later.length > 0,
         title: 'When each debt ends',

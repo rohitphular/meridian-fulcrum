@@ -55,3 +55,26 @@ for (const size of [DESKTOP, PHONE]) {
     assert.equal(await page.eval(`document.querySelectorAll('#fcRoot .msg.warn').length`), 0);
   }));
 }
+
+test('Debts, the payoff planner (0.84): an amount and Enter; the figures, a refusal that keeps what was typed, and the keyboard stays there', attempt(() => app, async () => {
+  const page = app.page;
+  for (const size of [DESKTOP, PHONE]) {
+    await page.setViewport(size.width, size.height);
+    await app.open('debts');
+    await page.locate('#planExtra');
+    await page.fill('#planExtra', '1.234');
+    await page.press('Enter');
+    await app.says('#debtPlan', 'An amount has at most two decimal places');
+    await app.settled();
+    assert.deepEqual(await page.eval(`[document.activeElement.id, document.activeElement.value]`), ['planExtra', '1.234']);
+    await page.fill('#planExtra', '50');
+    await page.click('#planAsk');
+    await app.says('#planAnswer', 'With \u00a350 more a month');
+    await app.settled();
+    await assertSound(page, `Debts with a plan at ${size.width}px`);
+    assert.ok(await page.eval(`document.querySelectorAll('#planAnswer .row').length`) > 0);
+    // A row opened, and the plan is still there.
+    await page.click('#debtRoot .debts .row.tap');
+    assert.equal(await page.eval(`document.getElementById('planExtra').value + (document.getElementById('planAnswer') !== null)`), '50true');
+  }
+}));

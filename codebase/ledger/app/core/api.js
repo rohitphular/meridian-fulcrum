@@ -379,12 +379,8 @@ export const LedgerAPI = {
   updateTransaction: fields => _post({ action: 'update_transaction', ...fields }),
   deleteTransaction: (id, expectedUpdatedAt) => _post({ action: 'delete_transaction', id, expected_updated_at: expectedUpdatedAt }),
 
-  // Many at once, and what was deleted, since 0.34. `rows` is [{ id,
-  // expected_updated_at }], each with the updated_at the list last showed.
-  // previewBulk asks what the selection can be changed to (`change` is the key
-  // of the action pressed); it is a POST because of what it carries, and
-  // changes nothing. bulkUpdate sends `change`: { subcategory_key } or
-  // { payee_name }. Both changes carry a request_id, so one sent twice is done once.
+  // Many at once (0.34). `rows` is [{ id, expected_updated_at }]. previewBulk asks what the selection can be changed to (`change` is the key of
+  // the action) and changes nothing. bulkUpdate sends { subcategory_key } or { payee_name }. A request_id makes a change sent twice happen once.
   previewBulk:             (rows, change) => _post({ action: 'preview_bulk', rows, change }),
   bulkUpdateTransactions:  (rows, change, requestId) => _post({ action: 'bulk_update_transactions', rows, change, request_id: requestId }),
   bulkDeleteTransactions:  (rows, requestId) => _post({ action: 'bulk_delete_transactions', rows, request_id: requestId }),
@@ -414,9 +410,7 @@ export const LedgerAPI = {
   createRecurring: fields => _post({ action: 'create_recurring', ...fields }),
   updateRecurring: fields => _post({ action: 'update_recurring', ...fields }),
   stopRecurring:   (id, expectedUpdatedAt) => _post({ action: 'stop_recurring', id, expected_updated_at: expectedUpdatedAt }),
-  // One expected occurrence (0.42): `date` is the day it falls on. Skip leaves
-  // it out and unskip takes that back; link ties a transaction that is already
-  // there to it ("It is this one") instead of saving a second from Confirm.
+  // One expected occurrence (0.42), by its day: skip leaves it out, unskip takes that back; link ties a transaction already there to it.
   skipRecurring:   (id, date) => _post({ action: 'skip_recurring', id, date }),
   unskipRecurring: (id, date) => _post({ action: 'unskip_recurring', id, date }),
   // "Not this one" on an occurrence a transaction stood for without Confirm, and its Undo (0.43).
@@ -427,9 +421,7 @@ export const LedgerAPI = {
   // Debts (task 13). `month` is yyyy-MM; '' means this month.
   viewDebts: month => _get(_filled({ action: 'view_debts', month })),
 
-  // One insight at a time, since 0.45: `view` is one of the server's views,
-  // `span` one of its periods; '' for either asks for the server's own. The
-  // answer holds every level a click can open, so nothing more is asked for.
+  // One insight at a time (0.45): `view` and `span` are the server's; '' asks for its own. The answer holds every level a click can open.
   viewInsight: (view, span) => _get(_filled({ action: 'view_insight', view, span })),
 
   // Reports (task 17). `period` is yyyy-MM or 'all'; '' means the report's
@@ -441,24 +433,20 @@ export const LedgerAPI = {
   copyBudget: month => _post({ action: 'copy_budget', month }),
   setBudget:  (subcategoryKey, amount, month, notes) => _post({ action: 'set_budget', subcategory_key: subcategoryKey, amount, month, ...(notes === undefined ? {} : { notes }) }),
 
-  // Bank statements, since 0.29. `fields` is { account_id, text (the file as it
-  // was read, never parsed here), mapping? }; a commit adds preview_id, the
-  // rows chosen and the import's request_id. The preview changes nothing.
+  // Bank statements (0.29). `fields` is { account_id, text (the file as read), mapping? }; a commit adds preview_id, the rows chosen and a request_id.
   viewImport:    () => _get({ action: 'view_import' }),
   previewImport: fields => _post({ action: 'preview_import', ...fields }),
   commitImport:  fields => _post({ action: 'commit_import', ...fields }),
-  // A file of named columns (0.40): `type` says which kind, `text` is the file
-  // as it was read. The preview changes nothing; the import sends the same
-  // two with the preview's id and a request_id.
+  // A file of named columns (0.40): `type` says which kind, `text` is the file as read; the import adds the preview's id and a request_id.
   previewImportFile: fields => _post({ action: 'preview_import_file', ...fields }),
   commitImportFile:  fields => _post({ action: 'commit_import_file', ...fields }),
 
-  // Reconcile, since 0.32. `fields` is { account_id, statement_date,
-  // statement_balance }; a save adds `replace` and the form's request_id. The
-  // comparison is a POST (a balance never goes in an address) and changes nothing.
+  // Reconcile (0.32). `fields` is { account_id, statement_date, statement_balance }; a save adds `replace` and a request_id. The previews here are
+  // POSTs because an amount never goes in an address; they change nothing. previewPayoff is the planner on Debts (0.84).
   viewReconcile:      accountId => _get({ action: 'view_reconcile', account_id: accountId }),
   previewReconcile:   fields => _post({ action: 'preview_reconcile', ...fields }),
   saveReconciliation: fields => _post({ action: 'save_reconciliation', ...fields }),
+  previewPayoff: extra => _post({ action: 'preview_payoff', extra }),
 
   // Forecast, since 0.83: `span` is '30', '60' or '90' days.
   viewForecast:  (span = '') => _get(_filled({ action: 'view_forecast', span })),

@@ -116,6 +116,7 @@ function postReads_() {
     preview_import_file: previewImportFile_,
     preview_reconcile: previewReconcile_,
     preview_bulk: previewBulk_,
+    preview_payoff: previewPayoff_,
   };
 }
 
