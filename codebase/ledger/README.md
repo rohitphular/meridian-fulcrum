@@ -1180,6 +1180,18 @@ To put a copy back: empty database with the migrations applied, then
 `\copy <table> from '<folder>/<table>.csv' csv header` for each file, `accounts` and
 the lists before what refers to them.
 
+### Price rises, and what subscriptions cost in a year (0.86)
+
+`api/recurring-costs.gs`; nothing is stored.
+
+- **Alerts** names recurring spending whose last payment was dearer than the one before, for
+  30 days: from what, to what, on which day, and how much more in a year. The price must have
+  stood still before, so a bill that differs every month is not named. When the payment
+  before has left the sheet, the expected amount stands in for it.
+- **Recurring** ends with *Subscriptions in a year*: streaming, apps, gym, internet, phone and
+  TV licence (`SUBSCRIPTION_KEYS`) over the next twelve months, dearest first, each at what was
+  paid last, with all recurring spending beside them. End dates and skipped days count.
+
 ### Owed to you (0.85)
 
 **Owed** in the menu keeps count of what other people have to pay back (tab `owed`,

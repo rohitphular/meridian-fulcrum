@@ -365,7 +365,7 @@ test('Recurring is asked for again after every change and every change of month;
   const body = event => main.split(`addEventListener('${event}'`)[1].split('});')[0];
   assert.ok(body('lg:reload').includes("state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null };"));
   assert.ok(body('lg:month').includes("state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null };"));
-  assert.ok(read('app/core/state.js').includes("recurring: { status: 'idle', data: null, message: '', open: null, allOpen: false, form: null },"));
+  assert.ok(read('app/core/state.js').includes("recurring: { status: 'idle', data: null, message: '', open: null, allOpen: false, yearOpen: false, form: null },"));
   const source = read('app/sections/recurring.js');
   assert.ok(source.includes("if (state.recurring.status === 'idle') _load();"));
   assert.ok(source.includes("LedgerAPI.viewRecurring(state.month ?? '')") && source.includes('if (ticket !== _ticket) return;'));

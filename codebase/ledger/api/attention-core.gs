@@ -2,7 +2,7 @@
 // LEDGER — Alerts: the one list of things to act on, shown by the bell in the
 // header (a drawer), by the Alerts screen and as the installed app's badge.
 //   view_attention   the list, its groups, its count, and Home's Goals card
-// Seven kinds, in this order:
+// Eight kinds, in this order:
 //   sheet     a row of the sheet that was changed by hand into something the
 //             screens cannot count (sheet-check.gs, 0.51)
 //   overdue   a recurring transaction whose day has passed and is still
@@ -13,6 +13,8 @@
 //   due       one that falls today or in the next ATTENTION_DAYS days
 //   reconcile an account that no longer matches its latest statement
 //   goal      a goal that has fallen behind, then one that is reached
+//   rise      recurring spending whose price went up in the last 30 days
+//             (recurring-costs.gs, 0.86)
 //   sync      the last finished sync is more than ATTENTION_SYNC_DAYS days old,
 //             so what was entered since is in no backup (0.81)
 // A repayment to a debt is one of the recurring transactions: it is worded as
@@ -38,7 +40,7 @@ const ATTENTION_GROUPS = [
   { key: 'fix',     title: 'To fix',    words: 'to fix',    kinds: ['sheet'] },
   { key: 'overdue', title: 'Overdue',   words: 'overdue',   kinds: ['overdue'] },
   { key: 'due',     title: 'Coming up', words: 'coming up', kinds: ['short', 'due'] },
-  { key: 'check',   title: 'To check',  words: 'to check',  kinds: ['reconcile', 'sync'] },
+  { key: 'check',   title: 'To check',  words: 'to check',  kinds: ['reconcile', 'rise', 'sync'] },
   { key: 'goals',   title: 'Goals',     words: 'on goals',  kinds: ['goal'] },
 ];
 
@@ -183,7 +185,7 @@ function viewAttention_() {
 
   // A row of the sheet the screens cannot count as it stands comes first (sheet-check.gs, 0.51).
   // A book whose accounts tab is gone is not started either, and says so (0.52).
-  const items = attentionSheet_().concat(started ? attentionRecurring_(recurring, accounts, today, money).concat(attentionShort_(accounts, recurring, today, money)) : [])
+  const items = attentionSheet_().concat(started ? attentionRecurring_(recurring, accounts, today, money).concat(attentionShort_(accounts, recurring, today, money), attentionRises_(accounts, recurring, today, money)) : [])
     .concat(attentionAccounts_(accounts, money), started ? attentionSync_(today) : [], attentionGoals_(open))
     .sort(function(a, b) {
       if (a._rank !== b._rank) return a._rank - b._rank;

@@ -162,7 +162,7 @@ test('link_recurring ties the transaction that is there to the occurrence: it ga
   assert.deepEqual([rows.length, rows[0].recurring_id, rows[0].from_amount], [1, id, 1025]);
   const row = w.row(id);
   assert.deepEqual([row.status, row.badge, row.small_text, row.confirm], ['done', { label: 'done', tone: 'positive' }, 'actual \u00a31,025.00', null]);
-  assert.equal(w.attention().count, 0);
+  assert.deepEqual(w.attention().items.map(item => item.kind), ['rise'], 'dearer than the 1,000 expected, and nothing is due (0.86)');
 });
 
 test('link_recurring refuses what it cannot tie: an unknown transaction or day, one from another month, one that confirms something already', () => {

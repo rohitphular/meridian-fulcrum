@@ -8,6 +8,7 @@ import { importButton } from './import-table.js';
 import { pageHead, statStrip, disclosure, badge, badges, card, kindChip, message, emptyState, button, icon, showMsg, listColumns, recordHead, recordCells, cardHead, warning } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 import { projectField } from './project-field.js';
+import { subscriptionsCard, subscriptionsReadable } from './recurring-year.js';
 import { chosenSides, blocked, needsSecond, payeeList, startConfirm, newRequestId } from './add.js';
 
 // Answers that mean the form on screen is out of date: the screen is loaded again.
@@ -36,6 +37,7 @@ export function recurringReadable(data) {
   const form = data !== null && typeof data === 'object' ? data.form : null;
   return form !== null && typeof form === 'object' && Array.isArray(data.figures) && Array.isArray(data.rows) && Array.isArray(data.actions)
     && data.all !== null && typeof data.all === 'object' && Array.isArray(data.all.items)
+    && subscriptionsReadable(data.subscriptions)
     && Array.isArray(form.subcategory_keys) && Array.isArray(form.kinds) && Array.isArray(form.frequencies)
     && Array.isArray(form.weekdays) && Array.isArray(form.months)
     && form.defaults !== null && typeof form.defaults === 'object' && form.ends_by_account !== null && typeof form.ends_by_account === 'object';
@@ -109,6 +111,7 @@ export function recurringPage(r, options) {
   if (categories.length === 0) return head + card('', emptyState(d.empty_icon, d.form.empty_text));
   return head
     + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text, r.form === null ? button(d.add_label, { iconName: 'plus', data: { add: 'recurring' } }) : '') : `<div class="list rec-list${listColumns(d).length < 2 ? '' : ' rt rt-recurring'}">${recordHead(d)}${d.rows.map(row => _row(row, r, d)).join('')}</div>`}</div>`
+    + subscriptionsCard(d.subscriptions, r.yearOpen)
     + (d.all.items.length === 0 ? '' : `<details class="card fold" id="recAll"${r.allOpen ? ' open' : ''}><summary>${esc(d.all.title)} ${badge(d.all.count_text)}</summary>`
       + `<div class="list">${d.all.items.map(item => _itemRow(item, r, d)).join('')}</div></details>`);
 }
@@ -124,12 +127,9 @@ export function occurrenceActs(row) {
     .map(act => button(act.label, { iconName: typeof act.icon === 'string' ? act.icon : '', data: { act: act.key, id: row.id, date: row.date } })).join('');
 }
 
-// One expected item: the day, the name over one muted line, its status, and
-// the expected amount with the actual under it once done. One rule for what
-// can be done with a row (0.46): a tap, or Enter, opens it on the server's
-// sentence about it and everything it can do (skip it, edit it, untie it); the
-// three dots at its end say so. Only what the row is waiting for stands
-// beside it without a tap: Confirm, on a row that is due.
+// One expected item. A tap, or Enter, opens it on the server's sentence about
+// it and everything it can do (0.46). Only Confirm, on a row that is due,
+// stands beside it without a tap.
 function _row(row, r, d) {
   const open = r.open === row.key;
   const confirm = row.confirm === null ? '' : button(row.confirm.label, { iconName: row.confirm.icon, data: { confirm: row.key } });
@@ -230,8 +230,7 @@ function _form(r, d, addForm, categories, limits) {
 const _categories = () => recurringCategories(state.recurring.data.form, state.options.data.add_form);
 
 // Before the form is drawn: a new form gets its draft once the lists are
-// there, and a new one's Ends follows the account money goes into until Ends
-// is typed in.
+// there, and a new one's Ends follows the account until Ends is typed in.
 function _settle() {
   const r = state.recurring;
   const f = r.form;
@@ -251,6 +250,7 @@ function _settle() {
 function _capture() {
   // (The fold is as the page shows it, whether or not its `toggle` has been heard yet: 0.50.)
   if (typeof el('recAll')?.open === 'boolean') state.recurring.allOpen = el('recAll').open;
+  if (typeof el('recYear')?.open === 'boolean') state.recurring.yearOpen = el('recYear').open;
   const f = state.recurring.form;
   if (f === null || f.draft === null || el('recForm') === null) return;
   el('recForm').querySelectorAll('[data-field]').forEach(input => { f.draft[input.dataset.field] = input.value.trim(); });
@@ -433,7 +433,7 @@ function _attachEvents() {
   });
 
   // The list of everything keeps its fold through a redraw. `toggle` does not bubble.
-  root.addEventListener('toggle', e => { if (e.target.id === 'recAll') state.recurring.allOpen = e.target.open; }, true);
+  root.addEventListener('toggle', e => { if (e.target.id === 'recAll') state.recurring.allOpen = e.target.open; if (e.target.id === 'recYear') state.recurring.yearOpen = e.target.open; }, true);
 
   root.addEventListener('submit', e => {
     e.preventDefault();

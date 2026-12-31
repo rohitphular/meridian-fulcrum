@@ -100,11 +100,11 @@ export const state = {
 
   // Recurring for `month` (view_recurring). `open` is the key of the row
   // showing its actions; `allOpen` is the list of everything set up being
-  // unfolded. `form` is null or { id (null for a new one), sub (the
+  // unfolded, `yearOpen` what subscriptions take in a year. `form` is null or { id (null for a new one), sub (the
   // subcategory a new one starts on, or null), draft (null until the lists
   // have arrived), error, stopping (asking "Stop?"), endTouched (Ends was
   // typed, so it no longer follows the account) }.
-  recurring: { status: 'idle', data: null, message: '', open: null, allOpen: false, form: null },
+  recurring: { status: 'idle', data: null, message: '', open: null, allOpen: false, yearOpen: false, form: null },
 
   // Debts as of today, with the cost of debt for `month` (view_debts).
   // `plan`, once asked: the payoff planner's { extra, status, data, message } (0.84).

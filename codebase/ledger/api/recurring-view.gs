@@ -267,6 +267,12 @@ function viewRecurring_(params) {
     if (account !== null && endOn !== '' && accountTypeKey_(account) === LIABILITY_TYPE) endsByAccount[String(account.id)] = endOn;
   });
 
+  // What the next twelve months take (recurring-costs.gs, 0.86), whatever month is looked at.
+  const yearly = yearlyCost_(recurring, book, categories, today, money, inDisplay, function(row) {
+    const id = textOf_(row.from_account_id);
+    return Object.prototype.hasOwnProperty.call(accountOf, id) ? textOf_(accountOf[id].currency_code) : display;
+  });
+
   const missing = Object.keys(noRate);
   // What Commitments is made of, and what is left out of it so that it is counted once.
   const commitmentsDetail = 'bills and debt repayments' + (split.cards > 0 ? '; ' + money(split.cards, display, 0) + ' to ' + split.words + ' is already counted as bills' : '')
@@ -292,7 +298,8 @@ function viewRecurring_(params) {
         skippedCount === 0 ? '' : skippedCount + ' skipped in ' + monthOption.label + (skippedCount === 1 ? ' is' : ' are') + ' left out of the figures.',
         // Shown to the whole unit, each rounded on its own: when they do not add up on screen, the sum is said to the penny (0.49).
         display === GOLD_CODE || whole(income) - whole(commitments) === whole(left) ? ''
-          : 'Each figure is rounded on its own. To the penny: ' + money(income, display) + ' \u2212 ' + money(commitments, display) + ' = ' + money(left, display) + '.']),
+          : 'Each figure is rounded on its own. To the penny: ' + money(income, display) + ' \u2212 ' + money(commitments, display) + ' = ' + money(left, display) + '.',
+        yearly === null ? '' : yearly.how]),
       columns: [
         screenColumn_('date', 'Date', { kind: 'lead' }), screenColumn_('name', 'Name'), screenColumn_('category', 'Category'), screenColumn_('account', 'Account'),
         screenColumn_('frequency', 'Frequency'), screenColumn_('status', 'Status'), screenColumn_('amount', 'Amount', { numeric: true }), screenColumn_('actions', 'Actions', { kind: 'actions' }),
@@ -316,6 +323,7 @@ function viewRecurring_(params) {
       import_action: importEntry_('recurring'),
       actions:    recurringActions_(),
       rows:       rows,
+      subscriptions: yearly === null ? null : { title: yearly.title, count_text: yearly.count_text, text: yearly.text, rows: yearly.rows },
       all:        { title: 'Everything set up', count_text: String(items.length), items: items },
       form: {
         subcategory_keys: usable.map(function(row) { return textOf_(row.subcategory_key); }),
