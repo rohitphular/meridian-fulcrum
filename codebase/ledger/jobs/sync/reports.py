@@ -16,7 +16,8 @@ from typing import Any
 from py_logging import get_logger
 
 import database.store as store
-from reports.build import CARRIED, PAYLOAD_LIMIT, REPORTS, payload_size
+from reports.archive import ARCHIVE
+from reports.build import CARRIED, PAYLOAD_LIMIT, REPORTS, older_transactions, payload_size
 from sync.checkpoint import StepFailure
 from sync.pull import count_text
 from views.figures import DISPLAY_FALLBACK
@@ -24,13 +25,17 @@ from views.figures import DISPLAY_FALLBACK
 logger = get_logger(__name__)
 
 
-def build_reports(conn: Any, today: date) -> list[tuple[str, str, dict[str, Any]]]:
-    """Every report's rows as (report_key, period, payload), in the display currency PostgreSQL holds."""
+def _display(conn: Any) -> str:
     try:
         with conn.cursor() as cursor:
-            display = store.setting(cursor, "display_currency") or DISPLAY_FALLBACK
+            return store.setting(cursor, "display_currency") or DISPLAY_FALLBACK
     finally:
         conn.rollback()
+
+
+def build_reports(conn: Any, today: date) -> list[tuple[str, str, dict[str, Any]]]:
+    """Every report's rows as (report_key, period, payload), in the display currency PostgreSQL holds."""
+    display = _display(conn)
     rows = []
     for key, build in {**REPORTS, **CARRIED}.items():
         for period, payload in build(conn, today, display):
@@ -44,6 +49,13 @@ def build_reports(conn: Any, today: date) -> list[tuple[str, str, dict[str, Any]
 def reports(conn: Any, backend: Any, today: date, generated_at: datetime) -> str:
     """Returns the sentence for the step."""
     rows = build_reports(conn, today)
+    # The older transactions first: the report that counts them says the tab is whole. Without that
+    # report (nothing has left the sheet) there is no tab to write.
+    if any(key == ARCHIVE for key, _, _ in rows):
+        older = older_transactions(conn, today, _display(conn))
+        if backend.write_archive(older) != len(older):
+            logger.error(f"reports: passed=false archive={len(older)}")
+            raise StepFailure("The sheet did not take every older transaction that was sent. Sync again.")
     try:
         with conn.cursor() as cursor:
             store.replace_reports(cursor, generated_at, rows)

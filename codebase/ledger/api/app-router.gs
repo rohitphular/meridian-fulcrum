@@ -18,6 +18,7 @@ function getActions_() {
     view_settings: viewSettings_,
     view_accounts: viewAccounts_,
     view_transactions: viewTransactions_,
+    view_all_transactions: viewAllTransactions_,
     view_months: viewMonths_,
     get_transaction: getTransaction_,
     match_payee: matchPayee_,
@@ -95,6 +96,7 @@ function postActions_() {
     write_checkpoints: writeCheckpoints_,
     prune_before: pruneBefore_,
     write_reports: writeReports_,
+    write_archive: writeArchive_,
     // Clears the data (reset-core.gs). Off unless the owner has switched it on.
     reset_data: resetData_,
     // The button in Settings, and the job saying the database is done (reset-factory.gs).

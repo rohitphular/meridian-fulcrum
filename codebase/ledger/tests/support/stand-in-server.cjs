@@ -36,6 +36,7 @@ const LEDGER = path.resolve(__dirname, '../..');
 const PAGE_PATH = '/codebase/ledger/app/';
 const SERVED = ['app', '_shared'];
 const STAND_IN_URL = 'https://ledger-stand-in.invalid/exec';
+const { JOB_SECRET } = require('./older.cjs');
 const PIN = '1234';
 const CODE = '123456';
 
@@ -72,7 +73,7 @@ window.CONFIG = { SCRIPT_URL: ${JSON.stringify(STAND_IN_URL)}, IS_LOCAL: false, 
 //           arrives. 'html': Google's own page comes back instead (a 200, nothing done). 'error': a 500, nothing done.
 function startStandIn({ port = 0, clock = null, seed = seedSample, quiet = true } = {}) {
   // (A factory reset asks for the PIN again, and the backend itself checks it.)
-  const runtime = gasRuntime({ clock, properties: { MERIDIAN_FULCRUM_PIN: PIN } });
+  const runtime = gasRuntime({ clock, properties: { MERIDIAN_FULCRUM_PIN: PIN, LEDGER_JOB_SECRET: JOB_SECRET } });
   const ids = seed(runtime);
   const calls = [];
   const requests = [];

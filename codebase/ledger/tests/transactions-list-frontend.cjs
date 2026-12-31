@@ -58,8 +58,8 @@ test('the api has the list calls, and view_transactions carries the filter witho
 
 test('the list sends kind, search and subcategory to the server and filters nothing in the browser', async () => {
   const { listFilter } = await load('app/sections/transactions.js');
-  assert.deepEqual(listFilter({ kind: 'transfer', q: '  coffee ', sub: '' }), { kind: 'transfer', q: 'coffee', subcategory_key: '', beneficiary: '', group: '' });
-  assert.deepEqual(listFilter({ kind: '', q: '', sub: 'groceries' }), { kind: '', q: '', subcategory_key: 'groceries', beneficiary: '', group: '' });
+  assert.deepEqual(listFilter({ kind: 'transfer', q: '  coffee ', sub: '' }), { kind: 'transfer', q: 'coffee', subcategory_key: '', beneficiary: '', group: '', span: '' });
+  assert.deepEqual(listFilter({ kind: '', q: '', sub: 'groceries' }), { kind: '', q: '', subcategory_key: 'groceries', beneficiary: '', group: '', span: '' });
   const source = sectionSource('transactions');
   assert.ok(source.includes("LedgerAPI.viewTransactions(state.month ?? '', listFilter(t), quiet)"));
   // No narrowing here: nothing is filtered, searched or matched over the rows.
@@ -87,10 +87,10 @@ test('the filter survives a reload and a change of month; Categories opens the l
   const main = read('app/main.js');
   for (const event of ['lg:reload', 'lg:month']) {
     const body = main.split(`addEventListener('${event}'`)[1].split('});')[0];
-    assert.ok(body.includes("state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false }"), event);
+    assert.ok(body.includes("state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false"), event);
     assert.equal(/kind:|q:|sub:/.test(body), false, event);
   }
-  assert.ok(read('app/core/state.js').includes("transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', group: '', via: false, exporting: false, focusNew: false }"));
+  assert.ok(read('app/core/state.js').includes("transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', group: '', via: false, span: '', exporting: false, focusNew: false }"));
   const categories = read('app/sections/categories.js');
   const handler = categories.split('transactions: key => {')[1].split('},')[0];
   assert.ok(handler.includes("kind: '', q: '', sub: key") && handler.includes("status: 'idle'"));

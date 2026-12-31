@@ -22,6 +22,7 @@ from decimal import Decimal
 from typing import Any
 
 import database.store as store
+from reports.archive import ARCHIVE, archive_rows
 from reports.history import HISTORY, HISTORY_COLUMNS, add_lines, history_pages
 from views.figures import (
     BORROWING,
@@ -522,7 +523,21 @@ def history_lines(conn: Any, today: date, display: str) -> list[tuple[str, Paylo
     return [(page_period(n + 1), {"display_currency": display, "currency": display, **(first if n == 0 else {"page": n + 1}), "names": names, "rows": rows}) for n, (names, rows) in enumerate(pages)]
 
 
+def older_transactions(conn: Any, today: date, display: str) -> list[list[str]]:
+    """What the search over all months reads for the months the sheet no longer holds (reports/archive.py)."""
+    book = _book(conn, today, display)
+    self_key = next((text_of(row["beneficiary_key"]) for row in book.beneficiaries if row["is_active"] is True and text_of(row["relationship_key"]) == SELF_RELATIONSHIP), "")
+    spending = {key for key, category in book.categories.items() if text_of(category["kind_key"]) == SPENDING}
+    return archive_rows(book, _cutoff(conn), self_key, spending)
+
+
+def older_index(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]:
+    """How many older transactions were written and up to which cut-off; no row while nothing has left the sheet."""
+    cutoff = _cutoff(conn)
+    return [] if cutoff is None else [(PERIOD_ALL, {"display_currency": display, "cutoff": cutoff.isoformat(), "count": len(older_transactions(conn, today, display))})]
+
+
 REPORTS: dict[str, Report] = {MONTHLY: monthly_summary, NET_WORTH: net_worth, PAYEES: payee_totals, BENEFICIARIES: beneficiary_totals, DEBTS: debt_cost, RECURRING: recurring_use}
 # Figures the sheet's server needs from the full history and no screen shows as a report. They travel
 # with the reports, in the same tab, and are replaced with them.
-CARRIED: dict[str, Report] = {VALUATION_CARRY: valuation_carry, HISTORY: history_lines}
+CARRIED: dict[str, Report] = {VALUATION_CARRY: valuation_carry, HISTORY: history_lines, ARCHIVE: older_index}

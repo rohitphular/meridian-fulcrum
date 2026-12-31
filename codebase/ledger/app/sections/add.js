@@ -341,7 +341,7 @@ async function _save(more = false) {
     a.flash = null;
     showMsg(flash.warn === '' ? flash.text : `${flash.text} ${flash.warn}`, flash.warn === '' ? 'success' : 'warn');
     if (typeof response.data.month === 'string' && /^\d{4}-\d{2}$/.test(response.data.month)) state.month = response.data.month;
-    Object.assign(state.transactions, { kind: '', q: '', sub: '', who: '', group: '', via: false });
+    Object.assign(state.transactions, { kind: '', q: '', sub: '', who: '', group: '', via: false, span: '' });
     _leaveEdit(true);
     return;
   }

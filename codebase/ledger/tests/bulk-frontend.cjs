@@ -248,7 +248,7 @@ test('how a selection behaves: only a tick ticks, the limit is the server\u2019s
   assert.deepEqual(st, { selection: { on: false, ids: [], form: null } });
   const main = read('app/main.js');
   assert.match(main, /document\.addEventListener\('lg:leave', e => \{ if \(e\.detail\.section === 'transactions'\) endSelection\(state\); \}\);/);
-  assert.match(main, /exporting: false \};\n\s*\/\/ Another month is another list[^\n]*\n\s*endSelection\(state\);/);
+  assert.match(main, /exporting: false, span: '' \};\n\s*\/\/ Another month is another list[^\n]*\n\s*endSelection\(state\);/);
   const reload = main.split("document.addEventListener('lg:reload'")[1].split('\n  });')[0];
   assert.ok(!reload.includes('state.selection'));
   assert.ok(read('app/core/state.js').includes("selection: { on: false, ids: [], form: null },"));
@@ -524,6 +524,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '0\.81';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.81';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.82';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.82';/);
 });

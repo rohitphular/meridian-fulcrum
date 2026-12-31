@@ -54,6 +54,8 @@ function readPlans_() {
     get_options:               kept(book),
     view_accounts:             kept(book),
     view_transactions:         kept(book),
+    // Every month: the one answer that also reads what has left the sheet (archive-core.gs).
+    view_all_transactions:     kept(book.concat([ARCHIVE_SHEET])),
     view_months:               kept(book),
     view_payees:               kept(book),
     view_home:                 kept(book),

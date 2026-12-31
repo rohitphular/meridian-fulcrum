@@ -177,7 +177,7 @@ test('the Who for row is drawn from the payload, escaped, and a tap changes only
 
 test('Transactions shows who a spend was for in the server\'s line, and a beneficiary filter as a chip that removes itself', async () => {
   const { listFilter } = await load('app/sections/transactions.js');
-  assert.deepEqual(listFilter({ kind: '', q: '', sub: '', who: 'reena' }), { kind: '', q: '', subcategory_key: '', beneficiary: 'reena', group: '' });
+  assert.deepEqual(listFilter({ kind: '', q: '', sub: '', who: 'reena' }), { kind: '', q: '', subcategory_key: '', beneficiary: 'reena', group: '', span: '' });
   const source = sectionSource('transactions');
   assert.ok(source.includes('esc(d.filter.beneficiary_value)') && source.includes('id="txWhoClear"'));
   assert.ok(source.includes("txWhoClear: 'who'") && source.includes("{ state.transactions[cleared] = ''; _refresh(); return; }"));

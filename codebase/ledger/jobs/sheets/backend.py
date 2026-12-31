@@ -179,6 +179,16 @@ class SheetBackend:
         logger.info(f"write_reports: sent={len(body)} written={written}")
         return written
 
+    def write_archive(self, rows: list[list[str]]) -> int:
+        """Replace the older transactions the search over all months reads (reports/archive.py). Returns how many were taken."""
+        data = self._write("write_archive", {"rows": rows}, "the older transactions")
+        try:
+            written = int(data["written"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise BackendError("The sheet's server sent an answer that could not be read.") from error
+        logger.info(f"write_archive: sent={len(rows)} written={written}")
+        return written
+
     def reset_data(self, confirm: str, reset_id: str = "") -> dict[str, int]:
         """Clear the sheet's data tabs and put its lists back to the seed (sync/reset.py). The server
         refuses unless its own switch is on. Returns the rows removed per tab.

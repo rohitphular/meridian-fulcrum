@@ -69,7 +69,7 @@ function transactionGroup_(value, context) {
 }
 
 // What the head says after the count: the list's own total. `inDisplay` is the
-// list's conversion (null when there is no rate for that day).
+// list's conversion of one side of an entry (null when there is no rate for that day).
 function groupTotalText_(group, rows, context, inDisplay, income, spending) {
   if (group.side === SPENDING_KIND) return 'out ' + context.money(spending, context.display, 0);
   if (group.side === INCOME_KIND) return 'in ' + context.money(income, context.display, 0);
@@ -84,9 +84,9 @@ function groupTotalText_(group, rows, context, inDisplay, income, spending) {
   let total = 0;
   rows.forEach(function(entry) {
     const back = textOf_(entry.row.subcategory_key) === HOME_WITHDRAW;
-    const account = context.accountFor(back ? entry.row.to_account_id : entry.row.from_account_id);
-    if (account === null) return;
-    const amount = inDisplay(Number(back ? entry.row.to_amount : entry.row.from_amount) || 0, textOf_(account.currency_code), entry.at.slice(0, 10));
+    const side = back ? 'to' : 'from';
+    if (context.accountFor(entry.row[side + '_account_id']) === null) return;
+    const amount = inDisplay(entry, side);
     if (amount !== null) total += back ? -amount : amount;
   });
   const words = { debt: ' repaid', invest: ' invested' };

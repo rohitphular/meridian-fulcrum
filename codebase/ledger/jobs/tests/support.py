@@ -38,6 +38,10 @@ class FakeBackend:
         self.calls.append(("write_reports", (generated_at, rows)))
         return len(rows)
 
+    def write_archive(self, rows: list[list[str]]) -> int:
+        self.calls.append(("write_archive", len(rows)))
+        return len(rows)
+
 
 def no_rates(first: date, last: date, codes: list[str]) -> dict[date, dict[str, Decimal]]:
     """A rates source that has nothing: no test reaches the internet."""

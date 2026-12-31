@@ -1180,6 +1180,22 @@ To put a copy back: empty database with the migrations applied, then
 `\copy <table> from '<folder>/<table>.csv' csv header` for each file, `accounts` and
 the lists before what refers to them.
 
+### Every month in one list (0.82)
+
+**One month / All months** on Transactions decides how far the list, its search and its
+filters look. All months works on the phone too, although the sheet holds only this
+month and the three before it: each sync writes every older transaction to a tab of its
+own, `older_transactions` (`api/archive-core.gs`, `jobs/reports/archive.py`), just before
+the reports, and a small report (`older-transactions`) says how many there are.
+
+- Only this list reads the tab (`view_all_transactions`). No figure is made from it.
+- An older row can be read, found and exported. It has no Edit, Delete or tick.
+- Rows name their account, category, payee and project by id, so a new name shows on old
+  rows at once. The amount in the display currency is the one of its own day, worked out
+  by the job; after a change of display currency it is missing until the next sync.
+- When the last sync did not finish, the list says that older months may be missing.
+- A restore writes the tab again, and a factory reset empties it.
+
 ## First-time setup
 
 Needed only if the sheet, the Apps Script project or the database is ever made again.

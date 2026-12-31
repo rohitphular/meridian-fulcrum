@@ -140,7 +140,7 @@ test('the changes above are every change there is but the seven the local job, t
   // Those are held to the same rule wherever they are tested: the test runtime refuses any POST that
   // writes to a tab and leaves its version where it was (the next test). Three of them also move every
   // version before they remove or write a row.
-  assert.deepEqual(all.filter(action => !sent.has(action)).sort(), ['factory_reset', 'finish_reset', 'prune_before', 'reset_data', 'restore_data', 'write_checkpoints', 'write_reports']);
+  assert.deepEqual(all.filter(action => !sent.has(action)).sort(), ['factory_reset', 'finish_reset', 'prune_before', 'reset_data', 'restore_data', 'write_archive', 'write_checkpoints', 'write_reports']);
   for (const [file, action] of [['window-core.gs', 'pruneBefore_'], ['reset-core.gs', 'resetData_'], ['restore-core.gs', 'restoreData_']]) {
     const source = fs.readFileSync(path.join(API, file), 'utf8');
     const body = source.slice(source.indexOf('function ' + action + '('));

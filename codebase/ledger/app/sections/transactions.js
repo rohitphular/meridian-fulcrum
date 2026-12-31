@@ -3,10 +3,10 @@ import { draw, fill, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { pageHead, toolbar, card, message, emptyState, button, icon, showMsg, disclosure } from '../core/ui.js';
-import { isOlder, heldText } from '../core/months.js';
+import { isOlder, heldText, showMonth } from '../core/months.js';
 import { newRequestId, startRepeat } from './add.js';
 import { bulkOffer, selecting, _rows, _only, chosenRows, stillThere, tickAll, selectionBar, bulkReadable, bulkChange, _pickDay } from './transactions-selection.js';
-import { screenActions, primaryAction, newButton, exportPanel, exportQuery, saveFile, _filterChips, groupNote, _day, listReadable } from './transactions-rows.js';
+import { screenActions, primaryAction, newButton, exportPanel, exportQuery, saveFile, _filterChips, spanChoice, groupNote, _day, listReadable } from './transactions-rows.js';
 import { columnHead } from './transactions-cells.js';
 import { waitingBlock, openWaiting, offline } from './transactions-waiting.js';
 import { WORDS } from '../core/offline.js';
@@ -38,6 +38,8 @@ export function renderTransactions(mount) {
   _mount = mount;
   mount.innerHTML = `<div id="txRoot">${_page()}</div>`;
   if (state.transactions.status === 'ok') _paint();
+  // Every month at once: the month in the header says nothing about the list, so it is put away.
+  if (state.transactions.span === 'all') showMonth(false);
   _attachEvents();
   // Export's choices were put away and took the keyboard with them: it goes back to their button.
   const exporting = state.transactions.exporting === true;
@@ -61,7 +63,7 @@ export function endSelection(s) {
 
 // What the list is narrowed by, as view_transactions takes it.
 export function listFilter(t) {
-  return { kind: t.kind, q: t.q.trim(), subcategory_key: t.sub, beneficiary: t.who ?? '', group: t.group ?? '' };
+  return { kind: t.kind, q: t.q.trim(), subcategory_key: t.sub, beneficiary: t.who ?? '', group: t.group ?? '', span: t.span ?? '' };
 }
 
 function _page() {
@@ -76,7 +78,7 @@ function _page() {
   // the search from the left, everything else the screen can do from the right.
   return pageHead('Transactions', ' ', primaryAction(d), trailFromHome(state, 'transactions', 'Transactions'))
     + (selecting(d) ? selectionBar(d, state.selection) : '')
-    + toolbar(`<select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>`
+    + toolbar(`<select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>` + spanChoice(d)
       + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div>`,
       screenActions(d, t.exporting === true), { className: 'tx-filter' })
     + exportPanel(d, t.exporting === true)
@@ -343,6 +345,7 @@ function _attachEvents() {
   root.addEventListener('change', e => {
     if (e.target.dataset.pick !== undefined) { _tick(e.target); return; }
     if (e.target.id === 'txBulkValue') { _bulkValue(e.target.value); return; }
+    if (e.target.id === 'txSpan') { state.transactions.span = e.target.value; showMonth(e.target.value !== 'all'); _refresh(); return; }
     if (e.target.id !== 'txKind') return;
     Object.assign(state.transactions, { kind: e.target.value, group: '', via: false });
     _refresh();
@@ -385,7 +388,7 @@ async function _ask(quiet = false) {
   if (quiet) el('txList')?.setAttribute('aria-busy', 'true');   // a search is on its way: the list it will replace is dimmed (0.52)
   const t = state.transactions;
   // A month the sheet no longer holds is read from Postgres by the local job.
-  const response = isOlder() ? await LedgerAPI.localTransactions(state.month, listFilter(t)) : await LedgerAPI.viewTransactions(state.month ?? '', listFilter(t), quiet);
+  const response = isOlder() && t.span !== 'all' ? await LedgerAPI.localTransactions(state.month, listFilter(t)) : await LedgerAPI.viewTransactions(state.month ?? '', listFilter(t), quiet);
   if (ticket !== _ticket) return false;   // the month or the filter was changed meanwhile: the newer request draws the screen
   const data = response.ok === true ? response.data : null;
   const now = state.transactions; el('txList')?.removeAttribute('aria-busy');

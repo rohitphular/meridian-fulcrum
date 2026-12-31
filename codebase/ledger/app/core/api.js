@@ -364,7 +364,8 @@ export const LedgerAPI = {
   // Income and spending (task 06). `month` is yyyy-MM; '' means this month.
   // `filter` (task 08) is { kind, q, subcategory_key, beneficiary }; an empty value is not sent.
   // `quiet` is for the list under the search field: it is asked for as the user types.
-  viewTransactions:  (month, filter = {}, quiet = false) => _get(_filled({ action: 'view_transactions', month, ...filter }), quiet),
+  // `span` 'all' looks through every month, those that have left the sheet too (0.82).
+  viewTransactions:  (month, filter = {}, quiet = false) => _get(_filled(filter.span === 'all' ? { action: 'view_all_transactions', ...filter, span: '' } : { action: 'view_transactions', month, ...filter }), quiet),
   viewMonths:        () => _get({ action: 'view_months' }),
   // Export to CSV, since 0.32: what the list shows (`month` and `filter` as the
   // server last understood them), or with `scope` 'all' every month in the

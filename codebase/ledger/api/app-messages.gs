@@ -51,6 +51,7 @@ function errorMessage_(code) {
     prune_would_change_balance: 'Removing that history would change a balance, so nothing was removed.',
     rates_invalid:              'The rates sent were not valid, so nothing was written.',
     reports_invalid:            'The reports sent were not valid, so nothing was written.',
+    archive_invalid:            'The older transactions sent were not valid, so nothing was written.',
     reset_not_confirmed:        'Nothing was cleared. The confirmation words were missing or not exactly right.',
     reset_pin_wrong:            'Nothing was cleared. The PIN is not right.',
     reset_pending:              'The data was cleared by a factory reset, so nothing was written to the sheet. Sync again: the database is cleared first.',

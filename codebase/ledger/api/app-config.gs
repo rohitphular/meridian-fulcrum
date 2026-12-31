@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '0.81';
+const APP_VERSION     = '0.82';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -59,6 +59,7 @@ const RECONCILIATIONS_SHEET     = 'reconciliations';
 const GOALS_SHEET               = 'goals';
 const PROJECTS_SHEET            = 'projects';
 const CLIENT_ERRORS_SHEET       = 'client_errors';
+const ARCHIVE_SHEET             = 'older_transactions';
 
 // Script Property set once the daily rates trigger is installed.
 const RATES_TRIGGER_PROPERTY = 'RATES_TRIGGER_INSTALLED';

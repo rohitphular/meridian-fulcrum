@@ -65,7 +65,7 @@ export function exportChoices(offer) {
 // last understood them, which is what the list on screen is showing.
 export function exportQuery(data) {
   const f = data.filter;
-  return { month: data.month, filter: { kind: f.kind, q: f.q, subcategory_key: f.subcategory_key, beneficiary: f.beneficiary ?? '', group: f.group ?? '' } };
+  return { month: data.month, filter: { kind: f.kind, q: f.q, subcategory_key: f.subcategory_key, beneficiary: f.beneficiary ?? '', group: f.group ?? '', span: data.span ?? '' } };
 }
 
 // Hands the browser a file to save: the server's text under the server's name.
@@ -80,6 +80,12 @@ export function saveFile(file) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// How far the list looks, one month or all of them, when the server offers it (0.82).
+export function spanChoice(d) {
+  const spans = Array.isArray(d?.spans) ? d.spans : [];
+  return spans.length < 2 ? '' : `<select id="txSpan" aria-label="${esc(d.span_label)}">${spans.map(span => `<option value="${esc(span.value)}"${span.value === d.span ? ' selected' : ''}>${esc(span.label)}</option>`).join('')}</select>`;
 }
 
 // What the list is narrowed to besides the kind and the search: a

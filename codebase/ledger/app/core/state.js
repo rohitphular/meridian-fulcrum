@@ -54,7 +54,7 @@ export const state = {
   // `more` the folded actions of a narrow screen being shown (0.38).
   // `focusNew`: the form was left, and the keyboard goes back to the New
   // transaction button once the list is drawn (0.39).
-  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', group: '', via: false, exporting: false, focusNew: false },
+  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', group: '', via: false, span: '', exporting: false, focusNew: false },
 
   // The section a figure on Home opened (0.56): its trail starts at Home. '' for any other way in.
   came: '',

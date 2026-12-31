@@ -370,6 +370,7 @@ test('nothing reads the transactions tab without liveRows_', () => {
       if (match[1].includes('function ')) continue;                                             // readTransactions_'s own definition
       if (match[2].startsWith('sheetToObjects')) { assert.ok(['accounts-core.gs', 'window-core.gs'].includes(file), file); continue; }   // its one read of the tab, and the prune, which removes deleted rows too
       if (['import-rows.gs', 'import-refs.gs'].includes(file) && match[1].endsWith('const all = ')) continue;   // the import's duplicate check and its Refs, which tell a deleted import apart (0.29, 0.59)
+      if (file === 'archive-core.gs') continue;                                              // the ids the sheet still holds, deleted ones among them: none is shown twice (0.82)
       if (file === 'beneficiaries-core.gs' && match[1].endsWith(' every = ')) continue;      // read whole to tell the splits of a deleted transaction apart (0.74)
       reads++;
       assert.ok(match[1].endsWith('liveRows_('), `${file}: ${match[0]}`);

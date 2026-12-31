@@ -436,6 +436,10 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
     return {
         "month": month,
         "month_label": label,
+        # The choice of how far the list looks (transactionSpans_): every month is asked of the sheet's own server.
+        "span": "",
+        "spans": [{"value": "", "label": "One month"}, {"value": "all", "label": "All months"}],
+        "span_label": "Months",
         "display_currency": display,
         "count": count,
         "summary": "" if count == 0 else f"{count} {'transaction' if count == 1 else 'transactions'} \u00b7 " + totals_text,

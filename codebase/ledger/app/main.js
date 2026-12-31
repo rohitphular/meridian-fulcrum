@@ -226,7 +226,7 @@ function init() {
     paintNotice(null);
     LedgerAPI.recheck();
     state.home = { status: 'idle', data: null, message: '' };
-    state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false };
+    state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false, span: '' };
     // Another month is another list: what was ticked is put away.
     endSelection(state);
     // A form that is open stays open: its lists do not depend on the month.

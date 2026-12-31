@@ -17,6 +17,7 @@ What goes back is what the sheet holds between syncs, not the whole history:
     account_checkpoints                    the rows at the cut-off
     every other tab                        every row
     reports                                as the last sync made them
+    older_transactions                     every transaction before the cut-off, for the search over all months
 
 Each row keeps its id, created_at, updated_at and deleted_at, so the sync that follows finds nothing
 to copy and Verify passes. PostgreSQL is only read: the connection is read-only and nothing is
@@ -35,7 +36,9 @@ from py_logging import get_logger
 
 import database.store as store
 from database.tables import TABLES, columns
-from sheets.backend import stamp_text
+from reports.archive import ARCHIVE
+from reports.build import older_transactions
+from sheets.backend import BackendError, stamp_text
 from sync.verify import compare_balances
 
 logger = get_logger(__name__)
@@ -124,6 +127,14 @@ def restore(connect: Callable[[], Any], backend: Callable[[], Any], switch: str 
             expected, names = store.balances(cursor), store.account_names(cursor)
         conn.rollback()
         compare_balances(backend().check_balances(), expected, names)
+        made = next((payload for key, _, _, payload in reports if key == ARCHIVE), None)
+        if made is not None:
+            # Everything the app counts is back by now. This tab only serves the search over all months
+            # and the next sync writes it anyway, so a restore does not fail for it.
+            try:
+                backend().write_archive(older_transactions(conn, date.today(), made["display_currency"]))
+            except BackendError as error:
+                logger.warning(f"restore: older_transactions=false error={error}")
     finally:
         conn.rollback()
         conn.close()

@@ -72,10 +72,12 @@ function exportTransactions_(params) {
   const scope = textOf_(params.scope) === EXPORT_SCOPE_ALL ? EXPORT_SCOPE_ALL : EXPORT_SCOPE_LIST;
   const context = transactionListContext_();
   const everything = scope === EXPORT_SCOPE_ALL;
+  // The list over every month (0.82): the file has what the list shows, older months too.
+  const span = !everything && textOf_(params.span) === TRANSACTION_SPAN_ALL;
   const month = isMonth_(params.month) ? textOf_(params.month) : currentMonth_();
   const filter = everything ? transactionFilter_({}, context) : transactionFilter_(params, context);
-  const entries = matchingTransactions_(context, filter, everything ? '' : month);
-  const monthLabel = monthOption_(month).label;
+  const entries = matchingTransactions_(context, filter, everything || span ? '' : month, span ? readArchive_().rows : []);
+  const monthLabel = span ? 'any month' : monthOption_(month).label;
 
   if (entries.length === 0) {
     console.log('exportTransactions_: scope=' + scope + ' rows=0');
@@ -84,7 +86,7 @@ function exportTransactions_(params) {
       ok: false, error: 'export_nothing',
       message: everything ? 'There are no transactions in the sheet yet, so there is nothing to export.'
         // A month a sync has moved out is not empty: it is somewhere else.
-        : gone !== '' && month < gone.slice(0, 7) ? monthLabel + ' has left the sheet and is kept in Postgres, so it cannot be exported from here.'
+        : !span && gone !== '' && month < gone.slice(0, 7) ? monthLabel + ' has left the sheet and is kept in Postgres, so it cannot be exported from here.'
         : filter.filtered ? 'Nothing in ' + monthLabel + ' matches, so there is nothing to export.'
         : 'Nothing is recorded in ' + monthLabel + ', so there is nothing to export.',
     };
@@ -111,9 +113,9 @@ function exportTransactions_(params) {
     const account = hasFrom ? from : to;
     const amount = hasFrom ? -(Number(row.from_amount) || 0) : (Number(row.to_amount) || 0);
     const currency = account === null ? '' : textOf_(account.currency_code);
-    let inDisplay = null;
-    try { inDisplay = roundMoney_(convert_(amount, currency, display, day)); }
-    catch (error) { if (error.message !== 'no_rate') throw error; unrated++; }
+    const side = sideInDisplay_(context, entry, hasFrom ? 'from' : 'to');
+    if (side === null) unrated++;
+    const inDisplay = side === null ? null : hasFrom ? -side : side;
     const two = hasFrom && hasTo;
     lines.push([
       exportText_(day),
@@ -146,7 +148,7 @@ function exportTransactions_(params) {
       // Said plainly: the file is not the whole history once a sync has moved some out.
       + (cutoff === '' ? '' : ' History before ' + cutoffLabel_(cutoff) + ' has left the sheet and is kept in Postgres: it is not in this file.');
   } else {
-    message = 'Exported ' + counted + ' from ' + monthLabel + (filter.filtered ? ', as the list is narrowed.' : '.');
+    message = 'Exported ' + counted + ' from ' + (span ? 'all months' : monthLabel) + (filter.filtered ? ', as the list is narrowed.' : '.');
   }
   if (unrated > 0) {
     message += ' ' + (unrated === count ? (count === 1 ? 'It has' : 'They have') : unrated + ' of them ' + (unrated === 1 ? 'has' : 'have'))
@@ -156,7 +158,7 @@ function exportTransactions_(params) {
   return {
     ok: true,
     data: {
-      filename: 'ledger-transactions-' + (everything ? 'all-' + todayText_() : month + (filter.filtered ? '-filtered' : '')) + '.csv',
+      filename: 'ledger-transactions-' + (everything ? 'all-' + todayText_() : (span ? 'all-months' : month) + (filter.filtered ? '-filtered' : '')) + '.csv',
       mime: 'text/csv;charset=utf-8',
       text: EXPORT_BOM + lines.join(EXPORT_CRLF) + EXPORT_CRLF,
       count: count,

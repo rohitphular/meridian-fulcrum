@@ -230,7 +230,7 @@ test('the screen holds no rule about the file: no column, no quoting, no sentenc
   assert.ok(source.includes("if (response.ok !== true) { showMsg(response.message, 'warn'); return; }"));
   assert.equal(/innerHTML[^\n]*response\./.test(source), false);
   // What is asked for is the month and filter the server last answered with: the rows on screen.
-  assert.ok(source.includes('return { month: data.month, filter: { kind: f.kind, q: f.q, subcategory_key: f.subcategory_key, beneficiary: f.beneficiary ?? \'\', group: f.group ?? \'\' } };'));
+  assert.ok(source.includes('return { month: data.month, filter: { kind: f.kind, q: f.q, subcategory_key: f.subcategory_key, beneficiary: f.beneficiary ?? \'\', group: f.group ?? \'\', span: data.span ?? \'\' } };'));
   const nav = read('app/core/nav.js');
   assert.ok(nav.includes('if (s.transactions.exporting === true) { s.transactions.exporting = false; return true; }'));
   // The two buttons sit on one line at any width, and are full height.
@@ -239,9 +239,9 @@ test('the screen holds no rule about the file: no column, no quoting, no sentenc
   assert.match(css, /\nbutton\{[^}]*min-height:44px/);
   assert.ok(css.includes('@media(max-width:520px){.tx-exp .ctl>button{flex:1 1 100%}}'));
   // The page and its worker are the backend's version, and the worker keeps the new module.
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.81';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.81';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.81';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.82';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.82';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.82';/);
 });
 
 test('the list\u2019s own answer says what an export would ask for: the month and filter as the server understood them', async () => {
@@ -252,7 +252,7 @@ test('the list\u2019s own answer says what an export would ask for: the month an
     await ui.show();
     const query = ui.tx.exportQuery(ui.state.transactions.data);
     const f = ui.state.transactions.data.filter;
-    assert.deepEqual(query, { month: '2026-12', filter: { kind: f.kind, q: f.q, subcategory_key: f.subcategory_key, beneficiary: f.beneficiary ?? '', group: '' } });
+    assert.deepEqual(query, { month: '2026-12', filter: { kind: f.kind, q: f.q, subcategory_key: f.subcategory_key, beneficiary: f.beneficiary ?? '', group: '', span: '' } });
     // So the file has the rows on screen, whatever was typed.
     const ids = ui.state.transactions.data.days.flatMap(day => day.rows).map(row => row.id);
     await ui.press({ dataset: { export: 'export' } });

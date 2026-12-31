@@ -331,3 +331,37 @@ def test_an_amount_fixed_by_a_transaction_recorded_without_confirm_stays_fixed_a
     assert _rows(live.tabs(), "recurring_transactions") == _rows(tabs, "recurring_transactions")
     assert (item()["amount_locked"], item()["locked_reason"]) == (before["amount_locked"], before["locked_reason"])
     assert refused()["error"] == "recurring_amount_locked"
+
+
+def test_the_search_over_all_months_finds_the_same_after_two_months_leave_the_sheet(live, connect):
+    build_book(live)
+    live.clock(NOVEMBER)
+
+    def search(**narrowed) -> dict:
+        data = ok(live.get(action="view_all_transactions", **narrowed))
+        assert data["note"] == "" or "exchange rate" in data["note"]
+        # What may differ: whether a row can still be changed, and by what version.
+        for day in data["days"]:
+            for row in day["rows"]:
+                for name in ("updated_at", "locked_text", "actions"):
+                    row.pop(name)
+        return {key: data[key] for key in ("days", "count", "summary", "totals", "converted_note")}
+
+    kinds = (
+        {},
+        {"q": "tesco"},
+        {"q": "INR"},
+        {"kind": "spending"},
+        {"kind": "transfer"},
+        {"beneficiary": "reena"},
+        {"group": "essential"},
+        {"group": "debt"},
+        {"group": "account:" + live.ids["bank"]},
+    )
+    before = [search(**narrowed) for narrowed in kinds]
+    assert before[0]["count"] > before[1]["count"] > 0
+    assert statuses(sync(live, connect, rate_source=no_rates)) == ALL_DONE
+    older = [row for row in live.tabs()["older_transactions"] if row["id"] != ""]
+    assert older != [] and not {row["id"] for row in older} & {row["id"] for row in live.tabs()["transactions"]}
+    for narrowed, was in zip(kinds, before, strict=True):
+        assert diff({"data": was}, {"data": search(**narrowed)}) == [], narrowed

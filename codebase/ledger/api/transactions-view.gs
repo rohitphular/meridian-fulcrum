@@ -52,6 +52,12 @@ const NO_PROJECT_LABEL = 'No project';
 // What the search box says it looks in (matchingTransactions_).
 const TRANSACTION_SEARCH_LABEL = 'Search payee, description, category, account or amount';
 
+// How far the list looks (0.82): the month in the header, or every month.
+const TRANSACTION_SPAN_ALL = 'all';
+function transactionSpans_() {
+  return [{ value: '', label: 'One month' }, { value: TRANSACTION_SPAN_ALL, label: 'All months' }];
+}
+
 // What the list and the export (export-core.gs) both read: the lookups a row
 // is named by. Each tab is read once.
 function transactionListContext_() {
@@ -108,13 +114,14 @@ function transactionFilter_(params, context) {
 // { row, at (its wall time), category (its row, or null), split }. `month` is
 // yyyy-MM, or '' for every month the sheet holds. The Transactions list and
 // the export both take their rows from here, so they are the same rows.
-function matchingTransactions_(context, filter, month) {
-  return liveRows_(readTransactions_()).map(function(row) {
+// `older` are rows that have left the sheet (readArchive_), when every month is asked for.
+function matchingTransactions_(context, filter, month, older) {
+  return liveRows_(readTransactions_()).concat(older === undefined ? [] : older).map(function(row) {
     return { row: row, at: wallTimeText_(row.occurred_at), category: context.categoryOf(row) };
   }).filter(function(entry) {
     if (month !== '' && entry.at.slice(0, 7) !== month) return false;
     const category = entry.category;
-    entry.split = splitOf_(entry.row, category === null ? '' : textOf_(category.kind_key), context.self);
+    entry.split = entry.row._older === true ? archiveSplit_(entry.row) : splitOf_(entry.row, category === null ? '' : textOf_(category.kind_key), context.self);
     if (filter.who !== '' && !entry.split.some(function(part) { return part.beneficiary_key === filter.who; })) return false;
     if (filter.kind === NO_PROJECT_KIND) {
       if (textOf_(entry.row.project_id) !== '' || (category !== null && textOf_(category.kind_key) === ADJUSTMENT_KIND)) return false;
@@ -168,18 +175,31 @@ function transactionColumns_() {
   ];
 }
 
-// About what a row's amount was in the display currency on its own day, as
-// small print under it: '' when the row is in the display currency already,
-// or when there is no rate for that day or any before it (the screen's note
-// says so). The head's totals are added from the same conversions.
-function convertedText_(context, amount, currency, day, money) {
-  if (currency === '' || currency === context.display) return '';
-  try {
-    return '\u2248 ' + money(roundMoney_(convert_(amount, currency, context.display, day)), context.display);
-  } catch (error) {
-    if (error.message !== 'no_rate') throw error;
-    return '';
+// One side of a transaction ('from' or 'to') in the display currency at the
+// rate of its own day, rounded to the penny before it is added to anything (as
+// Home and Budget do, so the three show the same totals); null when it has no
+// such side, or there is no rate for that day or any before it. One that has
+// left the sheet carries its own figure, since its day's rates have left too.
+function sideInDisplay_(context, entry, side) {
+  const account = context.accountFor(entry.row[side + '_account_id']);
+  if (account === null) return null;
+  const amount = Number(entry.row[side + '_amount']) || 0, currency = textOf_(account.currency_code);
+  if (entry.row._older === true && currency !== context.display) {
+    const kept = entry.row[side + '_display'];
+    return textOf_(entry.row.display_currency) !== context.display || textOf_(kept) === '' ? null : roundMoney_(Number(kept) || 0);
   }
+  try { return roundMoney_(convert_(amount, currency, context.display, entry.at.slice(0, 10))); }
+  catch (error) { if (error.message !== 'no_rate') throw error; return null; }
+}
+
+// The same as small print under a row's amount: '' when the row is in the
+// display currency already, or cannot be converted (the screen's note says
+// so). The head's totals are added from the same conversions.
+function convertedText_(context, entry, side, money) {
+  const account = context.accountFor(entry.row[side + '_account_id']);
+  if (account === null || textOf_(account.currency_code) === context.display) return '';
+  const amount = sideInDisplay_(context, entry, side);
+  return amount === null ? '' : '\u2248 ' + money(amount, context.display);
 }
 
 // One transaction as a list row draws it. `entry` is { row, at, category,
@@ -226,12 +246,12 @@ function listRow_(context, entry, money) {
     },
     amount_text: sign + (hasFrom ? money(fromAmount, fromCurrency) : money(toAmount, toCurrency)),
     small_text:  hasFrom && hasTo && fromCurrency !== toCurrency ? '\u2192 ' + money(toAmount, toCurrency) : '',
-    converted_text: hasFrom ? convertedText_(context, fromAmount, fromCurrency, entry.at.slice(0, 10), money) : convertedText_(context, toAmount, toCurrency, entry.at.slice(0, 10), money),
+    converted_text: convertedText_(context, entry, hasFrom ? 'from' : 'to', money),
     tone:        kind === INCOME_KIND ? 'pos' : '',
     // Why this row can be neither edited nor deleted, or '' when it can:
     // the screen offers Edit and Delete, and a tick in a selection, only
     // where this is empty.
-    locked_text: closedAccountText_([from, to]),
+    locked_text: row._older === true ? archiveLocked_() : closedAccountText_([from, to]),
   };
 }
 
@@ -240,7 +260,7 @@ function listRow_(context, entry, money) {
 // (its category is in use, its accounts are open).
 function rowActions_(entry, from, to) {
   const category = entry.category;
-  if (category === null || !isActive_(category) || ADD_FORM_KINDS.indexOf(textOf_(category.kind_key)) === -1) return [];
+  if (entry.row._older === true || category === null || !isActive_(category) || ADD_FORM_KINDS.indexOf(textOf_(category.kind_key)) === -1) return [];
   if ([from, to].some(function(account) { return account !== null && !isActive_(account); })) return [];
   return [{ key: 'repeat', label: 'Repeat', icon: 'copy' }];
 }
@@ -257,6 +277,12 @@ function rowActions_(entry, from, to) {
 // at most TRANSACTION_LIST_CAP of them are sent, newest first.
 // Not cached: totals depend on the rates and the display currency.
 function viewTransactions_(params) {
+  return transactionsView_(params, null);
+}
+
+// The list of one month, or of every month when `archive` (readArchive_) is given.
+function transactionsView_(params, archive) {
+  const everything = archive !== null;
   const context = transactionListContext_();
   const display = context.display;
   const month = isMonth_(params.month) ? textOf_(params.month) : currentMonth_();
@@ -275,15 +301,14 @@ function viewTransactions_(params) {
   const kindFilter = filter.kind, subFilter = filter.sub, whoFilter = filter.who, search = filter.search, filtered = filter.filtered, group = filter.group;
   // Narrowed to one figure of Home and by nothing else: the list is that figure.
   const alone = subFilter === '' && whoFilter === '' && filter.needle === '' && (kindFilter === '') !== (group === null);
-  const rows = matchingTransactions_(context, filter, month);
+  const rows = everything ? matchingTransactions_(context, filter, '', archive.rows) : matchingTransactions_(context, filter, month);
 
   const noRate = {};
-  // An amount in the display currency at the rate on its own date, rounded to
-  // the penny before it is added to anything (as Home and Budget do, so the
-  // three screens show the same totals), or null.
-  const inDisplay = function(amount, currency, day) {
-    try { return roundMoney_(convert_(amount, currency, display, day)); }
-    catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return null; }
+  // sideInDisplay_, with the currency remembered when there was no rate.
+  const inDisplay = function(entry, side) {
+    const amount = sideInDisplay_(context, entry, side);
+    if (amount === null) noRate[textOf_(context.accountFor(entry.row[side + '_account_id']).currency_code)] = true;
+    return amount;
   };
 
   let income = 0, spending = 0, converted = false;
@@ -295,18 +320,15 @@ function viewTransactions_(params) {
     const kind = category === null ? '' : textOf_(category.kind_key);
     const from = Object.prototype.hasOwnProperty.call(accountOf, String(row.from_account_id)) ? accountOf[String(row.from_account_id)] : null;
     const to = Object.prototype.hasOwnProperty.call(accountOf, String(row.to_account_id)) ? accountOf[String(row.to_account_id)] : null;
-    const fromCurrency = from === null ? '' : textOf_(from.currency_code);
-    const toCurrency = to === null ? '' : textOf_(to.currency_code);
-    const fromAmount = Number(row.from_amount) || 0, toAmount = Number(row.to_amount) || 0;
 
     // Totals are of every row that matches, shown or not.
     let spent = 0;
     if (kind === INCOME_KIND && to !== null) {
-      const amount = inDisplay(toAmount, toCurrency, day);
+      const amount = inDisplay(entry, 'to');
       if (amount !== null) income += amount;
     }
     if (kind === SPENDING_KIND && from !== null) {
-      const amount = inDisplay(fromAmount, fromCurrency, day);
+      const amount = inDisplay(entry, 'from');
       if (amount !== null) { spending += amount; spent = amount; }
     }
     let group = days.length > 0 ? days[days.length - 1] : null;
@@ -318,7 +340,7 @@ function viewTransactions_(params) {
     }
 
     if (group === null || group.day !== day) {
-      group = { day: day, label: dayLabel_(day).split(' ').slice(0, 3).join(' '), spent: 0, rows: [] };
+      group = { day: day, label: everything ? dayLabel_(day) : dayLabel_(day).split(' ').slice(0, 3).join(' '), spent: 0, rows: [] };
       days.push(group);
     }
     group.spent += spent;
@@ -334,19 +356,26 @@ function viewTransactions_(params) {
   const missing = Object.keys(noRate);
   const count = rows.length;
   const truncated = count > TRANSACTION_LIST_CAP;
-  const monthLabel = monthOption_(month).label;
+  const monthLabel = everything ? 'any month' : monthOption_(month).label;
   const convertedNote = converted ? 'Totals are in ' + display + '. A row in another currency shows its own amount, with about what that was in ' + display + ' on its day under it.' : '';
   return {
     ok: true,
     data: {
       month:            month,
-      month_label:      monthLabel,
+      month_label:      everything ? transactionSpans_()[1].label : monthLabel,
+      // How far the list looks, and the choice of it (0.82).
+      span:             everything ? TRANSACTION_SPAN_ALL : '',
+      spans:            transactionSpans_(),
+      span_label:       'Months',
       display_currency: display,
       count:            count,
       summary:          count === 0 ? '' : count + (count === 1 ? ' transaction' : ' transactions') + ' \u00b7 ' + (group === null || group.side === '' ? 'in ' + money(income, display, 0) + ' \u00b7 out ' + money(spending, display, 0) : groupTotalText_(group, rows, context, inDisplay, income, spending)),
-      note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out of the totals.',
+      note:             [
+        missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out of the totals.',
+        everything && archive.missing !== '' ? 'Months before ' + cutoffLabel_(archive.missing) + ' may not all be here yet: they are brought up to date by the next sync.' : '',
+      ].filter(function(part) { return part !== ''; }).join(' '),
       // What Home's figure is, where these rows do not add up to it by themselves.
-      group_note:       alone && group !== null && count > 0 ? groupNote_(group, month, context) : '',
+      group_note:       alone && !everything && group !== null && count > 0 ? groupNote_(group, month, context) : '',
       empty_text:       alone ? 'Nothing under ' + (group === null ? (kindFilter === NO_PROJECT_KIND ? NO_PROJECT_LABEL : kindNames[kindFilter]) : group.label) + ' in ' + monthLabel + '.' : filtered ? 'Nothing in ' + monthLabel + ' matches.' : 'Nothing recorded in ' + monthLabel + '.',
       // What the list was narrowed by, as the server understood it, and the
       // words the controls show.

@@ -380,3 +380,40 @@ test('a tap that lands while the screen is drawn again is not lost: in a section
   await app.settled();
   assert.deepEqual(page.errors, []);
 }));
+
+for (const size of [DESKTOP, PHONE]) {
+  test(`every month is searched at once, those that have left the sheet too, at ${size.width}px`, async () => {
+    const own = await start({ width: size.width, height: size.height });
+    try {
+      const { leaveSheet } = require('../support/older.cjs');
+      const { moved } = leaveSheet(own.standIn.runtime);
+      assert.ok(moved >= 4, String(moved));
+      await own.signIn();
+      await own.open('transactions');
+      const page = own.page;
+      assert.equal(await page.eval('document.getElementById("monthPick").hidden'), false);
+      await page.fill('#txQ', 'grocer');
+      await page.waitFor(`(rows => rows.length > 0 && rows.every(row => /grocer/i.test(row.textContent)))([...document.querySelectorAll('#txList .row')])`, { message: 'this month, searched' });
+      const count = () => page.eval(`Number(/^\\d+/.exec(document.querySelector('#txRoot .ph .sub').textContent)[0])`);
+      const inMonth = await count();
+      await page.eval(`(() => { const s = document.getElementById('txSpan'); s.value = 'all'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      await page.waitFor(`document.querySelectorAll('#txList .day').length >= 4 && /20\\d\\d/.test(document.querySelector('#txList .day span').textContent)`, { message: 'days of several months, each with its year' });
+      assert.ok(await count() >= inMonth + 4, 'the months before are in it');
+      assert.equal(await page.eval('document.getElementById("txQ").value'), 'grocer', 'what was searched for stays');
+      assert.equal(await page.eval('document.getElementById("monthPick").hidden'), true, 'the month in the header says nothing about this list');
+      // The oldest has left the sheet: it opens, says why it cannot be changed, and offers nothing.
+      await page.eval(`[...document.querySelectorAll('#txList .row.tap')].at(-1).click()`);
+      await page.waitFor(`/it can be read here, not changed/.test(document.querySelector('#txList .row-acts')?.textContent ?? '')`, { message: 'why it cannot be changed' });
+      assert.equal(await page.eval(`document.querySelectorAll('#txList .row-acts button').length`), 0);
+      await assertSound(page, 'Transactions, all months');
+      // Another screen and back: still every month. One month again: the header's month is back.
+      await own.open('home');
+      assert.equal(await page.eval('document.getElementById("monthPick").hidden'), false);
+      await own.open('transactions');
+      await page.waitFor(`document.getElementById('txSpan')?.value === 'all' && document.getElementById('monthPick').hidden === true`, { message: 'still all months' });
+      await page.eval(`(() => { const s = document.getElementById('txSpan'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      await page.waitFor(`document.getElementById('monthPick').hidden === false && document.querySelectorAll('#txList .day').length <= 3`, { message: 'one month again' });
+      assert.equal(await count(), inMonth);
+    } finally { await own.stop(); }
+  });
+}
