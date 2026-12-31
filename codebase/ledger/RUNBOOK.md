@@ -124,6 +124,10 @@ Each file holds at most 500 rows and 1 MB; split a longer one, for example by mo
 Deploy the backend before pushing the page when the page needs a new action; either
 order is safe otherwise.
 
+**A sync and a backup every night.** `make ledger-nightly-on`, once; `make
+ledger-nightly-status` says whether it is on and how the last one ended.
+[README → Every night, by itself](README.md#every-night-by-itself-081).
+
 **Run a sync.** Page opened locally with `make ledger-serve` running: Settings →
 **Sync now**. Or `make ledger-sync` (signs in with the PIN and secret from the
 environment file). Expect six steps, each done. Logs: `<MERIDIAN_LOG_ROOT>/ledger-jobs/`.

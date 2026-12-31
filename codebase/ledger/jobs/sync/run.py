@@ -30,8 +30,9 @@ from rates.source import RatesSourceError
 from sheets.backend import BackendError
 from sheets.client import read_tables
 from sheets.rows import SheetRowError
+from sync.backup import BACKUPS
 from sync.checkpoint import StepFailure, checkpoint
-from sync.factory_reset import BACKUPS, finish_factory_reset
+from sync.factory_reset import finish_factory_reset
 from sync.prune import prune
 from sync.pull import pull, pull_text
 from sync.rates import RateSource, backfill_rates
@@ -120,6 +121,22 @@ def _record_run(conn: Any, key: str, passed: bool, detail: str = "") -> None:
         logger.warning(f"_record_run: error={type(error).__name__} key={key}")
 
 
+class SyncRunning(StepFailure):
+    """Another sync holds the lock: this one did nothing."""
+
+
+def _only_one(conn: Any) -> None:
+    """One sync at a time, whoever started it: the button, the terminal or the nightly run. The lock
+    belongs to the connection, so it goes with it however the run ends."""
+    with conn.cursor() as cursor:
+        cursor.execute("SELECT pg_try_advisory_lock(hashtext('ledger-sync'))")
+        held = cursor.fetchone()[0]
+    # A lock of this kind outlives the transaction it was taken in.
+    conn.rollback()
+    if held is not True:
+        raise SyncRunning("Another sync is running. Wait for it to finish, then try again.")
+
+
 def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], None] | None = None) -> list[dict[str, str]]:
     """Run every step; return each step's key, name, status and result text."""
     steps = blank_steps()
@@ -139,6 +156,7 @@ def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], Non
     try:
         mark(0, RUNNING)
         conn = sources.connect()
+        _only_one(conn)
         _record_run(conn, RUN_STARTED, True)
         backend = sources.backend()
         # Before the sheet is read: after a factory reset the database is emptied first (factory_reset.py).
@@ -185,7 +203,9 @@ def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], Non
             conn.rollback()
             if isinstance(error, VerifyFailure) and error.what == "the balance":
                 _record_balance_check(conn, False, str(error))
-            _record_run(conn, RUN_FAILED, False, f"Stopped at {steps[index]['name']}")
+            # Nothing about the run that is going is overwritten by one that could not start.
+            if not isinstance(error, SyncRunning):
+                _record_run(conn, RUN_FAILED, False, f"Stopped at {steps[index]['name']}")
         mark(index, FAILED, _failure_text(error))
         for later in range(index + 1, len(steps)):
             mark(later, NOT_RUN)

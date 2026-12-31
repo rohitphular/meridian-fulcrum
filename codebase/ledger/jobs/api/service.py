@@ -12,6 +12,7 @@ import re
 import threading
 from collections.abc import Callable
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from py_logging import get_logger
@@ -20,6 +21,8 @@ import database.store as store
 from core.window import today_in
 from database.tables import TABLES, TRANSACTIONS
 from sheets.client import read_tables
+from sync.backup import BACKUPS
+from sync.nightly import read_status
 from sync.pull import count_text, waiting
 from sync.rates import RateSource
 from sync.run import BALANCE_CHECK, DONE, RUN_COMPLETED, RUN_FAILED, RUN_STARTED, Sources, run_sync, summary
@@ -75,7 +78,10 @@ class SyncService:
     """`connect` opens a PostgreSQL connection, `sheet` the Google Sheet; `backend(token)` is the
     sheet's own server, asked with the session the app sent; `rates` fetches missing rate sets."""
 
-    def __init__(self, connect: Callable[[], Any], sheet: Callable[[], Any], backend: Callable[[str], Any], rates: RateSource, now: Callable[[], datetime] | None = None) -> None:
+    def __init__(
+        self, connect: Callable[[], Any], sheet: Callable[[], Any], backend: Callable[[str], Any], rates: RateSource, now: Callable[[], datetime] | None = None, backups: Path = BACKUPS
+    ) -> None:
+        self._backups = backups
         self._connect, self._sheet, self._backend, self._rates, self._now = connect, sheet, backend, rates, now
         self._lock = threading.Lock()
         self._steps: list[dict[str, str]] = []
@@ -149,6 +155,10 @@ class SyncService:
         if check is not None:
             # The last comparison of every account's balance in the sheet with PostgreSQL's.
             rows.append({"label": "Balance check", "text": check["detail"], "tone": "pos" if check["passed"] else "neg"})
+        night = read_status(self._backups)
+        if night is not None:
+            # How the last nightly run ended (sync/nightly.py): its sync and its copy of the database.
+            rows.append({"label": "Nightly run", "text": f"{moment_text(night['at'])}. {night['text']}", "tone": "pos" if night["ok"] else "neg"})
         logger.info(f"status: tables={len(tables)} waiting={sum(pending.values())}")
         return {"ok": True, "data": {"rows": rows, "tables": tables, "sync": self._run_state(False)}}
 

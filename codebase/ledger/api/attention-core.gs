@@ -2,7 +2,7 @@
 // LEDGER — Alerts: the one list of things to act on, shown by the bell in the
 // header (a drawer), by the Alerts screen and as the installed app's badge.
 //   view_attention   the list, its groups, its count, and Home's Goals card
-// Five kinds, in this order:
+// Six kinds, in this order:
 //   sheet     a row of the sheet that was changed by hand into something the
 //             screens cannot count (sheet-check.gs, 0.51)
 //   overdue   a recurring transaction whose day has passed and is still
@@ -11,6 +11,8 @@
 //   due       one that falls today or in the next ATTENTION_DAYS days
 //   reconcile an account that no longer matches its latest statement
 //   goal      a goal that has fallen behind, then one that is reached
+//   sync      the last finished sync is more than ATTENTION_SYNC_DAYS days old,
+//             so what was entered since is in no backup (0.81)
 // A repayment to a debt is one of the recurring transactions: it is worded as
 // a payment to that debt. The terms of an account hold no payment date
 // (statement_day is the day the statement is made), so none is made up.
@@ -22,6 +24,9 @@
 // How far ahead something due is listed.
 const ATTENTION_DAYS = 7;
 
+// A sync runs every night when it is switched on (jobs/cicd/nightly.py): after this many days without one, something stopped it.
+const ATTENTION_SYNC_DAYS = 3;
+
 const ATTENTION_TITLE = 'Alerts';
 
 // How the list is grouped (0.56), in order, on the Alerts screen and in the
@@ -31,7 +36,7 @@ const ATTENTION_GROUPS = [
   { key: 'fix',     title: 'To fix',    words: 'to fix',    kinds: ['sheet'] },
   { key: 'overdue', title: 'Overdue',   words: 'overdue',   kinds: ['overdue'] },
   { key: 'due',     title: 'Coming up', words: 'coming up', kinds: ['due'] },
-  { key: 'check',   title: 'To check',  words: 'to check',  kinds: ['reconcile'] },
+  { key: 'check',   title: 'To check',  words: 'to check',  kinds: ['reconcile', 'sync'] },
   { key: 'goals',   title: 'Goals',     words: 'on goals',  kinds: ['goal'] },
 ];
 
@@ -145,6 +150,22 @@ function attentionGoals_(open) {
   return items;
 }
 
+// The sync has stopped: the reports are written at the end of every finished
+// one, so their time is its time. Nothing before the first sync: there is no
+// nightly run to have stopped.
+function attentionSync_(today) {
+  const at = readReports_().generated_at;
+  if (at === '') return [];
+  const day = wallTimeIn_(new Date(at), settingValue_('home_timezone')).slice(0, 10);
+  const away = daysBetween_(day, today);
+  if (away <= ATTENTION_SYNC_DAYS) return [];
+  return [{
+    key: 'sync:' + day, kind: 'sync', tone: 'warn', icon: 'sync',
+    text: 'The last sync was ' + away + ' days ago. What was entered since is not backed up.', section: SETTINGS_DATA_TARGET, open: '', month: '',
+    _rank: 2, _date: day, _name: 'sync',
+  }];
+}
+
 // ── view_attention ────────────────────────────────────────────────────────────
 
 // Not cached: it depends on today.
@@ -161,7 +182,7 @@ function viewAttention_() {
   // A row of the sheet the screens cannot count as it stands comes first (sheet-check.gs, 0.51).
   // A book whose accounts tab is gone is not started either, and says so (0.52).
   const items = attentionSheet_().concat(started ? attentionRecurring_(recurring, accounts, today, money) : [])
-    .concat(attentionAccounts_(accounts, money), attentionGoals_(open))
+    .concat(attentionAccounts_(accounts, money), started ? attentionSync_(today) : [], attentionGoals_(open))
     .sort(function(a, b) {
       if (a._rank !== b._rank) return a._rank - b._rank;
       if (a._date !== b._date) return a._date < b._date ? -1 : 1;

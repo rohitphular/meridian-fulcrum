@@ -1155,6 +1155,31 @@ Checkpoint, Prune and Reports; a step that fails stops the run and the steps aft
 do not run. What each step reads and writes is in the runbook under *The three-month
 window* and *Reports*.
 
+### Every night, by itself (0.81)
+
+    make ledger-nightly-on        # and ledger-nightly-off, ledger-nightly-status
+
+The Mac then does one sync a day at 02:30 and writes every table to
+`jobs/backups/nightly-<date>-<time>` (CSV files, never committed; the last 30 are
+kept, and the copies a factory reset makes are never touched). When the Mac was
+asleep, or Postgres was closed, it tries again at 08:30, 12:30 and 18:30 until one run
+has worked. A Mac that is switched off does nothing.
+
+- It never runs code that is not finished: with changes in `jobs/` that are not
+  committed, or off the `main` branch, that night is skipped and says so.
+- A sign-in that is refused is asked once. The nightly run then waits until
+  `make ledger-nightly-on` is given again, since three refusals lock the address.
+- One sync at a time, however it was started: a second one stops at once and changes
+  nothing.
+- The Sync card says how the last night went, and **Alerts** says when no sync has
+  finished for more than three days.
+- The copies are on the same Mac as the database. They help against a mistake or a
+  damaged database, not against losing the Mac.
+
+To put a copy back: empty database with the migrations applied, then
+`\copy <table> from '<folder>/<table>.csv' csv header` for each file, `accounts` and
+the lists before what refers to them.
+
 ## First-time setup
 
 Needed only if the sheet, the Apps Script project or the database is ever made again.

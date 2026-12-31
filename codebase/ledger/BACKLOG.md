@@ -1,4 +1,4 @@
-# Ledger: the 22 tasks agreed after 0.66
+# Ledger: the tasks agreed after 0.66
 
 Written 30 December 2026. Live version then: 0.66. Paths are from `codebase/ledger` unless they say otherwise.
 Line numbers are left out on purpose: search for the names.
@@ -34,6 +34,14 @@ amount, account number, PIN or key.
 | 22 | Phone: rows spread evenly | Owner | Live in 0.71 |
 | 23 | No Recently deleted, no restore, no Undo after a delete | Owner | Live in 0.74 |
 | 24 | Show Transactions on every account; Recurring's button has the same name | Owner | Live in 0.74 |
+| 25 | Nightly sync and backup | Owner, 31 December 2026 | Live in 0.81 |
+| 26 | Search across all months | Owner, 31 December 2026 | To do |
+| 27 | Cash forecast | Owner, 31 December 2026 | To do |
+| 28 | Debt payoff planner | Owner, 31 December 2026 | To do |
+| 29 | Money owed to you | Owner, 31 December 2026 | To do |
+| 30 | Price rises and yearly cost | Owner, 31 December 2026 | To do |
+| 31 | Year in review | Owner, 31 December 2026 | To do |
+| 32 | Release test: six months of data and tasks 25 to 31 | Owner, 31 December 2026 | To do |
 
 **Order,** in eight steps, each released and looked at live before the next:
 
@@ -632,6 +640,63 @@ out fills its row. Words do not decide the width. Buttons in a row share it equa
 
 **Done when:** a browser test measures every group on every screen and form at 320, 390 and 430 wide and finds no blank end, and the pack (17)
 carries that test.
+
+---
+
+## 25 to 32. The seven features agreed on 31 December 2026, and their tests
+
+One at a time, in this order, each released and looked at live before the next.
+
+**What they all have to respect:** the sheet holds the last three months and this one; older months are only in Postgres and in what
+the sync writes back. A figure must read the same before and after its month leaves the sheet. No new permission is asked of Apps Script.
+
+### 25. Nightly sync and backup
+
+- `make ledger-nightly-on` has the Mac run the sync each night, then write every table to a dated folder beside the factory-reset copies
+  (`jobs/backups`, never committed). `make ledger-nightly-off` stops it.
+- Skipped, with the reason kept, when the jobs' code has changes that are not committed, when Postgres is not running, and when a sync is
+  already going. A refused sign-in is never tried again: three lock the address.
+- Only nightly folders are ever removed, and only past the number kept.
+- Alerts says so when the last finished sync is some days old.
+
+### 26. Search across all months
+
+- Transactions gets "All months". Months that have left the sheet come from a tab of their own that the sync writes whole each time and
+  only this search reads. Those rows can be read, not changed.
+- Dates carry their year. The count, the cap, selecting and the empty text all make sense for more than one month. A factory reset clears the tab.
+
+### 27. Cash forecast
+
+- Each open bank or cash account from today's balance, over 30, 60 or 90 days, moved only by recurring items still expected
+  (an occurrence that is confirmed, recorded or skipped is not counted). Overdue ones count today. Both sides of a transfer move.
+- Says the lowest point and when, warns below zero, in Alerts too. Says that everyday spending is not in it.
+
+### 28. Debt payoff planner
+
+- An extra amount a month gives, for each debt, the new end and the interest saved. Both sides come from one calculation.
+- The amount goes in the body of the request, never in an address. A debt with no rate, no repayment, or a repayment below its interest says so.
+- Pay first: the highest rate, as Debts already orders them, and why in one sentence.
+
+### 29. Money owed to you
+
+- A tab of its own that is never pruned (migration 0015): who, how much, since when, for which transaction; each payback against it, in parts if need be.
+- Spending, income and net worth are not changed by it, and the screen says so.
+
+### 30. Price rises and yearly cost
+
+- The latest confirmed amount of a recurring item against the one before (or the expected amount when that one has left the sheet).
+- What subscriptions cost in a year, and all recurring spending beside it.
+
+### 31. Year in review
+
+- One page for a chosen year: income, spending, debt cleared, interest paid, change in net worth. In January it opens on the year just ended.
+- Net worth is measured from the first month with data, so opening balances are no gain.
+
+### 32. Release test
+
+- Six months of data with months behind a real cut-off and reports written, so 26 and 31 are tested on the hard path.
+- Figures worked out from the day of the run, and tried on a December day and a January day.
+- From 1 January 2027 it runs on the copy only: the live app holds real data.
 
 ---
 

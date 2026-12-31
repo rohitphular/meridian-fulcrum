@@ -2,6 +2,7 @@
 
 python -m core.runner --mode serve   the local API behind Sync now, until stopped
 python -m core.runner --mode sync    one sync from the terminal; exits 1 if a step fails
+python -m core.runner --mode nightly one sync, then a copy of the database (sync/nightly.py); exits 1 if either fails
 python -m core.runner --mode reset --confirm '<the words>'
                                      clear the data on both sides (sync/reset.py); refused unless
                                      LEDGER_RESET=yes is in the environment and the words are exact
@@ -18,12 +19,12 @@ import sys
 
 import core.config as config
 
-MODES = ("serve", "sync", "reset", "restore")
+MODES = ("serve", "sync", "nightly", "reset", "restore")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Ledger local jobs: copy the sheet to PostgreSQL, verify the copy, fill missing rates, keep the sheet to its window and make the reports")
-    parser.add_argument("--mode", required=True, choices=MODES, help="serve: the local API the app calls for Sync now; sync: run the steps once, here")
+    parser.add_argument("--mode", required=True, choices=MODES, help="serve: the local API the app calls for Sync now; sync: run the steps once, here; nightly: a sync, then a copy of the database")
     parser.add_argument("--confirm", default=None, help="reset and restore: the confirmation, typed out")
     args = parser.parse_args()
     if args.mode == "reset":
@@ -46,7 +47,7 @@ def main() -> None:
     # Before anything else is loaded: a missing variable is named and nothing has started.
     try:
         settings = config.load()
-        secrets = config.sign_in_secrets() if args.mode in ("sync", "reset", "restore") else None
+        secrets = config.sign_in_secrets() if args.mode in ("sync", "nightly", "reset", "restore") else None
     except EnvironmentError as error:
         sys.stderr.write(f"runner: job_failed reason={error}\n")
         sys.exit(1)
@@ -114,6 +115,19 @@ def main() -> None:
             for name in restored["skipped"]:
                 sys.stdout.write(f"{name}: already restored, left as it was\n")
             sys.stdout.write("Every account balance in the sheet agrees with Postgres. Run a sync now: it should find nothing to copy.\n")
+        elif args.mode == "nightly":
+            from datetime import datetime
+            from functools import cache
+
+            from sync.backup import BACKUPS
+            from sync.nightly import nightly
+
+            pin, secret = secrets
+            # One sign-in for the run, asked for before anything else.
+            session = cache(lambda: sign_in(settings.script_url, pin, secret))
+            sources = Sources(connect=connect, sheet=sheet, backend=lambda: SheetBackend(settings.script_url, session, settings.job_secret), rates=fetch_rates)
+            if not nightly(sources, session, datetime.now().astimezone(), BACKUPS):
+                sys.exit(1)
         else:
             pin, secret = secrets
             backend = SheetBackend(settings.script_url, lambda: sign_in(settings.script_url, pin, secret), settings.job_secret)

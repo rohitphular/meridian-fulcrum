@@ -343,3 +343,23 @@ test('view_attention is a signed-in GET, and its log line holds counts only', ()
   assert.deepEqual(w.runtime.logs.filter(line => line.startsWith('viewAttention_')), ['viewAttention_: items=9 goals=2']);
   assert.equal(w.runtime.logs.some(line => /Rent|Monzo|Holiday|1,000|4\.25/.test(line)), false);
 });
+
+// ── A sync that has stopped (0.81) ────────────────────────────────────────────
+
+test('a sync that has stopped is one thing to check, from the fourth day, and leads to Settings, Data', () => {
+  const w = world();
+  const synced = at => {
+    const ctx = w.runtime.ctx;
+    ctx.newExecution_('write');
+    ctx.storeReports_(ctx.checkedReports_([{ report_key: 'monthly-summary', period: 'all', payload: { display_currency: 'GBP', rows: [] } }], at).entries);
+    ctx.commitVersions_(true, false);
+    ctx.newExecution_(null);
+  };
+  // Never synced: there is nothing to have stopped.
+  assert.equal(w.view().items.some(item => item.kind === 'sync'), false);
+  synced('2026-12-18T02:30:00.000Z');
+  assert.deepEqual(w.view().items, []);
+  synced('2026-12-17T02:30:00.000Z');
+  assert.deepEqual(w.view().items.map(item => [item.kind, item.tone, item.text, item.section]), [['sync', 'warn', 'The last sync was 4 days ago. What was entered since is not backed up.', 'settings:data']]);
+  assert.deepEqual(w.view().groups, [{ key: 'check', title: 'To check', count: 1, at: [0] }]);
+});

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts a Ledger local job: serve (the local API behind Sync now), sync (one
-# run from the terminal), reset (clear the data on both sides; see below) or
+# run from the terminal), nightly (a sync, then a copy of the
+# database; started by cicd/nightly.py), reset (clear the data on both sides; see below) or
 # restore (fill an empty sheet from PostgreSQL; see below). One environment: prod. Secrets come from
 # infrastructure/.env.prod and are never printed; the sheet id and the backend
 # address come from codebase/ledger/cicd/envs.json.
@@ -14,8 +15,8 @@ ENV_FILE="$ROOT/infrastructure/.env.prod"
 
 MODE="${1:-}"
 case "$MODE" in
-  serve|sync|reset|restore) ;;
-  *) echo "Usage: ./cicd/start-up.sh serve|sync|reset|restore"; exit 1 ;;
+  serve|sync|nightly|reset|restore) ;;
+  *) echo "Usage: ./cicd/start-up.sh serve|sync|nightly|reset|restore"; exit 1 ;;
 esac
 
 # reset clears every data table in PostgreSQL and every data tab of the sheet.
@@ -88,7 +89,7 @@ if [[ "$MODE" == "serve" ]]; then unset MERIDIAN_FULCRUM_PIN MERIDIAN_FULCRUM_SE
 
 # Names only: a missing value is reported, never a value.
 REQUIRED=(LEDGER_DB_HOST LEDGER_DB_PORT LEDGER_DB_USER LEDGER_DB_PASSWORD LEDGER_DB_NAME LEDGER_SERVICE_ACCOUNT_FILE LEDGER_JOB_SECRET MERIDIAN_LOG_ROOT)
-if [[ "$MODE" == "sync" || "$MODE" == "reset" || "$MODE" == "restore" ]]; then REQUIRED+=(MERIDIAN_FULCRUM_PIN MERIDIAN_FULCRUM_SECRET); fi
+if [[ "$MODE" == "sync" || "$MODE" == "nightly" || "$MODE" == "reset" || "$MODE" == "restore" ]]; then REQUIRED+=(MERIDIAN_FULCRUM_PIN MERIDIAN_FULCRUM_SECRET); fi
 for name in "${REQUIRED[@]}"; do
   if [[ -z "${!name:-}" ]]; then
     echo "ERROR: $name is not set in infrastructure/.env.prod."
@@ -102,6 +103,12 @@ fi
 # One log folder per module: py-logging names its folders after the top-level
 # package (core, database, ...), which every module shares.
 export MERIDIAN_LOG_ROOT="$MERIDIAN_LOG_ROOT/ledger-jobs"
+
+# Unattended, so it is said in a way cicd/nightly.py can pass on: 4 is a database that is not there.
+if [[ "$MODE" == "nightly" ]] && ! (exec 3<>"/dev/tcp/$LEDGER_DB_HOST/$LEDGER_DB_PORT") 2>/dev/null; then
+  echo "ERROR: nothing answers at the database's address."
+  exit 4
+fi
 
 # ── Step 3: Install dependencies, run migrations, start ───────────────────────
 

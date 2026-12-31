@@ -16,8 +16,6 @@ sync copied is never emptied, and a good backup is never followed by an empty on
 
 from __future__ import annotations
 
-import os
-import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -27,33 +25,19 @@ from py_logging import get_logger
 
 import database.store as store
 from sheets.backend import BackendError
-from sync.reset import EMPTIED, row_counts
+from sync.backup import BACKUPS, write_tables
+from sync.reset import EMPTIED
 
 logger = get_logger(__name__)
 
-# In .gitignore: it holds real figures.
-BACKUPS = Path(__file__).resolve().parents[1] / "backups"
 APPLIED = "factory_reset"
 CLEARING, CLEARED = "clearing", "cleared"
 UNFINISHED = "A factory reset of the sheet did not finish. Open Settings, Data and press Factory reset again, then sync. Nothing was changed here."
 
 
 def back_up(cursor: Any, folder: Path, reset_id: str, now: datetime) -> Path | None:
-    """Write every table as CSV with its headings, under `folder`. None when there is nothing to keep.
-    The folder gets its name only once every file is whole, and no earlier backup is ever replaced."""
-    if not any(row_counts(cursor).values()):
-        return None
-    made = folder / f"factory-reset-{now:%Y%m%d-%H%M%S}-{reset_id[:8]}"
-    part = made.with_name(made.name + ".part")
-    shutil.rmtree(part, ignore_errors=True)
-    part.mkdir(parents=True, mode=0o700)
-    for table in EMPTIED:
-        with (part / f"{table}.csv").open("w", encoding="utf-8", newline="") as file:
-            cursor.copy_expert(sql.SQL("COPY {} TO STDOUT WITH (FORMAT csv, HEADER)").format(sql.Identifier(table)), file)
-            file.flush()
-            os.fsync(file.fileno())
-    part.rename(made)
-    return made
+    """Every table before the emptying. None when there is nothing to keep."""
+    return write_tables(cursor, folder, f"factory-reset-{now:%Y%m%d-%H%M%S}-{reset_id[:8]}")
 
 
 def finish_factory_reset(conn: Any, backend: Any, folder: Path = BACKUPS) -> bool:

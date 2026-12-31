@@ -126,6 +126,16 @@ ledger-serve: ## Start the Ledger local API behind Sync now → http://127.0.0.1
 ledger-sync: ## Run one Ledger sync from the terminal (Pull, Verify, Rates, Checkpoint, Prune, Reports)
 	@$(MAKE) -C codebase/ledger/jobs sync
 
+.PHONY: ledger-nightly-on ledger-nightly-off ledger-nightly-status
+ledger-nightly-on: ## Have this Mac sync Ledger and back its database up once a day (02:30, or later that day)
+	@python3 codebase/ledger/jobs/cicd/nightly.py on
+
+ledger-nightly-off: ## Stop the daily Ledger sync and backup
+	@python3 codebase/ledger/jobs/cicd/nightly.py off
+
+ledger-nightly-status: ## Say whether the daily run is on, and how the last one ended
+	@python3 codebase/ledger/jobs/cicd/nightly.py status
+
 .PHONY: ledger-restore
 ledger-restore: ## Fill an empty Ledger sheet from Postgres: LEDGER_RESTORE=yes make ledger-restore CONFIRM='RESTORE LEDGER SHEET'
 	@$(MAKE) -C codebase/ledger/jobs restore CONFIRM="$(CONFIRM)"
