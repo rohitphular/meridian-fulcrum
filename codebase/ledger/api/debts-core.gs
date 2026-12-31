@@ -166,6 +166,13 @@ function viewDebts_(params) {
   (report !== null && Array.isArray(report.payload.rows) ? report.payload.rows : []).forEach(function(entry) {
     if (isPlainObject_(entry) && reportAmount_(entry.interest_and_fees) !== null) reported[textOf_(entry.id)] = entry;
   });
+  // A report made at the sheet's own cut-off says what came before it: with
+  // what the sheet holds now, interest added today counts at once.
+  const current = report !== null && textOf_(report.payload.cutoff) === cutoff;
+  const costEver = function(id) {
+    const before = current ? reportAmount_(reported[id].interest_before) : null;
+    return before === null ? reportAmount_(reported[id].interest_and_fees) : roundMoney_(before + (costOf[id] || 0));
+  };
   const reportAge = reportAge_(report === null ? '' : report.generated_at, today);
 
   const short = function(day) { return monthOption_(day.slice(0, 7)).short_label; };
@@ -201,7 +208,7 @@ function viewDebts_(params) {
     monthly = roundMoney_(monthly); toPay = roundMoney_(toPay);
     // The report's figure is in the debt's own currency; one made in another is not used.
     const allTime = Object.prototype.hasOwnProperty.call(reported, id) && textOf_(reported[id].currency) === currency;
-    const cost = allTime ? reportAmount_(reported[id].interest_and_fees) : roundMoney_(costOf[id] || 0);
+    const cost = allTime ? costEver(id) : roundMoney_(costOf[id] || 0);
     const costSource = allTime ? ' (all time)' : cutoff !== '' ? ' (months in the sheet)' : '';
 
     const owedDisplay = exchange(roundMoney_(owed * share / 100), currency, display, today);
@@ -344,6 +351,7 @@ function viewDebts_(params) {
   ].filter(function(part) { return part !== ''; }).join('; ');
   const cardsNote = monthlyDetail === '' ? '' : 'Monthly repayments: ' + monthlyDetail + '.';
   const reportNote = debts.length === 0 ? ''
+    : reportAge.exists && current ? 'Interest and fees so far covers all time: what has left the sheet comes from the report generated ' + reportAge.generated_text + '.' + (reportAge.old ? ' ' + reportAge.old_text : '')
     : reportAge.exists ? 'Interest and fees so far is the all-time figure from the report generated ' + reportAge.generated_text + '.' + (reportAge.old ? ' ' + reportAge.old_text : '')
     : cutoff !== '' ? 'Interest and fees so far covers the months in the sheet. All-time figures appear after the next sync.' : '';
   const missing = Object.keys(noRate);

@@ -354,8 +354,11 @@ def beneficiary_parts(amount: float, split: list[dict[str, Any]]) -> list[int]:
 
 def beneficiary_totals(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]:
     """One row, `all`: per beneficiary, their relationship and what was spent for them, in total and by
-    year. Spending with no split rows was for yourself."""
+    year; and what was spent before the cut-off alone, so the sheet can add what it still holds to what
+    it no longer does. Spending with no split rows was for yourself."""
     book = _book(conn, today, display)
+    cutoff = _cutoff(conn)
+    before: dict[str, int] = {}
     missing: dict[str, bool] = {}
     known = {text_of(row["beneficiary_key"]): row for row in book.beneficiaries}
     self_key = next((key for key, row in known.items() if row["is_active"] is True and text_of(row["relationship_key"]) == SELF_RELATIONSHIP), "")
@@ -367,10 +370,12 @@ def beneficiary_totals(conn: Any, today: date, display: str) -> list[tuple[str, 
         amount = _in(book, number(row["from_amount"]), row["from_account_id"], display, row["occurred_at"].date(), missing)
         if amount is None:
             continue
+        old = cutoff is not None and row["occurred_at"].date() < cutoff
         split = book.splits.get(row["id"]) or ([] if self_key == "" else [{"beneficiary_key": self_key, "share_percent": 100.0}])
         for part, share in zip(split, beneficiary_parts(amount, split), strict=True):
             years = pence.setdefault(part["beneficiary_key"], {})
             years[row["at"][:4]] = years.get(row["at"][:4], 0) + share
+            before[part["beneficiary_key"]] = before.get(part["beneficiary_key"], 0) + (share if old else 0)
 
     def name_of(key: str) -> str:
         return text_of(known[key]["beneficiary_value"]) if key in known else key
@@ -382,11 +387,24 @@ def beneficiary_totals(conn: Any, today: date, display: str) -> list[tuple[str, 
             "relationship": text_of(known[key]["relationship_key"]) if key in known else "",
             "spent": _money(Decimal(sum(years.values())) / 100),
             "by_year": {year: _money(Decimal(years[year]) / 100) for year in sorted(years)},
+            "spent_before": _money(Decimal(before[key]) / 100),
         }
         for key, years in sorted(pence.items(), key=lambda item: (-sum(item[1].values()), name_of(item[0]).lower(), item[0]))
     ]
     total = sum(sum(years.values()) for years in pence.values())
-    return [(PERIOD_ALL, {"display_currency": display, "currency": display, "rows": rows, "total": _money(Decimal(total) / 100), "missing_rates": sorted(missing)})]
+    return [
+        (
+            PERIOD_ALL,
+            {
+                "display_currency": display,
+                "currency": display,
+                "cutoff": "" if cutoff is None else cutoff.isoformat(),
+                "rows": rows,
+                "total": _money(Decimal(total) / 100),
+                "missing_rates": sorted(missing),
+            },
+        )
+    ]
 
 
 # ── debt-cost ─────────────────────────────────────────────────────────────────
@@ -395,13 +413,16 @@ def beneficiary_totals(conn: Any, today: date, display: str) -> list[tuple[str, 
 def debt_cost(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]:
     """One row, `all`: per debt, in the debt's own currency, what was borrowed from it, what was repaid
     to it, and its interest and fees so far. Interest and fees are cost-of-debt spending counted once:
-    to the debt the money left, else to the debt its payee is linked to (api/debts-core.gs)."""
+    to the debt the money left, else to the debt its payee is linked to (api/debts-core.gs).
+    `interest_before` is the part of it from before the cut-off, which the sheet no longer holds."""
     book = _book(conn, today, display)
+    cutoff = _cutoff(conn)
     missing: dict[str, bool] = {}
     debts = {account["id"]: account for account in book.accounts if book.subtype_types.get(text_of(account["subtype_key"]), "") == LIABILITY_TYPE}
     borrowed = {debt: Decimal(0) for debt in debts}
     repaid = {debt: Decimal(0) for debt in debts}
     cost = {debt: 0.0 for debt in debts}
+    cost_before = {debt: 0.0 for debt in debts}
     for row in book.transactions:
         key = text_of(row["subcategory_key"])
         if key == DEBT_REPAYMENT and row["to_account_id"] in debts:
@@ -418,6 +439,8 @@ def debt_cost(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]
             continue
         amount = _in(book, round_money(number(row["from_amount"])), source, text_of(debts[debt]["currency_code"]), row["occurred_at"].date(), missing)
         cost[debt] += 0.0 if amount is None else round_money(amount)
+        if amount is not None and cutoff is not None and row["occurred_at"].date() < cutoff:
+            cost_before[debt] += round_money(amount)
     rows = [
         {
             "id": debt,
@@ -426,10 +449,11 @@ def debt_cost(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]
             "borrowed": _money(borrowed[debt]),
             "repaid": _money(repaid[debt]),
             "interest_and_fees": amount_text(cost[debt]),
+            "interest_before": amount_text(cost_before[debt]),
         }
         for debt, account in sorted(debts.items(), key=lambda item: (text_of(item[1]["name"]).lower(), item[0]))
     ]
-    return [(PERIOD_ALL, {"display_currency": display, "rows": rows, "missing_rates": sorted(missing)})]
+    return [(PERIOD_ALL, {"display_currency": display, "cutoff": "" if cutoff is None else cutoff.isoformat(), "rows": rows, "missing_rates": sorted(missing)})]
 
 
 # ── recurring-use ─────────────────────────────────────────────────────────────

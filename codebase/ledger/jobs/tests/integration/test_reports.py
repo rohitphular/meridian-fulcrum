@@ -284,6 +284,12 @@ def test_beneficiary_totals_split_ten_pounds_three_ways_to_the_penny_and_spendin
     assert rows["rohit"]["spent"] == _pence(Decimal("190.21") - Decimal("60.80")) == "129.41"
     assert (rows["rohit"]["relationship"], rows["rohit"]["name"], rows["rohit"]["by_year"]) == ("self", "Rohit", {"2026": "129.41"})
     assert [row["key"] for row in payload["rows"]] == ["rohit", "aryan", "reena"]
+    # What the sheet no longer holds, apart: with what it still holds it is the whole.
+    first = date.fromisoformat(payload["cutoff"])
+    assert first == date.fromisoformat(reports[("payee-totals", "all")]["cutoff"])
+    held = sum((Decimal(reports[key]["spending"]) for key in reports if key[0] == "monthly-summary" and key[1] < payload["cutoff"][:7]), Decimal(0))
+    assert sum(Decimal(row["spent_before"]) for row in payload["rows"]) == held > 0
+    assert all(Decimal(row["spent_before"]) <= Decimal(row["spent"]) for row in payload["rows"])
     # The parts add up to all spending, which is the months added together.
     months = sum(Decimal(reports[key]["spending"]) for key in reports if key[0] == "monthly-summary")
     assert Decimal(payload["total"]) == sum(Decimal(row["spent"]) for row in payload["rows"]) == months == Decimal("190.21")
@@ -311,13 +317,13 @@ def test_debt_cost_counts_interest_through_the_account_and_a_fee_through_the_pay
     payload = _reports(query)[("debt-cost", "all")]
     # June interest 12.34 and July interest 5 left the card; the 3.50 fee left the bank for the card's
     # lender. The July interest also names the lender and is counted once. Food from the lender is no cost.
-    assert payload["rows"] == [{"id": live.ids["card"], "name": "Blue Card", "currency": "GBP", "borrowed": "0.00", "repaid": "320.00", "interest_and_fees": "20.84"}]
+    assert payload["rows"] == [{"id": live.ids["card"], "name": "Blue Card", "currency": "GBP", "borrowed": "0.00", "repaid": "320.00", "interest_and_fees": "20.84", "interest_before": "20.84"}]
     # The sheet has August on only, where the card cost nothing: it shows the report's figure.
     debts = live.get(action="view_debts")["data"]
     card = next(row for row in debts["debts"] if row["name"] == "Blue Card")
     assert (card["cost"], card["cost_source"]) == ("20.84", "report")
     assert card["more"].endswith("Interest and fees so far \u00a320.84 (all time)")
-    assert debts["report"]["note"] == "Interest and fees so far is the all-time figure from the report generated 19 Nov 2026, 12:00."
+    assert debts["report"]["note"] == "Interest and fees so far covers all time: what has left the sheet comes from the report generated 19 Nov 2026, 12:00."
 
 
 def test_a_second_run_gives_the_same_rows_with_a_new_time_and_no_twins_and_verify_still_passes(live, connect, query):

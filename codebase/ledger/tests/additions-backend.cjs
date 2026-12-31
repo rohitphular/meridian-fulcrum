@@ -307,6 +307,36 @@ test('a transaction added after the report counts in the all-time figures and th
   assert.deepEqual(allTime(p.rows()['Old Cafe']), [1, '12.00', '0.00']);
 });
 
+test('Beneficiaries and Debts: what was recorded after the report counts in their all-time figures at once, as on Payees', () => {
+  const p = pruned();
+  p.prune();
+  // As the job writes them: £80.10 was shared, the rest was Rohit's own; £54.20 is still in the sheet. £20 of interest was before the cut-off.
+  const person = (key, spent, before) => ({ key, name: key, relationship: '', spent, by_year: { 2026: spent }, ...(before === undefined ? {} : { spent_before: before }) });
+  const persons = (rows, cutoff = CUTOFF) => ({ report_key: 'beneficiary-totals', period: 'all', payload: { display_currency: 'GBP', currency: 'GBP', cutoff, total: '1166.25', missing_rates: [], rows } });
+  const debt = (more = {}, cutoff = CUTOFF) => ({ report_key: 'debt-cost', period: 'all', payload: { display_currency: 'GBP', cutoff, missing_rates: [], rows: [{ id: p.ids.card, name: 'Card', currency: 'GBP', borrowed: '0.00', repaid: '0.00', interest_and_fees: '20.00', ...more }] } });
+  const exact = [person('rohit', '1126.20', '1072.00'), person('reena', '40.05', '40.05')];
+  const said = () => Object.fromEntries(p.view('view_beneficiaries').rows.map(row => [row.beneficiary_key, row.small_text]));
+  const card = () => p.view('view_debts').debts.find(row => row.name === 'Card');
+  p.write([p.totals(), p.uses(), persons(exact), debt({ interest_before: '20.00' })]);
+  assert.deepEqual([said().rohit, said().reena, said().aryan], ['all time \u00a31,126.20', 'all time \u00a340.05', '']);
+  assert.equal(card().cost, '20.00');
+  p.spend('groceries', '10', '2026-11-18T13:00', 'Corner Shop', { beneficiaries: ['rohit', 'reena'] });
+  p.spend('interest-charged', '7', '2026-11-18T14:00', '', { from_account_id: p.ids.card });
+  assert.deepEqual([said().rohit, said().reena], ['all time \u00a31,138.20', 'all time \u00a345.05']);
+  assert.deepEqual([card().cost, card().cost_source], ['27.00', 'report']);
+  assert.match(card().more, /so far \u00a327 \(all time\)$/);
+  assert.match(p.view('view_debts').report.note, /covers all time/);
+  // A person with nothing before the sheet's months has no second figure: it would be the same one.
+  p.write([p.totals(), p.uses(), persons([person('rohit', '54.20', '0.00')]), debt({ interest_before: '20.00' })]);
+  assert.equal(said().rohit, '');
+  // A report of an older job, or made at another cut-off, is as it was written.
+  for (const list of [[persons([person('rohit', '1126.20')]), debt()], [persons(exact, '2026-06-01'), debt({ interest_before: '20.00' }, '2026-06-01')]]) {
+    p.write([p.totals(), p.uses(), ...list]);
+    assert.equal(said().rohit, 'all time \u00a31,126');
+    assert.equal(card().cost, '20.00');
+  }
+});
+
 test('a payee beyond the first two hundred has its all-time figures: the report runs over as many rows as it takes', () => {
   const p = pruned();
   p.prune();
@@ -792,5 +822,5 @@ test('the restore\u2019s tabs are every tab the job copies, in an order where a 
   assert.match(config, /const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';/);
   assert.match(config, /const RESTORE_ALLOWED_VALUE {4}= 'yes';/);
   assert.match(config, /const RESTORE_CONFIRM_TEXT {5}= 'RESTORE LEDGER SHEET';/);
-  assert.match(config, /const APP_VERSION {5}= '0\.75';/);
+  assert.match(config, /const APP_VERSION {5}= '0\.76';/);
 });

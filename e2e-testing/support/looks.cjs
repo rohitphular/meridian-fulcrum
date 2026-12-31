@@ -69,7 +69,7 @@ function looks({ app, size, folder, lookOver, ownOutside }) {
       await app.idle();
       const was = await page.eval('document.documentElement.dataset.theme ?? ""');
       for (const theme of ['light', 'dark']) {
-        await page.eval(`document.documentElement.dataset.theme = '${theme}'; new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))`);
+        await page.eval(`document.documentElement.dataset.theme = '${theme}'; new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => { document.getAnimations().forEach(one => { if (Number.isFinite(one.effect.getComputedTiming().endTime)) one.finish(); }); requestAnimationFrame(() => done(true)); })))`);   // (the colours have changed before the look, not half way)
         // (A column of a chart is pressed over its whole height: a pixel or two less in width is no harder to press.)
         const tall = one => { const found = /^control under 44px: g .* is (\d+)x(\d+)$/.exec(one); return found !== null && Number(found[1]) >= 40 && Number(found[2]) >= 44; };
         const wrong = [...(await page.call(lookOver, heading)).filter(one => !tall(one)), ...await page.call(measure, size === 'phone', heading)];

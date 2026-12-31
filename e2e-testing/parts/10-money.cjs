@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 
 const BOOK = 'transactions: saving one and starting the next keeps the form open';
 const RUPEES = 'rupees: an account, spending from it and money moved into it, each at the rate shown';
+const LEFT = 'sync: the oldest month has left the sheet, and every figure is still what it was';
 const VALUED = 'accounts: what the shares are worth today changes net worth, not what was paid in';
 
 module.exports = (steps, me) => {
@@ -56,6 +57,26 @@ module.exports = (steps, me) => {
     await me.shows('#accRoot', ['\u20b91,10,200.00', '\u00a33,231.00']);
     near(await me.figure('#accRoot', 'Net worth today'), me.netWorth(), 'net worth after the move');
     await me.look('accounts, with rupees');
+  });
+
+  steps.add('all time: what is entered after a sync counts at once, for a payee, a beneficiary and a debt', { needs: [RUPEES, LEFT] }, async () => {
+    const rupees = 1500 / me.kept.rate;
+    await me.open('payees');
+    await me.row('#payList', 'Test Grocer');
+    near(await me.figure('[data-pack-row]', 'all time \u00a3'), 275.4 + rupees, 'spent with Test Grocer, all time');
+    await me.open('beneficiaries');
+    await me.row('#benList', 'Rohit');
+    near(await me.figure('[data-pack-row]', 'all time \u00a3'), 1929.2 + rupees, 'spent for Rohit, all time');
+    await me.enter({ what: 'Interest charged', amount: '7', from: 'Test Loan', description: 'Release test interest' });
+    await me.open('debts');
+    await me.shows('#debtRoot', ['Interest and fees so far \u00a357 (all time)']);
+    // Deleted again, the book is as it was.
+    await me.open('transactions');
+    await me.row('#txList', 'Release test interest');
+    await page.click('#txList [data-act="delete"]');
+    await me.send('#txList [data-act="yes"]');
+    await me.open('debts');
+    await me.shows('#debtRoot', ['Interest and fees so far \u00a350 (all time)']);
   });
 
   steps.add('settings: figures in rupees, and back in pounds', { needs: [RUPEES] }, async () => {

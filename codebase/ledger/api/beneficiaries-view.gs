@@ -63,6 +63,24 @@ function beneficiarySpending_(display, selfKey, today, noRate) {
   return by;
 }
 
+// What was spent for each beneficiary before the sheet's first month, by key,
+// or null when it is not known to the penny: the report was made at another
+// cut-off, in another currency, or by a job that did not say it yet. With it,
+// all time is this plus what the sheet holds now, so a transaction added
+// today counts at once (as on Payees).
+function beneficiariesBefore_(cutoff, display) {
+  const report = cutoff === '' ? null : reportOf_(REPORT_BENEFICIARIES, REPORT_PERIOD_ALL);
+  if (report === null || textOf_(report.payload.cutoff) !== cutoff || reportCurrency_(report.payload, display).mismatch || !Array.isArray(report.payload.rows)) return null;
+  const by = {};
+  for (let i = 0; i < report.payload.rows.length; i++) {
+    const entry = report.payload.rows[i];
+    const before = isPlainObject_(entry) ? reportAmount_(entry.spent_before) : null;
+    if (before === null) return null;
+    by[textOf_(entry.key)] = before;
+  }
+  return by;
+}
+
 // The Beneficiaries screen: every beneficiary in list order, retired ones
 // last, with what was spent for each this month, this year and over
 // everything the sheet holds, and the share of that total. `q` narrows the
@@ -88,6 +106,7 @@ function buildBeneficiariesView_(params) {
   const allTime = cutoff === '' ? { show: false, rows: [] } : beneficiariesAllTime_(names, display, today, money);
   const allTimeOf = {};
   allTime.rows.forEach(function(row) { allTimeOf[row.key] = row; });
+  const before = beneficiariesBefore_(cutoff, display);
 
   let total = 0, monthTotal = 0, yearTotal = 0;
   all.forEach(function(row) { const spent = spentOf(textOf_(row.beneficiary_key)); total += spent.total; monthTotal += spent.month; yearTotal += spent.year; });
@@ -117,6 +136,10 @@ function buildBeneficiariesView_(params) {
     const spent = spentOf(key);
     const sheetTotal = roundMoney_(spent.total), month = roundMoney_(spent.month), year = roundMoney_(spent.year);
     const history = Object.prototype.hasOwnProperty.call(allTimeOf, key) ? allTimeOf[key] : null;
+    // Said only when there is more than the sheet's own total beside it.
+    const older = before === null || !Object.prototype.hasOwnProperty.call(before, key) ? 0 : before[key];
+    const ever = before === null ? (history === null ? null : { spent: history.amount, text: history.text })
+      : older > 0 ? { spent: amountText_(roundMoney_(older + sheetTotal)), text: money(roundMoney_(older + sheetTotal), display) } : null;
     const unused = spent.used === 0 && history === null && !Object.prototype.hasOwnProperty.call(payeesOf, key);
     const relationText = relationship === '' ? 'Relationship not set' : relationshipLabel_(relationship);
     const about = [dependent === '' ? '' : dependent === 'true' ? 'dependent' : 'not a dependent',
@@ -146,8 +169,8 @@ function buildBeneficiariesView_(params) {
       spent_year:      amountText_(year),
       amount_text:     sheetTotal > 0 ? money(sheetTotal, display) : '',
       // The same person over the whole history, once older months have left the sheet.
-      small_text:      history === null ? '' : 'all time ' + history.text,
-      all_time:        history === null ? null : { spent: history.amount, text: history.text },
+      small_text:      ever === null ? '' : 'all time ' + ever.text,
+      all_time:        ever,
       cells: {
         detail:       about,
         relationship: relationship === '' ? BENEFICIARY_NOT_SET : relationshipLabel_(relationship),
@@ -184,6 +207,7 @@ function buildBeneficiariesView_(params) {
 
   const missing = Object.keys(noRate);
   const covers = cutoff === '' ? 'Totals cover everything recorded.'
+    : before !== null ? 'Totals cover the months in the sheet; the all-time figure under a total adds what was spent before them.'
     : allTime.show ? 'Totals cover the months in the sheet; the all-time figure under a total comes from the report made at the last sync.'
     : 'Totals cover the months in the sheet.';
   const filtered = needle !== '';
