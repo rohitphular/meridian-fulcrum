@@ -961,7 +961,8 @@ penny to that month in the six-month view.
 the sheet, by the same code as Home (`monthSums_` in `api/home-core.gs`), so the
 latest month equals Home to the penny; each amount is converted at the rate of its
 own day. A month that a sync has moved out of the sheet is read from the
-`monthly-summary` and `net-worth` reports. A month in neither (or whose report is in
+`monthly-summary` and `net-worth` reports (a month in between with nothing in it has a
+row of zeros there). A month in neither (or whose report is in
 another display currency) is drawn as a marked gap, with one sentence above the
 cards, and is never drawn as zero; totals and averages then say they cover "the N
 months with figures". Months before the first record are not drawn. Before the first
@@ -1019,6 +1020,10 @@ the phone. The page opened with `make ledger-stand-in` talks to nothing real.
 | `make ledger-e2e` | The end-to-end tests: the real page in a real Chrome, clicked and typed through, against the stand-in. About ten seconds. Skipped (and says so) on a computer with no Chrome |
 | `make ledger-jobs-test` | The Python tests. The integration tests start their own PostgreSQL in a temporary folder (they need `initdb` and `pg_ctl` on the path and are skipped without them); they never touch the real database |
 | `cd codebase/ledger/jobs && make lint` | `ruff check` and `ruff format --check` on the job |
+
+Before a release, `node e2e-testing/run.cjs` from the repository's root walks the live app
+from a factory reset to an empty book, at desktop and at phone size: see
+[e2e-testing/README.md](../../e2e-testing/README.md). It clears the live sheet and database.
 
 `make ledger-test` and `make ledger-e2e` run on every push that touches Ledger (`.github/workflows/ledger-tests.yml`); the Python tests join them once their deploy key is set.
 

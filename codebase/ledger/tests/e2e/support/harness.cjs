@@ -51,14 +51,17 @@ const AS_LINUX = `(() => {
   if (!add()) new MutationObserver((_, seen) => { if (add()) seen.disconnect(); }).observe(document, { childList: true });
 })();`;
 
-async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 'sample', linux = process.env.LEDGER_E2E_LINUX === '1', today = TODAY } = {}) {
+async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 'sample', linux = process.env.LEDGER_E2E_LINUX === '1', today = TODAY, site = null } = {}) {
+  // `site` is an app that is already served, for the release test (e2e-testing/): { pageUrl, pin, code, online, own,
+  // clockOffset, close }. No stand-in is started for it, and what only a stand-in can do (its calls) is not there.
   // `today` (yyyy-MM-dd) is another day for a file about one: a new year (keep.e2e.cjs).
-  const offset = START + Date.parse(today) - Date.parse(TODAY) - Date.now();
+  const offset = site !== null ? site.clockOffset : START + Date.parse(today) - Date.parse(TODAY) - Date.now();
   const clock = { get now() { return Date.now() + offset; } };
-  const standIn = await startStandIn({ clock, seed: SEEDS[seed] });
+  const standIn = site !== null ? { pageUrl: site.pageUrl, serve: {}, calls: [], close: site.close } : await startStandIn({ clock, seed: SEEDS[seed] });
+  const pin = site?.pin ?? PIN, code = site === null ? CODE : site.code;
   const downloads = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-e2e-downloads-'));
   let browser;
-  try { browser = await launch({ clockOffset: offset }); }
+  try { browser = await launch({ clockOffset: offset, online: site?.online === true }); }
   catch (error) { await standIn.close(); throw error; }
   const app = {
     standIn, browser, downloads,
@@ -67,6 +70,8 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
 
     async newPage(size = { width, height }) {
       const page = await browser.newPage({ ...size, downloads });
+      page.own = site?.own ?? [];
+      page.patience = site?.patience ?? page.patience;
       if (linux) await page.send('Page.addScriptToEvaluateOnNewDocument', { source: AS_LINUX });
       if (process.env.LEDGER_E2E_TRACE === '1') trace(page);
       app.pages.push(page);
@@ -81,8 +86,9 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
     },
 
     async unlock(page = app.page) {
-      await page.fill('#pinInput', PIN);
-      await page.fill('#totpInput', CODE);
+      await page.fill('#pinInput', pin);
+      // (The code is asked for only when it is switched on.)
+      if (await page.eval(`(document.getElementById('totpInput')?.getClientRects().length ?? 0) > 0`)) await page.fill('#totpInput', code);
       await page.press('Enter');
       await app.settled(page);
     },
@@ -210,7 +216,7 @@ function trace(page) {
       const began = Date.now();
       depth++;
       try { return await real(...args); }
-      finally { if (--depth === 0) console.error(`  ${String(Date.now() - began).padStart(5)} ms  ${name}(${args.map(arg => (typeof arg === 'object' ? JSON.stringify(arg) : String(arg).replace(/\s+/g, ' ').slice(0, 90))).join(', ')})`); }
+      finally { if (--depth === 0) console.error(`  ${String(Date.now() - began).padStart(5)} ms  ${name}(${(args[0] === '#pinInput' || args[0] === '#resetPin' ? [args[0], '(hidden)'] : args).map(arg => (typeof arg === 'object' ? JSON.stringify(arg) : String(arg).replace(/\s+/g, ' ').slice(0, 90))).join(', ')})`); }
     };
   }
 }
@@ -259,7 +265,7 @@ function lookOver(heading = true) {
 async function assertSound(page, label, { heading = true } = {}) {
   const wrong = await page.call(lookOver, heading);
   wrong.push(...page.errors);
-  const strangers = [...new Set(page.outside)].filter(host => !EXPECTED_OUTSIDE.includes(host));
+  const strangers = [...new Set(page.outside)].filter(host => !EXPECTED_OUTSIDE.includes(host) && !page.own.includes(host));
   if (strangers.length > 0) wrong.push(`the page asked for outside hosts: ${strangers.join(', ')}`);
   if (wrong.length > 0) throw new Error(`${label}:\n  - ${wrong.join('\n  - ')}`);
 }

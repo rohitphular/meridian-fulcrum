@@ -1,0 +1,54 @@
+// The figures of the book on every money screen. Each was worked out by hand: README.md, "The figures", shows how.
+'use strict';
+
+// The last of the changes: the book is again as it was entered.
+const BOOK = 'transactions: saving one and starting the next keeps the form open';
+
+module.exports = (steps, me) => {
+  const { page } = me;
+
+  steps.add('accounts: every balance, each group and net worth', { needs: [BOOK] }, async () => {
+    await me.open('accounts');
+    await me.shows('#accRoot', ['Net worth today \u00a3105,971', 'Cash & Bank \u00a38,641', 'Investments \u00a3103,200', 'Liabilities \u2212\u00a35,870', '\u00a33,331.00', '\u00a35,300.00', '\u00a310.00', '\u00a33,200.00', '\u00a3200,000.00', '\u2212\u00a370.40', '\u2212\u00a35,800.00', '\u00a35,870.40']);
+    await me.look('accounts, with the book');
+  });
+
+  steps.add('Home: last month, the month before and this one', { needs: [BOOK] }, async () => {
+    await me.open('home');
+    await me.showMonth(1);
+    await me.shows('#view', [me.monthName(1), 'Left over \u00a31,070', 'Net worth \u00a3105,971', 'Income \u00a32,500', 'Spending \u00a31,030', 'Debt repaid \u00a3200', 'Invested \u00a3200', '\u00a3100 paid to credit card accounts is not counted here', 'Of \u00a31,030 spent, \u00a3970 was essential and \u00a360 discretionary', 'Housing \u00a3800', 'Food \u00a3180', 'Cost of debt \u00a350']);
+    await me.look('Home, last month');
+    await me.showMonth(2);
+    await me.shows('#view', ['Left over \u00a31,620', 'Income \u00a32,500', 'Spending \u00a3880', 'Debt repaid \u00a30', 'Invested \u00a30', 'Housing \u00a3800', 'Food \u00a380']);
+    await me.showMonth(0);
+    await me.shows('#view', ['Left over \u2212\u00a334', 'Income \u00a30', 'Spending \u00a334', 'Of \u00a334 spent, \u00a330 was essential and \u00a34 discretionary']);
+    await me.look('Home, this month');
+  });
+
+  steps.add('debts: what is owed, and what the debt cost', { needs: [BOOK] }, async () => {
+    await me.open('debts');
+    await me.showMonth(1);
+    await me.shows('#debtRoot', ['Total owed \u00a35,870', 'Cost of debt \u00a350', '\u00a370.40 owed', '\u00a35,800.00 owed', 'Interest and fees so far \u00a350']);
+    await me.look('debts');
+  });
+
+  steps.add('payees, beneficiaries and projects: what was spent with, for and on each', { needs: [BOOK] }, async () => {
+    await me.open('payees');
+    await me.shows('#payRoot', ['Test Lettings', '\u00a31,600.00', '\u00a3275.40', '\u00a360.00', '+\u00a35,000.00']);
+    await me.look('payees, with the book');
+    await me.pick('#payShow', 'By type');
+    await me.quiet();
+    await me.shows('#payRoot', ['Landlord', '\u00a31,600']);
+    await me.look('payees by type');
+    await me.pick('#payShow', 'All payees');
+    await me.open('beneficiaries');
+    await me.shows('#benRoot', ['Test Friend', '\u00a360.20', 'Spent this month \u00a334', `Spent this year ${me.whole(me.inThisYear({ 5: 45, 2: 880, 1: 1030.4, 0: 34 }))}`, me.pounds(1929.2)]);
+    await me.look('beneficiaries, with the book');
+    await me.open('projects');
+    await me.row('#proList', 'Test Holiday Trip');
+    await page.click('#proList button[data-act="page"]');
+    await me.says('#view h1', 'Test Holiday Trip');
+    await me.shows('#prpRoot', ['\u00a360']);
+    await me.look('a project and what it cost');
+  });
+};

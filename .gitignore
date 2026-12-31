@@ -45,3 +45,6 @@ codebase/ledger/tests/e2e/artifacts/
 
 # What the Ledger database held before a factory reset — real figures, never commit
 codebase/ledger/jobs/backups/
+
+# Release test pack: reports and screenshots of a run (e2e-testing/)
+e2e-testing/reports/

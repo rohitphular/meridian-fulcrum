@@ -126,11 +126,19 @@ def _in(book: Book, amount: float, account_id: str | None, target: str, day: dat
 # ── monthly-summary ───────────────────────────────────────────────────────────
 
 
+def _months_between(first: str, last: str) -> list[str]:
+    """Every month (yyyy-MM) from `first` to `last`, both included."""
+    start, end = (int(month[:4]) * 12 + int(month[5:7]) - 1 for month in (first, last))
+    return [f"{index // 12:04d}-{index % 12 + 1:02d}" for index in range(start, end + 1)]
+
+
 def monthly_summary(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]:
-    """One row per month that has a transaction: exactly Home's figures for that month."""
+    """One row per month from the first with a transaction to the last: exactly Home's figures for that month.
+    A month in between with nothing in it has a row of zeros, so the sheet can tell it from one it knows nothing of."""
     book = _book(conn, today, display)
     rows = []
-    for month in sorted({row["at"][:7] for row in book.transactions if row["at"] != ""}):
+    recorded = sorted({row["at"][:7] for row in book.transactions if row["at"] != ""})
+    for month in _months_between(recorded[0], recorded[-1]) if recorded else []:
         figures = month_figures(book, month)
         categories = [{"key": entry["key"], "label": entry["label"], "amount": round_money(entry["amount"])} for entry in figures["categories"]]
         # Largest first, then by name, as Home lists them.

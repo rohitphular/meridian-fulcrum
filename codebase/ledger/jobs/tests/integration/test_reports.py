@@ -104,14 +104,14 @@ def test_the_sixth_step_writes_six_reports_to_postgres_and_the_sheet_and_no_scre
         ("beneficiary-totals", 1, 1, live.now),
         ("debt-cost", 1, 1, live.now),
         ("history-lines", 1, 1, live.now),
-        ("monthly-summary", 4, 1, live.now),
+        ("monthly-summary", 5, 1, live.now),
         ("net-worth", 5, 1, live.now),
         ("payee-totals", 1, 1, live.now),
         ("recurring-use", 1, 1, live.now),
     ]
     # The sheet holds the very same rows, as text, with the tab's sync columns.
     sheet = _sheet_reports(live)
-    assert len(sheet) == 14 and len({row["id"] for row in sheet}) == 14
+    assert len(sheet) == 15 and len({row["id"] for row in sheet}) == 15
     assert {(row["report_key"], row["period"]) for row in sheet} == set(_reports(query))
     assert {row["generated_at"] for row in sheet} == {"2026-10-20T12:00:00.000Z"}
     assert all(row["deleted_at"] == "" and row["created_at"] != "" for row in sheet)
@@ -149,7 +149,10 @@ def test_monthly_summary_is_home_field_by_field_for_a_month_in_the_sheet_and_for
     # Months still in the sheet: the sheet's own Home, now.
     for month in ("2026-08", "2026-10"):
         _same_as_home(reports[("monthly-summary", month)], live.get(action="view_home", month=month)["data"])
-    assert sorted(period for key, period in reports if key == "monthly-summary") == ["2026-06", "2026-07", "2026-08", "2026-10"]
+    assert sorted(period for key, period in reports if key == "monthly-summary") == ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10"]
+    # September had nothing in it: a row of zeros, which is not the same as no row.
+    september = reports[("monthly-summary", "2026-09")]
+    assert (september["count"], september["income"], september["spending"], september["left_over"], september["categories"]) == (0, "0.00", "0.00", "0.00", [])
 
     # Home lists only the months before the cut-off, newest first, in the report's figures.
     home = live.get(action="view_home", month="2026-10")["data"]
@@ -383,7 +386,7 @@ def test_a_month_whose_only_transaction_was_deleted_loses_its_row_on_both_sides(
 def test_when_the_rates_step_fails_reports_are_not_run_and_the_last_reports_stay(live, connect, query):
     assert _statuses(_sync(live, connect)) == ALL_DONE
     kept, kept_sheet = query("SELECT report_key, period, generated_at, payload FROM reports ORDER BY 1, 2"), _sheet_reports(live)
-    assert len(kept) == 13
+    assert len(kept) == 14
 
     def unreachable(first, last, codes):
         raise RatesSourceError("The rates source (Yahoo Finance) could not be read. Nothing was written; sync again later.")
@@ -413,7 +416,7 @@ def test_a_sheet_that_will_not_take_the_reports_fails_the_step_and_keeps_the_las
     assert live.get(action="view_home", month="2026-10")["data"]["earlier_months"] == []
     assert _statuses(_sync(live, connect)) == ALL_DONE
     kept = query("SELECT report_key, period, generated_at, payload FROM reports ORDER BY 1, 2")
-    assert len(kept) == 13
+    assert len(kept) == 14
 
     # The job's secret is wrong: the server refuses, and the reports of the last run stay.
     live.clock(datetime(2026, 10, 21, 9, 0, tzinfo=UTC))
@@ -431,7 +434,7 @@ def test_a_sheet_that_will_not_take_the_reports_fails_the_step_and_keeps_the_las
         return made
 
     steps = run_sync(replace(sources, backend=backend))
-    assert _statuses(steps) == ["done", "done", "done", "done", "done", "failed"] and calls == [13]
+    assert _statuses(steps) == ["done", "done", "done", "done", "done", "failed"] and calls == [14]
     assert steps[5]["text"] == "The sheet's server refused the reports: Only the local sync job can do that."
     assert query("SELECT report_key, period, generated_at, payload FROM reports ORDER BY 1, 2") == kept
     assert {row["generated_at"] for row in _sheet_reports(live)} == {"2026-10-20T12:00:00.000Z"}

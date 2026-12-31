@@ -1,0 +1,80 @@
+# Release test
+
+Runs the whole of Ledger the way a person uses it, from an empty app, first at desktop size and then at phone size: every entry, change and delete, every screen, the figures against sums worked out by hand, the database, and how each screen looks in light and dark. Run it before a release.
+
+## Run it
+
+From the repository's root, in a terminal:
+
+```bash
+node e2e-testing/run.cjs
+```
+
+It tests **the live app and clears its Google sheet and database, more than once**. That is agreed only while they hold sample data. **Once real data goes in (planned for 1 January 2027) do not run it like this**: use `--copy`, below.
+
+Before it clears anything it checks that the live app is the version in this folder and that PostgreSQL is running. Then it asks for the PIN, once. The PIN is kept in memory only: it is not in the report, the pictures or any file. The authenticator code has to be switched off, because the run signs in more than once.
+
+Leave the app alone in other windows while it runs. It ends with an empty sheet and an empty database. If it stops half way, some made-up data stays: run it again, or press Factory reset.
+
+| Option | What it does |
+|---|---|
+| `--copy` | A made-up copy on this computer, with a sheet and a database of its own. No PIN, nothing real is touched. About three minutes for each size |
+| `--size=desktop`, `--size=phone` | One size only |
+| `--part=accounts,plans` | Those parts, and the steps they build on |
+| `--today=2027-03-01` | On the copy: the day it is |
+| `--slow` | On the copy: answers take two seconds, as Google's do |
+| `--list` | Lists the steps and runs none |
+
+## The report
+
+Each run has a folder of its own in `reports/` (never committed). `report.html` lists every step as passed, failed (with what was expected, what the screen said and a picture) or not run (with the step it builds on). `pictures/` has every screen in light and dark. The command ends with 0 only when everything passed.
+
+## The parts
+
+| Part | What it covers |
+|---|---|
+| 1 reset | Unlock, factory reset, every screen with nothing in it |
+| 2 lists | Projects, beneficiaries, payees, categories: add, change, merge, remove |
+| 3 accounts | Seven accounts of five kinds, one half owned; rename, close, reopen |
+| 4 transactions | The sixteen transactions every figure comes from |
+| 5 changes | Edit, repeat, delete, undo, restore, several at once, search and filters |
+| 6 figures | Accounts, Home, Debts, Payees, Beneficiaries, Projects |
+| 7 plans | Recurring, budget, goals |
+| 8 looking | Every insight, Explore in every grouping, custom dates; one figure on five screens |
+| 9 database | A sync, the comparison, and the same figures once the oldest month has left the sheet |
+| 10 money | Exchange rates, rupees, display currency, a valuation, reconciling, what is refused |
+| 11 retiring | Closing, retiring and merging what has been used |
+| 12 files | Desktop: all eight imports, each file twice, and exports. Phone: neither is offered |
+| 13 app | Alerts, light and dark, no connection, problems, lock and sign-in |
+| 14 end | The database compared again, then everything cleared on both sides |
+
+A step uses the app only through its page. After the steps the run checks that every change the server can make was asked for at least once; the few that are not the page's to ask for are listed with their reasons in `support/coverage.cjs`. One of them is on Settings: turning on the daily rates fetch, which the app cannot turn off again.
+
+## The figures
+
+"Now" is the month of the run. All in pounds.
+
+| Account | Opening | Moves | Now |
+|---|---|---|---|
+| Test Current | 1,000.00 | + 2,500 + 2,500 − 45 − 800 − 80 − 800 − 60 − 300 − 250 − 200 − 100 − 30 − 4 | 3,331.00 |
+| Test Saver | 5,000.00 | + 300 | 5,300.00 |
+| Test Shares | 3,000.00 | + 200 | 3,200.00 |
+| Test House, half owned | 200,000.00 | | 100,000.00 yours |
+| Test Card | −50.00 | − 120.40 + 100 | −70.40 |
+| Test Loan | −6,000.00 | − 50 interest + 250 | −5,800.00 |
+| Test Wallet | 0.00 | + 10 | 10.00 |
+
+Net worth: 3,331 + 5,300 + 3,200 + 100,000 − 70.40 − 5,800 + 10 = **105,970.60**, shown as £105,971.
+
+| Month | Income | Spending | Left over |
+|---|---|---|---|
+| Five back | 0 | 45 | −45 |
+| Two back | 2,500 | 800 + 80 = 880 | 1,620 |
+| Last | 2,500 | 800 + 120.40 + 60 + 50 = 1,030.40 | 2,500 − 1,030.40 − 200 repaid − 200 invested = 1,069.60 |
+| Now | 0 | 30 + 4 = 34 | −34 |
+
+Of the 250 paid to the loan, 50 was its interest (spending) and 200 repaid the debt. The 100 paid to the card is neither: what was bought on it is already in spending. The 120.40 was for two people, 60.20 each. Rupee figures depend on the day's rate, so they are worked out from the rate Settings shows, to the pound.
+
+## Changing it
+
+A new screen or button gets a step in the part it belongs to, `parts/<number>-<name>.cjs`: `steps.add('what it proves', { needs: [the steps it builds on] }, async () => { … })`. What a step can do with the page is in `support/hands.cjs`; `me.look('name')` checks how the screen looks and keeps its picture. Work an expected figure out by hand, never by copying it from the screen.

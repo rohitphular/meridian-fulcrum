@@ -26,7 +26,7 @@ amount, account number, PIN or key.
 | 14 | Explore: custom dates in a small box | Owner | Live in 0.70 |
 | 15 | Category icons everywhere | Owner | Live in 0.68 |
 | 16 | Factory reset button | Owner | Live in 0.73 |
-| 17 | Release test pack | Owner | Not started |
+| 17 | Release test pack | Owner | Built, passes in full on the made-up copy; the first live run waits for the owner's PIN |
 | 18 | No Import or Export on a phone | Owner | Live in 0.71 |
 | 19 | Phone: buttons take less room | Owner | Live in 0.71 |
 | 20 | Every screen built the same way | Owner | Live in 0.72 |
@@ -440,6 +440,11 @@ part of a release.
 
 **Done when:** the pack passes in full at both sizes on the live app, and a fault put in on purpose makes it fail.
 
+**Where it stands (31 December 2026):** built in `e2e-testing/` (its README is the guide). On the made-up copy it passes in
+full at both sizes, also with the date set to 1 January and 1 March. A wrong share in net worth and a button over
+another were put in on purpose and each failed at the step it belongs to. Its way to the live app was tried up to the PIN.
+**Still to do:** `node e2e-testing/run.cjs`, started by the owner, with PostgreSQL running and before real data goes in.
+
 ## 18. No Import or Export on a phone
 
 Owner's words: "Import option on modules should be hidden on the phone as imports are only possible via browser." Then: "same goes for export too."
@@ -634,4 +639,6 @@ For the owner to add if wanted:
 - Budget's Progress bar shows the share of spending when there is no target, which can be taken for progress.
 - Alerts cover this month and the last only, while Recurring still shows older ones to confirm.
 - Explore's "A month on average" counts only months that have records, and says so only under How this is worked out.
+- On a phone, *Who for* shuts by itself if it is opened before the app has remembered what was last chosen for the payee.
+- *Turn on the daily fetch* in Settings, Rates cannot be turned off again in the app.
 - Explore takes 3 to 4 seconds a change on the live app. The server's own part is about half a second.

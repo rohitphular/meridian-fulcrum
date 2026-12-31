@@ -97,6 +97,9 @@ class Page {
     this.errors = [];      // console errors and uncaught exceptions, as text
     this.outside = [];     // hosts other than 127.0.0.1 the page asked for
     this.offline = false;
+    this.finger = false;   // a press is a tap (asPhone)
+    this.patience = 15000; // how long a wait lasts before it fails
+    this.own = [];         // hosts beside 127.0.0.1 that are the app's own (the release test on the live app)
     browser.connection.listeners.add(this.listener = message => { if (message.sessionId === sessionId) this.onEvent(message.method, message.params); });
   }
 
@@ -117,10 +120,16 @@ class Page {
       // refused request to an outside host is expected, and is in `outside`.
       const entry = params.entry;
       this.console.push({ type: `browser-${entry.level}`, text: `${entry.text} ${entry.url ?? ''}`.trim() });
-      if (entry.level === 'error' && !this.offline && isLocal(entry.url)) this.errors.push(`browser: ${entry.text} ${entry.url ?? ''}`.trim());
+      if (entry.level === 'error' && !this.offline && this.isOwn(entry.url)) this.errors.push(`browser: ${entry.text} ${entry.url ?? ''}`.trim());
     } else if (method === 'Network.requestWillBeSent') {
       if (!isLocal(params.request.url)) this.outside.push(new URL(params.request.url).host);
     }
+  }
+
+  // An address of the app's own: a failure there is the app's.
+  isOwn(url) {
+    if (isLocal(url)) return true;
+    try { return this.own.includes(new URL(url).host); } catch (_) { return false; }
   }
 
   async goto(url) {
@@ -151,13 +160,13 @@ class Page {
   }
 
   // Waits until the expression is true in the page, and answers its value.
-  waitFor(expression, { timeout = 15000, message = expression } = {}) {
+  waitFor(expression, { timeout = this.patience, message = expression } = {}) {
     return until(() => this.eval(expression), { timeout, message });
   }
 
   // Waits for the one visible element the selector finds (and, with `text`,
   // whose words include it), scrolls it into view and answers its middle.
-  async locate(selector, text = null, timeout = 15000) {
+  async locate(selector, text = null, timeout = this.patience) {
     return this.waitFor(`(${(sel, words) => {
       const seen = n => { const r = n.getBoundingClientRect(); const s = getComputedStyle(n); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
       const node = [...document.querySelectorAll(sel)].find(n => seen(n) && (words === null || n.textContent.replace(/\s+/g, ' ').includes(words)));
@@ -172,6 +181,11 @@ class Page {
   async click(selector, text = null) {
     const at = await this.locate(selector, text);
     if (at.disabled) throw new Error(`${selector} is disabled`);
+    if (this.finger) {
+      await this.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y }] });
+      await this.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      return;
+    }
     // Press and release only. A separate "moved" event is not sent: after the
     // element under the pointer has gone (a pill that hid itself), Chrome
     // leaves that event unanswered for five seconds.
@@ -233,6 +247,13 @@ class Page {
     await this.send('Emulation.setTouchEmulationEnabled', { enabled: mobile });
     // (A blank tab has no viewport of its own to take the phone's width.)
     await this.waitFor(`innerWidth === ${width} || location.href === 'about:blank'`, { message: `the window to be ${width} wide` });
+  }
+
+  // Chrome's own phone emulation (the release test): a press is a tap of a finger, and the page is told it is a phone.
+  async asPhone() {
+    this.finger = true;
+    const { userAgent } = await this.browser.connection.send('Browser.getVersion');
+    await this.send('Emulation.setUserAgentOverride', { userAgent: userAgent.replace(/\([^)]*\)/, '(Linux; Android 14; Pixel 8)').replace(/HeadlessChrome/, 'Chrome').replace(/ Safari/, ' Mobile Safari') });
   }
 
   // What the device prefers: dark colours, less motion.
@@ -357,7 +378,8 @@ class Browser {
 }
 
 // Starts Chrome. `clockOffset` and `timezone` apply to every tab opened.
-async function launch({ chrome = findChrome(), clockOffset = 0, timezone = 'Europe/London' } = {}) {
+// `online` lets it reach the internet: only the release test on the live app asks for that.
+async function launch({ chrome = findChrome(), clockOffset = 0, timezone = 'Europe/London', online = false } = {}) {
   if (chrome === null) throw new Error('No Chrome or Chromium was found. Set CHROME_BIN to its path.');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-e2e-'));
   const flags = [
@@ -366,7 +388,7 @@ async function launch({ chrome = findChrome(), clockOffset = 0, timezone = 'Euro
     '--disable-sync', '--disable-extensions', '--disable-default-apps', '--mute-audio', '--disable-dev-shm-usage',
     '--disable-features=Translate,MediaRouter,OptimizationHints,DialMediaRouteProvider', '--lang=en-GB',
     // No host name resolves: only an address written as 127.0.0.1 can be reached.
-    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+    ...(online ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']),
     // A GitHub runner's Chrome cannot start its sandbox; nowhere else is it switched off.
     ...(process.env.LEDGER_E2E_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
     'about:blank',
