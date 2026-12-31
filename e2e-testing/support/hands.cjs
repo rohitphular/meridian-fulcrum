@@ -3,6 +3,12 @@
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+// What the app says when nobody can tell whether a change was saved, or another one is still being saved. Google
+// sometimes holds one save for minutes (until it ends it, at six), and then every other change is told to wait.
+const UNSAVED = ['the app cannot tell whether this was saved', 'Another change is being saved. Try again in a moment.'];
+const KEPT = 'the server did not answer. It is sent again by itself';
+const HELD_MS = 8 * 60000;
+
 function hands(app, now) {
   const page = app.page;
   const q = JSON.stringify;
@@ -82,7 +88,8 @@ function hands(app, now) {
     text: selector => app.text(selector),
     says: (selector, words) => app.says(selector, words),
     // The message at the foot of the page.
-    told: words => page.waitFor(`(document.getElementById('msgText')?.textContent ?? '').includes(${q(words)})`, { message: `the message "${words}"` }),
+    // (A save pressed again after its answer was lost may be told it was in already.)
+    told: words => page.waitFor(`(text => text.includes(${q(words)}) || ${me.pressedAgain} && text.includes('Already saved.'))(document.getElementById('msgText')?.textContent ?? '')`, { message: `the message "${words}"` }),
     // The part of the page does not say this, once the app has caught up.
     async silent(selector, words) { await quiet(); await page.waitFor(`!(document.querySelector(${q(selector)})?.innerText ?? '').replace(/\\s+/g, ' ').includes(${q(words)})`, { message: `${selector} to stop saying "${words}"` }); },
 
@@ -132,7 +139,54 @@ function hands(app, now) {
       }
     },
     // Presses `selector` and waits until the server has answered and the screen is drawn.
-    async send(selector, words = null) { await page.click(selector, words); await new Promise(done => setTimeout(done, 60)); await quiet(); },
+    // When the app says it cannot tell whether that was saved, this does what the app says: it waits, looks, and presses
+    // again while the button is there. Answers whether the app was still saying so at the end.
+    async send(selector, words = null) {
+      const pressed = async () => { await page.click(selector, words); await new Promise(done => setTimeout(done, 60)); await quiet(); };
+      const unsaved = () => page.eval(`${q(UNSAVED)}.find(said => document.body.innerText.includes(said)) ?? ''`);
+      const there = () => page.eval(`[...document.querySelectorAll(${q(selector)})].some(n => n.getClientRects().length > 0 && !n.disabled && (${q(words)} === null || n.textContent.replace(/\\s+/g, ' ').includes(${q(words)})))`);
+      me.pressedAgain = false; me.sentLater = false;
+      await pressed();
+      const began = Date.now();
+      for (let said = await unsaved(); said !== ''; said = await unsaved()) {
+        if (Date.now() - began > HELD_MS) return true;
+        me.held.push(`${selector}: ${said}`);
+        await new Promise(done => setTimeout(done, me.site.live ? 15000 : 200));
+        await quiet();
+        if (await me.has('#msgClose')) await press('#msgClose');
+        if (!await there()) return true;
+        me.pressedAgain = true;
+        await pressed();
+      }
+      // A new transaction whose answer was lost is kept on the device, and the app sends it again by itself.
+      if (await page.eval(`document.body.innerText.includes(${q(KEPT)})`)) {
+        me.held.push(`${selector}: ${KEPT}`);
+        await page.waitFor(`document.getElementById('outboxPill').hidden`, { message: 'the transaction kept on the device to be sent', timeout: HELD_MS });
+        await quiet();
+        me.sentLater = true;
+      }
+      return false;
+    },
+    // Presses the factory reset, its form filled in, and waits for the page to start afresh. Asked again as `send`
+    // does (it is never done twice); the form forgets the PIN each time.
+    async resetNow() {
+      const loaded = await page.eval('performance.timeOrigin');
+      const began = Date.now();
+      for (;;) {
+        await page.click('#resetYes');
+        const said = await page.waitFor(`performance.timeOrigin !== ${loaded} ? 'afresh' : ${q(UNSAVED)}.find(one => (document.getElementById('resetForm')?.innerText ?? '').includes(one))`, { message: 'the page to start afresh after the reset', timeout: 300000 });
+        if (said === 'afresh') break;
+        if (Date.now() - began > HELD_MS) throw new Error(`the reset was not done: ${said}`);
+        me.held.push(`#resetYes: ${said}`);
+        await new Promise(done => setTimeout(done, me.site.live ? 15000 : 200));
+        await me.fill({ '#resetWords': 'CLEAR ALL LEDGER DATA', '#resetPin': me.site.pin });
+      }
+      await app.settled();
+    },
+    // What was pressed again in this step, and why (run.cjs writes it beside the step).
+    held: [],
+    pressedAgain: false,
+    sentLater: false,
     quiet,
 
     // A row of a list by its name, opened if it is shut (and marked again: opening it draws the list afresh).
@@ -146,7 +200,7 @@ function hands(app, now) {
     },
 
     // A button of the row `name`: on the row itself, or in what it opened to.
-    async rowPress(list, name, words) {
+    async rowPress(list, name, words, again = false) {
       await me.row(list, name);
       const found = await page.eval(`(() => { document.querySelectorAll('[data-pack-press]').forEach(n => n.removeAttribute('data-pack-press'));
         const row = document.querySelector('[data-pack-row]'), parts = [row];
@@ -154,8 +208,10 @@ function hands(app, now) {
         const card = row.closest('.card.goal'); if (card !== null) parts.push(card);
         const one = parts.flatMap(part => [...part.querySelectorAll('button, a')]).find(n => n.getClientRects().length > 0 && (n.textContent.replace(/\\s+/g, ' ').trim() === ${q(words)} || n.getAttribute('aria-label') === ${q(words)}));
         if (one === undefined) return parts.map(part => part.textContent.replace(/\\s+/g, ' ').trim()).join(' / ').slice(0, 400); one.setAttribute('data-pack-press', ''); return true; })()`);
+      // (Pressed again, and the button has gone: the first press was saved.)
+      if (found !== true && again) return;
       if (found !== true) throw new Error(`the row "${name}" has no "${words}": ${found}`);
-      await me.send('[data-pack-press]');
+      if (await me.send('[data-pack-press]') && !again) await me.rowPress(list, name, words, true);
     },
 
     // Everything `words` lists is said there, once the app has caught up; answers all that is said.

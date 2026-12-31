@@ -152,6 +152,10 @@ Budget's side column gains *Essential and discretionary* and *The month so far*.
 
 Pressed twice, or cut short, it does no harm: press it again, or sync again. To put one table back from a backup, use `\copy <table> FROM '<file>' WITH (FORMAT csv, HEADER)` in `psql`, parents before children. The sheet's own second way back is File, Version history: name a version first.
 
+**0.78: a transaction kept on the device waits for a busy server.** When its answer is lost, a new transaction is kept on the device and sent again. If another change held the server at that moment (`busy_retry`), it was marked as refused and not sent again by itself; now it waits and is tried again, as when the server cannot be reached (`core/outbox.js`). Google can hold one save for as long as six minutes, which the first live release test met.
+
+**0.78: a long run of changes no longer signs you out.** Google's cache holds 1,000 entries and past that drops the ones that end first. Kept screens lasted as long as a session (6 hours), so after about 45 changes the session, being older, was dropped and the PIN asked for. Kept screens now last one hour (`VIEW_CACHE_TTL_SECONDS`), so they go first. The stand-in's cache has the same limit.
+
 **0.77: a debt is added and changed from Debts.** Debts has New debt, and a debt's row opens to Edit and Show Transactions. A debt is still an account under Liabilities: `sections/debts.js` asks `sections/accounts.js` for its own form (`askDebtForm`), which is drawn under Debts with the kinds of debt alone, and closing one is on that form. The words are in `accountWords_()`; `view_debts` sends `add_action`, `form` and `actions`.
 
 **0.76: all time means now.** After a sync, a beneficiary's all-time total and a debt's interest and fees stood still until the next one, while a payee's did not. The reports `beneficiary-totals` and `debt-cost` now say what was recorded before the cut-off (`spent_before`, `interest_before`, `cutoff`), and the server adds what the sheet holds. With a report from before 0.76 the old figure stands until the next sync. The pack checks all three after a sync, and takes its pictures once the colours have settled.

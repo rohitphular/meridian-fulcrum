@@ -60,8 +60,12 @@ function memoryProperties(initial = {}) {
 // throw, as the service does when it is down; given a function of a key, only
 // a call that names such a key does.
 const CACHE_VALUE_MAX_BYTES = 100 * 1024;
-function memoryCache() {
+// It holds 1,000 entries: past that, the 900 furthest from their end stay (the last written, when they end together).
+const CACHE_MAX_ENTRIES = 1000;
+const CACHE_KEPT_ENTRIES = 900;
+function memoryCache(now = () => Date.now()) {
   const store = new Map();
+  const ends = new Map();
   const puts = [];
   const fail = { read: false, write: false };
   const down = (flag, keys) => { if (typeof flag === 'function' ? keys.some(flag) : flag) throw new Error('fake cache: down'); };
@@ -70,7 +74,8 @@ function memoryCache() {
     if (key.length > 250) throw new Error('Argument too large: key');
     const bytes = Buffer.byteLength(value, 'utf8');
     if (bytes > CACHE_VALUE_MAX_BYTES) throw new Error('Argument too large: value');
-    puts.push({ key, bytes, ttl }); store.set(key, value);
+    puts.push({ key, bytes, ttl }); store.set(key, value); ends.set(key, { at: now() + ttl * 1000, order: puts.length });
+    if (store.size > CACHE_MAX_ENTRIES) [...store.keys()].sort((a, b) => ends.get(b).at - ends.get(a).at || ends.get(b).order - ends.get(a).order).slice(CACHE_KEPT_ENTRIES).forEach(old => { store.delete(old); ends.delete(old); });
   };
   return {
     store, puts, fail,
@@ -220,7 +225,7 @@ function parseCsv(text, delimiter = ',') {
 // `signedIn` (default true) gives get/post a valid session token; `anon` never does.
 function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock = null, signedIn = true } = {}) {
   const props = memoryProperties(properties);
-  const cache = memoryCache();
+  const cache = memoryCache(() => (clock ? clock.now : Date.now()));
   const logs = [];
   const lock = { free: true, attempts: 0, releases: 0 };
   const ss = spreadsheet(sheets);

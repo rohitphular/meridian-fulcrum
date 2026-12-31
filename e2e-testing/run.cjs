@@ -7,6 +7,7 @@
 //     --part=accounts,budget                 those parts, and the steps they build on
 //     --today=2027-01-31                     the day it is, on the copy
 //     --slow                                 the copy answers as slowly as Google does
+//     --rough                                on the copy, some saves are lost, before or after they are made
 //     --list                                 every step, without running any
 //
 // It CLEARS the app first, more than once: see README.md.
@@ -42,7 +43,7 @@ async function main() {
 
   console.log(onCopy ? 'Ledger release test, on a made-up copy.' : 'Ledger release test, on the LIVE app and its Google sheet.\nIt clears everything in them, more than once. Once real data is in (planned for 1 January 2027) it must not be run like this.');
   if (!onCopy) console.log(`The live app is ${await ready()}, as this folder is, and the database answers.`);
-  const site = onCopy ? await copy(option('today') ?? null, flag('slow')) : live(await askPin());
+  const site = onCopy ? await copy(option('today') ?? null, flag('slow'), flag('rough')) : live(await askPin());
   const folder = path.join(__dirname, 'reports', new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-') + (onCopy ? '-copy' : '-live') + (sizes.length === 1 ? `-${sizes[0]}` : ''));
   fs.mkdirSync(path.join(folder, 'pictures'), { recursive: true });
   const all = [];
@@ -55,14 +56,14 @@ async function main() {
       try {
         if (size === 'phone') await app.page.asPhone();
         const me = hands(app, () => Date.now() + site.clockOffset);
-        Object.assign(me, looks({ app, size, folder, lookOver, ownOutside: EXPECTED_OUTSIDE }), { size, site, phone: size === 'phone', kept: {}, excused: {}, folder });
+        Object.assign(me, looks({ app, size, folder, lookOver, ownOutside: EXPECTED_OUTSIDE, drops: site.live || site.rough }), { size, site, phone: size === 'phone', kept: {}, excused: {}, folder });
         steps = build(folder, me);
         steps.results = all;
         steps.excused = me.excused;
         steps.about = `On ${site.name}, ${new Date(began).toLocaleString('en-GB')}.`;
         await steps.run(size, parts, {
-          before: async () => { me.complaints(); },
-          after: async () => { const said = me.complaints(); if (said.length > 0) throw new Error(`the page complained:\n${said.join('\n')}`); },
+          before: async () => { me.complaints(); me.held.splice(0); },
+          after: async () => { const said = me.complaints(); if (said.length > 0) throw new Error(`the page complained:\n${said.join('\n')}`); return [...(me.drops.length === 0 ? [] : ['the connection dropped, and the app coped:', ...me.drops]), ...(me.held.length === 0 ? [] : ['a change was not answered, and was asked for again:', ...me.held])].join('\n'); },
           failed: async step => {
             const name = `failed-${size}-${step.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 70)}.png`;
             await app.page.screenshot(path.join(folder, name));

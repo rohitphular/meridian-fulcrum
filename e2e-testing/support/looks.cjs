@@ -58,7 +58,11 @@ function measure(phone, signedIn) {
   return [...new Set(wrong)];
 }
 
-function looks({ app, size, folder, lookOver, ownOutside }) {
+// The connection to the live app's own hosts dropping, as the browser reports it: not something the app did.
+// The app has to cope with it, which the step's own checks prove. An answer that says "wrong" (404, 500) is not one of these.
+const DROPPED = /^browser: Failed to load resource: net::ERR_(TIMED_OUT|CONNECTION_\w+|NETWORK_CHANGED|NAME_NOT_RESOLVED|INTERNET_DISCONNECTED|ADDRESS_UNREACHABLE|EMPTY_RESPONSE|CONTENT_LENGTH_MISMATCH|INCOMPLETE_CHUNKED_ENCODING|QUIC_PROTOCOL_ERROR|HTTP2_\w+)( |$)/;
+
+function looks({ app, size, folder, lookOver, ownOutside, drops = false }) {
   const page = app.page;
   let count = 0;
   return {
@@ -79,13 +83,16 @@ function looks({ app, size, folder, lookOver, ownOutside }) {
       await page.eval(`(${JSON.stringify(was)} === '' ? delete document.documentElement.dataset.theme : document.documentElement.dataset.theme = ${JSON.stringify(was)})`);
       if (found.length > 0) throw new Error([...new Set(found)].join('\n'));
     },
-    // What the page itself complained of since the last time.
+    // What the page itself complained of since the last time. On the live app a dropped connection goes to `drops` instead.
+    drops: [],
     complaints() {
-      const said = page.errors.splice(0);
+      const all = page.errors.splice(0).map(one => one.replace(/(https?:\/\/[^\s?]*)\?\S*/g, '$1'));   // (an address may carry the session)
+      const said = drops ? all.filter(one => !DROPPED.test(one)) : all;
+      this.drops = all.filter(one => !said.includes(one));
       const strangers = [...new Set(page.outside.splice(0))].filter(host => !ownOutside.includes(host) && !page.own.includes(host));
       return strangers.length > 0 ? [...said, `the page asked for ${strangers.join(', ')}`] : said;
     },
   };
 }
 
-module.exports = { looks };
+module.exports = { looks, DROPPED };

@@ -39,7 +39,7 @@ class Steps {
       if (missing !== undefined) { result.state = 'not run'; result.why = `it builds on "${missing}"`; }
       else {
         const began = Date.now();
-        try { await before(step); await step.run(); await after(step); }
+        try { await before(step); await step.run(); result.why = await after(step) ?? ''; }
         catch (error) { result.state = 'fail'; result.why = String(error?.message ?? error); result.picture = await failed(step, error).catch(() => ''); }
         result.ms = Date.now() - began;
       }

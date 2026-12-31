@@ -31,24 +31,29 @@ module.exports = (steps, me) => {
 
   steps.add(CHANGED, { needs: [RECURRING] }, async () => {
     const press = (name, words) => me.rowPress('#recRoot', name, words);
+    // Undo, in the message. When the answer was lost there is no such message, and the row itself takes it back.
+    const undo = async other => { if (me.held.length > 0 && !await me.has('#msgAction')) await other(); else await me.send('#msgAction'); };
     await me.open('recurring');
     await me.showMonth(1);
     await press('Test phone', 'Skip');
     await me.shows('#recRoot', ['Skipped', 'Commitments \u00a3800']);
-    await me.send('#msgAction');
+    await undo(() => press('Test phone', 'Expect again'));
     await me.shows('#recRoot', ['Commitments \u00a3812']);
     await press('Test rent', 'Not this one');
     await me.shows('#recRoot', ['3 expected \u00b7 1 recorded']);
-    await me.send('#msgAction');
+    let tied = false;   // "It is this one" was pressed already, in place of Undo
+    const thisOne = async () => {
+      await press('Test rent', 'Confirm');
+      await me.says('#view h1', 'New transaction');
+      await me.says('#addPossible', 'is already recorded');
+      await me.look('recurring, is it this one');
+      await me.send('#addIsThis');
+      await me.open('recurring');
+    };
+    await undo(async () => { await thisOne(); tied = true; me.excused.rematch_recurring = 'the answer that offers Undo was lost'; });
     await me.shows('#recRoot', ['3 expected \u00b7 2 recorded']);
     // "Not this one" and then "It is this one", from the form Confirm opens.
-    await press('Test rent', 'Not this one');
-    await press('Test rent', 'Confirm');
-    await me.says('#view h1', 'New transaction');
-    await me.says('#addPossible', 'is already recorded');
-    await me.look('recurring, is it this one');
-    await me.send('#addIsThis');
-    await me.open('recurring');
+    if (!tied) { await press('Test rent', 'Not this one'); await thisOne(); }
     await me.shows('#recRoot', ['3 expected \u00b7 2 recorded']);
     // Confirmed: it is a transaction like any other. Deleted again, the book is as it was.
     await press('Test phone', 'Confirm');

@@ -14,7 +14,7 @@ caffeinate -i node e2e-testing/run.cjs
 
 It tests **the live app and clears its Google sheet and database, more than once**. That is agreed only while they hold sample data. **Once real data goes in (planned for 1 January 2027) do not run it like this**: use `--copy`, below.
 
-Before it clears anything it checks that the live app is the version in this folder and that PostgreSQL is running. Then it asks for the PIN, once. The PIN is kept in memory only: it is not in the report, the pictures or any file. The authenticator code has to be switched off, because the run signs in more than once.
+Before it clears anything it checks that the live app is the version in this folder and that PostgreSQL is running with its tables up to date (`make ledger-sync` brings them up to date after a new version). Then it asks for the PIN, once. The PIN is kept in memory only: it is not in the report, the pictures or any file. The authenticator code has to be switched off, because the run signs in more than once.
 
 Leave the app alone in other windows while it runs. It ends with an empty sheet and an empty database. If it stops half way, some made-up data stays: run it again, or press Factory reset. If it stops while figures are in rupees, the next run puts them back in pounds; Factory reset does not.
 
@@ -25,11 +25,12 @@ Leave the app alone in other windows while it runs. It ends with an empty sheet 
 | `--part=accounts,plans` | Those parts, and the steps they build on |
 | `--today=2027-03-01` | On the copy: the day it is |
 | `--slow` | On the copy: answers take two seconds, about as Google's do. About half an hour for each size |
+| `--rough` | On the copy: every seventh change gets no answer, some of them saved all the same. The steps have to cope as a person would |
 | `--list` | Lists the steps and runs none |
 
 ## The report
 
-Each run has a folder of its own in `reports/` (never committed). `report.html` lists every step as passed, failed (with what was expected, what the screen said and a picture) or not run (with the step it builds on). `pictures/` has every screen in light and dark. The command ends with 0 only when everything passed.
+Each run has a folder of its own in `reports/` (never committed). `report.html` lists every step as passed, failed (with what was expected, what the screen said and a picture) or not run (with the step it builds on). `pictures/` has every screen in light and dark. The command ends with 0 only when everything passed. On the live app a dropped connection is written beside the step and does not fail it, as long as the step’s own checks pass: the app has to cope with one. A save the app says it cannot vouch for, or that has to wait for another one, is pressed again for up to eight minutes, and that is written beside the step too: Google sometimes holds one save for as long as six.
 
 ## The parts
 

@@ -18,14 +18,19 @@ function live(pin) {
 
 // The same app served from this folder on a sheet of its own, in memory. `today` (yyyy-MM-dd) is the day it is there.
 // `slow`: each answer takes two seconds, about what Google’s take.
-async function copy(today = null, slow = false) {
+// `rough`: the first reset and every seventh change get no answer; by turns it was made all the same, or it was not.
+async function copy(today = null, slow = false, rough = false) {
   const { startStandIn, PIN, CODE, SEEDS } = require(path.join(LEDGER, 'tests/support/stand-in-server.cjs'));
   const day = new Date().toISOString().slice(0, 10);
   const offset = today === null ? 0 : Date.parse(today) - Date.parse(day);
   const standIn = await startStandIn({ clock: { get now() { return Date.now() + offset; } }, seed: SEEDS.empty });
   if (slow) standIn.serve.delay = 2000;
+  let asked = 0;
+  const changes = (method, action) => method === 'POST' && /^(create|update|delete|bulk|merge|retire|remove|close|reopen|set|stop|skip|unskip|link|unlink)_/.test(action ?? '');
+  let resets = 0;
+  if (rough) standIn.serve.chaos = (method, action) => { if (action === 'factory_reset') return ++resets === 1 ? 'lost' : null; if (!changes(method, action) || ++asked % 7 !== 0) return null; return asked % 2 === 0 ? 'lost' : 'drop'; };
   const database = await copyDatabase(standIn, () => Date.now() + offset);
-  return { name: 'the made-up copy', live: false, standIn, pageUrl: standIn.pageUrl, pin: PIN, code: CODE, online: false, own: [], clockOffset: offset, patience: slow ? 60000 : 15000, database, close: async () => { await database.close(); await standIn.close(); } };
+  return { name: 'the made-up copy', live: false, rough, standIn, pageUrl: standIn.pageUrl, pin: PIN, code: CODE, online: false, own: [], clockOffset: offset, patience: slow ? 60000 : 15000, database, close: async () => { await database.close(); await standIn.close(); } };
 }
 
 // Before anything is cleared: the live app is the version in this folder, and the database answers.

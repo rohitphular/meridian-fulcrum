@@ -32,10 +32,7 @@ module.exports = (steps, me) => {
     await me.fill({ '#resetWords': 'CLEAR', '#resetPin': me.site.pin });
     assert.equal(await page.eval(`document.getElementById('resetYes').disabled`), true, 'the button is off until the words are exact');
     await page.fill('#resetWords', 'CLEAR ALL LEDGER DATA');
-    const loaded = await page.eval('performance.timeOrigin');
-    await page.click('#resetYes');
-    await page.waitFor(`performance.timeOrigin !== ${loaded}`, { message: 'the page to start afresh after the reset', timeout: 300000 });
-    await app.settled();
+    await me.resetNow();
     await me.inPounds();
   });
 

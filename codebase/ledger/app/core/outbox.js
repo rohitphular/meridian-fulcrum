@@ -24,7 +24,7 @@ const SECRET_FIELDS = ['token', 'pin', 'totp', 'ip', 'city', 'country', 'ua'];
 export const WAITS = ['offline', ...LOST_ANSWERS];
 // Sending stops at the first of these and tries again later: the server is
 // still out of reach, or nobody is signed in.
-const STOPS = [...WAITS, 'auth', 'locked', 'signed_out', 'not_configured'];
+const STOPS = [...WAITS, 'auth', 'locked', 'signed_out', 'not_configured', 'busy_retry'];   // busy_retry: another change holds the server, for minutes at worst (0.78)
 
 // An entry that names any other action was not put here by the app (0.51): it is not listed and never sent.
 const _entry = value => value !== null && typeof value === 'object' && typeof value.refused === 'string'

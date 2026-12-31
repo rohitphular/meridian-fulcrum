@@ -38,10 +38,7 @@ module.exports = (steps, me) => {
       await page.fill('#resetPin', me.site.pin);
       if (await page.eval(`document.getElementById('resetWords').value`) === '') await page.fill('#resetWords', 'CLEAR ALL LEDGER DATA');
     }
-    const loaded = await page.eval('performance.timeOrigin');
-    await page.click('#resetYes');
-    await page.waitFor(`performance.timeOrigin !== ${loaded}`, { message: 'the page to start afresh after the reset', timeout: 300000 });
-    await app.settled();
+    await me.resetNow();
     const said = await me.sync();
     assert.match(said.Pull, /cleared/i, said.Pull);
     const { rows } = await me.site.database.look();

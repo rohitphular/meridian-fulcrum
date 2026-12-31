@@ -46,7 +46,7 @@ test('ping makes no Spreadsheet call at all: one read of the properties and one 
   const w = world();
   w.get('ping');
   const { answer, services } = w.cost(() => w.get('ping'));
-  assert.equal(answer.data.version, '0.77');
+  assert.equal(answer.data.version, '0.78');
   assert.deepEqual([services.sheet, services.props_read, services.props_write, services.cache_read, services.cache_write], [0, 1, 0, 1, 0]);
 });
 
@@ -271,4 +271,21 @@ test('timings are part of a developer read and of nothing the page is sent', () 
   if (again.ok === true) assert.equal(again.timings.tabs_read, 0);
   // Nothing timed is a name, an amount or a key.
   assert.equal(/Corner|Grocer|\d{3}\.\d\d|kkkk/.test(JSON.stringify(t)), false);
+});
+
+// Google's cache holds 1,000 entries and then drops the ones that end first (0.78): met on the live app, which
+// asked for the PIN 20 minutes into a run of changes.
+test('a long run of changes, each followed by a look at every screen, does not sign anyone out', () => {
+  const w = world();
+  const session = [...w.runtime.cache.store.keys()].find(key => key.startsWith('lg:session:'));
+  const asked = questions(w).filter(([action]) => KEPT.includes(action));
+  let changes = 0, dropped = 0;
+  for (let size = 0; dropped < 2; size = w.runtime.cache.store.size) {
+    w.post({ action: 'create_project', name: `Work ${++changes}`, type_key: 'project' });
+    for (const [action, params] of asked) assert.notEqual(w.get(action, params).error, 'auth', `signed out after ${changes} changes`);
+    if (w.runtime.cache.store.size < size) dropped++;
+    assert.ok(changes < 400, 'the cache is never full');
+  }
+  assert.ok(w.runtime.cache.store.has(session), 'the session outlived what was dropped');
+  if (process.env.SHOW) console.log('changes', changes);
 });

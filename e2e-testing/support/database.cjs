@@ -37,7 +37,7 @@ function liveDatabase() {
     async look() {
       const { code, out } = await run('bash', ['-c', `set -a; source "$0"; set +a; export MERIDIAN_LOG_ROOT="$MERIDIAN_LOG_ROOT/ledger-jobs"; exec uv run --locked python "$1" look`, path.join(ROOT, 'infrastructure/.env.prod'), SCRIPT],
         { cwd: JOBS, env: { ...process.env, LEDGER_SPREADSHEET_ID: envs.spreadsheet_id, LEDGER_SCRIPT_URL: envs.script_url } });
-      if (code !== 0) throw new Error('the database cannot be read: is PostgreSQL running, and infrastructure/.env.prod in place?');
+      if (code !== 0) throw new Error('the database cannot be read: is PostgreSQL running, and infrastructure/.env.prod in place? After a new version its tables may be behind: `make ledger-sync` brings them up to date.');
       return answerIn(out);
     },
     close: async () => {},

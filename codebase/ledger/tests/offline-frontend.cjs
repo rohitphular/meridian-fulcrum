@@ -646,6 +646,23 @@ test('what waits is sent in order, once each, behind the screen; a repeat of one
   p.LedgerAPI.setSession(null);
 });
 
+test('an entry told that another change is being saved is not refused: it waits, and is sent on the next try', async () => {
+  const s = server();
+  const p = await page(s);
+  await p.show();
+  p.net.down = true;
+  for (const [amount, description] of [['1.00', 'first'], ['2.00', 'second']]) { p.type({ amount, description, when: '2026-12-20T13:00' }); await p.save(); }
+  p.net.down = false;
+  const lock = s.runtime.ctx.LockService.getScriptLock;
+  s.runtime.ctx.LockService.getScriptLock = () => ({ tryLock: () => false, releaseLock() {} });
+  const held = await p.outbox.sendWaiting();
+  assert.deepEqual([held.sent, held.refused, held.stopped.error, p.stored().map(entry => entry.refused)], [0, 0, 'busy_retry', ['', '']]);
+  s.runtime.ctx.LockService.getScriptLock = lock;
+  const done = await p.outbox.sendWaiting();
+  assert.deepEqual([done.sent, done.stopped, s.rows().map(row => row.description)], [2, null, ['first', 'second']]);
+  p.LedgerAPI.setSession(null);
+});
+
 test('an entry the server refuses is kept with the server\u2019s sentence and does not hold up the rest; nothing is sent while the app is locked', async () => {
   const s = server();
   const p = await page(s);

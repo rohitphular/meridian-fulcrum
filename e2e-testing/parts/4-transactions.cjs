@@ -35,7 +35,8 @@ module.exports = (steps, me) => {
     if (description !== '') await page.fill('#addDescription', description);
     if (look) await me.look(`form ${kind} ${what}`);
     if (more) { await me.send('#addSaveMore'); return; }
-    await page.click('#addSave');
+    await me.send('#addSave');
+    if (me.sentLater) await me.open('transactions');   // (the form stayed, for the next one)
     await me.says('#view h1', 'Transactions');
     await app.idle();
   };
