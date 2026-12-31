@@ -215,6 +215,8 @@ class Page {
   // Clicks a field, clears it and types into it with the keyboard.
   async fill(selector, text) {
     await this.click(selector);
+    // The page may move between finding the field and the press (a note over it goes): the press is made again.
+    for (let again = 0; again < 3 && !(await this.eval(`document.activeElement?.matches(${JSON.stringify(selector)}) === true`)); again++) await this.click(selector);
     await this.eval(`(() => { const n = document.activeElement; if (n && typeof n.select === 'function') n.select(); })()`);
     if (await this.eval('document.activeElement.value !== ""')) await this.press('Backspace');
     await this.type(text);
