@@ -76,6 +76,9 @@ function accountWords_() {
     new_title:      'New account',
     add_label:      'Add account',
     edit_title:     'Edit {name}',
+    // The same form opened from Debts (0.77).
+    new_debt_title: 'New debt',
+    add_debt_label: 'Add debt',
     save_label:     'Save changes',
     cancel_label:   'Cancel',
     added_text:     'Account added.',

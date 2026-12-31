@@ -75,13 +75,13 @@ test('a refused row of an import is an error: its badge has the error tone, from
 
 test('one set of verbs: New opens a form, Add saves a new thing, Save changes saves an edit, Cancel leaves; the words are the server’s', () => {
   assert.match(read('api/accounts-view.gs'), /add_action:\s+\{ key: 'add', label: 'New account'/);
-  assert.match(read('api/accounts-schema.gs'), /new_title:\s+'New account',\s+add_label:\s+'Add account',\s+edit_title:\s+'Edit \{name\}',\s+save_label:\s+'Save changes',\s+cancel_label:\s+'Cancel'/);
+  assert.match(read('api/accounts-schema.gs'), /new_title:\s+'New account',\s+add_label:\s+'Add account',\s+edit_title:\s+'Edit \{name\}',[\s\S]*?new_debt_title:\s+'New debt',\s+add_debt_label:\s+'Add debt',\s+save_label:\s+'Save changes',\s+cancel_label:\s+'Cancel'/);
   assert.match(read('api/recurring-view.gs'), /add_label:\s+'New recurring transaction'/);
   assert.match(read('api/goals-schema.gs'), /add_label:\s+'New goal'/);
   assert.match(read('api/goals-schema.gs'), /add_save_label:\s+'Add goal',\s+save_label:\s+'Save changes',\s+cancel_label:\s+'Cancel'/);
   assert.match(read('api/payees-view.gs'), /label:\s+'New payee',\s+title:\s+'New payee',[\s\S]*?save_label:\s+'Add payee',\s+cancel_label:\s+'Cancel'/);
   // The two forms that had one word for both saves take the server's word for each.
-  assert.ok(read('app/sections/accounts.js').includes('esc(f.id === null ? w.add_label : w.save_label)'));
+  assert.ok(read('app/sections/accounts.js').includes('esc(f.id !== null ? w.save_label : _onDebts() ? f.add : w.add_label)'));
   assert.ok(read('app/sections/goals.js').includes('esc(f.id === null ? info.add_save_label : info.save_label)'));
   for (const file of ['accounts.js', 'goals.js']) for (const words of ['Add account', 'New account', 'Add goal', 'Save goal']) assert.equal(read('app/sections/' + file).includes(words), false, `${file}: ${words}`);
   assert.ok(read('app/sections/goals.js').includes('press Save changes to apply them.'));

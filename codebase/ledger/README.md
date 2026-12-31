@@ -152,6 +152,8 @@ Budget's side column gains *Essential and discretionary* and *The month so far*.
 
 Pressed twice, or cut short, it does no harm: press it again, or sync again. To put one table back from a backup, use `\copy <table> FROM '<file>' WITH (FORMAT csv, HEADER)` in `psql`, parents before children. The sheet's own second way back is File, Version history: name a version first.
 
+**0.77: a debt is added and changed from Debts.** Debts has New debt, and a debt's row opens to Edit and Show Transactions. A debt is still an account under Liabilities: `sections/debts.js` asks `sections/accounts.js` for its own form (`askDebtForm`), which is drawn under Debts with the kinds of debt alone, and closing one is on that form. The words are in `accountWords_()`; `view_debts` sends `add_action`, `form` and `actions`.
+
 **0.76: all time means now.** After a sync, a beneficiary's all-time total and a debt's interest and fees stood still until the next one, while a payee's did not. The reports `beneficiary-totals` and `debt-cost` now say what was recorded before the cut-off (`spent_before`, `interest_before`, `cutoff`), and the server adds what the sheet holds. With a report from before 0.76 the old figure stands until the next sync. The pack checks all three after a sync, and takes its pictures once the colours have settled.
 
 **0.75: two faults the release pack's pictures showed.** A search in Categories on a wide window keeps the group it finds in one piece, over the whole width (it was cut in two between columns). On a phone, Select stands clear of the search in Transactions also when nothing is found. The pack now fails on both: a card in two pieces, and two controls that touch.

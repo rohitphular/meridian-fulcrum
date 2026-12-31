@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { draw, fill } from '../core/paint.js';
+import { draw, fill, focusNext } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
@@ -15,10 +15,38 @@ let _mount = null;
 // the form is submitted (a second click, the Enter key).
 let _sending = false;
 
+// The same form is opened from Debts, for a new debt and to change one (0.77):
+// it is drawn there, and `from` says so. Opened on Accounts, one that was left
+// half typed there is the form of any account.
+const _onDebts = () => state.section === 'debts';
+
+// Asked for by Debts: `title` heads the screen, `add` is the button of a new one.
+// The form opens as soon as the accounts and the lists are here.
+export function askDebtForm(id, title, add) {
+  state.accounts.want = { id, title, add };
+}
+
+// True while Debts shows the form, or waits for it. The one asked for is opened here once it can be.
+export function debtFormOpen() {
+  const a = state.accounts;
+  const want = a.want ?? null;
+  if (want !== null && a.status === 'ok') {
+    if (state.options.status !== 'ok') a.status = 'idle';
+    else {
+      a.want = null;
+      if (want.id === null || _account(want.id) !== undefined) { _newForm(want.id, { from: 'debts', title: want.title, add: want.add }); focusNext('#aName'); }
+    }
+  }
+  if (a.form?.from === 'debts' && a.form.id !== null && a.status === 'ok' && _account(a.form.id) === undefined) a.form = null;
+  return (a.want ?? null) !== null || a.form?.from === 'debts';
+}
+
 export function renderAccounts(mount) {
   _mount = mount;
+  if (!_onDebts()) { state.accounts.want = null; if (state.accounts.form?.from === 'debts') state.accounts.form.from = ''; }
   mount.innerHTML = `<div id="accRoot">${_page()}</div>`;
-  _attachEvents();
+  // (While it waits, the list of Debts may be kept on screen: core/paint.js.)
+  if (el('accRoot') !== null) _attachEvents();
   if (state.accounts.status === 'idle') _load();
 }
 
@@ -58,10 +86,12 @@ const _account = id => state.accounts.data.groups.flatMap(group => group.account
 
 function _page() {
   const a = state.accounts;
+  const debt = !_onDebts() ? null : a.form?.from === 'debts' ? a.form : a.want;
+  const waiting = debt === null ? pageHead('Accounts') : pageHead(debt.title, '', '', trailOf('debts', [{ label: debt.title }]));
   if (a.status === 'failed') {
-    return pageHead('Accounts') + card('', message('err', a.message) + button('Try again', { id: 'accRetry', iconName: 'sync', variant: 'primary' }));
+    return waiting + card('', message('err', a.message) + button('Try again', { id: 'accRetry', iconName: 'sync', variant: 'primary' }));
   }
-  if (a.status !== 'ok') return pageHead('Accounts', '', '', trailFromHome(state, 'accounts', 'Accounts')) + card('', '<p class="mut" role="status">Loading accounts…</p>');
+  if (a.status !== 'ok') return (debt === null ? pageHead('Accounts', '', '', trailFromHome(state, 'accounts', 'Accounts')) : waiting) + card('', '<p class="mut" role="status">Loading accounts…</p>');
   // A form kept across a reload (after sign-in) whose account has gone is put away.
   if (a.form !== null && a.form.id !== null && _account(a.form.id) === undefined) a.form = null;
   if (a.valuing !== null && _account(a.valuing.id) === undefined) a.valuing = null;
@@ -71,8 +101,9 @@ function _page() {
   // The form of an account (0.55) is a place below Accounts: its name is the title, the trail the way back.
   if (a.form !== null) {
     const row = a.form.id === null ? null : _account(a.form.id);
-    const title = row === null ? d.form.new_title : fill(d.form.edit_title, { name: row.name });
-    return pageHead(title, '', '', trailOf('accounts', row === null ? [{ label: title }] : [{ label: row.name, go: 'accounts:open:' + row.id }, { label: title }])) + _form();
+    const title = debt !== null ? debt.title : row === null ? d.form.new_title : fill(d.form.edit_title, { name: row.name });
+    const key = debt !== null ? 'debts' : 'accounts';
+    return pageHead(title, '', '', trailOf(key, row === null ? [{ label: title }] : [{ label: row.name, go: key + ':open:' + row.id }, { label: title }])) + _form();
   }
   // The title with the main button and then Import beside it (gone while the form is
   // open); net worth and the three totals in one strip; then the groups, and
@@ -179,7 +210,7 @@ function _form() {
   const known = subtype !== null;
   const termFields = known ? o.term_fields.filter(field => subtype.term_fields.includes(field.key)) : [];
   const types = (known || d.subtype_key === '' ? '' : `<option value="${esc(d.subtype_key)}" selected>${esc(d.subtype_value ?? d.subtype_key)}</option>`)
-    + o.types.map(type => `<optgroup label="${esc(type.type_value)}">${type.subtypes.map(s => `<option value="${esc(s.subtype_key)}"${s.subtype_key === d.subtype_key ? ' selected' : ''}>${esc(s.subtype_value)}</option>`).join('')}</optgroup>`).join('');
+    + (_onDebts() ? o.types.filter(type => type.type_key === o.debt.type_key) : o.types).map(type => `<optgroup label="${esc(type.type_value)}">${type.subtypes.map(s => `<option value="${esc(s.subtype_key)}"${s.subtype_key === d.subtype_key ? ' selected' : ''}>${esc(s.subtype_value)}</option>`).join('')}</optgroup>`).join('');
   // The form's own words and the question before closing are the server's.
   // An account that cannot be closed now says why, in the server's sentence,
   // and its Close button is off: the rule is told before anything is asked.
@@ -188,7 +219,7 @@ function _form() {
   const closable = row !== null && row.close.allowed === true;
   const ends = f.closing === true
     ? `<span class="acc-ask">${esc(c.ask)}</span>${button(c.yes_label, { id: 'accCloseYes', iconName: 'check', variant: 'danger' })}${button(c.no_label, { id: 'accCloseNo', iconName: 'x' })}`
-    : `<button type="submit" class="primary" id="accSave">${icon('check')}${esc(f.id === null ? w.add_label : w.save_label)}</button>${button(w.cancel_label, { id: 'accCancel', iconName: 'x' })}`
+    : `<button type="submit" class="primary" id="accSave">${icon('check')}${esc(f.id !== null ? w.save_label : _onDebts() ? f.add : w.add_label)}</button>${button(w.cancel_label, { id: 'accCancel', iconName: 'x' })}`
       + (f.id === null ? '' : `<span class="acc-end"><button type="button" id="accClose"${closable ? '' : ' disabled aria-describedby="accCloseWhy"'}>${icon('stop')}${esc(c.label)}</button></span>`);
   const why = f.id === null || closable || f.closing === true ? '' : `<span class="hint" id="accCloseWhy">${esc(row.close.reason)}</span>`;
 
@@ -226,16 +257,20 @@ function _capture() {
   }
 }
 
-function _openForm(id) {
+function _newForm(id, more = {}) {
   const a = state.accounts;
   const row = id === null ? null : _account(id);
   const draft = row === null
-    ? { name: '', institution: '', tracking_from: a.data.today, ..._formOptions().defaults, terms: {} }
+    ? { name: '', institution: '', tracking_from: a.data.today, ..._formOptions().defaults, ...(more.from === 'debts' ? { subtype_key: _formOptions().debt.subtype_key } : {}), terms: {} }
     : { ...row.form, terms: { ...row.form.terms } };
   // A new account's draft has an id of its own, sent with the save: the same
   // draft saved twice (its first answer was lost) is one account.
-  a.form = { id, draft, error: '', closing: false, requestId: id === null ? newRequestId() : '' };
+  a.form = { id, draft, error: '', closing: false, requestId: id === null ? newRequestId() : '', ...more };
   a.valuing = null;
+}
+
+function _openForm(id) {
+  _newForm(id);
   _repaint();
   el('accForm').scrollIntoView({ block: 'start' });
   el('aName').focus({ preventScroll: true });
@@ -455,5 +490,11 @@ async function _load() {
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {
+  if (_onDebts() && _mount !== null) {
+    // Put away: Debts is itself again.
+    if (debtFormOpen()) draw('debts', renderAccounts, _mount);
+    else document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'debts' } }));
+    return;
+  }
   if (state.section === 'accounts' && _mount !== null) draw('accounts', renderAccounts, _mount);
 }

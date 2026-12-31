@@ -70,6 +70,7 @@ const STATES = [
   { name: 'accounts: import', open: async () => { await go('accounts'); await go('import:accounts'); }, trail: ['Accounts', 'Import accounts'] },
   { name: 'budget', open: () => go('budget'), trail: [] },
   { name: 'debts', open: () => go('debts'), trail: [] },
+  { name: 'debts: new debt', open: async () => { await go('debts'); await app.page.click('#debtAdd'); await app.settled(); }, trail: ['Debts', 'New debt'], form: '#accForm', close: escape },
   { name: 'recurring', open: () => go('recurring'), trail: [], list: true },
   { name: 'recurring: new', open: async () => { await go('recurring'); await app.page.click('#recAdd'); await app.settled(); }, trail: ['Recurring', 'New recurring transaction'], form: '#recForm', close: escape },
   { name: 'goals', open: () => go('goals'), trail: [], list: true },

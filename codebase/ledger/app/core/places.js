@@ -67,6 +67,7 @@ export function applyPlace(s, link, { exact = false } = {}) {
   if (key === 'categories' && (typeof rest[0] === 'string' || exact)) Object.assign(s.categories, { kind: rest[0] ?? '', open: null });
   // Accounts with one account opened: 'accounts:open:<id>' (Payees and Beneficiaries alike). Reconcile for one: 'reconcile:<id>'.
   if (key === 'accounts' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') s.accounts.open = rest[1];
+  if (key === 'debts' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') s.debts.open = rest[1];
   if (key === 'beneficiaries' && rest[0] === 'open' && typeof rest[1] === 'string' && rest[1] !== '') s.beneficiaries.open = rest[1];
   // Projects on the page of one project (0.63): 'projects:see:<id>'. Any other link to Projects is its list.
   if (key === 'projects') s.projectPage = rest[0] === 'see' && typeof rest[1] === 'string' && rest[1] !== '' ? (s.projectPage.id === rest[1] ? s.projectPage : { id: rest[1], status: 'idle', data: null, message: '' }) : { id: '', status: 'idle', data: null, message: '' };

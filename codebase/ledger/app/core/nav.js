@@ -188,6 +188,11 @@ const _LAYERS = {
     if (a.form !== null) { a.form = null; return true; }
     return false;
   },
+  // The form of an account opened from Debts (0.77), or one still on its way.
+  debts: s => {
+    if ((s.accounts.want ?? null) !== null) { s.accounts.want = null; return true; }
+    return s.accounts.form?.from === 'debts' && _LAYERS.accounts(s);
+  },
   recurring: s => {
     const r = s.recurring;
     // (The question is put away: the keyboard is back on the button that asked it, 0.50.)
@@ -262,7 +267,7 @@ export function goUp(s) {
 // no screen of its own.
 const _ROWS = {
   transactions: s => s.transactions, categories: s => s.categories, recurring: s => s.recurring, accounts: s => s.accounts,
-  goals: s => s.goals, payees: s => s.payees, beneficiaries: s => s.beneficiaries, projects: s => (s.projectPage.id === '' ? s.projects : null),
+  debts: s => s.debts, goals: s => s.goals, payees: s => s.payees, beneficiaries: s => s.beneficiaries, projects: s => (s.projectPage.id === '' ? s.projects : null),
 };
 
 // Pure: closes the row that is open in the section on screen. True when one was.
@@ -293,6 +298,7 @@ export function closeAll(s) {
 export function layerOpen(s) {
   if (s.moreOpen === true) return true;
   if (s.section === 'accounts') return s.accounts.form !== null || s.accounts.valuing !== null;
+  if (s.section === 'debts') return (s.accounts.want ?? null) !== null || s.accounts.form?.from === 'debts';
   // A selection takes the list's place, so Back leaves it first.
   if (s.section === 'transactions') return s.selection?.on === true;
   if (s.section === 'recurring') return s.recurring.form !== null;

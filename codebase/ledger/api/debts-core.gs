@@ -19,6 +19,9 @@ const DEBT_MONTHS_CAP = 1200;
 
 const DEBT_EMPTY_ICON = 'check';
 
+// What a debt's row offers, of what its row on Accounts does (0.77).
+const DEBT_ACTIONS = ['edit', 'transactions'];
+
 // How many times a recurring transaction is still expected strictly after
 // `today`, up to its end_on: a day that was skipped is not one of them
 // (expectedDays_, 0.43). null when it has no end: the count is then not known.
@@ -356,6 +359,7 @@ function viewDebts_(params) {
     : cutoff !== '' ? 'Interest and fees so far covers the months in the sheet. All-time figures appear after the next sync.' : '';
   const missing = Object.keys(noRate);
   const monthLabel = monthOption_(month).label;
+  const words = accountWords_();
   const figure = function(key, label, amount, note) {
     return { key: key, label: label, amount: amountText_(amount), text: money(amount, display, 0), note: note };
   };
@@ -374,6 +378,11 @@ function viewDebts_(params) {
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
       note_link:        ratesLink_(),
+      // A debt is an account under Liabilities: New debt and Edit open its form (0.77).
+      add_action: { label: words.new_debt_title, icon: 'plus' },
+      form:       { new_title: words.new_debt_title, edit_title: words.edit_title, add_label: words.add_debt_label },
+      actions:    accountActions_().filter(function(action) { return DEBT_ACTIONS.indexOf(action.key) !== -1; })
+        .map(function(action) { return { key: action.key, label: action.label, icon: action.icon, section: action.section === undefined ? '' : action.section }; }),
       figures: [
         figure('owed', 'Total owed', totalOwed, ''),
         Object.assign(figure('monthly', 'Monthly repayments', totalMonthly, monthlyNote), { detail: monthlyDetail }),

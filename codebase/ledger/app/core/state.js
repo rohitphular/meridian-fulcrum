@@ -36,7 +36,7 @@ export const state = {
   // Accounts. `open` is the id of the row showing its actions.
   // `form` is null or { id (null for a new account), draft, error, closing }.
   // `valuing` is null or { id, valued_on, value, error }.
-  accounts: { status: 'idle', data: null, message: '', open: null, form: null, valuing: null },
+  accounts: { status: 'idle', data: null, message: '', open: null, form: null, valuing: null, want: null },
 
   // The month the month screens show: yyyy-MM, or null for the server's
   // current month until view_months has answered. `months` is that answer.
@@ -107,7 +107,7 @@ export const state = {
   recurring: { status: 'idle', data: null, message: '', open: null, allOpen: false, form: null },
 
   // Debts as of today, with the cost of debt for `month` (view_debts).
-  debts: { status: 'idle', data: null, message: '' },
+  debts: { status: 'idle', data: null, message: '', open: null },
 
   // Insights (view_insight, since 0.45): one insight at a time. `view` and
   // `span` are the insight and the period chosen from the server's lists (''

@@ -231,7 +231,7 @@ function init() {
     endSelection(state);
     // A form that is open stays open: its lists do not depend on the month.
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null };
-    state.debts = { status: 'idle', data: null, message: '' };
+    state.debts = { status: 'idle', data: null, message: '', open: null };
     // What is chosen and typed in the set-target row stays.
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
     showSection(state.section);
@@ -300,11 +300,11 @@ function init() {
     // of the last run, and a run in hand, stay.
     state.sync = { ...state.sync, status: 'idle', data: null, message: '' };
     state.options = { status: 'idle', data: null, message: '' };
-    state.accounts = { status: 'idle', data: null, message: '', open: null, form: null, valuing: null };
+    state.accounts = { status: 'idle', data: null, message: '', open: null, form: null, valuing: null, want: null };
     state.months = { status: 'idle', data: null };
     state.home = { status: 'idle', data: null, message: '' };
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null };
-    state.debts = { status: 'idle', data: null, message: '' };
+    state.debts = { status: 'idle', data: null, message: '', open: null };
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
     // The same view and period stay chosen, and so does the place in the view.
     state.insights = { ...state.insights, status: 'idle', data: null, message: '' };

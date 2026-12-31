@@ -56,4 +56,36 @@ module.exports = (steps, me) => {
     await me.shows('#view', ['Spending \u00a31,030']);
     assert.equal(await page.eval('document.title.includes("Home")'), true);
   });
+
+  steps.add('debts: one is added, changed, shown in Transactions and closed, all from Debts', { needs: [BOOK] }, async () => {
+    const owed = async () => me.number(await me.figure('#debtRoot', 'Total owed'));
+    await me.open('debts');
+    const before = await owed();
+    await page.click('#debtAdd');
+    await me.says('#view h1', 'New debt');
+    await me.fill({ '#aName': 'Test Store Card', '#aInst': 'Test Bank', '#aSub': 'Credit Card', '#aOpen': '-25' });
+    await me.look('form debt');
+    await me.send('#accSave');
+    await me.says('#debtRoot', 'Test Store Card');
+    await me.shows('#debtRoot', ['\u00a325.00 owed']);
+    assert.equal(await owed(), before + 25, 'what is owed in all');
+    await me.row('#debtRoot', 'Test Store Card');
+    await me.look('debts, one opened');
+    await page.click('#debtRoot [data-act="edit"]');
+    await me.says('#view h1', 'Edit Test Store Card');
+    await me.fill({ '#aName': 'Test Shop Card', '#aOpen': '0' });
+    await me.send('#accSave');
+    await me.says('#debtRoot', 'Test Shop Card');
+    assert.equal(await owed(), before, 'what is owed in all, with nothing on it');
+    await me.row('#debtRoot', 'Test Shop Card');
+    await me.send('#debtRoot [data-act="transactions"]');
+    await me.says('#view h1', 'Transactions');
+    await me.says('#txRoot', 'Test Shop Card');
+    await me.open('debts');
+    await me.rowPress('#debtRoot', 'Test Shop Card', 'Edit');
+    await page.click('#accClose');
+    await me.says('#accForm .acc-ask', 'Close this account?');
+    await me.send('#accCloseYes');
+    await me.silent('#debtRoot', 'Test Shop Card');
+  });
 };

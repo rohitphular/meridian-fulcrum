@@ -1,8 +1,9 @@
 import { state } from '../core/state.js';
-import { draw } from '../core/paint.js';
+import { draw, fill } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, statStrip, disclosure, badge, badges, cardHead, progressBar, card, chip, message, emptyState, button, warning } from '../core/ui.js';
+import { pageHead, statStrip, disclosure, badge, badges, cardHead, progressBar, card, chip, message, emptyState, button, icon, warning } from '../core/ui.js';
+import { renderAccounts, askDebtForm, debtFormOpen } from './accounts.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -14,8 +15,11 @@ let _ticket = 0;
 // flag and bar width is the server's. Nothing is added up or compared here.
 export function renderDebts(mount) {
   _mount = mount;
+  // A debt is an account: its form is the one of Accounts, drawn here (0.77).
+  if (debtFormOpen()) { renderAccounts(mount); return; }
   mount.innerHTML = `<div id="debtRoot">${debtsPage(state.debts)}</div>`;
-  _attachEvents();
+  // (While it loads, a form that was just saved here may be kept on screen: core/paint.js.)
+  if (el('debtRoot') !== null) _attachEvents();
   if (state.debts.status === 'idle') _load();
 }
 
@@ -33,13 +37,14 @@ export function debtsPage(s) {
   }
   if (s.status !== 'ok') return pageHead('Debts') + card('', '<p class="mut" role="status">Loading what is owed…</p>');
   const d = s.data;
-  return pageHead(d.title, d.sub)
+  const add = d.add_action ?? null;
+  return pageHead(d.title, d.sub, add === null ? '' : button(add.label, { id: 'debtAdd', iconName: add.icon, variant: 'primary' }))
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip(d.figures, { className: 'debt-figures' })
     + disclosure(d.how)
     + (d.debts.length === 0
-      ? `<div class="card">${emptyState(d.empty_icon, d.empty_text)}</div>`
-      : `<div class="debts">${d.debts.map(_debt).join('')}</div>`)
+      ? `<div class="card">${emptyState(d.empty_icon, d.empty_text, add === null ? '' : button(add.label, { iconName: add.icon, data: { add: 'debt' } }))}</div>`
+      : `<div class="debts">${d.debts.map(debt => _debt(debt, s.open === debt.id, d.actions ?? [])).join('')}</div>`)
     + _timeline(d.timeline)
     + _source(d.report);
 }
@@ -52,17 +57,18 @@ function _source(report) {
 }
 
 // Name and what is owed; the rate and the flags; for a card the limit used;
-// then the line about its repayments and the muted line under it.
-function _debt(debt) {
+// then the line about its repayments and the muted line under it. Opened, what can be done with it.
+function _debt(debt, open, actions) {
   const flags = badge(debt.rate_text, 'info') + badges(debt.flags);
   const limit = debt.limit;
-  return `<div class="card"><div class="row">${chip(debt.icon)}`
+  return `<div class="card"><div class="row tap" tabindex="0" role="button" aria-expanded="${open}" data-open="${esc(debt.id)}">${chip(debt.icon)}`
     + `<div class="body"><div class="t">${esc(debt.name)}</div><div class="m">${esc(debt.subtype)}</div></div>`
-    + `<div class="amt">${esc(debt.owed_text)}<small>${esc(debt.owed_label)}</small></div></div>`
+    + `<div class="amt">${esc(debt.owed_text)}<small>${esc(debt.owed_label)}</small></div><span class="more">${icon('more')}</span></div>`
     + (flags === '' ? '' : `<div class="fl debt-fl">${flags}</div>`)
     + (limit === null ? '' : `<div class="use">${progressBar({ percent: limit.percent, tone: limit.over ? 'over' : '', label: limit.label })}<span class="m">${esc(limit.text)}</span></div>`)
     + (debt.line === '' ? '' : `<p class="facts">${esc(debt.line)}</p>`)
     + (debt.more === '' ? '' : `<p class="facts mut">${esc(debt.more)}</p>`)
+    + (open ? `<div class="row-acts goal-acts">${actions.map(one => button(one.label, { iconName: one.icon, data: { act: one.key, id: debt.id } })).join('')}</div>` : '')
     + '</div>';
 }
 
@@ -79,21 +85,56 @@ function _timeline(timeline) {
 function _attachEvents() {
   el('debtRoot').addEventListener('click', e => {
     const b = e.target.closest('button');
-    if (b !== null && b.id === 'debtRetry') _load();
+    if (b !== null && b.id === 'debtRetry') { _load(); return; }
+    if (state.debts.status !== 'ok') return;
+    const d = state.debts.data;
+    if (b !== null) {
+      if (b.id === 'debtAdd' || b.dataset.add !== undefined) _openForm(null, d.form.new_title);
+      else if (b.dataset.act === 'edit') _openForm(b.dataset.id, fill(d.form.edit_title, { name: d.debts.find(debt => debt.id === b.dataset.id).name }));
+      else if (b.dataset.act !== undefined) {
+        // Any other action names the screen it opens, narrowed to this account.
+        const action = d.actions.find(one => one.key === b.dataset.act);
+        if (action !== undefined && action.section !== '') document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: action.section + b.dataset.id } }));
+      }
+      return;
+    }
+    const row = e.target.closest('.row.tap');
+    if (row !== null) _toggle(row.dataset.open);
   });
+
+  el('debtRoot').addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
+    e.preventDefault();
+    _toggle(e.target.dataset.open);
+  });
+}
+
+function _openForm(id, title) {
+  askDebtForm(id, title, state.debts.data.form.add_label);
+  _repaint();
+  window.scrollTo(0, 0);
+}
+
+function _toggle(id) {
+  state.debts.open = state.debts.open === id ? null : id;
+  _repaint();
+  // The list was redrawn: put the keyboard back on the row that was used.
+  [...el('debtRoot').querySelectorAll('.row.tap')].find(node => node.dataset.open === id)?.focus({ preventScroll: true });
 }
 
 async function _load() {
   const ticket = ++_ticket;
-  state.debts = { status: 'loading', data: null, message: '' };
+  const open = state.debts.open ?? null;
+  state.debts = { status: 'loading', data: null, message: '', open };
   _repaint();
   const response = await LedgerAPI.viewDebts(state.month ?? '');
   // The month was changed while this was on its way: the newer request draws the screen.
   if (ticket !== _ticket) return;
   const data = response.ok === true ? response.data : null;
   state.debts = debtsReadable(data)
-    ? { status: 'ok', data, message: '' }
-    : { status: 'failed', data: null, message: response.ok === true ? UNREADABLE : response.message };
+    ? { status: 'ok', data, message: '', open: state.debts.open ?? null }
+    : { status: 'failed', data: null, message: response.ok === true ? UNREADABLE : response.message, open: state.debts.open ?? null };
   _repaint();
 }
 

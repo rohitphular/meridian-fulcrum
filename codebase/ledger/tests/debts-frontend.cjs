@@ -72,7 +72,7 @@ test('the page from a real answer: the title and its line, four figures, a card 
   assert.equal(debtsReadable(data), true);
   const html = debtsPage(screen(data));
   // One line of facts under the title; the rules are behind the disclosure (0.46).
-  assert.ok(html.startsWith('<div class="ph"><h1>Debts</h1><p class="sub">3 debts · costliest first</p></div>'), html.slice(0, 160));
+  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Debts</h1><p class="sub">3 debts · costliest first</p></div><div class="ph-acts"><button type="button" id="debtAdd" class="primary">'), html.slice(0, 220));
   assert.ok(html.includes('<details class="how"><summary>How this is worked out</summary><div class="how-b"><p>Costliest first: the order to overpay in.</p><p>Still to pay is every payment to the end, not the settlement figure.</p>'));
   // Four figures in the one strip: a label, a figure in ink, and at most one note.
   assert.equal((html.match(/<dl class="strip debt-figures">/g) || []).length, 1);
@@ -102,8 +102,12 @@ test('the page from a real answer: the title and its line, four figures, a card 
     + '<p class="tl-free mut">frees £191 a month → Monthly repayments fall to £0</p></div>'), html.slice(html.indexOf('When each debt ends') - 60, html.indexOf('When each debt ends') + 500));
   // What the bars are measured from is behind the disclosure.
   assert.ok(data.how.lines.includes('Bars are measured from 19 Nov 2026 to June 2027.'));
-  // Nothing on this screen is a button: there is one primary action at most, and here none.
-  assert.equal(html.includes('<button'), false);
+  // New debt is the one button (0.77); a debt's own are there once its row is opened, in the server's words.
+  assert.deepEqual([(html.match(/<button/g) || []).length, text(html.split('class="ph-acts">')[1].split('</div>')[0])], [1, 'New debt']);
+  assert.equal((cards.match(/aria-expanded="false"/g) || []).length, 3);
+  const opened = debtsPage({ ...screen(data), open: data.debts[1].id });
+  assert.deepEqual([...opened.matchAll(/<button type="button" data-act="(\w+)" data-id="([^"]+)">/g)].map(m => [m[1], m[2] === data.debts[1].id]), [['edit', true], ['transactions', true]]);
+  assert.ok(text(opened).includes('Edit Show Transactions'));
 });
 
 test('a card within its limit has a plain bar, and a debt with nothing to say has no badges and no lines', async () => {
@@ -120,7 +124,7 @@ test('with no debts there is a sentence with an icon, not an empty grid, and no 
   const data = server({ empty: true }).view();
   assert.equal(debtsReadable(data), true);
   const html = debtsPage(screen(data));
-  assert.ok(html.includes('<div class="card"><div class="empty">') && text(html).includes('No debts. Nothing is owed.'));
+  assert.ok(html.includes('<div class="card"><div class="empty">') && text(html).includes('No debts. Nothing is owed. New debt'));
   assert.equal(html.includes('class="debts"'), false);
   assert.equal(html.includes('class="tl"'), false);
 });
@@ -139,8 +143,8 @@ test('loading, a failure with Try again, a note about a missing rate, and an ans
 test('Debts is asked for again after every change and every change of month', () => {
   const main = read('app/main.js');
   const body = event => main.split(`addEventListener('${event}'`)[1].split('});')[0];
-  for (const event of ['lg:reload', 'lg:month']) assert.ok(body(event).includes("state.debts = { status: 'idle', data: null, message: '' };"), event);
-  assert.ok(read('app/core/state.js').includes("debts: { status: 'idle', data: null, message: '' },"));
+  for (const event of ['lg:reload', 'lg:month']) assert.ok(body(event).includes("state.debts = { status: 'idle', data: null, message: '', open: null };"), event);
+  assert.ok(read('app/core/state.js').includes("debts: { status: 'idle', data: null, message: '', open: null },"));
   const source = read('app/sections/debts.js');
   assert.ok(source.includes("if (state.debts.status === 'idle') _load();"));
   assert.ok(source.includes("LedgerAPI.viewDebts(state.month ?? '')") && source.includes('if (ticket !== _ticket) return;'));
@@ -157,7 +161,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
   }
   // The shared pieces escape what they are given.
   for (const use of ["statStrip(d.figures, { className: 'debt-figures' })", 'disclosure(d.how)', "badge(debt.rate_text, 'info') + badges(debt.flags)", 'cardHead(timeline.title,', "progressBar({ percent: limit.percent, tone: limit.over ? 'over' : '', label: limit.label })"]) assert.ok(source.includes(use), use);
-  assert.ok(source.includes('pageHead(d.title, d.sub)') && source.includes("warning(d.note, d.note_link)") && source.includes('emptyState(d.empty_icon, d.empty_text)') && source.includes('chip(debt.icon)'));
+  assert.ok(source.includes('pageHead(d.title, d.sub,') && source.includes("warning(d.note, d.note_link)") && source.includes('emptyState(d.empty_icon, d.empty_text,') && source.includes('chip(debt.icon)'));
   // The words that are rules or lists are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');
   for (const word of ['Total owed', 'Monthly repayments', 'Still to pay', 'Cost of debt', 'interest', 'payments left', 'a month', 'Over limit', 'over_limit', 'no_schedule', 'above_zero', 'No debts',
@@ -167,7 +171,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
   assert.equal(/toFixed|toLocaleString|parseFloat|parseInt|Number\(|Intl\.|Math\.|new Date|\.sort\(|\.reduce\(|\.filter\(| [*\/] /.test(code), false);
   assert.equal(/fetch\(|getElementById|loadAll/.test(source), false);
   // innerHTML first, events after; listeners on the root.
-  assert.ok(/mount\.innerHTML = `<div id="debtRoot">\$\{debtsPage\(state\.debts\)\}<\/div>`;\s*_attachEvents\(\);/.test(source));
+  assert.ok(/mount\.innerHTML = `<div id="debtRoot">\$\{debtsPage\(state\.debts\)\}<\/div>`;[^;]*?if \(el\('debtRoot'\) !== null\) _attachEvents\(\);/.test(source));
 });
 
 test('the styles Debts uses exist', () => {

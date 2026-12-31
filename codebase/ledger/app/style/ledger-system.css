@@ -210,7 +210,7 @@
 }
 
 /* Goals: a card that is opened grows alone; the cards beside it keep their own height. */
-.goals:has(.row[aria-expanded="true"]){align-items:start}
+.goals:has(.row[aria-expanded="true"]),.debts:has(.row[aria-expanded="true"]){align-items:start}
 
 /* The transaction form from 1100px. An account's name is read whole: its field and When take half the form each.
 */

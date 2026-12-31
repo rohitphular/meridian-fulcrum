@@ -75,8 +75,11 @@ function accountFormOptions_(typeRows, currencyRows, accounts) {
     }
     return out;
   });
+  const debts = types.filter(function(type) { return type.type_key === LIABILITY_TYPE; });
   return {
     types: types,
+    // What the form offers when it is opened from Debts (0.77): the kinds of debt alone, on the first of them.
+    debt: { type_key: LIABILITY_TYPE, subtype_key: debts.length > 0 && debts[0].subtypes.length > 0 ? debts[0].subtypes[0].subtype_key : '' },
     currencies: currencies,
     term_fields: termFields,
     tracking_hint: 'The day the opening balance was true.',
