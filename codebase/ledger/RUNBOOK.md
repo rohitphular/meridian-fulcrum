@@ -148,7 +148,7 @@ cost after a change and its cost when kept.
 | Command | Covers | Time |
 |---|---|---|
 | `make ledger-test` | The page's modules and the real `.gs` files on a stand-in for Apps Script: every action, every rule, and the source-text rules (escaping, one place for the network, every module listed, the versions equal). No network, no sheet, no browser | seconds |
-| `make ledger-e2e` | The real page in headless Chrome against the stand-in: every screen at phone and desktop size, add/edit/delete/undo/restore, bulk, export, import, the phone's More menu, a tap during a redraw, reconcile, goals, offline and the outbox, lock, the version banner, the keyboard. Skipped with a notice if no Chrome is installed (`CHROME_BIN=/path/to/chrome` to choose one) | about 10 s |
+| `make ledger-e2e` | The real page in headless Chrome against the stand-in: every screen at phone and desktop size, add/edit/delete, bulk, export, import, a tap during a redraw, reconcile, goals, offline and the outbox, lock, the version banner, the keyboard. Skipped with a notice if no Chrome is installed (`CHROME_BIN=/path/to/chrome` to choose one) | about 10 s |
 | `make ledger-jobs-test` | The Python job: unit tests, and integration tests on a PostgreSQL it starts in a temporary folder (needs `initdb` and `pg_ctl` on the path; skipped without). Never the real database | about a minute |
 
 **A failing end-to-end test**
@@ -338,7 +338,7 @@ Last resort: remove `lg_outbox` from the site's local storage in the browser.
   (a bank statement into one account; or a file of accounts, payees, recurring
   transactions, or transactions of several accounts). **Export:** at most 5,000 rows. **Bulk change:** at most 200 transactions at
   once. **Transactions list:** the newest 250 of a month's matches; narrow the search to
-  see the rest. **Recently deleted:** 30 days.
+  see the rest.
 - **A session lasts 6 hours.** App problems keeps 500 rows.
 - **Reminders are in the app only:** the *Needs attention* card, the bell and the badge
   on an installed app's icon. No push notification, no email (settled in 0.38: either
@@ -353,8 +353,9 @@ Last resort: remove `lg_outbox` from the site's local storage in the browser.
   rows, with its own `id` and an `updated_at`: `cicd/README.md`, *Editing a row by hand*).
 - **A transaction counts in full** whatever share of the account is yours; the share
   is for balances, net worth and Total owed.
-- **On a phone, Transactions shows Select and More**; Import statement, Export and
-  Recently deleted are under More.
+- **On a phone, Transactions shows Select alone**; Import and Export are for a computer.
+- **A deleted transaction cannot be brought back** in the app (0.74). Only a version of
+  the sheet named beforehand has it.
 - **All-time figures and Insights' older months are as of the last sync.**
 - **Only Chrome is driven by the end-to-end tests.** Safari, Firefox and installing to a
   home screen are checked by hand.
@@ -368,7 +369,7 @@ Last resort: remove `lg_outbox` from the site's local storage in the browser.
 
 | Folder | What is in it |
 |---|---|
-| `api/` | The backend, one global scope. `app-*.gs` are shared (router, config, auth, money, row helpers). Each area is `<area>-<role>.gs`: `-schema` (columns and lists), `-validation` (checks, no writes), `-core` (the tab, its figures and its changes), `-view` (a screen's payload, reads only). Also `transactions-form.gs` (the add form's lists), `transactions-bulk.gs` and `transactions-restore.gs`, `import-parse.gs` and `import-rows.gs`, `import-types.gs`, `import-table.gs` and `import-table-rows.gs` (files of named columns), `insights-cards.gs`, `lookups-seed.gs` |
+| `api/` | The backend, one global scope. `app-*.gs` are shared (router, config, auth, money, row helpers). Each area is `<area>-<role>.gs`: `-schema` (columns and lists), `-validation` (checks, no writes), `-core` (the tab, its figures and its changes), `-view` (a screen's payload, reads only). Also `transactions-form.gs` (the add form's lists), `transactions-bulk.gs`, `import-parse.gs` and `import-rows.gs`, `import-types.gs`, `import-table.gs` and `import-table-rows.gs` (files of named columns), `insights-cards.gs`, `lookups-seed.gs` |
 | `app/` | The page. `index.html` (the version and the list of modules), `main.js`, `sw.js` (offline shell), `core/` (the only network code `api.js`, state, navigation, painting, the outbox), `sections/` (one file per screen, listed in `sections.js` and `forms.js`; a big screen has helper files beside it: `add-draft.js`, `add-payee.js`, `add-form.js`, `transactions-selection.js`, `transactions-rows.js`, `settings-sync.js`, `settings-beneficiaries.js`, `import-table.js`), `style/ledger.css` |
 | `_shared/` | Browser helpers used by every Forge app: sign-in screen, components, icons, tokens |
 | `jobs/` | The Python job: `sync/` (one file per step, plus reset and restore), `sheets/`, `database/`, `migrations/` (never edit one that has shipped; add the next number), `reports/`, `views/`, `api/` (the local API), `cicd/start-up.sh` |

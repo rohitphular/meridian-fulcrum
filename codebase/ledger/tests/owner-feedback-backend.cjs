@@ -28,13 +28,11 @@ test('view_transactions leads with New transaction, the primary button that open
   const empty = s.get({ action: 'view_transactions', month: '2026-12' });
   assert.deepEqual(empty.actions[0], { key: 'new', label: 'New transaction', icon: 'plus', section: 'add', primary: true });
   assert.deepEqual(empty.actions.filter(action => action.primary === true).map(action => action.key), ['new']);
-  assert.equal(empty.actions_menu.keys.includes('new'), false);
 
   const bank = s.ok(s.post({ action: 'create_account', name: 'Example Bank', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '500' }));
   s.ok(s.post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: '2026-12-02T10:00', from_account_id: bank.id, from_amount: '30' }));
   const month = s.get({ action: 'view_transactions', month: '2026-12' });
-  assert.deepEqual(month.actions.map(action => [action.key, action.primary === true]), [['new', true], ['import', false], ['export', false], ['select', false], ['deleted', false]]);
-  assert.equal(month.actions_menu.keys.includes('new'), false);
+  assert.deepEqual(month.actions.map(action => [action.key, action.primary === true]), [['new', true], ['import', false], ['export', false], ['select', false]]);
   // Narrowed to nothing, it is still there: the list is empty, the month is not.
   const none = s.get({ action: 'view_transactions', month: '2026-12', q: 'nothing matches this' });
   assert.equal(none.actions[0].key, 'new');

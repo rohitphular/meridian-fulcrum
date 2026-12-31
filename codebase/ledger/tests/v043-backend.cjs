@@ -72,13 +72,13 @@ test('a statement named for an account that has no statements is refused by the 
 
 // ── G2: "Not this one" ────────────────────────────────────────────────────────
 
-test('an occurrence recorded by a transaction that only matched offers Not this one and Show the transaction; one that was confirmed offers neither way out', () => {
+test('an occurrence recorded by a transaction that only matched offers Not this one and Show Transactions; one that was confirmed offers neither way out', () => {
   const w = world();
   const id = w.recurring();
   const paid = w.add({ occurred_at: '2026-12-03T10:00' });
   const row = w.row(id);
   assert.deepEqual(row.acts, [{ key: 'unlink', label: 'Not this one', icon: 'x' }]);
-  assert.deepEqual(row.show, { label: 'Show the transaction', icon: 'list', section: 'transactions', month: MONTH, open: paid.id });
+  assert.deepEqual(row.show, { label: 'Show Transactions', icon: 'list', section: 'transactions', month: MONTH, open: paid.id });
   assert.ok(row.note.endsWith('If that was something else, press Not this one.'), row.note);
   // The action is one of the server's list, so the screen has a word and an icon for it.
   assert.ok(w.view().actions === undefined || Array.isArray(w.view().actions));
@@ -92,7 +92,7 @@ test('an occurrence recorded by a transaction that only matched offers Not this 
   const done = w.row(other);
   assert.equal(done.status, 'done');
   assert.equal(done.acts.some(act => act.key === 'unlink'), false);
-  assert.equal(done.show.label, 'Show the transaction');   // W12: a done row leads to its transaction
+  assert.equal(done.show.label, 'Show Transactions');   // W12: a done row leads to its transaction
   w.refused({ action: 'unlink_recurring', id: other, date: '2026-12-12' }, 'recurring_not_recorded');
 });
 

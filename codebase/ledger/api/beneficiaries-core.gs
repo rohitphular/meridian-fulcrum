@@ -242,15 +242,18 @@ function updateBeneficiary_(body) {
 }
 
 // How many records name a beneficiary: the split rows of every transaction
-// (one that was deleted can be restored, and its split with it) and the
-// payees paid directly to them. The spending the sheet no longer holds counts
+// that is not deleted, and the payees paid directly to them. The spending the sheet no longer holds counts
 // too: a line of the all-time report.
 function beneficiaryUses_(key) {
   const named = function(rows) { return rows.filter(function(row) { return textOf_(row.beneficiary_key) === key; }).length; };
   let reported = 0;
   const report = reportOf_(REPORT_BENEFICIARIES, REPORT_PERIOD_ALL);
   if (report !== null && Array.isArray(report.payload.rows)) reported = report.payload.rows.filter(function(entry) { return isPlainObject_(entry) && textOf_(entry.key) === key; }).length;
-  return named(sheetToObjects(splitsSheet_())) + named(sheetToObjects(payeesSheet_())) + reported;
+  const deleted = {};
+  const every = readTransactions_();
+  every.forEach(function(row) { if (isoText_(row.deleted_at) !== '') deleted[String(row.id)] = true; });
+  const splits = sheetToObjects(splitsSheet_()).filter(function(row) { return deleted[textOf_(row.transaction_id)] !== true; });
+  return named(splits) + named(sheetToObjects(payeesSheet_())) + reported;
 }
 
 // A beneficiary that something was recorded for is retired (is_active =

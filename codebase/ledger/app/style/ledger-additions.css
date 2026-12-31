@@ -82,9 +82,6 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .row.tx-pick .amt.pos{color:var(--teal-text)}
 .row .m.tx-why{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .day+.row.tx-pick{border-top:0}
-.tx-del-hint{margin:0 0 12px}
-#txDeleted>.row:first-child{border-top:0}
-#txDeleted .row .m{white-space:normal;overflow-wrap:anywhere}
 /* What a payee filled in, and a date kept from the last entry: said where it happened, with the way back. */
 .add-filled{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 0;font-size:var(--text-base);color:var(--teal-text)}
 .add-filled .ic{width:16px;height:16px}

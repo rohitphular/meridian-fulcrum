@@ -175,13 +175,10 @@ const _LAYERS = {
     if (s.transactions.deleting !== null) { s.transactions.deleting = null; return true; }
     if (s.transactions.exporting === true) { s.transactions.exporting = false; return true; }
     // The actions a narrow screen folds under More (0.38).
-    if (s.transactions.more === true) { s.transactions.more = false; return true; }
     // A selection (0.34): what one of its actions is asking, then the selection itself.
     if (s.selection?.on === true && s.selection.form !== null) { s.selection.form = null; return true; }
     // The keyboard goes back to the button that started the selection (0.43).
     if (s.selection?.on === true) { s.selection.on = false; s.selection.ids = []; focusNext('#txRoot button[data-mode]'); return true; }
-    // Recently deleted (0.34) is a list over the month's: closing it shows the month again.
-    if (s.deleted?.open === true) { s.deleted.open = false; return true; }
     return false;
   },
   accounts: s => {
@@ -296,8 +293,8 @@ export function closeAll(s) {
 export function layerOpen(s) {
   if (s.moreOpen === true) return true;
   if (s.section === 'accounts') return s.accounts.form !== null || s.accounts.valuing !== null;
-  // A selection and Recently deleted take the list's place, so Back leaves them first.
-  if (s.section === 'transactions') return s.selection?.on === true || s.deleted?.open === true;
+  // A selection takes the list's place, so Back leaves it first.
+  if (s.section === 'transactions') return s.selection?.on === true;
   if (s.section === 'recurring') return s.recurring.form !== null;
   if (s.section === 'goals') return s.goals.form !== null;
   if (s.section === 'payees') return s.payees.mode !== null;

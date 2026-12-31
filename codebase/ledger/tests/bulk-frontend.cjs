@@ -54,7 +54,7 @@ const rowsOf = data => data.days.flatMap(day => day.rows);
 // No hole where a value should be, and nothing of the nasty text as markup.
 const clean = html => { assert.equal(/\b(undefined|NaN)\b|\[object Object\]|>null</.test(html.replace(/<svg[\s\S]*?<\/svg>/g, '')), false, html.slice(0, 300)); assert.equal(html.includes('<b>'), false, html.slice(0, 300)); };
 
-test('the api has the five new calls: the changes carry the rows and a request_id, the preview and the restore are POSTs', async () => {
+test('the api has the bulk calls: the changes carry the rows and a request_id, the preview is a POST', async () => {
   const { LedgerAPI } = await load('app/core/api.js');
   const realFetch = globalThis.fetch;
   const seen = [];
@@ -70,11 +70,8 @@ test('the api has the five new calls: the changes carry the rows and a request_i
     assert.deepEqual(body(), { action: 'bulk_update_transactions', rows, change: { subcategory_key: 'rent' }, request_id: 'rid', token: 'tok' });
     await LedgerAPI.bulkDeleteTransactions(rows, 'rid');
     assert.deepEqual(body(), { action: 'bulk_delete_transactions', rows, request_id: 'rid', token: 'tok' });
-    await LedgerAPI.restoreTransactions(['a', 'b']);
-    assert.deepEqual(body(), { action: 'restore_transactions', ids: ['a', 'b'], token: 'tok' });
+    assert.deepEqual([LedgerAPI.restoreTransactions, LedgerAPI.viewDeletedTransactions], [undefined, undefined]);
     for (const call of seen) assert.equal(call.options.method, 'POST');
-    await LedgerAPI.viewDeletedTransactions();
-    assert.deepEqual([seen.at(-1).options.method, new URL(seen.at(-1).url).searchParams.get('action')], ['GET', 'view_deleted_transactions']);
   } finally {
     globalThis.fetch = realFetch;
     LedgerAPI.setSession(null);
@@ -151,10 +148,10 @@ test('a selection is drawn from the server\u2019s offer: its words, its actions,
   for (const bad of [undefined, null, 'x', {}, { ...data.bulk, actions: null }, { ...data.bulk, actions: [null] }, { ...data.bulk, limit: '200' }, { ...data.bulk, count_text: null }, { ...data.bulk, limit: 0 }]) {
     assert.equal(bulkOffer({ ...data, bulk: bad }), null);
   }
-  // The screen's buttons: Select turns the list into a selection, Recently deleted shows the other list.
+  // The screen's buttons: Select turns the list into a selection; there is no list of what was deleted (0.74).
   state.selection = { on: false, ids: [], form: null };
   const buttons = screenActions(data);
-  assert.ok(buttons.includes('data-mode="select"') && buttons.includes('data-view="deleted"') && buttons.includes('>Select<') && buttons.includes('>Recently deleted<'));
+  assert.ok(buttons.includes('data-mode="select"') && buttons.includes('>Select<') && !/data-view|deleted/i.test(buttons));
   const shop = rowsOf(data).find(row => row.id === s.made.shop.id), pay = rowsOf(data).find(row => row.id === s.made.pay.id);
   const closed = rowsOf(data).filter(row => [s.made.out.id, s.made.back.id].includes(row.id));
   try {
@@ -225,15 +222,15 @@ test('how a selection behaves: only a tick ticks, the limit is the server\u2019s
   assert.ok(mode.includes("button[data-sel=\"all\"]") && mode.includes('button[data-mode]') && mode.includes('target.focus({ preventScroll: true })'));
   // Done: the change succeeded, so the selection is over and every screen is asked for again.
   const send = source.split('async function _sendBulk()')[1].split('\n}')[0];
-  assert.match(send, /if \(response\.ok === true\) \{\s*showMsg\(response\.data\.message, 'success', undoAction\(response\.data\.undo, _restore\)\);[\s\S]*?state\.selection = \{ on: false, ids: \[\], form: null \};\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\)/);
+  assert.match(send, /if \(response\.ok === true\) \{\s*showMsg\(response\.data\.message\);[\s\S]*?state\.selection = \{ on: false, ids: \[\], form: null \};\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\)/);
   // Refused: the server's sentence in the form, the ticks and the question kept.
   assert.ok(send.includes('form.error = response.message;') && send.includes("response.data?.reload === true || LOST_ANSWERS.includes(response.error)"));
   // Only the server's own "remove" deletes.
   assert.ok(send.includes('const remove = form.data.remove === true;') && send.includes('if (!remove && change === null) return;'));
 
-  // Escape and Back: the question first, then the selection, then Recently deleted.
+  // Escape and Back: the question first, then the selection.
   const { closeLayer, layerOpen } = await load('app/core/nav.js');
-  const blank = () => ({ section: 'transactions', moreOpen: false, transactions: { deleting: null, exporting: false }, selection: { on: false, ids: [], form: null }, deleted: { open: false } });
+  const blank = () => ({ section: 'transactions', moreOpen: false, transactions: { deleting: null, exporting: false }, selection: { on: false, ids: [], form: null } });
   let s = blank();
   assert.deepEqual([layerOpen(s), closeLayer(s)], [false, null]);
   s.selection = { on: true, ids: ['a', 'b'], form: { key: 'delete' } };
@@ -241,23 +238,20 @@ test('how a selection behaves: only a tick ticks, the limit is the server\u2019s
   assert.deepEqual([closeLayer(s), s.selection.form, s.selection.on, s.selection.ids], ['section', null, true, ['a', 'b']]);
   assert.deepEqual([closeLayer(s), s.selection.on, s.selection.ids, layerOpen(s)], ['section', false, [], false]);
   assert.equal(closeLayer(s), null);
-  s = blank();
-  s.deleted.open = true;
-  assert.deepEqual([layerOpen(s), closeLayer(s), s.deleted.open, layerOpen(s)], [true, 'section', false, false]);
   // A state from before 0.34 (no such slices) closes nothing and throws nothing.
   assert.equal(closeLayer({ section: 'transactions', moreOpen: false, transactions: { deleting: null } }), null);
 
   // Another month, or the section left: the list is the month's again. A reload keeps what is ticked.
   const { endSelection } = await load('app/sections/transactions.js');
-  const st = { selection: { on: true, ids: ['a'], form: {} }, deleted: { status: 'ok', data: {}, message: '', open: true } };
+  const st = { selection: { on: true, ids: ['a'], form: {} } };
   endSelection(st);
-  assert.deepEqual(st, { selection: { on: false, ids: [], form: null }, deleted: { status: 'ok', data: {}, message: '', open: false } });
+  assert.deepEqual(st, { selection: { on: false, ids: [], form: null } });
   const main = read('app/main.js');
   assert.match(main, /document\.addEventListener\('lg:leave', e => \{ if \(e\.detail\.section === 'transactions'\) endSelection\(state\); \}\);/);
   assert.match(main, /exporting: false \};\n\s*\/\/ Another month is another list[^\n]*\n\s*endSelection\(state\);/);
   const reload = main.split("document.addEventListener('lg:reload'")[1].split('\n  });')[0];
-  assert.ok(reload.includes("state.deleted = { ...state.deleted, status: 'idle', data: null, message: '' };") && !reload.includes('state.selection'));
-  assert.ok(read('app/core/state.js').includes("selection: { on: false, ids: [], form: null },") && read('app/core/state.js').includes("deleted: { status: 'idle', data: null, message: '', open: false },"));
+  assert.ok(!reload.includes('state.selection'));
+  assert.ok(read('app/core/state.js').includes("selection: { on: false, ids: [], form: null },"));
 });
 
 test('what an action asks is drawn from preview_bulk: only the categories that fit, the server\u2019s reason when none does, and the name its field is sent under', async () => {
@@ -300,7 +294,7 @@ test('what an action asks is drawn from preview_bulk: only the categories that f
   // Delete: a question, a danger button, no field; and it is the server that says it removes.
   const remove = ask(pick(s.made.shop, s.made.abroad), 'delete');
   html = bulkForm(form(remove));
-  assert.ok(html.includes('<h2>Delete 2 transactions?</h2>') && html.includes('class="danger" id="txBulkYes"') && html.includes('>Yes, delete 2</button>') && html.includes('>Keep</button>') && html.includes('Recently deleted for 30 days'));
+  assert.ok(html.includes('<h2>Delete 2 transactions?</h2>') && html.includes('class="danger" id="txBulkYes"') && html.includes('>Yes, delete 2</button>') && html.includes('>Keep</button>') && html.includes('This cannot be undone.'));
   assert.deepEqual([remove.remove, category.remove, bulkChange(form(remove))], [true, false, null]);
   // A refusal is shown in the form, as text.
   clean(bulkForm({ ...form(remove), error: NASTY }));
@@ -341,74 +335,13 @@ test('what an action asks is drawn from preview_bulk: only the categories that f
     { title: 'T', cancel_label: 'C', confirm_label: 'Y', hint: 'h', field: { type: 'select', label: 'L', groups: [] } }]) assert.equal(bulkReadable(bad), false);
 });
 
-test('a delete offers Undo in its toast for as long as the server says, and Undo restores exactly those rows', async () => {
+test('a deleted transaction is gone (0.74): no Undo in the message, no list of what was deleted, nothing in the page that restores one', async () => {
   const s = server();
-  const { undoAction } = await load('app/sections/transactions.js');
   const row = rowsOf(s.view()).find(entry => entry.id === s.made.lunch.id);
-  const answer = s.runtime.post({ action: 'delete_transaction', id: row.id, expected_updated_at: row.updated_at }).data;
-  const asked = [];
-  const action = undoAction(answer.undo, ids => asked.push(ids));
-  assert.deepEqual([action.label, action.seconds], ['Undo', 10]);
-  action.run();
-  assert.deepEqual(asked, [[row.id]]);
-  assert.equal(s.runtime.post({ action: 'restore_transactions', ids: asked[0] }).data.message, 'Restored 1 transaction.');
-  for (const none of [undefined, null, {}, { label: 'Undo', ids: [] }, { label: '', ids: ['a'] }, { label: 'Undo' }, 'undo']) assert.equal(undoAction(none, () => {}), null);
-  const source = sectionSource('transactions');
-  const restore = source.split('async function _restore(ids)')[1].split('\n}')[0];
-  assert.match(restore, /LedgerAPI\.restoreTransactions\(ids\)[\s\S]*?if \(response\.ok === true\) \{\s*showMsg\(response\.data\.message\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\)/);
-  assert.ok(restore.includes("showMsg(response.message, 'warn')"), 'refused: the server\u2019s sentence');
-  // Both deletes hand the toast the server's offer.
-  assert.equal(source.split("showMsg(response.data.message, 'success', undoAction(response.data.undo, _restore))").length, 3);
-});
-
-test('Recently deleted is drawn from its own answer: each row with Restore, or the server\u2019s reason; its own words, escaped', async () => {
-  const s = server();
-  const { state } = await load('app/core/state.js');
-  const { deletedReadable, deletedRow, renderTransactions } = await load('app/sections/transactions.js');
-  // A deleted row on the account that is closed cannot come back.
-  const data = s.runtime.get({ action: 'view_deleted_transactions' }).data;
-  assert.equal(deletedReadable(data), true);
-  const row = data.rows[0];
-  const html = deletedRow(row);
-  clean(html);
-  assert.ok(html.includes(`data-restore="${row.id}"`) && html.includes('>Restore</button>') && html.includes('Deleted 21 Dec 2026') && html.includes('&lt;b&gt;'));
-  assert.equal(/role="button"|data-open|data-act/.test(html), false);
-  const locked = deletedRow({ ...row, locked_text: 'Old saver is closed, so it cannot be brought back.', actions: [] });
-  assert.ok(locked.includes('<span class="tx-ask">Old saver is closed, so it cannot be brought back.</span>') && !locked.includes('data-restore'));
-  // Only the action the server calls restore is a button.
-  assert.equal(deletedRow({ ...row, actions: [{ key: 'purge', label: 'Delete for ever', icon: 'trash' }, null] }).includes('<button'), false);
-  for (const bad of [null, {}, { ...data, rows: null }, { ...data, rows: [null] }, { ...data, rows: [{ ...row, actions: null }] }, { ...data, title: null }, { ...data, back_label: undefined }]) assert.equal(deletedReadable(bad), false);
-
-  // The screen: loading, then the list with its title, its line and the way back; empty says so; a failure offers Try again.
-  const dom = stubDom();
-  globalThis.document = dom.document;
-  const before = { ...state.deleted }, section = state.section;
-  try {
-    state.section = 'elsewhere';   // nothing is asked for again while this test draws
-    state.deleted = { status: 'ok', data, message: '', open: true };
-    renderTransactions(dom.mount);
-    let page = dom.mount.innerHTML;
-    for (const part of ['<h1>Recently deleted</h1>', '1 transaction deleted in the last 30 days', 'id="txDeletedBack"', 'Back to Transactions', 'id="txDeleted"', 'exactly as it was']) assert.ok(page.includes(part), part);
-    assert.equal(/txKind|txQ|tx-sel|data-mode/.test(page), false, 'the month\u2019s list and its controls are not there');
-    clean(page);
-    state.deleted = { status: 'ok', data: { ...data, rows: [], count: 0, summary: '' }, message: '', open: true };
-    renderTransactions(dom.mount);
-    assert.ok(dom.mount.innerHTML.includes('Nothing was deleted in the last 30 days.') && !dom.mount.innerHTML.includes('data-restore'));
-    state.deleted = { status: 'failed', data: null, message: NASTY, open: true };
-    renderTransactions(dom.mount);
-    page = dom.mount.innerHTML;
-    clean(page);
-    assert.ok(page.includes('id="txDeletedRetry"') && page.includes('id="txDeletedBack"'));
-    state.deleted = { status: 'loading', data: null, message: '', open: true };
-    renderTransactions(dom.mount);
-    assert.ok(dom.mount.innerHTML.includes('role="status">Loading what was deleted'));
-  } finally {
-    state.deleted = before;
-    state.section = section;
-  }
-  const source = sectionSource('transactions');
-  assert.ok(source.includes("if (b !== null && b.dataset.restore !== undefined) { _restore([b.dataset.restore]); return; }"));
-  assert.equal(/permanent|purge|hard.?delete/i.test(source), false, 'nothing here removes a row for good');
+  assert.equal('undo' in s.runtime.post({ action: 'delete_transaction', id: row.id, expected_updated_at: row.updated_at }).data, false);
+  const source = sectionSource('transactions') + read('app/core/api.js') + read('app/core/state.js') + read('app/main.js');
+  assert.equal(/recently deleted|restore_transactions|view_deleted|undoAction|data-restore|txDeleted/i.test(source), false);
+  assert.ok(sectionSource('transactions').includes('Delete this transaction? This cannot be undone.'));
 });
 
 test('a row offers what the server lists between Edit and Delete, and Repeat opens the add form on a copy dated now, for every kind', async () => {

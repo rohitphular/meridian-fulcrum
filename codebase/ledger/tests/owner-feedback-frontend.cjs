@@ -96,13 +96,13 @@ test('Transactions draws the server\u2019s primary action as its primary button,
   stubDom();
   const { screenActions, primaryAction } = await load('app/sections/transactions.js');
   const actions = [{ key: 'new', label: 'New <transaction>', icon: 'plus', section: 'add', primary: true }, { key: 'import', label: 'Import statement', icon: 'doc', section: 'import' },
-    { key: 'select', label: 'Select', icon: 'check', mode: 'select' }, { key: 'deleted', label: 'Recently deleted', icon: 'trash', view: 'deleted' }];
-  const html = screenActions({ actions, actions_menu: { label: 'More', icon: 'more', keys: ['deleted', 'import'] } });
+    { key: 'select', label: 'Select', icon: 'check', mode: 'select' }];
+  const html = screenActions({ actions });
   // Since 0.41 the primary button stands in the title row, right after the
   // heading, and the other actions are the right-hand side of the toolbar.
-  const main = primaryAction({ actions, actions_menu: { label: 'More', icon: 'more', keys: ['deleted', 'import'] } });
+  const main = primaryAction({ actions });
   assert.match(main, /^<button type="button" class="primary" data-go="add"><svg[\s\S]*?New &lt;transaction&gt;<\/button>$/);
-  assert.match(html, /^<div class="ctl tx-act"><button type="button" data-mode="select"><svg[\s\S]*?<\/button><div class="tx-menu"><button type="button" data-go="import">/);
+  assert.match(html, /^<div class="ctl tx-act"><button type="button" data-go="import"><svg[\s\S]*?<\/button><button type="button" data-mode="select">/);
   assert.equal((main + html).match(/class="primary"/g).length, 1);
   // Without the server's word there is no such button: the page has none of its own.
   assert.equal(primaryAction({ actions: actions.slice(1) }), '');

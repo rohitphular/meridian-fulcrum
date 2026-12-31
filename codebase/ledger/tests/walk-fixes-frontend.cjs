@@ -128,6 +128,24 @@ test('Accounts lists the closed accounts under a fold, in the server\u2019s word
   } finally { p.done(); }
 });
 
+test('Show Transactions on an open account and on a closed one opens Transactions narrowed to it, and sends nothing (0.74)', async () => {
+  const s = server();
+  const p = await screen(s, 'accounts');
+  try {
+    await p.show();
+    p.record();
+    const open = p.state.accounts.data.groups.flatMap(group => group.accounts)[0].id;
+    const sent = p.seen.length;
+    for (const id of [open, s.ids.old]) {
+      await p.tap(id);
+      assert.ok(strip(p.html()).includes(`<button type="button" data-act="transactions" data-id="${id}">Show Transactions</button>`));
+      await p.press({ dataset: { act: 'transactions', id } });
+    }
+    assert.deepEqual(p.opened, [open, s.ids.old].map(id => 'transactions:group:account:' + id));
+    assert.equal(p.seen.length, sent);
+  } finally { p.done(); }
+});
+
 test('a closed account opens to Reopen: one request with the copy the screen holds, the server\u2019s sentence, and everything asked for again', async () => {
   const s = server();
   const p = await screen(s, 'accounts');
@@ -136,7 +154,7 @@ test('a closed account opens to Reopen: one request with the copy the screen hol
     p.record();
     const row = p.state.accounts.data.closed.accounts.find(entry => entry.id === s.ids.old);
     await p.tap(s.ids.old);
-    assert.match(strip(p.html()), new RegExp(`<div class="row-acts"><button type="button" data-act="reopen" data-id="${s.ids.old}">Reopen</button></div>`));
+    assert.match(strip(p.html()), new RegExp(`<div class="row-acts"><button type="button" data-act="reopen" data-id="${s.ids.old}">Reopen</button><button type="button" data-act="transactions" data-id="${s.ids.old}">Show Transactions</button></div>`));
     await p.press({ dataset: { act: 'reopen', id: s.ids.old } });
     assert.deepEqual(p.sent('reopen_account'), [{ method: 'POST', action: 'reopen_account', id: s.ids.old, updated_at: row.updated_at }]);
     assert.deepEqual(p.events, [null]);

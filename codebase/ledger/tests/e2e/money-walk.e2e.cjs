@@ -2,7 +2,7 @@
 //
 // The sample files are imported through the Import screen, the rupee rate is
 // made to differ from month to month, and transactions are added, changed,
-// deleted and restored through the page. After each step every figure the
+// deleted and entered again through the page. After each step every figure the
 // screens show (Accounts, Debts, Home, Transactions, Budget, Insights, Goals)
 // is compared with the same figure worked out from the rows of the sheet by
 // support/sheet-book.cjs, which is written from the rules and uses none of the
@@ -345,7 +345,7 @@ test('a transaction changed within its month says nothing about moving', attempt
   await app.idle();
 }));
 
-test('deleted, a transaction is in no figure; restored, it is in every one again', attempt(() => app, async () => {
+test('deleted, a transaction is in no figure; entered again, it is in every one', attempt(() => app, async () => {
   const page = app.page;
   const before = model();
   await app.open('transactions');
@@ -362,10 +362,7 @@ test('deleted, a transaction is in no figure; restored, it is in every one again
   assert.equal(Number((without.month('2026-12').debtRepaid - before.month('2026-12').debtRepaid).toFixed(2)), 12.34);
   assert.deepEqual(await differences({ months: ['2026-12'] }), []);
 
-  await app.open('transactions');
-  await page.click('[data-view="deleted"]');
-  await page.click('[data-restore]');
-  await app.toast('Restored 1 transaction.');
+  await add({ kind: 'spending', sub: 'interest-charged', find: 'interest', from: 'Car Loan', sum: '12.34', when: '2026-12-13T10:00', description: 'Walk loan interest' });
   await app.idle();
   assert.equal(model().month('2026-12').spending, before.month('2026-12').spending);
   assert.deepEqual(await differences({ months: ['2026-12'] }), []);

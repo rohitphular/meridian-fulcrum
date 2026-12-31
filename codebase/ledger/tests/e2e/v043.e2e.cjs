@@ -4,7 +4,7 @@
 // under the amount; Escape, the focus after a save, Undo and the bell's list
 // from the keyboard; what is waiting to be sent shown in the list, and Edit
 // while offline; an import's reason under its row on a phone; Not this one and
-// Show the transaction on Recurring; the month through a reload.
+// Show Transactions on Recurring; the month through a reload.
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -169,26 +169,10 @@ test('after a save the keyboard is on what was used, not on the page: an Insight
   await page.waitFor(`document.activeElement !== null && document.activeElement.matches('button[data-edit="display_currency"]')`, { message: 'the Change button to have the focus after the save' });
 }));
 
-test('Undo is the next Tab stop while its message is up, and Tab never leaves the list the bell opens', attempt(() => app, async () => {
+test('Tab never leaves the list the bell opens', attempt(() => app, async () => {
   const page = app.page;
   await size(page, DESKTOP);
   await app.open('transactions');
-  const before = await page.eval(`document.querySelectorAll('#txList .card > .row.tap').length`);
-  await page.eval(`[...document.querySelectorAll('#txList .row.tap')].find(r => r.textContent.includes('Market Hall')).focus()`);
-  await page.press('Enter');
-  await page.locate('#txList [data-act="delete"]');
-  await page.eval(`document.querySelector('#txList [data-act="delete"]').focus()`);
-  await page.press('Enter');
-  await page.locate('#txList [data-act="yes"]');
-  await page.eval(`document.querySelector('#txList [data-act="yes"]').focus()`);
-  await page.press('Enter');
-  await app.toast('Deleted.');
-  await page.waitFor(`document.querySelectorAll('#txList .card > .row.tap').length === ${before - 1}`, { message: 'the row to go' });
-  await page.press('Tab');
-  assert.equal(await focused(page), '#msgAction', 'one Tab reaches Undo');
-  await page.press('Enter');
-  await page.waitFor(`document.querySelectorAll('#txList .card > .row.tap').length === ${before}`, { message: 'the row to come back' });
-
   await page.eval(`document.getElementById('attentionBell').focus()`);
   await page.press('Enter');
   await page.waitFor('document.getElementById("attentionDialog").open', { message: 'the bell\u2019s list to open' });
@@ -283,9 +267,9 @@ test('an import preview on a phone shows each refused row\u2019s reason under th
   await page.click('[data-act="reset"]');
 }));
 
-// ── Recurring: Not this one, Show the transaction; the month is kept ──────────
+// ── Recurring: Not this one, Show Transactions; the month is kept ──────────
 
-test('Not this one expects the occurrence again and Undo takes it back; Show the transaction opens that row; a phone shows a long line whole', attempt(() => app, async () => {
+test('Not this one expects the occurrence again and Undo takes it back; Show Transactions opens that row; a phone shows a long line whole', attempt(() => app, async () => {
   const page = app.page;
   await size(page, DESKTOP);
   await app.open('recurring');
@@ -307,11 +291,11 @@ test('Not this one expects the occurrence again and Undo takes it back; Show the
   assert.equal(await page.eval(`document.querySelector('${row}').closest('.rec-item').querySelector('[data-confirm]') !== null`), true, 'still expected after a reload');
   assert.deepEqual([app.calls('unlink_recurring')[0].body.date, app.calls('unlink_recurring')[0].body.id.length > 10], ['2026-12-01', true]);
 
-  // Show the transaction on a recorded row: Transactions, with that row open and in sight.
+  // Show Transactions on a recorded row: Transactions, with that row open and in sight.
   const rent = `.rec-list .row.tap[data-open$=":2026-12-02"]`;
   await page.click(rent);
   await page.locate('.rec-list [data-show]');
-  assert.equal(await app.text('.rec-list [data-show]'), 'Show the transaction');
+  assert.equal(await app.text('.rec-list [data-show]'), 'Show Transactions');
   await page.click('.rec-list [data-show]');
   await app.says('#view h1', 'Transactions');
   await page.waitFor(`document.querySelectorAll('#txList .row.tap[aria-expanded="true"]').length === 1`, { message: 'the transaction\u2019s row to be open' });
@@ -337,7 +321,10 @@ test('Undo in the message takes Not this one back', attempt(() => app, async () 
   if (await page.eval(`document.querySelector('.rec-list [data-act="unlink"]') === null`)) await page.click(row);
   await page.click('.rec-list [data-act="unlink"]');
   await app.toast('is expected again for 2 Dec 2026');
-  await page.click('#msgAction');
+  await app.idle();
+  await page.press('Tab');
+  assert.equal(await focused(page), '#msgAction', 'one Tab reaches Undo');
+  await page.press('Enter');
   await page.waitFor(`document.querySelector('${row}').textContent.includes('recorded')`, { message: 'the row to be recorded again' });
   assert.equal(app.calls('rematch_recurring').length, 1);
 }));

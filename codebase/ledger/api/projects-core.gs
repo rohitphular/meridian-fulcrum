@@ -151,8 +151,8 @@ function newProjectRow_(checked, requestId) {
 }
 
 // How many rows name each project: { id: { accounts, payees, recurring,
-// transactions } }, each a list of names but the transactions, a count. A
-// deleted transaction counts for `held` alone: it can be restored.
+// transactions } }, each a list of names but the transactions, a count.
+// `held` is all of them together. A deleted transaction is no use of it.
 function projectUses_() {
   const uses = {};
   const of = function(id) {
@@ -167,12 +167,11 @@ function projectUses_() {
       of(id).held++;
     });
   });
-  const every = readTransactions_();   // the deleted ones too: a restore brings one back
-  every.forEach(function(row) {
+  liveRows_(readTransactions_()).forEach(function(row) {
     const id = textOf_(row.project_id);
     if (id === '') return;
     of(id).held++;
-    if (isoText_(row.deleted_at) === '') of(id).transactions++;
+    of(id).transactions++;
   });
   return uses;
 }

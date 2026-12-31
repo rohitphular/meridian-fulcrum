@@ -103,7 +103,8 @@ function _closedRow(row, action) {
   const open = a.open === row.id;
   const acts = (typeof a.closedError === 'string' && a.closedError !== '' && a.closedErrorId === row.id ? message('err', a.closedError) : '')
     + (row.reopen.allowed === true ? '' : `<span class="hint" id="accReopenWhy">${esc(row.reopen.reason)}</span>`)
-    + `<button type="button" data-act="${esc(action.key)}" data-id="${esc(row.id)}"${row.reopen.allowed === true ? '' : ' disabled aria-describedby="accReopenWhy"'}>${icon(action.icon)}${esc(action.label)}</button>`;
+    + `<button type="button" data-act="${esc(action.key)}" data-id="${esc(row.id)}"${row.reopen.allowed === true ? '' : ' disabled aria-describedby="accReopenWhy"'}>${icon(action.icon)}${esc(action.label)}</button>`
+    + _buttons(row.id, Array.isArray(a.data.closed.actions) ? a.data.closed.actions : []);
   return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
     + chip(row.icon)
     + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div></div></div>`
@@ -135,10 +136,9 @@ function _reconciled(row) {
   return `<div class="m acc-rec${note.tone === 'warn' ? ' warn' : ''}">${note.tone === 'warn' ? icon('alert') : icon('check')}<span>${esc(note.text)}</span></div>`;
 }
 
-function _actions(row) {
-  return state.accounts.data.actions.filter(action => row.actions.includes(action.key)).map(action =>
-    `<button type="button" data-act="${esc(action.key)}" data-id="${esc(row.id)}">${icon(action.icon)}${esc(action.label)}</button>`).join('');
-}
+const _actions = row => _buttons(row.id, row.actions);
+const _buttons = (id, keys) => state.accounts.data.actions.filter(action => keys.includes(action.key)).map(action =>
+  `<button type="button" data-act="${esc(action.key)}" data-id="${esc(id)}">${icon(action.icon)}${esc(action.label)}</button>`).join('');
 
 function _valuation() {
   const v = state.accounts.valuing;
@@ -379,6 +379,8 @@ function _attachEvents() {
           document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: action.section } }));
           return;
         }
+        // Its link takes the account's id: Transactions, narrowed to this one (0.74).
+        if (b.dataset.act === 'transactions' && typeof action?.section === 'string') { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: action.section + b.dataset.id } })); return; }
         if (b.dataset.act === 'valuation') { a.valuing = { id: b.dataset.id, valued_on: a.data.today, value: '', error: '' }; _repaint(); el('valValue').focus(); return; }
       }
       return;

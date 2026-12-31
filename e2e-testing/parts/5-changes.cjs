@@ -11,7 +11,7 @@ module.exports = (steps, me) => {
   const OUT = /4 transactions? \u00b7 in \u00a30 \u00b7 out \u00a359/;
   const AS_IT_WAS = /3 transactions? \u00b7 in \u00a30 \u00b7 out \u00a334/;
 
-  steps.add('transactions: one added, changed, repeated, deleted, undone, deleted again and restored', { needs: [BOOK] }, async () => {
+  steps.add('transactions: one added, changed, repeated, deleted for good and entered again', { needs: [BOOK] }, async () => {
     await me.enter({ what: 'Books', amount: '20', from: 'Test Current', payee: 'Test Bookshop', description: 'Release test book' });
     await now();
     await me.row('#txList', 'Release test book');
@@ -32,22 +32,16 @@ module.exports = (steps, me) => {
     await me.look('transaction, asked to delete');
     await me.send('#txList [data-act="yes"]');
     await me.shows('#txRoot', [AS_IT_WAS]);
-    await me.send('#msgAction');
-    await me.shows('#txRoot', [OUT, 'Release test book']);
-    await me.row('#txList', 'Release test book');
-    await page.click('#txList [data-act="delete"]');
-    await me.send('#txList [data-act="yes"]');
-    await app.action('[data-view="deleted"]');
-    await me.says('#view h1', 'Recently deleted');
-    await me.quiet();
-    await me.row('#txList', 'Release test book').catch(() => {});
-    await me.look('recently deleted');
-    await me.send('[data-restore]');
+    assert.equal(await page.eval(`(() => { const b = document.getElementById('msgAction'); return b === null || b.hidden; })()`), true, 'no Undo');
+    await now();
+    await me.silent('#txList', 'Release test book');
+    assert.equal(await page.eval(`/recently deleted/i.test(document.getElementById('txRoot').textContent)`), false);
+    await me.enter({ what: 'Books', amount: '25', from: 'Test Current', payee: 'Test Bookshop', description: 'Release test book' });
     await now();
     await me.shows('#txRoot', [OUT]);
   });
 
-  steps.add('transactions: several given another category and another payee at once, then deleted together', { needs: ['transactions: one added, changed, repeated, deleted, undone, deleted again and restored'] }, async () => {
+  steps.add('transactions: several given another category and another payee at once, then deleted together', { needs: ['transactions: one added, changed, repeated, deleted for good and entered again'] }, async () => {
     await me.enter({ what: 'Books', amount: '5', from: 'Test Current', payee: 'Test Bookshop', description: 'Release test map' });
     await now();
     const choose = async () => { await app.action('[data-mode="select"]'); await me.quiet(); for (const name of ['Release test book', 'Release test map']) await page.click('label.tx-pick', name); await me.says('#txSelCount', '2 selected'); };

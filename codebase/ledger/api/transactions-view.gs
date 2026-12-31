@@ -183,8 +183,7 @@ function convertedText_(context, amount, currency, day, money) {
 }
 
 // One transaction as a list row draws it. `entry` is { row, at, category,
-// split } (matchingTransactions_). Shared by the month's list and Recently
-// deleted, so a transaction reads the same in both.
+// split } (matchingTransactions_).
 function listRow_(context, entry, money) {
   const row = entry.row;
   const category = entry.category;
@@ -373,19 +372,11 @@ function viewTransactions_(params) {
       // `export` instead of a section: the choices of what to export, each
       // sent back as export_transactions' `scope` (export-core.gs). `mode`
       // 'select' turns the list into a selection (`bulk` says what a selection
-      // can do); `view` 'deleted' opens Recently deleted. Neither is offered
-      // on an empty list: there is nothing to tick, and the way to what was
-      // deleted stays.
+      // can do); it is not offered on an empty list: there is nothing to tick.
       // `primary` marks the screen's main button, in sight at every width: New
       // transaction (0.39) opens the form a transaction is added in.
       actions:          [{ key: 'new', label: NEW_TRANSACTION_TITLE, icon: 'plus', section: 'add', primary: true }, { key: 'import', label: IMPORT_TITLE, icon: 'upload', section: 'import' }, exportAction_()]
-        .concat(count === 0 ? [] : [{ key: 'select', label: 'Select', icon: 'select', mode: 'select' }])
-        .concat([{ key: 'deleted', label: DELETED_TITLE, icon: 'trash', view: 'deleted' }]),
-      // On a narrow screen the page keeps one action in sight and folds the
-      // rest under one button (0.38): `keys` are the folded ones, `label` and
-      // `icon` the button's. What stays is Select, or Import statement while
-      // there is nothing to tick. New transaction is never folded.
-      actions_menu:     { label: 'More', icon: 'more', keys: ['import', 'export', 'select', 'deleted'] },
+        .concat(count === 0 ? [] : [{ key: 'select', label: 'Select', icon: 'select', mode: 'select' }]),
       bulk:             bulkOffer_(),
       truncated:        truncated,
       truncated_text:   truncated ? 'Showing the newest ' + TRANSACTION_LIST_CAP + ' of ' + count + '. Narrow the list to see the rest.' : '',

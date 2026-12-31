@@ -342,9 +342,8 @@ function deleteFailure_(row, expectedUpdatedAt, accounts) {
 
 // A soft delete: deleted_at is set and the row stays in the sheet. From then
 // on liveRows_ keeps it out of every balance, total and list. Its split rows
-// are left as they are: they are ignored because the transaction is, and
-// count again when it is restored (restore_transactions). The answer carries
-// `undo`: what the toast offers for a few seconds.
+// are left as they are: they are ignored because the transaction is. Nothing
+// brings it back; the marked row is how the sync learns of the delete.
 function deleteTransaction_(body) {
   const row = findTransaction_(body.id);
   if (row === undefined) return { ok: false, error: 'transaction_not_found' };
@@ -354,9 +353,7 @@ function deleteTransaction_(body) {
   writeObject_(transactionsSheet_(), softDelete_(row));
   forgetTransactions_();
   console.log('deleteTransaction_: id=' + row.id);
-  const result = transactionResult_(row, [['before', findAccount_(accounts, row.from_account_id)], ['before', findAccount_(accounts, row.to_account_id)]], 'Deleted.');
-  result.data.undo = undoOffer_([String(row.id)]);
-  return result;
+  return transactionResult_(row, [['before', findAccount_(accounts, row.from_account_id)], ['before', findAccount_(accounts, row.to_account_id)]], 'Deleted.');
 }
 
 // One transaction as the form takes it: `amount` is the one the form asks for

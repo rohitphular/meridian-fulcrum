@@ -42,7 +42,7 @@ function changes(w) {
     ['update_transaction', () => { const now = got(made.spend.id); w.post({ action: 'update_transaction', id: now.id, expected_updated_at: now.updated_at, subcategory_key: now.subcategory_key, occurred_at: now.occurred_at, description: 'Changed', from_account_id: now.from_account_id, from_amount: '99.99' }); }],
     ['bulk_update_transactions', () => w.post({ action: 'bulk_update_transactions', rows: [made.spend.id, made.rupees.id].map(id => ({ id, expected_updated_at: got(id).updated_at })), change: { subcategory_key: 'coffee-snacks' }, request_id: uuid() })],
     ['delete_transaction', () => w.post({ action: 'delete_transaction', id: made.spend.id, expected_updated_at: got(made.spend.id).updated_at })],
-    ['restore_transactions', () => w.post({ action: 'restore_transactions', ids: [made.spend.id] })],
+    ['create_transaction', () => w.post({ action: 'create_transaction', subcategory_key: 'coffee-snacks', from_account_id: w.ids.rupee, from_amount: '850', occurred_at: '2026-12-15T18:30' })],
     ['bulk_delete_transactions', () => w.post({ action: 'bulk_delete_transactions', rows: [{ id: made.rupees.id, expected_updated_at: got(made.rupees.id).updated_at }], request_id: uuid() })],
     ['create_account', () => done('pot', w.post({ action: 'create_account', name: 'New Pot', institution: '', subtype_key: 'savings', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-01', opening_balance: '0' }))],
     ['update_account', () => w.post({ action: 'update_account', id: made.pot.id, updated_at: stamp('accounts', made.pot.id), name: 'Renamed Pot', institution: 'Bank', subtype_key: 'savings', currency_code: 'GBP', ownership_percent: '50', tracking_from: '2026-07-01', opening_balance: '75', terms: {} })],
@@ -128,7 +128,7 @@ test('after every kind of change, every screen says exactly what it would say wi
     before = after;
   }
   // The changes really were changes: nearly every one moved a figure on some screen.
-  for (const name of ['create_transaction', 'update_transaction', 'delete_transaction', 'restore_transactions', 'bulk_update_transactions', 'bulk_delete_transactions', 'create_account',
+  for (const name of ['create_transaction', 'update_transaction', 'delete_transaction', 'bulk_update_transactions', 'bulk_delete_transactions', 'create_account',
     'update_account', 'close_account', 'reopen_account', 'create_valuation', 'merge_payee', 'update_setting', 'fetch_rates_today', 'set_budget', 'create_recurring', 'skip_recurring',
     'create_goal', 'create_project', 'save_reconciliation', 'commit_import', 'commit_import_file', 'write_rates', 'dailyRates', 'a hand edit']) assert.ok(moved.includes(name), name + ' changed no screen');
 });

@@ -54,7 +54,7 @@ export const state = {
   // `more` the folded actions of a narrow screen being shown (0.38).
   // `focusNew`: the form was left, and the keyboard goes back to the New
   // transaction button once the list is drawn (0.39).
-  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', group: '', via: false, exporting: false, more: false, focusNew: false },
+  transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', group: '', via: false, exporting: false, focusNew: false },
 
   // The section a figure on Home opened (0.56): its trail starts at Home. '' for any other way in.
   came: '',
@@ -66,10 +66,6 @@ export const state = {
   // answered), value (what is chosen or typed), error, requestId }.
   // It survives every redraw of the list; another month or filter clears it.
   selection: { on: false, ids: [], form: null },
-
-  // Transactions → Recently deleted (view_deleted_transactions), since 0.34.
-  // `open` is that list being on screen in place of the month's.
-  deleted: { status: 'idle', data: null, message: '', open: false },
 
   // The add form. It survives a reload, so several entries can follow each
   // other. `sub` and `kind` are the chosen subcategory and kind (null: the

@@ -13,6 +13,22 @@ module.exports = (steps, me) => {
     await me.look('accounts, with the book');
   });
 
+  // Test Current, last month: 2,500 in; 800, 60, 300, 250, 200 and 100 out.
+  steps.add('accounts: Show Transactions lists what went in and out of one account', { needs: [BOOK] }, async () => {
+    await me.open('home');
+    await me.showMonth(1);
+    await me.open('accounts');
+    await me.rowPress('#accRoot', 'Test Current', 'Show Transactions');
+    await me.says('#view h1', 'Transactions');
+    await me.quiet();
+    await me.shows('#txRoot', [/7 transactions \u00b7 in \u00a32,500 \u00b7 out \u00a31,710/, 'Test Current']);
+    await me.silent('#txList', 'Interest charged');
+    await me.look('transactions of one account');
+    await page.click('#txGroupClear');
+    await me.quiet();
+    await me.shows('#txRoot', [/9 transactions \u00b7 in \u00a32,500 \u00b7 out \u00a31,030/]);
+  });
+
   steps.add('Home: last month, the month before and this one', { needs: [BOOK] }, async () => {
     await me.open('home');
     await me.showMonth(1);

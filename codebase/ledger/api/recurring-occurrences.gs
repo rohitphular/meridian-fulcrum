@@ -8,6 +8,9 @@
 // a transaction to an occurrence (link_recurring) is in transactions-core.gs.
 // =============================================================================
 
+// How long the toast offers Undo after a skip and after "Not this one".
+const UNDO_SECONDS = 10;
+
 // ── Occurrences ───────────────────────────────────────────────────────────────
 
 function twoDigits_(n) {

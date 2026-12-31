@@ -163,12 +163,9 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
       await app.settled(page);
     },
 
-    // Presses one of the actions above the Transactions list. On a phone all
-    // but one are folded under the More button (0.38), which is pressed first.
+    // Presses one of the actions above the Transactions list.
     async action(selector, page = app.page) {
       await app.idle(page);
-      const shown = await page.eval(`(() => { const n = document.querySelector(${JSON.stringify('.tx-act ' + selector)}); if (!n) return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`);
-      if (!shown) await page.click('.tx-act [data-more]');
       await page.click('.tx-act ' + selector);
     },
 

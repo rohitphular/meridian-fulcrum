@@ -52,14 +52,14 @@ const pick = (...made) => made.map(data => ({ id: data.id, expected_updated_at: 
 const listed = (runtime, fields = {}) => saved(runtime.get({ action: 'view_transactions', month: '2026-12', ...fields })).days.flatMap(day => day.rows);
 const balance = (runtime, id) => runtime.ctx.balanceOf_(objects(runtime, 'accounts').find(row => row.id === id));
 
-test('the list offers Select and Recently deleted, says what a selection can do, and a row offers Repeat where the form can take it', () => {
+test('the list offers Select, says what a selection can do, and a row offers Repeat where the form can take it', () => {
   const { runtime, ids, post, spend, move } = setup();
   let view = saved(runtime.get({ action: 'view_transactions', month: '2026-12' }));
-  assert.deepEqual(view.actions.map(action => action.key), ['new', 'import', 'export', 'deleted']);   // nothing to tick yet; New transaction leads since 0.39
+  assert.deepEqual(view.actions.map(action => action.key), ['new', 'import', 'export']);   // nothing to tick yet; New transaction leads since 0.39
   const a = spend({ payee_name: 'Tesco' });
   const b = move('move-money', ids.bank, ids.savings);
   view = saved(runtime.get({ action: 'view_transactions', month: '2026-12' }));
-  assert.deepEqual(view.actions.slice(3), [{ key: 'select', label: 'Select', icon: 'select', mode: 'select' }, { key: 'deleted', label: 'Recently deleted', icon: 'trash', view: 'deleted' }]);
+  assert.deepEqual(view.actions.slice(3), [{ key: 'select', label: 'Select', icon: 'select', mode: 'select' }]);
   assert.equal(view.bulk.limit, 200);
   assert.deepEqual(view.bulk.actions.map(action => [action.key, action.label]), [['category', 'Change category'], ['payee', 'Change payee'], ['delete', 'Delete']]);
   for (const key of ['limit_text', 'count_text', 'hint', 'tick_label', 'all_label', 'clear_label', 'done_label']) assert.ok(view.bulk[key].length > 0, key);
@@ -190,7 +190,7 @@ test('a transfer keeps its rules: only a category whose two sides its accounts f
   // The question before a delete.
   const ask = saved(preview(pick(fresh, shift), 'delete'));
   assert.deepEqual([ask.title, ask.confirm_label, ask.cancel_label, ask.tone, ask.field, ask.remove], ['Delete 2 transactions?', 'Yes, delete 2', 'Keep', 'danger', null, true]);
-  assert.match(ask.hint, /Recently deleted for 30 days/);
+  assert.equal(ask.hint, 'This cannot be undone.');
   // A selection the change itself would refuse is refused by the preview too; and what it asks for must be known.
   assert.equal(preview([{ id: fresh.id, expected_updated_at: 'old' }], 'delete').error, 'bulk_refused');
   assert.equal(preview(pick(fresh), 'rename').error, 'bulk_change_invalid');
@@ -252,7 +252,7 @@ test('the rows of a request: a list of { id, expected_updated_at }, each once, a
     assert.equal(runtime.get({ action }).error, 'unknown_action');
   }
   assert.equal(snapshot(runtime), was.sheets);
-  for (const code of ['bulk_rows_invalid', 'bulk_nothing_chosen', 'bulk_too_many', 'bulk_change_invalid', 'bulk_category_kind', 'bulk_refused', 'restore_duplicate', 'restore_gone']) {
+  for (const code of ['bulk_rows_invalid', 'bulk_nothing_chosen', 'bulk_too_many', 'bulk_change_invalid', 'bulk_category_kind', 'bulk_refused']) {
     const sentence = runtime.ctx.errorMessage_(code);
     assert.ok(/^[A-Z].*\.$/.test(sentence) && !sentence.toLowerCase().startsWith(code.replace(/_/g, ' ')), code);
   }
@@ -291,7 +291,7 @@ test('a category change takes a confirmation off its recurring transaction, as e
   assert.equal(stored(runtime, paid.id).recurring_id, '');
 });
 
-test('delete many: one write per column, the balances move, and the answer offers Undo for ten seconds', () => {
+test('delete many: one write per column, the balances move, and nothing brings them back', () => {
   const { runtime, ids, post, spend, pay } = setup();
   const a = spend(), b = spend({ from_amount: '20' }), income = pay(), kept = spend({ from_amount: '1' });
   assert.equal(balance(runtime, ids.bank), 1000 - 9.8 - 20 + 3000 - 1);
@@ -299,7 +299,7 @@ test('delete many: one write per column, the balances move, and the answer offer
   const writes = sheet.writes;
   const data = saved(post({ action: 'bulk_delete_transactions', rows: pick(a, b, income), request_id: ID }));
   assert.deepEqual([data.deleted, data.message], [3, 'Deleted 3 transactions.']);
-  assert.deepEqual(data.undo, { label: 'Undo', ids: [a.id, b.id, income.id], seconds: 10 });
+  assert.equal('undo' in data, false);
   assert.equal(sheet.writes - writes, 2);
   assert.equal(balance(runtime, ids.bank), 999);
   assert.deepEqual(listed(runtime).map(row => row.id), [kept.id]);
@@ -309,231 +309,11 @@ test('delete many: one write per column, the balances move, and the answer offer
   const was = before(runtime);
   assert.equal(saved(post({ action: 'bulk_delete_transactions', rows: pick(a, b, income), request_id: ID })).already_saved, true);
   assert.equal(snapshot(runtime), was.sheets);
-  // A single delete offers the same.
+  // A single delete is as final (0.74): no Undo, no list of what was deleted, no request that restores.
   const single = saved(post({ action: 'delete_transaction', id: kept.id, expected_updated_at: kept.transaction.updated_at }));
-  assert.deepEqual(single.undo, { label: 'Undo', ids: [kept.id], seconds: 10 });
-});
-
-test('restore puts a transaction back exactly as it was: the row, its people, its balance; twice restores once', () => {
-  const { runtime, ids, post, spend } = setup();
-  const a = spend({ payee_name: 'Tesco', description: 'weekly', beneficiaries: [{ beneficiary_key: 'rohit', share_percent: '60' }, { beneficiary_key: 'reena', share_percent: '40' }] });
-  const b = spend({ from_amount: '20' });
-  const was = { a: stored(runtime, a.id), row: listed(runtime).find(row => row.id === a.id), splits: JSON.stringify(objects(runtime, 'transaction_beneficiaries')), bank: balance(runtime, ids.bank) };
-  saved(post({ action: 'bulk_delete_transactions', rows: pick(a, b) }));
-  assert.equal(balance(runtime, ids.bank), 1000);
-  const sheet = tab(runtime, 'transactions');
-  const writes = sheet.writes, version = runtime.ctx.dataVersion_();
-  const data = saved(post({ action: 'restore_transactions', ids: [a.id, b.id] }));
-  assert.deepEqual([data.restored, data.message, data.ids], [2, 'Restored 2 transactions.', [a.id, b.id]]);
-  assert.equal(sheet.writes - writes, 3);
-  assert.equal(runtime.ctx.dataVersion_(), version + 1);
-  const now = stored(runtime, a.id);
-  assert.equal(now.deleted_at, '');
-  assert.ok(now.updated_at > was.a.updated_at, 'updated_at moved, so sync sees it come back');
-  assert.deepEqual({ ...now, updated_at: '' }, { ...was.a, updated_at: '' });
-  assert.equal(JSON.stringify(objects(runtime, 'transaction_beneficiaries')), was.splits);
-  assert.equal(balance(runtime, ids.bank), was.bank);
-  assert.deepEqual({ ...listed(runtime).find(row => row.id === a.id), updated_at: '' }, { ...was.row, updated_at: '' });
-  // Undo pressed twice, or its answer lost: nothing more is written.
-  const again = before(runtime);
-  const twice = saved(post({ action: 'restore_transactions', ids: [a.id, b.id] }));
-  assert.deepEqual([twice.restored, twice.message], [0, 'Already restored: 2 transactions.']);
-  assert.equal(snapshot(runtime), again.sheets);
-  again.version = runtime.ctx.dataVersion_();
-  // What it is sent: ids, each once, at most 200; a row that is not in the sheet refuses.
-  for (const sent of [undefined, 'x', [7], [''], [a.id, a.id], [{ id: a.id }]]) refused(runtime, post({ action: 'restore_transactions', ids: sent }), again, 'bulk_rows_invalid');
-  refused(runtime, post({ action: 'restore_transactions', ids: [] }), again, 'bulk_nothing_chosen');
-  refused(runtime, post({ action: 'restore_transactions', ids: Array.from({ length: 201 }, (_, n) => 'id-' + n) }), again, 'bulk_too_many');
-  const gone = refused(runtime, post({ action: 'restore_transactions', ids: ['no-such'] }), again, 'bulk_refused');
-  assert.equal(gone.message, 'Not restored. A transaction that is no longer in the sheet cannot be restored.');
-  assert.equal(runtime.anon.post({ action: 'restore_transactions', ids: [a.id] }).error, 'auth');
-  assert.equal(runtime.get({ action: 'restore_transactions' }).error, 'unknown_action');
-});
-
-test('restore is refused where the row could not be recorded now: a closed account, a later Tracking from, frozen history; and all or nothing', () => {
-  const { runtime, ids, post, spend, move } = setup();
-  const a = spend(), early = spend({ occurred_at: '2026-08-10T10:00', from_account_id: ids.card, from_amount: '5' });
-  const out = move('move-money', ids.bank, ids.savings, '5');
-  saved(post({ action: 'bulk_delete_transactions', rows: pick(a, early, out) }));
-  // Marcus is at zero again, so it can be closed; the card now starts being tracked in September.
-  saved(post({ action: 'close_account', id: ids.savings, updated_at: objects(runtime, 'accounts').find(row => row.id === ids.savings).updated_at }));
-  const card = objects(runtime, 'accounts').find(row => row.id === ids.card);
-  saved(post({ action: 'update_account', id: ids.card, updated_at: card.updated_at, name: 'Barclaycard', institution: '', subtype_key: 'credit-card', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-09-01', opening_balance: '0' }));
-  const was = before(runtime);
-  const no = refused(runtime, post({ action: 'restore_transactions', ids: [a.id, early.id, out.id] }), was, 'bulk_refused');
-  assert.deepEqual(no.data.failures.map(failure => [failure.id, failure.error]), [[early.id, 'before_tracking'], [out.id, 'account_closed']]);
-  assert.match(no.message, /^Nothing was restored, because 2 of the 3 cannot be\./);
-  assert.match(no.message, /before the account's Tracking from date/);
-  assert.match(no.message, /Marcus is closed, so it cannot be brought back\. A closed account stays at zero\./);
-  assert.equal(stored(runtime, a.id).deleted_at !== '', true, 'the one that could come back did not: all or nothing');
-  // Frozen history: its month has left the sheet's window.
-  const single = runtime.ctx.frozenFailure_;
-  runtime.ctx.frozenFailure_ = at => (String(at).slice(0, 10) < '2027-01-01' ? { ok: false, error: 'history_frozen', message: 'History before 1 January 2027 is frozen.' } : null);
-  try {
-    const frozen = refused(runtime, post({ action: 'restore_transactions', ids: [a.id] }), was, 'bulk_refused');
-    assert.equal(frozen.message, 'Not restored. Groceries, 20 Dec, \u2212\u00a39.80: History before 1 January 2027 is frozen.');
-  } finally { runtime.ctx.frozenFailure_ = single; }
-  assert.equal(saved(post({ action: 'restore_transactions', ids: [a.id] })).restored, 1);
-});
-
-test('restore and the import: a deleted line imported again cannot come back as a second copy; restored, the line counts as imported again', () => {
-  const { runtime, ids, post } = setup();
-  const text = 'Date,Description,Amount\n01/12/2026,COFFEE HOUSE,-3.50\n02/12/2026,BOOKSHOP,-12.00\n';
-  const preview = () => saved(post({ action: 'preview_import', account_id: ids.bank, text }));
-  const bring = request => {
-    const data = preview();
-    const rows = data.rows.map(row => ({ n: row.n, selected: row.can_select, subcategory_key: 'groceries', payee_name: '', other_account_id: '' }));
-    return saved(post({ action: 'commit_import', account_id: ids.bank, text, mapping: data.mapping, preview_id: data.preview_id, rows, request_id: request }));
-  };
-  assert.equal(bring(ID).imported, 2);
-  const first = objects(runtime, 'transactions').filter(row => row.import_ref !== '');
-  const coffee = first.find(row => row.description === 'COFFEE HOUSE');
-  saved(post({ action: 'delete_transaction', id: coffee.id, expected_updated_at: coffee.updated_at }));
-  // A line whose transaction was deleted can be ticked again; one that is imported cannot.
-  const status = () => Object.fromEntries(preview().rows.map(row => [row.description, [row.status, row.can_select]]));
-  assert.deepEqual(status(), { 'COFFEE HOUSE': ['duplicate', true], BOOKSHOP: ['duplicate', false] });
-  // Restored: the statement's line is imported again, as before the delete.
-  saved(post({ action: 'restore_transactions', ids: [coffee.id] }));
-  assert.deepEqual(status(), { 'COFFEE HOUSE': ['duplicate', false], BOOKSHOP: ['duplicate', false] });
-  assert.equal(stored(runtime, coffee.id).import_ref, coffee.import_ref);
-  // Deleted, then imported again: the old row would be a second copy of the same line.
-  const again = stored(runtime, coffee.id);
-  saved(post({ action: 'delete_transaction', id: coffee.id, expected_updated_at: again.updated_at }));
-  assert.equal(bring('22222222-2222-4333-8444-555555555555').imported, 1);
-  const no = refused(runtime, post({ action: 'restore_transactions', ids: [coffee.id] }), before(runtime), 'bulk_refused');
-  assert.deepEqual(no.data.failures.map(failure => failure.error), ['restore_duplicate']);
-  assert.match(no.message, /The same line of the statement has been imported again since it was deleted\./);
-  // The other rows of the import share its request_id: that is not what makes a duplicate.
-  const book = objects(runtime, 'transactions').find(row => row.description === 'BOOKSHOP');
-  saved(post({ action: 'delete_transaction', id: book.id, expected_updated_at: book.updated_at }));
-  assert.equal(saved(post({ action: 'restore_transactions', ids: [book.id] })).restored, 1);
-});
-
-test('restore and a draft saved again: the same request_id never lives twice, in the sheet or in one request', () => {
-  const { runtime, ids, post } = setup();
-  const body = { action: 'create_transaction', occurred_at: '2026-12-20T18:30', subcategory_key: 'groceries', from_account_id: ids.bank, from_amount: '9.80', request_id: ID };
-  const first = saved(post(body));
-  saved(post({ action: 'delete_transaction', id: first.id, expected_updated_at: first.transaction.updated_at }));
-  // The entry waited on a phone and is sent again after the delete: it is a new row.
-  const second = saved(post(body));
-  assert.notEqual(second.id, first.id);
-  const no = refused(runtime, post({ action: 'restore_transactions', ids: [first.id] }), before(runtime), 'bulk_refused');
-  assert.match(no.message, /The same entry has been saved again since it was deleted\./);
-  // Both deleted: one of them may come back, never both.
-  saved(post({ action: 'delete_transaction', id: second.id, expected_updated_at: second.transaction.updated_at }));
-  const both = refused(runtime, post({ action: 'restore_transactions', ids: [first.id, second.id] }), before(runtime), 'bulk_refused');
-  assert.deepEqual(both.data.failures.map(failure => [failure.id, failure.error]), [[second.id, 'restore_duplicate']]);
-  assert.equal(saved(post({ action: 'restore_transactions', ids: [first.id] })).restored, 1);
-});
-
-test('restore and a reconciliation: deleting a transaction breaks it, restoring it mends it', () => {
-  const { runtime, ids, post, spend } = setup();
-  const a = spend({ occurred_at: '2026-11-20T10:00', from_amount: '100' });
-  saved(post({ action: 'save_reconciliation', account_id: ids.bank, statement_date: '2026-11-30', statement_balance: '900.00' }));
-  const status = () => saved(runtime.get({ action: 'view_accounts' })).groups.flatMap(group => group.accounts).find(row => row.id === ids.bank).reconcile;
-  const fine = status();
-  assert.equal(fine.tone, '');
-  saved(post({ action: 'delete_transaction', id: a.id, expected_updated_at: a.transaction.updated_at }));
-  assert.equal(status().tone, 'warn');
-  assert.match(status().text, /\u00a3100\.00/);
-  saved(post({ action: 'restore_transactions', ids: [a.id] }));
-  assert.deepEqual(status(), fine);
-  assert.equal(objects(runtime, 'reconciliations').length, 1, 'the reconciliation itself was never touched');
-});
-
-test('restore and a recurring transaction: the confirmation comes back unless the occurrence was confirmed again', () => {
-  const { runtime, ids, post, tx } = setup();
-  const rent = saved(post({ action: 'create_recurring', name: 'Rent', subcategory_key: 'rent', from_account_id: ids.bank, amount: '950', frequency: 'monthly', day_of_month: '1', start_on: '2026-12-01' }));
-  const confirm = () => tx({ subcategory_key: 'rent', from_account_id: ids.bank, from_amount: '950', occurred_at: '2026-12-01T09:00', recurring_id: rent.id });
-  const done = () => saved(runtime.get({ action: 'view_recurring', month: '2026-12' })).rows.find(row => row.recurring_id === rent.id || row.id === rent.id);
-  const paid = confirm();
-  const was = JSON.stringify(done());
-  saved(post({ action: 'delete_transaction', id: paid.id, expected_updated_at: paid.transaction.updated_at }));
-  assert.notEqual(JSON.stringify(done()), was, 'deleted: the rent is expected again');
-  saved(post({ action: 'restore_transactions', ids: [paid.id] }));
-  assert.equal(stored(runtime, paid.id).recurring_id, rent.id);
-  assert.equal(JSON.stringify(done()), was);
-  // Deleted and confirmed again by another transaction: the old one cannot confirm it a second time.
-  const now = stored(runtime, paid.id);
-  saved(post({ action: 'delete_transaction', id: paid.id, expected_updated_at: now.updated_at }));
-  const other = confirm();
-  const no = refused(runtime, post({ action: 'restore_transactions', ids: [paid.id] }), before(runtime), 'bulk_refused');
-  assert.deepEqual(no.data.failures.map(failure => failure.error), ['recurring_already_confirmed']);
-  assert.match(no.message, /Rent has been confirmed again for that month since this was deleted\./);
-  // Two deleted confirmations of one month: one may come back, not both.
-  const latest = stored(runtime, other.id);
-  saved(post({ action: 'delete_transaction', id: other.id, expected_updated_at: latest.updated_at }));
-  const both = refused(runtime, post({ action: 'restore_transactions', ids: [paid.id, other.id] }), before(runtime), 'bulk_refused');
-  assert.deepEqual(both.data.failures.map(failure => [failure.id, failure.error]), [[other.id, 'recurring_already_confirmed']]);
-});
-
-test('restore and the payee: one merged away since is the payee it became; one removed since comes back with its transaction', () => {
-  const { runtime, post, spend } = setup();
-  const a = spend({ payee_name: 'Tesco Metro' }), b = spend({ payee_name: 'Tesco', from_amount: '20' }), c = spend({ payee_name: 'Corner Shop', from_amount: '30' });
-  const payee = name => objects(runtime, 'payees').find(row => row.name === name);
-  const metro = payee('Tesco Metro'), tesco = payee('Tesco'), shop = payee('Corner Shop');
-  saved(post({ action: 'bulk_delete_transactions', rows: pick(a, c) }));
-  // While they were deleted: Tesco Metro is merged into Tesco, and Corner Shop, now unused, is removed.
-  saved(post({ action: 'merge_payee', from_id: metro.id, into_id: tesco.id, expected_updated_at: metro.updated_at }));
-  assert.equal(saved(post({ action: 'retire_payee', id: shop.id, expected_updated_at: shop.updated_at })).removed, true);
-  assert.equal(stored(runtime, a.id).payee_id, metro.id, 'a deleted row is not moved by a merge');
-  saved(post({ action: 'restore_transactions', ids: [a.id, c.id] }));
-  assert.equal(stored(runtime, a.id).payee_id, tesco.id);
-  assert.equal(stored(runtime, c.id).payee_id, shop.id);
-  assert.equal(payee('Corner Shop').deleted_at, '');
-  assert.ok(payee('Corner Shop').updated_at > shop.updated_at);
-  const rows = listed(runtime);
-  assert.deepEqual([a, b, c].map(made => rows.find(row => row.id === made.id).payee_name), ['Tesco', 'Tesco', 'Corner Shop']);
-  assert.equal(objects(runtime, 'payees').filter(row => row.deleted_at === '').length, 2);
-  // Removed, and a payee of that name made again since: the restored row is that payee's, and no second one of the name lives.
-  const again = stored(runtime, c.id);
-  saved(post({ action: 'delete_transaction', id: c.id, expected_updated_at: again.updated_at }));
-  saved(post({ action: 'retire_payee', id: shop.id, expected_updated_at: payee('Corner Shop').updated_at }));
-  const fresh = saved(post({ action: 'create_payee', name: 'corner shop' }));
-  saved(post({ action: 'restore_transactions', ids: [c.id] }));
-  assert.equal(stored(runtime, c.id).payee_id, fresh.id);
-  assert.equal(objects(runtime, 'payees').filter(row => row.deleted_at === '' && /corner shop/i.test(row.name)).length, 1);
-});
-
-test('Recently deleted: the last 30 days, last deleted first, each with Restore or the reason it cannot be', () => {
-  const { runtime, clock, ids, post, spend, move } = setup();
-  const empty = saved(runtime.get({ action: 'view_deleted_transactions' }));
-  assert.deepEqual([empty.title, empty.count, empty.summary, empty.rows, empty.back_label], ['Recently deleted', 0, '', [], 'Back to Transactions']);
-  assert.match(empty.empty_text, /Nothing was deleted in the last 30 days\./);
-  clock.now = Date.parse('2026-11-19T12:00:00Z');
-  const old = spend({ description: 'long ago', occurred_at: '2026-11-02T10:00' });
-  clock.now = Date.parse('2026-11-20T12:00:00Z');
-  saved(runtime.post({ action: 'delete_transaction', id: old.id, expected_updated_at: old.transaction.updated_at }));
-  clock.now = NOON + 30000;
-  const a = spend({ payee_name: 'Tesco', description: 'weekly' }), out = move('move-money', ids.bank, ids.savings, '5'), kept = spend({ from_amount: '1' });
-  clock.now = NOON + 60000;
-  saved(post({ action: 'delete_transaction', id: a.id, expected_updated_at: a.transaction.updated_at }));
-  saved(post({ action: 'delete_transaction', id: out.id, expected_updated_at: out.transaction.updated_at }));
-  saved(post({ action: 'close_account', id: ids.savings, updated_at: objects(runtime, 'accounts').find(row => row.id === ids.savings).updated_at }));
-  const was = before(runtime);
-  const view = saved(runtime.get({ action: 'view_deleted_transactions' }));
-  assert.equal(snapshot(runtime), was.sheets);
-  assert.deepEqual(view.rows.map(row => row.id), [out.id, a.id], 'deleted 31 days ago is no longer listed; what is live never is');
-  assert.deepEqual([view.count, view.summary], [2, '2 transactions deleted in the last 30 days']);
-  assert.match(view.hint, /exactly as it was/);
-  const [closed, tesco] = view.rows;
-  assert.deepEqual([tesco.title, tesco.line, tesco.amount_text, tesco.deleted_text, tesco.locked_text], ['Tesco', 'Sun 20 Dec \u00b7 Groceries \u00b7 Example Bank \u00b7 weekly', '\u2212\u00a39.80', 'Deleted 21 Dec 2026', '']);
-  assert.deepEqual(tesco.actions, [{ key: 'restore', label: 'Restore', icon: 'undo' }]);
-  assert.deepEqual(closed.actions, []);
-  assert.match(closed.locked_text, /Marcus is closed, so it cannot be brought back/);
-  assert.equal(kept.id.length > 0 && view.rows.some(row => row.id === kept.id), false);
-  // Exactly 30 days on it is still there; a day later it is not. The row itself stays in the sheet.
-  assert.equal(runtime.anon.get({ action: 'view_deleted_transactions' }).error, 'auth');
-  assert.equal(runtime.post({ action: 'view_deleted_transactions' }).error, 'unknown_action');
-  // The older one can still be restored by id: nothing is ever removed for good from the app.
-  assert.equal(saved(post({ action: 'restore_transactions', ids: [old.id] })).restored, 1);
-  // Just under 30 days on it is still there; a day later it is not. The row itself stays in the sheet.
-  // (Asked of the function itself: a session does not last a month.)
-  clock.now = NOON + 60000 + 30 * 86400000 - 120000;
-  assert.equal(runtime.ctx.viewDeletedTransactions_().data.rows.some(row => row.id === a.id), true);
-  clock.now += 86400000;
-  assert.deepEqual(runtime.ctx.viewDeletedTransactions_().data.rows, []);
-  assert.ok(stored(runtime, a.id) !== undefined);
+  assert.equal('undo' in single, false);
+  assert.equal(post({ action: 'restore_transactions', ids: [kept.id] }).error, 'unknown_action');
+  assert.equal(runtime.get({ action: 'view_deleted_transactions' }).error, 'unknown_action');
 });
 
 test('what a payee remembers: the category, the accounts and the people of its last transaction, with the words the form shows', () => {
@@ -558,19 +338,16 @@ test('what a payee remembers: the category, the accounts and the people of its l
   assert.equal(match('Tesco').subcategory_key, 'rent');
   saved(post({ action: 'delete_transaction', id: latest.id, expected_updated_at: latest.transaction.updated_at }));
   assert.equal(match('Tesco').subcategory_key, 'eating-out');
-  saved(post({ action: 'restore_transactions', ids: [latest.id] }));
-  assert.equal(match('Tesco').subcategory_key, 'rent');
 });
 
-test('a goal\u2019s pace and what needs attention read the live rows: a restore puts them back as they were', () => {
+test('a goal\u2019s pace and what needs attention read the live rows: a deleted one is in neither', () => {
   const { runtime, ids, post, move } = setup();
   saved(post({ action: 'create_goal', name: 'Holiday', kind: 'save', account_id: ids.savings, target_amount: '1000', target_on: '2027-06-30' }));
-  const put = move('move-money', ids.bank, ids.savings, '200');
   const goal = () => JSON.stringify(saved(runtime.get({ action: 'view_goals' })).goals);
   const was = goal();
-  saved(post({ action: 'delete_transaction', id: put.id, expected_updated_at: put.transaction.updated_at }));
+  const put = move('move-money', ids.bank, ids.savings, '200');
   assert.notEqual(goal(), was);
-  saved(post({ action: 'restore_transactions', ids: [put.id] }));
+  saved(post({ action: 'delete_transaction', id: put.id, expected_updated_at: put.transaction.updated_at }));
   assert.equal(goal(), was);
 });
 

@@ -262,7 +262,9 @@ function viewAccounts_() {
       close_form:       { label: words.close_label, ask: words.close_ask, yes_label: words.close_yes, no_label: words.close_no },
       // The closed accounts, under a fold: none of them is in a
       // total or on a form. `action` is what each row offers.
-      closed:           { title: words.closed_title, hint: words.closed_hint, count_text: String(closed.length), action: { key: 'reopen', label: words.reopen_label, icon: 'undo' }, accounts: closed },
+      closed:           { title: words.closed_title, hint: words.closed_hint, count_text: String(closed.length), action: { key: 'reopen', label: words.reopen_label, icon: 'undo' },
+        // Which of `actions` a closed account keeps: what was recorded in it can still be read (0.74).
+        actions: ['transactions'], accounts: closed },
       // One line of facts (0.46): how many accounts, and how many are closed.
       sub:              count === 0 ? '' : screenFacts_([countText_(count, 'account', 'accounts'), closed.length === 0 ? '' : closed.length + ' closed']),
       net_worth:        { label: 'Net worth today', amount: amountText_(netWorth), text: money(netWorth, display, 0), icon: 'layers' },

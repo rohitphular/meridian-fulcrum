@@ -246,7 +246,6 @@ async function page(s) {
     main.forgetData(state);
     Object.assign(state, { locked: false, moreOpen: false, month: null });
     state.selection = { on: false, ids: [], form: null };
-    state.deleted = { status: 'idle', data: null, message: '', open: false };
     Object.assign(state.accounts, { open: null, form: null, valuing: null });
     Object.assign(state.recurring, { open: null, form: null, allOpen: false });
     Object.assign(state.payees, { open: null, mode: null, draft: null, error: '', into: '' });
@@ -360,7 +359,6 @@ if (require.main === module) {
       ['transactions: a selection', 'transactions', () => p.press('txRoot', { dataset: { mode: 'select' } })],
       ['transactions: a selection with one ticked and its question', 'transactions', async () => { await p.press('txRoot', { dataset: { mode: 'select' } }); p.state.selection.ids = [tx]; await p.show('transactions'); await p.press('txRoot', { dataset: { bulk: 'category' } }); }],
       ['transactions: Export', 'transactions', () => p.press('txRoot', { dataset: { export: '' } })],
-      ['transactions: Recently deleted', 'transactions', () => p.press('txRoot', { dataset: { view: 'deleted' } })],
       ['transactions: a row opened, then Delete?', 'transactions', async () => { p.state.transactions.open = tx; p.state.transactions.deleting = tx; await p.show('transactions'); }],
       ['settings: a setting being changed', 'settings', async () => { p.state.settings.editing = setting.settings.find(row => row.input !== '').key; await p.show('settings'); }],
       ['settings: Clear the problems?', 'settings', async () => { p.state.setNav = { key: 'about', open: true }; p.state.settings.clearing = true; await p.show('settings'); }],

@@ -185,8 +185,6 @@ function errorMessage_(code) {
     bulk_change_invalid:        'Choose what to change them to: a category from the list, or a payee\'s name.',
     bulk_category_kind:         'That category is for another kind of transaction.',
     bulk_refused:               'One of the transactions selected cannot be changed, so nothing was changed.',
-    restore_duplicate:          'It has been recorded again since it was deleted.',
-    restore_gone:               'A transaction that is no longer in the sheet cannot be restored.',
     client_error_invalid:       'That report could not be read, so nothing was logged.',
     valuation_not_investment:   'Only investments are valued. This account is known by its balance.',
     valuation_value_invalid:    'Enter what it is worth: a number, zero or more.',

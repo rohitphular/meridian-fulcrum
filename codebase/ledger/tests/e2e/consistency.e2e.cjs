@@ -61,7 +61,6 @@ const STATES = [
   { name: 'alerts', open: () => go('alerts'), trail: [] },
   { name: 'transactions', open: () => go('transactions'), trail: [], list: true },
   { name: 'transactions: new transaction', open: async () => { await go('transactions'); await app.newTransaction(); }, trail: ['Transactions', 'New transaction'], form: '#view form.add-form', close: escape },
-  { name: 'transactions: recently deleted', open: async () => { await go('transactions'); await app.page.eval(`document.querySelector('#txRoot button[data-view]').click()`); await app.settled(); }, trail: ['Transactions', 'Recently deleted'], close: escape },
   { name: 'accounts', open: () => go('accounts'), trail: [], list: true },
   { name: 'accounts: new account', open: async () => { await go('accounts'); await app.page.click('#accAdd'); await app.settled(); }, trail: ['Accounts', 'New account'], form: '#accForm', close: escape },
   { name: 'accounts: edit an account', open: async () => { await go('accounts'); await rowOf('#accRoot', 'Everyday Current'); await app.settled(); await app.page.click('#accRoot button[data-act="edit"]'); await app.settled(); },

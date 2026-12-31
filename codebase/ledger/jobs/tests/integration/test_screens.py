@@ -140,6 +140,12 @@ def test_a_month_shows_the_same_figures_after_it_has_left_the_sheet(live, connec
         for link in links:
             _, how, value = link.split(":", 2)
             narrowed[month, how, value] = ok(live.get(action="view_transactions", month=month, **{how: value}))
+        # Show Transactions on an account (0.74): the same list and the same in and out, in the account's own currency.
+        view = ok(live.get(action="view_accounts"))
+        accounts = [row["id"] for group in view["groups"] for row in group["accounts"]] + [row["id"] for row in view["closed"]["accounts"]]
+        for account in accounts:
+            narrowed[month, "group", f"account:{account}"] = ok(live.get(action="view_transactions", month=month, group=f"account:{account}"))
+        assert sum(narrowed[month, "group", f"account:{account}"]["count"] > 0 for account in accounts) > 1
     assert any(view["group_note"] != "" for view in narrowed.values())
 
     assert statuses(sync(live, connect, rate_source=no_rates)) == ALL_DONE

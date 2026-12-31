@@ -94,7 +94,7 @@ from three shared pieces in `_shared/components.js` (`pageHead`, `toolbar`,
 | Piece | What it holds |
 |---|---|
 | Title row | The `h1` with its one line, and on the same row, at the right, what the screen can start: its main button first (New transaction, Add account, Add recurring transaction, New goal, New payee), then Import where there is one. The main button is the first thing the keyboard reaches after the title. |
-| Toolbar | One row under the title: what narrows the list from the left (Transactions: kind and search; Payees: search and *No type set*; Categories: search; Budget: the set-target row; Insights: the *Show* dropdown, then the periods), what else can be done from the right (Transactions: Import statement, Export, Select, Recently deleted; Categories: the kinds). The search takes the spare width, up to 520px. |
+| Toolbar | One row under the title: what narrows the list from the left (Transactions: kind and search; Payees: search and *No type set*; Categories: search; Budget: the set-target row; Insights: the *Show* dropdown, then the periods), what else can be done from the right (Transactions: Import statement, Export, Select; Categories: the kinds). The search takes the spare width, up to 520px. |
 | Summary strip | The screen's figures in one line about 66px tall, a rule between them, the first a little larger: net worth and the three totals on Accounts, the three figures on Recurring, the planned surplus on Budget, how many goals stand in each state on Goals. |
 
 From 720px up the toolbar is one row and nothing in it wraps (since 0.42; it was
@@ -152,9 +152,11 @@ Budget's side column gains *Essential and discretionary* and *The month so far*.
 
 Pressed twice, or cut short, it does no harm: press it again, or sync again. To put one table back from a backup, use `\copy <table> FROM '<file>' WITH (FORMAT csv, HEADER)` in `psql`, parents before children. The sheet's own second way back is File, Version history: name a version first.
 
+**0.74: a deleted transaction is gone, and an account shows its transactions.** Recently deleted, Restore and the Undo after a delete are removed from the page and the server; the question before a delete says it cannot be undone. Every account, closed ones too, has **Show Transactions**: Transactions for the month at the top, narrowed to that account (`group` = `account:<id>`), with what came in and what went out in the account's own currency. Recurring's button has the same name. Months read from Postgres do the same (`jobs/views/home_links.py`).
+
 **0.72: one order for every screen.** Title, figures, search, "How this is worked out", list: Beneficiaries and Projects had the note above the search. The transaction form's button says "Add transaction", as every other form's does, in the server's words. The month at the top is not shown over a form. `tests/e2e/standard.e2e.cjs` holds every screen to the order and every form to its buttons.
 
-**0.71: the phone.** Under 720px the title row has the title and at most two icons: the screen's own + and, on Transactions, "..." with Select and Recently deleted, which opens over the page. New transaction is the dock's alone. Budget's form is folded behind its +. The filter and the search share a row. A phone offers no Import and no Export. Things of one group stand in equal columns over the whole width. All of it is in `app/style/ledger-phone.css` and held to by `tests/e2e/standard-phone.e2e.cjs`.
+**0.71: the phone.** Under 720px the title row has the title and at most two icons: the screen's own + and, on Transactions, Select ("..." with a menu until 0.74). New transaction is the dock's alone. Budget's form is folded behind its +. The filter and the search share a row. A phone offers no Import and no Export. Things of one group stand in equal columns over the whole width. All of it is in `app/style/ledger-phone.css` and held to by `tests/e2e/standard-phone.e2e.cjs`.
 
 **0.70: Explore's dates, and even bars.** Custom dates in Explore opens a small box at Period, over the page; Apply asks for the range and Period then shows it, so the four choices never move. The bars of one card have tracks of one length. Text under a title and on Rates uses the whole width. Projects says only the number under its Transactions heading.
 
@@ -219,7 +221,7 @@ Pressed twice, or cut short, it does no harm: press it again, or sync again. To 
   as waiting, in no total. Edit while offline says it needs a connection and leaves the
   list in front.
 - **Recurring.** An occurrence recorded by a transaction that only matched has **Not this
-  one** (with Undo) and every done row has **Show the transaction**. The choice is stored
+  one** (with Undo) and every done row has **Show Transactions**. The choice is stored
   on the recurring row (`not_matched`), and the day a matched transaction fixed the amount
   is kept when its month leaves the sheet (`recorded_on`), so the amount stays locked
   after a prune. Postgres migration `0011_add_recurring_match_columns.py`. Debts and a
@@ -277,10 +279,8 @@ Settings, Categories on a wide window). A form keeps a readable width (`--form`,
 arrow is drawn by the stylesheet (`--chevron`): in the middle of the field's height,
 12px from its edge, with room kept so a long choice is cut short before it.
 
-On a phone the Transactions screen keeps New transaction on a line of its own and one
-more action in sight (Select, or Import statement while the month is empty), and folds
-the others under **More**; which ones, and the button's word, come from the server
-(`view_transactions.actions_menu`). A wide screen shows them all.
+On a phone the title row of Transactions holds Select, as an icon; New transaction is
+the + of the dock, and Import and Export are for a computer. A wide screen shows them all.
 
 A payee is added in one of two ways: by typing a new name in the Payee field of New
 transaction, or with **New payee** on the Payees screen, before any transaction names
@@ -562,9 +562,9 @@ table in Postgres (migration `0009_create_goals.py`, applied by the next
 like any other data tab. Deploy the backend and update the local job together: from
 0.33 a restore sends, and the backend expects, this tab among the others.
 
-### Many at once, undo, and faster entry
+### Many at once, and faster entry
 
-Since 0.34 (`api/transactions-bulk.gs` and `api/transactions-restore.gs`; no new tab and no new column).
+Since 0.34 (`api/transactions-bulk.gs`; no new tab and no new column).
 
 **Select** on Transactions turns the list into a selection: every row has a tick (the
 whole row is its target), and a bar that stays in sight says how many are ticked and
@@ -585,19 +585,12 @@ or Back leaves the selection. A selection takes at most 200 rows (the server's l
   counts the rest. Passed, each changed column is written in one write. A category
   change never touches the amounts, accounts, people or split of a row.
 
-**Undo.** After a delete (one row or many) the message carries **Undo** for ten
-seconds. **Recently deleted**, beside Select, lists what was deleted in the last 30
-days that the sheet still holds, each with **Restore**. Both call
-`restore_transactions` with ids, all or nothing. A row comes back only if it could
-still be recorded: its accounts are open, its date is on or after their Tracking from
-and not in frozen history, the same entry or statement line has not been saved or
-imported again since (`restore_duplicate`), and its recurring item has not been
-confirmed again for that month. Its people and split were never removed, so they come
-back with it; a payee merged away since becomes the payee it was merged into, and one
-removed since comes back. Balances, a reconciliation's status, a goal's progress and
-what needs attention are worked out from the live rows, so they follow by themselves.
-Nothing in the app deletes a transaction for good; after 30 days a deleted row is only
-no longer listed.
+**A delete is final** (0.74). It asks first, and says that it cannot be undone. There
+is no Undo, no list of what was deleted and no request that restores one. The row
+stays in the sheet marked `deleted_at` only so the sync can take it out of Postgres
+too, and it is in no figure, no search and no count: a project or a beneficiary that
+only deleted transactions name can be removed. An imported line that was deleted
+stays "deleted since" in Import and is not brought back by importing the file again.
 
 **Repeat**, on a row between Edit and Delete, opens New transaction on a copy:
 everything the transaction has (kind, category, accounts, amounts, payee, people with
@@ -1089,7 +1082,7 @@ on a temporary profile, and stops both when it ends, pass or fail.
 | File | What it covers |
 |---|---|
 | `smoke.e2e.cjs` | Every section and every form screen, at 375×812, 1280×800 and 1920×1080, light and dark, and 768×1024 light: one visible `h1`, nothing wider than the window, no control under 44px, no `undefined` / `NaN` / `[object` on screen, no console error or uncaught exception, the tab's title names the section. No form in the navigation. Each section's body as wide as the content area, with something spanning it and no field wider than 760px; each form at most 720px, from the left edge. A dropdown's arrow at 375 and 1280, light and dark (drawn by the stylesheet, centred, 12px in, room kept, a long choice cut short). The lock screen and a refused PIN. Reduced motion. That the checks themselves catch a broken screen, a capped body, a centred or full-width form and a browser-drawn arrow |
-| `transactions.e2e.cjs` | Add through the form, opened by New transaction on a wide window and by the dock's + on a phone (amount typed key by key, category from the picker) → Save shows the list with the row and the keyboard on New transaction → Home's figures → edit → delete → Undo from the toast → delete → Recently deleted → Restore, at both sizes. Two rows given another category at once. Export: the downloaded file's name, byte order mark and first line. Import: a real CSV, a category "for every row like it", the import, and the same file again shown as already recorded. No Add in the side bar or under More; Cancel and Back return to the list and keep the draft; Save and add another keeps the form; a save clears what narrows the list; Repeat opens the same form. On a phone: New transaction on its own line, Select and More in one row, More shows the three folded actions (44px each, the keyboard on the first), Escape puts them away, a wide screen shows all five. A tap whose control is replaced between press and release still counts, in a section and in the navigation |
+| `transactions.e2e.cjs` | Add through the form, opened by New transaction on a wide window and by the dock's + on a phone (amount typed key by key, category from the picker) → Save shows the list with the row and the keyboard on New transaction → Home's figures → edit → delete, which asks and is final, at both sizes. Show Transactions from an open account and from a closed one. Two rows given another category at once. Export: the downloaded file's name, byte order mark and first line. Import: a real CSV, a category "for every row like it", the import, and the same file again shown as already recorded. No Add in the side bar or under More; Cancel and Back return to the list and keep the draft; Save and add another keeps the form; a save clears what narrows the list; Repeat opens the same form. On a phone Select is an icon in the title row; a wide screen shows New transaction, Import statement, Export and Select. A tap whose control is replaced between press and release still counts, in a section and in the navigation |
 | `import.e2e.cjs` | On an empty book (`start({ seed: 'empty' })`): the sample files of `tests/support/import/` imported in order through the screen (accounts, payees, recurring, transactions of several accounts, then the bank statement), the template downloaded, every balance on Accounts afterwards, the same file again shown as already there, the file of mistakes with each row's own reason and nothing to import, a mixed file narrowed to its refused rows, and the way in from Accounts, Payees, Recurring, Settings and Transactions; each step looked over at 1280 and 375 |
 | `money.e2e.cjs` | Reconcile: a statement that disagrees, one that agrees, and what the Accounts row says after. A new goal reaching Home's cards, the bell's count and the list under it |
 | `offline.e2e.cjs` | With the network gone: the page still opens from the service worker and the lock screen says it needs a connection; signed in, a seen screen is shown with the offline notice and an unseen one says why it cannot be; a new transaction waits in the outbox (the pill says 1) and is sent on reconnecting. Cache Storage holds the app's own files only, never an answer of the backend |
@@ -1107,10 +1100,10 @@ on a temporary profile, and stops both when it ends, pass or fail.
 | `keyboard.e2e.cjs` | Keys only: Tab reaches the skip link first and it goes to the main region; a transaction is added from Transactions' New transaction button and saved without the mouse; Escape closes the picker, the bell's list, a form and the More sheet, and the focus goes back to what opened each |
 | `insights.e2e.cjs` | Insights on the sample book put in through Import: the dropdown's eight insights, one request each and none for one already seen; changing the period; the tooltip on pointing (no request); click to open and back by breadcrumb, Back and Escape; the keyboard alone (arrows, Enter, Escape, sorting by a heading); selection both ways between chart and table; a phone (order, chart height, no sideways scroll, tap then tap); less motion; redraw on resize; the choice kept through a reload; an empty book at three widths. |
 | `insights-money.e2e.cjs` | Every figure of every insight against the same figure worked out from the sample CSV files alone (`support/samples-book.cjs`): categories, subcategories and transactions; each month's income, spending and left over; payees; net worth, owned and owed, by kind of account; debt owed, repaid and its cost; last month against the month before. |
-| `v043.e2e.cjs` | What 0.43 added: Transactions in columns under the server's words at 1280px and 2000px (cells under their words, also while selecting) and stacked on a phone; another currency said under the amount, and search by amount and account; Escape on an open row and in the form; focus after a save (Insights range, Budget target, a setting); Undo one Tab away; Tab kept inside the bell's list; waiting transactions in the list and Edit while offline; an import's reason under its row at 375px; Not this one with Undo, and Show the transaction; the month kept through a reload; Categories groups and Home at 2000px. |
+| `v043.e2e.cjs` | What 0.43 added: Transactions in columns under the server's words at 1280px and 2000px (cells under their words, also while selecting) and stacked on a phone; another currency said under the amount, and search by amount and account; Escape on an open row and in the form; focus after a save (Insights range, Budget target, a setting); Undo (of Not this one) one Tab away; Tab kept inside the bell's list; waiting transactions in the list and Edit while offline; an import's reason under its row at 375px; Not this one with Undo, and Show Transactions; the month kept through a reload; Categories groups and Home at 2000px. |
 | `chaos.e2e.cjs` | Things going wrong (0.51): a new transaction whose answer is lost waits, says so and is sent again by itself as one row; an edit and a delete whose answers are lost; a seen screen kept when the server sends HTML; Lock now while offline; a cell damaged by hand named under the bell and on Home, with no `NaN` on any screen; a UTF-16 statement and a file that is not text; a clock seven hours fast; the browser's storage blocked |
 | `phone.e2e.cjs` | A phone (0.50), on the sample book: every screen, every insight, the form of every kind of transaction, an open row of every list, the forms opened from a list, a selection, Export, the More sheet and the bell's list at 320px and 375px: no wider than the window, 44px targets, 16px fields with a label, and nothing under the dock with the page scrolled to its end; 8px between neighbours in a bar; the month whole at 280px; a phone on its side (568x320). Runs a second time as Linux draws the page. |
-| `keys.e2e.cjs` | A keyboard (0.50), on the sample book: on every screen Tab reaches every control, navigation first, each with a ring; on a phone none of them ends up under the dock or the bar at the top, with Tab or Shift+Tab; Escape on Export; a transaction deleted and brought back; Recurring's fold, a recurring transaction edited and stopped; Payees sorted from its headings; a debt repayment that is due confirmed through its form to the save; a question in a row or a form. Runs a second time as Linux draws the page. |
+| `keys.e2e.cjs` | A keyboard (0.50), on the sample book: on every screen Tab reaches every control, navigation first, each with a ring; on a phone none of them ends up under the dock or the bar at the top, with Tab or Shift+Tab; Escape on Export; a transaction deleted; Recurring's fold, a recurring transaction edited and stopped; Payees sorted from its headings; a debt repayment that is due confirmed through its form to the save; a question in a row or a form. Runs a second time as Linux draws the page. |
 
 **Not covered here** (and why): the real Apps Script backend, Google Sheets and real
 sign-in (never used by a test); Sync now and the local job (the stand-in is not

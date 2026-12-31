@@ -32,6 +32,8 @@ GO_ACCOUNTS = "accounts"
 CATEGORY = "category:"
 DEBT = "debt"
 INVESTED = "invest"
+PROJECT = "project:"
+ACCOUNT = "account:"
 
 
 def go_kind(kind: str) -> str:
@@ -122,6 +124,13 @@ def group_of(book: Book, value: str | None) -> Group | None:
         if wanted == "" or found is None:
             return None
         return Group(key, text_of(found["category_value"]), text_of(found["kind_key"]), lambda row, category: category is not None and text_of(category["category_key"]) == wanted)
+    if key.startswith(PROJECT):
+        project = key[len(PROJECT) :]
+        return None if project not in book.projects else Group(key, book.projects[project], "", lambda row, category: text_of(row["project_id"]) == project)
+    if key.startswith(ACCOUNT):
+        wanted = key[len(ACCOUNT) :]
+        account = book.account_of.get(wanted)
+        return None if account is None else Group(key, text_of(account["name"]), ACCOUNT, lambda row, category: wanted in (row["from_account_id"], row["to_account_id"]))
     if key in (ESSENTIAL, DISCRETIONARY):
         return Group(
             key,
@@ -148,6 +157,12 @@ def group_total(book: Book, group: Group, rows: list[dict[str, Any]], in_display
         return "out " + book.money(spending, book.display, 0)
     if group.side == INCOME:
         return "in " + book.money(income, book.display, 0)
+    if group.side == ACCOUNT:
+        # What went into the account and what came out, transfers among them, in its own currency.
+        wanted = group.key[len(ACCOUNT) :]
+        currency = text_of(book.account_of[wanted]["currency_code"])
+        moved = {side: sum(number(row[side + "_amount"]) for row in rows if row[side + "_account_id"] == wanted) for side in ("to", "from")}
+        return f"in {book.money(round_money(moved['to']), currency, 0)} \u00b7 out {book.money(round_money(moved['from']), currency, 0)}"
     total = 0.0
     for row in rows:
         back = text_of(row["subcategory_key"]) == WITHDRAW

@@ -227,20 +227,16 @@ test('shown in gold, every figure keeps two places: a total is not rounded to a 
   assert.equal(tile(s.home(), 'spending').text, '£30');
 });
 
-// ── 5. What a narrow screen folds on Transactions ─────────────────────────────
+// ── 5. The actions of Transactions ────────────────────────────────────────────
 
-test('view_transactions says which actions a phone folds: all but New transaction (0.71)', () => {
+test('view_transactions lists its actions: Select once there is a row to tick, and nothing about what was deleted (0.74)', () => {
   const s = setup();
   const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
-  let view = s.get({ action: 'view_transactions', month: MONTH });
-  assert.deepEqual(view.actions.map(action => action.key), ['new', 'import', 'export', 'deleted']);
-  assert.deepEqual(view.actions_menu, { label: 'More', icon: 'more', keys: ['import', 'export', 'select', 'deleted'] });
+  assert.deepEqual(s.get({ action: 'view_transactions', month: MONTH }).actions.map(action => action.key), ['new', 'import', 'export']);
   s.spend(bank, '30', '02');
-  view = s.get({ action: 'view_transactions', month: MONTH });
-  assert.deepEqual(view.actions.map(action => action.key), ['new', 'import', 'export', 'select', 'deleted']);
-  assert.deepEqual(view.actions_menu, { label: 'More', icon: 'more', keys: ['import', 'export', 'select', 'deleted'] });
-  // Every folded key is an action that is there.
-  view.actions_menu.keys.forEach(key => assert.ok(view.actions.some(action => action.key === key), key));
+  const view = s.get({ action: 'view_transactions', month: MONTH });
+  assert.deepEqual(view.actions.map(action => action.key), ['new', 'import', 'export', 'select']);
+  assert.equal('actions_menu' in view, false);
 });
 
 test('the version is 0.47', () => {

@@ -22,16 +22,15 @@ const seen = pattern => app.page.eval(`[...document.querySelectorAll('#view butt
 test('a phone offers no Import and no Export anywhere; a wider window has them all', attempt(() => app, async () => {
   await size(PHONE);
   for (const section of SCREENS) { await go(section); assert.deepEqual(await seen('/import|export/i'), [], section); }
-  await go('transactions'); await app.page.click('.tx-more-btn');
-  assert.deepEqual(await seen('/^(Import|Export|Select|Recently)/'), ['Select', 'Recently deleted']);
-  await app.page.press('Escape');
+  await go('transactions');
+  assert.deepEqual(await seen('/^(Import|Export|Select|Recently)/'), ['Select']);
   await size(DESKTOP);
   for (const section of ['transactions', 'accounts', 'budget', 'recurring', 'payees', 'beneficiaries', 'projects', 'settings:data']) { await go(section); assert.ok((await seen('/^Import/')).length > 0, section); }
   await go('transactions');
-  assert.deepEqual(await seen('/^(Import|Export|Select|Recently)/'), ['Import statement', 'Export', 'Select', 'Recently deleted']);
+  assert.deepEqual(await seen('/^(Import|Export|Select|Recently)/'), ['Import statement', 'Export', 'Select']);
 }));
 
-for (const one of PHONES) test(`the title row at ${one.width}px has at most two icons, the menu opens over the page, and everything can still be reached`, attempt(() => app, async () => {
+for (const one of PHONES) test(`the title row at ${one.width}px has at most two icons, and everything can still be reached`, attempt(() => app, async () => {
   const page = app.page;
   {
     await size(one);
@@ -44,20 +43,9 @@ for (const one of PHONES) test(`the title row at ${one.width}px has at most two 
     // The first transaction stands high.
     await go('transactions');
     assert.ok(await page.eval(`document.querySelector('#txList .card').getBoundingClientRect().top`) < 260, `the list at ${one.width}`);
-    const before = await page.eval(`document.querySelector('#txList').getBoundingClientRect().top`);
-    await page.click('.tx-more-btn');
-    assert.equal(await page.eval(`document.querySelector('#txList').getBoundingClientRect().top`), before, 'nothing moves');
-    await assertSound(page, `the menu at ${one.width}`);
-    await page.press('Escape');
-    assert.deepEqual([await seen('/^Select$/'), await page.eval(`document.activeElement.matches('.tx-more-btn')`)], [[], true]);
-    await page.click('.tx-more-btn'); await page.click('#view h1');
-    assert.deepEqual(await seen('/^Select$/'), [], 'a press elsewhere');
-    await page.click('.tx-more-btn'); await page.click('.tx-menu [data-mode="select"]'); await app.settled();
+    await page.click('.tx-act [data-mode="select"]'); await app.settled();
     assert.equal(await has('.tx-sel'), true);
     await page.click('[data-sel="done"]'); await app.settled();
-    await page.click('.tx-more-btn'); await page.click('.tx-menu [data-view="deleted"]'); await app.settled();
-    assert.equal(await app.text('#view h1'), 'Recently deleted');
-    await go('transactions');
     for (const [section, button, form] of [['accounts', '#accAdd', '#accForm'], ['recurring', '#recAdd', '#recSave'], ['payees', '#payNew', '#payName'], ['beneficiaries', '#benNew', '#benName'], ['projects', '#proNew', '#proForm']]) {
       await go(section); await page.click(button); await app.settled();
       assert.equal(await has(form), true, section);

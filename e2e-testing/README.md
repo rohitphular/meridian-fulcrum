@@ -39,7 +39,7 @@ Each run has a folder of its own in `reports/` (never committed). `report.html` 
 | 2 lists | Projects, beneficiaries, payees, categories: add, change, merge, remove |
 | 3 accounts | Seven accounts of five kinds, one half owned; rename, close, reopen |
 | 4 transactions | The sixteen transactions every figure comes from |
-| 5 changes | Edit, repeat, delete, undo, restore, several at once, search and filters |
+| 5 changes | Edit, repeat, delete for good, an account's own list, several at once, search and filters |
 | 6 figures | Accounts, Home, Debts, Payees, Beneficiaries, Projects |
 | 7 plans | Recurring, budget, goals |
 | 8 looking | Every insight, Explore in every grouping, custom dates; one figure on five screens |

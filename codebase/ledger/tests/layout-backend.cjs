@@ -52,13 +52,9 @@ test('every row of Transactions says its kind in the server\u2019s words and nam
   assert.deepEqual({ ...ctx.kindMark_({ kind_key: 'nope', kind_value: 'Nope' }) }, { kind_value: '', kind_icon: '' });
 });
 
-test('the recently deleted rows and the recurring transactions carry the same marker', () => {
+test('the recurring transactions carry the same marker', () => {
   const s = setup();
   const bank = s.account('Example Bank', 'current');
-  const spent = s.post({ action: 'create_transaction', subcategory_key: 'groceries', occurred_at: '2026-12-02T10:00', from_account_id: bank, from_amount: '30' });
-  s.post({ action: 'delete_transaction', id: spent.id, expected_updated_at: spent.transaction.updated_at });
-  const gone = s.get({ action: 'view_deleted_transactions' }).rows[0];
-  assert.deepEqual([gone.kind_key, gone.kind_value, gone.kind_icon], ['spending', 'Spending', 'out']);
   s.post({ action: 'create_recurring', name: 'Salary', subcategory_key: 'monthly-pay', amount: '2000', frequency: 'monthly', day_of_month: '1', start_on: '2026-12-01', end_on: '', to_account_id: bank });
   const item = s.get({ action: 'view_recurring', month: '2026-12' }).all.items[0];
   assert.deepEqual([item.kind_key, item.kind_value, item.kind_icon], ['income', 'Income', 'in']);

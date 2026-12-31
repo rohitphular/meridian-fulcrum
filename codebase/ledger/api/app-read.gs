@@ -54,7 +54,6 @@ function readPlans_() {
     get_options:               kept(book),
     view_accounts:             kept(book),
     view_transactions:         kept(book),
-    view_deleted_transactions: kept(book),
     view_months:               kept(book),
     view_payees:               kept(book),
     view_home:                 kept(book),

@@ -5,8 +5,8 @@ import { el, esc } from '../core/utils.js';
 import { pageHead, toolbar, card, message, emptyState, button, icon, showMsg, disclosure } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
 import { newRequestId, startRepeat } from './add.js';
-import { bulkOffer, selecting, _rows, _only, chosenRows, stillThere, tickAll, selectionBar, bulkReadable, bulkChange, undoAction, _pickDay } from './transactions-selection.js';
-import { screenActions, primaryAction, newButton, exportPanel, exportQuery, saveFile, deletedReadable, _deletedPage, _filterChips, groupNote, _day, listReadable } from './transactions-rows.js';
+import { bulkOffer, selecting, _rows, _only, chosenRows, stillThere, tickAll, selectionBar, bulkReadable, bulkChange, _pickDay } from './transactions-selection.js';
+import { screenActions, primaryAction, newButton, exportPanel, exportQuery, saveFile, _filterChips, groupNote, _day, listReadable } from './transactions-rows.js';
 import { columnHead } from './transactions-cells.js';
 import { waitingBlock, openWaiting, offline } from './transactions-waiting.js';
 import { WORDS } from '../core/offline.js';
@@ -15,8 +15,8 @@ import { trailFromHome } from '../core/trail.js';
 // The list's pieces live beside this file: a selection (transactions-selection.js)
 // and the markup of the rows (transactions-rows.js). Everything they export is
 // still imported from here.
-export { bulkOffer, canTick, chosenRows, stillThere, tickAll, selectionBar, bulkForm, bulkReadable, bulkChange, undoAction, pickRow } from './transactions-selection.js';
-export { screenActions, primaryAction, exportPanel, exportChoices, exportQuery, saveFile, deletedReadable, deletedRow, rowActions, kindOf } from './transactions-rows.js';
+export { bulkOffer, canTick, chosenRows, stillThere, tickAll, selectionBar, bulkForm, bulkReadable, bulkChange, pickRow } from './transactions-selection.js';
+export { screenActions, primaryAction, exportPanel, exportChoices, exportQuery, saveFile, rowActions, kindOf } from './transactions-rows.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
 // Answers that mean the row on screen is out of date: the list is loaded again.
@@ -25,35 +25,24 @@ const GONE = ['stale_write', 'transaction_not_found'];
 let _mount = null;
 let _ticket = 0, _typing = null;
 let _sending = false;
-let _moreWas = false, _exportWas = false;   // the folded actions, and Export's choices, were shown by the last draw
+let _exportWas = false;   // Export's choices were shown by the last draw
 
 // A month of rows, newest first, as the server sends them. The kind filter,
 // the search and the subcategory chip are sent to the server, which narrows
 // the list and the totals; nothing is filtered here. Tapping a row shows its
 // whole line with Edit and Delete.
 // Since 0.34 the list can also be a selection (state.selection: rows are
-// ticked and changed together) and can give way to Recently deleted
-// (state.deleted). Both are drawn from what the server sends: which actions
+// ticked and changed together), drawn from what the server sends: which actions
 // there are, their words, which rows can be ticked and why not.
 export function renderTransactions(mount) {
   _mount = mount;
-  if (state.deleted.open === true) {
-    mount.innerHTML = `<div id="txRoot">${_deletedPage()}</div>`;
-    _attachEvents();
-    if (state.deleted.status === 'idle') _loadDeleted();
-    return;
-  }
   mount.innerHTML = `<div id="txRoot">${_page()}</div>`;
   if (state.transactions.status === 'ok') _paint();
   _attachEvents();
-  // The folded actions were put away (Escape, or one of them was chosen) and
-  // took the keyboard with them: it goes back to the button that showed them.
-  const more = state.transactions.more === true, exporting = state.transactions.exporting === true;
-  // (Not when Export was chosen from them: its choices take the keyboard, _intoExport. When Export's choices are
-  // put away, to its own button, or to the one it is folded under on a phone: 0.50.)
-  const opener = exporting || !((_moreWas && !more) || _exportWas) ? null
-    : [...el('txRoot').querySelectorAll(_exportWas ? 'button[data-export], button[data-more]' : 'button[data-more]')].find(node => typeof node.getClientRects !== 'function' || node.getClientRects().length > 0) ?? null;
-  _moreWas = more; _exportWas = exporting;
+  // Export's choices were put away and took the keyboard with them: it goes back to their button.
+  const exporting = state.transactions.exporting === true;
+  const opener = exporting || !_exportWas ? null : el('txRoot').querySelector('button[data-export]');
+  _exportWas = exporting;
   if (opener !== null && !el('txRoot').contains(document.activeElement)) opener.focus({ preventScroll: true });
   // The form was left (Cancel, or a save): the keyboard is back on the button that opens it.
   if (state.transactions.focusNew === true && state.transactions.status !== 'idle' && state.transactions.status !== 'loading') {
@@ -64,11 +53,10 @@ export function renderTransactions(mount) {
   if (state.transactions.status === 'idle') _load();
 }
 
-// The list is the month's again: nothing ticked, Recently deleted closed.
+// The list is the month's again: nothing ticked.
 // (Another month, or the section left.)
 export function endSelection(s) {
   s.selection = { on: false, ids: [], form: null };
-  s.deleted = { ...s.deleted, open: false };
 }
 
 // What the list is narrowed by, as view_transactions takes it.
@@ -90,7 +78,7 @@ function _page() {
     + (selecting(d) ? selectionBar(d, state.selection) : '')
     + toolbar(`<select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>`
       + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div>`,
-      screenActions(d, t.exporting === true, t.more === true), { className: 'tx-filter' })
+      screenActions(d, t.exporting === true), { className: 'tx-filter' })
     + exportPanel(d, t.exporting === true)
     + '<div id="txList"></div>';
 }
@@ -167,24 +155,12 @@ function _tick(box) {
   _syncSelection();
 }
 
-// Shows or puts away the actions a narrow screen folds under one button. The
-// keyboard goes to the first of them, and back to the button afterwards.
-function _showMore(open) {
-  const t = state.transactions;
-  t.more = open;
-  if (open) t.exporting = false;
-  _repaint();
-  const target = el('txRoot').querySelector(open ? '.tx-menu > [data-mode], .tx-menu > [data-view]' : 'button[data-more]');
-  if (target !== null) target.focus({ preventScroll: true });
-}
-
 function _selectMode(on) {
   const t = state.transactions;
   state.selection = { on, ids: [], form: null };
   t.open = null;
   t.deleting = null;
   t.exporting = false;
-  t.more = false;
   _repaint();
   const target = on ? el('txRoot').querySelector('button[data-sel="all"]') : el('txRoot').querySelector('button[data-mode]');
   if (target !== null) target.focus({ preventScroll: true });
@@ -240,7 +216,7 @@ async function _sendBulk() {
   const response = remove ? await LedgerAPI.bulkDeleteTransactions(rows, form.requestId) : await LedgerAPI.bulkUpdateTransactions(rows, change, form.requestId);
   _sending = false;
   if (response.ok === true) {
-    showMsg(response.data.message, 'success', undoAction(response.data.undo, _restore));
+    showMsg(response.data.message);
     // Done: the list is the month's again.
     if (state.selection.form === form) state.selection = { on: false, ids: [], form: null };
     document.dispatchEvent(new CustomEvent('lg:reload'));
@@ -251,43 +227,6 @@ async function _sendBulk() {
   // is there now. What is ticked, and the question, stay.
   if (response.data?.reload === true || LOST_ANSWERS.includes(response.error)) { document.dispatchEvent(new CustomEvent('lg:reload')); return; }
   _repaint();
-}
-
-// ── Undo, and Recently deleted (since 0.34) ───────────────────────────────────
-
-// Brings back what was deleted: the toast's Undo and a row's Restore.
-async function _restore(ids) {
-  if (_sending) return;
-  _sending = true;
-  const response = await LedgerAPI.restoreTransactions(ids);
-  _sending = false;
-  if (response.ok === true) {
-    showMsg(response.data.message);
-    document.dispatchEvent(new CustomEvent('lg:reload'));
-    return;
-  }
-  showMsg(response.message, 'warn');
-  if (response.data?.reload === true || LOST_ANSWERS.includes(response.error)) document.dispatchEvent(new CustomEvent('lg:reload'));
-}
-
-async function _loadDeleted() {
-  state.deleted = { ...state.deleted, status: 'loading', data: null, message: '' };
-  _repaint();
-  const response = await LedgerAPI.viewDeletedTransactions();
-  if (state.deleted.status !== 'loading') return;   // asked again meanwhile
-  state.deleted = response.ok === true && deletedReadable(response.data)
-    ? { ...state.deleted, status: 'ok', data: response.data, message: '' }
-    : { ...state.deleted, status: 'failed', data: null, message: response.ok === true ? UNREADABLE : response.message };
-  _repaint();
-}
-
-function _showDeleted(open) {
-  state.selection = { on: false, ids: [], form: null };
-  state.deleted = { ...state.deleted, open, status: 'idle', data: null, message: '' };
-  globalThis.scrollTo(0, 0);
-  _repaint();
-  const target = open ? el('txDeletedBack') : el('txRoot').querySelector('button[data-view]');
-  if (target !== null) target.focus({ preventScroll: true });
 }
 
 const _find = id => _rows(state.transactions.data).find(row => row.id === id);
@@ -346,8 +285,7 @@ async function _delete(id) {
   const response = await LedgerAPI.deleteTransaction(row.id, row.updated_at);
   _sending = false;
   if (response.ok === true) {
-    // The toast carries Undo for as long as the server says.
-    showMsg(response.data.message, 'success', undoAction(response.data.undo, _restore));
+    showMsg(response.data.message);
     document.dispatchEvent(new CustomEvent('lg:reload'));
     return;
   }
@@ -364,13 +302,7 @@ function _attachEvents() {
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (b !== null && b.id === 'txRetry') { _load(); return; }
-    if (b !== null && b.dataset.more !== undefined) { _showMore(state.transactions.more !== true); return; }
     // One of the folded actions was chosen: they are put away again.
-    if (b !== null && (b.dataset.view ?? b.dataset.mode ?? b.dataset.go ?? b.dataset.export) !== undefined) state.transactions.more = false;
-    if (b !== null && b.id === 'txDeletedRetry') { _loadDeleted(); return; }
-    if (b !== null && b.id === 'txDeletedBack') { _showDeleted(false); return; }
-    if (b !== null && b.dataset.restore !== undefined) { _restore([b.dataset.restore]); return; }
-    if (b !== null && b.dataset.view !== undefined) { if (b.dataset.view === 'deleted') _showDeleted(true); return; }
     if (b !== null && b.dataset.mode !== undefined) { if (b.dataset.mode === 'select' && bulkOffer(state.transactions.data) !== null) _selectMode(true); return; }
     if (b !== null && b.dataset.sel !== undefined) {
       const sel = state.selection, offer = bulkOffer(state.transactions.data);
@@ -458,7 +390,7 @@ async function _ask(quiet = false) {
   const data = response.ok === true ? response.data : null;
   const now = state.transactions; el('txList')?.removeAttribute('aria-busy');
   state.transactions = listReadable(data)
-    // `openNext`: the row another screen asked to be shown open (Recurring, Show the transaction), once.
+    // `openNext`: the row another screen asked to be shown open (Recurring, Show Transactions), once.
     ? { ...now, status: 'ok', data, message: '', open: typeof now.openNext === 'string' && _rows(data).some(row => row.id === now.openNext) ? now.openNext : null, openNext: null, deleting: null }
     : { ...now, status: 'failed', data: null, message: response.ok === true ? 'The server sent an answer the app could not read. Try again.' : response.message, open: null, deleting: null };
   // A row that is no longer listed, or can no longer be changed, is no longer ticked.
@@ -468,7 +400,7 @@ async function _ask(quiet = false) {
 }
 
 async function _load() {
-  state.transactions = { ...state.transactions, status: 'loading', data: null, message: '', open: null, deleting: null, more: false };
+  state.transactions = { ...state.transactions, status: 'loading', data: null, message: '', open: null, deleting: null };
   _repaint();
   if (await _ask()) _repaint();
 }
@@ -491,7 +423,7 @@ async function _refresh() {
 }
 
 // What is waiting to be sent changed (kept, sent, discarded): the list shows it.
-globalThis.document?.addEventListener?.('lg:outbox', () => { if (state.section === 'transactions' && _mount !== null && el('txRoot') !== null && state.deleted.open !== true) _repaint(); });
+globalThis.document?.addEventListener?.('lg:outbox', () => { if (state.section === 'transactions' && _mount !== null && el('txRoot') !== null) _repaint(); });
 
 // The answer may arrive after the user has moved to another section.
 function _repaint() {

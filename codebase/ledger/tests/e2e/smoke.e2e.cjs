@@ -135,11 +135,6 @@ async function everyScreen(size, dark) {
   await page.locate('label.tx-pick');
   await look('Transactions, selecting');
   await page.click('[data-sel="done"]');
-  await app.action('[data-view="deleted"]');
-  await app.says('#view h1', 'Recently deleted');
-  await app.settled();
-  await look('Recently deleted');
-  await page.click('#txDeletedBack');
   await openImport(size);
   await app.says('#view h1', 'Import statement');
   await app.settled();

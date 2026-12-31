@@ -79,7 +79,7 @@ function clearFormErrors(s) {
 
 // The screens that are a list or a view of the data. The header, the form
 // lists and the month list are not among them.
-const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'explore', 'transactions', 'deleted', 'payees', 'beneficiaries', 'projects', 'projectPage', 'import', 'goals', 'reconcile'];
+const VIEWS = ['categories', 'accounts', 'home', 'recurring', 'debts', 'budget', 'insights', 'explore', 'transactions', 'payees', 'beneficiaries', 'projects', 'projectPage', 'import', 'goals', 'reconcile'];
 
 // Each of them goes back to "not asked for yet", so it asks again the next
 // time it is drawn. Everything else about it stays: the form that is open,
@@ -227,7 +227,7 @@ function init() {
     LedgerAPI.recheck();
     state.home = { status: 'idle', data: null, message: '' };
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false };
-    // Another month is another list: what was ticked is put away, and so is Recently deleted.
+    // Another month is another list: what was ticked is put away.
     endSelection(state);
     // A form that is open stays open: its lists do not depend on the month.
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null };
@@ -246,7 +246,7 @@ function init() {
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endEdit(state.add); });
   // The same for an expected item being confirmed there (Recurring → Confirm).
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endConfirm(state.add); });
-  // Transactions was left with rows ticked, or on Recently deleted: it opens as the month's list again.
+  // Transactions was left with rows ticked: it opens as the month's list again.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'transactions') endSelection(state); });
   // Insights was left: it opens on the view itself again, not on what was opened inside it.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'insights') Object.assign(state.insights, { path: [], selected: '', sort: null }); });
@@ -312,9 +312,7 @@ function init() {
     state.explore = { ...state.explore, status: 'idle', data: null, message: '' };
     // The list comes back on the same month and filter.
     state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, exporting: false };
-    // What is ticked stays ticked (the list says which rows are still there);
-    // Recently deleted is asked for again.
-    state.deleted = { ...state.deleted, status: 'idle', data: null, message: '' };
+    // What is ticked stays ticked (the list says which rows are still there).
     // The list comes back on the same search and filter.
     state.payees = { ...state.payees, status: 'idle', data: null, message: '', open: null, mode: null, draft: null, into: '', error: '' };
     // The list comes back on the same search.

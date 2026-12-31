@@ -112,13 +112,13 @@ test('from 1100px up the toolbar is one row: Transactions, Payees, Categories, B
       assert.ok(bar.height <= 48, `${where}: the toolbar is ${bar.height}px tall`);
     }
   }
-  // Transactions: the kind and the search from the left edge, the four other actions from the right edge.
+  // Transactions: the kind and the search from the left edge, the three other actions from the right edge.
   await app.page.setViewport(2000, 1100);
   await app.open('transactions');
   const ends = await app.page.eval(`(() => { const v = document.getElementById('view').getBoundingClientRect(); const b = s => document.querySelector(s).getBoundingClientRect();
-    return { left: Math.round(b('#txKind').left - v.left), right: Math.round(v.right - b('.tx-act [data-view="deleted"]').right), search: Math.round(b('.tools .search').width),
+    return { left: Math.round(b('#txKind').left - v.left), right: Math.round(v.right - b('.tx-act [data-mode="select"]').right), search: Math.round(b('.tools .search').width),
       words: [...document.querySelectorAll('.tools-r button')].filter(n => n.getBoundingClientRect().width > 0).map(n => n.textContent.trim()) }; })()`);
-  assert.deepEqual(ends.words, ['Import statement', 'Export', 'Select', 'Recently deleted']);
+  assert.deepEqual(ends.words, ['Import statement', 'Export', 'Select']);
   assert.ok(ends.left <= 1 && ends.right <= 1, JSON.stringify(ends));
   assert.ok(ends.search > 300 && ends.search <= 520, 'the search grows with the window, to a readable length: ' + ends.search);
   // Categories: the types from the left edge, then the search; the button that folds every category at the right edge (0.55).
@@ -411,7 +411,7 @@ test('under 1440px the toolbar\u2019s other actions are their icons alone, each 
     await app.idle();
     const acts = await page.eval(`[...document.querySelectorAll('.tx-act button')].filter(b => b.getBoundingClientRect().width > 0).map(b => { const r = b.getBoundingClientRect();
       return { w: Math.round(r.width), h: Math.round(r.height), name: b.textContent.trim(), title: b.title, size: getComputedStyle(b).fontSize, icon: b.querySelector('svg') !== null }; })`);
-    assert.equal(acts.length, 4, width + 'px');
+    assert.equal(acts.length, 3, width + 'px');
     for (const act of acts) {
       assert.ok(act.name !== '' && act.title === act.name && act.icon, `${width}px: ${JSON.stringify(act)}`);
       assert.ok(act.w >= 44 && act.h >= 44, `${width}px: ${JSON.stringify(act)}`);

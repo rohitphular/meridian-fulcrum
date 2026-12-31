@@ -123,7 +123,7 @@ An icon is drawn once, in `_shared/icons.js`, and has one meaning. Three lists a
 | Select, select all | select |
 | Reconcile, check against a statement | scales |
 | Skip | skip |
-| Restore, undo, open again | undo |
+| Restore (a beneficiary, a payee), undo, open again | undo |
 | Close an account, retire, stop | stop |
 | Merge | merge |
 | Try again, load again, fetch, sync | sync |

@@ -109,13 +109,6 @@ export function bulkChange(form) {
   return f === null || typeof f.name !== 'string' || f.name === '' ? null : { [f.name]: form.value };
 }
 
-// The toast's button after a delete, from the server's offer ({ label, ids,
-// seconds }); null when it sent none.
-export function undoAction(offer, run) {
-  return offer !== null && typeof offer === 'object' && typeof offer.label === 'string' && offer.label !== '' && Array.isArray(offer.ids) && offer.ids.length > 0
-    ? { label: offer.label, seconds: offer.seconds, run: () => run(offer.ids) } : null;
-}
-
 // A day of a selection: each row is one label around its tick, so the whole
 // row ticks it and nothing else on it can be pressed by mistake.
 export function _pickDay(day) {

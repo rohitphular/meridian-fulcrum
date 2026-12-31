@@ -112,6 +112,9 @@ function accountTypeIcon_(typeKey) {
   return Object.prototype.hasOwnProperty.call(icons, typeKey) ? icons[typeKey] : 'wallet';
 }
 
+// The owner's own words for the way from a row to its transactions (0.74).
+const SHOW_TRANSACTIONS_LABEL = 'Show Transactions';
+
 function accountActions_() {
   return [
     { key: 'edit',      label: 'Edit',          icon: 'pencil', types: [CASH_BANK_TYPE, INVESTMENT_TYPE, LIABILITY_TYPE] },
@@ -119,5 +122,7 @@ function accountActions_() {
     // Opens the Reconcile screen for the row's account (reconcile-core.gs). An
     // investment is known by its valuations, so it does not carry this.
     { key: 'reconcile', label: RECONCILE_TITLE, icon: 'scales', types: statementTypes_(), section: 'reconcile' },
+    // Opens Transactions on the month in the header, narrowed to the row's account (0.74). A closed account offers it too.
+    { key: 'transactions', label: SHOW_TRANSACTIONS_LABEL, icon: 'list', types: [CASH_BANK_TYPE, INVESTMENT_TYPE, LIABILITY_TYPE], section: 'transactions:group:' + TRANSACTION_GROUP_ACCOUNT },
   ];
 }

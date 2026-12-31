@@ -77,7 +77,7 @@ test('what a project cannot be is refused with a sentence, and nothing is writte
   assert.equal(b.runtime.logs.some(line => /Harbour/.test(line)), false, 'no name is logged');
 });
 
-test('Remove is for one nothing names: an account, a payee, a recurring one or a transaction, deleted too, keeps it', () => {
+test('Remove is for one nothing names: an account, a payee, a recurring one or a transaction keeps it, until that one is deleted', () => {
   const b = book();
   const free = b.project('Mistake'), used = b.project('Harbour Flat');
   const bank = b.account('Everyday');
@@ -85,7 +85,7 @@ test('Remove is for one nothing names: an account, a payee, a recurring one or a
   assert.deepEqual(b.shown(used).actions.map(action => action.key), ['page', 'edit', 'close']);
   assert.equal(b.change('remove_project', used).error, 'project_in_use');
   b.ok('delete_transaction', { id: spend, expected_updated_at: b.stamp('transactions', spend) });
-  assert.equal(b.change('remove_project', used).error, 'project_in_use', 'a deleted transaction can be restored');
+  assert.deepEqual(b.shown(used).actions.map(action => action.key), ['page', 'edit', 'remove'], 'a deleted transaction is gone, so nothing names it');
   assert.deepEqual(b.shown(free).actions.map(action => action.key), ['page', 'edit', 'remove']);
   assert.equal(b.change('remove_project', free).data.removed, true);
   assert.deepEqual(b.get('view_projects').rows.map(row => row.name), ['Harbour Flat']);

@@ -178,7 +178,7 @@ function importTransactionsPlan_(input) {
   // Rows with a Ref first: a transaction one of them is, is no other row's.
   refs.settle(rows);
   Object.keys(byAccount).forEach(function(id) { importDuplicates_(byAccount[id].rows, byAccount[id].account, refs.claimed); });
-  const already = { imported: words.imported, recorded: words.recorded, deleted: 'This row was imported before and deleted since. To bring it back, restore it from Recently deleted on Transactions.' };
+  const already = { imported: words.imported, recorded: words.recorded, deleted: 'This row was imported before and deleted since. To record it again, enter it with New transaction.' };
   const named = {};
   rows.forEach(function(row) {
     if (row.status !== IMPORT_ROW_OK && row.status !== IMPORT_ROW_UPDATE) return;

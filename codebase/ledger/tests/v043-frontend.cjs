@@ -162,13 +162,13 @@ test('each save that used to leave the keyboard on the page names where it goes;
   assert.ok(ui.includes('_wireTab') && ui.includes('msgAction'));
 });
 
-// ── Recurring: Not this one, Show the transaction ─────────────────────────────
+// ── Recurring: Not this one, Show Transactions ────────────────────────────────
 
-test('Recurring sends Not this one as the server names it, offers the server\u2019s Undo, and Show the transaction opens that row in its month', () => {
+test('Recurring sends Not this one as the server names it, offers the server\u2019s Undo, and Show Transactions opens that row in its month', () => {
   const source = read('app/sections/recurring.js');
   assert.ok(source.includes("const _OCCURRENCE = ['skip', 'unskip', 'unlink'];"));
   assert.equal(source.includes('Not this one'), false, 'the label is the server\u2019s');
-  assert.equal(source.includes('Show the transaction'), false);
+  assert.equal(source.includes('Show Transactions'), false);
   assert.ok(source.includes('openNext: show.open'));
   const api = read('app/core/api.js');
   assert.ok(/unlinkRecurring:\s+\(id, date\) => _post\(\{ action: 'unlink_recurring', id, date \}\)/.test(api));

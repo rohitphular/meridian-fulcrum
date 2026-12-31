@@ -79,7 +79,7 @@ test('the toolbar is one row: a left side, a right side, either may be missing, 
 test('each screen that narrows its list does it in the toolbar: Transactions, Payees, Categories, Budget and Insights', () => {
   const tx = sectionSource('transactions');
   // The kind and the search from the left; Import, Export, Select and Recently deleted from the right.
-  assert.match(tx, /toolbar\(`<select id="txKind"[\s\S]*?<div class="search">[\s\S]*?screenActions\(d, t\.exporting === true, t\.more === true\), \{ className: 'tx-filter' \}\)/);
+  assert.match(tx, /toolbar\(`<select id="txKind"[\s\S]*?<div class="search">[\s\S]*?screenActions\(d, t\.exporting === true\), \{ className: 'tx-filter' \}\)/);
   assert.ok(tx.includes('+ exportPanel(d, t.exporting === true)'));
   // Categories (0.55): the types are a row of segments in the toolbar, one at a time; then the search, the fold of every category right.
   assert.match(read('app/sections/categories.js'), /segmented\(typesOf\(d\)[\s\S]*?id: 'catKinds'[\s\S]*?toolbar\(types \+ `<div class="search">\$\{icon\('search'\)\}<input id="catQ"[\s\S]*?`<button type="button" id="catFold"[\s\S]*?\{ className: 'cat-tools' \}\)/);
@@ -161,10 +161,10 @@ test('a row\u2019s tile carries its kind: the category\u2019s icon, and the kind
   assert.equal(nasty.split(SAFE).length - 1, 2);
 });
 
-test('Transactions (the list, a selection, Recently deleted) and Recurring draw every row through the marker, and name no kind themselves', () => {
+test('Transactions (the list, a selection) and Recurring draw every row through the marker, and name no kind themselves', () => {
   const tx = sectionSource('transactions');
   assert.ok(tx.includes('export const kindOf = row => ({ key: row.kind_key, label: row.kind_value, icon: row.kind_icon });'));
-  assert.equal(tx.match(/kindChip\(row\.icon, /g).length, 3);
+  assert.equal(tx.match(/kindChip\(row\.icon, /g).length, 2);
   assert.equal(/[^d]chip\(row\.icon/.test(tx), false);
   assert.ok(read('app/sections/recurring.js').includes('kindChip(item.icon, { key: item.kind_key, label: item.kind_value, icon: item.kind_icon })'));
   for (const name of ['transactions', 'recurring']) assert.equal(/'(Income|Spending|Transfer|Adjustment)'|'(in|out|swap|adjust)'/.test(sourceOf(name)), false, name);

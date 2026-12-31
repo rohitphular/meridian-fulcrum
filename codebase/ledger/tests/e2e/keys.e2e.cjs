@@ -155,22 +155,23 @@ test('Escape gives the keyboard back: from Export to its button on a wide window
   await page.setViewport(PHONE.width, PHONE.height);
   await app.open('transactions');
   await fromTop();
-  await tabTo('.tx-act [data-more]');
+  await tabTo('.tx-act [data-mode="select"]');
   await page.press('Enter');
-  assert.equal(await page.eval(`document.activeElement.closest('.tx-menu') !== null`), true, 'the keyboard goes into the menu');
+  await page.locate('#txSel');
   await page.press('Escape');
-  await page.waitFor(`document.querySelector('.tx-act.open') === null`, { message: 'the menu to close' });
-  assert.equal(await page.eval(`document.activeElement.matches('.tx-act [data-more]')`), true, `the keyboard is on ${await focused()}`);
+  await page.waitFor('document.getElementById("txSel") === null', { message: 'the selection to close' });
+  assert.equal(await page.eval(`document.activeElement.matches('.tx-act [data-mode="select"]')`), true, `the keyboard is on ${await focused()}`);
   await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
 
-test('a transaction is deleted and brought back with keys alone, and the keyboard is never left on the page itself', attempt(() => app, async () => {
+test('a transaction is deleted with keys alone, and the keyboard is never left on the page itself', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
   await app.open('transactions');
   await fromTop();
   await tabTo('#txRoot .row.tap');
   const title = await page.eval(`document.activeElement.querySelector('.t').textContent`);
+  const before = (await app.text('#txRoot')).split(title).length - 1;
   await page.press('Enter');
   await tabTo('#txRoot [data-act="delete"]', { most: 8 });
   await page.press('Enter');
@@ -181,15 +182,7 @@ test('a transaction is deleted and brought back with keys alone, and the keyboar
   await app.toast('Deleted');
   await app.idle();
   assert.notEqual(await focused(), 'the page');
-  // Undo is the next Tab stop; pressed, the message goes and the keyboard goes back to where it was.
-  await page.press('Tab');
-  assert.equal(await focused(), '#msgAction');
-  await page.press('Enter');
-  await app.toast('Restored');
-  await app.idle();
-  assert.notEqual(await focused(), 'the page', 'after Undo');
-  assert.equal(await page.eval(`document.getElementById('msgBanner').contains(document.activeElement)`), false);
-  await app.says('#txRoot', title);
+  assert.equal((await app.text('#txRoot')).split(title).length - 1 < before, true, 'the row is gone');
   // Dismiss, with the keyboard on it: the message goes, the keyboard does not fall to the page.
   await page.eval(`document.getElementById('msgClose').focus()`);
   await page.press('Enter');

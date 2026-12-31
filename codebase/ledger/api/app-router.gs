@@ -41,7 +41,6 @@ function getActions_() {
     view_project: viewProject_,
     view_explore: viewExplore_,
     view_attention: viewAttention_,
-    view_deleted_transactions: viewDeletedTransactions_,
   };
 }
 
@@ -61,7 +60,6 @@ function postActions_() {
     delete_transaction: deleteTransaction_,
     bulk_update_transactions: bulkUpdateTransactions_,
     bulk_delete_transactions: bulkDeleteTransactions_,
-    restore_transactions: restoreTransactions_,
     create_payee: createPayee_,
     update_payee: updatePayee_,
     merge_payee: mergePayee_,

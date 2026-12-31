@@ -138,6 +138,6 @@ test('a question asked in a form or a row takes the keyboard, and Escape or its 
   assert.ok(nav.includes("r.form.stopping = false; focusNext('#recStop'); return true;"));
   // R3-3: the fold is read from the page before anything is drawn again.
   assert.ok(read('app/sections/recurring.js').includes("if (typeof el('recAll')?.open === 'boolean') state.recurring.allOpen = el('recAll').open;"));
-  // R3-4: Export put away looks for a button that is on screen.
-  assert.ok(read('app/sections/transactions.js').includes("_exportWas ? 'button[data-export], button[data-more]' : 'button[data-more]'"));
+  // R3-4: Export put away gives the keyboard back to its button.
+  assert.ok(read('app/sections/transactions.js').includes("!_exportWas ? null : el('txRoot').querySelector('button[data-export]')"));
 });

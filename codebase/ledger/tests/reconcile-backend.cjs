@@ -373,7 +373,7 @@ test('Reconcile is offered on open bank, cash and debt accounts only: never on a
   assert.deepEqual(view.actions.find(action => action.key === 'reconcile'), { key: 'reconcile', label: 'Reconcile', icon: 'scales', section: 'reconcile' });
   const rows = Object.fromEntries(view.groups.flatMap(group => group.accounts).map(row => [row.id, row]));
   assert.deepEqual([rows[w.ids.bank].actions, rows[w.ids.card].actions, rows[w.ids.rupees].actions, rows[w.ids.fund].actions],
-    [['edit', 'reconcile'], ['edit', 'reconcile'], ['edit', 'reconcile'], ['edit', 'valuation']]);
+    [['edit', 'reconcile', 'transactions'], ['edit', 'reconcile', 'transactions'], ['edit', 'reconcile', 'transactions'], ['edit', 'valuation', 'transactions']]);
   assert.equal(rows[w.ids.fund].reconcile, null);
   // A closed account has no row to act from, and the server refuses it whoever asks.
   assert.equal(rows[w.ids.old], undefined);

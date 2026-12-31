@@ -387,9 +387,6 @@ export const LedgerAPI = {
   previewBulk:             (rows, change) => _post({ action: 'preview_bulk', rows, change }),
   bulkUpdateTransactions:  (rows, change, requestId) => _post({ action: 'bulk_update_transactions', rows, change, request_id: requestId }),
   bulkDeleteTransactions:  (rows, requestId) => _post({ action: 'bulk_delete_transactions', rows, request_id: requestId }),
-  // Brings back what was deleted: the toast's Undo, and Restore under Recently deleted.
-  restoreTransactions:     ids => _post({ action: 'restore_transactions', ids }),
-  viewDeletedTransactions: () => _get({ action: 'view_deleted_transactions' }),
 
   // Payees (task 09). `filter` is { q, unset_only }; an empty value is not sent.
   // matchPayee is asked as the user types, so it never raises the loader.

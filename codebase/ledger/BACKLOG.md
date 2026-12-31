@@ -32,6 +32,8 @@ amount, account number, PIN or key.
 | 20 | Every screen built the same way | Owner | Live in 0.72 |
 | 21 | One icon, one meaning | Owner | Live in 0.68 |
 | 22 | Phone: rows spread evenly | Owner | Live in 0.71 |
+| 23 | No Recently deleted, no restore, no Undo after a delete | Owner | Live in 0.74 |
+| 24 | Show Transactions on every account; Recurring's button has the same name | Owner | Live in 0.74 |
 
 **Order,** in eight steps, each released and looked at live before the next:
 
@@ -408,7 +410,7 @@ needs another target first, such as a test sheet or the made-up copy.
    of every kind (pounds and rupees, a shared one, a debt), payees, categories, recurring transactions, transactions
    (spending, income, transfer, adjustment), budget targets and goals.
 3. **The other operations:** splitting between people, a new payee while typing, confirming and skipping recurring,
-   revaluing and reconciling an account, closing and reopening, moving and merging payees, bulk change, undo, Recently deleted and restore,
+   revaluing and reconciling an account, closing and reopening, moving and merging payees, bulk change, Show Transactions on an account,
    import of each kind of file (and the same file twice; desktop only, task 18), export (desktop only), search and filters, months, custom dates, settings,
    alerts, lock and sign-in, and entries made offline and sent later.
 4. **What must be refused:** missing and wrong values, deleting something in use, closing an account that holds money.
@@ -482,7 +484,7 @@ and Budget stacks its two buttons and a form of four rows.
 **Proposed, one pattern for every screen:**
 
 1. **Title row:** the title on the left; on the right small icon buttons, at most two: the screen's own add (+) and "..." for the rest.
-2. **Transactions:** no New transaction button, as the dock has New. "..." opens a short menu with Select and Recently deleted.
+2. **Transactions:** no New transaction button, as the dock has New. "..." opened a short menu with Select and Recently deleted; since 0.74 Select stands there itself.
 3. **Accounts, Recurring, Goals, Payees, Beneficiaries, Projects:** the wide "New ..." button becomes a + in the title row,
    with its full name for screen readers. An empty screen keeps the wide button with its words, as nothing else is there.
 4. **Budget:** the target form is folded behind one "Set target" button. Copy goes under "...".

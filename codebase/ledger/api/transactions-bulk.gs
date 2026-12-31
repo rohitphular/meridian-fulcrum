@@ -3,8 +3,6 @@
 //   preview_bulk               what a selection can be changed to; writes nothing
 //   bulk_update_transactions   one category, or one payee, for every row chosen
 //   bulk_delete_transactions   a soft delete of every row chosen
-// (restore_transactions and view_deleted_transactions, which bring back what
-// was deleted, are in transactions-restore.gs.)
 // Every row is checked exactly as update_transaction and delete_transaction
 // check one (updatePlan_, deleteFailure_ in transactions-core.gs) before
 // anything is written. One row that fails refuses the whole request, and the
@@ -16,11 +14,6 @@
 const BULK_LIMIT = 200;
 // How many refused rows a refusal names before it only counts them.
 const BULK_NAMED = 3;
-// How long the toast offers Undo after a delete.
-const UNDO_SECONDS = 10;
-// How long a deleted transaction is listed under Recently deleted.
-const DELETED_DAYS = 30;
-const DELETED_TITLE = 'Recently deleted';
 
 const BULK_CATEGORY = 'category';
 const BULK_PAYEE    = 'payee';
@@ -46,24 +39,18 @@ function bulkOffer_() {
   };
 }
 
-// What the toast offers after a delete: the rows to bring back.
-function undoOffer_(ids) {
-  return { label: 'Undo', ids: ids, seconds: UNDO_SECONDS };
-}
-
 // ── What a request holds ──────────────────────────────────────────────────────
 
 // The rows a request names: { ok: true, rows: [{ id, expected_updated_at }] }
-// or the refusal. `idsOnly` is a restore, which names ids alone.
-function bulkRows_(sent, idsOnly) {
+// or the refusal.
+function bulkRows_(sent) {
   const bad = { ok: false, error: 'bulk_rows_invalid' };
   if (!Array.isArray(sent)) return bad;
   if (sent.length === 0) return { ok: false, error: 'bulk_nothing_chosen' };
   if (sent.length > BULK_LIMIT) return { ok: false, error: 'bulk_too_many' };
   const seen = {};
   const rows = [];
-  for (const item of sent) {
-    const entry = idsOnly ? { id: item, expected_updated_at: '' } : item;
+  for (const entry of sent) {
     if (!isPlainObject_(entry) || typeof entry.id !== 'string' || typeof entry.expected_updated_at !== 'string') return bad;
     const id = textOf_(entry.id);
     if (id === '' || Object.prototype.hasOwnProperty.call(seen, id)) return bad;
@@ -73,13 +60,11 @@ function bulkRows_(sent, idsOnly) {
   return { ok: true, rows: rows };
 }
 
-// Every row of the tab by id, read fresh.
+// Every transaction that is not deleted, by id, read fresh.
 function transactionsById_() {
   forgetTransactions_();
   const byId = {};
-  // Deleted rows too: a restore is about exactly those.
-  const every = readTransactions_();
-  every.forEach(function(row) { byId[String(row.id)] = row; });
+  liveRows_(readTransactions_()).forEach(function(row) { byId[String(row.id)] = row; });
   return byId;
 }
 
@@ -170,7 +155,7 @@ function bulkFound_(rows) {
   const found = [], failures = [];
   rows.forEach(function(entry) {
     const row = Object.prototype.hasOwnProperty.call(byId, entry.id) ? byId[entry.id] : undefined;
-    if (row === undefined || isoText_(row.deleted_at) !== '') failures.push({ id: entry.id, row: null, error: 'transaction_not_found' });
+    if (row === undefined) failures.push({ id: entry.id, row: null, error: 'transaction_not_found' });
     else found.push({ row: row, expected: entry.expected_updated_at });
   });
   return { found: found, failures: failures };
@@ -188,7 +173,7 @@ function bulkFound_(rows) {
 //   payee     a name; `blocked_text` when a row chosen takes no payee
 //   delete    the question
 function previewBulk_(body) {
-  const sent = bulkRows_(body.rows, false);
+  const sent = bulkRows_(body.rows);
   if (sent.ok !== true) return sent;
   const change = textOf_(body.change);
   if ([BULK_CATEGORY, BULK_PAYEE, BULK_DELETE].indexOf(change) === -1) return { ok: false, error: 'bulk_change_invalid' };
@@ -211,7 +196,7 @@ function previewBulk_(body) {
   if (change === BULK_DELETE) {
     return { ok: true, data: Object.assign(form, {
       title: 'Delete ' + many + '?',
-      hint: 'Deleted transactions are listed under ' + DELETED_TITLE + ' for ' + DELETED_DAYS + ' days, where each can be restored.',
+      hint: 'This cannot be undone.',
       confirm_label: 'Yes, delete ' + count, cancel_label: 'Keep', tone: 'danger', remove: true,
     }) };
   }
@@ -286,7 +271,7 @@ function bulkUpdateTransactions_(body) {
   if (request.ok !== true) return request;
   const recalled = recalledRequest_('bulk_update_transactions', request.id);
   if (recalled !== null) return recalled;
-  const sent = bulkRows_(body.rows, false);
+  const sent = bulkRows_(body.rows);
   if (sent.ok !== true) return sent;
   const change = isPlainObject_(body.change) ? body.change : {};
   const key = typeof change.subcategory_key === 'string' ? textOf_(change.subcategory_key) : '';
@@ -338,14 +323,13 @@ function bulkUpdateTransactions_(body) {
 // ── bulk_delete_transactions ──────────────────────────────────────────────────
 
 // Every row is checked as delete_transaction checks one; one that fails
-// refuses them all. Then all are marked deleted in one write per column. The
-// answer carries `undo`, as a single delete's does.
+// refuses them all. Then all are marked deleted in one write per column.
 function bulkDeleteTransactions_(body) {
   const request = requestIdOf_(body);
   if (request.ok !== true) return request;
   const recalled = recalledRequest_('bulk_delete_transactions', request.id);
   if (recalled !== null) return recalled;
-  const sent = bulkRows_(body.rows, false);
+  const sent = bulkRows_(body.rows);
   if (sent.ok !== true) return sent;
 
   const accounts = readAccounts_();
@@ -362,7 +346,7 @@ function bulkDeleteTransactions_(body) {
   forgetTransactions_();
   console.log('bulkDeleteTransactions_: deleted=' + rows.length);
   const ids = rows.map(function(row) { return String(row.id); });
-  const data = { deleted: rows.length, ids: ids, message: 'Deleted ' + countText_(rows.length, 'transaction', 'transactions') + '.', undo: undoOffer_(ids) };
+  const data = { deleted: rows.length, ids: ids, message: 'Deleted ' + countText_(rows.length, 'transaction', 'transactions') + '.' };
   rememberRequest_('bulk_delete_transactions', request.id, data);
   return { ok: true, data: data };
 }

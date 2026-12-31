@@ -167,7 +167,7 @@ function viewRecurring_(params) {
         // One a transaction stands for by matching alone has its way out: "Not this one" (0.43).
         acts:        skipped ? [acts.unskip] : found.state === 'recorded' && !frozen(date) ? [acts.unlink] : status === 'due' || status === 'upcoming' ? [acts.skip] : [],
         // Where its transaction is (0.43): Transactions, on its month, with the row open.
-        show:        match === null ? null : { label: 'Show the transaction', icon: 'list', section: 'transactions', month: matchDay.slice(0, 7), open: String(match.id) },
+        show:        match === null ? null : { label: SHOW_TRANSACTIONS_LABEL, icon: 'list', section: 'transactions', month: matchDay.slice(0, 7), open: String(match.id) },
         // What the add form starts from. Nothing is saved until the user saves it there.
         confirm:     status !== 'due' || !item.usable ? null : {
           label: 'Confirm', icon: 'check',

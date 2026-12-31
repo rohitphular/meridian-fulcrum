@@ -42,7 +42,7 @@ test('a closed account is listed under Closed accounts with its last line, and i
   const spare = s.add({ name: 'Spare pot', institution: 'Monzo', subtype_key: 'savings' });
   const old = s.add({ name: 'Old card', institution: '', subtype_key: 'credit-card' });
   assert.deepEqual(JSON.parse(JSON.stringify(s.view().closed)), { title: 'Closed accounts', hint: 'Closed accounts are left out of net worth and are not offered on any form. Their history stays.',
-    count_text: '0', action: { key: 'reopen', label: 'Reopen', icon: 'undo' }, accounts: [] });
+    count_text: '0', action: { key: 'reopen', label: 'Reopen', icon: 'undo' }, actions: ['transactions'], accounts: [] });
   s.close(spare);
   s.close(old);
   // The pot was closed the day before.

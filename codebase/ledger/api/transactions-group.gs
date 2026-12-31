@@ -6,6 +6,7 @@
 //     invest                    Invested: money invested, and money that came back
 //     essential, discretionary  the two halves of Spending
 //     project:<id>              everything recorded for a project (0.63)
+//     account:<id>              everything that moved money in or out of an account (0.74)
 //   Each is the rule monthSums_ (home-core.gs) counts that figure by, so the
 //   list adds up to the figure that was pressed. Debt repaid is the one figure
 //   that is less than its transactions: the part that paid interest already in
@@ -16,6 +17,7 @@ const TRANSACTION_GROUP_DEBT     = 'debt';
 const TRANSACTION_GROUP_INVEST   = 'invest';
 const TRANSACTION_GROUP_CATEGORY = 'category:';
 const TRANSACTION_GROUP_PROJECT  = 'project:';
+const TRANSACTION_GROUP_ACCOUNT  = 'account:';
 
 // The group a request names, or null for none and for one the server does not
 // know: { key, label, has(entry), side }. `side` is what the head adds up:
@@ -37,6 +39,15 @@ function transactionGroup_(value, context) {
     const project = findProject_(readProjects_(), key.slice(TRANSACTION_GROUP_PROJECT.length));
     if (project === undefined) return null;
     return { key: key, label: textOf_(project.name), side: '', has: function(entry) { return textOf_(entry.row.project_id) === String(project.id); } };
+  }
+  if (key.indexOf(TRANSACTION_GROUP_ACCOUNT) === 0) {
+    const id = key.slice(TRANSACTION_GROUP_ACCOUNT.length);
+    const account = context.accountFor(id);
+    if (account === null) return null;
+    return {
+      key: key, label: textOf_(account.name), side: TRANSACTION_GROUP_ACCOUNT, account: account,
+      has: function(entry) { return textOf_(entry.row.from_account_id) === id || textOf_(entry.row.to_account_id) === id; },
+    };
   }
   if (key === HOME_ESSENTIAL || key === HOME_DISCRETIONARY) {
     return {
@@ -62,6 +73,14 @@ function transactionGroup_(value, context) {
 function groupTotalText_(group, rows, context, inDisplay, income, spending) {
   if (group.side === SPENDING_KIND) return 'out ' + context.money(spending, context.display, 0);
   if (group.side === INCOME_KIND) return 'in ' + context.money(income, context.display, 0);
+  // An account: what went into it and what came out, transfers among them, in its own currency.
+  if (group.side === TRANSACTION_GROUP_ACCOUNT) {
+    const id = String(group.account.id), currency = textOf_(group.account.currency_code);
+    const moved = function(side) {
+      return roundMoney_(rows.reduce(function(sum, entry) { return sum + (textOf_(entry.row[side + '_account_id']) === id ? Number(entry.row[side + '_amount']) || 0 : 0); }, 0));
+    };
+    return 'in ' + context.money(moved('to'), currency, 0) + ' \u00b7 out ' + context.money(moved('from'), currency, 0);
+  }
   let total = 0;
   rows.forEach(function(entry) {
     const back = textOf_(entry.row.subcategory_key) === HOME_WITHDRAW;

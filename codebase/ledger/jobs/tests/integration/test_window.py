@@ -175,16 +175,14 @@ def test_a_pruned_month_reads_from_postgres_exactly_as_the_sheet_showed_it(live,
     # What can be started from the list (Import statement, 0.29; Export, 0.32) is the sheet's: a month read from
     # Postgres is read-only and offers nothing.
     # Export joined Import statement in 0.32, and is the sheet's too.
-    # Select and Recently deleted joined them in 0.34, with what a selection can do (`bulk`) and what each row
+    # Select joined them in 0.34, with what a selection can do (`bulk`) and what each row
     # offers (its `actions`: Repeat). All of it is the sheet's too.
     actions = listed.pop("actions")
     # New transaction leads them since 0.39 (the form is part of Transactions), as the screen's primary button.
     assert actions[0] == {"key": "new", "label": "New transaction", "icon": "plus", "section": "add", "primary": True}
     assert actions[1] == {"key": "import", "label": "Import statement", "icon": "upload", "section": "import"}  # the upload icon since 0.41
-    assert [action["key"] for action in actions] == ["new", "import", "export", "select", "deleted"]
+    assert [action["key"] for action in actions] == ["new", "import", "export", "select"]
     assert listed.pop("bulk")["limit"] == 200
-    # Which of them a narrow screen folds under More (0.38) is the sheet's as well.
-    assert listed.pop("actions_menu") == {"label": "More", "icon": "more", "keys": ["import", "export", "select", "deleted"]}
     for answer in (listed, narrowed):
         for day in answer["days"]:
             for row in day["rows"]:
@@ -194,7 +192,6 @@ def test_a_pruned_month_reads_from_postgres_exactly_as_the_sheet_showed_it(live,
     del body["data"]["held"]
     del narrowed["actions"]
     del narrowed["bulk"]
-    del narrowed["actions_menu"]
     assert body["data"] == narrowed
 
     # The month picker's older months: July only, marked as held in Postgres.
