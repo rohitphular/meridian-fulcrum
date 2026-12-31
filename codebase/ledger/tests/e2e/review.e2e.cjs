@@ -76,7 +76,7 @@ test('the strip of figures is one height on every screen from 1280px, with notes
   for (const size of [DESKTOP, WIDE]) {
     const heights = {};
     // (Home has no strip since 0.56: its four figures stand beside their months.)
-    for (const key of ['accounts', 'budget', 'debts', 'recurring', 'goals', 'insights']) {
+    for (const key of ['accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'insights']) {
       await at(size, key);
       // (From 1500px the figures of Insights stand two by two beside its finding: 0.55.)
       if (key === 'insights' && size.width >= 1500) continue;

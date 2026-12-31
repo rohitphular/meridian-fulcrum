@@ -18,7 +18,7 @@ const { start, attempt, assertSound, TODAY, DESKTOP } = require('./support/harne
 const { importSamples } = require('./support/samples-import.cjs');
 
 const SIZES = [{ width: 320, height: 640 }, { width: 375, height: 812 }];
-const SECTIONS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
+const SECTIONS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
 
 let app;
 before(async () => {
@@ -137,7 +137,7 @@ for (const size of SIZES) {
       assert.equal(await shownIn(field), false, `Escape closes the form of ${key}`);
     }
     // An open row of every list that has them.
-    for (const key of ['accounts', 'recurring', 'goals', 'payees', 'beneficiaries', 'projects', 'categories']) {
+    for (const key of ['accounts', 'recurring', 'forecast', 'goals', 'payees', 'beneficiaries', 'projects', 'categories']) {
       await app.open(key);
       await page.click('#view .row.tap');
       await page.waitFor(`document.querySelector('#view .row.tap[aria-expanded="true"]') !== null`, { message: `a row of ${key} to open` });

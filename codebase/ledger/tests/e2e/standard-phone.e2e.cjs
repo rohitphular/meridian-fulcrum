@@ -14,7 +14,7 @@ after(async () => { await app?.stop(); });
 // ── On a phone (0.71) ─────────────────────────────────────────────────────────
 
 const PHONES = [{ width: 320, height: 700 }, PHONE, { width: 430, height: 930 }];
-const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights:categories', 'insights:flow', 'insights:split', 'insights:worth', 'insights:debt', 'insights:changes', 'explore',
+const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'insights:categories', 'insights:flow', 'insights:split', 'insights:worth', 'insights:debt', 'insights:changes', 'explore',
   'payees', 'beneficiaries', 'projects', 'categories', 'settings:general', 'settings:rates', 'settings:data', 'settings:security', 'settings:about'];
 const go = async section => { await app.page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: '${section}', exact: true } }))`); await app.settled(); };
 const seen = pattern => app.page.eval(`[...document.querySelectorAll('#view button, #view a, #view h2')].filter(n => n.getClientRects().length > 0 && ${pattern}.test(n.textContent)).map(n => n.textContent.trim())`);
@@ -42,7 +42,7 @@ for (const one of PHONES) test(`the title row at ${one.width}px has at most two 
     }
     // The first transaction stands high.
     await go('transactions');
-    assert.ok(await page.eval(`document.querySelector('#txList .card').getBoundingClientRect().top`) < 260, `the list at ${one.width}`);
+    assert.ok(await page.eval(`document.querySelector('#txList .card').getBoundingClientRect().top`) < 280, `the list at ${one.width}`);
     await page.click('.tx-act [data-mode="select"]'); await app.settled();
     assert.equal(await has('.tx-sel'), true);
     await page.click('[data-sel="done"]'); await app.settled();

@@ -426,7 +426,7 @@ test('under 1440px the toolbar\u2019s other actions are their icons alone, each 
 test('every amount is set in tabular figures, and each screen has at most one primary button', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  await app.visit(['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'], async (name, key) => {
+  await app.visit(['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'], async (name, key) => {
     await app.idle();
     const seen = await page.eval(`(() => { const view = document.getElementById('view'); const on = n => n.getBoundingClientRect().width > 0;
       const money = [...view.querySelectorAll('.amt, .big, .stat b, .strip dd b, .hero-side b, .head b, .bud-v, .ins-sv, td.n')].filter(on);

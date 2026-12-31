@@ -186,6 +186,9 @@ export const state = {
   // [{ key, value }] in the order they were made, so Escape takes back the last.
   explore: { status: 'idle', data: null, message: '', measure: '', by: '', span: '', filters: [] },
 
+  // Forecast (view_forecast, 0.83): `span` is how many days ahead, '' for the server's own.
+  forecast: { status: 'idle', data: null, message: '', span: '' },
+
   // Projects (view_projects, 0.61), as Beneficiaries: `mode` is null (a row's
   // actions), 'edit', 'close' or 'remove' (the row asks first) or 'new'.
   // `projectPage` is the page of one project in front of the list (view_project, 0.63); no id, no page.

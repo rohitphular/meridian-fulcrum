@@ -35,6 +35,10 @@
   .pay-filter .pick-l{flex:0 1 42%}
   .pay-filter .search{flex:1 1 0;min-width:0}
   .bud-set:not(.open){display:none}
+  /* Transactions has two choices: side by side, and the search under them. */
+  .tx-filter .tools-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tx-filter .tools-l>select{width:100%;min-width:0}
+  .tx-filter .tools-l>.search{grid-column:1/-1}
 
   /* ── Things of one group: equal columns over the whole width; an odd one out has its row ── */
   .home-top .legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin:0}

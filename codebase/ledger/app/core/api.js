@@ -460,6 +460,8 @@ export const LedgerAPI = {
   previewReconcile:   fields => _post({ action: 'preview_reconcile', ...fields }),
   saveReconciliation: fields => _post({ action: 'save_reconciliation', ...fields }),
 
+  // Forecast, since 0.83: `span` is '30', '60' or '90' days.
+  viewForecast:  (span = '') => _get(_filled({ action: 'view_forecast', span })),
   // Projects, since 0.61: `action` is create_, update_, close_, reopen_ or remove_project.
   viewProjects:  (filter = {}, quiet = false) => _get({ action: 'view_projects', ...filter }, quiet), viewProject: id => _get({ action: 'view_project', id }), viewExplore: asked => _get(_filled({ action: 'view_explore', ...asked })),
   changeProject: (action, fields) => _post({ action, ...fields }),

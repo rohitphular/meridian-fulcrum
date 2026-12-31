@@ -36,7 +36,7 @@ amount, account number, PIN or key.
 | 24 | Show Transactions on every account; Recurring's button has the same name | Owner | Live in 0.74 |
 | 25 | Nightly sync and backup | Owner, 31 December 2026 | Live in 0.81 |
 | 26 | Search across all months | Owner, 31 December 2026 | Live in 0.82 |
-| 27 | Cash forecast | Owner, 31 December 2026 | To do |
+| 27 | Cash forecast | Owner, 31 December 2026 | Live in 0.83 |
 | 28 | Debt payoff planner | Owner, 31 December 2026 | To do |
 | 29 | Money owed to you | Owner, 31 December 2026 | To do |
 | 30 | Price rises and yearly cost | Owner, 31 December 2026 | To do |

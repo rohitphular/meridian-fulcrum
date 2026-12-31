@@ -12,7 +12,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
-const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
+const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
 const TONES = ['b-neutral', 'b-positive', 'b-warning', 'b-danger', 'b-info'];
 
 let app, bare;
@@ -203,7 +203,7 @@ test('what explains a screen is behind the one disclosure, shut until asked for;
   const withHow = [];
   for (const size of [DESKTOP, PHONE]) {
     // (Home's two sentences of money and Accounts' small print are figures, said in words; they stay on the page.)
-    for (const key of ['transactions', 'budget', 'debts', 'recurring', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']) {
+    for (const key of ['transactions', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']) {
       await at(app, size, key);
       const now = await page.call(parts);
       const where = `${key} at ${size.width}px`;
@@ -228,7 +228,7 @@ test('what explains a screen is behind the one disclosure, shut until asked for;
   assert.ok((await page.eval(`document.querySelector('#view details.how .how-b').innerText`)).includes('Nothing is posted until you confirm it.'));
   await assertSound(page, 'Recurring with the disclosure open');
   // A book with nothing in it has nothing to explain.
-  for (const key of ['recurring', 'goals', 'payees', 'debts']) {
+  for (const key of ['recurring', 'forecast', 'goals', 'payees', 'debts']) {
     await at(bare, DESKTOP, key);
     assert.equal(await bare.page.eval(`document.querySelectorAll('#view details.how').length`), 0, key + ', empty');
   }

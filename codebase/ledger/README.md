@@ -1180,6 +1180,26 @@ To put a copy back: empty database with the migrations applied, then
 `\copy <table> from '<folder>/<table>.csv' csv header` for each file, `accounts` and
 the lists before what refers to them.
 
+### Forecast (0.83)
+
+What each bank and cash account is expected to hold over the next 30, 60 or 90 days
+(`view_forecast`, `api/forecast-core.gs`, `app/sections/forecast.js`). It starts from
+what the account holds now and adds:
+
+- every day of a recurring transaction that is still expected: not one that is
+  confirmed, recorded or skipped. One whose day has passed counts today;
+- a transaction already entered with a later date, on its own day.
+
+A transfer or a repayment moves both of its accounts. What arrives in another currency
+is at the latest rate. Spending on a card counts when the card is paid. Everyday
+spending is not in it, and the screen says so.
+
+An account is short when a **day ends** below zero. The screen names it with the day
+and the most it is short by, and **Alerts** does the same for the next 30 days.
+
+A recurring transaction that may be recorded already (same category, account and
+month, another amount) is left out for that day and named, so it is not counted twice.
+
 ### Every month in one list (0.82)
 
 **One month / All months** on Transactions decides how far the list, its search and its

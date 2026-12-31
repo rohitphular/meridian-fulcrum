@@ -399,3 +399,7 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .combo-l [aria-checked="true"] .tick{background:var(--teal);border-color:var(--teal);color:var(--on-teal)}
 /* A way out of a field's hint (Add a project, 0.69): on the line of its words, with the room below it to be pressed. */
 .hint>button.link[data-new-project]{display:inline-flex;align-items:flex-start;vertical-align:top;min-height:44px;margin-bottom:-14px;padding-block:0;font-size:inherit;line-height:inherit}
+
+/* Forecast (0.83): an account with what it holds now, what comes and goes, its lowest day and the last. */
+@media(min-width:1280px){.rt.rt-forecast{--rt-grid:minmax(0,1.5fr) repeat(3,minmax(96px,.8fr)) minmax(150px,1.2fr);--rt-end:136px}
+  .rt.rt-forecast .amt small{display:none}}

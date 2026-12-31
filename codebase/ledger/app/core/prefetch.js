@@ -30,6 +30,7 @@ const _VIEWS = {
   budget: month => LedgerAPI.viewBudget(month),
   debts: month => LedgerAPI.viewDebts(month),
   recurring: month => LedgerAPI.viewRecurring(month),
+  forecast: () => LedgerAPI.viewForecast(state.forecast.span),
   goals: () => LedgerAPI.viewGoals(),
   insights: () => LedgerAPI.viewInsight(state.insights.view, state.insights.span),
   payees: () => LedgerAPI.viewPayees(),
@@ -61,7 +62,7 @@ const _rounds = [
   () => [..._around(), ..._otherInsights()],
   () => [LedgerAPI.getOptions(), _VIEWS.home(_month()), _VIEWS.transactions(_month()), _VIEWS.accounts()],
   () => [_VIEWS.insights(), _VIEWS.recurring(_month()), _VIEWS.budget(_month()), _VIEWS.payees()],
-  () => [_VIEWS.debts(_month()), _VIEWS.goals(), _VIEWS.categories(), _VIEWS.beneficiaries(), _VIEWS.projects(), _VIEWS.explore()],
+  () => [_VIEWS.debts(_month()), _VIEWS.forecast(), _VIEWS.goals(), _VIEWS.categories(), _VIEWS.beneficiaries(), _VIEWS.projects(), _VIEWS.explore()],
 ];
 
 // What the first screen asks the moment someone has signed in: sent with the sign-in itself, so the session

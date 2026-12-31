@@ -59,12 +59,12 @@ function questions(w) {
     ['ping'], ['get_options'], ['view_categories'], ['check_lookups'], ['view_settings'], ['view_accounts'], ['view_transactions', { month: MONTH }], ['view_all_transactions', { q: 'a' }], ['view_months'],
     ['get_transaction', { id: tx }], ['match_payee', { name: 'Cor' }], ['view_payees'], ['view_beneficiaries'], ['view_home', { month: MONTH }], ['view_recurring', { month: MONTH }],
     ['view_debts', { month: MONTH }], ['view_budget', { month: MONTH }], ['check_balances'], ['check_reset'], ['view_reset'], ['view_report', { report_key: 'net-worth' }], ['view_import'], ['view_insights'],
-    ['view_insight'], ['export_transactions', { month: MONTH }], ['view_reconcile', { account_id: w.ids.current }], ['view_goals'], ['view_projects'], ['view_project', { id: w.ids.project }], ['view_explore'], ['view_attention'],
+    ['view_insight'], ['export_transactions', { month: MONTH }], ['view_reconcile', { account_id: w.ids.current }], ['view_goals'], ['view_forecast'], ['view_projects'], ['view_project', { id: w.ids.project }], ['view_explore'], ['view_attention'],
   ];
 }
 // The ones whose whole answer is kept.
 const KEPT = ['get_options', 'view_categories', 'view_settings', 'view_accounts', 'view_transactions', 'view_all_transactions', 'view_months', 'view_payees', 'view_beneficiaries', 'view_home', 'view_recurring',
-  'view_debts', 'view_budget', 'view_import', 'view_insights', 'view_insight', 'view_reconcile', 'view_goals', 'view_projects', 'view_project', 'view_explore', 'view_attention'];
+  'view_debts', 'view_budget', 'view_import', 'view_insights', 'view_insight', 'view_reconcile', 'view_goals', 'view_forecast', 'view_projects', 'view_project', 'view_explore', 'view_attention'];
 // The most Spreadsheet calls a GET may make with nothing cached: one to open, then two per tab (find it, read it).
 const MOST_TABS = 14;
 

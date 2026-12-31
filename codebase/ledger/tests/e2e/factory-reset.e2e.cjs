@@ -62,7 +62,7 @@ test('with the words and the PIN everything goes, on the sheet and on this devic
   await app.says('#resetCard', 'The database will be cleared at the next sync');
   for (const size of [DESKTOP, PHONE]) {
     await page.setViewport(size.width, size.height);
-    for (const key of ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']) { await app.open(key); await app.settled(); await assertSound(page, `${key}, empty, at ${size.width}px`); }
+    for (const key of ['home', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']) { await app.open(key); await app.settled(); await assertSound(page, `${key}, empty, at ${size.width}px`); }
   }
   assert.equal(app.calls('factory_reset').length, 2);
 }));

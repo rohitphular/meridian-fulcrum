@@ -67,6 +67,7 @@ function readPlans_() {
     view_insights:             kept(book),
     view_insight:              kept(book),
     view_reconcile:            kept(book),
+    view_forecast:             kept(book),
     view_goals:                kept(book),
     view_projects:             kept(book),
     view_project:              kept(book),

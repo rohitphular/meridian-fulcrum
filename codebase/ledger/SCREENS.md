@@ -55,7 +55,7 @@ the figures it changes. On Transactions the note on converted amounts is under t
 - The title row holds the title and at most two icons: a + for what the screen adds, and "..." for the rest, which opens over the page.
   An empty screen has the wide button with its words instead. New transaction is in the dock.
 - The content starts as high as it can: one row of controls between the title and the figures or the list. Explore has four choices, two by
-  two; Insights has its two one above the other, so a long name is read whole; Categories has its types and then the search.
+  two; Transactions has two side by side and then the search; Insights has its two one above the other, so a long name is read whole; Categories has its types and then the search.
 - No Import and no Export: a file is on a computer.
 
 ## Words
@@ -78,6 +78,7 @@ An icon is drawn once, in `_shared/icons.js`, and has one meaning. Three lists a
 | Budget, a target | target |
 | Debts, a liability | down |
 | Recurring | repeat |
+| Forecast | ahead |
 | Goals | flag |
 | Insights | bars |
 | Explore | compass |

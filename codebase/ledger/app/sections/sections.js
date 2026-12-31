@@ -19,6 +19,7 @@ import { renderBudget } from './budget.js';
 import { renderCategories } from './categories.js';
 import { renderDebts } from './debts.js';
 import { renderExplore } from './explore.js';
+import { renderForecast } from './forecast.js';
 import { renderGoals } from './goals.js';
 import { renderHome } from './home.js';
 import { renderInsights } from './insights.js';
@@ -36,6 +37,7 @@ export const SECTIONS = [
   { key: 'budget', label: 'Budget', icon: 'target', render: renderBudget, month: true, sheetOnly: true },
   { key: 'debts', label: 'Debts', icon: 'down', render: renderDebts, month: true, sheetOnly: true },
   { key: 'recurring', label: 'Recurring', icon: 'repeat', render: renderRecurring, month: true, sheetOnly: true },
+  { key: 'forecast', label: 'Forecast', icon: 'ahead', render: renderForecast },
   { key: 'goals', label: 'Goals', icon: 'flag', render: renderGoals },
   { key: 'insights', label: 'Insights', icon: 'bars', render: renderInsights },
   { key: 'explore', label: 'Explore', icon: 'compass', render: renderExplore },
