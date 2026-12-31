@@ -13,7 +13,8 @@ import json
 import sys
 import tempfile
 import urllib.request
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -61,7 +62,6 @@ def copy(script_url: str, door: str) -> None:
     from sheets.backend import SheetBackend
     from sync.run import Sources, run_sync
     from tests.integration.conftest import _LiveSheet, database, postgres_cluster
-    from tests.support import no_rates
 
     def ask(path: str) -> dict[str, Any]:
         with urllib.request.urlopen(door + path, timeout=30) as response:
@@ -69,6 +69,11 @@ def copy(script_url: str, door: str) -> None:
 
     def now() -> datetime:
         return datetime.fromisoformat(ask("/clock")["now"])
+
+    def rates(first: date, last: date, codes: list[str]) -> dict[date, dict[str, Decimal]]:
+        # A whole set for every day asked for, as the real source would find: a gram of gold in each currency.
+        price = {"GBP": Decimal("91.50"), "INR": Decimal("10792.43")}
+        return {first + timedelta(days=n): {code: price[code] for code in codes if code in price} for n in range((last - first).days + 1)}
 
     cluster = postgres_cluster.__wrapped__()
     with tempfile.TemporaryDirectory(prefix="ledger-release-") as backups:
@@ -78,7 +83,7 @@ def copy(script_url: str, door: str) -> None:
                 for line in sys.stdin:
                     if line.strip() == "sync":
                         backend = SheetBackend(script_url, lambda: ask("/session")["token"], ask("/session")["secret"])
-                        steps = run_sync(Sources(connect=connect, sheet=lambda: _LiveSheet(door), backend=lambda: backend, rates=no_rates, now=now, backups=Path(backups)))
+                        steps = run_sync(Sources(connect=connect, sheet=lambda: _LiveSheet(door), backend=lambda: backend, rates=rates, now=now, backups=Path(backups)))
                         say([{"name": step["name"], "text": step["text"], "done": step["status"] == "done"} for step in steps])
                     elif line.strip() == "look":
                         say(look(connect(), now()))

@@ -7,6 +7,16 @@ const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts'
 module.exports = (steps, me) => {
   const { app, page } = me;
 
+  // Every figure of the run is in pounds.
+  me.inPounds = async () => {
+    await app.openSettings('general');
+    if ((await me.text('#setPane')).includes('Display currency GBP')) return;
+    await page.click('#setPane [data-edit="display_currency"]');
+    await me.pick('#setValue', 'GBP');
+    await me.send('#setSave');
+    await me.shows('#setPane', ['Display currency GBP']);
+  };
+
   steps.add('unlock with the PIN', {}, async () => {
     await page.goto(me.site.pageUrl);
     await page.locate('#pinInput');
@@ -26,6 +36,7 @@ module.exports = (steps, me) => {
     await page.click('#resetYes');
     await page.waitFor(`performance.timeOrigin !== ${loaded}`, { message: 'the page to start afresh after the reset', timeout: 300000 });
     await app.settled();
+    await me.inPounds();
   });
 
   steps.add('every screen is empty and says what to do', { needs: ['factory reset: the wrong words leave the button off, then everything goes'] }, async () => {

@@ -39,6 +39,8 @@ module.exports = (steps, me) => {
         await me.pick('#insSpan', span);
         await me.quiet();
         await me.shows('#view', figures);
+        // (A month with nothing in it, once it has left the sheet, is not a missing one.)
+        if (synced) assert.doesNotMatch(await me.text('#view'), /No figures for/);
         if (looking) await me.look(`insights ${view} ${span}`);
       }
     }

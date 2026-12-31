@@ -38,7 +38,6 @@ module.exports = (steps, me) => {
     await me.showMonth(1);
     await me.shows('#view', ['Left over \u00a31,070', 'Income \u00a32,500', 'Spending \u00a31,030']);
     await me.insights({ looking: false, synced: true });
-    assert.doesNotMatch(await me.text('#view'), /No figures for/, 'an empty month is not a missing one');
     await me.explore();
     await me.open('home');
     await me.showMonth(2);

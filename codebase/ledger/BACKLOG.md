@@ -443,7 +443,7 @@ part of a release.
 **Where it stands (31 December 2026):** built in `e2e-testing/` (its README is the guide). On the made-up copy it passes in
 full at both sizes, also with the date set to 1 January and 1 March. A wrong share in net worth and a button over
 another were put in on purpose and each failed at the step it belongs to. Its way to the live app was tried up to the PIN.
-**Still to do:** `node e2e-testing/run.cjs`, started by the owner, with PostgreSQL running and before real data goes in.
+**Still to do:** `caffeinate -i node e2e-testing/run.cjs`, started by the owner, with PostgreSQL running and before real data goes in.
 
 ## 18. No Import or Export on a phone
 

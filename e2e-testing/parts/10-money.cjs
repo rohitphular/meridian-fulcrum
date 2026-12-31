@@ -71,10 +71,13 @@ module.exports = (steps, me) => {
       assert.ok(said.startsWith(sign), `net worth is ${said}`);
       return me.number(said);
     };
-    const rupees = await display('INR', '\u20b9');
-    const wanted = me.netWorth() * me.kept.rate;
-    assert.ok(Math.abs(rupees - wanted) < wanted * 0.0005, `net worth in rupees is ${rupees}, the rate shown gives ${wanted.toFixed(0)}`);
-    await me.look('accounts, in rupees');
+    // Whatever goes wrong in rupees, the rest of the run is in pounds: a reset does not put this setting back.
+    try {
+      const rupees = await display('INR', '\u20b9');
+      const wanted = me.netWorth() * me.kept.rate;
+      assert.ok(Math.abs(rupees - wanted) < wanted * 0.0005, `net worth in rupees is ${rupees}, the rate shown gives ${wanted.toFixed(0)}`);
+      await me.look('accounts, in rupees');
+    } catch (error) { await page.reload(); await app.settled(); await me.inPounds(); throw error; }
     near(String(await display('GBP', '\u00a3')), me.netWorth(), 'net worth in pounds again');
   });
 

@@ -11,6 +11,8 @@ function hands(app, now) {
   let last = 0;
   page.browser.connection.listeners.add(({ sessionId, method, params }) => {
     if (sessionId !== page.sessionId) return;
+    // Another page: what the last one had asked for was cut off, and is never said to have ended.
+    if (method === 'Page.frameNavigated' && params.frame.parentId === undefined) { waiting.clear(); last = Date.now(); }
     if (method === 'Network.requestWillBeSent' && /\/exec(\?|$)/.test(params.request.url)) { waiting.add(params.requestId); last = Date.now(); }
     if (method === 'Network.loadingFinished' || method === 'Network.loadingFailed') { if (waiting.delete(params.requestId)) last = Date.now(); }
   });

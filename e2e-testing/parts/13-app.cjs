@@ -69,6 +69,8 @@ module.exports = (steps, me) => {
 
   steps.add('app problems: one the page ran into is listed, and cleared', { needs: [BOOK] }, async () => {
     await page.eval(`setTimeout(() => { throw new Error('Release test: made on purpose'); }, 0)`);
+    // The app sends it to the server by itself: loading again before that is done would lose it.
+    await new Promise(done => setTimeout(done, 500));
     await me.quiet();
     me.complaints();
     await page.reload(); await app.settled();
