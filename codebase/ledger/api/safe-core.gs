@@ -1,0 +1,154 @@
+// =============================================================================
+// LEDGER — Safe to spend (0.90): what the everyday accounts can spare before
+// the next pay day, and what that is a day. On Home, for this month only.
+// It is the forecast (forecast_, forecast-core.gs) read for one question, so
+// the two screens never differ: the everyday accounts together, day by day
+// from today to the day before pay, and the least they hold at the end of any
+// of those days. What is above zero then can be spent and every expected
+// payment still be met.
+// Which accounts are for everyday spending, and which income is pay, are
+// settings; with neither chosen it is the largest income in Recurring, and the
+// account that income is paid into. Nothing is stored.
+// =============================================================================
+
+const SAFE_ICON = 'wallet';
+const SAFE_GO = 'forecast';
+// How many months ahead the next pay day is looked for (a yearly income is not pay).
+const SAFE_MONTHS_AHEAD = 4;
+
+// { accounts, pay, account_ids, pay_id, options }: the accounts that count and
+// the recurring income that is pay (null when there is none).
+function safeChoices_(accounts, recurring, display, today) {
+  const open = accounts.filter(function(row) { return isActive_(row) && accountTypeKey_(row) === CASH_BANK_TYPE; });
+  const isOpen = function(id) { return open.some(function(row) { return String(row.id) === id; }); };
+  const categories = categoryIndex_();
+  const incomes = recurring.filter(function(row) {
+    const category = categories[textOf_(row.subcategory_key)];
+    return isActive_(row) && category !== undefined && textOf_(category.kind_key) === INCOME_KIND && isOpen(textOf_(row.to_account_id))
+      && (dayText_(row.end_on) === '' || dayText_(row.end_on) > today);
+  });
+  const byId = {};
+  accounts.forEach(function(row) { byId[String(row.id)] = row; });
+  const worth = function(row) {
+    const amount = Number(row.amount) || 0;
+    try { return convert_(amount, textOf_(byId[textOf_(row.to_account_id)].currency_code), display, today); }
+    catch (error) { if (error.message !== 'no_rate') throw error; return 0; }
+  };
+  const largest = incomes.slice().sort(function(a, b) { return worth(b) - worth(a) || (textOf_(a.name) < textOf_(b.name) ? -1 : 1); })[0];
+  const chosenPay = settingValue_('pay_income');
+  const asked = incomes.filter(function(row) { return String(row.id) === chosenPay; })[0];
+  const pay = asked !== undefined ? asked : largest === undefined ? null : largest;
+  const chosen = settingValue_('everyday_accounts').split(',').filter(isOpen);
+  const current = open.filter(function(row) { return textOf_(row.subtype_key) === 'current'; });
+  const fallback = pay !== null ? open.filter(function(row) { return String(row.id) === textOf_(pay.to_account_id); }) : current.length > 0 ? current : open;
+  return {
+    open: open, incomes: incomes, pay: pay, pay_by_default: asked === undefined,
+    accounts: chosen.length > 0 ? open.filter(function(row) { return chosen.indexOf(String(row.id)) !== -1; }) : fallback,
+    accounts_by_default: chosen.length === 0,
+  };
+}
+
+// The first day after today this income is expected on, or ''.
+function nextPayDay_(pay, today) {
+  if (pay === null) return '';
+  let month = today.slice(0, 7);
+  for (let i = 0; i < SAFE_MONTHS_AHEAD; i++) {
+    const day = occurrencesIn_(pay, month).filter(function(one) { return one > today; })[0];
+    if (day !== undefined) return day;
+    month = nextMonth_(month);
+  }
+  return '';
+}
+
+// The card of Home, or null when there is no open bank or cash account. Only
+// what is before `until` counts: pay itself is not there to be spent yet.
+function safeToSpend_(accounts, recurring, display, today, money) {
+  const choices = safeChoices_(accounts, recurring, display, today);
+  if (choices.accounts.length === 0) return null;
+  const payDay = nextPayDay_(choices.pay, today);
+  const until = payDay !== '' ? payDay : nextMonth_(today.slice(0, 7)) + '-01';
+  const days = daysBetween_(today, until);
+  const found = forecast_(accounts, recurring, today, days);
+  const unrated = found.unrated.slice();
+  const ids = choices.accounts.map(function(row) { return String(row.id); });
+  const inDisplay = function(amount, currency) {
+    try { return roundMoney_(convert_(amount, currency, display, today)); }
+    catch (error) { if (error.message !== 'no_rate') throw error; if (unrated.indexOf(currency) === -1) unrated.push(currency); return 0; }
+  };
+  const counted = function(one) { return ids.indexOf(String(one.row.id)) !== -1; };
+  let held = 0;
+  found.accounts.filter(counted).forEach(function(one) { held = roundMoney_(held + inDisplay(one.now, textOf_(one.row.currency_code))); });
+
+  // The days to the one before pay, each as it ends; the first of the lowest is what counts.
+  const byDay = {};
+  found.moves.forEach(function(move) {
+    if (!counted(move.account) || move.on >= until) return;
+    if (byDay[move.on] === undefined) byDay[move.on] = [];
+    byDay[move.on].push(inDisplay(move.amount, textOf_(move.account.row.currency_code)));
+  });
+  const order = Object.keys(byDay).sort();
+  let running = held, low = held, lowOn = today, out = 0, into = 0, payments = 0, sumOut = 0, sumIn = 0, seen = 0;
+  order.forEach(function(day) {
+    byDay[day].forEach(function(amount) {
+      running = roundMoney_(running + amount);
+      if (amount < 0) { sumOut = roundMoney_(sumOut - amount); seen++; } else sumIn = roundMoney_(sumIn + amount);
+    });
+    // Never more than is held: income due today that is not recorded yet may not be there.
+    if (running < low) { low = running; lowOn = day; out = sumOut; into = sumIn; payments = seen; }
+  });
+  const later = order.some(function(day) { return day > lowOn; });
+  const short = low < 0;
+  // Never said to be more than it is: whole units, rounded down.
+  const spare = short ? 0 : Math.floor(low), daily = Math.floor(spare / Math.max(1, days));
+  const whole = function(amount) { return money(amount, display, 0); };
+  const dayName = function(day) { return shortDay_(day).split(' ').slice(0, 2).join(' '); };
+  const named = payDay !== '' ? 'pay on ' + dayName(payDay) : 'the end of ' + monthOption_(today.slice(0, 7)).label.split(' ')[0];
+  const names = choices.accounts.map(function(row) { return textOf_(row.name); });
+  const card = {
+    title: 'Safe to spend', icon: SAFE_ICON, go: SAFE_GO, go_label: 'Open Forecast',
+    amount: amountText_(spare), text: whole(spare), tone: short ? 'neg' : '',
+    line: short ? whole(Math.ceil(-low)) + ' short ' + (lowOn === today ? 'today' : 'on ' + dayName(lowOn)) + ', before ' + named
+        : 'until ' + named + (days > 1 && daily > 0 ? ' \u00b7 ' + whole(daily) + ' a day' : ''),
+    rows: [
+      { key: 'held', label: names.length === 1 ? 'In ' + names[0] : 'In ' + names.length + ' accounts', text: money(held, display) },
+      { key: 'out', label: later ? (lowOn === today ? 'Going out today' : 'Going out by ' + dayName(lowOn)) : payDay !== '' ? 'Going out before pay' : 'Going out this month', text: out === 0 ? 'nothing' : money(-out, display), note: payments === 0 ? '' : countText_(payments, 'payment', 'payments') },
+    ].concat(into === 0 ? [] : [{ key: 'in', label: later ? 'Coming in by then' : 'Coming in before then', text: '+' + money(into, display), note: '' }]),
+    note: unrated.length > 0 ? 'There is no exchange rate for ' + unrated.join(', ') + ', so those amounts are left out.'
+        : found.unsure.length > 0 ? found.unsure.join(', ') + (found.unsure.length === 1 ? ' may be recorded already, so it is not counted.' : ' may be recorded already, so they are not counted.') : '',
+    hint: choices.pay === null ? 'Add your pay to Recurring and this runs to your next pay day.' : '',
+  };
+  if (choices.pay === null) card.hint_link = { label: 'Open Recurring', icon: RECURRING_ICON, section: 'recurring' };
+  return card;
+}
+
+// The two rows of Settings → Preferences: which accounts, and which income.
+// The empty choice is the one worked out above, and says what that is.
+function safeSettingRows_(today) {
+  const accounts = existingSheet_(ACCOUNTS_SHEET) === null ? [] : readAccounts_();
+  const recurring = existingSheet_(RECURRING_SHEET) === null ? [] : readRecurring_();
+  const choices = safeChoices_(accounts, recurring, settingValue_('display_currency'), today);
+  const names = choices.accounts.map(function(row) { return textOf_(row.name); });
+  const auto = function(text, byDefault) { return text + (byDefault && text !== '' ? ' (chosen for you)' : ''); };
+  return {
+    everyday_accounts: {
+      value: choices.accounts.map(function(row) { return String(row.id); }).join(','),
+      text: auto(names.join(', '), choices.accounts_by_default) || 'No bank or cash account yet',
+      options: choices.open.map(function(row) { return { value: String(row.id), label: textOf_(row.name) }; }),
+      hint: 'Safe to spend on Home counts what is in these.',
+    },
+    pay_income: {
+      value: choices.pay === null ? '' : String(choices.pay.id),
+      text: auto(choices.pay === null ? '' : textOf_(choices.pay.name), choices.pay_by_default) || 'No income in Recurring yet',
+      options: choices.incomes.map(function(row) { return { value: String(row.id), label: textOf_(row.name) }; }),
+      hint: 'Safe to spend runs to the next day this is due.',
+    },
+  };
+}
+
+// What may be stored for either: ids that are there to choose; null for anything else.
+function cleanSafeSetting_(key, text) {
+  const options = safeSettingRows_(todayText_())[key].options.map(function(one) { return one.value; });
+  const asked = text === '' ? [] : text.split(',').map(function(id) { return id.trim(); });
+  if (!asked.every(function(id) { return options.indexOf(id) !== -1; })) return null;
+  return key === 'pay_income' ? (asked.length > 1 ? null : asked.join('')) : options.filter(function(id) { return asked.indexOf(id) !== -1; }).join(',');
+}

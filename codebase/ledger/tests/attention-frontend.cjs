@@ -158,7 +158,7 @@ test('on Home: what needs attention is not there any more, only the Goals card, 
   await p.showHome();   // what main.js does on lg:attention when Home is showing
   const html = p.html();
   // Since 0.56 the month's two boxes lead, side by side, and the goals are among the cards under them.
-  assert.match(html, /^<div id="homeRoot"><div class="ph">[\s\S]*?<\/div><div class="home-top"><div class="card hero home-hero">/);
+  assert.match(html, /^<div id="homeRoot"><div class="ph">[\s\S]*?<\/div><section class="card home-safe"[\s\S]*?<\/section><div class="home-top"><div class="card hero home-hero">/);
   assert.ok(html.indexOf('home-hero') < html.indexOf('home-tiles') && html.indexOf('home-tiles') < html.indexOf('class="home-low"') && html.indexOf('class="home-low"') < html.indexOf('home-goals'));
   assert.equal(html.includes('att-row'), false);
   // The main page wires it: Home and Alerts are drawn again when the answer arrives.

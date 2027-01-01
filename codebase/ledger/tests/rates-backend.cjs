@@ -207,6 +207,8 @@ test('view_settings before anything is stored gives defaults and no rates', () =
   assert.deepEqual(data.settings.map(s => [s.key, s.value, s.text, s.input]), [
     ['display_currency', 'GBP', 'GBP', 'choice'],
     ['home_timezone', 'Europe/London', 'Europe/London', ''],
+    ['everyday_accounts', '', 'No bank or cash account yet', ''],
+    ['pay_income', '', 'No income in Recurring yet', ''],
   ]);
   assert.deepEqual(data.settings[0].options.map(o => o.value), ['GBP', 'INR', 'XAU']);
   assert.deepEqual(data.header, { display_currency: 'GBP', note: '' });
@@ -270,7 +272,7 @@ test('Rates names the dates that have no rate, and says what the daily fetch is 
   assert.equal(data.rates.can_fetch, true);
   assert.deepEqual([data.card_words.rates.missing_label, data.card_words.rates.daily_row_label, data.card_words.rates.as_of_label, data.card_words.rates.latest_title], ['Dates with no rate', 'Daily fetch', 'Latest rates', 'What each currency is worth']);
   // No fixed rate anywhere: the settings are the two there always were.
-  assert.deepEqual(data.settings.map(row => row.key), ['display_currency', 'home_timezone']);
+  assert.deepEqual(data.settings.map(row => row.key), ['display_currency', 'home_timezone', 'everyday_accounts', 'pay_income']);
 });
 
 test('update_setting saves, updates in place and reaches the header', () => {

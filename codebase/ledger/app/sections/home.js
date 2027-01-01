@@ -31,6 +31,7 @@ export function homePage(h, attention = null) {
   // money went, the longer history and the goals.
   return pageHead(d.title)
     + (d.note === '' ? '' : warning(d.note, d.note_link))
+    + safeCard(d.safe)
     + `<div class="home-top">${_hero(d)}${tilesCard(d.tiles)}</div>`
     + cardsNote(d.cards_paid)
     + cardsNote(d.rounding)
@@ -102,6 +103,18 @@ export function earlierCard(d, mode) {
     + (words.old ? message('warn', words.old_text) : '')
     + (words.note === '' ? '' : message('warn', words.note))
     + `<div class="scroll" tabindex="0" role="region" aria-label="${esc(words.title)}"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
+
+// What can be spent before the next pay day, first on the screen (0.90): the figure and its line, then what it is made
+// of. Nothing from a server that sends none, or on a month that is not this one.
+export function safeCard(safe) {
+  if (safe === null || typeof safe !== 'object' || typeof safe.text !== 'string' || !Array.isArray(safe.rows)) return '';
+  const link = safe.hint_link ?? null;
+  return `<section class="card home-safe" aria-label="${esc(safe.title)}">`
+    + _link(safe.go, 'hero-main', `<span class="eyebrow">${esc(safe.title)}</span><b class="big ${esc(safe.tone)}">${esc(safe.text)}</b><span class="safe-line${safe.tone === 'neg' ? ' neg' : ''}">${esc(safe.line)}</span>`)
+    + `<dl class="safe-rows">${safe.rows.map(row => `<div><dt>${esc(row.label)}${(row.note ?? '') === '' ? '' : ` <small>${esc(row.note)}</small>`}</dt><dd>${esc(row.text)}</dd></div>`).join('')}</dl>`
+    + (safe.note === '' ? '' : `<p class="hint">${esc(safe.note)}</p>`)
+    + (safe.hint === '' ? '' : `<p class="hint">${esc(safe.hint)}${link === null ? '' : ` <button type="button" class="link"${_go(link.section)}>${esc(link.label)}</button>`}</p>`) + '</section>';
 }
 
 // Left over leads, net worth beside it; under them the bar with its legend,

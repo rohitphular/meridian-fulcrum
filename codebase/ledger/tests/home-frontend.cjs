@@ -64,6 +64,18 @@ test('Home is the first section and the default, a month screen, with an icon th
   assert.ok(read('app/core/nav.js').includes('const asked = _byKey(key) ?? SECTIONS[0];'));
 });
 
+test('Safe to spend is the first card, in the server’s words; none from a server that sends none or on another month (0.90)', async () => {
+  const { homePage, safeCard } = await load('app/sections/home.js');
+  const { runtime, home } = server(), safe = home().safe;
+  const html = homePage({ status: 'ok', data: home(), message: '' });
+  assert.ok(html.indexOf('home-safe') > 0 && html.indexOf('home-safe') < html.indexOf('home-top'));
+  assert.ok(text(safeCard(safe)).startsWith(`Safe to spend ${safe.text} ${safe.line} In Example Bank`), text(safeCard(safe)));
+  assert.ok(safeCard(safe).includes('data-go="recurring">Open Recurring'), 'no pay is set up: where to add it');
+  assert.equal(safeCard(null) + safeCard(undefined) + safeCard({ text: 1 }), '');
+  assert.ok(!homePage({ status: 'ok', data: runtime.get({ action: 'view_home', month: '2026-11' }).data, message: '' }).includes('home-safe'));
+  assert.ok(safeCard({ ...safe, title: '<b>', line: '<i>', note: '<u>' }).includes('&lt;b&gt;'));
+});
+
 test('the page from a real answer: the month as title, left over and net worth, the bar and legend, four tiles, the warning, and where it went', async () => {
   const { homePage, homeReadable } = await load('app/sections/home.js');
   const data = server().home();

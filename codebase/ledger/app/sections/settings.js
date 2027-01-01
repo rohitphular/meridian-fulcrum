@@ -7,7 +7,7 @@ import { pageHead, card, message, button, icon, showMsg } from '../core/ui.js';
 import { loadSettings } from '../core/header.js';
 import { trailOf } from '../core/trail.js';
 import { syncCard, underSection, _loadSync, _syncNow } from './settings-sync.js';
-import { preferencesCard, ratesCard, securityCard, connectionCard, importCard, problemsCard } from './settings-cards.js';
+import { manyChosen, preferencesCard, ratesCard, securityCard, connectionCard, importCard, problemsCard } from './settings-cards.js';
 import { resetCard, resetTyped, openReset, closeReset, sendReset } from './settings-reset.js';
 
 // Settings is a list of sections (0.53), each one word, and the cards of the
@@ -159,10 +159,14 @@ async function _clearProblems() {
   document.dispatchEvent(new CustomEvent('lg:reload'));
 }
 
+// The field of the setting being changed: one control, or the first of several ticks.
+const _field = () => el('setValue') ?? el('setMany')?.querySelector('input') ?? null;
+
 async function _save(key) {
-  if (_sending || el('setValue') === null) return;
+  const field = _field();
+  if (_sending || field === null) return;
   _sending = true;
-  const response = await LedgerAPI.updateSetting(key, el('setValue').value);
+  const response = await LedgerAPI.updateSetting(key, field.id === 'setValue' ? field.value : manyChosen());
   _sending = false;
   if (response.ok !== true) { showMsg(response.message, 'warn'); return; }
   showMsg('Saved.');
@@ -189,7 +193,7 @@ function _attachEvents() {
     if (b.id === 'lockNow') { lockNow(); return; }
     if (b.id === 'connectionRetry') { _checkConnection(); return; }
     if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
-    if (b.dataset.edit !== undefined) { state.settings.editing = b.dataset.edit; state.settings.draft = null; _repaint(); el('setValue').focus(); return; }
+    if (b.dataset.edit !== undefined) { state.settings.editing = b.dataset.edit; state.settings.draft = null; _repaint(); _field()?.focus(); return; }
     if (b.id === 'setCancel') { state.settings.editing = null; state.settings.draft = null; _repaint(); return; }
     if (b.id === 'setSave') { _save(b.dataset.key); return; }
     if (b.id === 'settingsRetry') { state.settings.status = 'idle'; _repaint(); return; }
@@ -211,7 +215,7 @@ function _attachEvents() {
   });
   // What is typed in the setting's field is kept as it is typed; Enter saves
   // it (Escape closes it: see nav.js).
-  const typed = e => { if (e.target.id === 'setValue') state.settings.draft = e.target.value; else resetTyped(state.settings); };
+  const typed = e => { if (e.target.id === 'setValue') state.settings.draft = e.target.value; else if (e.target.dataset.many !== undefined) state.settings.draft = manyChosen(); else resetTyped(state.settings); };
   el('setRoot').addEventListener('input', typed);
   el('setRoot').addEventListener('change', typed);
   el('setRoot').addEventListener('keydown', e => {

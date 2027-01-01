@@ -1,5 +1,5 @@
 import { state } from '../core/state.js';
-import { esc } from '../core/utils.js';
+import { el, esc } from '../core/utils.js';
 import { readSession } from '../core/auth.js';
 import { cardHead, badge, card, message, button, facts, icon } from '../core/ui.js';
 import { about } from './settings-sync.js';
@@ -37,12 +37,17 @@ function _editor(row) {
   const value = typeof state.settings.draft === 'string' ? state.settings.draft : row.value;
   const hinted = typeof row.hint === 'string' && row.hint !== '';
   const tied = hinted ? ' aria-describedby="setHint"' : '';
-  const field = row.input === 'choice'
+  const field = row.input === 'many' ? _many(row, value.split(','), tied) : row.input === 'choice'
     ? `<select id="setValue" aria-label="${esc(row.label)}"${tied}>${row.options.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
     : `<input id="setValue" inputmode="decimal" autocomplete="off" aria-label="${esc(row.label)}"${tied} enterkeyhint="done" value="${esc(value)}">`;
   return `<div class="ctl">${field}${button('Save', { id: 'setSave', iconName: 'check', variant: 'primary', data: { key: row.key } })}${button('Cancel', { id: 'setCancel', iconName: 'x' })}</div>`
     + (hinted ? `<p class="hint" id="setHint">${esc(row.hint)}</p>` : '');
 }
+
+// Several of a list: a tick each (0.90). What is ticked is kept and sent as the values with commas between.
+const _many = (row, chosen, tied) => `<fieldset class="set-many" id="setMany"${tied}><legend class="vh">${esc(row.label)}</legend>`
+  + `${row.options.map(o => `<label><input type="checkbox" data-many="${esc(o.value)}"${chosen.includes(o.value) ? ' checked' : ''}>${esc(o.label)}</label>`).join('')}</fieldset>`;
+export const manyChosen = () => [...(el('setMany')?.querySelectorAll('input[data-many]') ?? [])].filter(box => box.checked).map(box => box.dataset.many).join(',');
 
 // ── Exchange rates ────────────────────────────────────────────────────────────
 

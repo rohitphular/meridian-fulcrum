@@ -335,6 +335,7 @@ test('a phone shows the trail as one link back to the place above', attempt(() =
   const box = await page.eval(`(() => { const r = document.querySelector('#view .ph .crumbs li:nth-last-child(2) a').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
   assert.ok(box.h >= 44, `the link back is ${box.h}px tall`);
   await page.click('#view .ph .crumbs li:nth-last-child(2) a');
+  await page.locate('#setNav');
   await app.settled();
   assert.deepEqual([await heading(), await page.eval(`document.getElementById('setNav') !== null`)], ['Settings', true]);
   await go('insights:beneficiaries');

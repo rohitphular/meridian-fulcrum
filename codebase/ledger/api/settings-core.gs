@@ -8,6 +8,9 @@ function settingDefs_() {
   return {
     display_currency: { label: 'Display currency', fallback: 'GBP', input: 'choice' },
     home_timezone:    { label: 'Home timezone', fallback: 'Europe/London', input: '' },
+    // Safe to spend (safe-core.gs, 0.90): empty is the choice the server makes.
+    everyday_accounts: { label: 'Everyday accounts', fallback: '', input: 'many' },
+    pay_income:        { label: 'Pay', fallback: '', input: 'choice' },
   };
 }
 
@@ -80,6 +83,7 @@ function cleanSetting_(key, value) {
     return activeCurrencies_().some(function(row) { return String(row.currency_code).trim() === text; }) ? text : null;
   }
   if (key === 'home_timezone') return isUsableTimezone_(text) ? text : null;
+  if (key === 'everyday_accounts' || key === 'pay_income') return cleanSafeSetting_(key, text);
   return null;
 }
 
@@ -164,9 +168,14 @@ function viewSettings_() {
     display_currency: settings.display_currency,
     home_timezone: settings.home_timezone,
   };
+  const safe = safeSettingRows_(today);
   const rows = Object.keys(defs).map(function(key) {
     const row = { key: key, label: defs[key].label, value: settings[key], text: text[key], input: defs[key].input };
     if (key === 'display_currency') row.options = currencies.map(function(c) { return { value: String(c.currency_code).trim(), label: String(c.currency_code).trim() + ' · ' + String(c.currency_value) }; });
+    if (safe[key] !== undefined) {
+      Object.assign(row, safe[key]);
+      if (row.options.length === 0) row.input = '';   // nothing to choose from yet
+    }
     return row;
   });
 

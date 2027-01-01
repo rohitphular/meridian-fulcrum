@@ -444,14 +444,15 @@ test('every amount is set in tabular figures, and each screen has at most one pr
 test('Home leads with two boxes of one size, side by side from 1100px and one under the other below that; the cards follow under both', attempt(() => app, async () => {
   const page = app.page;
   const boxes = () => page.eval(`(() => { const b = s => { const n = document.querySelector(s); if (n === null) return null; const r = n.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
-    return { hero: b('.home-hero'), tiles: b('.home-tiles'), low: b('.home-low'), view: b('#view'), over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      cut: [...document.querySelectorAll('.home-top b, .home-top small, .ht-l')].filter(n => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map(n => n.textContent) }; })()`);
+    return { safe: b('.home-safe'), hero: b('.home-hero'), tiles: b('.home-tiles'), low: b('.home-low'), view: b('#view'), over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      cut: [...document.querySelectorAll('.home-safe b, .home-safe small, .home-top b, .home-top small, .ht-l')].filter(n => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map(n => n.textContent) }; })()`);
   for (const width of [1100, 1280, 1440, 1600, 2000]) {
     await page.setViewport(width, 900);
     await app.open('home');
     await app.idle();
     const at = await boxes(), where = `${width}px: ${JSON.stringify(at)}`;
-    assert.ok(at.hero.top <= at.view.top + 60, where);
+    // Safe to spend stands over them on this month (0.90), as wide as the two.
+    assert.ok(at.safe.top <= at.view.top + 60 && at.hero.top >= at.safe.bottom && at.hero.top <= at.safe.bottom + 20 && at.safe.left === at.hero.left && Math.abs(at.safe.right - at.view.right) <= 1, where);
     assert.ok(Math.abs(at.hero.top - at.tiles.top) <= 1 && Math.abs(at.hero.bottom - at.tiles.bottom) <= 1 && Math.abs((at.hero.right - at.hero.left) - (at.tiles.right - at.tiles.left)) <= 1, where);
     assert.ok(at.tiles.left > at.hero.right && Math.abs(at.tiles.right - at.view.right) <= 1 && at.low.top >= at.hero.bottom && Math.abs(at.low.right - at.view.right) <= 1, where);
     assert.deepEqual([at.over, at.cut], [0, []], where);

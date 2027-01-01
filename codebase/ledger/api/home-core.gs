@@ -367,6 +367,8 @@ function buildHomeView_(month, display, today) {
   return {
     month:            month,
     title:            monthLabel,
+    // What can be spent before the next pay day: about today, so on this month only (safe-core.gs, 0.90).
+    safe:             month !== today.slice(0, 7) ? null : safeToSpend_(accounts, existingSheet_(RECURRING_SHEET) === null ? [] : readRecurring_(), display, today, money),
     display_currency: display,
     count:            count,
     note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.',
