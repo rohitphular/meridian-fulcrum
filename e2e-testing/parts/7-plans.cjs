@@ -10,7 +10,7 @@ const BUDGET = 'budget: a target, what is left of it, and the planned surplus';
 module.exports = (steps, me) => {
   const { page } = me;
   // A target, what was spent of it and what is left: columns at a desk, a line on a phone.
-  const left = (target, spent, rest) => (me.phone ? [`\u00a3${spent} of \u00a3${target} \u00b7 \u00a3${rest} left`] : [`\u00a3${target} \u00a3${spent} \u00a3${rest}`]);
+  const left = (target, spent, rest) => (me.phone ? [`\u00a3${spent} of \u00a3${target}`, `${me.whole(rest)} left`] : [`\u00a3${target} \u00a3${spent} \u00a3${rest}`]);
 
   steps.add(RECURRING, { needs: [BOOK] }, async () => {
     const add = async fields => {
@@ -81,7 +81,8 @@ module.exports = (steps, me) => {
     await me.look('recurring, asked to stop');
     await me.send('#recStopYes');
     await me.open('recurring');
-    await me.shows('#recRoot', [`ends ${me.dayName(me.today)}`]);
+    await me.row('#recRoot', 'Test phone');
+    await me.shows('#recRoot', [new RegExp(`ends ${me.dayName(me.today)}`, 'i')]);
   });
 
   steps.add(BUDGET, { needs: [BOOK, CHANGED] }, async () => {
@@ -101,7 +102,7 @@ module.exports = (steps, me) => {
     await me.shows('#budRoot', ['Targets \u00a3200', '\u00a3120 of them spent', 'Planned surplus \u00a31,485', ...left('200.00', '120.40', '79.60'), 'Essential \u00a3970.40 94%', 'Discretionary \u00a360.00 6%', '\u00a3120.40 of \u00a3200.00', '\u00a3970.20 94%', '\u00a360.20 6%']);
     await me.look('budget');
     await target('Eating out', '50');
-    await me.shows('#budRoot', ['Targets \u00a3250', '\u00a310.00 over']);
+    await me.shows('#budRoot', ['Targets \u00a3250', me.phone ? '\u00a310 over' : '\u00a310.00 over']);
     await target('Eating out', '');
     await me.told('Target removed');
     await me.shows('#budRoot', ['Targets \u00a3200']);

@@ -1,5 +1,6 @@
 // What a person does with the app: opens a screen, fills in a form, presses a button, reads what it says.
 'use strict';
+const { openGroups } = require('../../codebase/ledger/tests/e2e/support/harness.cjs');
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -42,6 +43,8 @@ function hands(app, now) {
     if (covered !== '') throw new Error(`${selector}${text === null ? '' : ` "${text}"`} cannot be pressed: ${covered} is over it`);
     await press(selector, text);
   };
+  // Long lists start as closed groups (0.99): opens every one on the screen.
+  const unfold = async () => { await openGroups(page); await quiet(); };
   const today = new Date(now()).toISOString().slice(0, 10);
   const me = {
     page, app, today,
@@ -92,12 +95,18 @@ function hands(app, now) {
 
     has: selector => page.eval(`[...document.querySelectorAll(${q(selector)})].some(n => n.getClientRects().length > 0)`),
     text: selector => app.text(selector),
-    says: (selector, words) => app.says(selector, words),
+    // (What is in a closed group is looked for after a moment: the screen may still be on its way.)
+    async says(selector, words) {
+      const there = () => page.eval(`(document.querySelector(${q(selector)})?.innerText ?? '').replace(/\\s+/g, ' ').includes(${q(words)})`);
+      for (let n = 0; n < 15 && !await there(); n++) await new Promise(done => setTimeout(done, 100));
+      if (!await there()) await openGroups(page);
+      return app.says(selector, words);
+    },
     // The message at the foot of the page.
     // (A save pressed again after its answer was lost may be told it was in already.)
     told: words => page.waitFor(`(text => text.includes(${q(words)}) || ${me.pressedAgain} && text.includes('Already saved.'))(document.getElementById('msgText')?.textContent ?? '')`, { message: `the message "${words}"` }),
     // The part of the page does not say this, once the app has caught up.
-    async silent(selector, words) { await quiet(); await page.waitFor(`!(document.querySelector(${q(selector)})?.innerText ?? '').replace(/\\s+/g, ' ').includes(${q(words)})`, { message: `${selector} to stop saying "${words}"` }); },
+    async silent(selector, words) { await quiet(); await unfold(); await page.waitFor(`!(document.querySelector(${q(selector)})?.innerText ?? '').replace(/\\s+/g, ' ').includes(${q(words)})`, { message: `${selector} to stop saying "${words}"` }); },
 
     async open(section) { await app.open(section); },
     // A button by its words, inside `within`.
@@ -115,12 +124,15 @@ function hands(app, now) {
     // The screen's main action. (An empty list on a phone offers it in words, under its text.)
     async fresh(section, button, words) { await me.open(section); if (await me.has(button)) await page.click(button); else await me.press(words); await app.idle(); },
     // A date or a time: the field's own picker cannot be typed into the same way everywhere.
-    set: (selector, value) => page.call((sel, text) => {
-      const node = document.querySelector(sel);
-      if (node === null) throw new Error(`no field ${sel}`);
-      node.focus(); node.value = text;
-      node.dispatchEvent(new Event('input', { bubbles: true })); node.dispatchEvent(new Event('change', { bubbles: true }));
-    }, selector, value),
+    async set(selector, value) {
+      await page.locate(selector);   // (which opens "More details" when it is in there)
+      await page.call((sel, text) => {
+        const node = document.querySelector(sel);
+        if (node === null) throw new Error(`no field ${sel}`);
+        node.focus(); node.value = text;
+        node.dispatchEvent(new Event('input', { bubbles: true })); node.dispatchEvent(new Event('change', { bubbles: true }));
+      }, selector, value);
+    },
     // Chooses the option whose words are, or start with, `words`.
     async pick(selector, words) {
       await page.locate(selector);
@@ -196,11 +208,12 @@ function hands(app, now) {
     quiet,
 
     // A row of a list by its name, opened if it is shut (and marked again: opening it draws the list afresh).
-    async row(list, name, opened = false) {
+    async row(list, name, opened = false, unfolded = false) {
       const found = await page.eval(`(() => { document.querySelectorAll('[data-pack-row]').forEach(n => n.removeAttribute('data-pack-row'));
         const rows = [...document.querySelectorAll(${q(list)} + ' .row.tap')].filter(n => n.getClientRects().length > 0);
         const row = rows.find(n => n.innerText.split('\\n').some(line => line.trim() === ${q(name)})) ?? rows.find(n => n.textContent.includes(${q(name)}));
         if (row === undefined) return null; row.setAttribute('data-pack-row', ''); return { open: row.getAttribute('aria-expanded') === 'true' || row.querySelector('[aria-expanded="true"]') !== null }; })()`);
+      if (found === null && !unfolded) { await unfold(); return me.row(list, name, opened, true); }
       if (found === null) throw new Error(`${list} has no row "${name}": ${(await app.text(list)).slice(0, 400)}`);
       if (!found.open && !opened) { await page.click('[data-pack-row]'); await app.idle(); return me.row(list, name, true); }
     },
@@ -216,10 +229,11 @@ function hands(app, now) {
 
     // A button of the row `name`: on the row itself, or in what it opened to.
     async rowPress(list, name, words, again = false) {
+      if (list === '#recRoot') await unfold();   // (the same name stands in the list of everything set up)
       await me.row(list, name, true);
       if (!await page.eval(`[...(document.querySelector('[data-pack-row]').closest('.rec-item')?.querySelectorAll('.due button') ?? [])].some(n => n.textContent.trim() === ${q(words)})`)) await me.menu(list, name);
       const found = await page.eval(`(() => { document.querySelectorAll('[data-pack-press]').forEach(n => n.removeAttribute('data-pack-press'));
-        const row = document.querySelector('[data-pack-row]'), parts = [row, ...document.querySelectorAll('#view .row-acts[data-floating]')];
+        const row = document.querySelector('[data-pack-row]'), parts = [row, ...(row.closest('.rec-item')?.querySelectorAll('.due') ?? []), ...document.querySelectorAll('#view .row-acts[data-floating]')];
         for (let n = (row.closest('.row-w') ?? row).nextElementSibling; n !== null && !n.matches('.row.tap') && n.querySelector('.row.tap') === null; n = n.nextElementSibling) parts.push(n);
         const card = row.closest('.card.goal'); if (card !== null) parts.push(card);
         const one = parts.flatMap(part => [...part.querySelectorAll('button, a')]).find(n => n.getClientRects().length > 0 && (n.textContent.replace(/\\s+/g, ' ').trim() === ${q(words)} || n.getAttribute('aria-label') === ${q(words)}));
@@ -233,8 +247,10 @@ function hands(app, now) {
     // Everything `words` lists is said there, once the app has caught up; answers all that is said.
     async shows(selector, words) {
       await quiet();
-      const all = await app.text(selector);
-      const missing = words.filter(one => (one instanceof RegExp ? !one.test(all) : !all.includes(one)));
+      const lacks = said => words.filter(one => (one instanceof RegExp ? !one.test(said) : !said.includes(one)));
+      let all = await app.text(selector), missing = lacks(all);
+      // (What is in a closed group is a press away: all of them are opened, as a person looking for it would.)
+      if (missing.length > 0) { await unfold(); all = await app.text(selector); missing = lacks(all); }
       if (missing.length > 0) throw new Error(`${selector} does not say:\n${missing.map(String).join('\n')}\nIt says: ${all.slice(0, 1500)}`);
       return all;
     },

@@ -231,4 +231,42 @@ module.exports = (steps, me) => {
     await page.click('#recStop');
     await me.send('#recStopYes');
   });
+  steps.add('recurring: two that wait are recorded in one press, after the question has been put away once', { needs: [FORECAST] }, async () => {
+    await me.open('home'); await me.showMonth(0);
+    const two = [['Test club', 'Sports', '3'], ['Test water', 'Water', '4']];
+    for (const [name, what, amount] of two) {
+      await me.fresh('recurring', '#recAdd', 'New recurring transaction');
+      await me.fill({ '#recName': name, '#recSub': what, '#rec_from': 'Test Current', '#recAmount': amount, '#recFreq': 'Every month', '#recDay': '1', '#recStart': me.day(0, 1) });
+      await me.send('#recSave');
+    }
+    await page.click('#recAllAsk');
+    await me.shows('#recRoot .rec-all', ['as expected?', 'Test club', 'Test water', '\u2212\u00a33.00', '\u2212\u00a34.00']);
+    // (The pay, and later in the month the rent, wait too: which ones depends on the day of the run.)
+    const named = await page.eval(`[...document.querySelectorAll('#recRoot .rec-all li > span')].map(node => node.textContent.trim())`);
+    await me.look('recurring, asked to confirm all');
+    await page.click('#recAllNo');
+    await me.open('transactions');
+    await me.shows('#txRoot', [/3 transactions? \u00b7 in \u00a30 \u00b7 out \u00a334/]);
+    await me.open('recurring');
+    await page.click('#recAllAsk');
+    await me.send('#recAllYes');
+    await me.open('transactions');
+    await me.shows('#txRoot', [`${3 + named.length} transactions`, ...named]);
+    // Deleted, skipped and stopped: the book is as it was.
+    for (const name of named) {
+      await me.open('transactions');
+      await me.row('#txList', name);
+      await page.click('#txList [data-act="delete"]');
+      await me.send('#txList [data-act="yes"]');
+      await me.silent('#txList', name);
+    }
+    await me.shows('#txRoot', [/3 transactions? \u00b7 in \u00a30 \u00b7 out \u00a334/]);
+    for (const [name] of two) {
+      await me.open('recurring');
+      await me.rowPress('#recRoot', name, 'Skip');
+      await me.rowPress('#recRoot', name, 'Edit');
+      await page.click('#recStop');
+      await me.send('#recStopYes');
+    }
+  });
 };

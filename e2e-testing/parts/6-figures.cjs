@@ -44,7 +44,11 @@ module.exports = (steps, me) => {
   steps.add('debts: what is owed, and what the debt cost', { needs: [BOOK] }, async () => {
     await me.open('debts');
     await me.showMonth(1);
-    await me.shows('#debtRoot', ['Total owed \u00a35,870', 'Cost of debt \u00a350', '\u00a370.40 owed', '\u00a35,800.00 owed', 'Interest and fees so far \u00a350']);
+    await me.shows('#debtRoot', ['Total owed \u00a35,870', 'Cost of debt \u00a350']);
+    await me.row('#debtRoot', 'Test Card');
+    await me.shows('#debtRoot', ['Owed \u00a370.40']);
+    await me.row('#debtRoot', 'Test Loan');
+    await me.shows('#debtRoot', ['Owed \u00a35,800.00', 'Interest and fees so far \u00a350']);
     await me.look('debts');
   });
 

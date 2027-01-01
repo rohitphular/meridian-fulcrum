@@ -69,6 +69,7 @@ module.exports = (steps, me) => {
     near(await me.figure('[data-pack-row]', 'all time \u00a3'), 5529.2 + rupees, 'spent for Rohit, all time');
     await me.enter({ what: 'Interest charged', amount: '7', from: 'Test Loan', description: 'Release test interest' });
     await me.open('debts');
+    await me.row('#debtRoot', 'Test Loan');
     await me.shows('#debtRoot', ['Interest and fees so far \u00a357 (all time)']);
     // Deleted again, the book is as it was.
     await me.open('transactions');
@@ -76,6 +77,7 @@ module.exports = (steps, me) => {
     await page.click('#txList [data-act="delete"]');
     await me.send('#txList [data-act="yes"]');
     await me.open('debts');
+    await me.row('#debtRoot', 'Test Loan');
     await me.shows('#debtRoot', ['Interest and fees so far \u00a350 (all time)']);
   });
 
@@ -109,7 +111,9 @@ module.exports = (steps, me) => {
     await me.look('form valuation');
     await me.send('#valSave');
     me.kept.gain = 300;
-    await me.shows('#accRoot', ['Investments \u00a3103,500', 'gain \u00a3300', '\u00a33,500.00', 'paid in \u00a33,200']);
+    await me.shows('#accRoot', ['Investments \u00a3103,500', '\u00a33,500.00', 'paid in \u00a33,200']);
+    await me.row('#accRoot', 'Test Shares');
+    await me.shows('#accRoot', ['Gain \u00a3300']);
     near(await me.figure('#accRoot', 'Net worth today'), me.netWorth(), 'net worth with the valuation');
     await me.open('home');
     near(await me.figure('#view', 'Net worth'), me.netWorth(), 'net worth on Home');

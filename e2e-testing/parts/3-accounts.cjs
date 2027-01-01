@@ -31,13 +31,11 @@ module.exports = (steps, me) => {
 
   steps.add('accounts: rename one, close it and reopen it; one that holds money cannot be closed', { needs: [ADDED] }, async () => {
     await me.open('accounts');
-    await me.row('#accRoot', 'Test Purse');
-    await me.press('Edit', '#accRoot');
+    await me.rowPress('#accRoot', 'Test Purse', 'Edit');
     await me.fill({ '#aName': 'Test Wallet' });
     await me.send('#accSave');
     await me.says('#accRoot', 'Test Wallet');
-    await me.row('#accRoot', 'Test Wallet');
-    await me.press('Edit', '#accRoot');
+    await me.rowPress('#accRoot', 'Test Wallet', 'Edit');
     await page.click('#accClose');
     await me.says('#accForm .acc-ask', 'Close this account?');
     await me.look('account, asked to close');
@@ -49,8 +47,7 @@ module.exports = (steps, me) => {
     await me.look('accounts, a closed one');
     await me.send('#accClosed [data-act="reopen"]');
     await me.silent('#accRoot', 'Closed accounts');
-    await me.row('#accRoot', 'Test Current');
-    await me.press('Edit', '#accRoot');
+    await me.rowPress('#accRoot', 'Test Current', 'Edit');
     await me.says('#accCloseWhy', 'Bring it to zero before closing.');
     await page.click('#accCancel');
   });
