@@ -122,6 +122,7 @@ test('Escape closes an open row and gives it the focus back, on Transactions and
   await size(page, DESKTOP);
   for (const [key, root] of [['transactions', '#txList'], ['categories', '#catList']]) {
     await app.open(key);
+    if (key === 'categories') { await openGroups(page); await app.settled(); }   // they start folded (1.1)
     await page.eval(`document.querySelector('${root} .row.tap').focus()`);
     await page.press('Enter');
     await page.waitFor(`document.querySelectorAll('${root} .row.tap[aria-expanded="true"]').length === 1`, { message: key + ': the row to open' });
@@ -357,6 +358,7 @@ test('at 2000px no group of categories is parted between two columns, and Home e
   const page = app.page;
   await size(page, WIDE);
   await app.open('categories');
+  await openGroups(page); await app.settled();
   const parted = await page.eval(`[...document.querySelectorAll('#catList .cat-group')].filter(group => { const box = group.getBoundingClientRect(); return [...group.children].some(n => { const r = n.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1; }); }).length`);   // (its subcategories stand indented under the heading since 0.55, so each is held to the group's own box)
   assert.ok(await page.eval(`document.querySelectorAll('#catList .cat-group').length`) >= 10);
   assert.equal(parted, 0, 'a heading stays with its rows');

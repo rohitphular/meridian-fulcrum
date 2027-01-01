@@ -223,7 +223,7 @@ test('what explains a screen is behind the one disclosure, shut until asked for;
     }
   }
   // (Transactions since 0.48: the sample book has a row in rupees, and what its small print is stands here.)
-  assert.deepEqual(withHow, ['transactions', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']);
+  assert.deepEqual(withHow, ['transactions', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']);   // Insights since 1.1
   // Asked for, it says its sentences; it is reached and opened with the keyboard alone.
   await at(app, DESKTOP, 'recurring');
   await page.eval(`document.querySelector('#view details.how > summary').focus()`);
