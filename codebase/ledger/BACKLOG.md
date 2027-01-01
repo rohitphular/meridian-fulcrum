@@ -44,6 +44,8 @@ amount, account number, PIN or key.
 | 32 | Release test: six months of data and tasks 25 to 31 | Owner, 31 December 2026 | Done |
 | 33 | The Left over line is over the columns; the note on the Owed forms has its own row | Found on the live release test, 1 January 2027 | Live in 0.88 |
 | 34 | On a phone the actions over a selection stay in one row in the app's own font; the release test on a copy uses that font | Found on the live release test, 1 January 2027 | Live in 0.88 |
+| 35 | Debt planner redesigned: one debt-free date, one numbered order, five ways to choose it | Owner, 1 January 2027 | To do |
+| 36 | The debt planner counts a repayment that starts next month | Found on the way, 1 January 2027 | To do, with 35 |
 
 **Order,** in eight steps, each released and looked at live before the next:
 
@@ -699,6 +701,47 @@ the sync writes back. A figure must read the same before and after its month lea
 - Six months of data with months behind a real cut-off and reports written, so 26 and 31 are tested on the hard path.
 - Figures worked out from the day of the run, and tried on a December day and a January day.
 - From 1 January 2027 it runs on the copy only: the live app holds real data.
+
+---
+
+## 35 and 36. The debt planner, redesigned
+
+Replaces the screen of 28. Agreed with the owner from a working sketch on 1 January 2027.
+
+**Why.** Today each debt is answered as if the whole extra went to it alone. The answers cannot all happen, and none gives a debt-free date.
+The right-hand column changes meaning from row to row: money saved on one, a date on the next.
+
+**What it shows**
+
+- At the top: the debt-free month, the interest from now, and what the extra saves against no extra.
+- One instruction: which debt gets this month's extra.
+- One numbered list in the order the debts are paid, each with the month it clears. When one clears, its repayment moves to the next.
+- It sits at the top of Debts, above the boxes.
+
+**What the owner can set**
+
+- The extra each month.
+- Pay first, a dropdown, with the debt-free month and interest beside each choice:
+  1. Highest interest (the default).
+  2. Frees up cash soonest: the least owed for the size of its monthly repayment; those with no repayment last.
+  3. Smallest debt.
+  4. Family and friends. An account needs a way to say so; the app must not guess from names.
+  5. My own order: debts moved up and down the list.
+- Leave out: any debt. A mortgage starts left out. A debt left out is still listed.
+- Pay by: a month for a debt with a deadline, such as a tax. It holds whichever order is chosen.
+- The choice, the order, the debts left out and the pay-by months are remembered.
+
+**Rules**
+
+- All of it is worked out by the server; the screen only draws it.
+- Every currency is one pot at today's rate, and the screen says so.
+- Payments that never clear a debt say so; no date is made up.
+- What goes to a card is its repayment, not new spending put on it.
+
+**36.** `payoffDebts_` leaves out a schedule whose start is after today, so a debt with its first repayment next month reads "no monthly repayment".
+Count it from the month it starts.
+
+**Test:** server tests for the five orders, a start next month, a pay-by month that can and cannot be met, two currencies, a debt left out and one never cleared; the screen on desktop and phone.
 
 ---
 
