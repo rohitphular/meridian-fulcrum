@@ -38,13 +38,14 @@ export function trailFromHome(s, key, label, trail = []) {
 }
 
 // A section is opened from the navigation: not from Home, and Transactions
-// without what a figure on Home narrowed it to. A filter chosen on the screen
+// and Explore without what a link narrowed them to. A filter chosen on the screen
 // itself is kept, as ever.
 export function fromNav(s, key) {
   s.came = '';
   if (key === 'projects') s.projectPage = { id: '', status: 'idle', data: null, message: '' };
+  if (key === 'explore' && s.explore?.via === true) s.explore = { status: 'idle', data: null, message: '', measure: '', by: '', span: '', filters: [] };
   if (key !== 'transactions' || s.transactions?.via !== true) return;
-  s.transactions = { ...s.transactions, kind: '', group: '', sub: '', who: '', span: '', via: false, status: 'idle', data: null, message: '', open: null };
+  s.transactions = { ...s.transactions, kind: '', group: '', sub: '', who: '', span: '', via: false, place: '', status: 'idle', data: null, message: '', open: null };
 }
 
 // What the browser tab says for a trail: the place first, then what it is
@@ -78,6 +79,8 @@ export function explorePlace(s) {
 // that shows one thing is its own key.
 export function placeOf(s) {
   const key = s.section;
+  // Transactions as a link narrowed it is a place of its own, so Back returns to the list it was opened from (0.97).
+  if (key === 'transactions') return s.transactions?.via === true && s.transactions.place ? s.transactions.place : key;
   if (key === 'settings') {
     const nav = s.setNav ?? { key: '', open: false };
     const shown = settingsWide() ? nav.key !== '' : nav.open === true && nav.key !== '';

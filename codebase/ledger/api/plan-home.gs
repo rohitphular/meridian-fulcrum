@@ -7,23 +7,25 @@
 // null with no debt in the plan and none cleared. About today, as the plan is.
 function planHomeCard_(plan, accounts, display, today, money) {
   const moved = planCleared_(plan, accounts, display, today);
-  if (plan.inside.length === 0 && moved.cleared === 0) return null;
-  const run = plan.run, done = plan.inside.length === 0, whole = function(amount) { return money(Math.round(amount), display, 0); };
-  const free = run.done ? monthAfter_(plan.month, run.months) : '';
+  if (plan.inside.length === 0 && plan.lost.length === 0 && moved.cleared === 0) return null;
+  // A debt with no rate is still owed: nothing is all clear, and nothing else is known of it (0.97).
+  const blind = plan.inside.length === 0 && plan.lost.length > 0, lost = Object.keys(plan.lost.reduce(function(found, row) { found[textOf_(row.currency_code)] = true; return found; }, {})).sort().join(', ');
+  const run = plan.run, done = plan.inside.length === 0 && !blind, whole = function(amount) { return money(Math.round(amount), display, 0); };
+  const free = run.done && !blind ? monthAfter_(plan.month, run.months) : '';
   const pace = done || free === '' ? '' : planPace_(plan.chosen.aim, free);
   const gone = roundMoney_(moved.start - moved.now), percent = moved.start > 0 ? Math.max(0, Math.min(100, gone / moved.start * 100)) : 0;
   return {
     title: done ? 'Debts' : 'Debt-free', go: 'debts',
     text: done ? 'All clear' : free === '' ? 'No date yet' : monthOption_(free).short_label,
-    line: done ? 'nothing in the plan is owed' : free === '' ? 'what is paid each month is not enough'
-      : screenFacts_([run.months === 0 ? 'this month' : 'in ' + monthsText_(run.months), pace]),
-    tone: pace.indexOf('behind') !== -1 || (free === '' && !done) ? 'neg' : '',
-    bar: moved.start <= 0 ? null : {
+    line: blind ? 'there is no exchange rate for ' + lost : done ? 'nothing in the plan is owed' : free === '' ? 'what is paid each month is not enough'
+      : screenFacts_([run.months === 0 ? 'this month' : 'in ' + monthsText_(run.months), pace, lost === '' ? '' : 'without debts in ' + lost]),
+    tone: pace.indexOf('behind') !== -1 || (free === '' && !done && !blind) ? 'neg' : '',
+    bar: moved.start <= 0 || blind ? null : {
       percent: percent.toFixed(2), label: 'Share of the debt that is cleared',
       text: gone < 0 ? whole(-gone) + ' more owed than at the start' : whole(gone) + ' of ' + whole(moved.start) + ' cleared',
       note: moved.cleared === 0 ? '' : moved.cleared + ' of ' + countText_(moved.count, 'debt', 'debts') + ' gone',
     },
-    advice: done ? '' : planAdvice_(plan, function(amount, currency) { return money(amount, currency, Number.isInteger(amount) ? 0 : MONEY_DECIMALS); }, display),
+    advice: done || blind ? '' : planAdvice_(plan, function(amount, currency) { return money(amount, currency, Number.isInteger(amount) ? 0 : MONEY_DECIMALS); }, display),
   };
 }
 

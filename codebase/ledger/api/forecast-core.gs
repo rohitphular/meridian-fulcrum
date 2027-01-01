@@ -73,8 +73,8 @@ function forecast_(accounts, recurring, today, days) {
         if (day < floor || day > until) return;
         const found = book.of(row, day);
         if (found.state !== 'open') return;
-        if (found.possible !== null) { if (unsure.indexOf(textOf_(row.name)) === -1) unsure.push(textOf_(row.name)); return; }
-        const entry = { due: day, name: textOf_(row.name), icon: iconOf(textOf_(row.subcategory_key)), kind: day < today ? 'overdue' : 'expected' };
+        if (found.possible !== null && !isExtraRepayment_(row, day, found.possible)) { if (unsure.indexOf(textOf_(row.name)) === -1) unsure.push(textOf_(row.name)); return; }
+        const entry = { due: day, from: from, name: textOf_(row.name), icon: iconOf(textOf_(row.subcategory_key)), kind: day < today ? 'overdue' : 'expected' };
         const on = day < today ? today : day;
         if (from !== '') move(from, -amount, on, entry);
         if (to === '' || !Object.prototype.hasOwnProperty.call(held, to)) return;

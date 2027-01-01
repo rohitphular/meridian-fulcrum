@@ -301,7 +301,8 @@ function init() {
     state.months = { status: 'idle', data: null };
     state.home = { status: 'idle', data: null, message: '' };
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null };
-    state.debts = { status: 'idle', data: null, message: '', open: null };
+    // What is typed for the plan and not saved stays, and so does its whole list (0.97).
+    state.debts = { status: 'idle', data: null, message: '', open: null, planDraft: state.debts.planDraft ?? null, planAll: state.debts.planAll === true };
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
     // The same view and period stay chosen, and so does the place in the view.
     state.insights = { ...state.insights, status: 'idle', data: null, message: '' };

@@ -8,7 +8,7 @@ const PLAN_SETTING = 'debt_plan';
 // How far ahead a debt can be given a month to be paid by.
 const PLAN_BY_MONTHS = 60;
 
-// { extra, currency, order, mine: [ids], out: { id: true | false }, by: { id: 'YYYY-MM' }, aim: { free: 'YYYY-MM' } | null }
+// { extra, currency, typed (the extra as it is kept), unrated, order, mine: [ids], out: { id: true | false }, by: { id: 'YYYY-MM' }, aim: { free: 'YYYY-MM' } | null }
 function planChosen_() {
   let kept = {};
   try { kept = JSON.parse(settingValue_(PLAN_SETTING) || '{}'); }
@@ -16,10 +16,11 @@ function planChosen_() {
   if (!isPlainObject_(kept)) kept = {};
   const out = {}, by = {}, display = settingValue_('display_currency');
   // Kept in the currency it was typed in.
-  let extra = Number(kept.extra);
+  let extra = Number(kept.extra), unrated = '';
+  const typed = { extra: extra > 0 && Number.isFinite(extra) ? extra : 0, currency: typeof kept.currency === 'string' ? kept.currency : display };
   if (extra > 0 && typeof kept.currency === 'string' && kept.currency !== display) {
     try { extra = convert_(extra, kept.currency, display, todayText_()); }
-    catch (error) { if (error.message !== 'no_rate') throw error; extra = 0; }
+    catch (error) { if (error.message !== 'no_rate') throw error; extra = 0; unrated = kept.currency; }
   }
   if (isPlainObject_(kept.out)) Object.keys(kept.out).forEach(function(id) { if (typeof kept.out[id] === 'boolean') out[id] = kept.out[id]; });
   if (isPlainObject_(kept.by)) Object.keys(kept.by).forEach(function(id) { if (isMonth_(kept.by[id])) by[id] = kept.by[id]; });
@@ -27,7 +28,7 @@ function planChosen_() {
     extra: Number.isFinite(extra) && extra > 0 ? roundMoney_(extra) : 0,
     order: PLAN_ORDERS.indexOf(kept.order) === -1 ? PLAN_ORDERS[0] : kept.order,
     mine: Array.isArray(kept.mine) ? kept.mine.filter(function(id) { return typeof id === 'string'; }) : [],
-    out: out, by: by, currency: display,
+    out: out, by: by, currency: display, typed: typed, unrated: unrated,
     // The month the plan ended in when it was last changed: what Home compares with (plan-home.gs).
     aim: isPlainObject_(kept.aim) && isMonth_(kept.aim.free) ? { free: kept.aim.free } : null,
   };
@@ -48,6 +49,8 @@ function saveDebtPlan_(body) {
     if (amount.ok !== true) return amount;
     if (amount.value < 0) return { ok: false, error: 'amount_invalid' };
     chosen.extra = amount.value;
+    chosen.typed = { extra: amount.value, currency: chosen.currency };
+    chosen.unrated = '';
   } else if (change === 'order') {
     if (PLAN_ORDERS.indexOf(body.value) === -1) return bad;
     chosen.order = body.value;
@@ -75,8 +78,10 @@ function saveDebtPlan_(body) {
     }
   }
   const now = debtPlan_(readAccounts_(), readRecurring_(), chosen, settingValue_('display_currency'), today, true);
-  chosen.aim = now.run.done && now.inside.length > 0 ? { free: monthAfter_(now.month, now.run.months) } : null;
-  writeSetting_(PLAN_SETTING, JSON.stringify(chosen));
+  // With no rate for the extra or for a debt the month is not the plan's: the one before it stays.
+  if (chosen.unrated === '' && now.lost.length === 0) chosen.aim = now.run.done && now.inside.length > 0 ? { free: monthAfter_(now.month, now.run.months) } : null;
+  // The extra goes back as it was typed, in its own currency: another change never rewrites it (0.97).
+  writeSetting_(PLAN_SETTING, JSON.stringify({ extra: chosen.typed.extra, currency: chosen.typed.currency, order: chosen.order, mine: chosen.mine, out: chosen.out, by: chosen.by, aim: chosen.aim }));
   console.log('saveDebtPlan_: change=' + change);
   return { ok: true, data: { change: change } };
 }

@@ -53,7 +53,7 @@ amount, account number, PIN or key.
 | 41 | Debt progress on Home | Owner, 1 January 2027 | Live in 0.92 |
 | 42 | A simpler menu: five places and Manage | Owner, 1 January 2027 | Live in 0.94 |
 | 43 | Reminders by email | Owner, 1 January 2027 | Built in 0.95, switched off: waits for the owner's permission |
-| 44 | Release tests cover 35 to 43, and everything is reviewed | Owner, 1 January 2027 | To do, after 35 to 43 |
+| 44 | Release tests cover 35 to 43, and everything is reviewed | Owner, 1 January 2027 | Done in 0.97 |
 | 45 | Release tests run, gaps fixed, run again until everything passes | Owner, 1 January 2027 | To do, after 44 |
 | 46 | Factory reset, and the files imported again | Owner, 1 January 2027 | To do, only after 45 |
 

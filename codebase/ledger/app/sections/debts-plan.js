@@ -43,10 +43,10 @@ function _row(row, plan, s) {
   return `<div class="row tap${s.open === id ? ' open' : ''}" tabindex="0" role="button" aria-expanded="${menu}" data-open="${esc(id)}"><span class="plan-n" aria-hidden="true">${row.n === '' ? icon(row.icon) : esc(row.n)}</span>`
     + `<div class="body"><div class="t">${esc(row.name)}${row.by_text === '' ? '' : ' ' + badge(row.by_text, row.tone)}</div><div class="m">${esc(row.line)}</div></div>`
     + `<div class="amt">${esc(row.when)}${row.when_note === '' ? '' : `<small>${esc(row.when_note)}</small>`}</div><span class="more">${icon('more')}</span></div>`
-    + (menu ? `<div class="row-acts goal-acts">${s.dating === row.id ? _date(row, plan.by) : row.actions.map(one => button(one.label, { iconName: one.icon, data: { act: one.key, id: row.id } })).join('')}</div>` : '');
+    + (menu ? `<div class="row-acts goal-acts">${s.dating === row.id ? _date(row, plan.by, s.datingBy ?? row.by) : row.actions.map(one => button(one.label, { iconName: one.icon, data: { act: one.key, id: row.id } })).join('')}</div>` : '');
 }
 
-const _date = (row, by) => `<div class="field"><label for="planBy">${esc(by.label)}</label><select id="planBy">${[{ value: '', label: by.none }, ...by.options].map(one => `<option value="${esc(one.value)}"${one.value === row.by ? ' selected' : ''}>${esc(one.label)}</option>`).join('')}</select></div>`
+const _date = (row, by, at) => `<div class="field"><label for="planBy">${esc(by.label)}</label><select id="planBy">${[{ value: '', label: by.none }, ...by.options].map(one => `<option value="${esc(one.value)}"${one.value === at ? ' selected' : ''}>${esc(one.label)}</option>`).join('')}</select></div>`
   + button(by.save, { iconName: 'check', variant: 'primary', data: { act: 'plan-by-yes', id: row.id } }) + button(by.cancel, { iconName: 'x', data: { act: 'plan-by-no', id: row.id } });
 
 // ── Events ────────────────────────────────────────────────────────────────────
@@ -67,12 +67,13 @@ export function attachPlan(s, repaint) {
     if (b.id === 'planSave') el('planForm').requestSubmit();
     else if (act in _MOVES) _send(s, repaint, { change: 'move', value: _MOVES[act], id }, _rowOf(id));
     else if (act === 'plan-out' || act === 'plan-in') _send(s, repaint, { change: 'out', value: act === 'plan-out', id }, _rowOf(id));
-    else if (act === 'plan-by') { d.dating = id; repaint(); el('planBy').focus({ preventScroll: true }); }
+    else if (act === 'plan-by') { d.dating = id; d.datingBy = null; repaint(); el('planBy').focus({ preventScroll: true }); }
     else if (act === 'plan-by-no') { d.dating = null; repaint(); card.ownerDocument.querySelector('#debtPlan .row-acts button[data-act="plan-by"]')?.focus({ preventScroll: true }); }
     else if (act === 'plan-by-yes') _send(s, repaint, { change: 'by', value: el('planBy').value, id }, _rowOf(id));
   });
   el('planForm').addEventListener('submit', e => { e.preventDefault(); _send(s, repaint, { change: 'extra', value: el('planExtra').value }, '#planExtra'); });
-  // What is typed is kept through a redraw until it is saved.
+  // What is typed, and the month chosen for a debt, are kept through a redraw until they are saved.
+  card.addEventListener('change', e => { if (e.target.id === 'planBy') s().datingBy = e.target.value; });
   el('planExtra').addEventListener('input', e => { s().planDraft = e.target.value; });
   el('planOrder').addEventListener('change', e => _send(s, repaint, { change: 'order', value: e.target.value }, '#planOrder'));
 }

@@ -64,7 +64,8 @@ module.exports = (steps, me) => {
     // The oldest is there to read, not to change.
     await me.page.click('#txList .row.tap', '\u2212\u00a345.00');
     await me.says('#txList', 'it can be read here, not changed');
-    assert.equal(await me.has('#txList .row-acts button'), false, 'an older one can be changed');
+    // (Its links to the payee and the category are still there.)
+    for (const act of ['edit', 'delete', 'copy']) assert.equal(await me.has(`#txList .row-acts button[data-act="${act}"]`), false, 'an older one can be changed: ' + act);
     await me.pick('#txSpan', 'One month');
     await me.quiet();
     await me.page.fill('#txQ', '');

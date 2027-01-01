@@ -1,105 +1,135 @@
-// Version 0.48, server side: what the design review changed in the payloads.
-// Gold reads as a weight; Import and Reconcile have a line of facts and keep
-// their sentence behind the disclosure; Transactions' sentence about another
-// currency is behind one too; Accounts has small cards beside its groups; a
-// debt in another currency says what it is in the display currency.
+// What a review of 0.89 to 0.96 found (0.97): Safe to spend, the debt plan and Home's debt card at their edges.
+// Every name and figure is invented; what is expected is worked out by hand.
+'use strict';
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { gasRuntime } = require('./support/gas-runtime.cjs');
+const seedEmpty = require('./support/stand-in-seed-empty.cjs');
 
-// Rates in grams of gold: £1 is ₹115.
-const GBP = 68.42, INR = 7868.30;
+const TRANSFER = 'move-money';
 
-function server() {
-  const clock = { now: Date.parse('2026-12-15T12:00:00Z') };
+function world(day, held = 1000) {
+  const clock = { now: Date.parse(day + 'T10:00:00Z') };
   const runtime = gasRuntime({ clock });
-  runtime.post({ action: 'seed_lookups' });
-  const rates = runtime.ctx.ratesSheet_();
-  [['GBP', GBP], ['INR', INR]].forEach(([currency_code, rate]) => runtime.ctx.appendObject_(rates, runtime.ctx.stampCreate_({ rate_on: '2026-07-01', currency_code, rate, source: 'test' })));
-  const post = body => { clock.now += 1000; const response = runtime.post(body); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
-  const get = (action, more = {}) => { const response = runtime.get({ action, ...more }); assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
-  const account = (name, subtype_key, more = {}) => post({ action: 'create_account', name, institution: '', subtype_key, currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-01', opening_balance: '0', ...more }).id;
-  return { runtime, post, get, account };
+  seedEmpty(runtime);
+  const ok = (action, fields) => { clock.now += 1000; const answer = JSON.parse(JSON.stringify(runtime.post({ action, ...fields }))); assert.equal(answer.ok, true, JSON.stringify([action, fields, answer])); return answer.data; };
+  const account = (name, opening, more = {}) => ok('create_account', { name, institution: '', subtype_key: 'personal-loan', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: String(opening), ...more }).id;
+  const bank = account('Bank', held, { subtype_key: 'current' });
+  const recurring = (name, key, amount, on, more = {}) => ok('create_recurring', { name, subcategory_key: key, amount: String(amount), frequency: 'monthly', day_of_month: String(on), start_on: '2026-08-01', end_on: '', ...more }).id;
+  const pay = (on, more) => recurring('Pay', 'monthly-pay', 3000, on, { to_account_id: bank, ...more });
+  const rent = (amount, on, more) => recurring('Rent', 'rent', amount, on, { from_account_id: bank, ...more });
+  const repays = (to, amount, on, more) => recurring('Repay ' + to.slice(0, 6), 'debt-repayment', amount, on, { from_account_id: bank, to_account_id: to, ...more });
+  const repay = (to, amount, on, more = {}) => ok('create_transaction', { subcategory_key: 'debt-repayment', from_account_id: bank, from_amount: String(amount), to_account_id: to, to_amount: String(amount), occurred_at: on + 'T09:00', ...more });
+  const plan = (change, value, id) => ok('save_debt_plan', { change, value, ...(id === undefined ? {} : { id }) });
+  const home = () => runtime.get({ action: 'view_home', month: day.slice(0, 7) }).data;
+  const debts = () => runtime.get({ action: 'view_debts' }).data;
+  const row = key => home().safe.rows.find(one => one.key === key);
+  const show = currency => ok('update_setting', { key: 'display_currency', value: currency });
+  // The rates of one currency are taken away.
+  const unrate = currency => { const sheet = runtime.ctx.ratesSheet_(), at = sheet.rows[0].indexOf('currency_code'); for (let i = sheet.rows.length - 1; i > 0; i--) if (sheet.rows[i][at] === currency) sheet.rows.splice(i, 1); };
+  return { ok, runtime, account, bank, pay, rent, repays, repay, plan, home, debts, row, show, unrate };
 }
 
-test('gold is a weight: its unit follows the figure, tied to it; every currency with a sign is written as before', () => {
-  const { runtime } = server();
-  const money = runtime.ctx.moneyFormatter_();
-  assert.equal(money(1477.714, 'XAU'), '1,477.71\u00a0g');
-  assert.equal(money(-0.5, 'XAU'), '\u22120.50\u00a0g');
-  // A total in gold keeps its two places, as before.
-  assert.equal(money(43.85, 'XAU', 0), '43.85\u00a0g');
-  assert.equal(money(0, 'XAU'), '0.00\u00a0g');
-  assert.deepEqual([money(1510, 'GBP'), money(-1510, 'GBP'), money(12500000, 'INR', 0), money(5, 'ZZZ')], ['\u00a31,510.00', '\u2212\u00a31,510.00', '\u20b91,25,00,000', 'ZZZ 5.00']);
+test('pay that came early or is skipped is not the next pay: it runs to the one after', () => {
+  let w = world('2026-12-28');
+  const early = w.pay(31, { start_on: '2026-12-01' });
+  w.rent(1500, 2, { start_on: '2027-01-01' });
+  w.ok('create_transaction', { subcategory_key: 'monthly-pay', to_account_id: w.bank, to_amount: '3000', occurred_at: '2026-12-28T09:00', recurring_id: early });
+  // 1,000 + 3,000 held, 1,500 to pay before 31 January.
+  assert.equal(w.home().safe.amount, '2500.00');
+  assert.match(w.home().safe.line, /^until pay on 31 Jan/);
+  w = world('2026-12-20');
+  const skipped = w.pay(31, { start_on: '2026-12-01' });
+  w.rent(900, 2, { start_on: '2027-01-01' });
+  w.ok('skip_recurring', { id: skipped, date: '2026-12-31' });
+  assert.equal(w.home().safe.amount, '100.00');
 });
 
-test('Import: under the title a line of facts, the same for every kind of file; what it does is behind the disclosure, word for word', () => {
-  const s = server();
-  s.account('Everyday', 'current');
-  const data = s.get('view_import');
-  assert.equal(data.summary, 'CSV file \u00b7 up to 1 MB \u00b7 500 rows at most');
-  assert.deepEqual([data.how.label, [...data.how.lines]], ['About this', [data.intro]]);
-  assert.ok(data.intro.startsWith('Bring a bank statement into one account.'));
-  assert.equal(data.types.length, 8);
-  for (const type of data.types) {
-    assert.equal(type.summary, data.summary, type.key);
-    assert.deepEqual([type.how.label, [...type.how.lines]], ['About this', [type.intro]], type.key);
-    // Facts, not a sentence: no full stop, no instruction.
-    assert.equal(/[.!?]|\b(Tap|Press|Choose|Bring)\b/.test(type.summary), false, type.summary);
-  }
+test('pay that is overdue does not hide what is due: only what comes after today is met from it', () => {
+  const w = world('2026-12-28', 4000);
+  w.pay(27, { start_on: '2026-12-01' });
+  w.rent(3000, 26, { start_on: '2026-12-01' });
+  assert.equal(w.home().safe.amount, '1000.00');
+  assert.equal(w.row('out').text, '\u2212\u00a33,000.00');
+  // A move between two everyday accounts is no income: nothing is lost by it.
+  const pot = w.account('Pot', 0, { subtype_key: 'current' });
+  w.ok('update_setting', { key: 'everyday_accounts', value: w.bank + ',' + pot });
+  w.ok('create_recurring', { name: 'Move', subcategory_key: TRANSFER, from_account_id: w.bank, to_account_id: pot, amount: '200', frequency: 'monthly', day_of_month: '26', start_on: '2026-12-01', end_on: '' });
+  assert.equal(w.home().safe.amount, '1000.00');
 });
 
-test('Reconcile: the line under the title says which account and in what; the sentence is behind the disclosure', () => {
-  const s = server();
-  const id = s.account('Everyday', 'current', { opening_balance: '100' });
-  const data = s.get('view_reconcile', { account_id: id });
-  assert.equal(data.summary, 'Everyday \u00b7 GBP');
-  assert.deepEqual([data.how.label, [...data.how.lines]], ['About this', [data.intro]]);
-  assert.ok(data.intro.includes('Everyday'));
+test('no more is set aside for debts than a debt can take', () => {
+  let w = world('2026-12-10');
+  const loan = w.account('Loan', -50);
+  w.plan('extra', '300');
+  assert.equal(w.row('extra').text, '\u2212\u00a350.00');
+  w.plan('out', true, loan);
+  assert.equal(w.row('extra'), undefined, 'the only debt is left out');
+  w = world('2026-12-10');
+  const gone = w.account('Loan', -100);
+  w.repay(gone, 100, '2026-11-20');
+  w.plan('extra', '200');
+  assert.equal(w.row('extra'), undefined, 'every debt is cleared');
 });
 
-test('Transactions: the sentence about another currency is behind the disclosure, and a list all in the display currency has none', () => {
-  const s = server();
-  const bank = s.account('Everyday', 'current', { opening_balance: '500' });
-  s.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: bank, from_amount: '12.50', occurred_at: '2026-12-10T12:00' });
-  let data = s.get('view_transactions', { month: '2026-12' });
-  assert.deepEqual([data.converted_note, data.how.label, [...data.how.lines]], ['', 'How this is worked out', []]);
-  const rupees = s.account('Rupees', 'savings', { currency_code: 'INR', opening_balance: '50000' });
-  s.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: rupees, from_amount: '1250', occurred_at: '2026-12-11T12:00' });
-  data = s.get('view_transactions', { month: '2026-12' });
-  assert.ok(data.converted_note.startsWith('Totals are in GBP.'));
-  assert.deepEqual([...data.how.lines], [data.converted_note]);
+test('the extra paid before the scheduled repayment is the extra, and the repayment is still to come', () => {
+  const w = world('2026-12-02', 5000);
+  const card = w.account('Card', -3000);
+  w.repays(card, 100, 15, { start_on: '2026-12-01' });
+  w.pay(28, { start_on: '2026-12-01' });
+  w.plan('extra', '200');
+  w.repay(card, 200, '2026-12-02');
+  assert.match(w.home().debt.advice, /^This month\u2019s extra is paid: \u00a3200/);
+  assert.equal(w.row('extra'), undefined);
+  assert.equal(w.row('out').text, '\u2212\u00a3100.00');
+  // Near the day it is due it may be the repayment itself.
+  const near = world('2026-12-14', 5000), other = near.account('Card', -3000);
+  near.repays(other, 100, 15, { start_on: '2026-12-01' });
+  near.plan('extra', '200');
+  near.repay(other, 120, '2026-12-13');
+  assert.equal(near.home().debt.advice, 'This month, pay \u00a3200 extra to Card.');
 });
 
-test('Accounts: beside the groups, what is owned by group and by currency and what is owed against it, each with its share', () => {
-  const s = server();
-  assert.deepEqual([...s.get('view_accounts').side], [], 'nothing owned: no card');
-  s.account('Everyday', 'current', { opening_balance: '6000' });
-  s.account('Fund', 'stocks-shares', { opening_balance: '3000.40' });
-  let side = s.get('view_accounts').side;
-  // One currency and nothing owed: one card.
-  assert.deepEqual(side.map(card => card.key), ['owned']);
-  assert.deepEqual(side[0].rows.map(row => [row.label, row.text, row.small, row.bar.percent, row.bar.tone]), [['Cash & Bank', '\u00a36,000.00', '67%', '66.66', 'share'], ['Investments', '\u00a33,000.40', '33%', '33.34', 'share']]);
-  s.account('Rupees', 'savings', { currency_code: 'INR', opening_balance: '115000' });   // £1,000
-  s.account('Card', 'credit-card', { opening_balance: '-500' });
-  side = s.get('view_accounts').side;
-  assert.deepEqual(side.map(card => [card.key, card.title]), [['owned', 'What you own'], ['currency', 'Held in'], ['owed', 'What you owe']]);
-  assert.deepEqual(side[1].rows.map(row => [row.label, row.text, row.small]), [['GBP', '\u00a39,000.40', '90%'], ['INR', '\u00a31,000.00', '10%']]);
-  assert.deepEqual(side[2].rows.map(row => [row.label, row.text, row.small, row.bar.percent]), [['Against what you own', '\u00a3500.00', '5% of it', '5.00']]);
-  for (const card of side) for (const row of card.rows) {
-    assert.match(row.text, /\.\d\d$/, 'an amount down a card has its pence, as Budget\u2019s side cards have');
-    assert.ok(typeof row.bar.label === 'string' && row.bar.label.includes(row.label));
-  }
-  // The shares of a card add up to the whole.
-  assert.equal(side[0].rows.reduce((sum, row) => sum + Number(row.bar.percent), 0).toFixed(0), '100');
+test('a last repayment that is due today still clears its debt', () => {
+  const w = world('2026-12-15');
+  const loan = w.account('Loan', -100);
+  w.repays(loan, 100, 15, { start_on: '2026-12-01', end_on: '2026-12-15' });
+  assert.deepEqual([w.home().debt.text, w.debts().plan.warnings], ['Dec 2026', []]);
 });
 
-test('Debts: a debt in another currency keeps its own amount and says what that is in the display currency today', () => {
-  const s = server();
-  s.account('Card', 'credit-card', { opening_balance: '-800' });
-  s.account('Rupee card', 'credit-card', { currency_code: 'INR', opening_balance: '-200000' });
-  const debts = s.get('view_debts').debts;
-  const by = name => debts.find(debt => debt.name === name);
-  assert.deepEqual([by('Card').owed_text, by('Card').owed_label], ['\u00a3800.00', 'owed']);
-  assert.deepEqual([by('Rupee card').owed_text, by('Rupee card').owed_label], ['\u20b92,00,000.00', 'owed \u00b7 \u00a31,739 in GBP']);
+test('a debt with no exchange rate is still owed: nothing is "all clear", and Debts says what is missing', () => {
+  const w = world('2026-12-10');
+  const loan = w.account('Loan', -100);
+  w.account('Far loan', -500000, { currency_code: 'INR' });
+  w.repay(loan, 100, '2026-11-20');
+  w.unrate('INR');
+  const card = w.home().debt;
+  assert.deepEqual([card.title, card.text, card.line, card.bar, card.advice, card.tone], ['Debt-free', 'No date yet', 'there is no exchange rate for INR', null, '', '']);
+  assert.ok(w.debts().plan.warnings.some(text => text.includes('no exchange rate for INR')));
+  const other = w.account('Other', -100);
+  w.repays(other, 100, 15);
+  assert.match(w.home().debt.line, /without debts in INR$/);
+});
+
+test('a change made while there is no rate leaves the extra as it was typed', () => {
+  const w = world('2026-12-10');
+  w.account('Loan', -5000);
+  w.plan('extra', '300');
+  const kept = () => JSON.parse(w.runtime.ctx.settingValue_('debt_plan'));
+  const aim = kept().aim;
+  w.unrate('INR'); w.show('INR');
+  w.plan('order', 'size');
+  assert.ok(w.debts().plan === null || w.debts().plan.warnings.some(text => text.includes('the extra is not counted')));
+  w.show('GBP');
+  assert.deepEqual([kept().extra, kept().currency, kept().order, kept().aim], [300, 'GBP', 'size', aim]);
+  assert.match(w.debts().plan.extra.value, /^300(\.00)?$/);
+});
+
+test('a debt that is shared is counted whole, and the plan says so', () => {
+  const w = world('2026-12-10');
+  w.account('Loan', -1000);
+  const said = () => JSON.stringify(w.debts().plan.how).includes('A debt you share is counted whole');
+  assert.equal(said(), false);
+  w.account('Shared', -1000, { ownership_percent: '50' });
+  assert.equal(said(), true);
 });

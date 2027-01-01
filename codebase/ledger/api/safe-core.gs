@@ -48,12 +48,19 @@ function safeChoices_(accounts, recurring, display, today) {
   };
 }
 
-// The first day after today this income is expected on, or ''.
-function nextPayDay_(pay, today) {
+// The first day after today this income is still expected on, or ''. One that
+// was skipped, or has arrived before its day, is not it (0.97); one that may
+// have arrived is taken as arrived.
+function nextPayDay_(pay, recurring, today) {
   if (pay === null) return '';
+  const book = occurrenceBook_(recurring);
   let month = today.slice(0, 7);
   for (let i = 0; i < SAFE_MONTHS_AHEAD; i++) {
-    const day = occurrencesIn_(pay, month).filter(function(one) { return one > today; })[0];
+    const day = occurrencesIn_(pay, month).filter(function(one) {
+      if (one <= today) return false;
+      const found = book.of(pay, one);
+      return found.state === 'open' && found.possible === null;
+    })[0];
     if (day !== undefined) return day;
     month = nextMonth_(month);
   }
@@ -68,7 +75,7 @@ function nextPayDay_(pay, today) {
 function safeToSpend_(accounts, recurring, display, today, money, extra) {
   const choices = safeChoices_(accounts, recurring, display, today);
   if (choices.accounts.length === 0) return null;
-  const payDay = nextPayDay_(choices.pay, today);
+  const payDay = nextPayDay_(choices.pay, recurring, today);
   const until = payDay !== '' ? payDay : nextMonth_(today.slice(0, 7)) + '-01';
   const days = daysBetween_(today, until);
   const found = forecast_(accounts, recurring, today, days);
@@ -83,11 +90,15 @@ function safeToSpend_(accounts, recurring, display, today, money, extra) {
   found.accounts.filter(counted).forEach(function(one) { held = roundMoney_(held + inDisplay(one.now, textOf_(one.row.currency_code))); });
 
   // The days to the one before pay, each as it ends; the first of the lowest is what counts.
+  // Income that is overdue may never have come: what is due today is not met from it, only what comes after (0.97).
   const byDay = {};
+  let late = 0;
   found.moves.forEach(function(move) {
     if (!counted(move.account) || move.on >= until) return;
     if (byDay[move.on] === undefined) byDay[move.on] = [];
-    byDay[move.on].push(inDisplay(move.amount, textOf_(move.account.row.currency_code)));
+    const amount = inDisplay(move.amount, textOf_(move.account.row.currency_code));
+    if (amount > 0 && move.kind === 'overdue' && ids.indexOf(move.from) === -1) late = roundMoney_(late + amount);
+    else byDay[move.on].push(amount);
   });
   const order = Object.keys(byDay).sort();
   let running = held, low = held, lowOn = today, out = 0, into = 0, payments = 0, sumOut = 0, sumIn = 0, seen = 0;
@@ -98,6 +109,7 @@ function safeToSpend_(accounts, recurring, display, today, money, extra) {
     });
     // Never more than is held: income due today that is not recorded yet may not be there.
     if (running < low) { low = running; lowOn = day; out = sumOut; into = sumIn; payments = seen; }
+    if (day === today) { running = roundMoney_(running + late); sumIn = roundMoney_(sumIn + late); }
   });
   const later = order.some(function(day) { return day > lowOn; });
   const short = low < 0;

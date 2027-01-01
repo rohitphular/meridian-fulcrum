@@ -11,7 +11,7 @@ const PLAN_SHOWN = 5;
 // null when nothing is owed.
 function planCard_(accounts, recurring, display, today, money) {
   const plan = debtPlan_(accounts, recurring, planChosen_(), display, today, false);
-  if (plan.book.debts.length === 0) return null;
+  if (plan.book.debts.length === 0 && plan.lost.length === 0) return null;
   const subtypes = subtypeIndex_(), chosen = plan.chosen, run = plan.run, order = plan.ordered[plan.order];
   const about = function(amount) { return money(Math.round(amount), display, 0); };
   const tidy = function(amount, currency) { return money(amount, currency, Number.isInteger(amount) ? 0 : MONEY_DECIMALS); };
@@ -68,6 +68,7 @@ function planCard_(accounts, recurring, display, today, money) {
       return one.name + ' is cleared. Stop its repayment on Recurring, and add its ' + about(one.monthly) + ' a month to the extra.';
     })).concat([
       missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those debts are not in the plan.',
+      chosen.unrated === '' ? '' : 'There is no exchange rate for ' + chosen.unrated + ', so the extra is not counted.',
     ]).filter(function(text) { return text !== ''; }),
     extra: { label: 'Extra each month (' + display + ')', value: chosen.extra === 0 ? '' : fieldText_(chosen.extra), button: 'Save' },
     order: {
@@ -86,6 +87,7 @@ function planCard_(accounts, recurring, display, today, money) {
       'A debt with a date gets its share each month first, whatever the order.',
       'An estimate: interest once a month at the rate on the account. New spending on a card and fees are not in it.',
       plan.book.debts.some(function(debt) { return debt.currency !== display; }) ? 'Debts in other currencies are counted at today\u2019s rate.' : '',
+      plan.book.debts.some(function(debt) { return ownershipOf_(debt.row) < 100; }) ? 'A debt you share is counted whole: the plan is about all that has to be paid.' : '',
       plan.keys.indexOf('family') === -1 ? 'Family and friends can be paid first once a debt has that type.' : '']),
   };
 }

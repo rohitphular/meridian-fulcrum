@@ -371,7 +371,7 @@ function buildHomeView_(month, display, today) {
     month:            month,
     title:            monthLabel,
     // What can be spent before the next pay day: about today, so on this month only (safe-core.gs, 0.90).
-    safe:             now ? safeToSpend_(accounts, recurring, display, today, money, plan.left) : null,
+    safe:             now ? safeToSpend_(accounts, recurring, display, today, money, plan.toPay) : null,
     // The debt plan in one card (plan-home.gs, 0.92).
     debt:             now ? planHomeCard_(plan, accounts, display, today, money) : null,
     display_currency: display,

@@ -31,12 +31,12 @@ function monthsText_(count) {
 // ── What the plan is made from ────────────────────────────────────────────────
 
 // Every open debt that owes something, with what its schedules pay:
-//   { debts, unrated, extraPaid }
+//   { debts, lost, unrated, extraPaid }
 // A debt is { row, id, name, currency, owed (its own currency), left (display
 // currency), rate (null when none is entered), family, monthly (what
 // its schedules come to in a month), startOn, pays(n) }; pays(n) is what they
 // pay in the month n from now. `unrated` names the currencies with no rate:
-// their debts are left out. `extraPaid(ids)` is what was repaid this month to
+// their debts are left out, and are `lost` (account rows). `extraPaid(ids)` is what was repaid this month to
 // those debts beside the schedules.
 function planBook_(accounts, recurring, display, today) {
   const month = today.slice(0, 7), accountOf = {}, termsOf = {}, schedulesOf = {}, unrated = {};
@@ -50,20 +50,22 @@ function planBook_(accounts, recurring, display, today) {
   const book = occurrenceBook_(recurring), scheduled = {};
   recurring.forEach(function(row) {
     const id = textOf_(row.to_account_id);
-    if (!has(accountOf, id) || !isRunningRepayment_(row, today)) return;
+    // (One that ends today is still to be paid today, 0.97.)
+    if (!has(accountOf, id) || !isRunningRepayment_(row, attentionDayAfter_(today, -1))) return;
     const payer = has(accountOf, textOf_(row.from_account_id)) ? accountOf[textOf_(row.from_account_id)] : accountOf[id];
     const amount = inDisplay(roundMoney_(Number(row.amount) || 0), textOf_(payer.currency_code));
-    // This month: only what has not been recorded yet. One that may have been is taken as recorded.
+    // This month: only what has not been recorded yet. One that may have been is taken as recorded, unless it was paid well before the day.
     let open = 0;
     expectedDays_(row, month).forEach(function(day) {
-      const found = book.of(row, day), done = found.transaction || found.possible || null;
+      const found = book.of(row, day), maybe = found.possible !== null && !isExtraRepayment_(row, day, found.possible) ? found.possible : null;
+      const done = found.transaction || maybe;
       if (done !== null) scheduled[String(done.id)] = true;
       if (found.state === 'open' && done === null) open++;
     });
     if (!has(schedulesOf, id)) schedulesOf[id] = [];
     schedulesOf[id].push({ row: row, amount: amount === null ? 0 : amount, open: open, startOn: dayText_(row.start_on), endOn: dayText_(row.end_on) });
   });
-  const debts = accounts.filter(function(row) { return isActive_(row) && accountTypeKey_(row) === LIABILITY_TYPE && balanceOf_(row) < 0; }).map(function(row) {
+  const all = accounts.filter(function(row) { return isActive_(row) && accountTypeKey_(row) === LIABILITY_TYPE && balanceOf_(row) < 0; }).map(function(row) {
     const id = String(row.id), terms = has(termsOf, id) ? termsOf[id] : null, schedules = has(schedulesOf, id) ? schedulesOf[id] : [];
     const typed = terms === null ? '' : textOf_(terms.interest_rate), owed = roundMoney_(-balanceOf_(row));
     return {
@@ -74,9 +76,9 @@ function planBook_(accounts, recurring, display, today) {
       startOn: schedules.reduce(function(first, one) { return first === '' || one.startOn < first ? one.startOn : first; }, ''),
       pays: planPays_(schedules, month),
     };
-  }).filter(function(debt) { return debt.left !== null; });
+  });
   return {
-    debts: debts, unrated: Object.keys(unrated).sort(),
+    debts: all.filter(function(debt) { return debt.left !== null; }), lost: all.filter(function(debt) { return debt.left === null; }).map(function(debt) { return debt.row; }), unrated: Object.keys(unrated).sort(),
     extraPaid: function(ids) {
       return roundMoney_(liveRows_(readTransactions_()).reduce(function(sum, row) {
         const to = textOf_(row.to_account_id);
@@ -231,7 +233,8 @@ function planWorked_(ordered, options) {
 // ── The whole of it ───────────────────────────────────────────────────────────
 
 // The plan as the user set it (`chosen`, planChosen_), worked out today:
-//   { book, chosen, inside, outside, left (of this month's extra), paid,
+//   { book, chosen, inside, outside, lost (in it, but with no rate), left (of
+//     this month's extra), toPay (what of that a debt can take), paid,
 //     runs: { order: run }, ordered: { order: debts }, run, without (the same
 //     with no extra) }
 // Whether an account is left out of the plan: as the user said, and a mortgage until they say otherwise.
@@ -256,8 +259,10 @@ function debtPlan_(accounts, recurring, chosen, display, today, brief) {
     ordered[key] = planOrder_(key, inside, chosen.mine);
     runs[key] = planWorked_(ordered[key], options);
   });
+  const takes = runs[order].first.reduce(function(sum, one) { return sum + one.amount; }, 0);
   return {
-    book: book, chosen: chosen, order: order, keys: keys, inside: inside, outside: outside, month: month, paid: paid, left: options.extraNow,
+    book: book, chosen: chosen, order: order, keys: keys, inside: inside, outside: outside,
+    lost: book.lost.filter(function(row) { return !planIsOut_(chosen, row); }), toPay: Math.min(options.extraNow, roundMoney_(takes)), month: month, paid: paid, left: options.extraNow,
     runs: runs, ordered: ordered, run: runs[order],
     without: chosen.extra > 0 ? planWorked_(ordered[order], Object.assign({}, options, { extra: 0, extraNow: 0 })) : null,
   };

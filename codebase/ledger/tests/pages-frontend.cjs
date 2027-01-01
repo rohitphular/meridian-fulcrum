@@ -122,6 +122,33 @@ test('a trail starts at the section and is empty at the top level; the tab is na
   assert.equal(insightPlace('beneficiaries', 'spent', ['Rohit', 'Food & drink/Out']), 'insights:beneficiaries/spent/Rohit/Food%20%26%20drink%2FOut');
 });
 
+test('Back from a list a link had narrowed is the list before it, and a list that was left is as it was (0.97)', async () => {
+  const { placeOf } = await load('app/core/trail.js');
+  const { applyPlace } = await load('app/core/places.js');
+  const s = { section: 'transactions', came: '', transactions: { kind: '', group: '', sub: '', who: '', span: '', via: false, status: 'ok', data: {} }, payees: { view: '', open: null, q: '' } };
+  const month = placeOf(s), link = 'transactions:all:group:payee:p1';
+  applyPlace(s, link);
+  assert.deepEqual([placeOf(s), s.transactions.span, s.transactions.group], [link, 'all', 'payee:p1']);
+  Object.assign(s.transactions, { status: 'ok', open: 't1' });
+  applyPlace(s, link, { exact: true });
+  assert.deepEqual([s.transactions.status, s.transactions.open], ['ok', 't1']);
+  applyPlace(s, month, { exact: true });
+  assert.deepEqual([placeOf(s), s.transactions.span, s.transactions.group, s.transactions.status], ['transactions', '', '', 'idle']);
+});
+
+test('Explore opened from the menu is whole again when a link had narrowed it, and as it was left when it had not (0.97)', async () => {
+  const { fromNav } = await load('app/core/trail.js');
+  const { applyPlace } = await load('app/core/places.js');
+  const s = { came: '', explore: { measure: '', by: '', span: '', filters: [] } };
+  applyPlace(s, 'explore:cost/group/all/project=p1');
+  assert.equal(s.explore.filters.length, 1);
+  fromNav(s, 'explore');
+  assert.deepEqual([s.explore.filters, s.explore.span], [[], '']);
+  applyPlace(s, 'explore:cost/group/all/project=p1', { exact: true });
+  fromNav(s, 'explore');
+  assert.equal(s.explore.filters.length, 1);
+});
+
 test('the place of a state is the link that opens it again, and opening that link moves a state to the same place', async () => {
   const { placeOf } = await load('app/core/trail.js');
   const { applyPlace } = await load('app/core/places.js');

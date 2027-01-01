@@ -1,4 +1,4 @@
-// Version 0.96: Year in review, a view of Insights. Everything here is
+// Version 0.97: Year in review, a view of Insights. Everything here is
 // invented: a bank account, a card and a loan, from July 2025.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');

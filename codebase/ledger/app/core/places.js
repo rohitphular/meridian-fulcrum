@@ -10,6 +10,7 @@ import { openSettings, movedSection } from '../sections/settings.js';
 import { startReconcile } from '../sections/reconcile.js';
 import { settingsWide } from './utils.js';
 import { focusNext, byAttr } from './paint.js';
+import { fromNav } from './trail.js';
 
 const _decode = text => { try { return decodeURIComponent(text); } catch (_) { return text; } };
 
@@ -59,20 +60,25 @@ export function applyPlace(s, link, { exact = false } = {}) {
   if (key === 'explore' && (typeof rest[0] === 'string' || exact)) {
     const [measure = '', by = '', span = '', ...more] = String(rest[0] ?? '').split('/').map(_decode);
     const filters = more.filter(part => part.indexOf('=') > 0).map(part => ({ key: part.slice(0, part.indexOf('=')), value: part.slice(part.indexOf('=') + 1) }));
-    if (JSON.stringify([measure, by, span, filters]) !== JSON.stringify([s.explore.measure, s.explore.by, s.explore.span, s.explore.filters])) s.explore = { status: 'idle', data: null, message: '', measure, by, span, filters };
+    if (JSON.stringify([measure, by, span, filters]) !== JSON.stringify([s.explore.measure, s.explore.by, s.explore.span, s.explore.filters])) s.explore = { status: 'idle', data: null, message: '', measure, by, span, filters, via: !exact };
   }
   if (key === 'import') openImport(s, rest.join(':'));
+  // Back on a list a link had narrowed: as it was left when it is the same one, and the whole list when it was that (0.97).
+  if (key === 'transactions' && exact && s.transactions.via === true) {
+    if (s.transactions.place === link) return key;
+    if (rest.length === 0) fromNav(s, key);
+  }
   // Transactions narrowed to one beneficiary: 'transactions:for:reena' (0.54).
   if (key === 'transactions' && rest[0] === 'for' && typeof rest[1] === 'string' && rest[1] !== '') s.transactions = { ...s.transactions, who: rest[1], group: '', via: false, span: '', status: 'idle', data: null, message: '', open: null };
   // Transactions as one figure of Home (0.56): 'transactions:kind:income', 'transactions:group:debt', 'transactions:group:category:food'.
   // Nothing else narrows it, so the list is what that figure is made of. `via`: the navigation opens the whole list again (core/trail.js).
   if (key === 'transactions' && (rest[0] === 'kind' || rest[0] === 'group') && rest.length > 1) {
-    s.transactions = { ...s.transactions, kind: '', q: '', sub: '', who: '', group: '', [rest[0]]: rest.slice(1).join(':'), via: true, span: '', status: 'idle', data: null, message: '', open: null, deleting: null };
+    s.transactions = { ...s.transactions, kind: '', q: '', sub: '', who: '', group: '', [rest[0]]: rest.slice(1).join(':'), via: true, place: link, span: '', status: 'idle', data: null, message: '', open: null, deleting: null };
   }
   // Transactions over every month, narrowed to one payee, beneficiary, project or category (0.93):
   // 'transactions:all:group:payee:<id>', 'transactions:all:for:reena', 'transactions:all:sub:groceries'.
   if (key === 'transactions' && rest[0] === 'all' && _NARROWS[rest[1]] !== undefined && rest.length > 2) {
-    s.transactions = { ...s.transactions, kind: '', q: '', sub: '', who: '', group: '', [_NARROWS[rest[1]]]: rest.slice(2).join(':'), via: true, span: 'all', status: 'idle', data: null, message: '', open: null, deleting: null };
+    s.transactions = { ...s.transactions, kind: '', q: '', sub: '', who: '', group: '', [_NARROWS[rest[1]]]: rest.slice(2).join(':'), via: true, place: link, span: 'all', status: 'idle', data: null, message: '', open: null, deleting: null };
   }
   // One of them on its own screen, its row marked and in sight, whatever that screen was narrowed to: 'payees:find:<id>',
   // 'categories:find:<type>:<key>' (0.93).

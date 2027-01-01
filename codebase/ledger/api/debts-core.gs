@@ -44,6 +44,14 @@ function isRunningRepayment_(recurring, today) {
   return isActive_(recurring) && textOf_(recurring.subcategory_key) === RECURRING_DEBT_REPAYMENT && (endOn === '' || endOn > today);
 }
 
+// A repayment made more than RECURRING_MATCH_DAYS before the day the scheduled
+// one is due is one on top of it, not the scheduled one come early (0.97).
+// `possible` is the transaction occurrenceBook_ offers for that day. One rule
+// for the plan and the forecast, so an extra is never asked for twice.
+function isExtraRepayment_(recurring, day, possible) {
+  return textOf_(recurring.subcategory_key) === RECURRING_DEBT_REPAYMENT && daysBetween_(transactionDay_(possible), day) > RECURRING_MATCH_DAYS;
+}
+
 // '34.9' for 34.9, '12' for 12.0: a rate as it was typed.
 function rateText_(rate) {
   return String(Number(rate));

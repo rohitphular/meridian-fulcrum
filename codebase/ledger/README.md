@@ -153,6 +153,15 @@ Budget's side column gains *Essential and discretionary* and *The month so far*.
 
 Pressed twice, or cut short, it does no harm: press it again, or sync again. To put one table back from a backup, use `\copy <table> FROM '<file>' WITH (FORMAT csv, HEADER)` in `psql`, parents before children. The sheet's own second way back is File, Version history: name a version first.
 
+**0.97: what a review of 0.89 to 0.96 found.** Safe to spend, the debt plan and Back at their edges (`tests/review-backend.cjs`):
+
+- Safe to spend runs to the next pay day that is still expected: pay that came early or is skipped is not it. Overdue pay that is not recorded does not hide what is due today. It sets aside no more for debts than a debt can take.
+- An extra paid more than three days before the scheduled repayment is due is the extra, for the plan and the forecast alike. A last repayment due today still counts.
+- A debt with no exchange rate is not "all clear" on Home. A plan change made with no rate leaves the extra as it was typed. A debt that is shared is counted whole, and the plan says so.
+- What is typed for the plan, the month being chosen and the whole list stay through a change. Back from a list a link had narrowed returns to the list before it, and the menu opens Explore whole.
+
+Meant as it is: a repayment missed last month is not expected again by the plan, so the month it ends in slips and Home says "behind plan".
+
 **0.96: themes.** Settings → General → **Appearance**: a mode (Light, Dark, Match device) and a theme (Ember, as before, Ocean, Plum, Graphite), kept on the device (`lg_theme`, `lg_palette`; `app/core/themes.js`). A theme is a whole set of colours in light and in dark (`_shared/style-themes.css`): background, panels, lines, text, icons and their tiles, badges, menus, charts, bars, the logo and the window's bar. The app's own colour (`--ember`), what can be pressed or is chosen (`--accent`), and the money colours (`--spend`, `--teal` for income, `--slate` for debt and transfers, `--invest`) are now tokens of their own; the charts over time draw Spending in the spending colour, as Home does. `index.html` sets both before the first paint. Printing stays black on white, and the icon of the installed app stays as it is. `tests/themes-frontend.cjs` checks that every theme has every colour, that neighbours in a chart can be told apart by a colour-blind reader, and that no colour is written anywhere else; `tests/contrast-frontend.cjs` runs for all eight.
 
 Put right with it: **Save** beside the plan's extra did nothing when pressed (Enter did save), so an amount that was refused said nothing either.
@@ -1258,7 +1267,8 @@ whole extra went to it alone.
   that it cannot be met.
 - Any debt can be left out. A mortgage starts out. One that is out neither gives nor gets.
 - This month counts only what is still to come: repayments not recorded yet, the part of the
-  extra not paid yet (a repayment beside the recurring ones is extra), and the rest of the
+  extra not paid yet (a repayment beside the recurring ones, or more than three days before
+  one is due, is extra), and the rest of the
   month's interest.
 - An estimate, in the display currency at today's rate. What is never cleared says so.
 - The choices are one hidden row of `settings`, `debt_plan`, written one change at a time by

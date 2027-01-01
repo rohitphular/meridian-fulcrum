@@ -138,7 +138,9 @@ test('loading, a failure with Try again, a note about a missing rate, and an ans
 test('Debts is asked for again after every change and every change of month', () => {
   const main = read('app/main.js');
   const body = event => main.split(`addEventListener('${event}'`)[1].split('});')[0];
-  for (const event of ['lg:reload', 'lg:month']) assert.ok(body(event).includes("state.debts = { status: 'idle', data: null, message: '', open: null };"), event);
+  for (const event of ['lg:reload', 'lg:month']) assert.ok(body(event).includes("state.debts = { status: 'idle', data: null, message: '', open: null"), event);
+  // What is typed for the plan and not saved stays through a change, and so does its whole list (0.97).
+  assert.ok(body('lg:reload').includes('planDraft: state.debts.planDraft ?? null, planAll: state.debts.planAll === true };'));
   assert.ok(read('app/core/state.js').includes("debts: { status: 'idle', data: null, message: '', open: null },"));
   const source = read('app/sections/debts.js');
   assert.ok(source.includes("if (state.debts.status === 'idle') _load();"));
