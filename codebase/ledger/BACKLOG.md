@@ -48,7 +48,14 @@ amount, account number, PIN or key.
 | 36 | The debt planner counts a repayment that starts next month | Found on the way, 1 January 2027 | To do, with 35 |
 | 37 | The three dots open a floating menu, the same on every screen | Owner, 1 January 2027 | To do, before 35 |
 | 38 | Payees, Beneficiaries, Projects and Categories link to Transactions and Explore, and a transaction links back | Owner, 1 January 2027 | To do, after 37 |
-| 39 | Themes: a dropdown in Settings that changes every colour in the app | Owner, 1 January 2027 | To do, last |
+| 39 | Themes: a dropdown in Settings that changes every colour in the app | Owner, 1 January 2027 | To do |
+| 40 | Safe to spend, at the top of Home | Owner, 1 January 2027 | To do |
+| 41 | Debt progress on Home | Owner, 1 January 2027 | To do, after 35 |
+| 42 | A simpler menu: five places and Manage | Owner, 1 January 2027 | To do |
+| 43 | Reminders by email | Owner, 1 January 2027 | To do |
+| 44 | Release tests cover 35 to 43, and everything is reviewed | Owner, 1 January 2027 | To do, after 35 to 43 |
+| 45 | Release tests run, gaps fixed, run again until everything passes | Owner, 1 January 2027 | To do, after 44 |
+| 46 | Factory reset, and the files imported again | Owner, 1 January 2027 | To do, only after 45 |
 
 **Order,** in eight steps, each released and looked at live before the next:
 
@@ -815,7 +822,7 @@ Insights is left out: its views compare everything, not one payee.
 
 ## 39. Themes
 
-Last: 35 to 38 add parts that a theme has to cover.
+The last one built: the others add parts that a theme has to cover.
 
 **In Settings, Appearance**
 
@@ -843,6 +850,50 @@ Last: 35 to 38 add parts that a theme has to cover.
 **Before building:** the owner sees the four palettes on Home, a chart and a form, in light and dark.
 
 **Test:** contrast and chart colours measured by a script for all eight palettes; every screen looked at in each, on desktop and phone.
+
+---
+
+## 35 to 46. The order
+
+37, 40, 35 with 36, 41, 38, 42, 43, 39, then 44, 45, 46. Each of 35 to 43 is released and looked at live before the next.
+
+**Not wanted by the owner:** fixed bills that record themselves (each one is still confirmed by hand), and a guided weekly check-in.
+
+### 40. Safe to spend
+
+- One figure at the top of Home: what the everyday accounts hold, less what is due from them before the next pay day and the extra for debts, and what that is a day.
+- It names the day it runs to and what it took off. Below zero, it says how much is missing and on which day.
+- From the same calculation as Forecast, so the two never differ. The owner says which accounts are for everyday spending, and which income is pay.
+
+### 41. Debt progress on Home
+
+- The debt-free month, what has been cleared since the start, and how far ahead or behind the plan.
+- From the planner of 35, with the choices remembered there.
+
+### 42. A simpler menu
+
+- Home, Transactions, Plan (Budget, Recurring, Forecast, Goals), Debts (with Owed) and Insights (with Explore). Manage holds Accounts, Payees, Beneficiaries, Projects, Categories and Settings. Alerts stay on the bell.
+- The same places on a desktop and a phone. Every old link still opens its screen.
+
+### 43. Reminders by email
+
+- A bill due tomorrow, and an account about to run short. One email a day at most; none when there is nothing to say. Off until it is turned on in Settings.
+- It needs a new permission in `api/appsscript.json`, which the owner gives. It goes to the owner's own address, which is never written in this repo.
+
+### 44. Tests and review
+
+- The release test pack covers 35 to 43 on a desktop and a phone, with made-up data only.
+- A review of everything: each screen at each size and in each theme, the code, the words, the docs, and old links.
+
+### 45. Run, fix, run again
+
+- On a copy only, never the live app while it holds real data.
+- Every gap is fixed and gets a test, then the whole pack runs again from the start. Done when one full run passes with nothing changed after it.
+
+### 46. Factory reset and import
+
+- Only after 45. The files are first brought up to that day's balances; a transaction recorded before then is exported if it is to be kept.
+- A backup is made and checked. The owner does the reset. The files are imported, every balance is compared with them, and the sync is run.
 
 ---
 
