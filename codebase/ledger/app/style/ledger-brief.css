@@ -57,3 +57,19 @@
 /* ── Debts ── */
 .plan-use{padding-bottom:12px}
 #debtPlan #planAll{margin-top:4px}
+
+/* ── Forecast ── The line of all accounts together: its lowest day is marked under the line, where nothing else is drawn. */
+.fcl{margin-bottom:var(--gap)}
+.fcl-plot{position:relative;height:150px;margin:10px 8px 34px}
+.fcl-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fcl-line{fill:none;stroke:var(--teal);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.fcl-area{fill:var(--teal);opacity:.1}
+.fcl-zero{stroke:var(--hair-strong);stroke-width:1.5;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+.fcl-dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--accent);border:2px solid var(--panel)}
+.fcl-dot.neg{background:var(--neg)}
+.fcl-low{position:absolute;margin-top:10px;white-space:nowrap;font-size:var(--text-sm);font-weight:600;text-shadow:0 0 3px var(--panel),0 0 3px var(--panel)}
+.fcl-middle{transform:translateX(-50%)}
+.fcl-start{transform:translateX(-6px)}
+.fcl-end{transform:translateX(calc(-100% + 6px))}
+.fcl-ends{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:var(--text-sm)}
+.fcl-ends b{color:var(--ink);font-variant-numeric:tabular-nums}

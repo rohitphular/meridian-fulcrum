@@ -104,8 +104,8 @@ test('the tables: Payees, Recurring and Budget name their columns, and every row
   assert.deepEqual(keys(payees), ['payee', 'type', 'last', 'total', 'actions']);   // the essentials (0.55): the rest is in the opened row (`facts`)
   assert.deepEqual(payees.columns.map(column => column.label), ['Payee', 'Type', 'Last used', 'Spent', 'Actions']);
   assert.ok(payees.columns.slice(0, 4).every(column => column.sort === true) && payees.columns[4].kind === 'actions');
-  for (const row of payees.rows) assert.deepEqual(row.facts.map(fact => fact.label).slice(0, 4), ['Place', 'Channel', 'Used', 'First used']);
-  for (const row of payees.rows) { assert.deepEqual(Object.keys(row.cells).sort(), ['channel', 'detail', 'last', 'place', 'type', 'used']); assert.deepEqual(Object.keys(row.sort).sort(), ['channel', 'last', 'payee', 'place', 'total', 'type', 'used']); }
+  for (const row of payees.rows) assert.ok(row.facts.some(fact => fact.label === 'Used') && row.facts.every(fact => fact.text !== ''));
+  for (const row of payees.rows) { assert.deepEqual(Object.keys(row.cells).sort(), ['channel', 'last', 'place', 'type', 'used']); assert.deepEqual(Object.keys(row.sort).sort(), ['channel', 'last', 'payee', 'place', 'total', 'type', 'used']); }
   const recurring = s.get('view_recurring', s.month);
   assert.deepEqual(recurring.columns.map(column => column.label), ['Date', 'Name', 'Category', 'Account', 'Frequency', 'Status', 'Amount', 'Actions']);
   assert.deepEqual([recurring.columns[0].kind, recurring.columns[6].numeric, recurring.columns[7].kind], ['lead', true, 'actions']);

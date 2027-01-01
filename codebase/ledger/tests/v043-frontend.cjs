@@ -207,7 +207,7 @@ test('the app opens on the current month: no month is kept on the device (0.67)'
 
 test('Home\u2019s legend shows the server\u2019s share beside each part, and an account group\u2019s heading the server\u2019s count', () => {
   assert.ok(read('app/sections/home.js').includes('share_text'));
-  assert.ok(read('app/sections/accounts.js').includes('heading_text'));
+  assert.ok(read('app/sections/accounts-list.js').includes('count_text: group.count_text'));
   assert.equal(/Math\.round\([^)]*100/.test(read('app/sections/home.js')), false, 'no share is worked out on the page');
 });
 

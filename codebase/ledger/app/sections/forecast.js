@@ -2,7 +2,8 @@ import { state } from '../core/state.js';
 import { draw, labelOf } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, toolbar, picker, statStrip, card, cardHead, chip, message, emptyState, button, warning, listColumns, recordHead, recordCells } from '../core/ui.js';
+import { lineCard } from './forecast-line.js';
+import { pageHead, toolbar, picker, statStrip, card, cardHead, chip, message, emptyState, button, warning, listColumns, recordHead, recordCells, groupHead } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -41,20 +42,29 @@ export function forecastPage(s) {
     + d.notes.map(note => warning(note.text, note.link)).join('')
     + statStrip(d.figures)
     + toolbar(picker('fcSpan', d.span.label, d.span.options, d.span.value), '', { className: 'fc-tools' })
+    + lineCard(d.line)
     + _accounts(d.list)
-    + (d.days.length === 0 ? card('', emptyState('repeat', d.quiet_text)) : `<div class="card" id="fcDays">${cardHead(d.days_title)}${d.days.map(_day).join('')}</div>`);
+    + (d.days.length === 0 ? card('', emptyState('repeat', d.quiet_text)) : _coming(d, s.groups));
+}
+
+// The next seven days, and what is after them as one closed line. An answer kept from before has the days alone.
+function _coming(d, groups) {
+  const parts = d.parts ?? { title: d.days_title, days: d.days, empty_text: '', later: null }, later = parts.later;
+  const open = later !== null && (groups?.[later.key] ?? later.open);
+  return `<div class="card" id="fcDays">${cardHead(parts.title)}${parts.empty_text === '' ? '' : `<p class="hint">${esc(parts.empty_text)}</p>`}${parts.days.map(_day).join('')}`
+    + `${later === null ? '' : groupHead(later, open) + (open ? later.days.map(_day).join('') : '')}</div>`;
 }
 
 function _accounts(list) {
   const columns = listColumns(list);
-  return `<div class="card rt rt-forecast" id="fcAccounts">${cardHead(list.title)}${recordHead(list)}${list.rows.map(row =>
-    `<div class="row">${chip(row.icon, row.tone)}<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${recordCells(row, columns)}</div>`
-    + `<div class="amt${row.tone === '' ? '' : ' ' + esc(row.tone)}">${esc(row.amount_text)}<small>${esc(row.small_text)}</small></div></div>`).join('')}</div>`;
+  return `<div class="card rt rt-forecast" id="fcAccounts">${cardHead(list.title, { meta: typeof list.meta === 'string' ? list.meta : '' })}${recordHead(list)}${list.rows.map(row =>
+    `<div class="row">${chip(row.icon, row.tone)}<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.short ?? row.line)}</div>${recordCells(row, columns)}</div>`
+    + `<div class="amt${row.tone === '' ? '' : ' ' + esc(row.tone)}">${esc(row.amount_text)}<small>${esc(row.end_small ?? row.small_text)}</small></div></div>`).join('')}</div>`;
 }
 
 function _day(day) {
   return `<div class="day"><span>${esc(day.label)}</span></div>${day.rows.map(row =>
-    `<div class="row">${chip(row.icon)}<div class="body"><div class="t">${esc(row.title)}</div><div class="m${row.short === true ? ' neg' : ''}">${esc(row.line)}</div></div>`
+    `<div class="row">${chip(row.icon)}<div class="body"><div class="t">${esc(row.title)}</div><div class="m${row.short === true ? ' neg' : ''}">${esc(row.brief ?? row.line)}</div></div>`
     + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}</div></div>`).join('')}`;
 }
 
@@ -67,7 +77,15 @@ function _attachEvents() {
     state.forecast.span = e.target.value;
     _load();
   });
-  root.addEventListener('click', e => { if (e.target.closest('#fcRetry') !== null) _load(); });
+  root.addEventListener('click', e => {
+    if (e.target.closest('#fcRetry') !== null) { _load(); return; }
+    const group = e.target.closest('[data-group]');
+    if (group === null) return;
+    const key = group.dataset.group;
+    state.forecast.groups = { ...state.forecast.groups, [key]: group.getAttribute('aria-expanded') !== 'true' };
+    _repaint();
+    document.querySelector('#fcDays [data-group]')?.focus({ preventScroll: true });
+  });
 }
 
 // Asked again with something on screen (another period), that stays until the answer is here.

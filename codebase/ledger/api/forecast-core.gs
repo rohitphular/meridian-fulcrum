@@ -165,7 +165,7 @@ function viewForecast_(params) {
     const low = one.low_on === today ? exact(one.low) + ' today' : exact(one.low) + ' on ' + shortDay_(one.low_on).split(' ').slice(0, 2).join(' ');
     return {
       id: String(one.row.id), name: textOf_(one.row.name), icon: icons[textOf_(one.row.subtype_key)] || ACCOUNT_ICON, tone: one.short_on === '' ? '' : 'neg',
-      line: exact(one.now) + ' now \u00b7 lowest ' + low, amount: amountText_(one.end), amount_text: exact(one.end), small_text: 'on ' + last,
+      line: exact(one.now) + ' now \u00b7 lowest ' + low, short: 'Lowest ' + money(one.low, currency, 0) + low.slice(exact(one.low).length), end_small: exact(one.now) + ' now', amount: amountText_(one.end), amount_text: exact(one.end), small_text: 'on ' + last,
       cells: { now: exact(one.now), received: one.received === 0 ? '\u2013' : '+' + exact(one.received), sent: one.sent === 0 ? '\u2013' : exact(-one.sent),
         low: one.short_on === '' ? low : { text: low, tone: 'danger' } },
     };
@@ -178,15 +178,17 @@ function viewForecast_(params) {
       icon: entry.icon, title: entry.name, amount_text: (entry.amount > 0 ? '+' : '') + money(entry.amount, currency), tone: entry.amount > 0 ? 'pos' : '', small_text: '',
       line: [textOf_(entry.account.row.name), entry.kind === 'overdue' ? 'was due ' + shortDay_(entry.due) : entry.kind === 'entered' ? 'already entered' : '', 'then ' + money(entry.after, currency)]
         .filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      brief: screenFacts_([textOf_(entry.account.row.name), entry.kind === 'overdue' ? 'was due ' + shortDay_(entry.due).split(' ').slice(0, 2).join(' ') : entry.kind === 'entered' ? 'already entered' : '', 'then ' + money(entry.after, currency, 0)]),
       short: entry.after < 0,
     });
   });
+  const parts = forecastParts_(groups, today);
   console.log('viewForecast_: days=' + days + ' accounts=' + rows.length + ' moves=' + found.moves.length + ' short=' + short.length);
   return {
     ok: true,
     data: {
       title: 'Forecast',
-      sub: bare ? '' : 'What your bank and cash accounts are expected to hold until ' + last,
+      sub: bare ? '' : 'Bank and cash until ' + last,
       span: { label: 'Period', value: String(days), options: FORECAST_SPANS.map(function(one) { return { value: String(one), label: 'Next ' + one + ' days', selected: one === days }; }) },
       warnings: short.map(function(one) { return forecastShortText_(one, today, money); }),
       notes: [
@@ -205,9 +207,12 @@ function viewForecast_(params) {
         'What is bought on a card counts when the card is paid. One that is overdue counts today.',
         'An account is short when a day ends below zero.',
       ]),
-      list: { title: 'Accounts', rows: rows, columns: [
+      list: { title: 'Accounts', meta: 'on ' + last, rows: rows, columns: [
         { key: 'name', label: 'Account' }, { key: 'now', label: 'Now', numeric: true }, { key: 'received', label: 'In', numeric: true }, { key: 'sent', label: 'Out', numeric: true },
         { key: 'low', label: 'Lowest', numeric: true }, { key: 'end', label: 'On ' + last, numeric: true }] },
+      // All of it together as a line, and the days in two parts (forecast-line.gs, 1.0).
+      line: bare ? null : forecastLine_(found, display, today, days, money),
+      parts: groups.length === 0 ? null : parts,
       days: groups,
       days_title: 'What is coming',
       quiet_text: quiet ? 'Nothing is expected in these days. Add rent, pay and bills to Recurring and they are counted here.' : '',

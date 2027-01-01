@@ -1,13 +1,14 @@
-import { menuShown, pressMenu } from '../core/row-menu.js';
+import { menuShown, pressDetails, pressMenu } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, fill, focusNext } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
+import { accountButtons, accountGroup } from './accounts-list.js';
 import { newRequestId } from './add.js';
 import { startReconcile } from './reconcile.js';
 import { importButton } from './import-table.js';
 import { loadOptions } from '../core/options.js';
-import { cardHead, badge, badges, pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg, meterCard, warning } from '../core/ui.js';
+import { cardHead, badge, badges, pageHead, statStrip, card, chip, message, emptyState, button, icon, showMsg, meterCard, rowFacts, warning } from '../core/ui.js';
 import { projectField } from './project-field.js';
 import { trailOf, trailFromHome } from '../core/trail.js';
 
@@ -112,7 +113,7 @@ function _page() {
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip([{ label: d.net_worth.label, text: d.net_worth.text, icon: d.net_worth.icon }, ...d.groups.map(g => ({ label: g.type_value, text: g.total_text, icon: g.type_icon }))], { className: 'acc-strip' })
     + (a.form === null ? '' : _form())
-    + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text, button(add.label, { iconName: add.icon, data: { add: 'account' } }))) : '') : `<div class="acc-two"><div class="cols">${d.groups.map(_group).join('')}</div>${_side(d.side)}</div>`)
+    + (d.count === 0 ? (a.form === null ? card('', emptyState('wallet', d.empty_text, button(add.label, { iconName: add.icon, data: { add: 'account' } }))) : '') : `<div class="acc-two"><div class="cols">${d.groups.map(accountGroup).join('')}</div>${_side(d.side)}</div>`)
     + _closed(d.closed);
 }
 
@@ -134,51 +135,11 @@ function _closedRow(row, action) {
   const acts = (typeof a.closedError === 'string' && a.closedError !== '' && a.closedErrorId === row.id ? message('err', a.closedError) : '')
     + (row.reopen.allowed === true ? '' : `<span class="hint" id="accReopenWhy">${esc(row.reopen.reason)}</span>`)
     + `<button type="button" data-act="${esc(action.key)}" data-id="${esc(row.id)}"${row.reopen.allowed === true ? '' : ' disabled aria-describedby="accReopenWhy"'}>${icon(action.icon)}${esc(action.label)}</button>`
-    + _buttons(row.id, Array.isArray(a.data.closed.actions) ? a.data.closed.actions : []);
+    + accountButtons(row.id, Array.isArray(a.data.closed.actions) ? a.data.closed.actions : []);
   return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${menu}">`
     + chip(row.icon)
     + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div></div><span class="more">${icon('more')}</span></div>`
     + (menu ? `<div class="row-acts">${acts}</div>` : '');
-}
-
-function _group(group) {
-  return `<div class="card">${cardHead(group.type_value, { iconName: typeof group.type_icon === 'string' ? group.type_icon : '', meta: typeof group.heading_text === 'string' ? group.heading_text : group.total_text })}`
-    + (group.accounts.length === 0 ? `<p class="mut acc-none">${esc(group.empty_text)}</p>` : group.accounts.map(_row).join('')) + '</div>';
-}
-
-function _row(row) {
-  const a = state.accounts;
-  const valuing = a.valuing !== null && a.valuing.id === row.id;
-  const open = a.open === row.id || valuing, menu = menuShown(a, row.id) || valuing;
-  const flags = badges(row.flags);
-  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${menu}">`
-    + chip(row.icon)
-    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${_reconciled(row)}${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
-    + `<div class="amt${row.alert === true ? ' neg' : ''}">${esc(row.value_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div><span class="more">${icon('more')}</span></div>`
-    + (menu ? `<div class="row-acts">${valuing ? _valuation() : _actions(row)}</div>` : '');
-}
-
-// What the server says about the account's latest reconciliation, in its
-// words and its tone: a line of its own, so a long sentence wraps.
-function _reconciled(row) {
-  const note = row.reconcile;
-  if (note === null || typeof note !== 'object' || typeof note.text !== 'string' || note.text === '') return '';
-  return `<div class="m acc-rec${note.tone === 'warn' ? ' warn' : ''}">${note.tone === 'warn' ? icon('alert') : icon('check')}<span>${esc(note.text)}</span></div>`;
-}
-
-const _actions = row => _buttons(row.id, row.actions);
-const _buttons = (id, keys) => state.accounts.data.actions.filter(action => keys.includes(action.key)).map(action =>
-  `<button type="button" data-act="${esc(action.key)}" data-id="${esc(id)}">${icon(action.icon)}${esc(action.label)}</button>`).join('');
-
-function _valuation() {
-  const v = state.accounts.valuing;
-  const labels = state.accounts.data.valuation_form;
-  const hinted = typeof labels.hint === 'string' && labels.hint !== '';
-  return (v.error === '' ? '' : message('err', v.error))
-    + `<input id="valOn" type="date" value="${esc(v.valued_on)}"${typeof labels.earliest_on === 'string' && labels.earliest_on !== '' ? ` min="${esc(labels.earliest_on)}"` : ''} max="${esc(state.accounts.data.today)}" aria-label="${esc(labels.date_label)}">`
-    + `<input id="valValue" inputmode="decimal" autocomplete="off" value="${esc(v.value)}" placeholder="${esc(labels.value_label)}" aria-label="${esc(labels.value_label)}"${hinted ? ' aria-describedby="valHint"' : ''} enterkeyhint="done">`
-    + button('Save', { id: 'valSave', iconName: 'check', variant: 'primary' }) + button('Cancel', { id: 'valCancel', iconName: 'x' })
-    + (hinted ? `<span class="hint val-hint" id="valHint">${esc(labels.hint)}</span>` : '');
 }
 
 // A list of { value, label } as options. A stored value the list no longer
@@ -275,15 +236,18 @@ function _openForm(id) {
   el('aName').focus({ preventScroll: true });
 }
 
-function _toggle(id) {
+// A row with something to say about it opens on that; any other (a closed account) on its menu, which the dots always open.
+const _rowPress = id => (rowFacts(_account(id)?.facts) === '' ? pressMenu : pressDetails);
+
+function _toggle(id, press) {
   const a = state.accounts;
-  pressMenu(a, id);
+  press(a, id);
   a.valuing = null;
   a.closedError = '';
   _repaint();
   // The list was redrawn: put the keyboard back on the row that was used.
   const row = [...el('accRoot').querySelectorAll('.row.tap')].find(r => r.dataset.open === id);
-  if (row !== undefined) row.focus({ preventScroll: true });
+  (press === pressMenu ? row?.closest('.row-w')?.querySelector('.more-b') ?? row : row)?.focus({ preventScroll: true });
 }
 
 // ── Saving ────────────────────────────────────────────────────────────────────
@@ -400,6 +364,8 @@ function _attachEvents() {
       // The question takes the keyboard, on the answer that changes nothing; that answer gives it back to the button that asked (0.50).
       if (b.id === 'accClose' || b.id === 'accCloseNo') { a.form.closing = b.id === 'accClose'; a.form.error = ''; _repaint(); el(a.form.closing ? 'accCloseNo' : 'accClose')?.focus({ preventScroll: true }); return; }
       if (b.id === 'accCloseYes') { _close(); return; }
+      if (b.dataset.group !== undefined) { a.groups = { ...a.groups, [b.dataset.group]: b.getAttribute('aria-expanded') !== 'true' }; _repaint(); el('accRoot').querySelector(`[data-group="${b.dataset.group}"]`)?.focus({ preventScroll: true }); return; }
+      if (b.dataset.menu !== undefined) { _toggle(b.dataset.menu, pressMenu); return; }
       if (b.id === 'valSave') { _saveValuation(); return; }
       if (b.id === 'valCancel') { a.valuing = null; _repaint(); return; }
       if (b.dataset.act !== undefined) {
@@ -421,7 +387,7 @@ function _attachEvents() {
     }
     if (e.target.closest('.row-acts') !== null) return;
     const row = e.target.closest('.row.tap');
-    if (row !== null) _toggle(row.dataset.open);
+    if (row !== null) _toggle(row.dataset.open, _rowPress(row.dataset.open));
   });
 
   root.addEventListener('submit', e => {
@@ -453,7 +419,7 @@ function _attachEvents() {
     if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
     e.preventDefault();
     _capture();
-    _toggle(e.target.dataset.open);
+    _toggle(e.target.dataset.open, _rowPress(e.target.dataset.open));
   });
 }
 

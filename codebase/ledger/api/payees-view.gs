@@ -280,6 +280,9 @@ function viewPayees_(params) {
         // Paid directly to a beneficiary: the payee is one of the people you spend on.
         person === '' ? '' : 'paid directly to ' + (Object.prototype.hasOwnProperty.call(beneficiaryName, person) ? beneficiaryName[person] : person),
       ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      // What a row shows: its type. The rest is said when it is pressed (1.0).
+      short:       typeKey === '' ? 'No type' : labelOf_(types, typeKey),
+      _unused:     unused,
       used:        stat.used,
       spent:       amountText_(spent),
       received:    amountText_(received),
@@ -300,14 +303,9 @@ function viewPayees_(params) {
         amount_text: !more ? '' : 'all time ' + (all.spent > 0 || all.received === 0 ? money(all.spent, reportCurrency.code) : '+' + money(all.received, reportCurrency.code)),
       },
       // The row in the columns of a wide window (0.46): what stands under each
-      // heading, and what each heading sorts by. `detail` is what the columns
-      // do not say: the whole history, what expects it, whose it is.
+      // heading, and what each heading sorts by. What the
+      // columns do not say is in `facts`, said when the row is pressed (1.0).
       cells: {
-        detail:  [!more ? '' : 'all time: used ' + (all.used === 1 ? 'once' : all.used + ' times') + (all.first_on === '' ? '' : ', first ' + shortDay_(all.first_on)),
-          expected === 0 ? '' : 'on ' + countText_(expected, 'recurring transaction', 'recurring transactions'),
-          account === undefined ? '' : 'debt: ' + textOf_(account.name),
-          person === '' ? '' : 'paid directly to ' + (Object.prototype.hasOwnProperty.call(beneficiaryName, person) ? beneficiaryName[person] : person),
-        ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
         type:    typeKey === '' ? PAYEE_NOT_SET : labelOf_(types, typeKey),
         place:   area === '' ? PAYEE_DASH : area,
         channel: channel === '' ? PAYEE_DASH : labelOf_(channels, channel),
@@ -316,11 +314,14 @@ function viewPayees_(params) {
       },
       // What the columns no longer say (0.55): shown when the row is opened, each with its label.
       facts: [
-        { label: 'Place', text: area === '' ? PAYEE_NOT_SET : area },
-        { label: 'Channel', text: channel === '' ? PAYEE_NOT_SET : labelOf_(channels, channel) },
+        { label: 'Place', text: area },
+        { label: 'Channel', text: channel === '' ? '' : labelOf_(channels, channel) },
         { label: 'Used', text: stat.used === 0 ? 'Not used' : stat.used === 1 ? 'Once' : stat.used + ' times' },
-        { label: 'First used', text: stat.firstDay === '' ? PAYEE_DASH : shortDay_(stat.firstDay) },
-      ].concat(person === '' ? [] : [{ label: 'Paid directly to', text: Object.prototype.hasOwnProperty.call(beneficiaryName, person) ? beneficiaryName[person] : person }])
+        { label: 'First used', text: stat.firstDay === '' || stat.firstDay === stat.lastDay ? '' : shortDay_(stat.firstDay) },
+        { label: 'Last used', text: stat.lastDay === '' ? '' : shortDay_(stat.lastDay) },
+        { label: 'Recurring', text: expected === 0 ? '' : countText_(expected, 'transaction', 'transactions') },
+        { label: 'All time', text: !more ? '' : (all.used === 1 ? 'once' : all.used + ' times') + (all.first_on === '' ? '' : ', first ' + shortDay_(all.first_on)) },
+      ].filter(function(fact) { return fact.text !== ''; }).concat(person === '' ? [] : [{ label: 'Paid directly to', text: Object.prototype.hasOwnProperty.call(beneficiaryName, person) ? beneficiaryName[person] : person }])
         .concat(account === undefined ? [] : [{ label: 'Interest and fees', text: textOf_(account.name) }])
         .concat(Object.prototype.hasOwnProperty.call(projectNames, textOf_(row.project_id)) ? [{ label: 'Project', text: projectNames[textOf_(row.project_id)] }] : []),
       sort: { payee: name.toLowerCase(), type: typeKey === '' ? null : labelOf_(types, typeKey).toLowerCase(), place: area === '' ? null : area.toLowerCase(),
@@ -439,7 +440,17 @@ function viewPayees_(params) {
       project:      projectChoice_(PROJECT_HINTS.payee),
       area_placeholder: 'No single place',
       merge_targets: targets,
+      // In two groups (1.0): the ones in use, and under them the ones nothing names yet, closed. None where there is one group alone, or a search.
+      groups:       payeeGroups_(rows, filtered),
       rows:         rows,
     },
   };
+}
+
+function payeeGroups_(rows, filtered) {
+  const unused = rows.filter(function(row) { return row._unused; }).map(function(row) { return row.id; });
+  const used = rows.filter(function(row) { return !row._unused; }).map(function(row) { return row.id; });
+  rows.forEach(function(row) { delete row._unused; });
+  if (filtered || used.length === 0 || unused.length === 0) return null;
+  return [{ key: 'used', title: 'In use', count_text: String(used.length), open: true, rows: used }, { key: 'unused', title: 'Not used yet', count_text: String(unused.length), open: false, rows: unused }];
 }

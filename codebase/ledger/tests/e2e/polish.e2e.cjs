@@ -16,7 +16,7 @@
 const path = require('node:path');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, openGroups, assertSound, TODAY, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openGroups, openMenu, assertSound, TODAY, DESKTOP } = require('./support/harness.cjs');
 const { importSamples } = require('./support/samples-import.cjs');
 
 const SAMPLES = path.join(__dirname, '..', 'support', 'import');
@@ -86,6 +86,7 @@ test('on a phone no name on a list is cut, nor the line under it; every amount k
   }
   // The longest name is on the page whole, on as many lines as it needs.
   await at(PHONES[0], 'payees');
+  await openGroups(page);
   const long = await page.eval(`(() => { const t = [...document.querySelectorAll('#view .row .t')].find(n => n.textContent.includes(${JSON.stringify(LONG.slice(0, 20))})); if (!t) return null;
     const s = getComputedStyle(t); return { lines: Math.round(t.getBoundingClientRect().height / parseFloat(s.lineHeight)), fits: t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= t.clientHeight + 1 }; })()`);
   assert.ok(long !== null && long.lines >= 2 && long.fits, JSON.stringify(long));
@@ -262,7 +263,7 @@ test('Insights on a phone: what Show and Period say is read whole at 320 and 375
 test('Reconcile has the body\u2019s width on a wide window (0.55); an opened disclosure keeps clear of the card under it', attempt(() => app, async () => {
   const page = app.page;
   await at(DESKTOP, 'accounts');
-  if (await page.eval(`document.querySelector('#view [data-act="reconcile"]') === null`)) await page.click('#view .row.tap');
+  if (await page.eval(`document.querySelector('#view [data-act="reconcile"]') === null`)) await openMenu(page, '#view');
   await page.click('#view [data-act="reconcile"]');
   await page.locate('#recBalance');
   await app.idle();

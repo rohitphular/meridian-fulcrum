@@ -346,7 +346,7 @@ test('a question asked in a row or a form takes the keyboard on the answer that 
 
   await app.open('accounts');
   await fromTop();
-  await tabTo('#view .row.tap');
+  await tabTo('#view [data-menu]');   // what can be done with it is behind its dots (1.0)
   await page.press('Enter');
   await tabTo('#view [data-act="edit"]', { most: 8 });
   await page.press('Enter');

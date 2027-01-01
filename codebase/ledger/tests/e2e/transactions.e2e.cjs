@@ -7,7 +7,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { start, attempt, assertSound, PHONE, DESKTOP, WIDE } = require('./support/harness.cjs');
+const { start, attempt, openMenu, assertSound, PHONE, DESKTOP, WIDE } = require('./support/harness.cjs');
 
 let app;
 before(async () => { app = await start(); await app.signIn(); });
@@ -343,7 +343,7 @@ for (const size of [DESKTOP, PHONE]) test(`Show Transactions on an account opens
   await app.open('accounts');
   await app.idle();
   // (The row may still be open from the size before.)
-  if (await page.eval(`document.querySelector('#accRoot [data-act="transactions"]') === null`)) await page.click('#accRoot .row.tap', 'Everyday Current');
+  if (await page.eval(`document.querySelector('#accRoot [data-act="transactions"]') === null`)) await openMenu(page, '#accRoot', 'Everyday Current');
   await assertSound(page, 'an open account');
   assert.equal(await app.text('#accRoot [data-act="transactions"]'), 'Transactions');
   await page.click('#accRoot [data-act="transactions"]');

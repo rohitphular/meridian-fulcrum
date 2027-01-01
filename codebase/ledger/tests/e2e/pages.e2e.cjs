@@ -6,7 +6,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, TODAY, PHONE } = require('./support/harness.cjs');
+const { start, attempt, openGroups, assertSound, TODAY, PHONE } = require('./support/harness.cjs');
 const { importSamples } = require('./support/samples-import.cjs');
 
 const WIDE = { width: 1800, height: 1000 };
@@ -48,7 +48,7 @@ test('Payees shows one thing at a time: Show lists the server\u2019s views, the 
   await page.eval(`document.querySelector('#payList .row.tap').click()`);
   await app.idle();
   const facts = await page.eval(`[...document.querySelectorAll('#payList .row-facts dt')].map(n => n.textContent.trim())`);
-  assert.deepEqual(facts.slice(0, 2), ['Place', 'Channel'], facts.join());
+  assert.ok(facts.includes('Used') && facts.includes('Last used'), facts.join());
   await assertSound(page, 'Payees, a row opened');
   await page.press('Escape');
   await app.idle();
@@ -111,6 +111,7 @@ test('the payee form is the whole card: the body\u2019s width from 1100px, its f
   await page.click('#paySave');
   await page.waitFor(`document.getElementById('payForm') === null`, { message: 'the form to close once the payee is saved' });
   await app.settled();
+  await openGroups(page);
   assert.equal(await page.eval(`[...document.querySelectorAll('#payList .row.tap')].some(row => row.textContent.includes('Zebra Crossing Cafe'))`), true);
   // Edit is the same form on the same page, with the payee's name in the trail's last place.
   await page.eval(`[...document.querySelectorAll('#payList .row.tap')].find(row => row.textContent.includes('Zebra Crossing Cafe')).closest('.row-w').querySelector('.more-b').click()`);

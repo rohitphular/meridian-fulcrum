@@ -108,6 +108,9 @@ function fieldText_(value) {
   return textOf_(value) === '' || !Number.isFinite(Number(value)) ? '' : String(Number(value));
 }
 
+// A group with more accounts than this starts closed.
+const ACCOUNTS_SHOWN = 8;
+
 // Not cached: it depends on today and on the latest rates.
 function viewAccounts_() {
   const settings = readSettings_();
@@ -159,14 +162,13 @@ function viewAccounts_() {
     if (contribution !== null && typeKey !== LIABILITY_TYPE && contribution > 0) heldIn[currency] = roundMoney_((heldIn[currency] || 0) + contribution);
 
     const flags = [];
-    if (share < 100) flags.push({ key: 'joint', label: fieldText_(share) + '% yours', tone: 'info' });
     if (typeKey === LIABILITY_TYPE && balance > 0) flags.push({ key: 'above_zero', label: 'Above zero', tone: 'warning' });
     if (typeKey === CASH_BANK_TYPE && balance < 0) flags.push({ key: 'negative', label: 'Negative', tone: 'warning' });
     if (limit !== null && -balance > limit) flags.push({ key: 'over_limit', label: 'Over limit', tone: 'danger' });
 
     const inDisplay = currency === display && share >= 100 ? ''
       : contribution === null ? 'no rate for ' + currency + ' yet'
-      : money(contribution, display, 0) + (currency === display ? ' yours' : ' in ' + display);
+      : money(contribution, display, 0) + (share < 100 ? ' yours' : ' in ' + display);
     const gain = valuation === null ? 0 : roundMoney_(value - balance);
     const line = [textOf_(row.institution), textOf_(subtype.subtype_value)];
     if (valuation !== null) {
@@ -192,6 +194,13 @@ function viewAccounts_() {
       updated_at:    isoText_(row.updated_at),
       name:          textOf_(row.name),
       line:          line.filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      // What a row shows, and what it says when it is pressed (1.0).
+      short:         textOf_(subtype.subtype_value),
+      facts:         [['Institution', textOf_(row.institution)], ['Yours', share < 100 ? fieldText_(share) + '%' : ''],
+        ['Valued', valuation === null ? '' : shortDay_(valuation.valued_on)], [gain > 0 ? 'Gain' : 'Loss', gain === 0 ? '' : money(Math.abs(gain), currency, 0)],
+        ['Paid in', valuation === null ? '' : money(balance, currency, 0)], [currency === display ? 'Your share' : 'In ' + display, contribution === null || (currency === display && share >= 100) ? '' : money(contribution, display, 0)],
+        ['Credit limit', limit === null || !Number.isFinite(limit) ? '' : money(limit, currency, 0)], ['Last reconciled', reconcile === null || reconcile.tone !== '' ? '' : shortDay_(reconcile.statement_date)]]
+        .filter(function(fact) { return fact[1] !== ''; }).map(function(fact) { return { label: fact[0], text: fact[1] }; }),
       icon:          textOf_(subtype.icon),
       currency_code: currency,
       balance:       amountText_(balance),
@@ -297,6 +306,9 @@ function viewAccounts_() {
           total_text:  money(group.sum, display, 0),
           // What the group's own heading says (0.43): how many accounts. Its total is in the strip above the groups, once.
           heading_text: group.accounts.length === 0 ? '' : countText_(group.accounts.length, 'account', 'accounts'),
+          // A long group starts as one line (1.0): its total is in the strip.
+          count_text:  String(group.accounts.length),
+          open:        group.accounts.length <= ACCOUNTS_SHOWN,
           empty_text:  group.empty_text,
           accounts:    group.accounts,
         };

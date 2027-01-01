@@ -160,6 +160,9 @@ Pressed twice, or cut short, it does no harm: press it again, or sync again. To 
 - A debt with no exchange rate is not "all clear" on Home. A plan change made with no rate leaves the extra as it was typed. A debt that is shared is counted whole, and the plan says so.
 - What is typed for the plan, the month being chosen and the whole list stay through a change. Back from a list a link had narrowed returns to the list before it, and the menu opens Explore whole.
 
+1.0 does the same for Forecast, Accounts and Payees. Forecast draws all bank and cash together as one line with its lowest day marked, then the next
+seven days, with the rest one closed line (`api/forecast-line.gs`, `app/sections/forecast-line.js`). An account group over eight accounts starts
+closed, and payees nothing uses yet are a closed group of their own.
 0.99 cuts the words on Budget, Recurring and Debts by about three quarters: closed groups, two-line rows that say the rest when pressed, and
 how the figures are worked out behind an "i" beside every title (`api/debts-list.gs`, `api/recurring-groups.gs`, `app/style/ledger-brief.css`).
 0.98 keeps a narrowed list narrowed when the link above a form is pressed (0.97 dropped it; `tests/e2e/links.e2e.cjs`).

@@ -125,8 +125,10 @@ test('a property worth ₹1,25,00,000 owned 50% is valued in full and contribute
   let line = shown(runtime, id);
   assert.equal(line.value_text, '₹1,25,00,000.00');
   assert.equal(line.contribution, (6250000 / 115).toFixed(2));
-  assert.equal(line.small_text, '£54,348 in GBP');
-  assert.deepEqual(line.flags, [{ key: 'joint', label: '50% yours', tone: 'info' }]);
+  // What is yours of it is under the amount; the share itself is said when the row is pressed (1.0).
+  assert.equal(line.small_text, '£54,348 yours');
+  assert.deepEqual(line.flags, []);
+  assert.ok(line.facts.some(fact => fact.label === 'Yours' && fact.text === '50%') && line.facts.every(fact => fact.text !== ''));
   runtime.post({ action: 'update_setting', key: 'display_currency', value: 'INR' });
   line = shown(runtime, id);
   assert.equal(line.contribution, '6250000.00');
@@ -324,13 +326,13 @@ test('balanceOf_ is opening + received − sent over transactions that are not d
   assert.equal(shown(runtime, card).value_text, '−£583.00');
 });
 
-test('flags: joint, above zero, negative and over the limit', () => {
+test('flags: above zero, negative and over the limit', () => {
   const runtime = setup();
   const bank = add(runtime, { opening_balance: '10' });
   const card = add(runtime, { name: 'Card', subtype_key: 'credit-card', opening_balance: '-900', terms: { credit_limit: '700' } });
   const loan = add(runtime, { name: 'Loan', subtype_key: 'personal-loan', ownership_percent: '50' });
   const keys = id => shown(runtime, id).flags.map(flag => flag.key);
-  assert.deepEqual([keys(bank), keys(card), keys(loan)], [[], ['over_limit'], ['joint']]);
+  assert.deepEqual([keys(bank), keys(card), keys(loan)], [[], ['over_limit'], []]);
   assert.deepEqual([shown(runtime, bank).alert, shown(runtime, card).alert, shown(runtime, loan).alert], [false, true, false]);
   runtime.ctx.readTransactions_ = () => [
     { from_account_id: bank, from_amount: 25, to_account_id: loan, to_amount: 25, deleted_at: '' },
@@ -338,7 +340,7 @@ test('flags: joint, above zero, negative and over the limit', () => {
   ];
   // The function was swapped under the server: nothing told it the sheet changed (0.47), so say so.
   runtime.ctx.bumpDataVersion_();
-  assert.deepEqual([keys(bank), keys(card), keys(loan)], [['negative'], [], ['joint', 'above_zero']]);   // the card owes exactly its limit
+  assert.deepEqual([keys(bank), keys(card), keys(loan)], [['negative'], [], ['above_zero']]);   // the card owes exactly its limit
   assert.equal(shown(runtime, bank).alert, true);
   for (const flag of shown(runtime, loan).flags) assert.ok(flag.label.length > 0);
 });

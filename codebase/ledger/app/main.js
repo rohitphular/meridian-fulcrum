@@ -298,7 +298,7 @@ function init() {
     // of the last run, and a run in hand, stay.
     state.sync = { ...state.sync, status: 'idle', data: null, message: '' };
     state.options = { status: 'idle', data: null, message: '' };
-    state.accounts = { status: 'idle', data: null, message: '', open: null, form: null, valuing: null, want: null };
+    state.accounts = { status: 'idle', data: null, message: '', open: null, form: null, valuing: null, want: null, groups: state.accounts.groups };
     state.months = { status: 'idle', data: null };
     state.home = { status: 'idle', data: null, message: '' };
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null };

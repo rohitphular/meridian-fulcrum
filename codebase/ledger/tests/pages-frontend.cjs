@@ -219,8 +219,8 @@ test('view_payees lists what Show can show, the first of them the list; each sum
   assert.equal(type.headline, 'Most was spent with payees of type Not set: \u00a345 (100%).');
   // The list shows the essentials; the rest of a payee is in its opened row, as label and words.
   for (const row of data.rows) {
-    assert.ok(Array.isArray(row.facts) && row.facts.length >= 3 && row.facts.every(fact => typeof fact.label === 'string' && fact.label !== '' && typeof fact.text === 'string'), row.name);
-    assert.deepEqual(row.facts.slice(0, 2).map(fact => fact.label), ['Place', 'Channel']);
+    assert.ok(Array.isArray(row.facts) && row.facts.length >= 1 && row.facts.every(fact => typeof fact.label === 'string' && fact.label !== '' && typeof fact.text === 'string'), row.name);
+    assert.deepEqual(row.facts.slice(0, 2).map(fact => fact.label), ['Used', 'Last used']);
   }
   // "Not set up" is the list narrowed by the server to the payees with no type.
   assert.equal(s.get('view_payees', { unset_only: 'true' }).rows.length, 3);

@@ -3,7 +3,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openMenu, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
 let app;
 before(async () => { app = await start(); await app.signIn(); });
@@ -15,7 +15,7 @@ test('reconcile: a statement that disagrees, then one that agrees, and what Acco
   const page = app.page;
   await app.open('accounts');
   assert.doesNotMatch(await app.text('#accRoot'), /Reconciled to/);
-  await page.click('#accRoot .row.tap', 'Everyday Current');
+  await openMenu(page, '#accRoot', 'Everyday Current');
   await page.click('[data-act="reconcile"]');
   await app.says('#view h1', 'Reconcile');
   await app.says('#recForm', 'Not reconciled yet.');
@@ -47,9 +47,8 @@ test('reconcile: a statement that disagrees, then one that agrees, and what Acco
   assert.equal(saved.statement_date, '2026-11-30');
 
   await page.click('[data-go="accounts"]');
-  await app.says('#accRoot', 'Reconciled to 30 Nov');
-  const row = await page.eval(`[...document.querySelectorAll('#accRoot .row.tap')].find(r => r.textContent.includes('Everyday Current')).innerText.replace(/\\s+/g, ' ')`);
-  assert.match(row, /Everyday Current .*Reconciled to 30 Nov/);
+  await page.click('#accRoot .row.tap', 'Everyday Current');
+  await app.says('#accRoot .row-facts', 'Last reconciled 30 Nov 2026');
   await assertSound(page, 'Accounts after reconciling');
 }));
 

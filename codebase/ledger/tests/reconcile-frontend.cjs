@@ -309,7 +309,9 @@ test('Accounts: the row carries the server\u2019s Reconcile action and its sente
     const { LedgerAPI } = await load('app/core/api.js');
     const again = async () => { LedgerAPI.forget(); Object.assign(ui.state.accounts, { status: 'idle', data: null }); await ui.accounts(); };
     await again();
-    assert.match(ui.html(), /<div class="m acc-rec"><svg[\s\S]*?<\/svg><span>Reconciled to 30 Nov 2026<\/span><\/div>/);
+    // One that agrees is said when the row is pressed, not on every row (1.0).
+    assert.equal(ui.html().includes('acc-rec'), false);
+    assert.ok(ui.state.accounts.data.groups.flatMap(group => group.accounts).find(entry => entry.id === s.ids.bank).facts.some(fact => fact.label === 'Last reconciled' && fact.text === '30 Nov 2026'));
     // A transaction on the statement date is changed elsewhere: the server's warning, in the warning's colour.
     s.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: s.ids.bank, from_amount: '12.40', occurred_at: '2026-11-12T12:00' });
     await again();
@@ -398,7 +400,7 @@ test('the screen holds no rule of its own: no arithmetic on money, no comparison
   // Each of these is markup made by a helper that escapes, a fixed word, or a fixed class: none is a value put in raw.
   assert.deepEqual(loose, ["back", "button(d.again_label, { id: 'recAgain', iconName: 'scales' ", "cardHead(p.list_title)", "fact.tone === 'warn' ? 'neg' : ''", "icon('check')", "icon('scales')", "links",
     "message('ok', r.done)", "message(p.tone === 'ok' ? 'ok' : 'warn', p.status_text)", "r.busy ? ' disabled' : ''", "r.error === '' ? '' : message('err', r.error)", "r.replace === true ? ' checked' : ''", "save"]);
-  const accounts = read('app/sections/accounts.js');
+  const accounts = read('app/sections/accounts.js') + read('app/sections/accounts-list.js');
   assert.ok(accounts.includes('<span>${esc(note.text)}</span>'));
   assert.equal(/Reconciled to|No longer matches/.test(accounts), false);
   // After a save the page asks for everything again; it never edits what it holds.

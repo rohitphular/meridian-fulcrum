@@ -5,7 +5,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { importButton } from './import-table.js';
-import { pageHead, toolbar, picker, card, chip, message, emptyState, button, icon, showMsg, infoButton, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
+import { pageHead, toolbar, picker, card, chip, message, emptyState, button, icon, showMsg, infoButton, badges, listColumns, recordHead, recordCells, sortRecords, nextSort, groupHead, rowFacts } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 import { payeeForm, formWords } from './payees-form.js';
 import { viewOf, isFirstView, breakdownHtml, drawBreakdown } from './payees-views.js';
@@ -160,13 +160,22 @@ function _paint() {
   const columns = listColumns(d);
   const sort = state.payees.sort ?? null;
   const rows = sortRecords(d.rows, sort);
-  el('payList').innerHTML = tieHints(`<div class="card${columns.length < 2 ? '' : ' rt rt-payees'}">${d.rows.length === 0 ? emptyState('search', d.empty_text) : recordHead(d, { sort }) + rows.map(row => _row(row, columns)).join('')}</div>`);
+  el('payList').innerHTML = tieHints(`<div class="card${columns.length < 2 ? '' : ' rt rt-payees'}">${d.rows.length === 0 ? emptyState('search', d.empty_text) : recordHead(d, { sort }) + _groups(d, rows, columns)}</div>`);
+}
+
+// In the server's groups, each in the order asked for; the one in hand is never behind a closed group.
+function _groups(d, rows, columns) {
+  const p = state.payees;
+  if (!Array.isArray(d.groups)) return rows.map(row => _row(row, columns)).join('');
+  return d.groups.map(group => {
+    const open = p.groups?.[group.key] ?? (group.open === true || group.rows.includes(p.open));
+    return groupHead(group, open) + (open ? rows.map(row => (group.rows.includes(row.id) ? _row(row, columns) : '')).join('') : '');
+  }).join('');
 }
 
 // What the columns do not say, when the row is open: each fact with its label (the server's `facts`).
 function _facts(row) {
-  const facts = Array.isArray(row.facts) ? row.facts.filter(fact => fact !== null && typeof fact === 'object' && typeof fact.label === 'string' && typeof fact.text === 'string') : [];
-  return facts.length === 0 ? '' : `<dl class="row-facts">${facts.map(fact => `<div><dt>${esc(fact.label)}</dt><dd>${esc(fact.text)}</dd></div>`).join('')}</dl>`;
+  return rowFacts(row.facts);
 }
 
 // One payee: its tile, name and line, its cells for a wide window, its total,
@@ -177,7 +186,7 @@ function _row(row, columns) {
   const flags = badges(row.flags);
   const line = `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${detailed ? details : menu}">`
     + chip(row.icon)
-    + `<div class="body"><div class="t">${esc(row.name)}${flags === '' ? '' : ' ' + flags}</div><div class="m">${esc(row.line)}</div>${recordCells(row, columns)}</div>`
+    + `<div class="body"><div class="t">${esc(row.name)}${flags === '' ? '' : ' ' + flags}</div><div class="m">${esc(row.short ?? row.line)}</div>${recordCells(row, columns)}</div>`
     + (payeeAmount(row) || '<div class="amt"></div>')
     + `<span class="more">${icon('more')}</span></div>`;
   return (detailed ? withDots(line, row.name, row.id, menu) : line)
@@ -382,6 +391,7 @@ function _attachEvents() {
       return;
     }
     if (b !== null && b.dataset.menu !== undefined) { _press(b.dataset.menu, pressMenu); return; }
+    if (b !== null && b.dataset.group !== undefined) { const key = b.dataset.group; state.payees.groups = { ...state.payees.groups, [key]: b.getAttribute('aria-expanded') !== 'true' }; _paint(); el('payList').querySelector(`[data-group="${key}"]`)?.focus({ preventScroll: true }); return; }
     if (b !== null && (b.id === 'payNew' || b.dataset.add !== undefined)) { _openNew(); return; }
     if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (b !== null && b.dataset.act === 'cancel-new') { _closeNew(); return; }

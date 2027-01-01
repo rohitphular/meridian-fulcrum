@@ -10,7 +10,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openMenu, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
 const SHOTS = process.env.LEDGER_E2E_SHOTS ?? '';
 const NAME = 'QA Zero';
@@ -56,7 +56,7 @@ test('a closed account is listed under Closed accounts, out of the totals and th
   assert.ok(offered().includes(NAME));
 
   // Edit → Close: it is empty, so the question is asked, and Yes closes it.
-  await page.click('#accRoot .cols .row.tap', NAME);
+  await openMenu(page, '#accRoot .cols', NAME);
   await page.click('#accRoot .row-acts [data-act="edit"]');
   await page.locate('#accForm');
   assert.equal(await page.eval('document.getElementById("accClose").disabled'), false);
@@ -109,7 +109,7 @@ test('an account with a balance says why it cannot be closed, with Close switche
   const page = app.page;
   await app.open('accounts');
   const closes = app.calls('close_account').length;
-  await page.click('#accRoot .cols .row.tap', 'Everyday Current');
+  await openMenu(page, '#accRoot .cols', 'Everyday Current');
   await page.click('#accRoot .row-acts [data-act="edit"]');
   await page.locate('#accForm');
   assert.equal(await page.eval('document.getElementById("accClose").disabled'), true);

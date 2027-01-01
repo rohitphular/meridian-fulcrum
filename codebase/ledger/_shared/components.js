@@ -141,7 +141,7 @@ export function rowFacts(facts) {
 
 // The line a closed group of rows stands under (0.99): its name, how many, and what asks for attention in it.
 export function groupHead(group, open) {
-  return `<button type="button" class="grp" data-group="${esc(group.key)}" aria-expanded="${open}"><i class="chev"></i><span class="grp-t">${esc(group.title)}</span><span class="grp-n">${esc(group.count_text)}</span>`
+  return `<button type="button" class="grp" data-group="${esc(group.key)}" aria-expanded="${open}"><i class="chev"></i>${typeof group.icon === 'string' && group.icon !== '' ? icon(group.icon) : ''}<span class="grp-t">${esc(group.title)}</span><span class="grp-n">${esc(group.count_text)}</span>`
     + `${typeof group.meta === 'string' && group.meta !== '' ? `<span class="grp-m">${esc(group.meta)}</span>` : ''}</button>`;
 }
 

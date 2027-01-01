@@ -213,7 +213,7 @@ test('payeeFilter, payeeBody and mergeTargets: what the Payees screen sends, and
 test('the Payees screen escapes server text, holds no list of its own and filters nothing in the browser', () => {
   // (Since 0.55 the form and the views are files of their own: the three are read as one.)
   const source = read('app/sections/payees.js') + read('app/sections/payees-form.js') + read('app/sections/payees-views.js');
-  const fields = ['d.search_label', 'd.area_placeholder', 'fact.label', 'fact.text', 'row.amount_text', 'view.headline', 'view.note',
+  const fields = ['d.search_label', 'd.area_placeholder', 'row.short', 'row.amount_text', 'view.headline', 'view.note',
     'row.name', 'row.line', 'row.tone', 'row.small_text', 'row.merge.note', 'row.retire.ask', 'o.value', 'o.label', 't.id', 't.name',
     'f.name', 'f.area', 'p.q'];
   for (const field of fields) {

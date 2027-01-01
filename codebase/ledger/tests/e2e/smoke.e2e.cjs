@@ -8,7 +8,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, PHONE, TABLET, DESKTOP, WIDE, EXPECTED_OUTSIDE } = require('./support/harness.cjs');
+const { start, attempt, openMenu, assertSound, PHONE, TABLET, DESKTOP, WIDE, EXPECTED_OUTSIDE } = require('./support/harness.cjs');
 
 let app;
 before(async () => { app = await start(); await app.signIn(); });
@@ -147,7 +147,7 @@ async function everyScreen(size, dark) {
   await look('Accounts, new account form');
   assert.deepEqual(await page.call(formWidth, '#accRoot .acc-form'), [], `the account form keeps a readable width at ${size.width}px`);
   await page.click('#accCancel');
-  await page.click('#accRoot .row.tap');
+  await openMenu(page, '#accRoot', 'Everyday Current');
   await page.click('[data-act="reconcile"]');
   await app.says('#view h1', 'Reconcile');
   await app.settled();

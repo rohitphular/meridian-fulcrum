@@ -166,9 +166,11 @@ test('Save sends create_payee once with what was typed; the toast is the server\
   await p.reload();
   assert.deepEqual([p.state.payees.mode, p.state.payees.draft, p.form()], [null, null, '']);
   const row = p.state.payees.data.rows.find(entry => entry.name === 'Corner Shop');
+  assert.ok(p.state.payees.data.groups[1].rows.includes(row.id));   // with the ones nothing names yet, one closed line (1.0)
+  p.state.payees.groups = { unused: true }; await p.show();
   assert.deepEqual([row.line, row.amount_text, row.actions.map(action => action.label)], ['Merchant \u00b7 Leeds \u00b7 not used', '', ['Edit', 'Merge', 'Transactions', 'Explore', 'Remove']]);
   const list = p.dom.document.getElementById('payList').innerHTML;
-  assert.ok(list.includes('<div class="t">Corner Shop</div><div class="m">Merchant \u00b7 Leeds \u00b7 not used</div>'));
+  assert.ok(list.includes('<div class="t">Corner Shop</div><div class="m">Merchant</div>'));
   assert.equal(/undefined|NaN/.test(list), false);
   // The add form's picker has it.
   assert.deepEqual(s.runtime.get({ action: 'get_options' }).data.add_form.payees.map(payee => payee.name), ['Corner Shop', 'Tesco']);

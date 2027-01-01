@@ -61,10 +61,33 @@ test('rent, pay and a transfer over 60 days, added up by hand, with the lowest d
   assert.deepEqual([bank.amount, bank.cells.received, bank.cells.sent, bank.cells.low, bank.small_text], ['2400.00', '+£3,000.00', '\u2212£1,600.00', '£1,000.00 today', 'on 19 Feb 2027']);
   assert.deepEqual([saver.amount, saver.cells.received], ['400.00', '+£200.00']);
   assert.deepEqual(data.days.map(day => [day.label, day.rows.length]), [['Mon 28 Dec 2026', 1], ['Sat 2 Jan 2027', 1], ['Sun 3 Jan 2027', 2], ['Thu 28 Jan 2027', 1], ['Tue 2 Feb 2027', 1], ['Wed 3 Feb 2027', 2]]);
-  assert.deepEqual(plain(data.days[1].rows[0]), { icon: data.days[1].rows[0].icon, title: 'Rent', amount_text: '\u2212£700.00', tone: '', small_text: '', line: 'Harbour Bank \u00b7 then £1,800.00', short: false });
+  assert.deepEqual(plain(data.days[1].rows[0]), { icon: data.days[1].rows[0].icon, title: 'Rent', amount_text: '\u2212£700.00', tone: '', small_text: '', line: 'Harbour Bank \u00b7 then £1,800.00', brief: 'Harbour Bank \u00b7 then £1,800', short: false });
   assert.deepEqual(data.figures.map(one => one.text), ['£2,850', '£1,250', '+£1,600']);
   assert.deepEqual(data.warnings, []);
   assert.equal(w.of(w.view('30'), 'Harbour Bank').amount, '1700.00');
+});
+
+test('the line (1.0): all accounts at the end of each day, in steps, with the lowest marked; seven days open and the rest one closed line', () => {
+  const w = world();
+  assert.deepEqual([w.view('30').line, w.view('30').parts], [null, null], 'nothing is coming: nothing is drawn');
+  w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '700', day_of_month: '2', start_on: '2027-01-01' });
+  w.item({ name: 'Pay', subcategory_key: 'monthly-pay', to_account_id: w.ids.bank, amount: '1500', day_of_month: '23' });
+  const data = plain(w.view('30')), line = data.line;   // 21 December to 20 January
+  assert.equal(line.points[0].x, 0); assert.equal(line.points.at(-1).x, 100);
+  for (const [i, point] of line.points.entries()) {
+    assert.ok(point.x >= 0 && point.x <= 100 && point.y >= 0 && point.y <= 100, JSON.stringify(point));
+    if (i > 0) assert.ok(point.x === line.points[i - 1].x || point.y === line.points[i - 1].y, 'a balance moves in steps, never in a slope');
+  }
+  // The money itself: today, its lowest day and the last day, the same as the strip says.
+  assert.equal(line.low.text, 'Lowest ' + data.figures[1].text + ' today');
+  assert.equal(line.to.text, data.figures[0].text);
+  assert.ok(line.label.includes(line.low.text.slice(7)) && line.zero === null);
+  assert.deepEqual([data.parts.title, data.parts.days.map(day => day.rows.map(row => row.title)), data.parts.later.title, data.parts.later.count_text, data.parts.later.open], ['Next 7 days', [['Pay']], 'After 27 Dec', '1', false]);
+  assert.equal(data.parts.days.length + data.parts.later.days.length, data.days.length);
+  // Below zero: the zero line is drawn, inside the chart, and the day is said in red.
+  w.item({ name: 'Car', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '9000', day_of_month: '5', start_on: '2027-01-01' });
+  const short = plain(w.view('30')).line;
+  assert.ok(short.zero > 0 && short.zero < 100 && short.low.tone === 'neg' && short.low.y === 100 && short.filled === false && short.low.text.endsWith('on 5 Jan'));
 });
 
 test('an account that runs short is named with its day and how short, in Alerts too; pay on the same day keeps it whole', () => {
