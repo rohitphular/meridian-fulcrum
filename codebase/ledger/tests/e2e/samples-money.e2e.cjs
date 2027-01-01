@@ -209,7 +209,8 @@ test('Insights and Debts: the months together, net worth and what is owed', atte
   assert.ok(flow.includes(`over ${book.months.length} months: ${whole(total('income'))} came in and ${whole(total('spending'))} was spent.`), `Insights, the months together: ${flow}`);
   // (The strip alone: in the chart's own words "Left over" is a name in the legend, with the axis after it.)
   assertFigure(await app.text('.ins-strip'), 'Left over', whole(total('leftOver')), 'Insights');
-  assert.ok(flow.includes(`${whole(total('cardPaid'))} paid to credit card accounts is not taken off Left over`), `Insights, card repayments: ${flow}`);
+  const notes = await app.page.eval(`document.querySelector('#view .ph .how').textContent`);   // behind the "i" (1.1)
+  assert.ok(notes.includes(`${whole(total('cardPaid'))} paid to credit card accounts is not taken off Left over`), `Insights, card repayments: ${notes}`);
   for (const [index, key] of book.months.entries()) {
     const name = `${monthName(key).slice(0, 3)} ${key.slice(0, 4)}`;
     const line = `${name} ${whole(sums[index].income)} ${whole(sums[index].spending)} ${whole(sums[index].leftOver)}`;

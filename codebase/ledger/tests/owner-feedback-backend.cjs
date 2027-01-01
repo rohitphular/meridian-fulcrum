@@ -60,8 +60,8 @@ test('the form\u2019s second save is the server\u2019s word, and every screen th
 });
 
 test('the version is 0.47, in the backend, the page and the worker', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.0');
-  assert.match(read('api/app-config.gs'), /^const APP_VERSION {5}= '1\.0';$/m);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.0';/);
-  assert.match(read('app/sw.js'), /const VERSION = '1\.0';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.1');
+  assert.match(read('api/app-config.gs'), /^const APP_VERSION {5}= '1\.1';$/m);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.1';/);
+  assert.match(read('app/sw.js'), /const VERSION = '1\.1';/);
 });

@@ -66,8 +66,9 @@ test('a first import: accounts, payees, recurring, transactions and a bank state
   await app.says('#accRoot', 'No accounts yet');
   await page.click('#accRoot [data-go="import:accounts"]');
   await app.says('#view h1', 'Import accounts');
-  await app.says('#impRoot', 'Import in this order: projects, beneficiaries, accounts, payees, recurring transactions, then transactions.');
-  await app.says('#impRoot', 'Up to 1 MB and 500 rows in one file.');
+  // The order to import in is behind the "i" beside the title (1.1).
+  await app.page.waitFor(`document.querySelector('#impRoot .how')?.textContent.includes('Import in this order: projects, beneficiaries, accounts, payees, recurring transactions, then transactions.') === true`, { message: 'the order to import in' });
+  await app.says('#impRoot .ph', 'up to 1 MB');
   assert.deepEqual(await page.eval('[...document.getElementById("impType").options].map(o => o.value)'), ['projects', 'beneficiaries', 'accounts', 'payees', 'recurring', 'transactions', 'budget', 'statement']);
   assert.equal(await page.eval('document.getElementById("impPreview").disabled'), true, 'nothing to preview before a file is chosen');
   // The columns of the kind chosen, as the server lists them.

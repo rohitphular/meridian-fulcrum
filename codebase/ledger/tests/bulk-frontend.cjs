@@ -494,7 +494,7 @@ test('entering several in a row: the amount has the keyboard when the form opens
   // Focus: once per opening, only for a new entry, never while the picker is open, and again after a save.
   const focus = source.split('function _focusAmount()')[1].split('\n}')[0];
   assert.ok(focus.includes('if (!_wantAmount) return;') && focus.includes('if (a.editing !== null) { _wantAmount = false; return; }') && focus.includes("if (field === null || a.pick) return;") && focus.includes('field.focus({ preventScroll: true })'));
-  assert.ok(source.includes("document.addEventListener('lg:leave', e => { if (e.detail?.section === 'add') _wantAmount = true; });"));
+  assert.ok(source.includes("document.addEventListener('lg:leave', e => { if (e.detail?.section === 'add') { _wantAmount = true; state.add.more = false; } });"));
   const saved = source.split('if (response.ok === true) {')[1].split('return;')[0];
   assert.ok(saved.includes('_wantAmount = true;'));
   // What stays for the next entry is what stayed before 0.34 (the category and the accounts); the rest starts again.
@@ -524,6 +524,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '1\.0';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.0';/);
+  assert.match(read('app/sw.js'), /const VERSION = '1\.1';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.1';/);
 });

@@ -8,10 +8,10 @@ import { nowIn } from '../core/clock.js';
 import { showMsg } from '../core/ui.js';
 import { keep, WAITS } from '../core/outbox.js';
 import { WORDS, keptText } from '../core/offline.js';
-import { newRequestId, draftRequestId, _category, twoCurrencies, rateLine, transactionBody, whenSent, chosenWho, whoChips, toggleWho, whoTicks, splitHint, editDraft, endEdit, endConfirm, rememberSent, correctionLost, correctSaved, CORRECTION_TEXT } from './add-draft.js';
+import { newRequestId, draftRequestId, _category, twoCurrencies, rateLine, transactionBody, whenSent, chosenWho, whoChips, toggleWho, whoTicks, whoHint, editDraft, endEdit, endConfirm, rememberSent, correctionLost, correctSaved, CORRECTION_TEXT } from './add-draft.js';
 import { payeePrefill, applyPayeeMemory, undoPayeeMemory } from './add-payee.js';
 import { takesProject, projectOptions, shownProject, repeatedProject, projectHint, projectReminder } from './project-field.js';
-import { _now, UNREADABLE, _page, _stored, _paintPicks } from './add-form.js';
+import { _now, UNREADABLE, _page, _stored, _paintPicks, moreSaid } from './add-form.js';
 
 // The form's pieces live beside this file: the draft and what a save sends
 // (add-draft.js), what a payee fills in (add-payee.js) and the markup
@@ -47,7 +47,7 @@ export function renderAdd(mount) {
   _attachEvents();
   if (!_leaveWired) {
     _leaveWired = true;
-    document.addEventListener('lg:leave', e => { if (e.detail?.section === 'add') _wantAmount = true; });
+    document.addEventListener('lg:leave', e => { if (e.detail?.section === 'add') { _wantAmount = true; state.add.more = false; } });
   }
   _focusAmount();
   if (state.add.editing !== null && state.add.editing.status === 'idle') { _loadEdit(); return; }
@@ -146,8 +146,17 @@ function _paintProject() {
   const shown = shownProject(state.add, form, category);
   if (typeof state.add.draft.project !== 'string') field.innerHTML = projectOptions(form.project, shown);
   // The hint, or the reminder that the category usually has one (0.63).
-  const hint = field.parentNode.querySelector('.hint');
-  if (hint !== null) { const id = hint.id; hint.outerHTML = projectHint(form.project, shown, projectReminder(state.add, category)); if (id !== '') field.parentNode.querySelector('.hint').id = id; }
+  const hint = field.parentNode.querySelector('.hint'), said = projectHint(form.project, shown, projectReminder(state.add, category));
+  const id = hint === null ? '' : hint.id;
+  if (hint === null) field.insertAdjacentHTML('afterend', said); else hint.outerHTML = said;
+  if (id !== '' && said !== '') field.parentNode.querySelector('.hint').id = id;
+  _paintMore();
+}
+
+// What "More details" stands on, said beside it while it is shut (1.1).
+function _paintMore() {
+  const said = el('addMoreSaid');
+  if (said !== null) said.textContent = moreSaid(state.options.data.add_form, _category(state.options.data.add_form, state.add.sub));
 }
 
 // ── Payee ─────────────────────────────────────────────────────────────────────
@@ -172,7 +181,7 @@ function _payeeTyped() {
   if (name !== '') { _payeeTimer = setTimeout(_matchPayee, PAYEE_PAUSE_MS); return; }
   _payeeAsked = null;
   state.add.payeeHint = '';
-  el('addPayeeHint').textContent = state.options.data.add_form.payee_hint;
+  el('addPayeeHint').textContent = '';
 }
 
 // Asks the server whether the typed name is a payee it has. The answer is the
@@ -488,7 +497,7 @@ function _attachEvents() {
       a.draft.who = toggleWho(w, chips, chosenWho(w, a.draft), b.dataset.who);
       el('addWho').querySelectorAll('button[data-who]').forEach(tick => tick.setAttribute('aria-checked', String(a.draft.who.includes(tick.dataset.who))));
       el('addWhoSaid').textContent = tickedText(whoTicks(chips, a.draft.who));
-      el('addWhoHint').textContent = splitHint(w, chips, a.draft.who, _stored());
+      el('addWhoHint').textContent = whoHint(w, chips, a.draft.who, _stored());
       // Chosen by hand: what the payee filled in is no longer one thing to take back.
       _dropFilled();
       return;
@@ -544,6 +553,8 @@ function _attachEvents() {
     if (field !== null) field.focus({ preventScroll: true });
   });
 
+  // It stays as it was left while the form is redrawn (the event does not bubble).
+  root.addEventListener('toggle', e => { if (e.target.id === 'addMore') { state.add.more = e.target.open; _paintMore(); } }, true);
   root.addEventListener('keydown', e => {
     if (e.key === 'Escape' && state.add.pick) { e.preventDefault(); _capture(); state.add.pick = false; state.add.q = ''; _repaint(); el('addPick').focus({ preventScroll: true }); return; }
     // Enter in the search box picks nothing and must not save the form.

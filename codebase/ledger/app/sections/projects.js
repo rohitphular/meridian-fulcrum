@@ -97,7 +97,7 @@ function _row(row, columns) {
   const amount = row.amount_text === '' ? '<div class="amt"></div>' : `<div class="amt">${esc(row.amount_text)}<small class="pay-all">${esc(row.small_text)}</small></div>`;
   const line = `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${detailed ? details : menu}">`
     + chip(row.icon)
-    + `<div class="body"><div class="t">${esc(row.name)}${flags === '' ? '' : ' ' + flags}</div><div class="m">${esc(row.line)}</div>${recordCells(row, columns)}</div>`
+    + `<div class="body"><div class="t">${esc(row.name)}${flags === '' ? '' : ' ' + flags}</div><div class="m">${esc(row.short ?? row.line)}</div>${recordCells(row, columns)}</div>`
     + amount
     + `<span class="more">${icon('more')}</span></div>`;
   return (detailed ? withDots(line, row.name, row.id, menu) : line)

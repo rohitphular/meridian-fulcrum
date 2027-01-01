@@ -85,7 +85,7 @@ test('the page is one insight: the title and its line, a dropdown of the server\
   assert.equal(insightsReadable(data), true);
   const html = insightsPage(screen(data));
   assert.ok(html.startsWith('<div class="ph'), html.slice(0, 80));
-  assert.ok(text(html).startsWith('Insights Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec. Show Spending by category Income and spending over time Year in review Where the money went By beneficiary Top payees Net worth over time Debt What changed Period Last 7 days Last week Last 30 days Last month Last 6 months Last 12 months This year'));
+  assert.ok(text(html.replace(/<details[\s\S]*?<\/details>/, '')).startsWith('Insights Sep 2026 to Dec 2026, in GBP. December is up to today, 23 Dec. Show Spending by category Income and spending over time Year in review Where the money went By beneficiary Top payees Net worth over time Debt What changed Period Last 7 days Last week Last 30 days Last month Last 6 months Last 12 months This year'));
   // The dropdown: the server's list, in its order, with its choice chosen and its own label.
   assert.deepEqual([...html.split('<select id="insView">')[1].split('</select>')[0].matchAll(/<option value="([a-z]+)"( selected)?>/g)].map(match => [match[1], match[2] !== undefined]), VIEWS.map(key => [key, key === 'categories']));
   assert.ok(html.includes('<label class="pick-l" for="insView"><span>Show</span><select id="insView">'));   // the toolbar's own dropdown (0.55)
@@ -98,7 +98,8 @@ test('the page is one insight: the title and its line, a dropdown of the server\
   const order = ['id="insTitle"', '<dl class="strip ins-strip"', 'class="card ins-chart"', 'class="card ins-figs"'].map(piece => html.indexOf(piece));
   assert.deepEqual(order, order.slice().sort((a, b) => a - b));
   assert.ok(html.includes('<h2 id="insTitle" class="ins-headline" tabindex="-1">\u00a34,000 spent over 4 months, most of it on Travel (65%).</h2>'));
-  assert.ok(text(html).includes('What the money was spent on.') && text(html).includes('Spent \u00a34,000 Largest \u00a32,600 Travel \u00b7 65% Categories 3 A day on average \u00a335'));
+  assert.ok(html.split('</details>')[0].includes('<p>What the money was spent on.</p>') && !text(html.split('</details>')[1]).includes('What the money was spent on') &&   // behind the "i" (1.1)
+     text(html).includes('Spent \u00a34,000 Largest \u00a32,600 Travel \u00b7 65% Categories 3 A day on average \u00a335'));
   assert.ok(html.includes('<h3 class="ins-h">The figures</h3>'));
   // A breakdown has its table beside it on a wide window; a chart over time has it underneath.
   assert.ok(html.includes('<div class="ins-main ins-beside">'));
@@ -183,7 +184,7 @@ test('a drill and a tab are places in the answer already here: a breadcrumb back
   assert.deepEqual(insightTrail(at), [{ label: 'Insights', go: 'insights:categories' }, { label: 'Spending by category', go: 'insights:categories' },
     { label: 'Food', go: 'insights:categories/categories/categories%2Ffood' }, { label: 'Groceries', go: 'insights:categories/categories/categories%2Ffood/categories%2Ffood%2Fgroceries' }]);
   const whole = insightsPage(at);
-  assert.ok(whole.includes('<li aria-current="page">Groceries</li></ol></nav><h1>Groceries</h1>'));
+  assert.ok(whole.includes('<li aria-current="page">Groceries</li></ol></nav>') && whole.includes('<h1>Groceries</h1>'));
   // The view the screen opens on, with nothing opened under it, is the top: no trail, and the screen's own title.
   assert.deepEqual(insightTrail(screen(data)), []);
   assert.ok(insightsPage(screen(data)).includes('<h1>Insights</h1>'));

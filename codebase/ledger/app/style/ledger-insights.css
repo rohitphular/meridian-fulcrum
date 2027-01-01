@@ -22,8 +22,6 @@
    side by side from the left at every width that holds them. */
 .tools.ins-tools{justify-content:flex-start}
 .ins-tools .tools-l{flex:1 1 auto;gap:10px 24px}
-.ins-note{margin:-4px 2px 12px;overflow-wrap:anywhere}
-.ins-foot{margin:0 2px 12px}
 .ins-wait{min-height:120px}
 
 .ins-head{display:flex;align-items:flex-start;gap:14px;margin:4px 0 16px}
@@ -41,7 +39,6 @@
 /* Beside: the chart has at least half; the table has two fifths, and up to the other half when its figures need it. */
 @media(min-width:1280px){.ins-main.ins-beside{grid-template-columns:minmax(50%,1fr) minmax(40%,max-content)}}
 .ins-chart .sub{margin:0 0 12px;max-width:none}
-.ins-chart .ins-note{margin:10px 0 0}
 .ins-chart .empty{min-height:120px;align-content:center}
 .ins-tabs{margin:0 0 14px}
 .ins-hint{margin:10px 0 0}

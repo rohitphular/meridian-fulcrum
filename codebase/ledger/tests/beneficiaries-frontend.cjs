@@ -162,12 +162,12 @@ test('editing preselects the transaction\'s beneficiaries; unchanged they are no
 test('the Who for row is drawn from the payload, escaped, and a tap changes only the chips and the line under them', () => {
   const source = sectionSource('add');
   const field = source.split('function _who(form, d)')[1].split('\n}')[0];
-  for (const use of ['esc(w.label)', 'whoTicks(chips, keys)', 'esc(splitHint(']) assert.ok(field.includes(use), use);
+  for (const use of ['esc(w.label)', 'whoTicks(chips, keys)', 'esc(whoHint(']) assert.ok(field.includes(use), use);
   assert.ok(field.includes("tickField('addWho', 'addWhoL', 'addWhoHint'"));
   assert.ok(source.includes("(hasWho(form, category) ? _who(form, d) : '')"));   // no row on income, a transfer or an adjustment
   for (const word of ['>Who for', "'Who for", 'Split:', 'rohit', 'Rohit', "'self'"]) assert.equal(source.includes(word), false, word);
   const tap = source.split('if (b.dataset.who !== undefined) {')[1].split('return;')[0];
-  assert.ok(tap.includes('toggleWho(') && tap.includes("setAttribute('aria-checked'") && tap.includes("el('addWhoHint').textContent = splitHint("));
+  assert.ok(tap.includes('toggleWho(') && tap.includes("setAttribute('aria-checked'") && tap.includes("el('addWhoHint').textContent = whoHint("));
   assert.equal(/_repaint\(|innerHTML/.test(tap), false);   // what is typed in the other fields is never redrawn
   // After a save the next entry is for yourself again.
   const saved = source.split('if (response.ok === true) {')[1].split('return;')[0];

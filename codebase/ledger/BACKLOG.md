@@ -56,7 +56,7 @@ amount, account number, PIN or key.
 | 44 | Release tests cover 35 to 43, and everything is reviewed | Owner, 1 January 2027 | Done in 0.97 |
 | 45 | Release tests run, gaps fixed, run again until everything passes | Owner, 1 January 2027 | Done on 0.98: the whole run passed on a copy, 64 steps on a computer and 62 on a phone |
 | 46 | Factory reset, and the files imported again | Owner, 1 January 2027 | Done, 1 January 2027 |
-| 47 | Less text on every screen: short rows, closed groups, explanations behind an "i" | Owner, 1 January 2027 | Budget, Recurring and Debts in 0.99, Forecast, Accounts and Payees in 1.0; the rest to follow |
+| 47 | Less text on every screen: short rows, closed groups, explanations behind an "i" | Owner, 1 January 2027 | Budget, Recurring and Debts in 0.99, Forecast, Accounts and Payees in 1.0, the forms and the rest in 1.1 |
 | 48 | Recurring: Confirm all | Owner, 1 January 2027 | Agreed |
 | 49 | Forecast: a line of the balance with its lowest day | Owner, 1 January 2027 | Done, 1.0 |
 

@@ -59,8 +59,8 @@ test('view_import lists the eight kinds of file in loading order, each with its 
     ['beneficiaries', 'Import beneficiaries', false, 'beneficiaries'], ['accounts', 'Import accounts', false, 'accounts'], ['payees', 'Import payees', false, 'payees'],
     ['recurring', 'Import recurring', false, 'recurring'], ['transactions', 'Import transactions', false, 'transactions'], ['budget', 'Import budget', false, 'budget'], ['statement', 'Import statement', true, 'transactions']]);
   assert.equal(data.default_type, 'statement');
-  assert.match(data.order_text, /projects, beneficiaries, accounts, payees, recurring transactions, then transactions/);
-  assert.match(data.table_file_hint, /Up to 1 MB and 500 rows in one file/);
+  assert.match(data.how.lines.join(' '), /projects, beneficiaries, accounts, payees, recurring transactions, then transactions/);
+  for (const type of data.types) assert.ok(type.how.lines.join(' ').includes('twice is safe') && type.summary.includes('500 rows'), type.key);
   assert.equal(data.types[7].columns, null);
   for (const type of data.types.slice(0, 7)) {
     assert.ok(type.columns.length >= ({ budget: 5, projects: 5, beneficiaries: 6 }[type.key] ?? 10), type.key);

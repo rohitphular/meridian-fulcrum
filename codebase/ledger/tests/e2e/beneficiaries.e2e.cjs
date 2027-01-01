@@ -146,7 +146,7 @@ test('on a phone a person is a row of two lines with the total at its end; the l
   const data = people();
   let now = await page.call(drawn);
   assert.deepEqual([now.head, now.over, now.rows.map(row => row.cells.length)], [[], 0, data.rows.map(() => 0)]);
-  assert.deepEqual(now.rows.map(row => [row.name, row.line]), data.rows.map(row => [row.name, row.line]));
+  assert.deepEqual(now.rows.map(row => [row.name, row.line]), data.rows.map(row => [row.name, row.short]));
   assert.ok(now.button.box.width === 44 && now.button.box.height >= 44, 'the button is an icon beside the title on a phone (0.71)');
   await page.click('#benNew');
   await page.locate('#benName');

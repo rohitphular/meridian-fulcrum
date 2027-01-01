@@ -47,7 +47,10 @@ the figures it changes. On Home the "i" is under its figures, as its title row i
 
 - The same grid everywhere: four columns on a computer, two on a tablet, one on a phone. Every row is full: the last field
   takes what is left.
-- Label above, hint below. An example in an empty field says what to do and never looks like an answer.
+- Label above, hint below. A hint says what the label and the list cannot; one that repeats them is left out.
+- What is filled in already and seldom changed stands behind "More details", with a line that says what it is filled in with.
+  It is open when something in it needs an answer, and on a change.
+- An example in an empty field says what to do and never looks like an answer.
 - A list to choose from opens over the form. Nothing moves.
 - The buttons, left to right: save, then save and add another if there is one, then Cancel.
 - Saving something new: "Add <thing>". Saving a change: "Save changes". Both have the tick.

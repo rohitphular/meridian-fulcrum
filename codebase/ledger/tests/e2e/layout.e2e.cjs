@@ -28,7 +28,7 @@ function headOf() {
   const h1 = view.querySelector('h1'), main = view.querySelector('.ph-acts > button.primary');
   const reach = [...view.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')].filter(node => seen(node) && !node.disabled && node.closest('.how-i') === null);   // (the "i" is a part of the title, 0.99)
   const list = document.getElementById('payList');
-  const first = [...(list !== null && seen(list) && list.children.length > 0 ? list : view).querySelectorAll('.row, .bud, .empty, .ins-head, .goals .card')].filter(seen)
+  const first = [...(list !== null && seen(list) && list.children.length > 0 ? list : view).querySelectorAll('.row, .cat-h, .bud, .empty, .ins-head, .goals .card')].filter(seen)
     .filter(node => node.closest('.strip, .ph, .tools') === null)[0];
   return {
     width: document.documentElement.clientWidth,

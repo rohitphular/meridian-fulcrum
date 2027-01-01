@@ -10,6 +10,8 @@
 
 // The type the screen opens on: the one most transactions are.
 const CATEGORY_DEFAULT_TYPE = 'spending';
+// What a category that holds both essential and discretionary subcategories is called.
+const CATEGORY_MIXED = 'Mixed';
 
 // `kinds` is [{ kind_key, kind_value }] in list order and `rows` the
 // subcategories as buildCategoriesView_ made them (each with its category,
@@ -49,7 +51,7 @@ function categoryTree_(kinds, rows) {
         category_key: category.category_key, category_value: category.category_value, kind_key: category.kind_key, icon: category.icon,
         count_text: String(category.count), count_label: plural(category.count, 'subcategory', 'subcategories'),
         // Essential or discretionary where every subcategory of it is the same; "Mixed" where they differ.
-        badge: needs.length === 0 ? null : needs.length > 1 ? screenBadge_('Mixed', 'neutral') : screenBadge_(needs[0], needs[0] === BUDGET_DISCRETIONARY ? 'info' : 'neutral'),
+        badge: needs.length === 0 ? null : needs.length > 1 ? screenBadge_(CATEGORY_MIXED, 'neutral') : screenBadge_(needs[0], needs[0] === BUDGET_DISCRETIONARY ? 'info' : 'neutral'),
       };
     }),
     words: {

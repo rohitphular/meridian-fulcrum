@@ -22,7 +22,7 @@ const _FINDS = {
   payees: s => { if (s.payees.view === 'unset' || s.payees.unset === true) Object.assign(s.payees, { status: 'idle', data: null }); Object.assign(_whole(s.payees), { view: '', unset: false }); },
   beneficiaries: s => _whole(s.beneficiaries),
   projects: s => { _whole(s.projects); s.projectPage = { id: '', status: 'idle', data: null, message: '' }; },
-  categories: (s, rest) => Object.assign(s.categories, { q: '', kind: rest[1], shut: {} }),
+  categories: (s, rest) => Object.assign(s.categories, { q: '', kind: rest[1], opened: {} }),
 };
 
 // A row of `key` is marked, brought into sight and given the keyboard once its screen is drawn. (`openNext`: Transactions opens it when its list arrives.)

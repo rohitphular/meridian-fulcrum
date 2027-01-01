@@ -14,7 +14,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, TODAY, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, reveal, assertSound, TODAY, DESKTOP } = require('./support/harness.cjs');
 const { importSamples } = require('./support/samples-import.cjs');
 
 const SIZES = [{ width: 320, height: 640 }, { width: 375, height: 812 }];
@@ -139,7 +139,8 @@ for (const size of SIZES) {
     // An open row of every list that has them.
     for (const key of ['accounts', 'owed', 'recurring', 'goals', 'payees', 'beneficiaries', 'projects', 'categories']) {
       await app.open(key);
-      await page.click('#view .row.tap');
+      await reveal(page, '#view');
+      await page.click('#view .row.tap:not(.grp)');
       await page.waitFor(`document.querySelector('#view .row.tap[aria-expanded="true"]') !== null`, { message: `a row of ${key} to open` });
       await look(`an open row of ${key} at ${size.width}px`);
       await page.press('Escape');

@@ -44,13 +44,13 @@ const INSIGHT_SLOT_MAIN = 0, INSIGHT_SLOT_SECOND = 1, INSIGHT_SLOT_THIRD = 2, IN
 // answers { root, nodes }.
 function insightViews_() {
   return [
-    { key: 'categories', label: 'Spending by category',          icon: 'tag',   build: insightCategoriesView_, description: 'What the money was spent on. Select a category to see what is in it, then a subcategory for its transactions.' },
-    { key: 'flow',       label: 'Income and spending over time', icon: 'bars',  build: insightFlowView_,       description: 'What came in, what went out and what was left over. Select a column to see what that spending was.' },
+    { key: 'categories', label: 'Spending by category',          icon: 'tag',   build: insightCategoriesView_, description: 'What the money was spent on.' },
+    { key: 'flow',       label: 'Income and spending over time', icon: 'bars',  build: insightFlowView_,       description: 'What came in, what went out and what was left over.' },
     { key: 'year',       label: 'Year in review',                icon: 'calendar', build: insightYearView_, yearly: true, description: 'One calendar year: what came in and went out, how much debt was cleared, what it cost, and how net worth moved.' },
     { key: 'split',      label: 'Where the money went',          icon: 'users', build: insightSplitView_,      description: 'How much of the spending was essential, and who it was for.' },
-    { key: 'beneficiaries', label: 'By beneficiary',             icon: 'user',  build: insightBeneficiariesView_, description: 'Who the spending was for. Select a beneficiary to see their categories, then a category for its transactions.' },
-    { key: 'payees',     label: 'Top payees',                    icon: 'store', build: insightPayeesView_,     description: 'Who was paid the most. Select a payee for its transactions.' },
-    { key: 'worth',      label: 'Net worth over time',           icon: 'layers',build: insightWorthView_,      description: 'What you owned minus what you owed. Select a point to see the accounts behind it.' },
+    { key: 'beneficiaries', label: 'By beneficiary',             icon: 'user',  build: insightBeneficiariesView_, description: 'Who the spending was for.' },
+    { key: 'payees',     label: 'Top payees',                    icon: 'store', build: insightPayeesView_,     description: 'Who was paid the most.' },
+    { key: 'worth',      label: 'Net worth over time',           icon: 'layers',build: insightWorthView_,      description: 'What you owned minus what you owed.' },
     { key: 'debt',       label: 'Debt',                          icon: 'down',  build: insightDebtView_,       description: 'What you owe, what was repaid and what the debt cost in interest and fees.' },
     { key: 'changes',    label: 'What changed',                  icon: 'swap',  build: insightChangesView_,    description: 'Spending against the period of the same length just before: what rose and what fell.' },
   ];
@@ -107,6 +107,7 @@ function buildInsightView_(viewKey, spanValue, display, today) {
       sorted_up:     'smallest first',
       sorted_down:   'largest first',
       legend_label:  'What the colours stand for',
+      how_label:     HOW_LABEL,
       keys_hint:     'Arrow keys move between the marks, Enter opens one, Escape goes back.',
       selected_text: 'Selected',
       // What is written before a number on a chart's axis, and after it: a currency's sign leads ("£1,500"),

@@ -39,7 +39,7 @@ function projectType_(key) {
 
 // The line under the Project field, by the form it is on.
 const PROJECT_HINTS = {
-  transaction: 'Filled in from the recurring transaction, the account or the payee. Change it if this one is different.',
+  transaction: '',   // filled in from the recurring transaction, the account or the payee; said beside "More details" (1.1)
   account:     'Set when everything on this account is for one project. New transactions on it start with this project.',
   payee:       'Set when this payee is only for one project. New transactions with it start with this project.',
   recurring:   'The project its transactions are for. With None, they take the account\u2019s or the payee\u2019s.',

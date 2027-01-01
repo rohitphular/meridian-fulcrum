@@ -116,10 +116,10 @@ export function insightTrail(s) {
 }
 
 // The head: the title is the place the trail ends on, or the screen's own at its top.
-function _head(s, sub = '') {
+function _head(s, sub = '', how = null) {
   const trail = insightTrail(s);
   const title = trail.length > 0 ? trail[trail.length - 1].label : s.status === 'ok' ? s.data.title : s.lists?.title ?? 'Insights';
-  return pageHead(title, sub, '', trailFromHome(state, 'insights', title, trail));
+  return pageHead(title, sub, '', trailFromHome(state, 'insights', title, trail), { how });
 }
 
 export function insightsPage(s) {
@@ -130,13 +130,19 @@ export function insightsPage(s) {
   }
   if (s.status !== 'ok') return _head(s) + tools + '<div class="card ins-wait"><p class="mut" role="status">Loading\u2026</p></div>';
   const d = s.data;
-  // A warning is said before the figures it is about; a plain remark about the period goes under them.
-  return _head(s, d.sub) + tools
+  // A warning is said before the figures it is about; everything else there is to say about them is behind the "i" (1.1).
+  return _head(s, d.sub, insightHow(s)) + tools
     + d.notes.filter(note => note.tone === 'warn').map(note => warning(note.text, note.link)).join('')
     + (d.empty
       ? `<div class="card">${emptyState(d.empty_icon, d.empty_text, button(d.add_label, { id: 'insAdd', iconName: 'plus', variant: 'primary' }))}</div>`
-      : `<div id="insBody">${insightBody(s)}</div>`)
-    + d.notes.filter(note => note.tone !== 'warn').map(note => `<p class="hint ins-note ins-foot">${esc(note.text)}</p>`).join('');
+      : `<div id="insBody">${insightBody(s)}</div>`);
+}
+
+// What the insight is, and how its figures were come by: the server's sentences, for the "i" beside the title.
+export function insightHow(s) {
+  const d = s.data, view = d.views.find(entry => entry.selected === true) ?? null;
+  const { path, node } = d.empty ? { path: [], node: { notes: [] } } : currentNode(s);
+  return { label: d.words.how_label ?? '', lines: [...(path.length === 0 && view !== null ? [view.description] : []), ...node.notes.map(note => note.text), ...d.notes.filter(note => note.tone !== 'warn').map(note => note.text)] };
 }
 
 // Where the table goes on a wide window. Under the chart when the chart runs over time (it wants the width) and
@@ -156,8 +162,7 @@ export function insightBody(s) {
   const view = d.views.find(entry => entry.selected === true) ?? null;
   // The finding is the heading: the sentence with its number. A node with nothing to say is headed by its name.
   const head = `<div class="ins-head">${path.length === 0 && view !== null ? chip(view.icon) : ''}<div class="ins-head-t">`
-    + `<h2 id="insTitle" class="ins-headline" tabindex="-1">${esc(node.headline === '' ? node.title : node.headline)}</h2>`
-    + (path.length === 0 && view !== null ? `<p class="mut ins-desc">${esc(view.description)}</p>` : '') + '</div></div>';
+    + `<h2 id="insTitle" class="ins-headline" tabindex="-1">${esc(node.headline === '' ? node.title : node.headline)}</h2>` + '</div></div>';
   const tabs = node.tabs.length === 0 ? '' : `<div class="chips ins-tabs" role="group" aria-label="${esc(node.title)}">`
     + node.tabs.map(entry => `<button type="button" data-tab="${esc(entry.node)}" aria-pressed="${entry.selected === true}">${esc(entry.label)}</button>`).join('') + '</div>';
   const chart = node.chart;
@@ -171,13 +176,12 @@ export function insightBody(s) {
       + (chart.hint === '' ? '' : `<p class="hint ins-hint">${esc(chart.hint)}</p>`)
       // How the keyboard moves in the chart: for a screen reader only (0.46), tied to the chart by _drawChart.
       + `<p class="vh" id="insKeys">${esc(words.keys_hint)}</p>`;
-  const notes = node.notes.map(note => `<p class="hint ins-note">${esc(note.text)}</p>`).join('');
   const figures = node.table === null ? '' : `<section class="card ins-figs"><h3 class="ins-h">${esc(words.table_title)}</h3>`
     + `<div id="insTable">${insightTable(node.table, { sort: s.sort, selected: s.selected, words })}</div></section>`;
   // The finding and its figures share a row on a wide window (0.55): the sentence at the left, the strip beside it.
   return `<div class="ins-top" data-n="${node.stats.length}">${head}${statStrip(node.stats, { label: node.title, className: 'ins-strip' })}</div>`
     + `<div class="ins-main ${_placing(kind, node.table)}">`
-    + `<section class="card ins-chart" data-node="${esc(node.id)}"${chart === null ? '' : ` aria-label="${esc(chart.label)}"`}>${tabs}${node.sub === '' ? '' : `<p class="sub">${esc(node.sub)}</p>`}${drawing}${notes}</section>`
+    + `<section class="card ins-chart" data-node="${esc(node.id)}"${chart === null ? '' : ` aria-label="${esc(chart.label)}"`}>${tabs}${node.sub === '' ? '' : `<p class="sub">${esc(node.sub)}</p>`}${drawing}</section>`
     + figures + '</div>';
 }
 

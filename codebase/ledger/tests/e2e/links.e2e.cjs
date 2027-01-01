@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { test, before, after } = require('node:test');
-const { start, attempt, assertSound, openMenu, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openGroups, assertSound, openMenu, PHONE, DESKTOP } = require('./support/harness.cjs');
 
 let app, all;
 before(async () => {
@@ -37,7 +37,7 @@ for (const size of [DESKTOP, PHONE]) {
     await page.setViewport(size.width, size.height);
     for (const [key, list] of SCREENS) {
       await app.open(key);
-      await app.settled();
+      await app.settled(); await openGroups(page); await app.settled();
       // The last row on the screen, which is out of sight on most of them.
       const row = await page.eval(`(() => { const rows = [...document.querySelectorAll(${JSON.stringify(list + ' .row.tap')})], row = rows[rows.length - 1]; return { id: row.dataset.open, name: row.querySelector('.t').firstChild.textContent.trim() }; })()`);
       for (const [label, title] of [['Transactions', 'Transactions'], ['Explore', 'Explore']]) {

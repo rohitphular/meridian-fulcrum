@@ -4,7 +4,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, openMenu, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openGroups, assertSound, openMenu, PHONE, DESKTOP } = require('./support/harness.cjs');
 
 let app;
 before(async () => { app = await start(); await app.signIn(); });
@@ -25,6 +25,7 @@ for (const [size, tag] of [[DESKTOP, 'desktop'], [PHONE, 'phone']]) {
     await page.setViewport(size.width, size.height);
     for (const key of LISTS) {
       await app.open(key); await app.settled();
+      await openGroups(page); await app.settled();
       const before = await tops();
       await openMenu(page, '#view');
       assert.equal(await tops(), before, `${key}: something moved`);

@@ -69,6 +69,9 @@ test('a transaction is added with the keyboard only', attempt(() => app, async (
   await page.press('Enter');
   await app.says('#addPick', 'Coffee & snacks');
   assert.equal(await focused(), '#addPick', 'the focus goes back to the button that opened the picker');
+  // The description is behind "More details" (1.1): a press opens it, and Tab goes on into it.
+  await tabTo('#addMore > summary');
+  await page.press('Enter');
   await tabTo('#addDescription');
   await page.type('E2E keys only');
   // Save and add another: the entry is saved and the form stays, with the keyboard in the amount for the next one.

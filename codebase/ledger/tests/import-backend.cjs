@@ -90,7 +90,8 @@ test('view_import sends the open accounts, the limits and every word; view_trans
   assert.deepEqual(data.accounts.map(account => account.label), ['HDFC \u00b7 Current \u00b7 INR', 'Monzo \u00b7 Current \u00b7 GBP', 'Barclaycard \u00b7 Credit Card \u00b7 GBP']);
   assert.deepEqual(data.limits, { max_chars: 1000000, max_rows: 500 });
   assert.deepEqual([data.title, data.back_section, data.accounts_section], ['Import statement', 'transactions', 'accounts']);
-  assert.match(data.file_hint, /^Up to 1 MB and 500 rows\./);
+  // The limits are said once, under the title, and the rest behind its "i" (1.1).
+  assert.ok(data.file_hint === '' && data.summary.includes('1 MB') && data.summary.includes('500 rows') && data.how.lines.some(line => line.includes('twice is safe')));
   assert.match(data.too_large_text, /larger than 1 MB\. Split it/);
   for (const key of ['intro', 'account_label', 'file_label', 'preview_label', 'back_label', 'reset_label', 'file_chosen_text', 'file_failed_text', 'accept', 'account_empty_text', 'accounts_link']) assert.ok(data[key].length > 0, key);
   const list = saved(runtime.get({ action: 'view_transactions', month: '2026-12' }));

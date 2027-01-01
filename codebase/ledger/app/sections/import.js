@@ -121,7 +121,7 @@ export function categoryOptions(list, value, placeholder) {
 // The list of kinds of file, and the order to load them in.
 function _picker(d, type) {
   const types = d.types.map(entry => ({ value: entry.key, label: entry.label }));
-  return `<div class="field wide"><label for="impType">${esc(d.type_label)}</label><select id="impType">${_options(types, type.key)}</select><p class="hint">${esc(d.order_text)}</p></div>`;
+  return `<div class="field wide"><label for="impType">${esc(d.type_label)}</label><select id="impType">${_options(types, type.key)}</select>${d.order_text === '' ? '' : `<p class="hint">${esc(d.order_text)}</p>`}</div>`;
 }
 
 // The head of the first step: the title, one line of facts and, behind the disclosure, what the import does (0.48).
@@ -158,7 +158,7 @@ function _page() {
   return _head(title, d, trail) + done
     + `<div class="card narrow form-card imp">${error}<div class="form">${picker}`
     + `<div class="field wide"><label for="impAccount">${esc(d.account_label)}</label><select id="impAccount">${_options(d.accounts, imp.account)}</select></div>`
-    + `<div class="field wide"><label for="impFile">${esc(d.file_label)}</label><input id="impFile" type="file" accept="${esc(d.accept)}">${chosen}<p class="hint">${esc(d.file_hint)}</p></div>`
+    + `<div class="field wide"><label for="impFile">${esc(d.file_label)}</label><input id="impFile" type="file" accept="${esc(d.accept)}">${chosen}${d.file_hint === '' ? '' : `<p class="hint">${esc(d.file_hint)}</p>`}</div>`
     + `<div class="field wide ctl imp-end">${button(back.label, { iconName: 'left', data: { go: back.section } })}`
     + `<button type="button" id="impPreview" class="primary"${imp.text === '' || imp.busy ? ' disabled' : ''}>${icon('eye')}${esc(d.preview_label)}</button></div>`
     + '</div></div>';

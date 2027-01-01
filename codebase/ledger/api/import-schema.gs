@@ -74,8 +74,10 @@ function importSummary_() {
 }
 
 // What the import does, behind the screen's disclosure: the sentence that used to stand under the title.
+const IMPORT_ORDER_TEXT = 'Loading your data for the first time? Import in this order: projects, beneficiaries, accounts, payees, recurring transactions, then transactions. A budget can come at any time. A row that names a project or an account that is not there yet is refused, and none is made for it.';
+
 function importHow_(intro) {
-  return { label: 'About this', lines: [intro] };
+  return { label: 'About this', lines: [intro, 'Importing the same file twice is safe: what is already there is left out.', IMPORT_ORDER_TEXT] };
 }
 
 // Every word of the screen. `{name}` places are filled in by the server
@@ -89,7 +91,7 @@ function importWords_() {
     account_empty_text: 'You have no open account to import into yet.',
     accounts_link: 'Add an account',
     file_label:   'Statement file (.csv)',
-    file_hint:    'Up to ' + importSizeText_() + ' and ' + IMPORT_MAX_ROWS + ' rows. Importing the same file twice is safe: rows already recorded are left out.',
+    file_hint:    '',   // the limits are under the title, and the rest is behind its "i" (1.1)
     file_chosen_text: 'Chosen: {name}',
     file_failed_text: 'That file could not be read on this device. Choose it again.',
     accept:       '.csv,text/csv,text/plain',

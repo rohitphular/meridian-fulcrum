@@ -164,6 +164,10 @@ function buildBeneficiariesView_(params) {
       // Only what has been set is said; nothing is assumed.
       line:            [relationText, about, spent.used === 0 ? 'nothing recorded' : countText_(spent.used, 'transaction', 'transactions'),
         month > 0 ? whole(month) + ' this month' : ''].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      // On a phone the row says the first of it; the rest is said when the row is pressed (1.1).
+      short:           relationText,
+      facts:           [['About', about.charAt(0).toUpperCase() + about.slice(1)], ['This month', month > 0 ? money(month, display) : ''], ['This year', year > 0 ? money(year, display) : ''],
+        ['Transactions', String(spent.used)]].filter(function(fact) { return fact[1] !== ''; }).map(function(fact) { return { label: fact[0], text: fact[1] }; }),
       used:            spent.used,
       spent:           amountText_(sheetTotal),
       spent_month:     amountText_(month),

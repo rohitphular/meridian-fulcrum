@@ -4,7 +4,7 @@ import { draw, tieHints, focusNext, byAttr, labelOf } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
-import { pageHead, toolbar, card, chip, message, warning, emptyState, button, icon, showMsg, statStrip, infoButton, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
+import { pageHead, toolbar, card, chip, message, warning, emptyState, button, icon, showMsg, statStrip, infoButton, rowFacts, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
 import { importButton } from './import-table.js';
 import { trailOf } from '../core/trail.js';
 
@@ -120,10 +120,10 @@ function _row(row, columns) {
     : `<div class="amt">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small class="pay-all">${esc(row.small_text)}</small>`}</div>`;
   return withDots(`<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.beneficiary_key)}" role="button" tabindex="0" aria-expanded="${details}">`
     + chip(row.icon)
-    + `<div class="body"><div class="t">${esc(row.name)}${flags === '' ? '' : ' ' + flags}</div><div class="m">${esc(row.line)}</div>${recordCells(row, columns)}</div>`
+    + `<div class="body"><div class="t">${esc(row.name)}${flags === '' ? '' : ' ' + flags}</div><div class="m">${esc(row.short ?? row.line)}</div>${recordCells(row, columns)}</div>`
     + amount
     + `<span class="more">${icon('more')}</span></div>`, row.name, row.beneficiary_key, menu)
-    + (details ? _recent(row) : '')
+    + (details ? rowFacts(row.facts) + _recent(row) : '')
     + (!menu ? '' : `<div class="row-acts">${b.mode === 'retire' ? _retire(row) : _actions(row)}</div>`);
 }
 

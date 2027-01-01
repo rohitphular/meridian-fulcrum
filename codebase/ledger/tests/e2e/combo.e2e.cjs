@@ -20,6 +20,7 @@ test('Who for is one shut field: opened, it ticks several and says them; Escape 
   assert.equal((await at('addWho')).hidden, true, 'nobody is listed before it is asked for');
   // Measured in the page, not the window: a press scrolls its button to the middle first.
   const height = () => page.eval(`document.getElementById('addForm').getBoundingClientRect().height`);
+  await page.click('#addMore > summary'); await app.settled();   // it is behind "More details" (1.1)
   const was = await height();
   await page.click('#addWhoOpen');
   assert.equal((await at('addWho')).hidden, false);
@@ -98,6 +99,8 @@ test('on a phone with the keyboard up, the list is in what is left of the screen
   const page = app.page;
   await page.setViewport(390, 844);
   await form();
+  // (With its details open the form is long enough to put the field in the middle, as a phone does when its keyboard comes up.)
+  await page.click('#addMore > summary'); await app.settled();
   await page.eval(`document.getElementById('addPayee').scrollIntoView({ block: 'center' })`);
   await page.click('#addPayee');
   await page.fill('#addPayee', '');   // a name an earlier test left is one row, not a list

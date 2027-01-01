@@ -15,7 +15,7 @@ export const projectOptions = (choice, value) => choice.options.filter(option =>
 // (`add_label`: there is none to choose, so no reminder to choose one.)
 export const projectHint = (choice, value, reminder = '') => (typeof choice.add_label === 'string' && choice.add_label !== ''
   ? `<span class="hint">${esc(choice.hint)} <button type="button" class="link" data-new-project>${esc(choice.add_label)}</button></span>`
-  : reminder !== '' && (value ?? '') === '' ? `<span class="hint pro-remind">${esc(reminder)}</span>` : `<span class="hint">${esc(choice.hint)}</span>`);
+  : reminder !== '' && (value ?? '') === '' ? `<span class="hint pro-remind">${esc(reminder)}</span>` : choice.hint === '' ? '' : `<span class="hint">${esc(choice.hint)}</span>`);
 
 // `data` is the field's own attribute: the forms that copy every [data-field]
 // into their draft name it there.

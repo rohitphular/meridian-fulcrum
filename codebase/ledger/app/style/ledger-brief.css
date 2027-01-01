@@ -73,3 +73,15 @@
 .fcl-end{transform:translateX(calc(-100% + 6px))}
 .fcl-ends{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:var(--text-sm)}
 .fcl-ends b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+/* ── More details, on New transaction (1.1) ───────────────────────────────────
+   One line that says what the fields behind it stand on; they stand in the form's own columns when it is open. */
+.add-more{grid-column:1/-1;min-width:0}
+.add-more>summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;color:var(--ink);font-size:var(--text-md);font-weight:600}
+.add-more>summary::-webkit-details-marker{display:none}
+.add-more>summary>svg{width:16px;height:16px;flex:none;color:var(--muted);transition:transform .15s}
+.add-more[open]>summary>svg{transform:rotate(90deg)}
+.add-more-t{flex:none}
+.add-more>summary>.m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:var(--muted);font-size:var(--text-sm);font-weight:400}
+.add-more[open]>summary>.m{display:none}
+.add-more>.form{margin-top:6px}

@@ -78,7 +78,7 @@ function importEntry_(key) {
 function importTableWords_() {
   return {
     type_label:    'What to import',
-    order_text:    'Loading your data for the first time? Import in this order: projects, beneficiaries, accounts, payees, recurring transactions, then transactions. A budget can come at any time. A row that names a project or an account that is not there yet is refused, and none is made for it.',
+    order_text:    '',
     columns_title: 'Columns of the file',
     columns_hint:  'The first row of the file holds the column names, in any order; other columns are ignored. Accounts, projects, categories, payees and people are named as the app shows them: capitals and spaces do not matter, the spelling does.',
     column_headings: { name: 'Column', needed: 'Needed', help: 'What goes in it', example: 'Example' },
@@ -86,7 +86,7 @@ function importTableWords_() {
     optional:      'Optional',
     template_label: 'Download template',
     file_label:    'File (.csv)',
-    file_hint:     'Up to ' + importSizeText_() + ' and ' + IMPORT_MAX_ROWS + ' rows in one file. Importing the same file twice is safe: what is already there is left out.',
+    file_hint:     '',
     preview_label: 'Preview',
     reset_label:   'Choose another file',
     commit_hint:   'The rows marked OK are saved together. Rows that are already there and rows that are refused are left out; correct those in the file and import it again.',

@@ -288,7 +288,7 @@ async function reveal(page, list, name = '') {
   const FOUND = `[...document.querySelectorAll(${JSON.stringify(list + ' .row')})].some(row => row.matches('.tap:not(.grp)') && row.textContent.includes(${JSON.stringify(name)}))`;
   await page.waitFor(`document.querySelector(${JSON.stringify(list)}) !== null`, { message: list });
   for (let tries = 0; tries < 8 && !(await page.eval(FOUND)); tries++) {
-    const pressed = await page.eval(`(() => { const shut = document.querySelector('#view .grp[aria-expanded="false"], #view [data-group][aria-expanded="false"], #view #planAll[aria-expanded="false"]'); if (shut === null) return false; shut.click(); return true; })()`);
+    const pressed = await page.eval(`(() => { const shut = document.querySelector('#view .grp[aria-expanded="false"], #view .cat-fold[aria-expanded="false"], #view [data-group][aria-expanded="false"], #view .cat-fold[aria-expanded="false"], #view #planAll[aria-expanded="false"]'); if (shut === null) return false; shut.click(); return true; })()`);
     if (!pressed) break;
     await new Promise(done => setTimeout(done, 60));
   }
@@ -298,7 +298,7 @@ async function reveal(page, list, name = '') {
 // Opens every closed group of the screen in front, and a list that stops at a few rows, for a test that reads all of it.
 async function openGroups(page) {
   for (let tries = 0; tries < 60; tries++) {
-    const pressed = await page.eval(`(() => { const shut = document.querySelector('#view [data-group][aria-expanded="false"], #view #planAll[aria-expanded="false"]'); if (shut === null) return false; shut.click(); return true; })()`);
+    const pressed = await page.eval(`(() => { const shut = document.querySelector('#view [data-group][aria-expanded="false"], #view .cat-fold[aria-expanded="false"], #view #planAll[aria-expanded="false"]'); if (shut === null) return false; shut.click(); return true; })()`);
     if (!pressed) return;
     await new Promise(done => setTimeout(done, 30));
   }

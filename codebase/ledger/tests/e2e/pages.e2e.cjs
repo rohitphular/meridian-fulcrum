@@ -149,6 +149,11 @@ test('Categories is three levels: one type at a time with what it holds, its cat
   for (const type of now.types) {
     await page.click(`#catKinds [data-kind="${type.key}"]`);
     await app.settled();
+    // They start folded (1.1): what each holds is a press away, or all of it with the button.
+    now = await tree();
+    assert.ok(now.groups.every(group => !group.open && group.rows === 0) && now.fold === 'Expand all', type.key + ' folded: ' + JSON.stringify(now.groups));
+    await page.click('#catFold');
+    await app.settled();
     now = await tree();
     assert.deepEqual(now.types.filter(one => one.on).map(one => one.key), [type.key]);
     assert.deepEqual(now.heads, [], 'one type: no heading of a type over the list');

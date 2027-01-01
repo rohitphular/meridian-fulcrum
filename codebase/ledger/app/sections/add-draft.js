@@ -194,6 +194,9 @@ export function splitHint(whoFor, chips, keys, loaded = null) {
   return fill(whoFor.split_text, { split: keys.map((key, i) => `${name(key)} ${shares[i]}%`).join(', ') });
 }
 
+// Under the field only when it is shared: with one person the field has said it all (1.1).
+export const whoHint = (whoFor, chips, keys, loaded = null) => (keys.length < 2 ? '' : splitHint(whoFor, chips, keys, loaded));
+
 // What the form holds for a transaction being edited, from get_transaction:
 // the server has already said which amount is which.
 export function editDraft(transaction) {

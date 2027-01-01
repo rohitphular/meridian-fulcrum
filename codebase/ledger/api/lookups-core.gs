@@ -251,12 +251,18 @@ function buildCategoriesView_() {
   rows.forEach(function(row) {
     const necessity = textOf_(row.necessity);
     row.line = row.accounts_text === usual[row.kind_key] ? '' : row.accounts_text;
-    row.badges = (necessity === '' ? [] : [screenBadge_(necessity, necessity === BUDGET_DISCRETIONARY ? 'info' : 'neutral')])
-      .concat(row.is_active ? [] : [screenBadge_('retired', 'warning')]);
+    row.badges = row.is_active ? [] : [screenBadge_('retired', 'warning')];
   });
 
   const categoryCount = Object.keys(categoryKeys).length;
   const tree = categoryTree_(kinds, rows);
+  // Essential or discretionary is said on the category; on a subcategory only where the category holds both (1.1).
+  const mixed = {};
+  tree.categories.forEach(function(category) { mixed[category.category_key] = category.badge !== null && category.badge.label === CATEGORY_MIXED; });
+  rows.forEach(function(row) {
+    const necessity = textOf_(row.necessity);
+    if (necessity !== '' && mixed[row.category_key] === true) row.badges.unshift(screenBadge_(necessity, necessity === BUDGET_DISCRETIONARY ? 'info' : 'neutral'));
+  });
   return {
     total:   rows.length,
     // The three levels (0.55, lookups-tree.gs): the types with how much is in each, the categories of each type as

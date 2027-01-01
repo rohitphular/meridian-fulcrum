@@ -90,7 +90,7 @@ function _columns(d, type) {
 // The form of a file of named columns: the file, the template, Preview.
 export function tableSetup(d, type, imp, chosen) {
   return '<div class="field wide">'
-    + `<label for="impFile">${esc(d.table_file_label)}</label><input id="impFile" type="file" accept="${esc(d.accept)}">${chosen}<p class="hint">${esc(d.table_file_hint)}</p></div>`
+    + `<label for="impFile">${esc(d.table_file_label)}</label><input id="impFile" type="file" accept="${esc(d.accept)}">${chosen}${d.table_file_hint === '' ? '' : `<p class="hint">${esc(d.table_file_hint)}</p>`}</div>`
     + `<div class="field wide ctl imp-end">${button(type.back_label, { iconName: 'left', data: { go: type.back_section } })}`
     + `<span class="ctl">${button(d.template_label, { iconName: 'download', data: { act: 'template' } })}`
     + `<button type="button" id="impPreview" class="primary"${imp.text === '' || imp.busy ? ' disabled' : ''}>${icon('eye')}${esc(d.preview_label)}</button></span></div>`;

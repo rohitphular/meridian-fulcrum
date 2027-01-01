@@ -169,7 +169,7 @@ test('the screen: the head with its line and its button, the strip, the search, 
   assert.deepEqual([...list.matchAll(/class="rt-sort" data-sort="([a-z]+)"/g)].map(match => match[1]), ['beneficiary', 'relationship', 'month', 'year', 'share', 'status', 'total']);
   assert.equal(count(list, 'class="row tap"'), 4);
   const rohit = rowOf(list, 'rohit');
-  assert.equal(text(rohit), 'Rohit You Self \u00b7 not a dependent \u00b7 lives with you \u00b7 2 transactions \u00b7 \u00a350 this month not a dependent \u00b7 lives with you Self \u00a350.00 \u00a3140.00 61% You \u00a3140.00');
+  assert.equal(text(rohit), 'Rohit You Self not a dependent \u00b7 lives with you Self \u00a350.00 \u00a3140.00 61% You \u00a3140.00');
   assert.ok(rohit.includes('<div class="rt-c n">\u00a350.00</div><div class="rt-c n">\u00a3140.00</div><div class="rt-c n">61%</div><div class="rt-c"><span class="badge'));
   assert.equal(/undefined|NaN|\[object/.test(page + top + list), false);
   p.done();
@@ -391,7 +391,7 @@ test('the screen holds no list, word or sum of its own, and follows the rules ev
   assert.equal(/getElementById|fetch\(|localStorage|sessionStorage|indexedDB/.test(source), false);
   assert.equal(/reduce\(|toFixed\(|toLocaleString\(/.test(source), false, 'nothing is added up or formatted in the page');
   // What the user typed, or the server said about them, is escaped wherever it is drawn.
-  for (const use of ['esc(row.name)', 'esc(row.line)', 'esc(row.note)', 'esc(row.retire.ask)', 'esc(row.relationship_text)', 'esc(one.what)', 'esc(one.category)', 'esc(one.amount_text)', 'esc(r.title)', 'esc(row.amount_text)', 'esc(row.small_text)',
+  for (const use of ['esc(row.name)', 'esc(row.short ?? row.line)', 'esc(row.note)', 'esc(row.retire.ask)', 'esc(row.relationship_text)', 'esc(one.what)', 'esc(one.category)', 'esc(one.amount_text)', 'esc(r.title)', 'esc(row.amount_text)', 'esc(row.small_text)',
     "esc(f.beneficiary_value ?? '')", "esc(f.birth_year ?? '')", 'esc(d.not_set)', 'esc(o.label)', 'esc(d.search_label)', 'esc(b.q)']) assert.ok(source.includes(use), use);
   // A change says what happened and dispatches the reload; nothing loads the list directly after it.
   for (const fn of ['async function _send(key, call) {', 'async function _create() {']) {

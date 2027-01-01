@@ -131,8 +131,8 @@ function _paintList() {
     : typeof type?.summary === 'string' ? type.summary : d.summary;
   el('catKinds')?.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!searching && type !== null && b.dataset.kind === type.kind_key)));
   // The one button folds every category, or unfolds them all when any is folded.
-  const shut = c.shut ?? {};
-  const anyShut = !searching && tree.some(branch => branch.groups.some(group => shut[group.category.category_key] === true));
+  const opened = c.opened ?? {};
+  const anyShut = !searching && tree.some(branch => branch.groups.some(group => opened[group.category.category_key] !== true));
   const fold = el('catFold');
   if (fold !== null) { fold.innerHTML = icon(anyShut ? 'plus' : 'minus') + esc(anyShut ? w.expand_label : w.collapse_label); fold.dataset.fold = anyShut ? 'open' : 'shut'; fold.hidden = searching || shown === 0; }
 
@@ -150,7 +150,9 @@ function _paintList() {
 // under it, set in from a rail. While something is searched for every category that matches is open.
 function _group(group, searching) {
   const category = group.category;
-  const open = searching || (state.categories.shut ?? {})[category.category_key] !== true;
+  // (A subcategory in hand, or one a link led to, is never behind a closed category.)
+  if (!searching && group.rows.some(row => row.subcategory_key === state.categories.open)) state.categories.opened = { ...(state.categories.opened ?? {}), [category.category_key]: true };
+  const open = searching || (state.categories.opened ?? {})[category.category_key] === true;
   const id = 'cat_' + category.category_key.replace(/[^a-z0-9_-]/gi, '_');
   return `<div class="card cat-group${open ? '' : ' shut'}" data-cat="${esc(category.category_key)}">`
     + `<${searching ? 'h3' : 'h2'} class="cat-h"><button type="button" class="cat-fold" data-fold="${esc(category.category_key)}" aria-expanded="${open}" aria-controls="${esc(id)}">${icon('right')}`
@@ -179,15 +181,15 @@ function _actions(row) {
 }
 
 // A category's heading was pressed: its subcategories are put away or shown. The button over the list does it for
-// every category of the type shown. Which are folded is kept while the page is open.
+// every category of the type shown. They start folded (1.1); which are open is kept while the page is.
 function _fold(button) {
   const c = state.categories;
   const all = button.id === 'catFold';
   const key = button.dataset.fold;
-  const shut = { ...(c.shut ?? {}) };
-  if (all) for (const group of categoryTree(c.data, c.kind, '').tree.flatMap(branch => branch.groups)) shut[group.category.category_key] = key === 'shut';
-  else shut[key] = shut[key] !== true;
-  c.shut = shut;
+  const opened = { ...(c.opened ?? {}) };
+  if (all) for (const group of categoryTree(c.data, c.kind, '').tree.flatMap(branch => branch.groups)) opened[group.category.category_key] = key === 'open';
+  else opened[key] = opened[key] !== true;
+  c.opened = opened;
   c.open = null;
   _paintList();
   (all ? el('catFold') : el('catList').querySelector('.cat-fold' + byAttr('data-fold', key)))?.focus({ preventScroll: true });

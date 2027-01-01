@@ -128,7 +128,7 @@ function _side(name, side, ids, chosen, emptyText, addForm) {
   const accounts = addForm.accounts.filter(account => ids.includes(account.id));
   return `<div class="field"><label for="rec_${esc(name)}">${esc(side.label)}</label>`
     + `<select id="rec_${esc(name)}" data-field="${esc(name)}">${accounts.map(account => `<option value="${esc(account.id)}"${account.id === chosen ? ' selected' : ''}>${esc(account.label)}</option>`).join('')}</select>`
-    + `<span class="hint">${esc(side.hint)}</span></div>`;
+    + '</div>';   // which kinds of account it takes is the list itself (1.1)
 }
 
 // The schedule fields the chosen frequency uses, in the server's order.
@@ -165,7 +165,7 @@ function _form(r, d, addForm, categories, limits) {
     + (item === null || item.note === '' ? '' : message('warn', item.note))
     + '<div class="form">'
     + `<div class="field"><label for="recName">Name</label><input id="recName" data-field="name" autocapitalize="sentences"${maxLength(limits, 'name')} placeholder="${esc(info.name_placeholder)}" value="${esc(draft.name)}"></div>`
-    + `<div class="field"><label for="recSub">What it is</label><select id="recSub" data-field="subcategory_key">${subs}</select><span class="hint">${esc(category.description)}</span></div>`
+    + `<div class="field"><label for="recSub">What it is</label><select id="recSub" data-field="subcategory_key">${subs}</select><span class="hint vh">${esc(category.description)}</span></div>`
     + _side('from', category.from, category.from === null ? [] : category.from.account_ids, chosen.from, category.from === null ? '' : category.from.empty_text, addForm)
     + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : addForm.other_empty_text), addForm)
     + `<div class="field"><label for="recAmount">${esc(holder === undefined ? info.amount_label : fill(info.amount_label_in, { currency: holder.currency_code }))}</label>`

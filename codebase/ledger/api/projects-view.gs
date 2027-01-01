@@ -45,6 +45,7 @@ function viewProjects_(params) {
       is_open:     isOpen,
       flags:       isOpen ? [] : [screenBadge_('Closed', 'neutral')],
       line:        screenFacts_([typeLabel, dates]),
+      short:       typeLabel,
       amount_text: String(used.transactions),
       small_text:  used.transactions === 1 ? 'transaction' : 'transactions',
       cells: {
@@ -53,7 +54,7 @@ function viewProjects_(params) {
       sort: { project: name.toLowerCase(), type: typeLabel.toLowerCase(), dates: dayText_(row.starts_on) || dayText_(row.ends_on) || null, used: used.transactions, status: status.text.toLowerCase() },
       note:        isOpen ? '' : words.closed_note,
       // What names it, in the opened row.
-      facts:       list('Accounts', used.accounts).concat(list('Payees', used.payees), list('Recurring', used.recurring),
+      facts:       (dates === '' ? [] : [{ label: 'Dates', text: dates }]).concat(list('Accounts', used.accounts)).concat(list('Payees', used.payees), list('Recurring', used.recurring),
         textOf_(row.notes) === '' ? [] : [{ label: 'Notes', text: textOf_(row.notes) }]),
       actions:     actions,
       ask: {

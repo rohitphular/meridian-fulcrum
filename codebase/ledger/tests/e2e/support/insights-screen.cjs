@@ -41,7 +41,7 @@ function screen() {
     foot: [...view.querySelectorAll('#insTable tfoot tr > *')].map(text),
     selected: [...view.querySelectorAll('#insTable tbody tr.sel')].map(tr => tr.dataset.mark),
     none: text(view.querySelector('.ins-chart .empty p')),
-    notes: [...view.querySelectorAll('.ins-note')].map(text),
+    notes: [...view.querySelectorAll('.ph .how p')].map(node => node.textContent.replace(/\s+/g, ' ').trim()),
     tip: (() => { const tip = document.querySelector('.ch-tip'); return tip === null || tip.hidden ? '' : text(tip); })(),
     focus: document.activeElement === null ? '' : document.activeElement.id !== '' ? '#' + document.activeElement.id : document.activeElement.dataset?.mark !== undefined ? 'mark:' + document.activeElement.dataset.mark : document.activeElement.tagName,
     over: document.documentElement.scrollWidth - document.documentElement.clientWidth,

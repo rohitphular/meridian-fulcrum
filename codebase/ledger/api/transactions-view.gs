@@ -239,6 +239,11 @@ function listRow_(context, entry, money) {
     who_for:     whoFor,
     line:        [payeeName === '' && description === '' ? '' : subcategory, accountsText, payeeName === '' ? '' : description, whoFor === '' ? '' : 'for ' + whoFor, project]
       .filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+    // The row says what and where; pressed, it says all of it (1.1).
+    short:       [payeeName === '' && description === '' ? '' : subcategory, accountsText].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+    // (What the short line leaves out comes first: the menu that opens with it covers the end of the row.)
+    full:        [payeeName === '' ? '' : description, whoFor === '' ? '' : 'for ' + whoFor, project, payeeName === '' && description === '' ? '' : subcategory, accountsText]
+      .filter(function(part) { return part !== ''; }).join(' \u00b7 '),
     // The same words in parts, for a window wide enough for columns (transactionColumns_).
     cells: {
       what:     payeeName !== '' ? payeeName : description === '' ? subcategory : description,

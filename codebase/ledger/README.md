@@ -160,6 +160,9 @@ Pressed twice, or cut short, it does no harm: press it again, or sync again. To 
 - A debt with no exchange rate is not "all clear" on Home. A plan change made with no rate leaves the extra as it was typed. A debt that is shared is counted whole, and the plan says so.
 - What is typed for the plan, the month being chosen and the whole list stay through a change. Back from a list a link had narrowed returns to the list before it, and the menu opens Explore whole.
 
+1.1 finishes it. New transaction asks for the kind, the amount, the category, the account and the payee; when, who it was for, its project and a
+description are behind "More details", whose line says what they stand on. Categories start folded, an insight says what it is behind its "i",
+and the rows of Transactions, Beneficiaries and Projects say one fact until they are pressed (`tests/brief-forms-frontend.cjs`).
 1.0 does the same for Forecast, Accounts and Payees. Forecast draws all bank and cash together as one line with its lowest day marked, then the next
 seven days, with the rest one closed line (`api/forecast-line.gs`, `app/sections/forecast-line.js`). An account group over eight accounts starts
 closed, and payees nothing uses yet are a closed group of their own.

@@ -1,11 +1,11 @@
 import { state } from '../core/state.js';
 import { el, esc, maxLength } from '../core/utils.js';
-import { nowIn } from '../core/clock.js';
+import { nowIn, whenWords } from '../core/clock.js';
 import { pageHead, card, chip, message, emptyState, button, icon, segmented } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
-import { _category, settle, pickList, chosenSides, twoCurrencies, amountLabel, rateLine, blocked, needsSecond, hasWho, chosenWho, whoChips, whoTicks, splitHint } from './add-draft.js';
+import { _category, settle, pickList, chosenSides, twoCurrencies, amountLabel, rateLine, blocked, needsSecond, hasWho, chosenWho, whoChips, whoTicks, whoHint } from './add-draft.js';
 import { payeeList } from './add-payee.js';
-import { nameField, nameList, tickField, placeList } from '../core/combo.js';
+import { nameField, nameList, tickField, tickedText, placeList } from '../core/combo.js';
 import { takesProject, projectField, shownProject, projectReminder } from './project-field.js';
 
 // The add form's markup: the page in each of its states, the form and its
@@ -58,14 +58,14 @@ function _side(name, side, ids, chosen, emptyText, form) {
   const options = form.accounts.filter(account => ids.includes(account.id));
   return `<div class="field"><label for="${esc(id)}">${esc(side.label)}</label>`
     + `<select id="${esc(id)}" data-field="${esc(name)}">${options.map(account => `<option value="${esc(account.id)}"${account.id === chosen ? ' selected' : ''}>${esc(account.label)}</option>`).join('')}</select>`
-    + `<span class="hint">${esc(side.hint)}</span></div>`;
+    + '</div>';   // which kinds of account it takes is the list itself (1.1)
 }
 
 // The payee: a field to type a name in or pick one of the payees there are. The line under
 // it is the server's, about the name as typed (match_payee).
 function _payee(form, category, d) {
   // With a name in the field the line is the server's about that name, or nothing until it has answered.
-  const hint = d.payee === '' ? form.payee_hint : state.add.payeeHint;
+  const hint = d.payee === '' ? '' : state.add.payeeHint;   // what the field is for is in the field itself (1.1)
   return `<div class="field wide"><label for="addPayee">${esc(category.payee.label)}</label>`
     + `${nameField('addPayee', 'addPayees', d.payee, `data-field="payee" autocapitalize="words"${maxLength(state.options.data.limits, 'name')} placeholder="${esc(category.payee.placeholder)}"`)}`
     + nameList('addPayees', payeeList(form, category).map(payee => payee.name))
@@ -89,7 +89,7 @@ function _who(form, d) {
   const keys = chosenWho(w, d);
   return `<div class="field wide"><span class="eyebrow" id="addWhoL">${esc(w.label)}</span>`
     + tickField('addWho', 'addWhoL', 'addWhoHint', whoTicks(chips, keys), 'who')
-    + `<span class="hint" id="addWhoHint" aria-live="polite">${esc(splitHint(w, chips, keys, _stored()))}</span></div>`;
+    + `<span class="hint" id="addWhoHint" aria-live="polite">${esc(whoHint(w, chips, keys, _stored()))}</span></div>`;
 }
 
 // The split the people on screen came with: an edited transaction's, or a
@@ -98,6 +98,33 @@ export function _stored() {
   const a = state.add;
   if (a.editing !== null) return a.editing.who ?? null;
   return (a.confirming ?? null) === null ? a.split ?? null : null;
+}
+
+// What is filled in already and seldom changed: when, who it was for, its project and a description, behind one line that
+// says what they stand on (1.1). Open where they matter: a transaction being changed or confirmed, a refusal, a category
+// that nearly always has a project, and a date to take over from the last entry.
+function _more(form, category, always) {
+  const a = state.add;
+  const open = always || a.more === true || a.error !== '' || lastLine(a) !== '' || (takesProject(form, category) && projectReminder(a, category) !== '' && shownProject(a, form, category) === '');
+  return `<details class="add-more" id="addMore"${open ? ' open' : ''}><summary>${icon('right')}<span class="add-more-t">More details</span><span class="m" id="addMoreSaid">${esc(moreSaid(form, category))}</span></summary><div class="form">${_moreFields(form, category)}</div></details>`;
+}
+
+// The line beside "More details": what will be saved if nobody opens it.
+export function moreSaid(form, category) {
+  const a = state.add, d = a.draft;
+  const project = takesProject(form, category) ? shownProject(a, form, category) : '';
+  return [d.whenEmpty === true ? '' : d.when === '' ? 'Now' : whenWords(d.when),
+    hasWho(form, category) ? tickedText(whoTicks(whoChips(form.who_for, a.editing?.whoExtra ?? []), chosenWho(form.who_for, d))) : '',
+    project === '' ? '' : form.project.options.find(option => option.value === project)?.label ?? '',
+    d.description.trim()].filter(text => text !== '').join(' \u00b7 ');
+}
+
+function _moreFields(form, category) {
+  const a = state.add, d = a.draft;
+  return `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local"${typeof form.earliest_at === 'string' && form.earliest_at !== '' ? ` min="${esc(form.earliest_at)}"` : ''} value="${esc(d.whenEmpty === true ? '' : d.when === '' ? _now : d.when)}">${lastLine(a)}</div>`
+    + (hasWho(form, category) ? _who(form, d) : '')
+    + (takesProject(form, category) ? projectField(form.project, 'addProject', shownProject(a, form, category), { data: 'data-project', wide: true, reminder: projectReminder(a, category) }) : '')
+    + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description"${maxLength(state.options.data.limits, 'description')} placeholder="Optional" value="${esc(d.description)}"></div>`;
 }
 
 function _form(form) {
@@ -139,14 +166,11 @@ function _form(form) {
     + (pair === null ? '' : `<div class="field wide"><label for="addAmount2">${esc(pair.received.received_label)}</label><input id="addAmount2" data-field="amount2" inputmode="decimal" placeholder="0.00" value="${esc(d.amount2)}"><span class="hint" id="addRate" aria-live="polite">${esc(rateLine(form, pair, d))}</span></div>`)
     + `<div class="field wide"><span class="eyebrow" id="addPickL">Category</span><div class="combo">`
     + `<button type="button" class="pick" id="addPick" aria-expanded="${a.pick}" aria-labelledby="addPickL addPickT" aria-describedby="addPickHint">${chip(category.icon, category.kind_key)}<span class="body"><span class="t" id="addPickT">${esc(category.subcategory_value)}</span><span class="m">${esc(category.category_value)}</span></span>${icon(a.pick ? 'x' : 'search')}</button>`
-    + picker + `</div><span class="hint" id="addPickHint">${esc(category.description)}</span></div>`
+    + picker + `</div><span class="vh" id="addPickHint">${esc(category.description)}</span></div>`
     + _side('from', category.from, category.from === null ? [] : category.from.account_ids, chosen.from, category.from === null ? '' : category.from.empty_text, form)
     + _side('to', category.to, chosen.toIds, chosen.to, category.to === null ? '' : (category.to.account_ids.length === 0 ? category.to.empty_text : form.other_empty_text), form)
-    + `<div class="field"><label for="addWhen">When</label><input id="addWhen" data-field="when" type="datetime-local"${typeof form.earliest_at === 'string' && form.earliest_at !== '' ? ` min="${esc(form.earliest_at)}"` : ''} value="${esc(d.whenEmpty === true ? '' : d.when === '' ? _now : d.when)}">${lastLine(a)}</div>`
     + (category.payee ? _payee(form, category, d) : '')
-    + (hasWho(form, category) ? _who(form, d) : '')
-    + (takesProject(form, category) ? projectField(form.project, 'addProject', shownProject(a, form, category), { data: 'data-project', wide: true, reminder: projectReminder(a, category) }) : '')
-    + `<div class="field wide"><label for="addDescription">Description</label><input id="addDescription" data-field="description"${maxLength(state.options.data.limits, 'description')} placeholder="Optional" value="${esc(d.description)}"></div>`
+    + _more(form, category, c !== null || e !== null)
     + `<div class="field wide"><div class="ctl">${save}</div></div>`
     + '</div></form>'
     + (rule === '' ? '' : `<p class="hint add-rule">${esc(rule)}</p>`);

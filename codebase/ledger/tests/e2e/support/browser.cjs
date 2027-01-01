@@ -168,6 +168,9 @@ class Page {
   // whose words include it), scrolls it into view and answers its middle.
   async locate(selector, text = null, timeout = this.patience) {
     return this.waitFor(`(${(sel, words) => {
+      // What is behind "More details" on the transaction form is a press away (1.1): a test that wants one of its fields presses it.
+      const more = document.querySelector('#addMore:not([open])');
+      if (more !== null && [...more.querySelectorAll(sel)].some(n => n.closest('summary') === null)) more.open = true;
       const seen = n => { const r = n.getBoundingClientRect(); const s = getComputedStyle(n); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
       const node = [...document.querySelectorAll(sel)].find(n => seen(n) && (words === null || n.textContent.replace(/\s+/g, ' ').includes(words)));
       if (node === undefined) return null;
