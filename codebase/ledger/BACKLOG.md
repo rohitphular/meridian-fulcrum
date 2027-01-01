@@ -47,6 +47,7 @@ amount, account number, PIN or key.
 | 35 | Debt planner redesigned: one debt-free date, one numbered order, five ways to choose it | Owner, 1 January 2027 | To do |
 | 36 | The debt planner counts a repayment that starts next month | Found on the way, 1 January 2027 | To do, with 35 |
 | 37 | The three dots open a floating menu, the same on every screen | Owner, 1 January 2027 | To do, before 35 |
+| 38 | Payees, Beneficiaries, Projects and Categories link to Transactions and Explore, and a transaction links back | Owner, 1 January 2027 | To do, after 37 |
 
 **Order,** in eight steps, each released and looked at live before the next:
 
@@ -782,6 +783,32 @@ Any other action of more than one word gets one word too. The full wording stays
 **Confirm on Recurring stays a button on the row.** It is used most.
 
 **Test:** every screen on desktop and phone: no row below moves, the last row on a page opens upwards, the keyboard alone can do all of it, and every action still does what it did.
+
+---
+
+## 38. Links to what was spent, and back
+
+After 37: the links are in its menu.
+
+**Today.** The page of a project links to Transactions (one month) and Explore. An open beneficiary links to Transactions (the month in front). Payees and Categories link to neither, and a transaction does not link to any of the four.
+
+**Out.** Two items in the menu of every payee, beneficiary, project and category:
+
+- Transactions: the list for that one alone, over all months, since one month is often empty. The screen says what it is narrowed to and can show everything again.
+- Explore: that one as its filter. It can already filter by all four.
+
+Insights is left out: its views compare everything, not one payee.
+
+**Back.** In the details of a transaction, its payee, beneficiary, project and category each open that one on its own screen.
+
+**To build**
+
+- Transactions takes a payee as a group, beside category, project and account (`api/transactions-group.gs`); a merged payee counts as the one it was merged into.
+- A beneficiary, a project and a category over all months, by the way 26 searches them.
+- The links on the page of a project and under an open beneficiary lead to the same lists.
+- Nothing recorded: the links are still there, and the list says it is empty.
+
+**Test:** each link from each screen, desktop and phone: the total in Transactions is the total on the row it came from, the browser's Back returns to that row, months behind the cut-off are in, and a retired or merged one works.
 
 ---
 
