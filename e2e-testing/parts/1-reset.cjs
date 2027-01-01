@@ -22,6 +22,8 @@ module.exports = (steps, me) => {
     await page.locate('#pinInput');
     await me.unlock();
     await me.says('#view h1', me.monthName(0));
+    // How a screen looks is measured in the app's own font, which comes from the internet.
+    if (!await page.eval(`document.fonts.ready.then(() => [...document.fonts].some(f => f.family.includes('Space Grotesk') && f.status === 'loaded'))`)) console.log('       (The app’s own font did not load: how the screens look is measured in this computer’s font.)');
   });
 
   steps.add('factory reset: the wrong words leave the button off, then everything goes', { needs: ['unlock with the PIN'] }, async () => {

@@ -43,6 +43,7 @@ amount, account number, PIN or key.
 | 31 | Year in review | Owner, 31 December 2026 | Live in 0.87 |
 | 32 | Release test: six months of data and tasks 25 to 31 | Owner, 31 December 2026 | Done |
 | 33 | The Left over line is over the columns; the note on the Owed forms has its own row | Found on the live release test, 1 January 2027 | In 0.88 |
+| 34 | On a phone the actions over a selection stay in one row in the app's own font; the release test on a copy uses that font | Found on the live release test, 1 January 2027 | In 0.88 |
 
 **Order,** in eight steps, each released and looked at live before the next:
 

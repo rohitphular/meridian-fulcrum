@@ -52,7 +52,7 @@ const AS_LINUX = `(() => {
 })();`;
 
 async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 'sample', linux = process.env.LEDGER_E2E_LINUX === '1', today = TODAY, site = null } = {}) {
-  // `site` is an app that is already served, for the release test (e2e-testing/): { pageUrl, pin, code, online, own,
+  // `site` is an app that is already served, for the release test (e2e-testing/): { pageUrl, pin, code, online, fonts, own,
   // clockOffset, close }. No stand-in is started for it, and what only a stand-in can do (its calls) is not there.
   // `today` (yyyy-MM-dd) is another day for a file about one: a new year (keep.e2e.cjs).
   const offset = site !== null ? site.clockOffset : START + Date.parse(today) - Date.parse(TODAY) - Date.now();
@@ -61,7 +61,7 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
   const pin = site?.pin ?? PIN, code = site === null ? CODE : site.code;
   const downloads = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-e2e-downloads-'));
   let browser;
-  try { browser = await launch({ clockOffset: offset, online: site?.online === true }); }
+  try { browser = await launch({ clockOffset: offset, online: site?.online === true, fonts: site?.fonts === true }); }
   catch (error) { await standIn.close(); throw error; }
   const app = {
     standIn, browser, downloads,

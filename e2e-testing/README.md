@@ -20,7 +20,7 @@ Leave the app alone in other windows while it runs. It ends with an empty sheet 
 
 | Option | What it does |
 |---|---|
-| `--copy` | A made-up copy on this computer, with a sheet and a database of its own. No PIN, nothing real is touched. About four minutes for each size |
+| `--copy` | A made-up copy on this computer, with a sheet and a database of its own. No PIN, nothing real is touched. Only the app’s font comes from the internet, so a screen is measured as it will look. About four minutes for each size |
 | `--size=desktop`, `--size=phone` | One size only |
 | `--part=accounts,plans` | Those parts, and the steps they build on |
 | `--today=2027-03-01` | On the copy: the day it is |

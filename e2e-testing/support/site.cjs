@@ -30,7 +30,7 @@ async function copy(today = null, slow = false, rough = false) {
   let resets = 0;
   if (rough) standIn.serve.chaos = (method, action) => { if (action === 'factory_reset') return ++resets === 1 ? 'lost' : null; if (!changes(method, action) || ++asked % 7 !== 0) return null; return asked % 2 === 0 ? 'lost' : 'drop'; };
   const database = await copyDatabase(standIn, () => Date.now() + offset);
-  return { name: 'the made-up copy', live: false, rough, standIn, pageUrl: standIn.pageUrl, pin: PIN, code: CODE, online: false, own: [], clockOffset: offset, patience: slow ? 60000 : 15000, database, close: async () => { await database.close(); await standIn.close(); } };
+  return { name: 'the made-up copy', live: false, rough, standIn, pageUrl: standIn.pageUrl, pin: PIN, code: CODE, online: false, fonts: true, own: [], clockOffset: offset, patience: slow ? 60000 : 15000, database, close: async () => { await database.close(); await standIn.close(); } };
 }
 
 // Before anything is cleared: the live app is the version in this folder, and the database answers.

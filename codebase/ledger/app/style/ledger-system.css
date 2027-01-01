@@ -244,7 +244,8 @@ html{scroll-padding-top:calc(75px + var(--sat))}
 .sheet-in{max-height:100dvh;overflow-y:auto;overscroll-behavior:contain}
 dialog.outbox{overscroll-behavior:contain}
 /* Neighbours in a bar are 8px apart on the narrowest phones too. */
-@media(max-width:719px){.tx-sel .ctl{gap:8px}.tools+.how,.tools+#payNotes>.how:first-child{margin-top:-4px}}
+/* (0.88: what can be done with a selection is one row on a phone in the app's own font too; on a third row the bar hid the filters.) */
+@media(max-width:719px){.tx-sel .tx-sel-acts>button{padding-inline:4px}.tx-sel .ctl{gap:8px}.tools+.how,.tools+#payNotes>.how:first-child{margin-top:-4px}}
 @media(max-width:359px){.tx-act{gap:8px}.dock button[aria-current="page"]{font-weight:500}}
 /* A folded phone (280px): the month is still read whole. */
 @media(max-width:319px){.top{gap:8px;padding-left:8px;padding-right:8px}}

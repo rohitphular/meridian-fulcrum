@@ -381,7 +381,9 @@ class Browser {
 
 // Starts Chrome. `clockOffset` and `timezone` apply to every tab opened.
 // `online` lets it reach the internet: only the release test on the live app asks for that.
-async function launch({ chrome = findChrome(), clockOffset = 0, timezone = 'Europe/London', online = false } = {}) {
+// `fonts` lets it reach the app's two font hosts and nothing else: the release test on a copy asks for that, because a
+// layout that holds in this computer's font can break in the app's own, which is wider (0.88).
+async function launch({ chrome = findChrome(), clockOffset = 0, timezone = 'Europe/London', online = false, fonts = false } = {}) {
   if (chrome === null) throw new Error('No Chrome or Chromium was found. Set CHROME_BIN to its path.');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-e2e-'));
   const flags = [
@@ -390,7 +392,7 @@ async function launch({ chrome = findChrome(), clockOffset = 0, timezone = 'Euro
     '--disable-sync', '--disable-extensions', '--disable-default-apps', '--mute-audio', '--disable-dev-shm-usage',
     '--disable-features=Translate,MediaRouter,OptimizationHints,DialMediaRouteProvider', '--lang=en-GB',
     // No host name resolves: only an address written as 127.0.0.1 can be reached.
-    ...(online ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']),
+    ...(online ? [] : ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1' + (fonts ? ', EXCLUDE fonts.googleapis.com, EXCLUDE fonts.gstatic.com' : '')]),
     // A GitHub runner's Chrome cannot start its sandbox; nowhere else is it switched off.
     ...(process.env.LEDGER_E2E_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
     'about:blank',
