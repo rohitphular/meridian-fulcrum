@@ -77,7 +77,10 @@ test('Debts, the debt plan (0.91): an extra and Enter, a refusal beside it, anot
     await assertSound(page, `Debts with a plan at ${size.width}px`);
     // What is typed and not saved stays through another change (0.97).
     await page.fill('#planExtra', '75');
-    await page.choose('#planOrder', 'size'); await app.settled();
+    await page.choose('#planOrder', 'size');
+    // (On the second round the order was already the user’s own: what follows has to see this one drawn first.)
+    await page.waitFor(`document.getElementById('planOrder').value === 'size' && document.querySelector('#debtPlan[aria-busy]') === null`, { message: 'the smallest debt first' });
+    await app.settled();
     assert.equal(await page.eval(`document.getElementById('planExtra').value`), '75');
     await page.fill('#planExtra', '50');
     const before = await names();

@@ -361,6 +361,10 @@ test('Appearance: a theme and a mode change every colour at once, are remembered
     assert.equal(await page.eval('document.getElementById("themePickList").hidden'), true);
   }
   await size(DESKTOP);
+  // (The screen is drawn again for the wider window, with its next frame: a list opened before that is shut by it.)
+  await page.send('Page.captureScreenshot', { format: 'png' });
+  await open('settings:general');
+  await pane('general');
   await pick('ember', 'Ember');
   assert.deepEqual(await look(), seen[0]);
   await page.setMedia({});
