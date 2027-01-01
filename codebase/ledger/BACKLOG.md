@@ -55,7 +55,7 @@ amount, account number, PIN or key.
 | 43 | Reminders by email | Owner, 1 January 2027 | Built in 0.95, switched off: waits for the owner's permission |
 | 44 | Release tests cover 35 to 43, and everything is reviewed | Owner, 1 January 2027 | Done in 0.97 |
 | 45 | Release tests run, gaps fixed, run again until everything passes | Owner, 1 January 2027 | Done on 0.98: the whole run passed on a copy, 64 steps on a computer and 62 on a phone |
-| 46 | Factory reset, and the files imported again | Owner, 1 January 2027 | To do, only after 45 |
+| 46 | Factory reset, and the files imported again | Owner, 1 January 2027 | Done, 1 January 2027 |
 
 **Order,** in eight steps, each released and looked at live before the next:
 
