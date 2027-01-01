@@ -48,6 +48,7 @@ amount, account number, PIN or key.
 | 36 | The debt planner counts a repayment that starts next month | Found on the way, 1 January 2027 | To do, with 35 |
 | 37 | The three dots open a floating menu, the same on every screen | Owner, 1 January 2027 | To do, before 35 |
 | 38 | Payees, Beneficiaries, Projects and Categories link to Transactions and Explore, and a transaction links back | Owner, 1 January 2027 | To do, after 37 |
+| 39 | Themes: a dropdown in Settings that changes every colour in the app | Owner, 1 January 2027 | To do, last |
 
 **Order,** in eight steps, each released and looked at live before the next:
 
@@ -809,6 +810,39 @@ Insights is left out: its views compare everything, not one payee.
 - Nothing recorded: the links are still there, and the list says it is empty.
 
 **Test:** each link from each screen, desktop and phone: the total in Transactions is the total on the row it came from, the browser's Back returns to that row, months behind the cut-off are in, and a retired or merged one works.
+
+---
+
+## 39. Themes
+
+Last: 35 to 38 add parts that a theme has to cover.
+
+**In Settings, Appearance**
+
+- Mode: Light, Dark, or Match device. Today the sun and moon button is the only way, and once it is used the app stops following the device. The button stays.
+- Theme: a dropdown, each choice with a sample of its colours. Ember (as now), Ocean, Plum and Graphite. It changes at once and is remembered on the device.
+
+**A theme changes everything** (the owner's decision): background, panels, lines, text, buttons, menus, icons and their tiles, badges, charts, graphs, progress bars, the logo in the app, the loading screen and the window's bar.
+
+**Each theme is a full palette,** in light and in dark, not one colour swapped:
+
+- Spending, income, debt and investments each have a colour of their own in every theme, the same one on every screen of that theme.
+- The colours of a chart are chosen as a set, so that lines and slices side by side can be told apart, by a colour-blind reader too.
+- A warning and an error still look like one, and never like a plain button.
+- Text is readable on everything: 4.5 to 1 at least.
+
+**To build**
+
+- Today `--ember` is both the app's own colour and the colour of spending. They become two tokens first, with no change on screen.
+- Every colour comes from a token; a test fails on a colour written anywhere else. Charts read the tokens, and redraw when the theme changes.
+- The palettes are in Ledger only: `expense-tracker` has its own copy of the tokens and is not touched.
+- The theme is applied before the first paint, as the mode is now.
+- Printing stays black on white.
+- Not possible: the icon of the installed app on a phone or a desktop does not follow the theme.
+
+**Before building:** the owner sees the four palettes on Home, a chart and a form, in light and dark.
+
+**Test:** contrast and chart colours measured by a script for all eight palettes; every screen looked at in each, on desktop and phone.
 
 ---
 
