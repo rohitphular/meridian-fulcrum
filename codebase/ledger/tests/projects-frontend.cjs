@@ -125,8 +125,8 @@ test('the page of a project: loading, failed, empty and full are drawn from what
   s.ok('create_transaction', { subcategory_key: 'repairs', from_account_id: bank, from_amount: '80', occurred_at: '2026-12-10T10:00', project_id: id });
   const full = drawn({ data: s.get('view_project', { id }) });
   assert.ok(full.includes('Harbour &lt;b&gt;Flat') && !full.includes('<b>Flat'));
-  for (const piece of ['Real cost', 'By category', 'Repairs', 'By month', 'Latest transactions', 'See Dec 2026 in Transactions']) assert.ok(text(full).includes(piece), piece);
-  assert.ok(full.includes(`data-go="transactions:group:project:${id}" data-month="2026-12"`));
+  for (const piece of ['Real cost', 'By category', 'Repairs', 'By month', 'Latest transactions', 'See in Transactions']) assert.ok(text(full).includes(piece), piece);
+  assert.ok(full.includes(`data-go="transactions:all:group:project:${id}"`));
   for (const bad of [null, {}, { ...none, months: null }, { ...none, figures: 'x' }, { ...none, latest: {} }]) assert.equal(page.projectPageReadable(bad), false);
   // Its link opens it; the same link keeps what is loaded; any other link to Projects is the list; Escape goes to the row it came from.
   state.section = 'projects';

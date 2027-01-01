@@ -1,4 +1,4 @@
-import { menuShown, pressMenu } from '../core/row-menu.js';
+import { menuShown, pressMenu, linkButtons } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, fill, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
@@ -14,12 +14,6 @@ const ACTION_HANDLERS = {
   add: key => {
     state.add = { ...state.add, sub: key, kind: null, pick: false, q: '', error: '', flash: null, touched: { ...state.add.touched, sub: true } };
     document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'add' } }));
-  },
-  // Opens the Transactions list on exactly this subcategory, for the month
-  // on screen. The server does the narrowing.
-  transactions: key => {
-    state.transactions = { ...state.transactions, status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: key, group: '', via: false, span: '' };
-    document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'transactions' } }));
   },
   // Opens Budget with this subcategory chosen and the amount ready to type.
   budget: key => {
@@ -181,6 +175,7 @@ function _actions(row) {
   const works = action => typeof ACTION_HANDLERS[action.key] === 'function' && !(row.actions_later ?? []).includes(action.key);
   return known.map(action =>
     `<button type="button" data-act="${esc(action.key)}" data-sub="${esc(row.subcategory_key)}"${works(action) ? '' : ' disabled'}>${icon(action.icon)}${esc(action.label)}</button>`).join('')
+    + linkButtons(row.links, row.subcategory_key)
     + (known.every(works) ? '' : '<span class="hint acts-note">Greyed actions are not offered on a retired category.</span>');
 }
 

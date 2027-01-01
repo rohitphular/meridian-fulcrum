@@ -223,7 +223,7 @@ test('the Payees screen escapes server text, holds no list of its own and filter
   }
   assert.ok(source.includes('data-open="${esc(row.id)}"') && source.includes('data-id="${esc(row.id)}"'));
   // Buttons and messages escape their own text.
-  for (const use of ['button(action.label,', 'button(row.merge.label,', 'button(row.retire.yes,', "message('warn', d.note)", "message('err', state.payees.error)", "emptyState('store', d.empty_text, ", "emptyState('search', d.empty_text)"]) assert.ok(source.includes(use), use);
+  for (const use of ['actionButtons(row.actions, row.id)', 'button(row.merge.label,', 'button(row.retire.yes,', "message('warn', d.note)", "message('err', state.payees.error)", "emptyState('store', d.empty_text, ", "emptyState('search', d.empty_text)"]) assert.ok(source.includes(use), use);
   // The types, the channels and their names are the server's.
   for (const word of ['merchant', 'employer', 'lender', 'in-person', 'online', 'Merchant', 'In person', 'Not set', 'No type', 'Retired', 'Retire', 'Remove', 'Merge into', 'cannot be undone', 'Search payees', '£']) {
     assert.equal(source.includes(word), false, word);

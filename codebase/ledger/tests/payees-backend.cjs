@@ -345,7 +345,7 @@ test('retire a payee: absent from get_options; its transactions still show its n
   assert.deepEqual(options(runtime).add_form.payees.map(row => row.name), ['Aldi']);
   assert.deepEqual(listed(runtime).map(row => row.title).sort(), ['Aldi', 'Tesco']);
   const row = view(runtime).rows.find(entry => entry.name === 'Tesco');
-  assert.deepEqual([row.is_active, row.flags, row.actions.map(action => action.key)], [false, [{ label: 'Retired', tone: 'neutral' }], ['edit', 'merge']]);
+  assert.deepEqual([row.is_active, row.flags, row.actions.map(action => action.key)], [false, [{ label: 'Retired', tone: 'neutral' }], ['edit', 'merge', 'transactions', 'explore']]);
   // An edit of its old transaction keeps it, by name or by id, and it stays retired.
   const was = stored(runtime)[0];
   const edit = fields => ({ action: 'update_transaction', id: was.id, expected_updated_at: stored(runtime)[0].updated_at, occurred_at: '2026-12-20T18:30',
@@ -369,7 +369,7 @@ test('a payee that was never used is removed instead of retired: deleted_at set,
   const only = saved(post(spend(ids, { payee_name: 'Mistyped' })));
   saved(post({ action: 'delete_transaction', id: only.transaction.id, expected_updated_at: only.transaction.updated_at }));
   const row = view(runtime).rows[0];
-  assert.deepEqual([row.used, row.actions.map(action => action.label), row.retire.yes], [0, ['Edit', 'Remove'], 'Yes, remove']);
+  assert.deepEqual([row.used, row.actions.map(action => action.label), row.retire.yes], [0, ['Edit', 'Transactions', 'Explore', 'Remove'], 'Yes, remove']);
   refused(runtime, { action: 'retire_payee', id: row.id, expected_updated_at: 'old' }, 'stale_write');
   const data = saved(post({ action: 'retire_payee', id: row.id, expected_updated_at: row.updated_at }));
   assert.deepEqual([data.removed, data.message], [true, 'Mistyped removed.']);
@@ -478,7 +478,8 @@ test('view_payees rows: most spent first, with type, channel, place, uses, spent
   assert.deepEqual([row.line, row.used, row.spent, row.received, row.amount_text, row.small_text, row.tone],
     ['Merchant · In person · Isleworth · used 3 times · last 20 Dec 2026', 3, '45.50', '5.00', '£45.50', '+£5.00 received', '']);
   assert.deepEqual(row.form, { name: 'Tesco', payee_type_key: 'merchant', channel: 'in-person', area: 'Isleworth', beneficiary_key: '', linked_account_id: '', project_id: '' });   // the debt joined the form in task 13
-  assert.deepEqual(row.actions, [{ key: 'edit', label: 'Edit', icon: 'pencil' }, { key: 'merge', label: 'Merge', icon: 'merge' }, { key: 'retire', label: 'Retire', icon: 'stop' }]);
+  assert.deepEqual(row.actions, [{ key: 'edit', label: 'Edit', icon: 'pencil' }, { key: 'merge', label: 'Merge', icon: 'merge' },
+    { key: 'transactions', label: 'Transactions', icon: 'list', go: 'transactions:all:group:payee:' + row.id }, { key: 'explore', label: 'Explore', icon: 'compass', go: 'explore:spending/sub/all/payee=' + row.id }, { key: 'retire', label: 'Retire', icon: 'stop' }]);
   assert.deepEqual(row.merge, { label: 'Merge 3 transactions', note: '3 transactions will move to the payee you choose, and Tesco is removed. This cannot be undone.' });
   assert.equal(row.updated_at, byName(runtime, 'Tesco').updated_at);
   assert.deepEqual([data.rows[2].spent, data.rows[2].line], ['10.00', 'No type · used once · last 20 Dec 2026']);

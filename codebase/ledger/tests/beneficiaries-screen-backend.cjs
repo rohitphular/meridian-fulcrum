@@ -122,7 +122,7 @@ test('an open row lists the latest spending for that person, their share of each
     ['5 Dec 2026', 'Birthday lunch', 'Eating out', '\u00a340.00'],
     ['2 Dec 2026', 'Tesco', 'Groceries', '\u00a333.00 of \u00a3100.00'],
   ]);
-  assert.deepEqual([reena.recent.more_text, reena.recent.link], ['', { label: 'See in Transactions', icon: 'list', section: 'transactions:for:reena' }]);
+  assert.deepEqual([reena.recent.more_text, reena.recent.link], ['', { label: 'See in Transactions', icon: 'list', section: 'transactions:all:for:reena' }]);
   // The link names a filter Transactions has: the same three transactions.
   const listed = s.runtime.get({ action: 'view_transactions', month: '2026-12', beneficiary: 'reena' }).data;
   assert.deepEqual([listed.days.flatMap(day => day.rows).length, listed.filter.beneficiary], [3, 'reena']);
@@ -197,13 +197,13 @@ test('one that something was recorded for is retired and can be restored; one th
   const stored = key => { const sheet = s.runtime.sheets.find(one => one.name === 'beneficiaries'); const [headers, ...rows] = sheet.rows; return rows.map(row => Object.fromEntries(headers.map((h, i) => [h, row[i]]))).find(row => row.beneficiary_key === key); };
   // What each row offers, in the server's words.
   assert.deepEqual(s.view().rows.map(row => [row.beneficiary_key, row.actions.map(action => action.label), row.retire === null ? null : row.retire.yes]), [
-    ['rohit', ['Edit'], null], ['reena', ['Edit', 'Retire'], 'Yes, retire'], ['aryan', ['Edit', 'Retire'], 'Yes, retire'], ['natasha', ['Edit', 'Remove'], 'Yes, remove']]);
+    ['rohit', ['Edit', 'Transactions', 'Explore'], null], ['reena', ['Edit', 'Transactions', 'Explore', 'Retire'], 'Yes, retire'], ['aryan', ['Edit', 'Transactions', 'Explore', 'Retire'], 'Yes, retire'], ['natasha', ['Edit', 'Transactions', 'Explore', 'Remove'], 'Yes, remove']]);
   assert.equal(s.row('natasha').retire.ask, 'Remove Natasha? Nothing was recorded for them.');
   // Aryan has a share of a transaction: retired, kept, and everything recorded stays.
   const retired = s.send({ action: 'retire_beneficiary', beneficiary_key: 'aryan', expected_updated_at: s.row('aryan').updated_at });
   assert.deepEqual([retired.ok, retired.data.removed, retired.data.message, retired.changed], [true, false, 'Retired Aryan. What was recorded for them stays.', ['beneficiaries']]);
   let aryan = s.row('aryan');
-  assert.deepEqual([aryan.is_active, aryan.editable, aryan.cells.status, aryan.actions.map(action => action.key), aryan.retire, aryan.spent], [false, false, { text: 'Retired', tone: 'neutral' }, ['restore'], null, '33.00']);
+  assert.deepEqual([aryan.is_active, aryan.editable, aryan.cells.status, aryan.actions.map(action => action.key), aryan.retire, aryan.spent], [false, false, { text: 'Retired', tone: 'neutral' }, ['restore', 'transactions', 'explore'], null, '33.00']);
   assert.deepEqual(s.view().rows.map(row => row.beneficiary_key), ['rohit', 'reena', 'natasha', 'aryan'], 'a retired one is last');
   assert.deepEqual([s.view().summary.includes('1 retired'), s.view().figures[0].note], [true, 'in use \u00b7 1 retired']);
   assert.equal(s.runtime.get({ action: 'get_options' }).data.add_form.who_for.chips.some(chip => chip.beneficiary_key === 'aryan'), false);
@@ -211,7 +211,7 @@ test('one that something was recorded for is retired and can be restored; one th
   const back = s.send({ action: 'update_beneficiary', beneficiary_key: 'aryan', expected_updated_at: aryan.updated_at, restore: 'true' });
   assert.deepEqual([back.ok, back.data.restored, back.data.message, back.changed], [true, true, 'Aryan is back, and is offered again when you add a transaction.', ['beneficiaries']]);
   aryan = s.row('aryan');
-  assert.deepEqual([aryan.is_active, aryan.actions.map(action => action.key)], [true, ['edit', 'retire']]);
+  assert.deepEqual([aryan.is_active, aryan.actions.map(action => action.key)], [true, ['edit', 'transactions', 'explore', 'retire']]);
   assert.equal(s.runtime.get({ action: 'get_options' }).data.add_form.who_for.chips.some(chip => chip.beneficiary_key === 'aryan'), true);
   // Restored twice (another tab got there first): refused as out of date, nothing written.
   assert.deepEqual([s.send({ action: 'update_beneficiary', beneficiary_key: 'aryan', expected_updated_at: aryan.updated_at, restore: 'true' }).error], ['stale_write']);
@@ -226,7 +226,7 @@ test('one that something was recorded for is retired and can be restored; one th
   assert.deepEqual([stored('natasha').id, stored('natasha').deleted_at, s.row('natasha').cells.relationship, s.view().count], [id, '', 'Child', 4]);
   // A payee paid directly to someone is a use too: retired, not removed.
   s.post({ action: 'create_payee', name: 'Natasha (pocket money)', beneficiary_key: 'natasha' });
-  assert.deepEqual(s.row('natasha').actions.map(action => action.label), ['Edit', 'Retire']);
+  assert.deepEqual(s.row('natasha').actions.map(action => action.label), ['Edit', 'Transactions', 'Explore', 'Retire']);
   assert.equal(s.post({ action: 'retire_beneficiary', beneficiary_key: 'natasha', expected_updated_at: s.row('natasha').updated_at }).removed, false);
   // You cannot be retired or removed.
   assert.equal(s.send({ action: 'retire_beneficiary', beneficiary_key: 'rohit', expected_updated_at: s.row('rohit').updated_at }).error, 'beneficiary_self_required');
@@ -328,8 +328,8 @@ test('with no spending in the period the view says so plainly; a period or view 
 });
 
 test('the version is 0.54, in the backend, the page and the worker', () => {
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.92';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.92';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.92';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.92');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.93';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.93';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.93';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.93');
 });

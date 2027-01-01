@@ -52,7 +52,7 @@ test('a project is added, changed, closed and opened again; the same create sent
   assert.equal(b.change('close_project', id).ok, true);
   assert.equal(b.row('projects', id).closed_on, '2026-12-15');
   assert.equal(b.change('close_project', id).error, 'project_closed');
-  assert.deepEqual(b.shown(id).actions.map(action => action.key), ['page', 'edit', 'reopen', 'remove']);
+  assert.deepEqual(b.shown(id).actions.map(action => action.key), ['page', 'edit', 'transactions', 'explore', 'reopen', 'remove']);
   assert.equal(b.change('reopen_project', id).ok, true);
   assert.equal(b.send('update_project', { id, expected_updated_at: '2026-01-01T00:00:00.000Z', name: 'X', type_key: 'trip' }).error, 'stale_write');
   assert.equal(b.send('update_project', { id: crypto.randomUUID(), name: 'X', type_key: 'trip' }).error, 'project_not_found');
@@ -82,11 +82,11 @@ test('Remove is for one nothing names: an account, a payee, a recurring one or a
   const free = b.project('Mistake'), used = b.project('Harbour Flat');
   const bank = b.account('Everyday');
   const spend = b.ok('create_transaction', { subcategory_key: 'groceries', from_account_id: bank, from_amount: '5', occurred_at: '2026-12-10T10:00', project_id: used }).id;
-  assert.deepEqual(b.shown(used).actions.map(action => action.key), ['page', 'edit', 'close']);
+  assert.deepEqual(b.shown(used).actions.map(action => action.key), ['page', 'edit', 'transactions', 'explore', 'close']);
   assert.equal(b.change('remove_project', used).error, 'project_in_use');
   b.ok('delete_transaction', { id: spend, expected_updated_at: b.stamp('transactions', spend) });
-  assert.deepEqual(b.shown(used).actions.map(action => action.key), ['page', 'edit', 'remove'], 'a deleted transaction is gone, so nothing names it');
-  assert.deepEqual(b.shown(free).actions.map(action => action.key), ['page', 'edit', 'remove']);
+  assert.deepEqual(b.shown(used).actions.map(action => action.key), ['page', 'edit', 'transactions', 'explore', 'remove'], 'a deleted transaction is gone, so nothing names it');
+  assert.deepEqual(b.shown(free).actions.map(action => action.key), ['page', 'edit', 'transactions', 'explore', 'remove']);
   assert.equal(b.change('remove_project', free).data.removed, true);
   assert.deepEqual(b.get('view_projects').rows.map(row => row.name), ['Harbour Flat']);
   assert.notEqual(b.row('projects', free).deleted_at, '', 'the row stays in the sheet, marked');

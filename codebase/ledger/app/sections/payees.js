@@ -1,4 +1,4 @@
-import { menuShown, detailsShown, pressMenu, pressDetails, withDots } from '../core/row-menu.js';
+import { menuShown, detailsShown, pressMenu, pressDetails, withDots, actionButtons } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, tieHints, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
@@ -185,7 +185,7 @@ function _row(row, columns) {
 }
 
 function _actions(row) {
-  return row.actions.map(action => button(action.label, { iconName: action.icon, data: { act: action.key, id: row.id } })).join('');
+  return actionButtons(row.actions, row.id);
 }
 
 const _error = () => (state.payees.error === '' ? '' : message('err', state.payees.error));

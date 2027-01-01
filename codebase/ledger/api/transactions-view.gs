@@ -64,7 +64,7 @@ function transactionListContext_() {
   const categories = categoryIndex_();
   const accountOf = {};
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
-  const payeeNames = payeeNames_();
+  const payeeNames = payeeNames_(), endsAs = mergedPayeeId_();
   const projectNames = projectNames_();
   const beneficiaries = readLookup_('beneficiaries');
   // The kinds, named as the lookups name them.
@@ -76,6 +76,8 @@ function transactionListContext_() {
     categories: categories, accountOf: accountOf, kindNames: kindNames,
     hasProjects: Object.keys(projectNames).length > 0,
     beneficiaryNames: beneficiaryNames_(beneficiaries), self: selfKey_(beneficiaries),
+    // The payee a row is with now: the one it was merged into, when it was.
+    payeeIdOf: function(row) { const id = textOf_(row.payee_id); return id === '' ? '' : endsAs(id); },
     payeeOf: function(row) {
       const id = textOf_(row.payee_id);
       return id !== '' && Object.prototype.hasOwnProperty.call(payeeNames, id) ? payeeNames[id] : '';
@@ -313,7 +315,7 @@ function transactionsView_(params, archive) {
     return amount;
   };
 
-  let income = 0, spending = 0, converted = false;
+  let income = 0, spending = 0, theirs = 0, converted = false;
   const days = [];
   rows.forEach(function(entry, index) {
     const row = entry.row;
@@ -331,7 +333,10 @@ function transactionsView_(params, archive) {
     }
     if (kind === SPENDING_KIND && from !== null) {
       const amount = inDisplay(entry, 'from');
-      if (amount !== null) { spending += amount; spent = amount; }
+      if (amount !== null) {
+        spending += amount; spent = amount;
+        entry.split.forEach(function(part) { if (part.beneficiary_key === whoFilter) theirs += amount * part.share_percent / 100; });
+      }
     }
     let group = days.length > 0 ? days[days.length - 1] : null;
     // Past the cap a row is not listed, but the last day that is listed still
@@ -352,6 +357,8 @@ function transactionsView_(params, archive) {
     group.rows.push(Object.assign(listed, {
       // What the row offers besides Edit and Delete; none on a row that cannot be changed.
       actions: rowActions_(entry, from, to),
+      // To its payee, its category, who it was for and its project (app-links.gs, 0.93).
+      links: transactionLinks_(context, entry),
     }));
   });
 
@@ -371,7 +378,9 @@ function transactionsView_(params, archive) {
       span_label:       'Months',
       display_currency: display,
       count:            count,
-      summary:          count === 0 ? '' : count + (count === 1 ? ' transaction' : ' transactions') + ' \u00b7 ' + (group === null || group.side === '' ? 'in ' + money(income, display, 0) + ' \u00b7 out ' + money(spending, display, 0) : groupTotalText_(group, rows, context, inDisplay, income, spending)),
+      summary:          count === 0 ? '' : count + (count === 1 ? ' transaction' : ' transactions') + ' \u00b7 ' + (group === null || group.side === '' ? 'in ' + money(income, display, 0) + ' \u00b7 out ' + money(spending, display, 0) : groupTotalText_(group, rows, context, inDisplay, income, spending))
+        // Shared with others, a transaction is counted whole; the part that was for them is what Beneficiaries shows.
+        + (whoFilter === '' || roundMoney_(theirs) === roundMoney_(spending) ? '' : ' \u00b7 ' + money(theirs, display, 0) + ' for ' + beneficiaryNames[whoFilter]),
       note:             [
         missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out of the totals.',
         everything && archive.missing !== '' ? 'Months before ' + cutoffLabel_(archive.missing) + ' may not all be here yet: they are brought up to date by the next sync.' : '',

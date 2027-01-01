@@ -13,6 +13,32 @@ import { focusNext, byAttr } from './paint.js';
 
 const _decode = text => { try { return decodeURIComponent(text); } catch (_) { return text; } };
 
+const _NARROWS = { group: 'group', for: 'who', sub: 'sub' };
+
+// What a screen was narrowed to is taken off, so the row is in the list; a list the server narrowed is asked for again.
+const _whole = slice => Object.assign(slice, { mode: null, error: '' }, slice.q === '' ? {} : { q: '', status: 'idle', data: null });
+const _FINDS = {
+  payees: s => { if (s.payees.view === 'unset' || s.payees.unset === true) Object.assign(s.payees, { status: 'idle', data: null }); Object.assign(_whole(s.payees), { view: '', unset: false }); },
+  beneficiaries: s => _whole(s.beneficiaries),
+  projects: s => { _whole(s.projects); s.projectPage = { id: '', status: 'idle', data: null, message: '' }; },
+  categories: (s, rest) => Object.assign(s.categories, { q: '', kind: rest[1], shut: {} }),
+};
+
+// A row of `key` is marked, brought into sight and given the keyboard once its screen is drawn. (`openNext`: Transactions opens it when its list arrives.)
+export function toRow(s, key, id) {
+  const slice = s[key];
+  if (slice === null || typeof slice !== 'object' || !('open' in slice)) return;
+  Object.assign(slice, { open: id, menu: '' }, key === 'transactions' ? { openNext: id } : {});
+  focusNext('.row.tap' + byAttr('data-open', id), { scroll: true });
+}
+
+// The row a link was pressed in is kept with the entry of the browser's history, so Back returns to it (nav.js hands it back).
+export function keepRow(id) {
+  const history = globalThis.history;
+  if (typeof id !== 'string' || id === '' || typeof history?.replaceState !== 'function' || history.state === null || typeof history.state !== 'object') return;
+  try { history.replaceState({ ...history.state, row: id }, ''); } catch (_) { /* a page that may not touch its history still works */ }
+}
+
 // Moves `s` to the place `link` names and answers the key of its section.
 // `exact` is for a crumb and for the history: the place is taken as it is
 // written, so a link to a section alone is that section at its top (the list
@@ -42,6 +68,18 @@ export function applyPlace(s, link, { exact = false } = {}) {
   // Nothing else narrows it, so the list is what that figure is made of. `via`: the navigation opens the whole list again (core/trail.js).
   if (key === 'transactions' && (rest[0] === 'kind' || rest[0] === 'group') && rest.length > 1) {
     s.transactions = { ...s.transactions, kind: '', q: '', sub: '', who: '', group: '', [rest[0]]: rest.slice(1).join(':'), via: true, span: '', status: 'idle', data: null, message: '', open: null, deleting: null };
+  }
+  // Transactions over every month, narrowed to one payee, beneficiary, project or category (0.93):
+  // 'transactions:all:group:payee:<id>', 'transactions:all:for:reena', 'transactions:all:sub:groceries'.
+  if (key === 'transactions' && rest[0] === 'all' && _NARROWS[rest[1]] !== undefined && rest.length > 2) {
+    s.transactions = { ...s.transactions, kind: '', q: '', sub: '', who: '', group: '', [_NARROWS[rest[1]]]: rest.slice(2).join(':'), via: true, span: 'all', status: 'idle', data: null, message: '', open: null, deleting: null };
+  }
+  // One of them on its own screen, its row marked and in sight, whatever that screen was narrowed to: 'payees:find:<id>',
+  // 'categories:find:<type>:<key>' (0.93).
+  if (_FINDS[key] !== undefined && rest[0] === 'find') {
+    _FINDS[key](s, rest);
+    toRow(s, key, rest[rest.length - 1]);
+    return key;
   }
   // Settings on one of its sections: 'settings:rates' (0.53). Alone and exact, it is the list (a wide window: its first section).
   if (key === 'settings') {

@@ -1,4 +1,4 @@
-import { menuShown, detailsShown, pressMenu, pressDetails, withDots } from '../core/row-menu.js';
+import { menuShown, detailsShown, pressMenu, pressDetails, withDots, actionButtons } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, tieHints, focusNext, byAttr, labelOf } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
@@ -130,7 +130,7 @@ function _row(row, columns) {
 
 function _actions(row) {
   return (row.note === '' ? '' : `<span class="tx-ask">${esc(row.note)}</span>`)
-    + row.actions.map(action => button(action.label, { iconName: action.icon, data: { act: action.key, id: row.beneficiary_key } })).join('');
+    + actionButtons(row.actions, row.beneficiary_key);
 }
 
 // The latest spending for the person, and the way to all of it in Transactions.

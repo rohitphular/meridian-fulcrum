@@ -212,14 +212,14 @@ test('an open row shows what can be done, the latest spending for that person an
   assert.equal(open.includes('row-acts'), false);
   await p.menu('reena');
   const acts = rowOf(p.part('benList'), 'reena');
-  assert.match(acts, /<div class="row-acts"><button type="button" data-act="edit" data-id="reena"><svg[\s\S]*?<\/svg>Edit<\/button><button type="button" data-act="retire" data-id="reena"><svg[\s\S]*?<\/svg>Retire<\/button><\/div>/);
+  assert.match(acts, /<div class="row-acts"><button type="button" data-act="edit" data-id="reena"><svg[\s\S]*?<\/svg>Edit<\/button><button type="button" data-jump="transactions:all:for:reena" data-id="reena"><svg[\s\S]*?<\/svg>Transactions<\/button><button type="button" data-jump="explore:spending\/group\/all\/person=reena" data-id="reena"><svg[\s\S]*?<\/svg>Explore<\/button><button type="button" data-act="retire" data-id="reena"><svg[\s\S]*?<\/svg>Retire<\/button><\/div>/);
   assert.equal(text(open.split('<div class="ben-recent">')[1]), 'Recent spending for Reena 5 Dec 2026 Birthday lunch Groceries \u00a340.00 2 Dec 2026 Tesco &lt;b&gt;Extra&lt;/b&gt; Groceries \u00a350.00 of \u00a3100.00 See in Transactions');
   // A payee's name with markup in it is drawn as text.
   assert.ok(open.includes('Tesco &lt;b&gt;Extra&lt;/b&gt;') && !open.includes('<b>Extra</b>'));
   // The link opens Transactions narrowed to her.
-  assert.match(open, /<button type="button" data-go="transactions:for:reena">/);
-  await p.press({ dataset: { go: 'transactions:for:reena' } });
-  assert.deepEqual(p.opened, ['transactions:for:reena']);
+  assert.match(open, /<button type="button" data-go="transactions:all:for:reena">/);
+  await p.press({ dataset: { go: 'transactions:all:for:reena' } });
+  assert.deepEqual(p.opened, ['transactions:all:for:reena']);
   assert.match(read('app/core/places.js'), /if \(key === 'transactions' && rest\[0\] === 'for' && typeof rest\[1\] === 'string' && rest\[1\] !== ''\) s\.transactions = \{ \.\.\.s\.transactions, who: rest\[1\], group: '', via: false, span: '', status: 'idle', data: null, message: '', open: null \};/);
   // Tapped again it closes; someone with nothing recorded says so and has no link.
   await p.tap('reena');
@@ -340,7 +340,7 @@ test('Edit is the same form on the row; Retire and Remove ask first in the serve
   assert.ok(retired.includes('>Retired</span>'));
   await p.menu('reena');
   open = rowOf(p.part('benList'), 'reena');
-  assert.match(open, /<div class="row-acts"><span class="tx-ask">Retired: no longer offered when you add a transaction\. What was recorded stays\.<\/span><button type="button" data-act="restore" data-id="reena"><svg[\s\S]*?<\/svg>Restore<\/button><\/div>/);
+  assert.match(open, /<div class="row-acts"><span class="tx-ask">Retired: no longer offered when you add a transaction\. What was recorded stays\.<\/span><button type="button" data-act="restore" data-id="reena"><svg[\s\S]*?<\/svg>Restore<\/button><button type="button" data-jump="transactions:all:for:reena"/);
   await p.press({ dataset: { act: 'restore', id: 'reena' } });
   const asked = p.seen.filter(body => body.action === 'update_beneficiary').at(-1);
   assert.deepEqual([asked.beneficiary_key, asked.restore, Object.keys(asked).sort()], ['reena', 'true', ['action', 'beneficiary_key', 'expected_updated_at', 'restore']]);

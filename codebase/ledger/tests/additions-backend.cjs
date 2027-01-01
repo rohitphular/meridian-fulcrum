@@ -371,7 +371,7 @@ test('a report with a page missing is not read at all: part of a list would pass
   assert.equal(p.view('view_payees').report.exists, false);
   // Nothing can be shown about what left the sheet, so nobody is removed.
   const cafe = p.rows()['Old Cafe'];
-  assert.deepEqual(cafe.actions.map(action => action.label), ['Edit', 'Merge', 'Retire']);
+  assert.deepEqual(cafe.actions.map(action => action.label), ['Edit', 'Merge', 'Transactions', 'Explore', 'Retire']);
   assert.equal(p.post({ action: 'retire_payee', id: cafe.id, expected_updated_at: cafe.updated_at }).removed, false);
 });
 
@@ -383,8 +383,8 @@ test('retired, not removed, holds for every payee with history; one that was nev
   p.prune();
   p.write([p.totals(), p.uses()]);
   const rows = p.rows();
-  assert.deepEqual(rows['Old Cafe'].actions.map(action => action.label), ['Edit', 'Merge', 'Retire']);
-  assert.deepEqual(rows['Passing Stall'].actions.map(action => action.label), ['Edit', 'Merge', 'Remove']);
+  assert.deepEqual(rows['Old Cafe'].actions.map(action => action.label), ['Edit', 'Merge', 'Transactions', 'Explore', 'Retire']);
+  assert.deepEqual(rows['Passing Stall'].actions.map(action => action.label), ['Edit', 'Merge', 'Transactions', 'Explore', 'Remove']);
   assert.equal(rows['Passing Stall'].retire.ask, 'Remove Passing Stall? It was never used.');
   const removed = p.post({ action: 'retire_payee', id: rows['Passing Stall'].id, expected_updated_at: rows['Passing Stall'].updated_at });
   assert.deepEqual([removed.removed, removed.message], [true, 'Passing Stall removed.']);
@@ -399,11 +399,11 @@ test('with a cut-off and no report made at it, a payee is retired and never remo
   p.post({ action: 'delete_transaction', id: once.id, expected_updated_at: once.transaction.updated_at });
   p.prune();
   // No report at all.
-  assert.deepEqual(p.rows()['Passing Stall'].actions.map(action => action.label), ['Edit', 'Merge', 'Retire']);
+  assert.deepEqual(p.rows()['Passing Stall'].actions.map(action => action.label), ['Edit', 'Merge', 'Transactions', 'Explore', 'Retire']);
   // A report from before the cut-off moved: it cannot say what the last prune took.
   p.write([p.totals({ cutoff: '2026-07-01' })]);
   const stale = p.rows();
-  assert.deepEqual(stale['Passing Stall'].actions.map(action => action.label), ['Edit', 'Merge', 'Retire']);
+  assert.deepEqual(stale['Passing Stall'].actions.map(action => action.label), ['Edit', 'Merge', 'Transactions', 'Explore', 'Retire']);
   // It is still shown, as of the day it was made.
   assert.deepEqual(allTime(stale['Corner Shop']), [3, '154.25', '0.00']);
   assert.equal(p.post({ action: 'retire_payee', id: stale['Passing Stall'].id, expected_updated_at: stale['Passing Stall'].updated_at }).removed, false);
@@ -822,5 +822,5 @@ test('the restore\u2019s tabs are every tab the job copies, in an order where a 
   assert.match(config, /const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';/);
   assert.match(config, /const RESTORE_ALLOWED_VALUE {4}= 'yes';/);
   assert.match(config, /const RESTORE_CONFIRM_TEXT {5}= 'RESTORE LEDGER SHEET';/);
-  assert.match(config, /const APP_VERSION {5}= '0\.92';/);
+  assert.match(config, /const APP_VERSION {5}= '0\.93';/);
 });

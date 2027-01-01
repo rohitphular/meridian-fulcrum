@@ -7,6 +7,7 @@
 //     essential, discretionary  the two halves of Spending
 //     project:<id>              everything recorded for a project (0.63)
 //     account:<id>              everything that moved money in or out of an account (0.74)
+//     payee:<id>                everything with a payee, and with those merged into it (0.93)
 //   Each is the rule monthSums_ (home-core.gs) counts that figure by, so the
 //   list adds up to the figure that was pressed. Debt repaid is the one figure
 //   that is less than its transactions: the part that paid interest already in
@@ -18,6 +19,7 @@ const TRANSACTION_GROUP_INVEST   = 'invest';
 const TRANSACTION_GROUP_CATEGORY = 'category:';
 const TRANSACTION_GROUP_PROJECT  = 'project:';
 const TRANSACTION_GROUP_ACCOUNT  = 'account:';
+const TRANSACTION_GROUP_PAYEE    = 'payee:';
 
 // The group a request names, or null for none and for one the server does not
 // know: { key, label, has(entry), side }. `side` is what the head adds up:
@@ -39,6 +41,12 @@ function transactionGroup_(value, context) {
     const project = findProject_(readProjects_(), key.slice(TRANSACTION_GROUP_PROJECT.length));
     if (project === undefined) return null;
     return { key: key, label: textOf_(project.name), side: '', has: function(entry) { return textOf_(entry.row.project_id) === String(project.id); } };
+  }
+  if (key.indexOf(TRANSACTION_GROUP_PAYEE) === 0) {
+    const id = key.slice(TRANSACTION_GROUP_PAYEE.length);
+    const payee = readPayees_().filter(function(row) { return String(row.id) === id; })[0];
+    if (payee === undefined) return null;
+    return { key: key, label: textOf_(payee.name), side: '', has: function(entry) { return context.payeeIdOf(entry.row) === id; } };
   }
   if (key.indexOf(TRANSACTION_GROUP_ACCOUNT) === 0) {
     const id = key.slice(TRANSACTION_GROUP_ACCOUNT.length);

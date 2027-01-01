@@ -92,9 +92,8 @@ function viewProject_(params) {
     categories: { title: 'By category', columns: columns('Category'), rows: categoryRows },
     months:     { title: 'By month', columns: columns('Month'), rows: monthRows },
     latest: { title: 'Latest transactions', rows: all.slice(0, PROJECT_LATEST_SHOWN).map(function(entry) { return briefRow_(context, entry); }),
-    // (The list is one month at a time: it opens on the month of the newest.)
-    link: all.length === 0 ? null : { label: 'See ' + monthOption_(all[0].at.slice(0, 7)).short_label + ' in Transactions', month: all[0].at.slice(0, 7), go: 'transactions:group:' + TRANSACTION_GROUP_PROJECT + id },
-    explore: { label: 'Explore it', go: 'explore:cost/group/all/project=' + id } },
+    link: all.length === 0 ? null : { label: 'See in Transactions', go: projectLinks_(id)[0].go },
+    explore: { label: 'Explore it', go: projectLinks_(id)[1].go } },
     empty_text: 'Nothing recorded for ' + name + ' yet. Choose it under Project when you add a transaction.',
     empty_icon: 'briefcase',
   } };

@@ -73,7 +73,7 @@ test('choosing a section draws its cards alone and asks the server nothing; the 
   assert.equal(p.state.connection.status, 'idle', 'the connection is not checked before About is shown');
   await choose('about');
   assert.deepEqual(asked, ['ping']);
-  assert.match(text(html()), /Connection Backend Connected Environment \S+ Version 0\.92/);
+  assert.match(text(html()), /Connection Backend Connected Environment \S+ Version 0\.93/);
   // Away and back: what the server said is still there, and nothing is asked again.
   await choose('general');
   await choose('about');
@@ -240,7 +240,7 @@ test('a warning with a way: the server\u2019s label on a button that names the s
   const bad = warning('<b>', { label: '<i>', icon: '', section: '"><script>' });
   assert.equal(/<b>|<i>|<script>/.test(bad), false);
   // One listener for every screen opens what the button names.
-  assert.ok(read('app/main.js').includes("const way = e.target.closest?.('button[data-jump]') ?? null;\n    if (way !== null) document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: way.dataset.jump } }));"));
+  assert.ok(read('app/main.js').includes("const way = e.target.closest?.('button[data-jump]') ?? null;\n    if (way === null) return;\n    keepRow(way.dataset.id);\n    document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: way.dataset.jump } }));"));
   for (const file of ['home', 'accounts', 'budget', 'debts', 'recurring']) assert.ok(read(`app/sections/${file}.js`).includes("(d.note === '' ? '' : warning(d.note, d.note_link))"), file);
   assert.ok(read('app/sections/insights.js').includes('.map(note => warning(note.text, note.link))'));
 });

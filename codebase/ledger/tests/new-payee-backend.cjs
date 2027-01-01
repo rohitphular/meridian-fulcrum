@@ -81,7 +81,7 @@ test('a payee with no transactions is drawn properly: zero totals, not used, Edi
     [made.id, "Fred's Bakery", 'No type \u00b7 not used', 0, '0.00', '0.00', '', '', '', true, null]);
   assert.deepEqual(row.flags, []);
   // Alone in the list there is nothing to merge into.
-  assert.deepEqual(row.actions.map(action => [action.key, action.label]), [['edit', 'Edit'], ['retire', 'Remove']]);
+  assert.deepEqual(row.actions.map(action => [action.key, action.label]), [['edit', 'Edit'], ['transactions', 'Transactions'], ['explore', 'Explore'], ['retire', 'Remove']]);
   assert.deepEqual(row.retire, { ask: "Remove Fred's Bakery? It was never used.", yes: 'Yes, remove' });
   assert.deepEqual(row.form, { name: "Fred's Bakery", payee_type_key: '', channel: '', area: '', beneficiary_key: '', linked_account_id: '', project_id: '' });
   for (const card of data.cards) assert.deepEqual(card.rows, []);
@@ -98,12 +98,12 @@ test('a payee with no transactions is drawn properly: zero totals, not used, Edi
   assert.deepEqual([used.payee.id, used.payee.created], [made.id, false]);
   assert.equal(payees(runtime).length, 1);
   data = view(runtime);
-  assert.deepEqual([data.rows[0].line, data.rows[0].amount_text, data.rows[0].actions.map(action => action.label)], ['No type \u00b7 used once \u00b7 last 20 Dec 2026', '\u00a310.00', ['Edit', 'Retire']]);
+  assert.deepEqual([data.rows[0].line, data.rows[0].amount_text, data.rows[0].actions.map(action => action.label)], ['No type \u00b7 used once \u00b7 last 20 Dec 2026', '\u00a310.00', ['Edit', 'Transactions', 'Explore', 'Retire']]);
   // Beside a payee with spending it sorts after it and can be merged.
   const second = saved(post(make({ name: 'Aldi' })));
   data = view(runtime);
   assert.deepEqual(data.rows.map(entry => entry.name), ["Fred's Bakery", 'Aldi']);
-  assert.deepEqual(data.rows[1].actions.map(action => action.label), ['Edit', 'Merge', 'Remove']);
+  assert.deepEqual(data.rows[1].actions.map(action => action.label), ['Edit', 'Merge', 'Transactions', 'Explore', 'Remove']);
   // Removing it leaves no trace in the list.
   const gone = saved(post({ action: 'retire_payee', id: second.id, expected_updated_at: data.rows[1].updated_at }));
   assert.deepEqual([gone.removed, view(runtime).count], [true, 1]);
@@ -123,7 +123,7 @@ test('create_payee takes what the edit form saves, under the same checks, and wr
   const shown = view(runtime).rows[0];
   assert.deepEqual([shown.id, shown.line, shown.icon], [data.id, 'Lender \u00b7 Online \u00b7 Hull \u00b7 not used \u00b7 debt: Lendable \u00b7 paid directly to Reena', 'percent']);
   // Linked to a debt it is not removed by mistake: the row itself is still unused, so Remove is what is offered.
-  assert.deepEqual(shown.actions.map(action => action.key), ['edit', 'retire']);
+  assert.deepEqual(shown.actions.map(action => action.key), ['edit', 'transactions', 'explore', 'retire']);
   // A closed debt and a retired beneficiary are not for a new payee.
   const loan = saved(runtime.get({ action: 'view_accounts' })).groups.flatMap(group => group.accounts).find(account => account.id === ids.card);
   saved(post({ action: 'close_account', id: ids.card, updated_at: loan.updated_at }));
@@ -297,5 +297,5 @@ test('the router knows create_payee as a signed-in POST under the lock; each new
   saved(post(make({ name: 'Yellow Door' })));
   assert.equal(runtime.logs.some(line => /zebra|yellow|quayside/i.test(line)), false);
   assert.ok(runtime.logs.some(line => /^createPayee_: created=[0-9a-f-]{36}$/.test(line)) && runtime.logs.some(line => /^createPayee_: revived=[0-9a-f-]{36}$/.test(line)));
-  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.92');
+  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.93');
 });

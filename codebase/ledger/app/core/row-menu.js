@@ -1,5 +1,6 @@
 import { state } from './state.js';
 import { esc } from './utils.js';
+import { button } from './ui.js';
 
 // The menu of a row (0.89): what can be done with it, floating under its
 // three dots, so nothing on the page moves. A section writes the actions after
@@ -42,6 +43,13 @@ export function shutMenu(s) {
 export function withDots(rowHtml, name, id, shown) {
   return `<div class="row-w">${rowHtml}<button type="button" class="more-b" data-menu="${esc(id)}" data-id="${esc(id)}" aria-haspopup="true" aria-expanded="${shown}" aria-label="Actions for ${esc(name)}"></button></div>`;
 }
+
+// A link in a menu (0.93): what is recorded for this row, or what this row names. main.js opens it, and Back returns here (core/places.js).
+export const linkButtons = (links, id) => (Array.isArray(links) ? links : []).filter(one => one !== null && typeof one === 'object' && typeof one.label === 'string' && typeof one.go === 'string')
+  .map(one => button(one.label, { iconName: one.icon, data: { jump: one.go, id } })).join('');
+
+// The actions of a row, in the server's order: one that has a place to go is a link.
+export const actionButtons = (actions, id) => actions.map(one => (typeof one.go === 'string' ? linkButtons([one], id) : button(one.label, { iconName: one.icon, data: { act: one.key, id } }))).join('');
 
 // ── In the page ───────────────────────────────────────────────────────────────
 

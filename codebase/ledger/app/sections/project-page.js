@@ -63,7 +63,7 @@ function _moneyTable(table) {
 function _latest(latest) {
   if (latest.rows.length === 0) return '';
   return `<div class="card">${cardHead(latest.title)}<div class="list">${latest.rows.map(briefRow).join('')}</div><div class="ctl">`
-    + (_object(latest.link) ? button(latest.link.label, { iconName: 'list', data: { go: latest.link.go, month: latest.link.month } }) : '')
+    + (_object(latest.link) ? button(latest.link.label, { iconName: 'list', data: { go: latest.link.go } }) : '')
     + (_object(latest.explore) ? button(latest.explore.label, { iconName: 'compass', data: { go: latest.explore.go } }) : '') + '</div></div>';
 }
 

@@ -458,11 +458,11 @@ function _onPop(e) {
   if (key === null || _byKey(key) === undefined) return;
   // The entry's own place (0.55): the view, the section of Settings or the node it stood for is opened again.
   const at = typeof e.state.at === 'string' && e.state.layer !== true ? e.state.at : null;
-  if (at !== null && _applyPlace !== null) _applyPlace(at);
+  if (at !== null && _applyPlace !== null) _applyPlace(at, e.state.row);
   if (at !== null) _place = at;
   showSection(key, { push: false });
   _settled = true;
-  globalThis.scrollTo?.(0, 0);
+  if (typeof e.state.row !== 'string') globalThis.scrollTo?.(0, 0);
 }
 
 // Puts the failed screen in place of the section on screen (main.js, for a

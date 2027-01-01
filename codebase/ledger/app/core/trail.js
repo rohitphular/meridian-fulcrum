@@ -44,7 +44,7 @@ export function fromNav(s, key) {
   s.came = '';
   if (key === 'projects') s.projectPage = { id: '', status: 'idle', data: null, message: '' };
   if (key !== 'transactions' || s.transactions?.via !== true) return;
-  s.transactions = { ...s.transactions, kind: '', group: '', via: false, status: 'idle', data: null, message: '', open: null };
+  s.transactions = { ...s.transactions, kind: '', group: '', sub: '', who: '', span: '', via: false, status: 'idle', data: null, message: '', open: null };
 }
 
 // What the browser tab says for a trail: the place first, then what it is

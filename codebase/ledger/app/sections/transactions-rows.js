@@ -1,4 +1,4 @@
-import { menuShown } from '../core/row-menu.js';
+import { menuShown, linkButtons } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { esc } from '../core/utils.js';
 import { kindChip, button, icon, cardHead } from '../core/ui.js';
@@ -123,19 +123,20 @@ function _row(row) {
 
 // Delete asks in the same line before anything is sent.
 function _actions(row) {
+  const links = linkButtons(row.links, row.id);
   // Frozen history: the whole line can be read, and nothing can be changed.
   const held = heldText(state.transactions.data);
-  if (held !== '') return `<span class="tx-ask">${esc(held)}</span>`;
+  if (held !== '') return `<span class="tx-ask">${esc(held)}</span>${links}`;
   // A row the server will not change (one of its accounts is closed) says why
   // in the server's words, in place of Edit and Delete.
-  if (typeof row.locked_text === 'string' && row.locked_text !== '') return `<span class="tx-ask">${esc(row.locked_text)}</span>`;
+  if (typeof row.locked_text === 'string' && row.locked_text !== '') return `<span class="tx-ask">${esc(row.locked_text)}</span>${links}`;
   const data = { id: row.id };
   if (state.transactions.deleting === row.id) {
     return '<span class="tx-ask">Delete this transaction? This cannot be undone.</span>'
       + button('Yes, delete', { iconName: 'trash', variant: 'danger', data: { ...data, act: 'yes' } })
       + button('Keep', { iconName: 'x', data: { ...data, act: 'keep' } });
   }
-  return button('Edit', { iconName: 'pencil', data: { ...data, act: 'edit' } }) + rowActions(row) + button('Delete', { iconName: 'trash', data: { ...data, act: 'delete' } });
+  return button('Edit', { iconName: 'pencil', data: { ...data, act: 'edit' } }) + rowActions(row) + links + button('Delete', { iconName: 'trash', data: { ...data, act: 'delete' } });
 }
 
 // What else the server offers on this row (Repeat), between Edit and Delete.

@@ -54,7 +54,6 @@ const RELATIONSHIP_VALUES = ['self', 'partner', 'child', 'parent', 'relative', '
 function categoryActions_() {
   return [
     { key: 'add',          label: 'Add',           icon: 'plus',   kinds: ['income', 'spending', 'transfer', 'adjustment'] },
-    { key: 'transactions', label: 'Transactions',  icon: 'list',   kinds: ['income', 'spending', 'transfer', 'adjustment'] },
     { key: 'budget',       label: 'Budget',        icon: 'target', kinds: ['spending'] },
     { key: 'recurring',    label: 'Recurring',     icon: 'repeat', kinds: ['income', 'spending', 'transfer'] },
   ];

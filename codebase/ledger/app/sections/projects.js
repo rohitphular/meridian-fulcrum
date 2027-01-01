@@ -1,4 +1,4 @@
-import { menuShown, detailsShown, pressMenu, pressDetails, withDots } from '../core/row-menu.js';
+import { menuShown, detailsShown, pressMenu, pressDetails, withDots, actionButtons } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, tieHints, focusNext, byAttr, labelOf } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
@@ -111,7 +111,7 @@ const _facts = row => (row.facts.length === 0 ? '' : `<dl class="pro-facts">${ro
 
 function _actions(row) {
   return _error() + (row.note === '' ? '' : `<span class="tx-ask">${esc(row.note)}</span>`)
-    + row.actions.map(action => button(action.label, { iconName: action.icon, data: { act: action.key, id: row.id } })).join('');
+    + actionButtons(row.actions, row.id);
 }
 
 // Closing or removing asks in the same line before anything is sent.
@@ -269,6 +269,8 @@ function _attachEvents() {
     const b = e.target.closest('button');
     if (b !== null && b.id === 'proRetry') { _load(); return; }
     if (state.projects.status !== 'ok') return;
+    // (A link in a row's menu is main.js's.)
+    if (b !== null && b.dataset.jump !== undefined) return;
     if (b !== null) { _pressed(b); return; }
     const row = e.target.closest('.row.tap');
     if (row !== null) _press(row.dataset.open, pressDetails);

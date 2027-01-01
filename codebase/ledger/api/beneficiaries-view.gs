@@ -148,6 +148,7 @@ function buildBeneficiariesView_(params) {
     const actions = [];
     if (isActive) actions.push({ key: 'edit', label: 'Edit', icon: 'pencil' });
     if (!isActive) actions.push({ key: 'restore', label: 'Restore', icon: 'undo' });
+    actions.push.apply(actions, beneficiaryLinks_(key));
     if (!isSelf && unused) actions.push({ key: 'retire', label: 'Remove', icon: 'trash' });
     else if (!isSelf && isActive) actions.push({ key: 'retire', label: 'Retire', icon: 'stop' });
     const recent = spent.recent.slice().sort(function(a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }).slice(0, BENEFICIARY_RECENT_SHOWN);
@@ -199,8 +200,8 @@ function buildBeneficiariesView_(params) {
             amount_text: money(entry.amount, display) + (entry.full === entry.amount ? '' : ' of ' + money(entry.full, display)) };
         }),
         more_text:  spent.used > recent.length ? 'The ' + recent.length + ' most recent of ' + spent.used + '.' : '',
-        // Transactions, on the month in front, narrowed to this person.
-        link:       spent.used === 0 ? null : { label: 'See in Transactions', icon: 'list', section: 'transactions:for:' + key },
+        // Transactions, every month, narrowed to this person.
+        link:       spent.used === 0 ? null : { label: 'See in Transactions', icon: 'list', section: beneficiaryLinks_(key)[0].go },
       },
     };
   });

@@ -356,7 +356,7 @@ test('a row offers what the server lists between Edit and Delete, and Repeat ope
   for (const bad of [undefined, null, 'x', [null], [{ key: 'repeat' }], [{ label: 'Repeat' }]]) assert.equal(rowActions({ id: 'a', actions: bad }), '');
   clean(rowActions({ id: NASTY, actions: [{ key: NASTY, label: NASTY, icon: NASTY }] }));
   const source = sectionSource('transactions');
-  assert.ok(source.includes("return button('Edit', { iconName: 'pencil', data: { ...data, act: 'edit' } }) + rowActions(row) + button('Delete', { iconName: 'trash', data: { ...data, act: 'delete' } });"));
+  assert.ok(source.includes("return button('Edit', { iconName: 'pencil', data: { ...data, act: 'edit' } }) + rowActions(row) + links + button('Delete', { iconName: 'trash', data: { ...data, act: 'delete' } });"));
   const repeat = source.split('async function _repeat(id)')[1].split('\n}')[0];
   assert.ok(repeat.includes('LedgerAPI.getTransaction(id)') && repeat.includes('startRepeat(state.add, data)') && repeat.includes("detail: { section: 'add' }"));
 
@@ -524,6 +524,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '0\.92';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.92';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.93';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.93';/);
 });

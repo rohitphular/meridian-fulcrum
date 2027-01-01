@@ -80,7 +80,7 @@ test('Home and Transactions read an older month from the local job, and Transact
   assert.match(home, /isOlder\(\) \? await LedgerAPI\.localHome\(state\.month\) : await LedgerAPI\.viewHome\(state\.month \?\? ''\)/);
   assert.match(list, /isOlder\(\) && t\.span !== 'all' \? await LedgerAPI\.localTransactions\(state\.month, listFilter\(t\)\) : await LedgerAPI\.viewTransactions\(state\.month \?\? '', listFilter\(t\), quiet\)/);
   // The actions of an open row: the sentence, in place of the two buttons.
-  assert.match(list, /function _actions\(row\) \{\n[^\n]*\n  const held = heldText\(state\.transactions\.data\);\n  if \(held !== ''\) return `<span class="tx-ask">\$\{esc\(held\)\}<\/span>`;/);
+  assert.match(list, /function _actions\(row\) \{\n[^\n]*\n[^\n]*\n  const held = heldText\(state\.transactions\.data\);\n  if \(held !== ''\) return `<span class="tx-ask">\$\{esc\(held\)\}<\/span>\$\{links\}`;/);
   assert.match(list, /insertAdjacentHTML\('beforeend', ` <b class="held-note">\$\{esc\(held\)\}<\/b>`\)/);
   // Neither offers a new transaction for a month that cannot take one: Transactions draws the buttons the answer
   // lists and no other (the local job sends none for a month read from Postgres), and has no button of its own.

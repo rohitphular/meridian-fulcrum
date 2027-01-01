@@ -3,7 +3,7 @@ import { el, store } from './core/utils.js';
 import { icon, hideMsg, showMsg, showLoading, hideLoading, onLoadingCancel } from './core/ui.js';
 import { LedgerAPI } from './core/api.js';
 import { initNav, rowHolder, shutRowMenu, showSection, failCurrent, onOpen, redrawSection, onPlace, closeAll } from './core/nav.js';
-import { applyPlace } from './core/places.js';
+import { applyPlace, toRow, keepRow } from './core/places.js';
 import { nameSections, initPress } from './core/paint.js';
 import { initCombo } from './core/combo.js';
 import { initRowMenu } from './core/row-menu.js';
@@ -198,15 +198,19 @@ function init() {
   // A screen that takes something to open on is named with it after a colon
   // ('import:accounts': Import, on a file of accounts); Import alone is the statement.
   // Every such link is read in one place (core/places.js), which the browser's Back and Forward use too.
-  onPlace(link => applyPlace(state, link, { exact: true }));
+  // Where a screen stands after Back is the app's: its top, or the row that was left. The browser would put its own position over it.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  // (`row`: the one a link was pressed in, when it was left by one.)
+  onPlace((link, row) => { const key = applyPlace(state, link, { exact: true }); if (typeof row === 'string') toRow(state, key, row); });
   document.addEventListener('lg:open', e => {
     // A figure of another month (a column on Home, 0.56): that month first, as the header's picker would.
     const { month, from } = e.detail;
     if (typeof month === 'string' && month !== '' && month !== state.month) { state.month = month; document.dispatchEvent(new CustomEvent('lg:month')); }
     const key = applyPlace(state, e.detail.section, { exact: e.detail.exact === true });
     state.came = from === 'home' ? key : '';
-    showSection(key);
+    // (A row that was asked for is brought into sight by the draw.)
     window.scrollTo(0, 0);
+    showSection(key);
   });
   // A crumb of the trail above a title (`crumbs` in _shared/components.js): whatever is open on the screen is
   // put away, and the place the crumb names is opened as it is written.
@@ -223,7 +227,9 @@ function init() {
   // A warning's way to the screen that deals with it (`warning` in _shared/components.js), on whichever screen it is.
   el('view').addEventListener('click', e => {
     const way = e.target.closest?.('button[data-jump]') ?? null;
-    if (way !== null) document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: way.dataset.jump } }));
+    if (way === null) return;
+    keepRow(way.dataset.id);
+    document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: way.dataset.jump } }));
   });
   // The header's month changed: the month screens are drawn again for it.
   document.addEventListener('lg:month', () => {

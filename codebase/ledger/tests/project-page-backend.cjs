@@ -48,7 +48,7 @@ test('money in, money out and real cost: each kind of transaction counts where i
   assert.ok(data.how.lines.some(line => line.includes('\u00a330.00 put into investments')));
   assert.equal(data.note, '');
   assert.equal(data.latest.rows.length, 5);
-  assert.deepEqual([data.latest.link.go, data.latest.link.month, data.latest.link.label], ['transactions:group:project:' + flat, '2026-12', 'See Dec 2026 in Transactions']);
+  assert.deepEqual([data.latest.link.go, data.latest.link.label], ['transactions:all:group:project:' + flat, 'See in Transactions']);
   assert.equal(data.sub, 'Property');
 });
 

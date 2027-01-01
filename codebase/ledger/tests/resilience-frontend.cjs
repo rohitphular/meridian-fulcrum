@@ -562,7 +562,7 @@ test('a name with a $ in it is only a name, the month list says when it failed, 
 
 test('a row the server will not change shows its sentence in place of Edit and Delete, and the valuation field starts where the server says', () => {
   const list = sectionSource('transactions'), accounts = read('app/sections/accounts.js');
-  assert.match(list, /if \(typeof row\.locked_text === 'string' && row\.locked_text !== ''\) return `<span class="tx-ask">\$\{esc\(row\.locked_text\)\}<\/span>`;/);
+  assert.match(list, /if \(typeof row\.locked_text === 'string' && row\.locked_text !== ''\) return `<span class="tx-ask">\$\{esc\(row\.locked_text\)\}<\/span>\$\{links\}`;/);
   assert.ok(list.indexOf('row.locked_text') < list.indexOf("button('Edit'"), 'before the buttons are made');
   assert.equal(/closed|is_active/.test(list.split('function _actions(row)')[1].split('\n}')[0].replace(/\/\/[^\n]*/g, '')), false, 'the rule is the server\u2019s');
   assert.match(accounts, /labels\.earliest_on !== '' \? ` min="\$\{esc\(labels\.earliest_on\)\}"` : ''/);

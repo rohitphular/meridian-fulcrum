@@ -227,6 +227,8 @@ function buildCategoriesView_() {
       actions:           actions.filter(function(action) { return action.kinds.indexOf(String(row.kind_key)) !== -1; }).map(function(action) { return action.key; }),
       // `add` is never offered on a retired row (nor on a kind the add form does not record);
       // nor are `recurring` and `budget`.
+      // Transactions and Explore, a retired one's too (app-links.gs, 0.93).
+      links:             categoryLinks_(textOf_(row.subcategory_key), String(row.kind_key)),
       actions_later:     (ADD_FORM_KINDS.indexOf(String(row.kind_key)) === -1 || !isActive_(row) ? ['add'] : []).concat(isActive_(row) ? [] : ['recurring', 'budget']),
     };
   });

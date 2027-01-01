@@ -91,16 +91,11 @@ test('the filter survives a reload and a change of month; Categories opens the l
     assert.equal(/kind:|q:|sub:/.test(body), false, event);
   }
   assert.ok(read('app/core/state.js').includes("transactions: { status: 'idle', data: null, message: '', open: null, deleting: null, kind: '', q: '', sub: '', who: '', group: '', via: false, span: '', exporting: false, focusNew: false }"));
-  const categories = read('app/sections/categories.js');
-  const handler = categories.split('transactions: key => {')[1].split('},')[0];
-  assert.ok(handler.includes("kind: '', q: '', sub: key") && handler.includes("status: 'idle'"));
-  assert.ok(handler.includes("new CustomEvent('lg:open', { detail: { section: 'transactions' } })"));
-  // The server offers the action on every row, and never holds it back.
+  // The server offers the link on every row, a retired one's too (0.93).
   const runtime = gasRuntime();
   runtime.post({ action: 'seed_lookups' });
   const view = runtime.get({ action: 'view_categories' }).data;
-  assert.ok(view.actions.some(action => action.key === 'transactions'));
-  for (const row of view.rows) assert.ok(row.actions.includes('transactions') && !row.actions_later.includes('transactions'), row.subcategory_key);
+  for (const row of view.rows) assert.equal(row.links[0].go, 'transactions:all:sub:' + row.subcategory_key);
 });
 
 test('a row shows Edit and Delete; Delete asks in the same line and sends the updated_at the row carried', () => {

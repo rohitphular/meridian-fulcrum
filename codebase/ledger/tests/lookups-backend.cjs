@@ -230,13 +230,14 @@ test('view_categories carries every row in order with the words the screen shows
   assert.equal(data.summary, '66 subcategories in 22 categories');
   assert.deepEqual(data.kinds.map(kind => kind.kind_value), ['Income', 'Spending', 'Transfer', 'Adjustment']);
   assert.deepEqual(data.actions, [
-    { key: 'add', label: 'Add', icon: 'plus' }, { key: 'transactions', label: 'Transactions', icon: 'list' },
+    { key: 'add', label: 'Add', icon: 'plus' },
     { key: 'budget', label: 'Budget', icon: 'target' }, { key: 'recurring', label: 'Recurring', icon: 'repeat' }]);
   const row = key => data.rows.find(r => r.subcategory_key === key);
   assert.deepEqual(row('groceries'), {
     subcategory_key: 'groceries', subcategory_value: 'Groceries', category_key: 'food', category_value: 'Food',
     kind_key: 'spending', kind_value: 'Spending', icon: 'food', accounts_text: 'From: Anything you can pay with',
-    kind_tone: 'neutral', necessity: 'essential', description: row('groceries').description, is_active: true, actions: ['add', 'transactions', 'budget', 'recurring'], actions_later: [],
+    kind_tone: 'neutral', necessity: 'essential', description: row('groceries').description, is_active: true, actions: ['add', 'budget', 'recurring'], actions_later: [],
+    links: [{ key: 'transactions', label: 'Transactions', icon: 'list', go: 'transactions:all:sub:groceries' }, { key: 'explore', label: 'Explore', icon: 'compass', go: 'explore:spending/payee/all/sub=groceries' }],
     // What the row says (0.46): nothing about its accounts, which are those of most spending; its necessity as a badge.
     line: '', badges: [{ label: 'essential', tone: 'neutral' }] });
   assert.ok(row('groceries').description.length > 10);
@@ -244,9 +245,9 @@ test('view_categories carries every row in order with the words the screen shows
   assert.equal(row('debt-repayment').accounts_text, 'Bank & cash → Any debt');
   assert.equal(row('interest-charged').accounts_text, 'From: Bank & cash or any debt');
   assert.equal(row('balance-decrease').accounts_text, 'From: Any account');
-  assert.deepEqual(row('monthly-pay').actions, ['add', 'transactions', 'recurring']);
-  assert.deepEqual(row('invest').actions, ['add', 'transactions', 'recurring']);
-  assert.deepEqual(row('balance-increase').actions, ['add', 'transactions']);
+  assert.deepEqual(row('monthly-pay').actions, ['add', 'recurring']);
+  assert.deepEqual(row('invest').actions, ['add', 'recurring']);
+  assert.deepEqual(row('balance-increase').actions, ['add']);
   // In order, and each category's rows sit together.
   const starts = data.rows.filter((r, i) => i === 0 || data.rows[i - 1].category_key !== r.category_key).map(r => r.category_key);
   assert.equal(new Set(starts).size, starts.length);
