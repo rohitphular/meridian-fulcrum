@@ -6,8 +6,10 @@ const BOOK = 'transactions: saving one and starting the next keeps the form open
 const BUDGET = 'budget: a target, what is left of it, and the planned surplus';
 const FORECAST = 'forecast: what each account will hold, and a warning before one runs short';
 
+const PLAN = 'debts: the plan follows an extra, an order, a move and a debt left out';
+
 module.exports = (steps, me) => {
-  const { page } = me;
+  const { page, app } = me;
   const DAY = 86400000;
   const later = days => new Date(Date.parse(me.today) + days * DAY).toISOString().slice(0, 10);
 
@@ -53,14 +55,15 @@ module.exports = (steps, me) => {
   });
 
   // One plan for every debt: an extra, an order, a debt moved and left out (0.91).
-  steps.add('debts: the plan follows an extra, an order, a move and a debt left out', { needs: [BOOK] }, async () => {
+  steps.add(PLAN, { needs: [BOOK] }, async () => {
     await me.open('debts');
     await page.fill('#planExtra', '0.001');
     await me.send('#planSave');
     await me.says('#debtPlan', 'at most two decimal places');
     await page.fill('#planExtra', '400');
     await me.send('#planSave');
-    await me.shows('#debtPlan', ['Debt-free', 'The extra saves', '\u00a3400']);
+    // Neither has a repayment: 5,870.40 at 400 a month is fifteen payments, this month's the first. The card (70.40) goes first.
+    await me.shows('#debtPlan', [`Debt-free ${me.shortMonth(-14)}`, 'Without the extra No date', 'This month, pay \u00a370.40 to Test Card and \u00a3329.60 to Test Loan']);
     await me.look('debts, the plan');
     const names = () => page.eval(`[...document.querySelectorAll('#debtPlan .row.tap .t')].map(node => node.firstChild.textContent)`);
     const before = await names();
@@ -75,7 +78,61 @@ module.exports = (steps, me) => {
     await me.silent('#debtPlan', 'Not in the plan');
     await page.fill('#planExtra', '');
     await me.send('#planSave');
-    await me.silent('#debtPlan', 'The extra saves');
+    await me.silent('#debtPlan', 'Without the extra');
+  });
+
+  // Test Current holds 3,331. Until the next pay (2,500 on the 1st) the rent is less than the pay before it, so at no day's
+  // end does it hold less than today: all of it can be spent, less what the debt plan still puts aside this month.
+  steps.add('Home: Safe to spend until the next pay, and how far the debts are', { needs: [FORECAST, PLAN] }, async () => {
+    const pay = me.nextMonthDay(1), days = Math.round((Date.parse(pay) - Date.parse(me.today)) / DAY);
+    const until = `until pay on ${me.dayName(pay).split(' ').slice(0, 2).join(' ')}`;
+    const spend = amount => [`Safe to spend ${me.whole(amount)}`, until, ...(days > 1 ? [`\u00a3${Math.floor(amount / days).toLocaleString('en-GB')} a day`] : [])];
+    await me.open('home'); await me.showMonth(0);
+    await me.shows('#view', [...spend(3331), 'In Test Current \u00a33,331.00', 'Going out today nothing']);
+    // 6,050 was owed at the start and 5,870.40 is now.
+    await me.shows('.home-debt', ['Debt-free No date yet', 'what is paid each month is not enough', '\u00a3180 of \u00a36,050 cleared']);
+    await me.look('Home, safe to spend and debts');
+    await me.open('debts');
+    await page.fill('#planExtra', '400');
+    await me.send('#planSave');
+    await me.shows('#debtPlan', ['Without the extra']);
+    await me.open('home');
+    await me.shows('#view', [...spend(2931), 'Extra for debts \u2212\u00a3400.00']);
+    await me.shows('.home-debt', [`Debt-free ${me.shortMonth(-14)}`, 'on plan', 'This month, pay \u00a3400 extra to Test Loan.']);
+    await page.click('.home-debt .hero-main');
+    await me.says('#view h1', 'Debts');
+    await page.fill('#planExtra', '');
+    await me.send('#planSave');
+    await me.silent('#debtPlan', 'Without the extra');
+    // Both accounts for every day: 3,331 and 5,300. The pay is chosen by name.
+    await app.openSettings('general');
+    await me.shows('#setPane', ['Everyday accounts Test Current (chosen for you)', 'Test pay (chosen for you)']);
+    await me.silent('#setPane', 'Email reminders');   // (built, and off until the owner allows it)
+    await page.click('#setPane [data-edit="everyday_accounts"]');
+    const tick = name => page.click('#setMany label', name);
+    if (!await page.eval(`[...document.querySelectorAll('#setMany label')].find(one => one.textContent.includes('Test Current')).querySelector('input').checked`)) await tick('Test Current');
+    await tick('Test Saver');
+    await me.look('settings, everyday accounts');
+    await me.send('#setSave');
+    await me.shows('#setPane', ['Test Current, Test Saver']);
+    await page.click('#setPane [data-edit="pay_income"]');
+    await me.pick('#setValue', 'Test pay');
+    await me.send('#setSave');
+    await me.silent('#setPane', 'Test pay (chosen for you)');
+    await me.open('home');
+    await me.shows('#view', [...spend(8631), 'In 2 accounts \u00a38,631.00']);
+    await page.click('.home-safe .hero-main');
+    await me.says('#view h1', 'Forecast');
+    await app.openSettings('general');
+    await page.click('#setPane [data-edit="everyday_accounts"]');
+    await tick('Test Saver');
+    await me.send('#setSave');
+    await me.silent('#setPane', 'Test Saver');
+    await me.open('home');
+    await me.shows('#view', spend(3331));
+    await me.showMonth(1);
+    await me.silent('#view', 'Safe to spend');   // (a month that is over has nothing to spend)
+    await me.showMonth(0);
   });
 
   steps.add('owed to you: from a payment and by hand, paid back in parts, and no figure of the books moves', { needs: [BOOK] }, async () => {
@@ -127,7 +184,7 @@ module.exports = (steps, me) => {
     await me.rowPress('#owedRoot', 'Test tickets', 'Repaid');
     await me.says('#view h1', 'Money paid back');
     await me.send('#owedSave');
-    await me.shows('#owedRoot', ['Still owed to you \u00a320', 'Repaid']);
+    await me.shows('#owedRoot', ['Still owed to you \u00a320', 'Paid back 1', 'Test tickets']);
     await me.look('owed, one paid back');
     await me.menu('#owedRoot', 'Test Cousin');
     await page.click('#owedRoot [data-act="delete"]');

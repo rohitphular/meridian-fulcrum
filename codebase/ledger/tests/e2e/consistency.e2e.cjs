@@ -174,7 +174,8 @@ function broken(state, narrow) {
   for (const seg of [...view.querySelectorAll('.seg.segs')].filter(seen)) {
     if (seg.closest('form') !== null) continue;
     const height = Math.round(seg.getBoundingClientRect().height);
-    if (seg.closest('.tools') === null) wrong.push(`(e) ${name(seg)} is outside the toolbar`);
+    // (The mode of Settings, Appearance is a setting, a field of its card: it is the one of these that narrows nothing.)
+    if (seg.closest('.tools') === null && seg.id !== 'modePick') wrong.push(`(e) ${name(seg)} is outside the toolbar`);
     if (height !== 44) wrong.push(`(e) ${name(seg)} is ${height}px tall`);
   }
   return wrong;

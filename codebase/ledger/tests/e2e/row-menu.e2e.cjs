@@ -14,7 +14,8 @@ const LISTS = ['transactions', 'accounts', 'debts', 'owed', 'recurring', 'payees
 const BOX = '#view .row-acts[data-floating]';
 const gone = why => app.page.waitFor(`document.querySelector('${BOX}') === null`, { message: 'the menu to go: ' + why });
 const tops = () => app.page.eval(`[...document.querySelectorAll('#view .row.tap, #view .card')].map(n => Math.round(n.getBoundingClientRect().top + scrollY)).join()`);
-const own = n => `(() => { const rows = [...document.querySelectorAll('#view .row.tap')].filter(r => r.getClientRects().length > 0), row = rows.at(${n}); return row.closest('.row-w')?.querySelector('.more-b') ?? row; })()`;
+// (A row in a list that is folded shut has a place on the page too, and cannot be seen or pressed.)
+const own = n => `(() => { const rows = [...document.querySelectorAll('#view .row.tap')].filter(r => r.checkVisibility()), row = rows.at(${n}); return row.closest('.row-w')?.querySelector('.more-b') ?? row; })()`;
 const box = () => app.page.eval(`(() => { const b = document.querySelector('${BOX}').getBoundingClientRect(), own = document.querySelector('#view [aria-expanded="true"].more-b, #view .row.tap[aria-expanded="true"]').getBoundingClientRect(), dock = document.querySelector('.dock').getBoundingClientRect();
   return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, rowTop: own.top, rowBottom: own.bottom, foot: dock.height > 0 ? dock.top : innerHeight, width: document.documentElement.clientWidth }; })()`);
 

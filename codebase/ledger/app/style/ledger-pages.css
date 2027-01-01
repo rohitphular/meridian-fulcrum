@@ -187,6 +187,7 @@
 .safe-rows dt small{font-size:var(--text-sm);white-space:nowrap}
 .safe-rows dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
 .home-safe>.hint{grid-column:1/-1;margin:0}
+.home-safe>.hint>button.link{min-height:44px;margin-block:-8px}
 @media(min-width:720px){.home-safe{grid-template-columns:repeat(2,minmax(0,1fr))}.safe-rows>div:first-child{border-top:0}}
 /* Debt progress (0.92), beside it from 1100px: two boxes of one size, as the two under them. */
 .home-debt{margin-bottom:14px;display:grid;gap:12px;align-content:start}
@@ -321,6 +322,7 @@ dialog.months::backdrop{background:transparent}
 .look{display:grid;gap:16px;max-width:560px}
 .look>div{display:grid;grid-template-columns:minmax(90px,140px) minmax(0,1fr);gap:8px 16px;align-items:center}
 .look>div>span{color:var(--muted)}
+.look .seg{border:0;box-shadow:0 0 0 1px var(--hair-strong)}/* its edge is outside, so it is 44px as the field under it */
 .swatch{flex:none;display:flex;gap:3px;padding:5px;border-radius:8px;border:1px solid var(--hair-strong);background:var(--canvas)}
 .swatch i{width:12px;height:12px;border-radius:4px;background:var(--ember)}
 .swatch i:nth-child(2){background:var(--teal)}

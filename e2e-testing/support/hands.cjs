@@ -50,6 +50,8 @@ function hands(app, now) {
       const at = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - back, d)).toISOString().slice(0, 10);
       return at > today ? today : at;
     },
+    // Day `d` of the month after this one.
+    nextMonthDay: d => new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), d)).toISOString().slice(0, 10),
     month: back => me.day(back, 1).slice(0, 7),
     monthName: back => `${MONTHS[Number(me.month(back).slice(5)) - 1]} ${me.month(back).slice(0, 4)}`,
     monthOf: iso => MONTHS[Number(iso.slice(5, 7)) - 1],

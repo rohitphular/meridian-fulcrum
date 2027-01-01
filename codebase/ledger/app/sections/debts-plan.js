@@ -63,7 +63,9 @@ export function attachPlan(s, repaint) {
     if (b === null) return;
     const d = s(), act = b.dataset.act ?? '', id = b.dataset.id;
     if (b.id === 'planAll') { d.planAll = d.planAll !== true; if (isPlanRow(d.open)) { shutMenu(d); d.open = null; } repaint(); el('planAll').focus({ preventScroll: true }); return; }
-    if (act in _MOVES) _send(s, repaint, { change: 'move', value: _MOVES[act], id }, _rowOf(id));
+    // (No button of the app sends its form by itself.)
+    if (b.id === 'planSave') el('planForm').requestSubmit();
+    else if (act in _MOVES) _send(s, repaint, { change: 'move', value: _MOVES[act], id }, _rowOf(id));
     else if (act === 'plan-out' || act === 'plan-in') _send(s, repaint, { change: 'out', value: act === 'plan-out', id }, _rowOf(id));
     else if (act === 'plan-by') { d.dating = id; repaint(); el('planBy').focus({ preventScroll: true }); }
     else if (act === 'plan-by-no') { d.dating = null; repaint(); card.ownerDocument.querySelector('#debtPlan .row-acts button[data-act="plan-by"]')?.focus({ preventScroll: true }); }

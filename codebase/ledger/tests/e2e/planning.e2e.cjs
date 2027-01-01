@@ -65,7 +65,7 @@ test('Debts, the debt plan (0.91): an extra and Enter, a refusal beside it, anot
     await app.open('debts');
     await page.locate('#planExtra');
     await page.fill('#planExtra', '1.234');
-    await page.press('Enter');
+    await page.click('#planSave');   // (the button here, Enter below: both save)
     await app.says('#debtPlan', 'An amount has at most two decimal places');
     await app.settled();
     assert.deepEqual(await page.eval(`[document.activeElement.id, document.activeElement.value, document.activeElement.getAttribute('aria-invalid')]`), ['planExtra', '1.234', 'true']);

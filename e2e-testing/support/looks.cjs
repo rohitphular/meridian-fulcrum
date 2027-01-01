@@ -21,7 +21,14 @@ function measure(phone, signedIn) {
     const [a, x] = controls[i], [b, y] = controls[j];
     if (a.contains(b) || b.contains(a)) continue;
     const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
-    if (w > 4 && h > 4 && a.closest('.search, .chart, svg') === null) wrong.push(`one over the other: ${says(a)} and ${says(b)}`);
+    if (w <= 4 || h <= 4 || a.closest('.search, .chart, svg') !== null) continue;
+    // A row's menu lies over the page (0.89): what is wrong is the page showing through it.
+    const over = [a, b].filter(n => n.closest('.row-acts[data-floating]') !== null);
+    if (over.length === 1) {
+      const top = document.elementFromPoint((Math.max(x.left, y.left) + Math.min(x.right, y.right)) / 2, (Math.max(x.top, y.top) + Math.min(x.bottom, y.bottom)) / 2);
+      if (top === null || top.closest('.row-acts[data-floating]') !== null) continue;
+    }
+    wrong.push(`one over the other: ${says(a)} and ${says(b)}`);
   }
   // Two controls of different rows with no room between them. (Of those with an edge that is drawn: words alone have their room inside.)
   const edged = n => { const box = n.closest('.search') ?? n; return n.matches('summary') === false && [n, box].some(one => parseFloat(getComputedStyle(one).borderBottomWidth) > 0); };
@@ -54,8 +61,11 @@ function measure(phone, signedIn) {
     if (again !== undefined) wrong.push(`said twice in one row: "${again.slice(0, 40)}"`);
   }
   // One entry of the menu is marked as the one in front.
-  const marked = [...document.querySelectorAll('#tabNav [aria-current="page"], #dock [aria-current="page"], #dock .on')].filter(seen);
-  if (signedIn && marked.length === 0) wrong.push('no entry of the menu is marked as the one in front');
+  // The place in front is marked in the menu, and of its tabs (0.94) the screen in front.
+  const marked = [...document.querySelectorAll('#tabNav [aria-current], #dock [aria-current]')].filter(n => seen(n) && n.getAttribute('aria-current') !== 'false');
+  if (signedIn && marked.length !== 1) wrong.push(`${marked.length} entries of the menu are marked as the one in front`);
+  const tabs = [...document.querySelectorAll('#subNav button')].filter(seen);
+  if (tabs.length > 0 && tabs.filter(n => (n.getAttribute('aria-current') ?? 'false') !== 'false').length !== 1) wrong.push('not one tab is marked as the screen in front');
   // One main action, and it is the first beside the title.
   const acts = [...view.querySelectorAll('.ph-acts > button')].filter(seen).map(n => n.classList.contains('primary'));
   if (acts.filter(Boolean).length > 1 || acts.indexOf(true) > 0) wrong.push('the main action is not the first beside the title');

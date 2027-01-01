@@ -37,6 +37,62 @@ module.exports = (steps, me) => {
     assert.equal(await colour(), was);
   });
 
+  // The menu (0.94): six places, the same at a desk and on a phone, each with its screens as tabs.
+  steps.add('menu: six places, each screen of a place a tab, and every one opens', { needs: [BOOK] }, async () => {
+    const PLACES = [['Home', []], ['Transactions', []], ['Plan', ['Budget', 'Recurring', 'Forecast', 'Goals']], ['Debts', ['Debts', 'Owed']], ['Insights', ['Insights', 'Explore']],
+      ['Manage', ['Accounts', 'Payees', 'Beneficiaries', 'Projects', 'Categories', 'Settings']]];
+    const words = selector => page.eval(`[...document.querySelectorAll(${JSON.stringify(selector)})].filter(n => n.getClientRects().length > 0).map(n => n.textContent.replace(/\\s+/g, ' ').trim())`);
+    await me.open('home');
+    if (me.phone) assert.deepEqual(await words('#dock button'), ['Home', 'Transactions', 'New', 'Plan', 'More']);
+    else assert.deepEqual(await words('#tabNav button'), PLACES.map(([name]) => name));
+    for (const [place, screens] of PLACES) {
+      const direct = !me.phone || ['Home', 'Transactions', 'Plan'].includes(place);
+      if (direct) await page.click(me.phone ? '#dock button' : '#tabNav button', place);
+      else {
+        await page.click('#moreToggle');
+        if (place === 'Debts') await me.look('the More sheet', { heading: false });
+        await page.click('#moreGrid button', screens[0]);
+      }
+      await app.settled(); await me.quiet();
+      assert.deepEqual(await words('#subNav button'), screens, place);
+      for (const screen of screens) {
+        await page.click('#subNav button', screen);
+        await app.settled(); await me.quiet();
+        assert.equal(await page.eval(`document.querySelector('#subNav [aria-current="page"]').textContent.trim()`), screen);
+      }
+    }
+  });
+
+  // Every screen in every theme, in light and dark (me.look does both): what is drawn, and a picture to look through.
+  steps.add('themes: each one changes the whole app, every screen of it, and stays after loading again', { needs: [BOOK] }, async () => {
+    const look = () => page.eval(`[getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).getPropertyValue('--teal').trim(), document.querySelector('meta[name="theme-color"]').content].join(' ')`);
+    const pick = async name => {
+      await app.openSettings('general');
+      await page.click('#themePick');
+      await me.choose('#themePickList button', name);
+      await page.waitFor(`document.getElementById('themePick').textContent.trim() === '${name}'`, { message: `${name} to be chosen` });
+    };
+    const was = await look(), seen = new Set([was]), wrong = [];
+    for (const name of ['Ocean', 'Plum', 'Graphite']) {
+      await pick(name);
+      await me.look(`${name}, settings`);
+      const now = await look();
+      assert.ok(!seen.has(now), `${name} looks as another does: ${now}`);
+      seen.add(now);
+      await page.reload(); await app.settled();
+      assert.equal(await look(), now, `${name} is kept`);
+      for (const section of ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'recurring', 'forecast', 'owed', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']) {
+        await me.open(section); await me.quiet();
+        await me.look(`${name}, ${section}`).catch(error => wrong.push(error.message));
+      }
+      await app.newTransaction();
+      await me.look(`${name}, form transaction`).catch(error => wrong.push(error.message));
+    }
+    await pick('Ember');
+    assert.equal(await look(), was);
+    if (wrong.length > 0) throw new Error(wrong.join('\n'));
+  });
+
   steps.add('no connection: what was seen is still there, a new transaction waits, and is sent when it is back', { needs: [BOOK, LAST] }, async () => {
     await me.open('transactions'); await me.showMonth(0); await me.quiet();
     await app.newTransaction();

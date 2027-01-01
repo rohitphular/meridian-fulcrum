@@ -67,4 +67,40 @@ module.exports = (steps, me) => {
     await me.shows('#prpRoot', ['\u00a360']);
     await me.look('a project and what it cost');
   });
+
+  // Groceries over six months: 45 + 60 + 70 + 80 + 120.40 + 30 = 405.40.
+  steps.add('links: from a payee, a beneficiary, a project and a category to what was recorded, and back from it', { needs: [BOOK] }, async () => {
+    const back = async (list, name) => {
+      await page.eval('history.back()');
+      await page.waitFor(`document.querySelector('${list} .row.tap.open')?.textContent.includes(${JSON.stringify(name)}) === true`, { message: `Back to the row of ${name}` });
+      await me.quiet();
+    };
+    for (const [section, list, name, words, explore] of [
+      ['payees', '#payList', 'Test Grocer', [/6 transactions \u00b7 in \u00a30 \u00b7 out \u00a3405/], true],
+      ['beneficiaries', '#benList', 'Test Friend', ['Test Grocer'], true],
+      ['projects', '#proList', 'Test Holiday Trip', ['\u00a360'], true],
+      ['categories', '#catList', 'Groceries', [/6 transactions \u00b7 in \u00a30 \u00b7 out \u00a3405/], false],
+    ]) {
+      await me.open(section);
+      await me.rowPress(list, name, 'Transactions');
+      await me.says('#view h1', 'Transactions');
+      await me.shows('#txRoot', [name, ...words]);
+      await me.look(`transactions of a ${section}`);
+      await back(list, name);
+      if (!explore) continue;
+      await me.rowPress(list, name, 'Explore');
+      await me.says('#view h1', 'Explore');
+      await me.shows('#view', [name]);
+      await back(list, name);
+    }
+    // And from a transaction to its payee and its category.
+    for (const [go, list, name] of [['payees', '#payList', 'Test Grocer'], ['categories', '#catList', 'Groceries']]) {
+      await me.open('home'); await me.open('transactions'); await me.showMonth(1);
+      await me.row('#txList', 'Test Grocer');
+      await page.click(`#view .row-acts [data-jump^="${go}:"]`);
+      await page.waitFor(`document.querySelector('${list} .row.tap.open')?.textContent.includes(${JSON.stringify(name)}) === true`, { message: `the row of ${name}` });
+      await me.quiet();
+      await me.look(`${name}, from a transaction`);
+    }
+  });
 };

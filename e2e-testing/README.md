@@ -41,15 +41,15 @@ Each run has a folder of its own in `reports/` (never committed). `report.html` 
 | 3 accounts | Seven accounts of five kinds, one half owned; rename, close, reopen |
 | 4 transactions | The twenty-eight transactions, over six months, that every figure comes from |
 | 5 changes | Edit, repeat, delete for good, an account's own list, several at once, search and filters |
-| 6 figures | Accounts, Home, Debts, Payees, Beneficiaries, Projects |
+| 6 figures | Accounts, Home, Debts, Payees, Beneficiaries, Projects; the links from each of these to what was recorded, and back |
 | 7 plans | Recurring, budget, goals |
-| 8 ahead | Forecast and its warning, the debt plan, what others owe you, a price that went up and subscriptions in a year |
+| 8 ahead | Forecast and its warning, the debt plan, Safe to spend and debt progress on Home, what others owe you, a price that went up and subscriptions in a year |
 | 9 looking | Every insight and the year in review, Explore in every grouping, custom dates; one figure on five screens |
 | 10 database | A sync, the comparison, the same figures once the two oldest months have left the sheet, and a search through every month |
 | 11 money | Exchange rates, rupees, display currency, a valuation, reconciling, what is refused |
 | 12 retiring | Closing, retiring and merging what has been used |
 | 13 files | Desktop: all eight imports, each file twice, and exports. Phone: neither is offered |
-| 14 app | Alerts, light and dark, no connection, problems, lock and sign-in |
+| 14 app | Alerts, light and dark, the menu and its tabs, every screen in every theme, no connection, problems, lock and sign-in |
 | 15 end | The database compared again, then everything cleared on both sides |
 
 Not here: the nightly run itself. A schedule on this Mac starts the same sync and a backup; the tests of `jobs/` cover it, and Alerts says when no sync has come for some days.
