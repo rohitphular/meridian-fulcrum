@@ -6,6 +6,7 @@ import { initNav, rowHolder, shutRowMenu, showSection, failCurrent, onOpen, redr
 import { applyPlace, toRow, keepRow } from './core/places.js';
 import { nameSections, initPress } from './core/paint.js';
 import { initCombo } from './core/combo.js';
+import { initThemes, switchMode } from './core/themes.js';
 import { initRowMenu } from './core/row-menu.js';
 import { startAuth } from './core/auth.js';
 import { loadSettings, paintHeader } from './core/header.js';
@@ -20,15 +21,6 @@ import { endSelection } from './sections/transactions.js';
 import { startProject } from './sections/project-field.js';
 import { SECTIONS } from './sections/sections.js';
 import { FORMS } from './sections/forms.js';
-
-const THEME_COLORS = { light: '#EEF1F5', dark: '#0D1117' };
-
-function setTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', THEME_COLORS[theme]);
-  el('themeToggle').innerHTML = icon(theme === 'dark' ? 'sun' : 'moon');
-  el('moreTheme').setAttribute('aria-checked', String(theme === 'dark'));
-}
 
 // What is open and half typed, on every screen: taken before a reload and put
 // back after it when the same person has just signed in again (their forms are
@@ -120,16 +112,11 @@ async function sendOutbox() {
 function init() {
   if (location.protocol === 'file:') return;
 
-  // index.html has already applied the remembered (or system) theme.
-  setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
-  const switchTheme = () => {
-    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    store.set('theme', next);
-    setTheme(next);
-  };
+  // index.html has already applied what is remembered.
+  initThemes();
   // The button in the bar; on a phone, the switch in the More sheet (0.57).
-  el('themeToggle').addEventListener('click', switchTheme);
-  el('moreTheme').addEventListener('click', switchTheme);
+  el('themeToggle').addEventListener('click', switchMode);
+  el('moreTheme').addEventListener('click', switchMode);
   el('moreThemeIco').innerHTML = icon('moon');
   el('moreCcyIco').innerHTML = icon('coins');
   el('moreCcy').addEventListener('click', () => document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'settings:general' } })));

@@ -305,3 +305,63 @@ test('a screen that says an exchange rate is missing has a button that lands on 
   }
   await size(DESKTOP);
 }));
+
+test('Appearance: a theme and a mode change every colour at once, are remembered through a reload, and Match device follows the device', attempt(() => app, async () => {
+  const page = app.page;
+  await size(DESKTOP);
+  await open('settings:general');
+  await pane('general');
+  // What is drawn, not what is written: the page, a panel, the main colour, a dropdown’s arrow, the window’s own bar.
+  const look = () => page.eval(`(() => { const of = (sel, what) => getComputedStyle(document.querySelector(sel))[what];
+    return [of('body', 'backgroundColor'), of('#setPane .card', 'backgroundColor'), of('#setTitle', 'color'), of('#markSide', 'backgroundColor'), of('#tabNav [aria-current] svg', 'color'), getComputedStyle(document.documentElement).getPropertyValue('--chevron'), document.querySelector('meta[name="theme-color"]').content]; })()`);
+  const set = () => page.eval(`[document.documentElement.dataset.palette, document.documentElement.dataset.theme, document.getElementById('themePick').textContent, document.querySelector('#modePick [aria-pressed="true"]').textContent]`);
+  // (The device's change reaches a page as it draws, and an idle page here draws nothing until a picture of it is taken.)
+  const device = async mode => { await page.setMedia({ dark: mode === 'dark', reducedMotion: true }); await page.send('Page.captureScreenshot', { format: 'png' }); };
+  const pick = async (key, label) => {
+    await page.click('#themePick');
+    await page.waitFor('!document.getElementById("themePickList").hidden');
+    await page.click(`[data-swatch="${key}"]`);
+    await page.waitFor(`document.getElementById('themePick').textContent === ${JSON.stringify(label)}`);
+    assert.equal(await focused(), '#themePick', 'the keyboard stays on the field');
+  };
+  await device('light');
+  await page.click('[data-mode="light"]');
+  const seen = [await look()];
+  for (const [key, label] of [['ocean', 'Ocean'], ['plum', 'Plum'], ['graphite', 'Graphite']]) {
+    await pick(key, label);
+    assert.deepEqual(await set(), [key, 'light', label, 'Light']);
+    seen.push(await look());
+  }
+  await page.click('[data-mode="dark"]');
+  assert.deepEqual(await set(), ['graphite', 'dark', 'Graphite', 'Dark']);
+  seen.push(await look());
+  // (A card is white in every light theme.)
+  for (const at of [0, 2, 3, 4, 5, 6]) assert.equal(new Set(seen.map(one => one[at])).size, 5, `${at}: ${seen.map(one => one[at]).join(' | ')}`);
+  await page.reload();
+  await app.settled();
+  await open('settings:general');
+  await pane('general');
+  assert.deepEqual([await set(), await look()], [['graphite', 'dark', 'Graphite', 'Dark'], seen[4]]);
+  // The button in the bar is the same choice.
+  await page.click('#themeToggle');
+  assert.deepEqual(await set(), ['graphite', 'light', 'Graphite', 'Light']);
+  await page.click('[data-mode="device"]');
+  await device('dark');
+  await page.waitFor(`document.documentElement.dataset.theme === 'dark'`, { message: 'the app to follow the device' });
+  assert.deepEqual(await set(), ['graphite', 'dark', 'Graphite', 'Match device']);
+  await device('light');
+  await page.waitFor(`document.documentElement.dataset.theme === 'light'`);
+  for (const [name, to] of [['a phone', PHONE], ['320px', NARROW]]) {
+    await size(to);
+    await open('settings:general');
+    await pane('general');
+    await page.click('#themePick');
+    await assertSound(page, `Appearance on ${name}`);
+    await page.press('Escape');
+    assert.equal(await page.eval('document.getElementById("themePickList").hidden'), true);
+  }
+  await size(DESKTOP);
+  await pick('ember', 'Ember');
+  assert.deepEqual(await look(), seen[0]);
+  await page.setMedia({});
+}));

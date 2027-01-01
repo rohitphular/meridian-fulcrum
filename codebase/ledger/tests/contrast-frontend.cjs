@@ -1,5 +1,5 @@
 // Version 0.23: every colour of text and every background it is put on, in
-// both themes, worked out from the token values in the stylesheets by the
+// every theme (0.96), light and dark, worked out from the token values in the stylesheets by the
 // WCAG 2 formula. Text needs 4.5:1; an icon, or a control's own shape, 3:1.
 // A text colour that is not in the table below fails the last test, so a new
 // one cannot be added without its backgrounds being named here.
@@ -7,24 +7,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
+const { tokens, THEMES } = require('./support/themes.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const tokensCss = read('_shared/style-tokens.css');
 const css = (read('app/style/ledger.css') + read('app/style/ledger-additions.css') + read('app/style/ledger-system.css')).replace(/\/\*[\s\S]*?\*\//g, '');
-
-// The custom properties of each theme: the :root blocks, then the dark blocks over them.
-function tokens(theme) {
-  const out = {};
-  const blocks = [...tokensCss.matchAll(/(:root|\[data-theme="dark"\])\s*\{([^}]*)\}/g)];
-  for (const wanted of theme === 'dark' ? [':root', '[data-theme="dark"]'] : [':root']) {
-    for (const [, selector, body] of blocks) {
-      if (selector !== wanted) continue;
-      for (const [, name, value] of body.matchAll(/--([\w-]+)\s*:\s*(#[0-9A-Fa-f]{6})\b/g)) out[name] = value;
-    }
-  }
-  return out;
-}
 
 const channel = c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
@@ -59,9 +47,19 @@ const PAIRS = [
   ['a warning pill', 'neg', 'neg-soft', TEXT],
   ['the current section in the phone dock and the More sheet (11px label)', 'ember', 'panel', TEXT],
   ['the current section in the dock over the page', 'ember', ['panel', 'canvas', 0.9], TEXT],
-  ['the current section in the side bar, on its tint', 'ember', ['ember', 'panel', 0.12], TEXT],
+  ['the current section in the side bar and in Settings, on its tint', 'ember', ['ember', 'panel', 0.12], TEXT],
   ['a transfer badge', 'slate', 'tile', TEXT],
   ['a primary button, the logo mark, the raised Add button', 'on-ember', 'ember', TEXT],
+  ['a tab of the menu over the page', 'ember', 'canvas', TEXT],
+  ['the pressed Spending kind, a slice\u2019s share on its place', 'on-spend', 'spend', TEXT],
+  ['an investment\u2019s place in a chart', 'on-invest', 'invest', TEXT],
+  ['a tick in a list', 'on-accent', 'accent', TEXT],
+  ['what can be pressed, on a card', 'accent-text', 'panel', TEXT],
+  ['what can be pressed, on the page', 'accent-text', 'canvas', TEXT],
+  ['what can be pressed, on a neutral tile', 'accent-text', 'tile', TEXT],
+  ['the icon of what to do this month', 'accent-text', 'accent-soft', TEXT],
+  ['a chosen chip, row or month', 'ink', 'accent-soft', TEXT],
+  ['the second line of a chosen row', 'muted', 'accent-soft', TEXT],
   ['the pressed Income kind', 'on-teal', 'teal', TEXT],
   ['the pressed Transfer kind', 'on-slate', 'slate', TEXT],
   ['the pressed Adjustment kind', 'on-amber', 'amber', TEXT],
@@ -77,20 +75,24 @@ const PAIRS = [
   // line that marks the pace, and the edge of a chip that is pressed.
   ['the edge of a field on a card', 'field-edge', 'panel', SHAPE],
   ['the edge of a field on the page', 'field-edge', 'canvas', SHAPE],
-  ['a bar’s fill on its track', 'teal', 'hair', SHAPE],
+  ['a bar’s fill on its track', 'accent', 'hair', SHAPE],
+  ['spending in a chart on a card', 'spend', 'panel', SHAPE],
+  ['investments in a chart on a card', 'invest', 'panel', SHAPE],
+  ['income in a chart on a card', 'teal', 'panel', SHAPE],
+  ['the icon at the head of an insight', 'accent', 'accent-soft', SHAPE],
   ['an over-budget bar on its track', 'neg', 'hair', SHAPE],
   ['a warning bar on its track', 'amber', 'hair', SHAPE],
   ['a transfer bar on its track', 'slate', 'hair', SHAPE],
   ['the pace line, and the card-coloured edge that parts it from a bar\u2019s fill', 'ink', 'panel', SHAPE],
-  ['the edge of a pressed chip on a card', 'teal', 'panel', SHAPE],
+  ['the edge of a pressed chip on a card', 'accent', 'panel', SHAPE],
   ['the edge of a danger button', 'neg', 'panel', SHAPE],
   ['a ticked checkbox on a card', 'ember', 'panel', SHAPE],
   ['an icon in a success chip (Settings, Recurring)', 'teal', 'teal-soft', SHAPE],
 ];
 
-for (const theme of ['light', 'dark']) {
-  test(`${theme}: every text colour reaches 4.5:1 on each background it is used on, and every icon 3:1`, () => {
-    const t = tokens(theme);
+for (const palette of THEMES) for (const theme of ['light', 'dark']) {
+  test(`${palette}, ${theme}: every text colour reaches 4.5:1 on each background it is used on, and every icon 3:1`, () => {
+    const t = tokens(theme, palette);
     const colour = name => { assert.match(String(t[name]), /^#[0-9A-Fa-f]{6}$/, `--${name} is a colour in the ${theme} theme`); return t[name]; };
     const failures = [];
     for (const [what, text, background, least] of PAIRS) {
@@ -120,21 +122,21 @@ test('no text colour is written as a value in the stylesheet, and every token us
   assert.match(css, /button\.primary\{background:var\(--ember\);border-color:var\(--ember\);color:var\(--on-ember\)/);
   assert.match(css, /\.mark\{[^}]*background:var\(--ember\);color:var\(--on-ember\)/);
   assert.match(css, /\.dock \.fab i\{[^}]*background:var\(--ember\);color:var\(--on-ember\)/);
-  for (const [kind, fill] of [['income', 'teal'], ['spending', 'ember'], ['transfer', 'slate'], ['adjustment', 'amber']]) {
+  for (const [kind, fill] of [['income', 'teal'], ['spending', 'spend'], ['transfer', 'slate'], ['adjustment', 'amber']]) {
     assert.ok(css.includes(`.seg.kinds [data-kind="${kind}"][aria-pressed="true"]{background:var(--${fill});color:var(--on-${fill})}`), kind);
   }
   // A coloured badge has ink for its words; teal as text is the text teal.
   for (const tone of ['positive', 'warning', 'info']) assert.match(css, new RegExp(`\\.badge\\.b-${tone}\\{[^}]*color:var\\(--ink\\)`));   // the one badge's tones (0.46)
   assert.match(css, /\.badge\.b-danger\{background:var\(--neg-soft\);color:var\(--neg\)\}/);
   assert.match(css, /\.pos\{color:var\(--teal-text\)\}/);
-  assert.match(css, /button\.link\{[^}]*color:var\(--teal-text\)/);
+  assert.match(css, /button\.link\{[^}]*color:var\(--accent-text\)/);
   // The shapes in the table are the ones the stylesheet draws with those tokens (0.35).
   assert.match(css, /select,input,textarea\{background:var\(--panel\);border:1px solid var\(--field-edge\)/);
   assert.match(css, /\.bar\{height:8px;background:var\(--hair\)/);
-  assert.match(css, /\.bar i\{[^}]*background:var\(--teal\)\}/);
+  assert.match(css, /\.bar i\{[^}]*background:var\(--accent\)\}/);
   assert.match(css, /\.bar i\.over\{background:var\(--neg\)\}/);
   assert.match(css, /\.bar u\{[^}]*background:var\(--ink\);box-shadow:0 0 0 1px var\(--panel\)\}/);
-  assert.match(css, /\.chips button\[aria-pressed="true"\]\{background:var\(--teal-soft\);border-color:var\(--teal\);color:var\(--ink\);font-weight:600\}/);
+  assert.match(css, /\.chips button\[aria-pressed="true"\]\{background:var\(--accent-soft\);border-color:var\(--accent\);color:var\(--ink\);font-weight:600\}/);
   assert.match(css, /input\[type=checkbox\]\{[^}]*accent-color:var\(--ember\)\}/);
   // The loader's words are ink on a panel, not white on a dimmed page.
   assert.match(tokensCss, /\.forge-wait \{[^}]*background: var\(--panel\);\s*color: var\(--ink\);/);
@@ -148,6 +150,6 @@ test('the design rules hold: ember is the one action colour, and the installed a
   assert.equal(/<meta name="theme-color" content="(#[0-9A-Fa-f]{6})">/.exec(html)[1], light.canvas);
   assert.deepEqual([manifest.theme_color, manifest.background_color], [light.canvas, light.canvas]);
   // The window's bar is dark from the first paint (0.58), before any module has run.
-  assert.ok(html.includes(`if (theme === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '${dark.canvas}');`));
-  assert.ok(main.includes(`const THEME_COLORS = { light: '${light.canvas}', dark: '${dark.canvas}' };`));
+  assert.ok(html.includes(`ember: ['${light.canvas}', '${dark.canvas}']`));
+  assert.ok(main.includes('initThemes();'));
 });

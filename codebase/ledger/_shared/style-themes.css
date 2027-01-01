@@ -1,0 +1,229 @@
+/* =============================================================================
+   LEDGER: the themes (0.96). Ember is in style-tokens.css; each other theme is
+   here, whole: every colour token, in light and in dark, so nothing of Ember is
+   left showing. What each token is for is said in style-tokens.css.
+   tests/themes-frontend.cjs holds every theme to the same list of tokens, to
+   4.5:1 for text and 3:1 for shapes, and to colours that can be told apart.
+============================================================================= */
+
+[data-palette="ocean"] {
+  --ink:          #0E2235;
+  --canvas:       #E8F1F7;
+  --panel:        #FFFFFF;
+  --tile:         #EAF2F8;
+  --hair:         #D3E0EA;
+  --hair-strong:  #B3C8D8;
+  --muted:        #48637A;
+  --field-edge:   #6E8699;
+  --ember:        #0A5FA8;
+  --on-ember:     #FFFFFF;
+  --ember-soft:   #C5DDF2;
+  --accent:       #0B7A99;
+  --on-accent:    #FFFFFF;
+  --accent-text:  #086078;
+  --accent-soft:  #BFE6F2;
+  --spend:        #C1450A;
+  --on-spend:     #FFFFFF;
+  --teal:         #027B71;
+  --on-teal:      #FFFFFF;
+  --teal-text:    #08664F;
+  --teal-soft:    #BDE8DA;
+  --amber:        #8F6A08;
+  --on-amber:     #FFFFFF;
+  --amber-soft:   #F3E4B4;
+  --slate:        #7745B3;
+  --on-slate:     #FFFFFF;
+  --invest:       #4C3201;
+  --on-invest:    #FFFFFF;
+  --neg:          #B8174F;
+  --neg-soft:     #FBDCE6;
+  --row-hover:    rgba(14, 34, 53, .04);
+  --shadow:       0 1px 2px rgba(14, 34, 53, .05), 0 8px 24px -16px rgba(14, 34, 53, .25);
+  --chevron:      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2348637A' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  --calendar:     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2348637A' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E");
+}
+
+[data-palette="ocean"][data-theme="dark"] {
+  --ink:          #DDEBF6;
+  --canvas:       #071521;
+  --panel:        #0E2131;
+  --tile:         #163045;
+  --hair:         #1B3549;
+  --hair-strong:  #2A4A62;
+  --muted:        #93AEC4;
+  --field-edge:   #5F7D95;
+  --ember:        #5FB2F5;
+  --on-ember:     #071521;
+  --ember-soft:   #12385A;
+  --accent:       #38BFE0;
+  --on-accent:    #071521;
+  --accent-text:  #5ACBE8;
+  --accent-soft:  #0B3A4B;
+  --spend:        #EF8160;
+  --on-spend:     #071521;
+  --teal:         #5AD5B3;
+  --on-teal:      #071521;
+  --teal-text:    #5AD5B3;
+  --teal-soft:    #0C3B31;
+  --amber:        #DDB048;
+  --on-amber:     #071521;
+  --amber-soft:   #382C0C;
+  --slate:        #AF9AED;
+  --on-slate:     #071521;
+  --invest:       #E4C162;
+  --on-invest:    #071521;
+  --neg:          #FF8DB0;
+  --neg-soft:     #40152A;
+  --row-hover:    rgba(255, 255, 255, .05);
+  --shadow:       0 1px 2px rgba(0, 0, 0, .4);
+  --chevron:      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2393AEC4' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  --calendar:     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2393AEC4' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E");
+}
+
+[data-palette="plum"] {
+  --ink:          #2A1630;
+  --canvas:       #F5EFF6;
+  --panel:        #FFFFFF;
+  --tile:         #F4EEF6;
+  --hair:         #E4D8E7;
+  --hair-strong:  #CFBBD4;
+  --muted:        #6A5470;
+  --field-edge:   #8C7693;
+  --ember:        #86297A;
+  --on-ember:     #FFFFFF;
+  --ember-soft:   #EBCBE6;
+  --accent:       #7448B5;
+  --on-accent:    #FFFFFF;
+  --accent-text:  #6238A0;
+  --accent-soft:  #E4D6F6;
+  --spend:        #B94B13;
+  --on-spend:     #FFFFFF;
+  --teal:         #227C52;
+  --on-teal:      #FFFFFF;
+  --teal-text:    #1B6643;
+  --teal-soft:    #CBE9D2;
+  --amber:        #916406;
+  --on-amber:     #FFFFFF;
+  --amber-soft:   #F6E2B8;
+  --slate:        #3B56B4;
+  --on-slate:     #FFFFFF;
+  --invest:       #6A4400;
+  --on-invest:    #FFFFFF;
+  --neg:          #C01F45;
+  --neg-soft:     #FBDDE2;
+  --row-hover:    rgba(42, 22, 48, .04);
+  --shadow:       0 1px 2px rgba(42, 22, 48, .05), 0 8px 24px -16px rgba(42, 22, 48, .25);
+  --chevron:      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%236A5470' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  --calendar:     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236A5470' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E");
+}
+
+[data-palette="plum"][data-theme="dark"] {
+  --ink:          #F0E4F3;
+  --canvas:       #170D1B;
+  --panel:        #22152A;
+  --tile:         #30203A;
+  --hair:         #35243F;
+  --hair-strong:  #4B3557;
+  --muted:        #B7A0BF;
+  --field-edge:   #84698F;
+  --ember:        #E58AD6;
+  --on-ember:     #170D1B;
+  --ember-soft:   #4A1F44;
+  --accent:       #B794F2;
+  --on-accent:    #170D1B;
+  --accent-text:  #C3A5F5;
+  --accent-soft:  #3A2860;
+  --spend:        #EB7A48;
+  --on-spend:     #170D1B;
+  --teal:         #72D7A5;
+  --on-teal:      #170D1B;
+  --teal-text:    #72D7A5;
+  --teal-soft:    #17391F;
+  --amber:        #E0AE45;
+  --on-amber:     #170D1B;
+  --amber-soft:   #3B2C0C;
+  --slate:        #8CA8F9;
+  --on-slate:     #170D1B;
+  --invest:       #F0BC5B;
+  --on-invest:    #170D1B;
+  --neg:          #FF8C9C;
+  --neg-soft:     #451823;
+  --row-hover:    rgba(255, 255, 255, .05);
+  --shadow:       0 1px 2px rgba(0, 0, 0, .4);
+  --chevron:      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23B7A0BF' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  --calendar:     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B7A0BF' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E");
+}
+
+[data-palette="graphite"] {
+  --ink:          #1A1B1D;
+  --canvas:       #EEEEEF;
+  --panel:        #FFFFFF;
+  --tile:         #F0F0F1;
+  --hair:         #DCDCDE;
+  --hair-strong:  #BFC0C3;
+  --muted:        #5B5D62;
+  --field-edge:   #7C7E84;
+  --ember:        #3A3D43;
+  --on-ember:     #FFFFFF;
+  --ember-soft:   #D9DADD;
+  --accent:       #566070;
+  --on-accent:    #FFFFFF;
+  --accent-text:  #454E5C;
+  --accent-soft:  #DADEE5;
+  --spend:        #951D03;
+  --on-spend:     #FFFFFF;
+  --teal:         #106852;
+  --on-teal:      #FFFFFF;
+  --teal-text:    #106852;
+  --teal-soft:    #D0E6D6;
+  --amber:        #8C6913;
+  --on-amber:     #FFFFFF;
+  --amber-soft:   #EFE3C2;
+  --slate:        #356DB0;
+  --on-slate:     #FFFFFF;
+  --invest:       #8E670D;
+  --on-invest:    #FFFFFF;
+  --neg:          #BE2340;
+  --neg-soft:     #F8DCE0;
+  --row-hover:    rgba(26, 27, 29, .04);
+  --shadow:       0 1px 2px rgba(26, 27, 29, .05), 0 8px 24px -16px rgba(26, 27, 29, .25);
+  --chevron:      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%235B5D62' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  --calendar:     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235B5D62' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E");
+}
+
+[data-palette="graphite"][data-theme="dark"] {
+  --ink:          #EAEAEC;
+  --canvas:       #101112;
+  --panel:        #1A1B1D;
+  --tile:         #27282B;
+  --hair:         #2C2D30;
+  --hair-strong:  #414347;
+  --muted:        #A5A7AC;
+  --field-edge:   #74767C;
+  --ember:        #D3D5DA;
+  --on-ember:     #101112;
+  --ember-soft:   #3A3C40;
+  --accent:       #A7B3C6;
+  --on-accent:    #101112;
+  --accent-text:  #B5C0D1;
+  --accent-soft:  #2F3743;
+  --spend:        #D97842;
+  --on-spend:     #101112;
+  --teal:         #82BFA2;
+  --on-teal:      #101112;
+  --teal-text:    #82BFA2;
+  --teal-soft:    #1E3826;
+  --amber:        #D5B158;
+  --on-amber:     #101112;
+  --amber-soft:   #37300F;
+  --slate:        #5C9EE4;
+  --on-slate:     #101112;
+  --invest:       #F0C976;
+  --on-invest:    #101112;
+  --neg:          #FF8B98;
+  --neg-soft:     #42191F;
+  --row-hover:    rgba(255, 255, 255, .05);
+  --shadow:       0 1px 2px rgba(0, 0, 0, .4);
+  --chevron:      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23A5A7AC' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  --calendar:     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A5A7AC' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E");
+}

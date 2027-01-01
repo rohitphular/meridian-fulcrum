@@ -57,7 +57,7 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 @media(max-width:399px){dialog.outbox{padding:14px}}
 /* bulk edit, undo and faster entry (0.34) */
 /* The toast's own button (Undo): a full 44px target beside the text, before the dismiss button. */
-.toast #msgAction{width:auto;padding:0 12px;margin:-10px 0;color:var(--teal-text);font-weight:600;border-radius:10px}
+.toast #msgAction{width:auto;padding:0 12px;margin:-10px 0;color:var(--accent-text);font-weight:600;border-radius:10px}
 .toast #msgAction:hover{background:var(--row-hover)}
 /* The bar over a selection stays in sight under the header while the rows scroll. */
 .tx-sel{position:sticky;top:calc(var(--sat) + 66px);z-index:10;display:flex;flex-direction:column;gap:8px;padding:12px;margin-bottom:12px;border:1px solid var(--hair-strong);border-radius:14px;background:var(--panel);box-shadow:var(--shadow)}
@@ -73,7 +73,7 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 /* A row of a selection: one label, so the whole row is the tick's target. */
 .row.tx-pick{cursor:pointer;gap:8px;padding-left:0;border-radius:8px;font:inherit;color:inherit}
 .row.tx-pick:hover{background:var(--row-hover)}
-.row.tx-pick.on{background:color-mix(in srgb,var(--teal) 10%,transparent)}
+.row.tx-pick.on{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .row.tx-pick.off{cursor:default}
 .row.tx-pick.off .t,.row.tx-pick.off .amt{color:var(--muted);font-weight:500}
 .row.tx-pick .body,.row.tx-pick .t{display:block}
@@ -83,7 +83,7 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 .row .m.tx-why{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .day+.row.tx-pick{border-top:0}
 /* What a payee filled in, and a date kept from the last entry: said where it happened, with the way back. */
-.add-filled{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 0;font-size:var(--text-base);color:var(--teal-text)}
+.add-filled{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 0;font-size:var(--text-base);color:var(--accent-text)}
 .add-filled .ic{width:16px;height:16px}
 .add-filled>span{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
 .add-filled button.link,.add-kept button.link{min-height:44px;padding:0 10px;font-size:var(--text-md)}
@@ -302,7 +302,7 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
   .set-nav button{min-height:44px;padding:8px 12px;border-radius:10px;color:var(--muted)}
   .set-nav button+button{box-shadow:none}
   .set-nav button:hover{color:var(--ink)}
-  .set-nav button[aria-current="true"]{background:color-mix(in srgb,var(--ember) 12%,transparent);color:var(--ember)}
+  .set-nav button[aria-current="true"]{background:color-mix(in srgb,var(--ember) 12%,var(--panel));color:var(--ember)}
   .set-nav button>.ic:first-child{width:20px;height:20px;padding:0;border-radius:0;background:none}
   .set-l{font-size:var(--text-lg);font-weight:500}
   .set-nav button[aria-current="true"] .set-l{font-weight:600}
@@ -393,10 +393,10 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .combo-l button{justify-content:flex-start;gap:10px;text-align:left;border:0;background:none;padding:6px 10px;min-height:44px;width:100%;flex:none;font-weight:400;border-radius:8px}
 .combo-l button>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .combo-l button:hover,.combo-l button.at{background:var(--row-hover)}
-.combo-l button[aria-selected="true"]{background:var(--teal-soft);font-weight:600}
+.combo-l button[aria-selected="true"]{background:var(--accent-soft);font-weight:600}
 .combo-l .tick{flex:0 0 20px;height:20px;border:1.5px solid var(--field-edge);border-radius:5px;display:grid;place-items:center;color:transparent}
 .combo-l .tick .ic{width:16px;height:16px}
-.combo-l [aria-checked="true"] .tick{background:var(--teal);border-color:var(--teal);color:var(--on-teal)}
+.combo-l [aria-checked="true"] .tick{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 /* A way out of a field's hint (Add a project, 0.69): on the line of its words, with the room below it to be pressed. */
 .hint>button.link[data-new-project]{display:inline-flex;align-items:flex-start;vertical-align:top;min-height:44px;margin-bottom:-14px;padding-block:0;font-size:inherit;line-height:inherit}
 
@@ -411,8 +411,8 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .plan-fig dd{margin:2px 0 0}
 .plan-fig b{display:block;font:700 var(--text-2xl) var(--grotesk);font-variant-numeric:tabular-nums}
 .plan-fig small{color:var(--muted);font-size:var(--text-sm)}
-.plan-do{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--teal-soft);font-weight:600}
-.plan-do svg{flex:none;width:20px;height:20px;margin-top:1px;color:var(--teal-text)}
+.plan-do{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--accent-soft);font-weight:600}
+.plan-do svg{flex:none;width:20px;height:20px;margin-top:1px;color:var(--accent-text)}
 .plan-set{display:grid;grid-template-columns:minmax(0,1fr);gap:12px 24px;margin-bottom:8px}
 .plan-set .field{margin:0;min-width:0}
 .plan-set select{width:100%;max-width:640px}

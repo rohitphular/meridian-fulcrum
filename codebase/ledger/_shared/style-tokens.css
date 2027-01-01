@@ -3,7 +3,7 @@
    Shared across all forge modules. Link this file from every module's index.html.
    Do not duplicate these variables inside a module's own <style> block.
 ============================================================================= */
-:root {
+:root, [data-palette="ember"] {
   color-scheme: light;
 
   --ink:         #16202C;
@@ -15,6 +15,17 @@
   --ember:       #B93F23;
   --on-ember:    #FFFFFF;
   --ember-soft:  #F4C9BC;
+  /* What can be pressed, what is chosen, how far along a bar is. In Ember it is the teal of money in; a theme
+     may part the two (style-themes.css, 0.96). */
+  --accent:      #0C8475;
+  --on-accent:   #FFFFFF;
+  --accent-text: #0A6B60;
+  --accent-soft: #BFE7E1;
+  /* Money, the same on every screen and in every chart: spending, income (teal), debt and transfers (slate), investments. */
+  --spend:       #B93F23;
+  --on-spend:    #FFFFFF;
+  --invest:      #9A6412;
+  --on-invest:   #FFFFFF;
   --teal:        #0C8475;  /* fills, bars and icons */
   --on-teal:     #FFFFFF;
   --teal-text:   #0A6B60;  /* teal as the colour of text */
@@ -57,6 +68,14 @@
   --ember:       #F07055;
   --on-ember:    #0D1117;
   --ember-soft:  #3D1E14;
+  --accent:      #26C0B0;
+  --on-accent:   #0D1117;
+  --accent-text: #26C0B0;
+  --accent-soft: #0C3534;
+  --spend:       #F07055;
+  --on-spend:    #0D1117;
+  --invest:      #E0A84A;
+  --on-invest:   #0D1117;
   --teal:        #26C0B0;
   --on-teal:     #0D1117;
   --teal-text:   #26C0B0;
@@ -136,7 +155,7 @@
 }
 
 /* Ledger additions: two more accents, elevation, and phone safe areas. */
-:root {
+:root, [data-palette="ember"] {
   --amber:      #9A6412;
   --on-amber:   #FFFFFF;
   --amber-soft: #F6E3BF;

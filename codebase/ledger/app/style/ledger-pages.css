@@ -26,7 +26,7 @@
   .crumbs li{display:none}
   .crumbs li:nth-last-child(2){display:flex}
   .crumbs li:nth-last-child(2)::before{content:none}
-  .crumbs li:nth-last-child(2) a{margin:-6px 0 -4px -8px;padding-right:12px;color:var(--teal-text);font-weight:600}
+  .crumbs li:nth-last-child(2) a{margin:-6px 0 -4px -8px;padding-right:12px;color:var(--accent-text);font-weight:600}
   .crumbs li:nth-last-child(2) a::before{content:'\2039';margin-right:6px;font-size:var(--text-xl);line-height:1}
 }
 
@@ -124,7 +124,7 @@
 .seg.cat-types button{min-height:44px;padding:0 18px;font-size:var(--text-md);font-weight:600;white-space:nowrap}
 @media(min-width:1500px){.seg.cat-types button{padding:0 28px;font-size:var(--text-lg)}}
 .seg.cat-types [data-kind="income"][aria-pressed="true"]{background:var(--teal);color:var(--on-teal)}
-.seg.cat-types [data-kind="spending"][aria-pressed="true"]{background:var(--ember);color:var(--on-ember)}
+.seg.cat-types [data-kind="spending"][aria-pressed="true"]{background:var(--spend);color:var(--on-spend)}
 .seg.cat-types [data-kind="transfer"][aria-pressed="true"]{background:var(--slate);color:var(--on-slate)}
 .seg.cat-types [data-kind="adjustment"][aria-pressed="true"]{background:var(--amber);color:var(--on-amber)}
 /* Under 1100px the types have a row of their own, in equal segments; the search and the button follow. */
@@ -218,7 +218,7 @@ button.lk.hero-main,button.lk.hero-side{display:block;padding:8px 10px;margin:-8
 a.in{font-weight:700;color:var(--ink);text-decoration:underline;text-decoration-color:var(--muted);text-underline-offset:3px;border-radius:3px}
 a.in:focus-visible{outline:2px solid var(--ember);outline-offset:1px}
 /* The four figures: the icon, the amount and the month before; beside them a column for each month, the shown one filled. */
-.k-spending{--k:var(--ember)}.k-income{--k:var(--teal)}.k-debt{--k:var(--slate)}.k-invest{--k:var(--amber)}
+.k-spending{--k:var(--spend)}.k-income{--k:var(--teal)}.k-debt{--k:var(--slate)}.k-invest{--k:var(--invest)}
 .card.home-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:0;overflow:hidden}
 .ht{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 18px 12px 12px;min-width:0}
 .ht:nth-child(even){border-left:1px solid var(--hair)}.ht:nth-child(n+3){border-top:1px solid var(--hair)}
@@ -288,14 +288,14 @@ dialog.drawer::backdrop{background:rgba(10,14,20,.5)}
 #moreCcyText{color:var(--muted)}
 .switch{flex:none;width:44px;height:26px;border-radius:13px;background:var(--field-edge);position:relative}
 .switch:before{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--panel)}
-[aria-checked="true"]>.switch{background:var(--teal)}[aria-checked="true"]>.switch:before{left:21px}
+[aria-checked="true"]>.switch{background:var(--accent)}[aria-checked="true"]>.switch:before{left:21px}
 dialog.months{position:fixed;inset:var(--mp-top,72px) auto auto clamp(12px,calc(var(--mp-mid,50vw) - 160px),calc(100vw - 332px));width:320px;max-width:none;margin:0;padding:14px;border:1px solid var(--hair);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);overflow:auto;overscroll-behavior:contain}
 dialog.months::backdrop{background:transparent}
 .mp-year{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.mp-year b{font:700 var(--text-2xl)/1 var(--grotesk);font-variant-numeric:tabular-nums}
 .mp-year button:disabled,.mp-grid button:disabled{background:none;border-color:transparent;opacity:.4}
 .mp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .mp-grid button{min-height:48px;padding:0}
-.mp-grid button[aria-current]{background:var(--teal-soft);border-color:var(--teal);font-weight:700}
+.mp-grid button[aria-current]{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
 .mp-now{width:100%;margin-top:12px}
 @media(max-width:719px){
   dialog.months{inset:auto 0 0 0;width:100vw;max-height:100dvh;border-width:1px 0 0;border-radius:20px 20px 0 0;padding:16px max(16px,var(--sar)) calc(16px + var(--sab)) max(16px,var(--sal))}
@@ -316,3 +316,16 @@ dialog.months::backdrop{background:transparent}
 @media(max-width:719px){.subnav{margin:-4px calc(-1*max(16px,var(--sar))) 12px calc(-1*max(16px,var(--sal)));padding:0 max(12px,var(--sar)) 0 max(12px,var(--sal))}.subnav .ic{display:none}.subnav button{padding:0 12px}.app:has(#view .form-card) .subnav{display:none}}
 @media(max-width:359px){.subnav{margin-left:-12px;margin-right:-12px;padding:0 6px}}
 @media print{.subnav{display:none}}
+
+/* Settings, Appearance (0.96): the mode and the theme. A sample wears the theme it is of, by its own data-palette. */
+.look{display:grid;gap:16px;max-width:560px}
+.look>div{display:grid;grid-template-columns:minmax(90px,140px) minmax(0,1fr);gap:8px 16px;align-items:center}
+.look>div>span{color:var(--muted)}
+.swatch{flex:none;display:flex;gap:3px;padding:5px;border-radius:8px;border:1px solid var(--hair-strong);background:var(--canvas)}
+.swatch i{width:12px;height:12px;border-radius:4px;background:var(--ember)}
+.swatch i:nth-child(2){background:var(--teal)}
+.swatch i:nth-child(3){background:var(--slate)}
+.swatch i:nth-child(4){background:var(--invest)}
+.combo>.combo-b:has(>.swatch){gap:10px}
+.combo-l button[role="radio"][aria-checked="true"]{background:var(--accent-soft);font-weight:600}
+@media(max-width:479px){.look>div{grid-template-columns:minmax(0,1fr)}}

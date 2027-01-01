@@ -27,7 +27,7 @@ function insightFlowView_(f, id) {
   const rows = insightSpendRows_(f, listed.pieceOf);
   const series = [
     { key: 'income', label: 'Income', slot: INSIGHT_SLOT_MAIN, type: 'bar' },
-    { key: 'spending', label: 'Spending', slot: INSIGHT_SLOT_SECOND, type: 'bar' },
+    { key: 'spending', label: 'Spending', slot: INSIGHT_SLOT_SPEND, type: 'bar' },
     { key: 'left', label: 'Left over', slot: INSIGHT_SLOT_LINE, type: 'line' },
   ];
   const words = subtypeWords_(f.cardKinds);
@@ -51,7 +51,7 @@ function insightFlowView_(f, id) {
         const drill = flow.spending > 0 ? root + '/' + flow.month : '';
         return {
           key: flow.month, label: bucket.label, sub: bucket.sub, gap: false, gap_text: '', drill: drill, values: [flow.income, flow.spending, flow.left],
-          tip: insTip_(bucket.name, [['Income', whole(flow.income), INSIGHT_SLOT_MAIN], ['Spending', whole(flow.spending), INSIGHT_SLOT_SECOND], ['Left over', whole(flow.left), INSIGHT_SLOT_LINE], ['Savings rate', rateOf(flow)]],
+          tip: insTip_(bucket.name, [['Income', whole(flow.income), INSIGHT_SLOT_MAIN], ['Spending', whole(flow.spending), INSIGHT_SLOT_SPEND], ['Left over', whole(flow.left), INSIGHT_SLOT_LINE], ['Savings rate', rateOf(flow)]],
             drill === '' ? '' : 'Select to see what the spending was.'),
         };
       }),
@@ -273,7 +273,7 @@ function insightDebtView_(f) {
     return { key: months[i], label: named.label, sub: named.sub, gap: false, gap_text: '', drill: drill, values: values, tip: insTip_(named.name, rowsOf(), drill === '' ? '' : 'Select to see each debt.') };
   };
   const tipRows = function(i) {
-    return (worths[i].gap ? [] : [['Owed', whole(worths[i].owed), INSIGHT_SLOT_THIRD]]).concat(flows[i].gap ? [] : [['Repaid', repaidText(flows[i]), INSIGHT_SLOT_MAIN], ['Interest and fees', whole(costOf(flows[i])), INSIGHT_SLOT_SECOND]]);
+    return (worths[i].gap ? [] : [['Owed', whole(worths[i].owed), INSIGHT_SLOT_THIRD]]).concat(flows[i].gap ? [] : [['Repaid', repaidText(flows[i]), INSIGHT_SLOT_MAIN], ['Interest and fees', whole(costOf(flows[i])), INSIGHT_SLOT_SPEND]]);
   };
   nodes[root] = insNode_(root, crumb, {
     headline: card.lines.length > 0 && last !== null ? card.lines[0].text : 'There is no figure for what was owed in these ' + unit.many + '.',
@@ -293,7 +293,7 @@ function insightDebtView_(f) {
     stats: stats, tabs: tabs(paidId), notes: notes, table: table,
     chart: {
       kind: 'xy', label: 'What was repaid and what the debt cost ' + unit.each, hint: '',
-      series: [{ key: 'repaid', label: 'Repaid', slot: INSIGHT_SLOT_MAIN, type: 'bar' }, { key: 'cost', label: 'Interest and fees', slot: INSIGHT_SLOT_SECOND, type: 'bar' }],
+      series: [{ key: 'repaid', label: 'Repaid', slot: INSIGHT_SLOT_MAIN, type: 'bar' }, { key: 'cost', label: 'Interest and fees', slot: INSIGHT_SLOT_SPEND, type: 'bar' }],
       buckets: flows.map(function(flow, i) { return bucket(i, flow.gap, [flow.gap || flow.repaid === null || flow.repaid === undefined ? null : flow.repaid, flow.gap ? null : costOf(flow)], function() { return tipRows(i); }, drillOf(worths[i])); }),
     },
   });

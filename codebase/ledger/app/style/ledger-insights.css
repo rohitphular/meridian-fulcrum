@@ -9,10 +9,10 @@
    of what a mark is: it is named beside the mark or in the legend, and places
    1, 4 and 5 are hatched, dotted or lined as well (core/charts-bars.js). */
 .ch-s0{--c:var(--teal);--on-c:var(--on-teal)}
-.ch-s1{--c:var(--amber);--on-c:var(--on-amber)}
+.ch-s1{--c:var(--invest);--on-c:var(--on-invest)}
 .ch-s2{--c:var(--slate);--on-c:var(--on-slate)}
 .ch-s3{--c:var(--ink);--on-c:var(--panel)}
-.ch-s4{--c:var(--ember);--on-c:var(--on-ember)}
+.ch-s4{--c:var(--spend);--on-c:var(--on-spend)}
 .ch-s5{--c:var(--muted);--on-c:var(--panel)}
 
 /* ── The page ─────────────────────────────────────────────────────────────── */
@@ -25,7 +25,7 @@
 .ins-wait{min-height:120px}
 
 .ins-head{display:flex;align-items:flex-start;gap:14px;margin:4px 0 16px}
-.ins-head>.chip{width:44px;height:44px;border-radius:14px;margin-top:2px;--c:var(--teal);--cb:var(--teal-soft)}
+.ins-head>.chip{width:44px;height:44px;border-radius:14px;margin-top:2px;--c:var(--accent);--cb:var(--accent-soft)}
 .ins-head-t{min-width:0;flex:1 1 auto}
 .ins-headline{font:600 var(--text-4xl)/1.3 var(--grotesk);letter-spacing:-.01em;margin:0;overflow-wrap:break-word;outline-offset:4px}
 .ins-desc{margin:6px 0 0;font-size:var(--text-md)}
@@ -58,8 +58,8 @@
 .ins-beside .ins-table th.n,.ins-beside .ins-table td.n{width:1%}
 .ins-table tbody tr:hover th{background:var(--row-hover)}
 .ins-table tbody tr.drill{cursor:pointer}
-.ins-table tbody tr.sel th,.ins-table tbody tr.sel td{background:var(--teal-soft)}
-.ins-table tbody tr.sel th{box-shadow:inset 3px 0 0 var(--teal)}
+.ins-table tbody tr.sel th,.ins-table tbody tr.sel td{background:var(--accent-soft)}
+.ins-table tbody tr.sel th{box-shadow:inset 3px 0 0 var(--accent)}
 .ins-sort{border:0;background:none;border-radius:6px;width:100%;min-height:44px;padding:6px 10px;justify-content:flex-start;font:600 var(--text-base) var(--grotesk);color:var(--muted)}
 th.n .ins-sort{justify-content:flex-end}
 .ins-sort:hover{color:var(--ink)}

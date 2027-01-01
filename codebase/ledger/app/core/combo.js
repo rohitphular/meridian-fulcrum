@@ -1,10 +1,10 @@
 import { esc } from './utils.js';
 import { icon } from './ui.js';
 
-// The two fields that open a list of their own over the page (0.66), drawn
+// The fields that open a list of their own over the page (0.66), drawn
 // and opened in one place so that they look and behave the same wherever they
-// are: a name to type or to pick (`nameField`), and several to tick
-// (`tickField`). Both look like the app's dropdowns.
+// are: a name to type or to pick (`nameField`), several to tick
+// (`tickField`) and one of a few with a sample (`sampleField`). Both look like the app's dropdowns.
 //
 // A name field is a text field first: what is typed is its value, and picking
 // a name types it (an `input` and a `change`, as by hand), so the screen it is
@@ -31,6 +31,15 @@ export function tickField(id, label, hint, people, data) {
   return `<div class="combo"><button type="button" class="combo-b" id="${esc(id)}Open" data-ticks aria-expanded="false" aria-controls="${esc(id)}" aria-labelledby="${esc(label)} ${esc(id)}Said" aria-describedby="${esc(hint)}"><span id="${esc(id)}Said">${esc(tickedText(people))}</span></button>`
     + `<div class="combo-l" id="${esc(id)}" role="group" aria-labelledby="${esc(label)}" hidden>${people.map(one =>
       `<button type="button" role="checkbox" aria-checked="${one.on}" data-${data}="${esc(one.key)}"><span class="tick" aria-hidden="true">${icon('check')}</span><span>${esc(one.label)}</span></button>`).join('')}</div></div>`;
+}
+
+// One of a few, each with something to see before its name (0.96: a theme and its colours). `options` is
+// [{ key, label, sample }], `sample` being markup; a press on one is the screen's to answer (`data-${data}`).
+export function sampleField(id, label, options, value, data) {
+  const shown = options.find(one => one.key === value) ?? options[0];
+  return `<div class="combo"><button type="button" class="combo-b" id="${esc(id)}" data-ticks aria-expanded="false" aria-controls="${esc(id)}List" aria-labelledby="${esc(label)} ${esc(id)}Said">${shown.sample}<span id="${esc(id)}Said">${esc(shown.label)}</span></button>`
+    + `<div class="combo-l" id="${esc(id)}List" role="radiogroup" aria-labelledby="${esc(label)}" hidden>${options.map(one =>
+      `<button type="button" role="radio" aria-checked="${one.key === shown.key}" data-${data}="${esc(one.key)}">${one.sample}<span>${esc(one.label)}</span></button>`).join('')}</div></div>`;
 }
 
 // Those ticked, by name, as the closed field says them.

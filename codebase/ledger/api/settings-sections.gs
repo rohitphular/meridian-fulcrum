@@ -6,7 +6,7 @@
 // =============================================================================
 
 // Every card the Settings screen can draw, by the key the page knows it by.
-const SETTINGS_CARDS = ['preferences', 'rates', 'sync', 'import', 'reset', 'security', 'connection', 'problems'];
+const SETTINGS_CARDS = ['preferences', 'appearance', 'rates', 'sync', 'import', 'reset', 'security', 'connection', 'problems'];
 function settingsCards_() { return SETTINGS_CARDS.slice(); }
 
 // Where the other screens send the user for one thing in Settings: the section
@@ -21,7 +21,7 @@ function settingsMoved_() { return { people: 'beneficiaries' }; }
 // what the list shows (a test holds every label to that).
 function settingsSectionDefs_() {
   return [
-    { key: 'general',  label: 'General',  icon: 'sliders', cards: ['preferences'] },
+    { key: 'general',  label: 'General',  icon: 'sliders', cards: ['preferences', 'appearance'] },
     { key: 'rates',    label: 'Rates',    icon: 'coins',   cards: ['rates'] },
     { key: 'data',     label: 'Data',     icon: 'db',      cards: ['sync', 'import', 'reset'] },
     { key: 'security', label: 'Security', icon: 'lock',    cards: ['security'] },
@@ -49,6 +49,7 @@ function settingsSections_(summaries, absent) {
 function settingsCardWords_() {
   return {
     preferences: { title: 'Preferences' },
+    appearance:  { title: 'Appearance', mode_label: 'Mode', theme_label: 'Theme' },   // kept on the device (app/core/themes.js)
     rates:       { title: 'Exchange rates', as_of_label: 'Latest rates', latest_title: 'What each currency is worth', daily_label: 'Turn on the daily fetch', daily_row_label: 'Daily fetch', missing_label: 'Dates with no rate' },
     security: {
       title: 'Lock and sign-in',

@@ -423,9 +423,9 @@ test('the screen keeps to the page\u2019s rules: one stylesheet of its own from 
   // Side by side only from 1280px.
   assert.ok(css.includes('@media(min-width:1280px){.ins-main.ins-beside{grid-template-columns:minmax(50%,1fr) minmax(40%,max-content)}}'));
   assert.ok(css.includes('@media(prefers-reduced-motion:reduce){') && css.includes('animation:none'));
-  // Red is for a warning or a figure below nothing only; ember for nothing here but its palette place.
+  // Red is for a warning or a figure below nothing only; spending has its palette place, the brand colour none.
   assert.equal(count(css, 'var(--neg)'), 0);
-  assert.equal(count(css, 'var(--ember)'), 1);
+  assert.equal(count(css, 'var(--ember)'), 0);
   // The tooltip never takes the pointer, so it cannot sit between a finger and a mark.
   assert.ok(rule('.ch-tip').includes('pointer-events:none'));
 });

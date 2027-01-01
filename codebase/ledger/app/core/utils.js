@@ -8,7 +8,7 @@ export { el, esc };
 // server the field has none.
 export const maxLength = (limits, key) => (Number.isInteger(limits?.[key]) && limits[key] > 0 ? ` maxlength="${limits[key]}"` : '');
 
-// Remembered on this device: lg_theme, lg_section.
+// Remembered on this device: lg_theme, lg_palette, lg_section.
 export const store = createStore('lg', storageOf('localStorage'));
 
 // Where the app was opened from: 'local' on this computer, 'phone' anywhere

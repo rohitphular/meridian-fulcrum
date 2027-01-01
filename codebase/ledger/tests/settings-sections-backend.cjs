@@ -56,7 +56,7 @@ test('every card of Settings is in exactly one section, and every section draws 
   assert.deepEqual(placed.slice().sort(), cards.slice().sort());
   assert.equal(new Set(placed).size, placed.length, 'no card is in two sections');
   assert.deepEqual(Object.fromEntries(data.sections.map(section => [section.key, section.cards])), {
-    general: ['preferences'], rates: ['rates'], data: ['sync', 'import', 'reset'], security: ['security'], about: ['connection', 'problems'],
+    general: ['preferences', 'appearance'], rates: ['rates'], data: ['sync', 'import', 'reset'], security: ['security'], about: ['connection', 'problems'],
   });
   // The page draws exactly these cards: its list and the server's are the same.
   const page = /const CARDS = \{([\s\S]*?)\n\};/.exec(read('app/sections/settings.js'))[1];
@@ -68,7 +68,7 @@ test('every card of Settings is in exactly one section, and every section draws 
 test('a section left with no card is not sent', () => {
   const s = setup();
   const some = plain(s.runtime.ctx.settingsSections_({}, ['sync']));
-  assert.deepEqual(some.map(section => [section.key, section.cards]), [['general', ['preferences']], ['rates', ['rates']], ['data', ['import', 'reset']], ['security', ['security']], ['about', ['connection', 'problems']]]);
+  assert.deepEqual(some.map(section => [section.key, section.cards]), [['general', ['preferences', 'appearance']], ['rates', ['rates']], ['data', ['import', 'reset']], ['security', ['security']], ['about', ['connection', 'problems']]]);
   assert.deepEqual(plain(s.runtime.ctx.settingsSections_({}, Array.from(s.runtime.ctx.settingsCards_()))), []);
   // A line that was not given is empty, never the word undefined.
   assert.deepEqual(some.map(section => section.summary), ['', '', '', '', '']);
@@ -77,19 +77,19 @@ test('a section left with no card is not sent', () => {
 test('the line under each section says what is in it now', () => {
   const s = setup();
   const lines = () => Object.fromEntries(s.view('view_settings').sections.map(section => [section.key, section.summary]));
-  assert.deepEqual(lines(), { general: 'GBP \u00b7 Europe/London', rates: 'No rates yet', data: '0 transactions in the sheet', security: 'Lock, session and sign-in', about: 'Version 0.95 \u00b7 no problems' });
+  assert.deepEqual(lines(), { general: 'GBP \u00b7 Europe/London', rates: 'No rates yet', data: '0 transactions in the sheet', security: 'Lock, session and sign-in', about: 'Version 0.96 \u00b7 no problems' });
   withRates(s);
   s.post({ action: 'create_beneficiary', beneficiary_value: 'Asha' });
   const bank = s.post({ action: 'create_account', name: 'Bank', subtype_key: 'current', institution: '', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-12-01', opening_balance: '100' }).id;
   s.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: bank, from_amount: '4', occurred_at: '2026-12-10T12:00' });
   s.post({ action: 'log_client_error', message: 'TypeError: x', stack: '', version: '0.54', section: 'home', kind: 'render', viewport: '375x812', online: true, agent: 'test', occurred_at: '2026-12-21T11:00:00.000Z' });
-  assert.deepEqual(lines(), { general: 'GBP \u00b7 Europe/London', rates: 'As of Mon 21 Dec 2026', data: '1 transaction in the sheet', security: 'Lock, session and sign-in', about: 'Version 0.95 \u00b7 1 problem' });
+  assert.deepEqual(lines(), { general: 'GBP \u00b7 Europe/London', rates: 'As of Mon 21 Dec 2026', data: '1 transaction in the sheet', security: 'Lock, session and sign-in', about: 'Version 0.96 \u00b7 1 problem' });
 });
 
 test('the cards the page used to name are named by the server, and Security says what sign-in takes', () => {
   const s = setup();
   const words = s.view('view_settings').card_words;
-  assert.deepEqual(Object.keys(words).sort(), ['connection', 'preferences', 'rates', 'security']);
+  assert.deepEqual(Object.keys(words).sort(), ['appearance', 'connection', 'preferences', 'rates', 'security']);
   assert.deepEqual([words.preferences.title, words.rates.title, words.security.title, words.connection.title], ['Preferences', 'Exchange rates', 'Lock and sign-in', 'Connection']);
   assert.deepEqual(words.security.rows, [{ label: 'Authenticator code', text: 'Off' }]);
   assert.deepEqual([words.security.session_label, words.security.lock_label], ['Session', 'Lock now']);
@@ -151,8 +151,8 @@ test('Import is in Data, and Back from an import opened in Settings goes to that
 });
 
 test('the version is 0.54, in the backend, the page and the worker', () => {
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.95';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.95';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.95';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.95');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.96';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.96';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.96';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.96');
 });

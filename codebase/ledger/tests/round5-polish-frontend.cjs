@@ -19,13 +19,7 @@ const insights = bare(read('app/style/ledger-insights.css'));
 const all = bare(read('app/style/ledger.css') + read('app/style/ledger-additions.css')) + system + insights;
 
 // The tokens of a theme, as contrast-frontend.cjs reads them.
-function tokens(theme) {
-  const css = bare(read('_shared/style-tokens.css'));
-  const out = {};
-  const blocks = [...css.matchAll(theme === 'dark' ? /\[data-theme="dark"\]\s*\{([^}]*)\}/g : /:root\s*\{([^}]*)\}/g)];
-  for (const block of blocks) for (const match of block[1].matchAll(/--([\w-]+)\s*:\s*(#[0-9A-Fa-f]{6})/g)) out[match[1]] = match[2];
-  return out;
-}
+const { tokens } = require('./support/themes.cjs');
 function contrast(a, b) {
   const light = hex => {
     const [r, g, b2] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));

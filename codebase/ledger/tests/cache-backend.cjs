@@ -47,7 +47,7 @@ test('ping makes no Spreadsheet call at all: one read of the properties and one 
   const w = world();
   w.get('ping');
   const { answer, services } = w.cost(() => w.get('ping'));
-  assert.equal(answer.data.version, '0.95');
+  assert.equal(answer.data.version, '0.96');
   assert.deepEqual([services.sheet, services.props_read, services.props_write, services.cache_read, services.cache_write], [0, 1, 0, 1, 0]);
 });
 

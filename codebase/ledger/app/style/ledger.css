@@ -1,5 +1,5 @@
 /* Ledger styles. Tokens come from _shared/style-tokens.css. The second half is ledger-additions.css, loaded after this file.
-   Colour roles: ember is for actions and the current section only; --neg is for warnings; money is ink.
+   Colour roles: --ember, the brand colour of the theme, is for actions and the current section only; --accent for what can be pressed or is chosen; --neg for warnings; money is ink, and --spend, --teal (income), --slate (debt) and --invest where it is a shape.
    Layout: phone first. Bottom dock under 720px, icon rail to 1100px, full sidebar above.
    Width (0.39): a section's body is as wide as the window lets it be. Lists, tables, charts and tiles stretch
    (tiles gain columns); a form keeps --form, from the left edge; a line of prose keeps its measure (.sub). */
@@ -74,7 +74,7 @@ select:focus,input:focus,textarea:focus,button:focus-visible,.tap:focus-visible,
 button{display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;border-radius:10px;border:1px solid var(--hair-strong);background:var(--panel);padding:9px 14px;min-height:44px;font-size:var(--text-lg);font-weight:500}
 button.primary{background:var(--ember);border-color:var(--ember);color:var(--on-ember);font-weight:600}
 button.danger{color:var(--neg);border-color:var(--neg)}
-button.link{border:0;background:none;color:var(--teal-text);padding:6px 4px;min-height:32px;font-size:var(--text-base);gap:4px}
+button.link{border:0;background:none;color:var(--accent-text);padding:6px 4px;min-height:32px;font-size:var(--text-base);gap:4px}
 button.link .ic{width:16px;height:16px}
 .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .ctl>input,.ctl>select{flex:1 1 150px}
@@ -85,7 +85,7 @@ button.link .ic{width:16px;height:16px}
 .seg.kinds{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%}
 .seg.kinds button{flex-direction:column;gap:4px;min-height:62px;padding:8px 2px;font-size:var(--text-base)}
 .seg.kinds [data-kind="income"][aria-pressed="true"]{background:var(--teal);color:var(--on-teal)}
-.seg.kinds [data-kind="spending"][aria-pressed="true"]{background:var(--ember);color:var(--on-ember)}
+.seg.kinds [data-kind="spending"][aria-pressed="true"]{background:var(--spend);color:var(--on-spend)}
 .seg.kinds [data-kind="transfer"][aria-pressed="true"]{background:var(--slate);color:var(--on-slate)}
 .seg.kinds [data-kind="adjustment"][aria-pressed="true"]{background:var(--amber);color:var(--on-amber)}
 .form{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
@@ -96,7 +96,7 @@ button.link .ic{width:16px;height:16px}
 .hint{font-size:var(--text-base);color:var(--muted)}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chips button{min-height:44px;padding:6px 14px;border-radius:20px;max-width:100%;overflow-wrap:anywhere;text-align:left}
-.chips button[aria-pressed="true"]{background:var(--teal-soft);border-color:var(--teal);color:var(--ink);font-weight:600}
+.chips button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);font-weight:600}
 
 /* surfaces */
 .card{background:var(--panel);border:1px solid var(--hair);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
@@ -121,7 +121,7 @@ button.link .ic{width:16px;height:16px}
 .pill.bad{background:var(--neg-soft);color:var(--neg)}
 .pill .ic{width:16px;height:16px}
 .alloc{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;background:var(--hair)}
-.a-spending{background:var(--ember)}.a-debt{background:var(--slate)}.a-invest{background:var(--amber)}.a-left{background:var(--teal)}
+.a-spending{background:var(--spend)}.a-debt{background:var(--slate)}.a-invest{background:var(--invest)}.a-left{background:var(--teal)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:var(--text-base);color:var(--muted)}
 .legend i{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:6px}
 .legend b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
@@ -206,7 +206,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .badge::first-letter{text-transform:uppercase}
 .bar{height:8px;background:var(--hair);border-radius:4px;position:relative;min-width:90px}
-.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--teal)}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--accent)}
 .bar i.over{background:var(--neg)}
 .bar u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);box-shadow:0 0 0 1px var(--panel)}
 .rule{background:var(--canvas);border:1px dashed var(--hair-strong);border-radius:12px;padding:12px;font-size:var(--text-sm)}
@@ -286,7 +286,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .picklist{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px}
 .picklist button{justify-content:flex-start;gap:12px;text-align:left;border:0;background:none;padding:6px 8px;min-height:54px;width:100%;flex:none}
 .picklist button:hover{background:var(--row-hover)}
-.picklist button[aria-pressed="true"]{background:var(--teal-soft)}
+.picklist button[aria-pressed="true"]{background:var(--accent-soft)}
 .tx-first{justify-content:center;margin-bottom:8px}
 .tx-sub{margin-bottom:12px}
 .tx-sub button .ic{width:16px;height:16px;color:var(--muted)}

@@ -38,7 +38,7 @@ const INSIGHT_ROWS_SHOWN = 200;
 // Slices of a donut; what is left over is one last slice.
 const INSIGHT_SLICES_SHOWN = 5;
 // The palette slots (app/style/ledger-insights.css, .ch-s0 to .ch-s5).
-const INSIGHT_SLOT_MAIN = 0, INSIGHT_SLOT_SECOND = 1, INSIGHT_SLOT_THIRD = 2, INSIGHT_SLOT_LINE = 3, INSIGHT_SLOT_REST = 5;
+const INSIGHT_SLOT_MAIN = 0, INSIGHT_SLOT_SECOND = 1, INSIGHT_SLOT_THIRD = 2, INSIGHT_SLOT_LINE = 3, INSIGHT_SLOT_SPEND = 4, INSIGHT_SLOT_REST = 5;   // 0 is also income, 2 debt, 4 spending: the same colour as everywhere else (0.96)
 
 // The views offered, in the order of the list. `build` is given the facts and
 // answers { root, nodes }.

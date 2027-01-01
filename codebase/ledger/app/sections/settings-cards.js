@@ -1,7 +1,9 @@
 import { state } from '../core/state.js';
 import { el, esc } from '../core/utils.js';
 import { readSession } from '../core/auth.js';
-import { cardHead, badge, card, message, button, facts, icon } from '../core/ui.js';
+import { cardHead, badge, card, message, button, facts, icon, segmented } from '../core/ui.js';
+import { sampleField } from '../core/combo.js';
+import { THEMES, MODES, chosenMode, chosenTheme, shownMode } from '../core/themes.js';
 import { about } from './settings-sync.js';
 
 // Settings → the cards drawn from view_settings alone (0.53; they were part of
@@ -48,6 +50,20 @@ function _editor(row) {
 const _many = (row, chosen, tied) => `<fieldset class="set-many" id="setMany"${tied}><legend class="vh">${esc(row.label)}</legend>`
   + `${row.options.map(o => `<label><input type="checkbox" data-many="${esc(o.value)}"${chosen.includes(o.value) ? ' checked' : ''}>${esc(o.label)}</label>`).join('')}</fieldset>`;
 export const manyChosen = () => [...(el('setMany')?.querySelectorAll('input[data-many]') ?? [])].filter(box => box.checked).map(box => box.dataset.many).join(',');
+
+// ── Appearance ────────────────────────────────────────────────────────────────
+
+// The mode and the theme of this device (core/themes.js, 0.96). A sample wears its own theme: the colours in it
+// are the tokens of that theme, in the mode that is showing.
+const _sample = theme => `<span class="swatch" data-theme="${shownMode()}" data-palette="${esc(theme.key)}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
+
+export function appearanceCard(s) {
+  const w = _words(s, 'appearance'), mode = _word(w, 'mode_label', 'Mode'), theme = _word(w, 'theme_label', 'Theme');
+  const themes = THEMES.map(one => ({ key: one.key, label: one.label, sample: _sample(one) }));
+  // (Not a table of facts: its edge would cut the open list short.)
+  return card(_word(w, 'title', 'Appearance'), `<div class="look"><div><span>${esc(mode)}</span>${segmented(MODES, { value: chosenMode(), name: 'mode', label: mode, id: 'modePick' })}</div>`
+    + `<div><span id="themeWord">${esc(theme)}</span>${sampleField('themePick', 'themeWord', themes, chosenTheme(), 'swatch')}</div></div>`);
+}
 
 // ── Exchange rates ────────────────────────────────────────────────────────────
 

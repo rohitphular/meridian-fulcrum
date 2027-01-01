@@ -299,7 +299,7 @@ test('the chart files keep to the rules: no library, no network, no colour of th
   // Each palette place is a token with a colour to write on it, in the stylesheet the page links and the worker keeps.
   const css = read('app/style/ledger-insights.css');
   const tokens = read('_shared/style-tokens.css');
-  for (const [slot, token] of [[0, 'teal'], [1, 'amber'], [2, 'slate'], [3, 'ink'], [4, 'ember'], [5, 'muted']]) {
+  for (const [slot, token] of [[0, 'teal'], [1, 'invest'], [2, 'slate'], [3, 'ink'], [4, 'spend'], [5, 'muted']]) {
     assert.ok(css.includes(`.ch-s${slot}{--c:var(--${token});`), 'place ' + slot);
     assert.match(tokens, new RegExp(`--${token}:\\s+#[0-9A-Fa-f]{6}`));
   }

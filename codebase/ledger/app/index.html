@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-palette="ember">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,12 +15,16 @@
 <script>
   // Apply the remembered theme before first paint.
   (function () {
-    var theme = null;
-    try { theme = localStorage.getItem('lg_theme'); } catch (_) { /* storage unavailable */ }
+    var theme = null, palette = null;
+    try { theme = localStorage.getItem('lg_theme'); palette = localStorage.getItem('lg_palette'); } catch (_) { /* storage unavailable */ }
     if (theme !== 'dark' && theme !== 'light') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', theme);
     // The window's own bar as well (0.58), so an installed app in the dark theme does not open under a light one.
-    if (theme === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0D1117');
+    // Each theme's page colour, light then dark: core/themes.js has the same list.
+    var bars = { ember: ['#EEF1F5', '#0D1117'], ocean: ['#E8F1F7', '#071521'], plum: ['#F5EFF6', '#170D1B'], graphite: ['#EEEEEF', '#101112'] };
+    if (!Object.prototype.hasOwnProperty.call(bars, palette)) palette = 'ember';
+    document.documentElement.setAttribute('data-palette', palette);
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', bars[palette][theme === 'dark' ? 1 : 0]);
   })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,10 +40,10 @@
   // same query through an import map, so no import statement names a version.
   // LEDGER_MODULES is every module, relative to this page (a test compares it
   // with the files).
-  var LEDGER_VERSION = '0.95';
+  var LEDGER_VERSION = '0.96';
   var LEDGER_MODULES = [
     'main.js', 'core/api.js', 'core/api-words.js', 'core/attention.js', 'core/auth.js', 'core/batch.js', 'core/category-search.js', 'core/charts-bars.js', 'core/charts-scale.js', 'core/charts-tip.js', 'core/charts-xy.js', 'core/clock.js', 'core/combo.js', 'core/follow.js', 'core/form-rows.js', 'core/header.js',
-    'core/implied-rate.js', 'core/menu.js', 'core/month-picker.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/places.js', 'core/prefetch.js', 'core/report.js', 'core/row-menu.js', 'core/state.js', 'core/trail.js', 'core/ui.js',
+    'core/implied-rate.js', 'core/menu.js', 'core/month-picker.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/places.js', 'core/prefetch.js', 'core/report.js', 'core/row-menu.js', 'core/state.js', 'core/themes.js', 'core/trail.js', 'core/ui.js',
     'core/utils.js', 'sections/accounts.js', 'sections/alerts.js', 'sections/add.js', 'sections/add-draft.js', 'sections/add-form.js', 'sections/add-payee.js', 'sections/beneficiaries.js', 'sections/budget.js',
     'sections/categories.js', 'sections/debts.js', 'sections/debts-plan.js', 'sections/explore.js', 'sections/forecast.js', 'sections/forms.js', 'sections/goals.js', 'sections/home.js', 'sections/import.js', 'sections/import-table.js', 'sections/insights.js', 'sections/insights-table.js', 'sections/payees-form.js', 'sections/payees-views.js', 'sections/owed.js', 'sections/payees.js', 'sections/project-field.js', 'sections/project-page.js', 'sections/projects.js',
     'sections/reconcile.js', 'sections/recurring.js', 'sections/recurring-year.js', 'sections/sections.js', 'sections/settings.js', 'sections/settings-cards.js', 'sections/settings-sync.js', 'sections/settings-reset.js',
@@ -57,6 +61,7 @@
     // Written by the parser, so both are in place before anything they apply to.
     document.write('<script type="importmap">' + JSON.stringify({ imports: imports }) + '<\/script>'
       + '<link rel="stylesheet" href="../_shared/style-tokens.css' + query + '">'
+      + '<link rel="stylesheet" href="../_shared/style-themes.css' + query + '">'
       + '<link rel="stylesheet" href="style/ledger.css' + query + '">'
       + '<link rel="stylesheet" href="style/ledger-additions.css' + query + '">'
       + '<link rel="stylesheet" href="style/ledger-system.css' + query + '">'
@@ -200,7 +205,7 @@
   (function () {
     if (location.protocol === 'file:' || !('serviceWorker' in navigator)) return;
     var query = '?v=' + encodeURIComponent(LEDGER_VERSION);
-    var files = ['./', 'manifest.webmanifest', 'icons/icon.svg', 'config.js' + query, '../_shared/style-tokens.css' + query, 'style/ledger.css' + query, 'style/ledger-additions.css' + query, 'style/ledger-system.css' + query, 'style/ledger-insights.css' + query]
+    var files = ['./', 'manifest.webmanifest', 'icons/icon.svg', 'config.js' + query, '../_shared/style-tokens.css' + query, '../_shared/style-themes.css' + query, 'style/ledger.css' + query, 'style/ledger-additions.css' + query, 'style/ledger-system.css' + query, 'style/ledger-insights.css' + query]
       .concat(LEDGER_MODULES.map(function (file) { return file + query; }))
       .map(function (file) { return new URL(file, document.baseURI).href; });
     var tell = function (worker) { if (worker) worker.postMessage({ type: 'lg-shell', files: files }); };

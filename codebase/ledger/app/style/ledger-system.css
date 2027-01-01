@@ -335,7 +335,7 @@ input[type=file]::file-selector-button{font:500 var(--text-md) var(--grotesk);co
 
 /* On paper: the screen's content alone, black on white, no row parted from its amount. */
 @media print{
-  :root,[data-theme="dark"]{color-scheme:light;--ink:black;--canvas:white;--panel:white;--muted:color-mix(in srgb,black 80%,white);--hair:color-mix(in srgb,black 25%,white);--hair-strong:color-mix(in srgb,black 45%,white);--tile:color-mix(in srgb,black 7%,white);--row-hover:transparent;--teal-text:black;--neg:black;--shadow:none}
+  html:root[data-theme][data-palette]{color-scheme:light;--ink:black;--canvas:white;--panel:white;--muted:color-mix(in srgb,black 80%,white);--hair:color-mix(in srgb,black 25%,white);--hair-strong:color-mix(in srgb,black 45%,white);--tile:color-mix(in srgb,black 7%,white);--row-hover:transparent;--teal-text:black;--accent-text:black;--neg:black;--shadow:none}
   .side,.top,.dock,.sheet,.toast,.skip,.tools,.ph-acts,.tx-sel,.tx-exp,.tx-more,.how,.row>.more,.row-acts,.ins-crumbs button,.ch-tip,#busyBar,#loadingOverlay,#staleNote,.msg.version,dialog{display:none!important}
   body{background:var(--canvas);color:var(--ink);overflow:visible}
   .app{display:block;min-height:0}

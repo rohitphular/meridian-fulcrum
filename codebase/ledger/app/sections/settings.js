@@ -7,7 +7,8 @@ import { pageHead, card, message, button, icon, showMsg } from '../core/ui.js';
 import { loadSettings } from '../core/header.js';
 import { trailOf } from '../core/trail.js';
 import { syncCard, underSection, _loadSync, _syncNow } from './settings-sync.js';
-import { manyChosen, preferencesCard, ratesCard, securityCard, connectionCard, importCard, problemsCard } from './settings-cards.js';
+import { manyChosen, preferencesCard, appearanceCard, ratesCard, securityCard, connectionCard, importCard, problemsCard } from './settings-cards.js';
+import { chooseMode, chooseTheme } from '../core/themes.js';
 import { resetCard, resetTyped, openReset, closeReset, sendReset } from './settings-reset.js';
 
 // Settings is a list of sections (0.53), each one word, and the cards of the
@@ -29,6 +30,7 @@ let _sending = false;
 // Every card the page can draw, by the key the server names it with.
 const CARDS = {
   preferences: s => preferencesCard(s),
+  appearance: s => appearanceCard(s),
   rates: s => ratesCard(s),
   sync: s => `<div id="syncCard">${syncCard(s, state.sync, runMode())}</div>`,
   import: s => importCard(s),
@@ -133,6 +135,9 @@ function _watchWidth() {
   globalThis.matchMedia?.(SETTINGS_WIDE).addEventListener?.('change', _repaint);
 }
 
+// The mode or the theme was changed, here or by the button in the bar (core/themes.js).
+globalThis.document?.addEventListener?.('lg:theme', () => _repaint());
+
 // What takes the keyboard when a section comes to the front. On a phone its title, at the top of the screen. On a
 // wide window the section itself, which that title names: the title stands above the list there (0.55), and Tab
 // from it would walk the whole list again before it reached the cards. The ring is drawn on the title either way
@@ -190,6 +195,8 @@ function _attachEvents() {
     const b = e.target.closest('button');
     if (b === null) return;
     if (b.dataset.set !== undefined) { _choose(b.dataset.set); return; }
+    if (b.dataset.mode !== undefined) { focusNext('button' + byAttr('data-mode', b.dataset.mode)); chooseMode(b.dataset.mode); return; }
+    if (b.dataset.swatch !== undefined) { focusNext('#themePick'); chooseTheme(b.dataset.swatch); return; }
     if (b.id === 'lockNow') { lockNow(); return; }
     if (b.id === 'connectionRetry') { _checkConnection(); return; }
     if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
