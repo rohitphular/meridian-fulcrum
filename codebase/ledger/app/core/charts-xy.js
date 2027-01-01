@@ -54,15 +54,19 @@ export function xyChart(chart, { width, height = 320, selected = '', prefix = ''
     `<line class="${tick === 0 ? 'ch-zero' : 'ch-grid'}" x1="${L.left}" x2="${_n(width - L.right)}" y1="${_n(y(tick))}" y2="${_n(y(tick))}"/>`
     + `<text class="ch-tick" x="${L.left - 8}" y="${_n(y(tick))}" text-anchor="end">${esc(L.labels[i])}</text>`).join('');
 
-  // The lines, under the marks: a break where a bucket has no figure.
+  // The lines: a break where a bucket has no figure. Under the marks in a chart of lines; over the columns where
+  // there are any (a column would hide the line), with an edge that keeps it apart from them.
+  const over = bars.length > 0 && lines.length > 0;
   const strokes = lines.map(n => {
     const points = buckets.map((bucket, i) => (bucket.gap === true || bucket.values[n] === null || bucket.values[n] === undefined ? null : { x: x.mid(i), y: y(bucket.values[n]) }));
     const slot = slotOf(series[n].slot);
     return (series[n].type === 'area' ? `<path class="ch-area ch-s${slot}" d="${areaPath(points, base)}"/>` : '')
-      + `<path class="ch-line ch-s${slot}" d="${linePath(points)}"/>`;
+      + (over ? `<path class="ch-edge" d="${linePath(points)}"/>` : '') + `<path class="ch-line ch-s${slot}" d="${linePath(points)}"/>`;
   }).join('');
 
   const first = buckets.findIndex(bucket => bucket.gap !== true);
+  // What is written and dotted over those lines, in a chart that has columns too.
+  const top = [];
   const marks = buckets.map((bucket, i) => {
     const hit = `<rect class="ch-hit" x="${_n(x.mid(i) - x.step / 2 + 1)}" y="${L.top - 14}" width="${_n(Math.max(1, x.step - 2))}" height="${_n(plotBottom - L.top + 14)}" rx="6"/>`;
     if (bucket.gap === true) {
@@ -81,7 +85,8 @@ export function xyChart(chart, { width, height = 320, selected = '', prefix = ''
       // (A column of nothing has no figure over it: the gap says it.)
       const label = L.direct && value !== 0 && typeof texts[n] === 'string' && texts[n] !== ''
         ? `<text class="ch-dl" x="${_n(left + L.barWidth / 2)}" y="${_n(value < 0 ? topY + size + 14 : topY - 7)}" text-anchor="middle">${esc(texts[n])}</text>` : '';
-      return `<rect class="ch-bar ch-s${slot}" ${shape}/>${patternOf(slot) === '' ? '' : `<rect class="ch-pat" fill="url(#ch-p-${patternOf(slot)})" ${shape}/>`}${label}`;
+      if (over) top.push(label);
+      return `<rect class="ch-bar ch-s${slot}" ${shape}/>${patternOf(slot) === '' ? '' : `<rect class="ch-pat" fill="url(#ch-p-${patternOf(slot)})" ${shape}/>`}${over ? '' : label}`;
     }).join('');
     const dots = lines.map(n => {
       const value = bucket.values[n];
@@ -97,14 +102,15 @@ export function xyChart(chart, { width, height = 320, selected = '', prefix = ''
       const dips = room && (overHit !== underHit ? overHit : overHit && value < near.reduce((sum, other) => sum + other, 0) / near.length);
       const label = L.direct && bars.length === 0 && typeof texts[n] === 'string' && texts[n] !== ''
         ? `<text class="ch-dl" x="${_n(x.mid(i))}" y="${_n(y(value) + (dips ? 21 : -12))}" text-anchor="middle">${esc(texts[n])}</text>` : '';
-      return `<circle class="ch-dot ch-s${slotOf(series[n].slot)}" cx="${_n(x.mid(i))}" cy="${_n(y(value))}" r="4.5"/>${label}`;
+      return `<circle class="ch-dot ch-s${slotOf(series[n].slot)}${over && bucket.key === selected ? ' sel' : ''}" cx="${_n(x.mid(i))}" cy="${_n(y(value))}" r="4.5"/>${label}`;
     }).join('');
-    return `<g${markAttrs(bucket, i, { selected, first })}>${hit}${columns}${dots}</g>`;
+    if (over) top.push(dots);
+    return `<g${markAttrs(bucket, i, { selected, first })}>${hit}${columns}${over ? '' : dots}</g>`;
   }).join('');
 
   const names = buckets.map((bucket, i) => (i % L.every !== 0 ? '' :
     `<text class="ch-x" x="${_n(x.mid(i))}" y="${plotBottom + 19}" text-anchor="middle">${esc(bucket.label)}</text>`
     + (bucket.sub === '' || bucket.sub === undefined ? '' : `<text class="ch-x2" x="${_n(x.mid(i))}" y="${plotBottom + 35}" text-anchor="middle">${esc(bucket.sub)}</text>`))).join('');
 
-  return svgShell(width, height, `ch-xy${selected === '' ? '' : ' has-sel'}`, chart.label ?? '', grid + strokes + marks + names);
+  return svgShell(width, height, `ch-xy${selected === '' ? '' : ' has-sel'}`, chart.label ?? '', grid + (over ? `${marks}<g class="ch-over">${strokes}${top.join('')}</g>` : strokes + marks) + names);
 }

@@ -231,7 +231,11 @@ test('xyChart: columns from nothing, a line through them that breaks at a gap, a
   // The line: two points, then a break (no figure in November, none in December).
   const d = svg.match(/<path class="ch-line ch-s3" d="([^"]+)"/)[1];
   assert.deepEqual([count(d, 'M'), count(d, 'L')], [1, 1]);
-  assert.equal(count(svg, '<circle class="ch-dot ch-s3"'), 2);
+  assert.deepEqual([count(svg, '<circle class="ch-dot ch-s3'), count(svg, '<circle class="ch-dot ch-s3 sel"')], [2, 1]);
+  // (0.88) The line is over the columns, with an edge of its own, and the points and the figures are over the line.
+  const over = svg.indexOf('<g class="ch-over">');
+  assert.ok(over > svg.lastIndexOf('class="ch-bar') && svg.indexOf('class="ch-edge"') > over && svg.indexOf('class="ch-line') > svg.indexOf('class="ch-edge"'));
+  assert.ok(svg.indexOf('class="ch-dot') > svg.indexOf('class="ch-line') && svg.indexOf('class="ch-dl"') > svg.indexOf('class="ch-line'));
   assert.equal(count(svg, 'class="ch-zero"'), 1);
   assert.ok(svg.includes('>Sep</text><text class="ch-x2"') && svg.includes('>2026</text>'));
   // The server's own words over the columns, where there is room; none on a phone.

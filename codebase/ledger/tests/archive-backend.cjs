@@ -1,4 +1,4 @@
-// Version 0.87, server side: the search over every month. What has left the
+// Version 0.88, server side: the search over every month. What has left the
 // sheet is in a tab of its own that the local job writes whole; the list over
 // all months is the sheet's rows and those, narrowed by the same rules, and
 // an older row can be read and never changed. Everything here is invented.

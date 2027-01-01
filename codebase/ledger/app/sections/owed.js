@@ -82,7 +82,7 @@ const _shell = (form, inside) => `<form class="card acc-form form-card" id="owed
 
 function _form(form, d) {
   const f = d.form, v = form.draft;
-  return _shell(form, (form.note === '' ? '' : `<div class="field wide"><span class="hint">${esc(form.note)}</span></div>`)
+  return _shell(form, (form.note === '' ? '' : `<div class="field wide full"><span class="hint">${esc(form.note)}</span></div>`)
     + `<div class="field"><label for="owedPerson">${esc(f.person_label)}</label>${nameField('owedPerson', 'owedPeople', v.person, `data-field="person" data-new="" autocapitalize="words" maxlength="${esc(f.person_max)}"`)}${nameList('owedPeople', f.people)}</div>`
     + `<div class="field"><label for="owedReason">${esc(f.reason_label)}</label><input id="owedReason" data-field="reason" autocapitalize="sentences" maxlength="${esc(f.reason_max)}" value="${esc(v.reason)}"></div>`
     + _amount('owedAmount', f.amount_label, v.amount)
@@ -93,7 +93,7 @@ function _form(form, d) {
 
 function _repayForm(form, d) {
   const f = d.repay, v = form.draft;
-  return _shell(form, `<div class="field wide"><span class="hint">${esc(form.note)}</span></div>` + _amount('owedAmount', f.amount_label, v.amount) + _date('owedDate', 'paid_on', f.date_label, v.paid_on, f)
+  return _shell(form, `<div class="field wide full"><span class="hint">${esc(form.note)}</span></div>` + _amount('owedAmount', f.amount_label, v.amount) + _date('owedDate', 'paid_on', f.date_label, v.paid_on, f)
     + `<div class="field wide"><span class="hint">${esc(f.hint)}</span>${_saves(f)}</div>`);
 }
 

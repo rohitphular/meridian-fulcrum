@@ -33,6 +33,8 @@ test('each person with what they owe, an open row with its paybacks and its acti
   const form = page({ form: { kind: 'new', id: null, draft: data.form.blank, note: 'From <x>.', error: 'No <y>.', requestId: '' } });
   assert.ok(form.includes('From &lt;x&gt;.') && form.includes('No &lt;y&gt;.') && form.includes('max="2026-12-15"') && form.includes('<option value="Mina &lt;b&gt;">'));
   const repay = page({ form: { kind: 'repay', id, draft: { amount: '44', paid_on: '2026-12-15' }, note: data.people[0].items[0].repay.note, error: '', requestId: '' } });
+  // (0.88) The note is a row of its own: the fields start at the left under it.
+  for (const html of [form, repay]) assert.match(html, /<div class="form"><div class="field wide full"><span class="hint">[^<]+<\/span><\/div><div class="field">/);
   assert.ok(text(repay).includes('Mina <b> owes \u00a344.00 for Dinner <i>.') && repay.includes('value="44"') && text(repay).includes('add it on Transactions as well'));
   assert.ok(owedPage({ ...blank, status: 'failed', message: 'No answer.' }).includes('id="owedRetry"'));
   for (const bad of [null, {}, { ...data, people: [{}] }, { ...data, settled: null }, { ...data, form: null }, { ...data, figures: 1 }]) assert.equal(owedReadable(bad), false);

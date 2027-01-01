@@ -99,6 +99,10 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
 .ch-pat-d path{stroke:var(--panel);stroke-width:2;opacity:.55}
 .ch-pat-d circle{fill:var(--panel);opacity:.65}
 .ch-line{fill:none;stroke:var(--c);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+.ch-edge{fill:none;stroke:var(--panel);stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
+/* The line over the columns (0.88): the pointer goes through it to the column. */
+.ch-over{pointer-events:none}
+.has-sel .ch-over .ch-dot:not(.sel){opacity:.4}
 .ch-area{fill:var(--c);opacity:.14;pointer-events:none}
 .ch-dot{fill:var(--panel);stroke:var(--c);stroke-width:2.5}
 .ch-hit{fill:transparent}
@@ -118,8 +122,8 @@ th[aria-sort="ascending"] .ins-sort,th[aria-sort="descending"] .ins-sort{color:v
 @keyframes ch-show{from{opacity:0}}
 .ch-anim.ch-xy .ch-bar,.ch-anim.ch-xy .ch-pat{transform-box:fill-box;transform-origin:50% 100%;animation:ch-rise .32s ease-out both}
 .ch-anim.ch-hbar .ch-bar,.ch-anim.ch-hbar .ch-pat{transform-box:fill-box;transform-origin:0 50%;animation:ch-run .32s ease-out both}
-.ch-anim .ch-line,.ch-anim .ch-area,.ch-anim .ch-dot,.ch-anim.ch-donut .ch-mark,.ch-anim .ch-dl{animation:ch-show .32s ease-out both}
-@media(prefers-reduced-motion:reduce){.ch.ch-anim.ch-anim .ch-bar,.ch.ch-anim.ch-anim .ch-pat,.ch.ch-anim .ch-line,.ch.ch-anim .ch-area,.ch.ch-anim .ch-dot,.ch.ch-anim.ch-anim .ch-mark,.ch.ch-anim .ch-dl{animation:none}}
+.ch-anim .ch-line,.ch-anim .ch-edge,.ch-anim .ch-area,.ch-anim .ch-dot,.ch-anim.ch-donut .ch-mark,.ch-anim .ch-dl{animation:ch-show .32s ease-out both}
+@media(prefers-reduced-motion:reduce){.ch.ch-anim.ch-anim .ch-bar,.ch.ch-anim.ch-anim .ch-pat,.ch.ch-anim .ch-line,.ch.ch-anim .ch-edge,.ch.ch-anim .ch-area,.ch.ch-anim .ch-dot,.ch.ch-anim.ch-anim .ch-mark,.ch.ch-anim .ch-dl{animation:none}}
 
 /* A swatch: the palette place as a small block (a stroke for a line), with its pattern. */
 .ch-sw{display:inline-block;width:11px;height:11px;border-radius:3px;background-color:var(--c);flex:none}
