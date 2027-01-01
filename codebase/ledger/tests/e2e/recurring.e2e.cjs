@@ -246,11 +246,10 @@ test('a transaction that may already be the one: Confirm warns in the server\u20
   await look(page, 'Recurring after tying the transaction', 'recurring-5-tied');
 }));
 
-test('Confirm all lists what it would record, records nothing before its yes, and then every one of them once', attempt(() => app, async () => {
-  const page = app.page;
-  // Two more that wait, set up on another device; the app is opened again, as on the next visit.
+// Two more that wait, set up on another device; the app is opened again, as on the next visit.
+async function waitingToo(page, two) {
   const token = ctx().createSession_().token, lesson = served().rows.find(row => row.name === 'Swimming lesson');
-  for (const [name, day] of [['Garden club', '3'], ['Window cleaner', '9']]) {
+  for (const [name, day] of two) {
     const made = app.standIn.runtime.post({ action: 'create_recurring', token, name, subcategory_key: 'groceries', from_account_id: lesson.confirm?.prefill.from_account_id ?? served().rows.find(row => row.confirm !== null).confirm.prefill.from_account_id, amount: '14', frequency: 'monthly', day_of_month: day, start_on: '2026-12-01', end_on: '' });
     assert.equal(made.ok, true, JSON.stringify(made));
   }
@@ -259,6 +258,11 @@ test('Confirm all lists what it would record, records nothing before its yes, an
   if (await page.eval(`!document.getElementById('pinOverlay').classList.contains('hidden')`)) await app.unlock(page);
   await app.open('recurring');
   await app.settled(page);
+}
+
+test('Confirm all lists what it would record, records nothing before its yes, and then every one of them once', attempt(() => app, async () => {
+  const page = app.page;
+  await waitingToo(page, [['Garden club', '3'], ['Window cleaner', '9']]);
   const all = served().confirm_all, count = transactions().length;
   assert.ok(all.items.length >= 2, all.label);
   await app.says('#recAllAsk', all.label);
@@ -284,4 +288,31 @@ test('Confirm all lists what it would record, records nothing before its yes, an
   const now = served();
   for (const item of all.items) assert.equal(now.rows.find(row => row.id === item.id && row.date === item.date).status, 'done', item.name);
   await look(page, 'Recurring after Confirm all', 'recurring-7-all-done');
+}));
+
+test('Confirm all: an answer that was lost is said and nothing is recorded twice; a list that changed is said and nothing is recorded', attempt(() => app, async () => {
+  const page = app.page;
+  const recorded = () => transactions().filter(row => String(row.recurring_id) !== '').map(row => row.recurring_id + String(row.occurred_at).slice(0, 10));
+  await waitingToo(page, [['Bin store', '4'], ['Milk round', '10']]);
+  // Something else was changed on another device while the question was open.
+  await page.click('#recAllAsk');
+  await page.locate('#recAllYes');
+  let all = served().confirm_all, count = transactions().length;
+  const rule = served().all.items.find(item => item.id === all.items[0].id);
+  ctx().skipRecurring_({ id: rule.id, date: all.items[0].date });
+  ctx().unskipRecurring_({ id: rule.id, date: all.items[0].date });
+  await page.click('#recAllYes');
+  await app.says('.rec-all', 'Something changed since this list was shown, so nothing was recorded.');
+  assert.equal(transactions().length, count);
+  // The list is the new one now. Its answer is lost on the way, though it was recorded.
+  await app.settled(page);
+  let lose = true;
+  app.standIn.serve.chaos = (method, action) => (action === 'confirm_recurring_all' && lose ? (lose = false, 'lost') : null);
+  all = served().confirm_all;
+  await page.click('#recAllYes');
+  await page.waitFor(`/check|saved|recorded/i.test(document.getElementById('msgText')?.textContent ?? '') && !document.getElementById('msgBanner').classList.contains('hidden')`, { message: 'the lost answer to be said' });
+  await page.waitFor(`document.getElementById('recAllYes') === null`, { message: 'the question to go: nothing is left to ask' });
+  app.standIn.serve.chaos = null;
+  assert.equal(transactions().length, count + all.items.length);
+  assert.equal(new Set(recorded()).size, recorded().length, 'none twice');
 }));

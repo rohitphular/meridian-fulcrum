@@ -9,7 +9,7 @@ import { importButton } from './import-table.js';
 import { pageHead, statStrip, badge, card, message, emptyState, button, icon, showMsg, warning } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 import { recurringList, itemRow, groupShown, occurrenceActs } from './recurring-list.js';
-import { askAll, askingAll, sendAll } from './recurring-confirm-all.js';
+import { askAll, askingAll, sendAll, settleAsking } from './recurring-confirm-all.js';
 import { projectField } from './project-field.js';
 import { subscriptionsCard, subscriptionsReadable } from './recurring-year.js';
 import { chosenSides, blocked, needsSecond, payeeList, startConfirm, newRequestId } from './add.js';
@@ -470,6 +470,7 @@ async function _load() {
     ? { ...state.recurring, status: 'ok', data, message: '' }
     // A form that is open stays in hand: it is shown again when the list is.
     : { ...state.recurring, status: 'failed', data: null, message: problem };
+  settleAsking(state.recurring);
   _repaint();
 }
 

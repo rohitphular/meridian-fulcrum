@@ -28,7 +28,7 @@ import { FORMS } from './sections/forms.js';
 export function openForms(s) {
   return {
     accounts: { form: s.accounts.form, valuing: s.accounts.valuing },
-    recurring: { form: s.recurring.form },
+    recurring: { form: s.recurring.form, asking: s.recurring.asking ?? null },
     goals: { form: s.goals.form },
     owed: { form: s.owed.form, from: s.owed.from },
     payees: { open: s.payees.open, mode: s.payees.mode, draft: s.payees.draft, into: s.payees.into, error: s.payees.error },

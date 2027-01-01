@@ -155,3 +155,16 @@ test('the question lists what it will record and is asked only for its own month
   assert.equal(confirmAllBar({ asking }, { ...d, confirm_all: null }), '');
   assert.equal(confirmAllBar({ asking }, { ...d, confirm_all: undefined }), '');
 });
+
+test('a question still open when the list comes back keeps its id for the same list only, and goes when nothing is left', async () => {
+  const { askAll, settleAsking } = await load('app/sections/recurring-confirm-all.js');
+  const w = world(), r = { status: 'ok', data: w.view(), asking: null };
+  askAll(r, true);
+  const id = r.asking.requestId;
+  r.asking.error = 'Lost.'; r.data = w.view(); settleAsking(r);
+  assert.deepEqual([r.asking.requestId, r.asking.error], [id, 'Lost.']);
+  w.done(w.all({ items: w.all().items.slice(0, 2) })); r.data = w.view(); settleAsking(r);
+  assert.ok(r.asking.requestId !== id && r.asking.error === 'Lost.');
+  w.done(w.all({ request_id: ID(2) })); r.data = w.view(); settleAsking(r);
+  assert.equal(r.asking, null);
+});

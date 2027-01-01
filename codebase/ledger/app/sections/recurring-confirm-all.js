@@ -24,22 +24,35 @@ export function confirmAllBar(r, d) {
     + `<div class="ctl">${button(all.yes, { id: 'recAllYes', iconName: all.icon, variant: 'primary' })}${button(all.no, { id: 'recAllNo', iconName: 'x' })}</div></div>`;
 }
 
+const _sent = all => all.items.map(item => ({ id: item.id, date: item.date, updated_at: item.updated_at }));
+
+// A question still open when the list comes back: it goes when there is nothing left to ask, and about another
+// list it is another request, so an id that was used is never sent for something else.
+export function settleAsking(r) {
+  if ((r.asking ?? null) === null || r.status !== 'ok') return;
+  if (!askingAll(r, r.data)) { r.asking = null; return; }
+  const about = JSON.stringify(_sent(_all(r.data)));
+  if (r.asking.about !== about) Object.assign(r.asking, { about, requestId: newRequestId() });
+}
+
 // Opens the question or puts it away. It takes the keyboard on No, and gives it back to the button that asked.
 export function askAll(r, open) {
-  r.asking = open ? { month: r.data.month, requestId: newRequestId(), error: '' } : null;
+  r.asking = open ? { month: r.data.month, about: JSON.stringify(_sent(_all(r.data))), requestId: newRequestId(), error: '' } : null;
   focusNext(open ? '#recAllNo' : '#recAllAsk');
 }
 
-// Sends them. An answer that was lost keeps the question and its id: sent again it is still recorded once.
+// Sends them. An answer that was lost keeps the question and its id: sent again it is still recorded once. What went
+// wrong is said in the question and in a message, since the question may have nothing left to ask when it comes back.
 export async function sendAll(r, again) {
   const asking = r.asking, all = _all(r.data);
-  const response = await LedgerAPI.confirmRecurringAll(asking.month, all.items.map(item => ({ id: item.id, date: item.date, updated_at: item.updated_at })), asking.requestId);
+  const response = await LedgerAPI.confirmRecurringAll(asking.month, _sent(all), asking.requestId);
   if (response.ok === true) {
     r.asking = null;
     focusNext('#view h1');
     showMsg(response.data.message, 'success');
   } else {
     asking.error = response.message;
+    showMsg(response.message, 'warn');
     focusNext('#recAllNo');
     if (!LOST_ANSWERS.includes(response.error) && response.error !== 'recurring_confirm_stale') { again(); return; }
   }
