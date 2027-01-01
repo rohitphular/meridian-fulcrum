@@ -50,7 +50,7 @@ amount, account number, PIN or key.
 | 38 | Payees, Beneficiaries, Projects and Categories link to Transactions and Explore, and a transaction links back | Owner, 1 January 2027 | To do, after 37 |
 | 39 | Themes: a dropdown in Settings that changes every colour in the app | Owner, 1 January 2027 | To do |
 | 40 | Safe to spend, at the top of Home | Owner, 1 January 2027 | Live in 0.90, the extra for debts in 0.91 |
-| 41 | Debt progress on Home | Owner, 1 January 2027 | To do, after 35 |
+| 41 | Debt progress on Home | Owner, 1 January 2027 | Live in 0.92 |
 | 42 | A simpler menu: five places and Manage | Owner, 1 January 2027 | To do |
 | 43 | Reminders by email | Owner, 1 January 2027 | To do |
 | 44 | Release tests cover 35 to 43, and everything is reviewed | Owner, 1 January 2027 | To do, after 35 to 43 |

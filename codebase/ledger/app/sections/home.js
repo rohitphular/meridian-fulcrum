@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc, runMode } from '../core/utils.js';
-import { pageHead, card, chip, message, button, icon, cardHead, badge, disclosure, warning } from '../core/ui.js';
+import { pageHead, card, chip, message, button, icon, cardHead, badge, disclosure, warning, progressBar } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
 import { goalsCard, shownAttention } from '../core/attention.js';
 
@@ -31,7 +31,7 @@ export function homePage(h, attention = null) {
   // money went, the longer history and the goals.
   return pageHead(d.title)
     + (d.note === '' ? '' : warning(d.note, d.note_link))
-    + safeCard(d.safe)
+    + _now(safeCard(d.safe), debtCard(d.debt))
     + `<div class="home-top">${_hero(d)}${tilesCard(d.tiles)}</div>`
     + cardsNote(d.cards_paid)
     + cardsNote(d.rounding)
@@ -116,6 +116,19 @@ export function safeCard(safe) {
     + (safe.note === '' ? '' : `<p class="hint">${esc(safe.note)}</p>`)
     + (safe.hint === '' ? '' : `<p class="hint">${esc(safe.hint)}${link === null ? '' : ` <button type="button" class="link"${_go(link.section)}>${esc(link.label)}</button>`}</p>`) + '</section>';
 }
+
+// How far the debts are (0.92): the month they end in, the share that is gone, and what to pay this month.
+export function debtCard(debt) {
+  if (debt === null || typeof debt !== 'object' || typeof debt.text !== 'string' || typeof debt.advice !== 'string') return '';
+  const bar = debt.bar ?? null;
+  return `<section class="card home-debt" aria-label="${esc(debt.title)}">`
+    + _link(debt.go, 'hero-main', `<span class="eyebrow">${esc(debt.title)}</span><b class="big">${esc(debt.text)}</b><span class="safe-line${debt.tone === 'neg' ? ' neg' : ''}">${esc(debt.line)}</span>`)
+    + (bar === null ? '' : `<div class="debt-bar">${progressBar(bar)}<p class="m"><span>${esc(bar.text)}</span>${bar.note === '' ? '' : `<span>${esc(bar.note)}</span>`}</p></div>`)
+    + (debt.advice === '' ? '' : `<p class="debt-do">${esc(debt.advice)}</p>`) + '</section>';
+}
+
+// Today's two cards side by side, or the one there is across the screen.
+const _now = (safe, debt) => (safe === '' || debt === '' ? safe + debt : `<div class="home-now">${safe}${debt}</div>`);
 
 // Left over leads, net worth beside it; under them the bar with its legend,
 // or the sentence that stands in for it.

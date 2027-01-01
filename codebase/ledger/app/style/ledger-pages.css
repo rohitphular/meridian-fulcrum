@@ -176,18 +176,24 @@
 /* What is left of the month and its four figures: two boxes of one size from 1100px; under them the cards, side by side. */
 /* Safe to spend (0.90): the figure, and beside it from 720px what it is made of. */
 .home-safe{display:grid;grid-template-columns:minmax(0,1fr);gap:12px 32px;align-items:center;margin-bottom:14px}
-.home-safe button.lk{border:0;background:none;box-shadow:none;color:inherit;text-align:left;font-weight:inherit;white-space:normal;min-width:0}
-.home-safe button.lk:hover{background:var(--row-hover)}
-.home-safe .big{display:block;margin:2px 0}
+.home-safe button.lk,.home-debt button.lk{border:0;background:none;box-shadow:none;color:inherit;text-align:left;font-weight:inherit;white-space:normal;min-width:0}
+.home-safe button.lk:hover,.home-debt button.lk:hover{background:var(--row-hover)}
+.home-safe .big,.home-debt .big{display:block;margin:2px 0}
 .safe-line{display:block;color:var(--muted);font-size:var(--text-md)}
 .safe-line.neg{color:var(--neg);font-weight:600}
 .safe-rows{margin:0;display:grid}
 .safe-rows>div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid var(--hair)}
 .safe-rows dt{min-width:0;color:var(--muted);overflow-wrap:anywhere}
-.safe-rows dt small{font-size:var(--text-sm)}
+.safe-rows dt small{font-size:var(--text-sm);white-space:nowrap}
 .safe-rows dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
 .home-safe>.hint{grid-column:1/-1;margin:0}
 @media(min-width:720px){.home-safe{grid-template-columns:repeat(2,minmax(0,1fr))}.safe-rows>div:first-child{border-top:0}}
+/* Debt progress (0.92), beside it from 1100px: two boxes of one size, as the two under them. */
+.home-debt{margin-bottom:14px;display:grid;gap:12px;align-content:start}
+.debt-bar .m{display:flex;justify-content:space-between;gap:4px 16px;flex-wrap:wrap;margin:8px 0 0;color:var(--muted);font-size:var(--text-md)}
+.debt-do{margin:0;padding-top:12px;border-top:1px solid var(--hair);font-weight:600}
+@media(min-width:1100px){.home-now{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--gap)}
+  .home-now>.home-safe{grid-template-columns:minmax(0,1fr);align-content:start}.home-now .safe-rows>div:first-child{border-top:1px solid var(--hair)}}
 .set-many{border:0;margin:0;padding:0;min-width:0;flex:1 1 100%;display:grid;gap:2px}
 .set-many label{display:flex;align-items:center;gap:10px;min-height:44px}
 .set-many input{flex:none;width:20px;height:20px;margin:0}

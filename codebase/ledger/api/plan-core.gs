@@ -33,7 +33,7 @@ function monthsText_(count) {
 // Every open debt that owes something, with what its schedules pay:
 //   { debts, unrated, extraPaid }
 // A debt is { row, id, name, currency, owed (its own currency), left (display
-// currency), rate (null when none is entered), family, mortgage, monthly (what
+// currency), rate (null when none is entered), family, monthly (what
 // its schedules come to in a month), startOn, pays(n) }; pays(n) is what they
 // pay in the month n from now. `unrated` names the currencies with no rate:
 // their debts are left out. `extraPaid(ids)` is what was repaid this month to
@@ -69,7 +69,7 @@ function planBook_(accounts, recurring, display, today) {
     return {
       row: row, id: id, name: textOf_(row.name), currency: textOf_(row.currency_code), owed: owed, left: inDisplay(owed, textOf_(row.currency_code)),
       rate: typed === '' || !Number.isFinite(Number(typed)) ? null : Number(typed),
-      family: textOf_(row.subtype_key) === PLAN_FAMILY_SUBTYPE, mortgage: textOf_(row.subtype_key) === PLAN_MORTGAGE_SUBTYPE,
+      family: textOf_(row.subtype_key) === PLAN_FAMILY_SUBTYPE,
       monthly: roundMoney_(schedules.reduce(function(sum, one) { return sum + one.amount * planTimesAMonth_(one.row); }, 0)),
       startOn: schedules.reduce(function(first, one) { return first === '' || one.startOn < first ? one.startOn : first; }, ''),
       pays: planPays_(schedules, month),
@@ -234,13 +234,19 @@ function planWorked_(ordered, options) {
 //   { book, chosen, inside, outside, left (of this month's extra), paid,
 //     runs: { order: run }, ordered: { order: debts }, run, without (the same
 //     with no extra) }
+// Whether an account is left out of the plan: as the user said, and a mortgage until they say otherwise.
+function planIsOut_(chosen, row) {
+  const said = chosen.out[String(row.id)];
+  return said === undefined ? textOf_(row.subtype_key) === PLAN_MORTGAGE_SUBTYPE : said;
+}
+
 // `brief` works out the chosen order only: what Home and a change need.
 function debtPlan_(accounts, recurring, chosen, display, today, brief) {
   const book = planBook_(accounts, recurring, display, today), month = today.slice(0, 7);
-  const isOut = function(debt) { return chosen.out[debt.id] === undefined ? debt.mortgage : chosen.out[debt.id]; };
+  const isOut = function(debt) { return planIsOut_(chosen, debt.row); };
   const inside = book.debts.filter(function(debt) { return !isOut(debt); }), outside = book.debts.filter(isOut);
   // To any debt that is in the plan, one it has just cleared included.
-  const paid = chosen.extra > 0 ? book.extraPaid(accounts.filter(function(row) { return accountTypeKey_(row) === LIABILITY_TYPE && !isOut({ id: String(row.id), mortgage: textOf_(row.subtype_key) === PLAN_MORTGAGE_SUBTYPE }); }).map(function(row) { return String(row.id); })) : 0;
+  const paid = chosen.extra > 0 ? book.extraPaid(accounts.filter(function(row) { return accountTypeKey_(row) === LIABILITY_TYPE && !planIsOut_(chosen, row); }).map(function(row) { return String(row.id); })) : 0;
   const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
   const options = { extra: chosen.extra, extraNow: Math.max(0, roundMoney_(chosen.extra - paid)), by: chosen.by, month: month, part: (days - Number(today.slice(8, 10)) + 1) / days, rush: false };
   const keys = PLAN_ORDERS.filter(function(key) { return key !== 'family' || inside.some(function(debt) { return debt.family; }); });

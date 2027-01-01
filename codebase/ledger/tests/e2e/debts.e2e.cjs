@@ -14,7 +14,7 @@ after(() => app?.stop());
 const heading = () => app.page.eval(`document.querySelector('#view h1').textContent.trim()`);
 const trail = () => app.page.eval(`[...document.querySelectorAll('#view .crumbs li')].map(n => n.textContent.trim())`);
 const current = () => app.page.eval(`document.querySelector('#tabNav [aria-current="page"]').dataset.section`);
-const rowOf = name => app.page.click('#debtRoot .row.tap', name);
+const rowOf = name => app.page.click('#debtRoot .debts .row.tap', name);
 const onDebts = async why => { await app.settled(); assert.deepEqual([await heading(), await current(), await app.page.eval(`document.getElementById('accForm') === null`)], ['Debts', 'debts', true], why); };
 
 for (const [size, tag] of [[DESKTOP, 'desktop'], [PHONE, 'phone']]) {
@@ -47,9 +47,9 @@ for (const [size, tag] of [[DESKTOP, 'desktop'], [PHONE, 'phone']]) {
     // Opened, its row offers Edit and Show Transactions.
     await rowOf(name);
     await app.settled();
-    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#debtRoot .row-acts button')].map(n => n.textContent.trim())`), ['Edit', 'Transactions']);
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#debtRoot .debts .row-acts button')].map(n => n.textContent.trim())`), ['Edit', 'Transactions']);
     await assertSound(page, `a debt opened, ${tag}`);
-    await page.click('#debtRoot [data-act="edit"]');
+    await page.click('#debtRoot .debts [data-act="edit"]');
     await page.locate('#accForm');
     assert.deepEqual([await heading(), await trail()], [`Edit ${name}`, ['Debts', name, `Edit ${name}`]]);
     await assertSound(page, `edit a debt, ${tag}`);
@@ -62,7 +62,7 @@ for (const [size, tag] of [[DESKTOP, 'desktop'], [PHONE, 'phone']]) {
 
     // Its transactions.
     await rowOf(name + ' two');
-    await page.click('#debtRoot [data-act="transactions"]');
+    await page.click('#debtRoot .debts [data-act="transactions"]');
     await app.settled();
     assert.equal(await heading(), 'Transactions');
     await app.says('#txRoot', name + ' two');
@@ -70,8 +70,8 @@ for (const [size, tag] of [[DESKTOP, 'desktop'], [PHONE, 'phone']]) {
     // Nothing is owed on it: it can be closed.
     await app.open('debts');
     await app.settled();
-    if (await page.eval(`document.querySelector('#debtRoot [data-act="edit"]') === null`)) await rowOf(name + ' two');
-    await page.click('#debtRoot [data-act="edit"]');
+    if (await page.eval(`document.querySelector('#debtRoot .debts [data-act="edit"]') === null`)) await rowOf(name + ' two');
+    await page.click('#debtRoot .debts [data-act="edit"]');
     await page.click('#accClose');
     await app.says('#accForm .acc-ask', 'Close this account?');
     await page.click('#accCloseYes');
@@ -126,11 +126,11 @@ test('an answer that is lost, or a list that has changed, keeps the form on Debt
   const page = app.page;
   await app.open('debts');
   await app.settled();
-  await page.eval(`document.querySelector('#debtRoot .row.tap').focus()`);
+  await page.eval(`document.querySelector('#debtRoot .debts .row.tap').focus()`);
   await page.press('Enter');
   await app.settled();
-  assert.deepEqual(await page.eval(`[document.activeElement.getAttribute('aria-expanded'), document.querySelectorAll('#debtRoot .row-acts').length]`), ['true', 1]);
-  await page.click('#debtRoot [data-act="edit"]');
+  assert.deepEqual(await page.eval(`[document.activeElement.getAttribute('aria-expanded'), document.querySelectorAll('#debtRoot .debts .row-acts').length]`), ['true', 1]);
+  await page.click('#debtRoot .debts [data-act="edit"]');
   await page.locate('#accForm');
   const id = await page.eval(`document.querySelector('#view .crumbs a[data-crumb^="debts:open:"]').dataset.crumb.split(':')[2]`);
   await page.fill('#aInst', 'Typed here');
@@ -141,8 +141,8 @@ test('an answer that is lost, or a list that has changed, keeps the form on Debt
   // Its name in the trail goes back to its row, marked; no menu opens by itself (0.89).
   await page.click('#view .crumbs a[data-crumb^="debts:open:"]');
   await onDebts('its name');
-  assert.equal(await page.eval(`document.querySelector('#debtRoot .row.tap.open').dataset.open`), id);
+  assert.equal(await page.eval(`document.querySelector('#debtRoot .debts .row.tap.open').dataset.open`), id);
   await page.press('Escape');
   await app.settled();
-  assert.equal(await page.eval(`document.querySelectorAll('#debtRoot .row-acts').length`), 0);
+  assert.equal(await page.eval(`document.querySelectorAll('#debtRoot .debts .row-acts').length`), 0);
 }));

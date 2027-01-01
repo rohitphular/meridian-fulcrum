@@ -127,7 +127,9 @@ async function differences({ months, display = 'GBP' }) {
   await app.open('debts');
   text = await app.text('#view');
   near('Debts: total owed', after_(text, 'Total owed'), book.owed, 0.5);
-  for (const debt of book.debts) near(`Debts: ${debt.name}`, (new RegExp(`${escaped(debt.name)} .*?(${MONEY}) owed`).exec(text) ?? [])[1], -book.balance(debt), 0.005);
+  // (To the penny in its own box; the plan over the boxes names it too, in whole pounds.)
+  const boxes = await app.text('#debtRoot .debts');
+  for (const debt of book.debts) near(`Debts: ${debt.name}`, (new RegExp(`${escaped(debt.name)} .*?(${MONEY}) owed`).exec(boxes) ?? [])[1], -book.balance(debt), 0.005);
   near('Debts: cost of debt', after_(text, 'Cost of debt'), book.month(current).costOfDebt, 0.5);
 
   for (const key of months) {

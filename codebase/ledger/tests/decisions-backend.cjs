@@ -240,5 +240,5 @@ test('view_transactions lists its actions: Select once there is a row to tick, a
 });
 
 test('the version is 0.47', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.91');
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.92');
 });

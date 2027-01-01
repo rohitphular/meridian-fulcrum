@@ -25,6 +25,16 @@ for (const [name, size] of [['a desktop', DESKTOP], ['a phone', PHONE]]) {
     const sum = seen.rows.reduce((total, row) => total + Number(row.replace('\u2212', '-').replace(/[\u00a3,+]/g, '')), 0);
     assert.equal(Number(seen.figure.replace(/[\u00a3,]/g, '')), Math.floor(sum));
     await assertSound(page, 'Safe to spend on ' + name);
+    // Debt progress beside it, or under it on a phone (0.92); both are of one size from 1100px.
+    const debt = await page.eval(`(() => { const box = s => { const r = document.querySelector(s).getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), width: Math.round(r.width), bottom: Math.round(r.bottom) }; };
+      return { safe: box('.home-safe'), debt: box('.home-debt'), big: document.querySelector('.home-debt .big').textContent, bar: document.querySelector('.home-debt .bar') !== null }; })()`);
+    assert.match(debt.big, /^(No date yet|[A-Z][a-z]{2} \d{4})$/);
+    assert.equal(debt.bar, true);
+    if (size === DESKTOP) assert.deepEqual([debt.safe.top, debt.safe.width, debt.safe.bottom], [debt.debt.top, debt.debt.width, debt.debt.bottom]);
+    else assert.ok(debt.debt.top > debt.safe.bottom && debt.debt.left === debt.safe.left);
+    await page.click('.home-debt .hero-main'); await app.settled();
+    assert.equal(await page.eval(`document.querySelector('#view h1').textContent.trim()`), 'Debts');
+    await app.open('home'); await app.settled();
     await page.click('.home-safe .hero-main'); await app.settled();
     assert.equal(await page.eval(`document.querySelector('#view h1').textContent.trim()`), 'Forecast');
   }));

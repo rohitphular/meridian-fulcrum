@@ -31,7 +31,7 @@ export function planCard(plan, s) {
     + `<input id="planExtra" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(s.planDraft ?? plan.extra.value)}"${wrong ? ' aria-invalid="true" aria-describedby="planWrong"' : ''}></div>${button(plan.extra.button, { id: 'planSave', iconName: 'check' })}</form>`
     // Beside the form, not in it: in a form a refusal takes the keyboard (core/paint.js), and here there is the one field to go back to.
     + `${wrong ? `<div id="planWrong">${message('err', s.planError)}</div>` : ''}</div>`
-    + `<div class="field"><label for="planOrder">${esc(plan.order.label)}</label><select id="planOrder" aria-describedby="planOrderHint">${plan.order.options.map(one => `<option value="${esc(one.value)}"${one.value === plan.order.value ? ' selected' : ''}>${esc(one.label)}</option>`).join('')}</select><p class="hint" id="planOrderHint">${esc(plan.order.hint ?? '')}</p></div></div>`
+    + `<div class="field"><label for="planOrder">${esc(plan.order.label)}</label><select id="planOrder">${plan.order.options.map(one => `<option value="${esc(one.value)}"${one.value === plan.order.value ? ' selected' : ''}>${esc(one.label)}</option>`).join('')}</select></div></div>`
     + `<div class="rows plan-rows">${rows.map(row => _row(row, plan, s)).join('')}</div>`
     + (folds ? `<button type="button" class="link" id="planAll" aria-expanded="${all}">${esc(all ? plan.less_label : plan.more_label)}</button>` : '')
     + (plan.out.rows.length === 0 || !all ? '' : `<h3 class="plan-h">${esc(plan.out.title)}</h3><div class="rows plan-rows">${plan.out.rows.map(row => _row(row, plan, s)).join('')}</div>`)

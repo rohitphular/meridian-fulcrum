@@ -64,11 +64,14 @@ function planCard_(accounts, recurring, display, today, money) {
     warnings: [
       never.length === 0 ? '' : 'What is paid each month never clears ' + names(never) + '. Raise the extra.',
       run.missed.length === 0 ? '' : 'Not cleared by the date given: ' + names(run.missed) + '. Raise the extra, or choose a later month.',
+    ].concat(planFreed_(plan, accounts, recurring, display, today).map(function(one) {
+      return one.name + ' is cleared. Stop its repayment on Recurring, and add its ' + about(one.monthly) + ' a month to the extra.';
+    })).concat([
       missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those debts are not in the plan.',
-    ].filter(function(text) { return text !== ''; }),
+    ]).filter(function(text) { return text !== ''; }),
     extra: { label: 'Extra each month (' + display + ')', value: chosen.extra === 0 ? '' : fieldText_(chosen.extra), button: 'Save' },
     order: {
-      label: 'Pay first', value: plan.order, hint: 'Each with the month you are debt-free and the interest until then.',
+      label: 'Pay first', value: plan.order,
       options: plan.keys.map(function(key) {
         const one = plan.runs[key];
         return { value: key, label: PLAN_ORDER_LABELS[key] + (order.length === 0 ? '' : one.done ? ' \u00b7 ' + label(one.months) + ' \u00b7 ' + about(one.interest) : ' \u00b7 no date') };
@@ -78,7 +81,8 @@ function planCard_(accounts, recurring, display, today, money) {
     rows: order.map(function(debt, n) { return row(debt, n, false); }),
     shown: PLAN_SHOWN, more_label: 'Show all ' + order.length, less_label: 'Show fewer',
     out: { title: 'Not in the plan', rows: plan.outside.map(function(debt) { return row(debt, 0, true); }) },
-    how: screenHow_(['Each debt goes on being paid what it is paid now. The extra goes to the first in the list; when one is cleared, its repayment moves to the next.',
+    how: screenHow_(['Each choice under Pay first shows the month you are debt-free and the interest until then.',
+      'Each debt goes on being paid what it is paid now. The extra goes to the first in the list; when one is cleared, its repayment moves to the next.',
       'A debt with a date gets its share each month first, whatever the order.',
       'An estimate: interest once a month at the rate on the account. New spending on a card and fees are not in it.',
       plan.book.debts.some(function(debt) { return debt.currency !== display; }) ? 'Debts in other currencies are counted at today\u2019s rate.' : '',

@@ -76,6 +76,15 @@ test('Safe to spend is the first card, in the server’s words; none from a serv
   assert.ok(safeCard({ ...safe, title: '<b>', line: '<i>', note: '<u>' }).includes('&lt;b&gt;'));
 });
 
+test('debt progress stands beside Safe to spend, in the server\u2019s words; none without a debt or from an older server (0.92)', async () => {
+  const { homePage, debtCard } = await load('app/sections/home.js');
+  const { home } = server(), debt = home().debt, html = homePage({ status: 'ok', data: home(), message: '' });
+  assert.ok(html.includes('<div class="home-now"><section class="card home-safe"') && html.indexOf('home-debt') < html.indexOf('home-top'));
+  assert.ok(text(debtCard(debt)).startsWith(`${debt.title} ${debt.text} ${debt.line} ${debt.bar.text}`), text(debtCard(debt)));
+  assert.equal(debtCard(null) + debtCard(undefined) + debtCard({ text: 'x' }), '');
+  assert.ok(debtCard({ ...debt, advice: '<b>', bar: null }).includes('&lt;b&gt;') && !debtCard({ ...debt, bar: null }).includes('class="bar"'));
+});
+
 test('the page from a real answer: the month as title, left over and net worth, the bar and legend, four tiles, the warning, and where it went', async () => {
   const { homePage, homeReadable } = await load('app/sections/home.js');
   const data = server().home();

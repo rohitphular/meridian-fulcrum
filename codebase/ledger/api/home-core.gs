@@ -372,6 +372,8 @@ function buildHomeView_(month, display, today) {
     title:            monthLabel,
     // What can be spent before the next pay day: about today, so on this month only (safe-core.gs, 0.90).
     safe:             now ? safeToSpend_(accounts, recurring, display, today, money, plan.left) : null,
+    // The debt plan in one card (plan-home.gs, 0.92).
+    debt:             now ? planHomeCard_(plan, accounts, display, today, money) : null,
     display_currency: display,
     count:            count,
     note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.',
