@@ -190,7 +190,8 @@ function importPayeeId_(entry, named) {
 // one write. `accepted` is [{ row (with its `ref`), checked, payeeKey }] in the
 // file's order; `named` is { payeeKey: { checked, saved: null } }, the first
 // row to name each payee. Shared by the statement import and the import of a
-// transactions file. Answers { transactions (the rows written), payeesAdded }.
+// transactions file, and by Confirm all (recurring-confirm.gs), whose entries carry
+// the recurring transaction each one confirms. Answers { transactions (the rows written), payeesAdded }.
 function importWrite_(accepted, named, requestId) {
   // Payees first, so each transaction carries its id.
   let payeesAdded = 0;
@@ -198,7 +199,7 @@ function importWrite_(accepted, named, requestId) {
   let base = null;
   accepted.forEach(function(entry, i) {
     payeesAdded += importPayeeId_(entry, named);
-    const made = transactionRow_(entry.checked, { recurring_id: '', request_id: requestId, import_ref: entry.row.ref });
+    const made = transactionRow_(entry.checked, { recurring_id: textOf_(entry.recurringId), request_id: requestId, import_ref: entry.row.ref });
     // In the file's order, a millisecond apart: rows of one day are listed in
     // the order the statement has them, here and in the copy in Postgres.
     if (base === null) base = new Date(made.created_at).getTime();

@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '1.1';
+const APP_VERSION     = '1.2';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).

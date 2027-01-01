@@ -85,3 +85,16 @@
 .add-more>summary>.m{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:var(--muted);font-size:var(--text-sm);font-weight:400}
 .add-more[open]>summary>.m{display:none}
 .add-more>.form{margin-top:6px}
+
+/* Confirm all (1.2): one button under "To confirm", and the question it opens: what it will record, line by line. */
+.rec-all{display:flex;justify-content:flex-end;padding:2px 0 10px}
+.rec-all.is-open{display:block;margin:0 0 12px;padding:14px;border:1px solid var(--hair);border-radius:12px}
+.rec-all .acc-ask{margin:0 0 6px;font-weight:650}
+.rec-all ul{list-style:none;margin:0 0 10px;padding:0}
+.rec-all li{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--hair)}
+.rec-all li:first-child{border-top:0}
+.rec-all li>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.rec-all li>small{color:var(--muted);white-space:nowrap}
+.rec-all li>b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rec-all .ctl{margin-top:12px}
+@media(max-width:719px){.rec-all:not(.is-open)>button{width:100%}}

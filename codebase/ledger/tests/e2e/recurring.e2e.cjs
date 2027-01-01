@@ -245,3 +245,43 @@ test('a transaction that may already be the one: Confirm warns in the server\u20
   assert.ok(waiting().items.some(item => item.text.startsWith('Swimming lesson \u00a39.50 is not confirmed 5 times')));
   await look(page, 'Recurring after tying the transaction', 'recurring-5-tied');
 }));
+
+test('Confirm all lists what it would record, records nothing before its yes, and then every one of them once', attempt(() => app, async () => {
+  const page = app.page;
+  // Two more that wait, set up on another device; the app is opened again, as on the next visit.
+  const token = ctx().createSession_().token, lesson = served().rows.find(row => row.name === 'Swimming lesson');
+  for (const [name, day] of [['Garden club', '3'], ['Window cleaner', '9']]) {
+    const made = app.standIn.runtime.post({ action: 'create_recurring', token, name, subcategory_key: 'groceries', from_account_id: lesson.confirm?.prefill.from_account_id ?? served().rows.find(row => row.confirm !== null).confirm.prefill.from_account_id, amount: '14', frequency: 'monthly', day_of_month: day, start_on: '2026-12-01', end_on: '' });
+    assert.equal(made.ok, true, JSON.stringify(made));
+  }
+  await page.goto(app.standIn.pageUrl);
+  await page.waitFor(`document.getElementById('pinOverlay')?.classList.contains('hidden') === false || document.querySelector('#view h1') !== null`, { message: 'the app to open' });
+  if (await page.eval(`!document.getElementById('pinOverlay').classList.contains('hidden')`)) await app.unlock(page);
+  await app.open('recurring');
+  await app.settled(page);
+  const all = served().confirm_all, count = transactions().length;
+  assert.ok(all.items.length >= 2, all.label);
+  await app.says('#recAllAsk', all.label);
+  // Opened, it is on No; Escape and No both put it away, with the keyboard back on the button that asked.
+  for (const away of [() => page.press('Escape'), () => page.click('#recAllNo')]) {
+    await page.click('#recAllAsk');
+    await page.waitFor(`document.activeElement?.id === 'recAllNo'`, { message: 'the question to take the keyboard' });
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('.rec-all li')].map(li => [li.children[0].textContent, li.children[1].textContent, li.children[2].textContent])`),
+      all.items.map(item => [item.name, item.day_text, item.amount_text]));
+    await away();
+    await page.waitFor(`document.activeElement?.id === 'recAllAsk'`, { message: 'the button to have the keyboard again' });
+  }
+  assert.equal(transactions().length, count, 'nothing is recorded by asking');
+  await page.click('#recAllAsk');
+  await page.locate('#recAllYes');
+  await look(page, 'the question of Confirm all', 'recurring-6-all');
+  // Two presses at once are one.
+  await page.eval(`(() => { const yes = document.getElementById('recAllYes'); yes.click(); yes.click(); })()`);
+  await app.toast(`Recorded ${all.items.length} transactions.`);
+  await page.waitFor(`document.getElementById('recAllYes') === null && document.getElementById('recAllAsk') === null`, { message: 'Confirm all to be gone' });
+  await app.settled(page);
+  assert.equal(transactions().length, count + all.items.length);
+  const now = served();
+  for (const item of all.items) assert.equal(now.rows.find(row => row.id === item.id && row.date === item.date).status, 'done', item.name);
+  await look(page, 'Recurring after Confirm all', 'recurring-7-all-done');
+}));

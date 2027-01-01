@@ -193,6 +193,7 @@ const _LAYERS = {
     // (The question is put away: the keyboard is back on the button that asked it, 0.50.)
     if (r.form !== null && r.form.stopping === true) { r.form.stopping = false; focusNext('#recStop'); return true; }
     if (r.form !== null) { r.form = null; return true; }
+    if ((r.asking ?? null) !== null) { r.asking = null; focusNext('#recAllAsk'); return true; }
     return false;
   },
   goals: s => {

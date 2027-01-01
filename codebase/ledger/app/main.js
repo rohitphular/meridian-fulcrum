@@ -228,7 +228,7 @@ function init() {
     // Another month is another list: what was ticked is put away.
     endSelection(state);
     // A form that is open stays open: its lists do not depend on the month.
-    state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null };
+    state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, asking: null };
     state.debts = { status: 'idle', data: null, message: '', open: null };
     // What is chosen and typed in the set-target row stays.
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
@@ -301,7 +301,7 @@ function init() {
     state.accounts = { status: 'idle', data: null, message: '', open: null, form: null, valuing: null, want: null, groups: state.accounts.groups };
     state.months = { status: 'idle', data: null };
     state.home = { status: 'idle', data: null, message: '' };
-    state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null };
+    state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null, asking: null };
     // What is typed for the plan and not saved stays, and so does its whole list (0.97).
     state.debts = { status: 'idle', data: null, message: '', open: null, planDraft: state.debts.planDraft ?? null, planAll: state.debts.planAll === true, endsOpen: state.debts.endsOpen === true };
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };

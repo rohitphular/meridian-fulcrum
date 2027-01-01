@@ -9,6 +9,7 @@ import { importButton } from './import-table.js';
 import { pageHead, statStrip, badge, card, message, emptyState, button, icon, showMsg, warning } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 import { recurringList, itemRow, groupShown, occurrenceActs } from './recurring-list.js';
+import { askAll, askingAll, sendAll } from './recurring-confirm-all.js';
 import { projectField } from './project-field.js';
 import { subscriptionsCard, subscriptionsReadable } from './recurring-year.js';
 import { chosenSides, blocked, needsSecond, payeeList, startConfirm, newRequestId } from './add.js';
@@ -357,6 +358,14 @@ async function _occurrence(act, id, date, back = null) {
   document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
 }
 
+async function _confirmAll() {
+  const r = state.recurring;
+  if (_sending || !askingAll(r, r.data)) return;
+  _sending = true;
+  await sendAll(r, _repaint);
+  _sending = false;
+}
+
 async function _stop() {
   const r = state.recurring;
   const f = r.form;
@@ -386,6 +395,8 @@ function _attachEvents() {
       // (The question takes the keyboard, on Keep; Keep gives it back to the button that asked: 0.50.)
       if (b.id === 'recStop' || b.id === 'recStopNo') { r.form.stopping = b.id === 'recStop'; r.form.error = ''; _repaint(); el(r.form.stopping ? 'recStopNo' : 'recStop')?.focus({ preventScroll: true }); return; }
       if (b.id === 'recStopYes') { _stop(); return; }
+      if (b.id === 'recAllAsk' || b.id === 'recAllNo') { askAll(r, b.id === 'recAllAsk'); _repaint(); return; }
+      if (b.id === 'recAllYes') { _confirmAll(); return; }
       if (b.dataset.menu !== undefined) { _toggle(b.dataset.menu, pressMenu); return; }
       if (b.dataset.group !== undefined) { _group(b.dataset.group); return; }
       if (b.dataset.confirm !== undefined) { _confirm(b.dataset.confirm); return; }

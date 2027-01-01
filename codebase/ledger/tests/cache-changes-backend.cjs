@@ -71,6 +71,10 @@ function changes(w) {
     ['update_recurring', () => w.post({ action: 'update_recurring', id: made.rule.id, expected_updated_at: stamp('recurring_transactions', made.rule.id), name: 'Gym', subcategory_key: 'coffee-snacks', from_account_id: w.ids.current, amount: '30', frequency: 'monthly', day_of_month: '5', start_on: '2026-10-01', end_on: '' })],
     ['skip_recurring', () => w.post({ action: 'skip_recurring', id: made.rule.id, date: '2026-12-05' })],
     ['unskip_recurring', () => w.post({ action: 'unskip_recurring', id: made.rule.id, date: '2026-12-05' })],
+    // Confirm all (1.2): a month of its own, with two to record.
+    ['create_recurring', () => w.post({ action: 'create_recurring', name: 'Club', subcategory_key: 'groceries', from_account_id: w.ids.current, amount: '9', frequency: 'monthly', day_of_month: '2', start_on: '2026-11-01', end_on: '2026-11-30' })],
+    ['create_recurring', () => w.post({ action: 'create_recurring', name: 'Lesson', subcategory_key: 'groceries', from_account_id: w.ids.current, amount: '11', frequency: 'monthly', day_of_month: '3', start_on: '2026-11-01', end_on: '2026-11-30' })],
+    ['confirm_recurring_all', () => w.post({ action: 'confirm_recurring_all', month: '2026-11', request_id: uuid(), items: w.get('view_recurring', { month: '2026-11' }).data.confirm_all.items.map(({ id, date, updated_at }) => ({ id, date, updated_at })) })],
     // A transaction that looks like the occurrence stands for it; "Not this one", its Undo, and "It is this one".
     ['create_transaction', () => done('paid', w.post({ action: 'create_transaction', subcategory_key: 'coffee-snacks', from_account_id: w.ids.current, from_amount: '30', occurred_at: '2026-12-06T09:00' }))],
     ['unlink_recurring', () => w.post({ action: 'unlink_recurring', id: made.rule.id, date: '2026-12-05' })],
@@ -135,7 +139,7 @@ test('after every kind of change, every screen says exactly what it would say wi
   }
   // The changes really were changes: nearly every one moved a figure on some screen.
   for (const name of ['create_transaction', 'update_transaction', 'delete_transaction', 'bulk_update_transactions', 'bulk_delete_transactions', 'create_account',
-    'update_account', 'close_account', 'reopen_account', 'create_valuation', 'merge_payee', 'update_setting', 'fetch_rates_today', 'set_budget', 'create_recurring', 'skip_recurring',
+    'update_account', 'close_account', 'reopen_account', 'create_valuation', 'merge_payee', 'update_setting', 'fetch_rates_today', 'set_budget', 'create_recurring', 'skip_recurring', 'confirm_recurring_all',
     'create_goal', 'create_project', 'save_reconciliation', 'commit_import', 'commit_import_file', 'write_rates', 'dailyRates', 'a hand edit']) assert.ok(moved.includes(name), name + ' changed no screen');
 });
 

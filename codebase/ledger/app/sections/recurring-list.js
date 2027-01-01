@@ -1,3 +1,4 @@
+import { confirmAllBar } from './recurring-confirm-all.js';
 import { menuShown, detailsShown, withDots } from '../core/row-menu.js';
 import { esc } from '../core/utils.js';
 import { badge, badges, button, groupHead, icon, kindChip, listColumns, recordCells, recordHead, rowFacts } from '../core/ui.js';
@@ -18,7 +19,7 @@ export function recurringList(r, d) {
   const body = !Array.isArray(d.groups) ? d.rows.map(row => _row(row, r, d)).join('')
     : d.groups.map(group => {
       const open = groupShown(r, group);
-      return groupHead(group, open) + (open ? group.rows.map(rowOf).filter(row => row !== undefined).map(row => _row(row, r, d)).join('') : '');
+      return groupHead(group, open) + (open && d.confirm_all?.group === group.key ? confirmAllBar(r, d) : '') + (open ? group.rows.map(rowOf).filter(row => row !== undefined).map(row => _row(row, r, d)).join('') : '');
     }).join('');
   return `<div class="list rec-list${listColumns(d).length < 2 ? '' : ' rt rt-recurring'}">${head}${body}</div>`;
 }

@@ -103,8 +103,8 @@ export const state = {
   // unfolded, `yearOpen` what subscriptions take in a year. `form` is null or { id (null for a new one), sub (the
   // subcategory a new one starts on, or null), draft (null until the lists
   // have arrived), error, stopping (asking "Stop?"), endTouched (Ends was
-  // typed, so it no longer follows the account) }.
-  recurring: { status: 'idle', data: null, message: '', open: null, allOpen: false, yearOpen: false, form: null },
+  // typed, so it no longer follows the account) }. `asking` is null or the question of Confirm all: { month, requestId, error }.
+  recurring: { asking: null, status: 'idle', data: null, message: '', open: null, allOpen: false, yearOpen: false, form: null },
 
   // Debts as of today, with the cost of debt for `month` (view_debts).
   // The plan's own (0.91): planDraft (what is typed), planAll (the whole list), planBusy, dating (the debt whose month is chosen).

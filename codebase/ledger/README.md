@@ -160,6 +160,9 @@ Pressed twice, or cut short, it does no harm: press it again, or sync again. To 
 - A debt with no exchange rate is not "all clear" on Home. A plan change made with no rate leaves the extra as it was typed. A debt that is shared is counted whole, and the plan says so.
 - What is typed for the plan, the month being chosen and the whole list stay through a change. Back from a list a link had narrowed returns to the list before it, and the menu opens Explore whole.
 
+1.2 adds Confirm all: what waits to be confirmed in a month, listed and then recorded in one press, each as its own Confirm would record it, all
+or none, and once however often it is sent. What may be recorded already, has no amount, is in two currencies or has a retired payee is left out
+and named (`api/recurring-confirm.gs`, `app/sections/recurring-confirm-all.js`, `tests/recurring-confirm-all.cjs`).
 1.1 finishes it. New transaction asks for the kind, the amount, the category, the account and the payee; when, who it was for, its project and a
 description are behind "More details", whose line says what they stand on. Categories start folded, an insight says what it is behind its "i",
 and the rows of Transactions, Beneficiaries and Projects say one fact until they are pressed (`tests/brief-forms-frontend.cjs`).

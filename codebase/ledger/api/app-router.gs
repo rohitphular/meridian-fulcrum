@@ -74,6 +74,7 @@ function postActions_() {
     create_recurring: createRecurring_,
     update_recurring: updateRecurring_,
     stop_recurring: stopRecurring_,
+    confirm_recurring_all: confirmRecurringAll_,
     skip_recurring: skipRecurring_,
     unskip_recurring: unskipRecurring_,
     unlink_recurring: unlinkRecurring_,

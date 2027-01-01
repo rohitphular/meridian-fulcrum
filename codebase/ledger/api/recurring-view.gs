@@ -68,7 +68,7 @@ function viewRecurring_(params) {
       toLoan: key === RECURRING_DEBT_REPAYMENT && to !== null && !isSpendableDebt_(to, cardLike) ? String(to.id) : '',
       onLoan: addsDebtCost_(category, from, cardLike) ? String(from.id) : '',
       row: row, id: String(row.id), name: textOf_(row.name), key: key, kind: kind, category: category,
-      currency: currency, amount: amount, endOn: endOn, usable: usable,
+      currency: currency, amount: amount, endOn: endOn, usable: usable, from: from, to: to,
       subcategory: category === null ? key : textOf_(category.subcategory_value),
       accountsText: [from, to].filter(function(a) { return a !== null; }).map(function(a) { return textOf_(a.name); }).join(' \u2192 '),
       endText: endOn === '' ? '' : 'ends ' + shortDay_(endOn),
@@ -177,6 +177,9 @@ function viewRecurring_(params) {
         // What the add form starts from. Nothing is saved until the user saves it there.
         confirm:     status !== 'due' || !item.usable ? null : {
           label: 'Confirm', icon: 'check',
+          // Why it is not one of Confirm all, or '' (recurring-confirm.gs, 1.2).
+          alone: confirmAlone_(item.amount, item.from, item.to, possible, payeeRetired),
+          updated_at: isoText_(row.updated_at),
           prefill: {
             recurring_id:    item.id,
             date:            date,
@@ -332,6 +335,7 @@ function viewRecurring_(params) {
       actions:    recurringActions_(),
       rows:       rows,
       groups:     recurringGroups_(rows, month, today),
+      confirm_all: recurringConfirmAll_(rows),
       subscriptions: yearly === null ? null : { title: yearly.title, count_text: yearly.count_text, text: yearly.text, rows: yearly.rows },
       all:        { title: 'Everything set up', count_text: String(items.length), items: items },
       form: {

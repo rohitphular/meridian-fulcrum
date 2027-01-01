@@ -410,6 +410,8 @@ export const LedgerAPI = {
   createRecurring: fields => _post({ action: 'create_recurring', ...fields }),
   updateRecurring: fields => _post({ action: 'update_recurring', ...fields }),
   stopRecurring:   (id, expectedUpdatedAt) => _post({ action: 'stop_recurring', id, expected_updated_at: expectedUpdatedAt }),
+  // Confirm all (1.2): `items` are the occurrences listed, each { id, date, updated_at }; one id for the whole press.
+  confirmRecurringAll: (month, items, requestId) => _post({ action: 'confirm_recurring_all', month, items, request_id: requestId }),
   // One expected occurrence (0.42), by its day: skip leaves it out, unskip takes that back; link ties a transaction already there to it.
   skipRecurring:   (id, date) => _post({ action: 'skip_recurring', id, date }),
   unskipRecurring: (id, date) => _post({ action: 'unskip_recurring', id, date }),
