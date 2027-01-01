@@ -188,7 +188,7 @@ function init() {
   // Where a screen stands after Back is the app's: its top, or the row that was left. The browser would put its own position over it.
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   // (`row`: the one a link was pressed in, when it was left by one.)
-  onPlace((link, row) => { const key = applyPlace(state, link, { exact: true }); if (typeof row === 'string') toRow(state, key, row); });
+  onPlace((link, row) => { const key = applyPlace(state, link, { exact: true, back: true }); if (typeof row === 'string') toRow(state, key, row); });
   document.addEventListener('lg:open', e => {
     // A figure of another month (a column on Home, 0.56): that month first, as the header's picker would.
     const { month, from } = e.detail;

@@ -132,7 +132,10 @@ test('Back from a list a link had narrowed is the list before it, and a list tha
   Object.assign(s.transactions, { status: 'ok', open: 't1' });
   applyPlace(s, link, { exact: true });
   assert.deepEqual([s.transactions.status, s.transactions.open], ['ok', 't1']);
-  applyPlace(s, month, { exact: true });
+  // The crumb above a form is not Back: it returns to the list as it was.
+  applyPlace(s, 'transactions', { exact: true });
+  assert.deepEqual([placeOf(s), s.transactions.group, s.transactions.status], [link, 'payee:p1', 'ok']);
+  applyPlace(s, month, { exact: true, back: true });
   assert.deepEqual([placeOf(s), s.transactions.span, s.transactions.group, s.transactions.status], ['transactions', '', '', 'idle']);
 });
 

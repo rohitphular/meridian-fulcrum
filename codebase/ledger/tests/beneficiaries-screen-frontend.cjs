@@ -427,7 +427,7 @@ test('a link to the section Settings used to have opens the screen it is now: se
   assert.equal(movedSection({ status: 'ok', data: { moved: { people: 'payees' } } }, 'people'), 'payees');
   const main = read('app/core/places.js');   // where every link is read since 0.55
   assert.ok(main.includes("const moved = key === 'settings' ? movedSection(s.settings, rest[0]) : null;"));
-  assert.ok(main.includes("if (moved !== null) return applyPlace(s, moved, { exact });"));
+  assert.ok(main.includes("if (moved !== null) return applyPlace(s, moved, { exact, back });"));
 });
 
 // ── Insights: By beneficiary ──────────────────────────────────────────────────

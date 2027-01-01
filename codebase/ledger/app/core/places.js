@@ -44,11 +44,13 @@ export function keepRow(id) {
 // `exact` is for a crumb and for the history: the place is taken as it is
 // written, so a link to a section alone is that section at its top (the list
 // of Settings, the first view of Payees), not wherever it was left.
-export function applyPlace(s, link, { exact = false } = {}) {
+// `back` is the history alone: the whole list of Transactions is then another place than a narrowed one,
+// while the crumb above a form goes back to the list as it was (0.98).
+export function applyPlace(s, link, { exact = false, back = false } = {}) {
   const [key, ...rest] = String(link ?? '').split(':');
   // A section that has moved out of Settings opens as the screen it is now: 'settings:people' (0.54).
   const moved = key === 'settings' ? movedSection(s.settings, rest[0]) : null;
-  if (moved !== null) return applyPlace(s, moved, { exact });
+  if (moved !== null) return applyPlace(s, moved, { exact, back });
   if (key === 'insights') {
     // 'insights:debt', 'insights:flow:30d', and a place inside a view: 'insights:beneficiaries/<tab>/<node>/<node>'.
     const [view = '', tab = '', ...path] = String(rest[0] ?? '').split('/').map(_decode);
@@ -66,7 +68,7 @@ export function applyPlace(s, link, { exact = false } = {}) {
   // Back on a list a link had narrowed: as it was left when it is the same one, and the whole list when it was that (0.97).
   if (key === 'transactions' && exact && s.transactions.via === true) {
     if (s.transactions.place === link) return key;
-    if (rest.length === 0) fromNav(s, key);
+    if (rest.length === 0 && back) fromNav(s, key);
   }
   // Transactions narrowed to one beneficiary: 'transactions:for:reena' (0.54).
   if (key === 'transactions' && rest[0] === 'for' && typeof rest[1] === 'string' && rest[1] !== '') s.transactions = { ...s.transactions, who: rest[1], group: '', via: false, span: '', status: 'idle', data: null, message: '', open: null };

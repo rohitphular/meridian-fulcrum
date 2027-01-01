@@ -61,6 +61,28 @@ for (const size of [DESKTOP, PHONE]) {
     assert.deepEqual(await page.eval(`[document.getElementById('txSpan').value, document.querySelectorAll('.tx-sub button').length]`), ['', 0]);
   }));
 
+  test(`a narrowed list is still narrowed after a form, and Back twice is the month it started from, at ${size.width}px`, attempt(() => app, async () => {
+    const page = app.page, shown = () => page.eval(`[document.getElementById('txSpan').value, document.querySelectorAll('.tx-sub button').length]`);
+    await page.setViewport(size.width, size.height);
+    const back = async title => { await page.eval('history.back()'); await page.waitFor(`document.querySelector('#view h1')?.textContent.trim() === ${JSON.stringify(title)}`, { message: title + ', after Back' }); await app.settled(); };
+    await app.open('transactions'); await app.settled();
+    await app.open('payees'); await app.settled();
+    await press('#payList', 'Harbour Cafe', 'Transactions');
+    await page.waitFor(`document.querySelector('#txList .row.tap[data-open="${all}"]') !== null`, { message: 'the payments of the payee' });
+    const edit = async () => { await openMenu(page, '#txList', 'Harbour Cafe'); await page.click('#view .row-acts button[data-act="edit"]'); await page.waitFor(`document.querySelector('#view h1').textContent.trim() === 'Edit transaction'`, { message: 'the form' }); await app.settled(); };
+    // By the link above the form, and by the browser's Back.
+    await edit();
+    await page.eval(`[...document.querySelectorAll('#view a[data-crumb="transactions"]')].pop().click()`); await app.settled();
+    assert.deepEqual([await heading(), ...await shown()], ['Transactions', 'all', 1], 'the link above the form');
+    await back('New transaction'); await back('Transactions');
+    assert.deepEqual(await shown(), ['all', 1], 'Back from the form');
+    await back('Payees');
+    // (On a wide window Payees is opened by way of Accounts, the first tab of Manage.)
+    if (size === DESKTOP) await back('Accounts');
+    await back('Transactions');
+    assert.deepEqual(await shown(), ['', 0], 'Back to the month');
+  }));
+
   test(`from a transaction to each of the four it names and Back to it, at ${size.width}px`, attempt(() => app, async () => {
     const page = app.page;
     await page.setViewport(size.width, size.height);

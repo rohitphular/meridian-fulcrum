@@ -75,7 +75,11 @@ test('Debts, the debt plan (0.91): an extra and Enter, a refusal beside it, anot
     await app.settled();
     assert.equal(await page.eval(`document.activeElement.id + Number(document.activeElement.value)`), 'planExtra50');
     await assertSound(page, `Debts with a plan at ${size.width}px`);
+    // What is typed and not saved stays through another change (0.97).
+    await page.fill('#planExtra', '75');
     await page.choose('#planOrder', 'size'); await app.settled();
+    assert.equal(await page.eval(`document.getElementById('planExtra').value`), '75');
+    await page.fill('#planExtra', '50');
     const before = await names();
     assert.ok(before.length > 1);
     await act(before[1], 'plan-up');
@@ -85,7 +89,10 @@ test('Debts, the debt plan (0.91): an extra and Enter, a refusal beside it, anot
     // A date, in the same box.
     await act(before[1], 'plan-by');
     await assertSound(page, `a date being chosen at ${size.width}px`);
-    await page.eval(`(() => { const s = document.getElementById('planBy'); s.selectedIndex = s.options.length - 1; })()`);
+    // The month chosen stays when the screen is drawn again before it is saved (0.97).
+    await page.eval(`(() => { const s = document.getElementById('planBy'); s.selectedIndex = s.options.length - 1; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await page.eval(`import('./core/nav.js').then(nav => nav.redrawSection())`);
+    assert.equal(await page.eval(`(() => { const s = document.getElementById('planBy'); return s.selectedIndex === s.options.length - 1; })()`), true);
     await page.click('#debtPlan [data-act="plan-by-yes"]');
     await app.says('#debtPlan .badge', 'By ');
     await app.settled();
