@@ -9,6 +9,8 @@
    of what a mark is: it is named beside the mark or in the legend, and places
    1, 4 and 5 are hatched, dotted or lined as well (core/charts-bars.js). */
 .ch-s0{--c:var(--teal);--on-c:var(--on-teal)}
+/* Bars of one thing (where it went, who it was for) are no kind of money: not the colour of income (0.96). */
+.ch-hbar:not(.ch-div) .ch-s0{--c:var(--accent);--on-c:var(--on-accent)}
 .ch-s1{--c:var(--invest);--on-c:var(--on-invest)}
 .ch-s2{--c:var(--slate);--on-c:var(--on-slate)}
 .ch-s3{--c:var(--ink);--on-c:var(--panel)}

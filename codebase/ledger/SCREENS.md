@@ -58,6 +58,23 @@ the figures it changes. On Transactions the note on converted amounts is under t
   two; Transactions has two side by side and then the search; Insights has its two one above the other, so a long name is read whole; Categories has its types and then the search.
 - No Import and no Export: a file is on a computer.
 
+## The menu
+
+- Six places: Home, Transactions, Plan, Debts, Insights, Manage. A place with more than one screen shows them as tabs at the top.
+- A new screen is a tab of the place it belongs to (`GROUPS` in `app/sections/sections.js`), never a seventh place.
+
+## Colours
+
+Every colour is a token, and a theme gives each token its value in light and in dark (`_shared/style-tokens.css`, `_shared/style-themes.css`).
+
+| Token | For |
+|---|---|
+| `--ember` | The app's own colour: the main action, the current screen |
+| `--accent` | What can be pressed or is chosen, and how far along a bar is |
+| `--spend`, `--teal`, `--slate`, `--invest` | Spending, income, debt and transfers, investments: the same on every screen and in every chart |
+| `--neg`, `--amber` | A warning or a figure below nothing; something to look at |
+| `--muted` | A share of a whole, and quiet words |
+
 ## Words
 
 - The server sends every label, message and hint.

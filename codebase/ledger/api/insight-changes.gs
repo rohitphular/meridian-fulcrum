@@ -145,7 +145,7 @@ function insightChangesView_(f) {
       chart: drawn.length === 0 ? null : {
         kind: 'hbar', label: name + ': change in spending by ' + things[0] + ', against ' + before.words, hint: drawn.some(function(entry) { return drillOf(entry) !== ''; }) ? hint : '', diverging: true,
         items: drawn.map(function(entry) {
-          const slot = entry.change > 0 ? INSIGHT_SLOT_SECOND : INSIGHT_SLOT_MAIN;
+          const slot = entry.change > 0 ? INSIGHT_SLOT_SPEND : INSIGHT_SLOT_MAIN;
           return { key: entry.key, label: entry.label, icon: insIcon_(f, things, entry.key), value: entry.change, text: insSigned_(f, entry.change), note: whole(entry.now) + ' now', slot: slot, drill: drillOf(entry),
             tip: insTip_(entry.label, [['This period', whole(entry.now)], ['Before', whole(entry.before)], ['Change', insSigned_(f, entry.change), slot]], drillOf(entry) === '' ? '' : hint) };
         }),

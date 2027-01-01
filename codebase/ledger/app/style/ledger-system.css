@@ -71,7 +71,7 @@
 .card-h+.row,.card-h+.list>.row:first-child{border-top:0}
 
 /* ── The bar ──────────────────────────────────────────────────────────────── */
-.bar i.share{background:var(--slate)}
+.bar i.share{background:var(--muted)}
 
 /* ── The table of records ─────────────────────────────────────────────────────
    From 1280px a list whose server names its columns (.rt) is read across under a row of headings: the title with its detail

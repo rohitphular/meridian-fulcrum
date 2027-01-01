@@ -76,6 +76,7 @@ const PAIRS = [
   ['the edge of a field on a card', 'field-edge', 'panel', SHAPE],
   ['the edge of a field on the page', 'field-edge', 'canvas', SHAPE],
   ['a bar’s fill on its track', 'accent', 'hair', SHAPE],
+  ['a share’s bar on its track', 'muted', 'hair', SHAPE],
   ['spending in a chart on a card', 'spend', 'panel', SHAPE],
   ['investments in a chart on a card', 'invest', 'panel', SHAPE],
   ['income in a chart on a card', 'teal', 'panel', SHAPE],
