@@ -69,8 +69,9 @@ Rules that are settled (the reasons are in `specification/progress.md`, 0.38):
 - **Gold (`XAU`) as the display currency** shows grams to two places in every figure,
   totals included (a total in pounds or rupees has no pennies). Amounts are kept to
   0.01 g, as money is kept to 0.01.
-- **Reminders are in the app only**: the Alerts screen, the bell and the badge.
-  Email or a push notification would need a new permission scope.
+- **Reminders are in the app**: the Alerts screen, the bell and the badge. Reminders
+  by email are built and switched off (0.95, `api/reminders-core.gs`): sending needs
+  new permissions, which only the owner gives (RUNBOOK, *Reminders by email*).
 
 **Navigation and layout (since 0.39).** The navigation lists places only (six since 0.94, below): a side bar
 on a wide window, a dock and a **More** sheet on a phone. The form a transaction is
@@ -151,6 +152,8 @@ Budget's side column gains *Essential and discretionary* and *The month so far*.
 2. **The database, at the next sync** (`jobs/sync/factory_reset.py`). Before it reads anything, the sync looks for the mark, writes every table as CSV to `jobs/backups/factory-reset-<time>-<id>/` (ignored by git), empties the database and takes the mark away. What was entered after the reset is kept. While the mark is there the server refuses the job's checkpoints, prune, reports and restore.
 
 Pressed twice, or cut short, it does no harm: press it again, or sync again. To put one table back from a backup, use `\copy <table> FROM '<file>' WITH (FORMAT csv, HEADER)` in `psql`, parents before children. The sheet's own second way back is File, Version history: name a version first.
+
+**0.95: reminders by email, switched off.** One email a day at most, to the owner alone: a payment due tomorrow, and an account about to go below zero within a week (said once). It is sent by the daily run after the rates. It is off in the code (`REMINDERS_ALLOWED`) until the owner gives the permission, so Settings shows nothing new.
 
 **0.94: a simpler menu.** Six places instead of seventeen entries, the same on a desktop and a phone: **Home**, **Transactions**, **Plan** (Budget, Recurring, Forecast, Goals), **Debts** (Debts, Owed), **Insights** (Insights, Explore) and **Manage** (Accounts, Payees, Beneficiaries, Projects, Categories, Settings). A place opens on its first screen, and its screens are tabs over the page; on a phone the tabs go away while a form is open. On a phone the dock has Home, Transactions, the +, Plan and More, and More lists the screens of Debts, Insights and Manage under their names. Alerts is opened by the bell. Every screen keeps its address, so an old link still opens it. The places are `GROUPS` in `app/sections/sections.js`, drawn by `app/core/menu.js`.
 

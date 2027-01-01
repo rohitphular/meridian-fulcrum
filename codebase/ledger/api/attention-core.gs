@@ -59,6 +59,22 @@ function attentionDayAfter_(day, count) {
   return new Date(Date.parse(day + 'T00:00:00Z') + count * 86400000).toISOString().slice(0, 10);
 }
 
+// How a recurring transaction is named in a sentence, its amount with it: row => { what, payment }.
+// A repayment of a debt is "<the debt> payment".
+function recurringWords_(accounts, money) {
+  const accountOf = {};
+  accounts.forEach(function(row) { accountOf[String(row.id)] = row; });
+  const find = function(id) { return Object.prototype.hasOwnProperty.call(accountOf, textOf_(id)) ? accountOf[textOf_(id)] : null; };
+  return function(row) {
+    const from = find(row.from_account_id), to = find(row.to_account_id);
+    // The amount is in the From account's currency; in the To account's when there is no From.
+    const holder = from !== null ? from : to;
+    const amount = holder === null ? '' : ' ' + budgetMoney_(money, roundMoney_(Number(row.amount) || 0), textOf_(holder.currency_code));
+    const payment = textOf_(row.subcategory_key) === RECURRING_DEBT_REPAYMENT && to !== null && accountTypeKey_(to) === LIABILITY_TYPE;
+    return { what: (payment ? textOf_(to.name) + ' payment' : textOf_(row.name)) + amount, payment: payment };
+  };
+}
+
 // Recurring transactions that are overdue or due soon: one item for each. An
 // overdue one is headed by its latest missed day, and when more than one of
 // its days is missed the sentence says how many and since when, so the count
@@ -71,9 +87,7 @@ function attentionDayAfter_(day, count) {
 // expects nothing after its last day (occurrencesIn_): a day it missed before
 // that is still listed until it is confirmed or skipped.
 function attentionRecurring_(recurring, accounts, today, money) {
-  const accountOf = {};
-  accounts.forEach(function(row) { accountOf[String(row.id)] = row; });
-  const has = function(object, key) { return Object.prototype.hasOwnProperty.call(object, key); };
+  const words = recurringWords_(accounts, money);
   const book = occurrenceBook_(recurring);
 
   const month = today.slice(0, 7);
@@ -99,13 +113,7 @@ function attentionRecurring_(recurring, accounts, today, money) {
     const overdue = missed.length > 0;
     const date = overdue ? missed[missed.length - 1] : days[0];
 
-    const from = has(accountOf, textOf_(row.from_account_id)) ? accountOf[textOf_(row.from_account_id)] : null;
-    const to = has(accountOf, textOf_(row.to_account_id)) ? accountOf[textOf_(row.to_account_id)] : null;
-    // The amount is in the From account's currency; in the To account's when there is no From.
-    const holder = from !== null ? from : to;
-    const amount = holder === null ? '' : ' ' + budgetMoney_(money, roundMoney_(Number(row.amount) || 0), textOf_(holder.currency_code));
-    const payment = textOf_(row.subcategory_key) === RECURRING_DEBT_REPAYMENT && to !== null && accountTypeKey_(to) === LIABILITY_TYPE;
-    const what = (payment ? textOf_(to.name) + ' payment' : textOf_(row.name)) + amount;
+    const said = words(row), payment = said.payment, what = said.what;
     const ago = function(day) { const away = daysBetween_(day, today); return away === 1 ? 'yesterday' : away + ' days ago'; };
     const away = overdue ? 0 : daysBetween_(today, date);
     const text = !overdue ? what + ' is due ' + (away === 0 ? 'today' : away === 1 ? 'tomorrow' : 'in ' + away + ' days') + '.'

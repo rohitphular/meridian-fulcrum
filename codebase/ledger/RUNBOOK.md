@@ -73,7 +73,15 @@ project, deployment and sheet already exist.
    on.*). If it answers that the project is not yet allowed to create its daily trigger, `authorize` was not approved
    after the last deploy. The editor's Triggers page should show one daily trigger for
    `dailyRates`.
-9. **Going live** (clearing test data, the acceptance pass):
+9. **Reminders by email** (optional, off). In `api/appsscript.json` add to `oauthScopes`:
+   `https://www.googleapis.com/auth/script.send_mail`,
+   `https://www.googleapis.com/auth/userinfo.email` and
+   `https://www.googleapis.com/auth/script.scriptapp`. In `api/reminders-core.gs` set
+   `REMINDERS_ALLOWED` to `true`. Push the code, and **before** deploying it run the
+   function `authorize` in the Apps Script editor and choose Allow: a deployment that
+   asks for a permission nobody has given stops the whole app. Then deploy, and
+   Settings → General → **Email reminders** → On.
+10. **Going live** (clearing test data, the acceptance pass):
    [README → Going live](README.md#going-live).
 
 ### Loading your data the first time

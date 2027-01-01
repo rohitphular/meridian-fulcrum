@@ -30,6 +30,7 @@ function errorMessage_(code) {
     setting_invalid:            'That value is not valid for this setting.',
     plan_invalid:               'The plan could not be changed that way. Load the screen again.',
     triggers_not_authorized:    'The daily fetch could not be turned on: the Apps Script project is not yet allowed to create its daily trigger. Open the project in the Apps Script editor (script.google.com), run the function authorize once and choose Allow when Google asks. Then press this again.',
+    reminders_not_authorized:   'Reminders could not be turned on: the Apps Script project is not yet allowed to send email. Open the project in the Apps Script editor (script.google.com), run the function authorize once and choose Allow when Google asks. Then try again.',
     account_name_required:      'An account needs a name.',
     account_name_taken:         'Another active account already has this name.',
     account_subtype_invalid:    'Choose a type from the list.',

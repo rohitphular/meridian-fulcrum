@@ -11,6 +11,8 @@ function settingDefs_() {
     // Safe to spend (safe-core.gs, 0.90): empty is the choice the server makes.
     everyday_accounts: { label: 'Everyday accounts', fallback: '', input: 'many' },
     pay_income:        { label: 'Pay', fallback: '', input: 'choice' },
+    // Reminders by email (reminders-core.gs, 0.95): not a setting at all until the owner allows sending.
+    email_reminders:   { label: 'Email reminders', fallback: 'off', input: 'choice', hidden: !remindersAllowed_() },
     // What was chosen for the debt plan (plan-settings.gs, 0.91): no row of Settings, and not update_setting's to write.
     debt_plan:         { label: '', fallback: '', input: '', hidden: true },
   };
@@ -86,6 +88,7 @@ function cleanSetting_(key, value) {
   }
   if (key === 'home_timezone') return isUsableTimezone_(text) ? text : null;
   if (key === 'everyday_accounts' || key === 'pay_income') return cleanSafeSetting_(key, text);
+  if (key === REMINDERS_SETTING) return text === 'on' || text === 'off' ? text : null;
   return null;
 }
 
@@ -94,6 +97,7 @@ function updateSetting_(body) {
   if (!Object.prototype.hasOwnProperty.call(settingDefs_(), key) || settingDefs_()[key].hidden === true) return { ok: false, error: 'setting_unknown' };
   const value = cleanSetting_(key, body.value);
   if (value === null) return { ok: false, error: 'setting_invalid' };
+  if (key === REMINDERS_SETTING && value === 'on' && !remindersReady_()) return { ok: false, error: 'reminders_not_authorized' };
 
   writeSetting_(key, value);
   console.log('updateSetting_: key=' + key);
@@ -174,12 +178,13 @@ function viewSettings_() {
     display_currency: settings.display_currency,
     home_timezone: settings.home_timezone,
   };
-  const safe = safeSettingRows_(today);
+  const extra = safeSettingRows_(today);
+  extra[REMINDERS_SETTING] = remindersSettingRow_();
   const rows = Object.keys(defs).filter(function(key) { return defs[key].hidden !== true; }).map(function(key) {
     const row = { key: key, label: defs[key].label, value: settings[key], text: text[key], input: defs[key].input };
     if (key === 'display_currency') row.options = currencies.map(function(c) { return { value: String(c.currency_code).trim(), label: String(c.currency_code).trim() + ' · ' + String(c.currency_value) }; });
-    if (safe[key] !== undefined) {
-      Object.assign(row, safe[key]);
+    if (extra[key] !== undefined) {
+      Object.assign(row, extra[key]);
       if (row.options.length === 0) row.input = '';   // nothing to choose from yet
     }
     return row;

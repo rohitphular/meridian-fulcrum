@@ -104,6 +104,7 @@ function dailyRates() {
     try { commitVersions_(added, false); } catch (_) { console.error('dailyRates: error=data_version_bump_failed'); }
     lock.releaseLock();
   }
+  dailyReminders_();   // reminders-core.gs: off until the owner allows it
 }
 
 // Installs the daily trigger unless one is there. Safe to run again.
