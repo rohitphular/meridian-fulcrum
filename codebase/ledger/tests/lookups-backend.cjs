@@ -7,7 +7,7 @@ const { Sheet, gasRuntime } = require('./support/gas-runtime.cjs');
 
 const SEED_DIR = path.resolve(__dirname, '../../../specification/tasks/03-lookups/seed');
 const TABLES = ['account_types', 'account_scopes', 'categories', 'currencies', 'beneficiaries'];
-const COUNTS = { account_types: 12, account_scopes: 44, categories: 66, currencies: 3, beneficiaries: 4 };
+const COUNTS = { account_types: 13, account_scopes: 47, categories: 66, currencies: 3, beneficiaries: 4 };
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -109,7 +109,7 @@ test('a tab left by the old app is renamed, not changed, and a new one is made',
   assert.equal(runtime.post({ action: 'seed_lookups' }).ok, true);
   assert.deepEqual(tab(runtime, 'old_account_types_2').rows, old);
   assert.deepEqual(tab(runtime, 'old_account_types').rows, [['x']]);
-  assert.equal(objects(runtime, 'account_types').length, 12);
+  assert.equal(objects(runtime, 'account_types').length, 13);
   // A Ledger tab is never renamed, even with extra columns or an empty one.
   runtime.post({ action: 'seed_lookups' });
   assert.equal(runtime.sheets.filter(sheet => sheet.name.startsWith('old_')).length, 2);
@@ -174,7 +174,7 @@ test('get_options returns active rows in sort order, every subtype and category 
   const runtime = seeded();
   const data = runtime.get({ action: 'get_options' }).data;
   assert.deepEqual(Object.keys(data).sort(), ['account_form', 'account_scopes', 'account_types', 'accounts', 'add_form', 'beneficiaries', 'budget_form', 'categories', 'currencies', 'kinds', 'limits', 'payees', 'relationships']);
-  assert.equal(data.account_types.length, 12);
+  assert.equal(data.account_types.length, 13);
   assert.equal(data.categories.length, 66);
   assert.deepEqual(data.account_types.map(row => row.subtype_key).slice(0, 4), ['current', 'savings', 'cash', 'stocks-shares']);
   assert.deepEqual(data.categories.map(row => row.subcategory_key).slice(0, 3), ['monthly-pay', 'bonus', 'rent-received']);
@@ -195,8 +195,8 @@ test('get_options resolves each scope to its subtypes', () => {
   assert.deepEqual(Object.keys(scopes), ['bank', 'payment', 'liability', 'bank-or-liability', 'investment', 'bank-or-investment', 'any']);
   assert.deepEqual(scopes.payment, { scope_key: 'payment', scope_value: 'Anything you can pay with', subtype_keys: ['current', 'savings', 'cash', 'credit-card', 'bnpl'], account_ids: [] });
   assert.deepEqual(scopes.bank.subtype_keys, ['current', 'savings', 'cash']);
-  assert.deepEqual(scopes.liability.subtype_keys, ['credit-card', 'personal-loan', 'mortgage', 'bnpl']);
-  assert.equal(scopes.any.subtype_keys.length, 12);
+  assert.deepEqual(scopes.liability.subtype_keys, ['credit-card', 'personal-loan', 'family-loan', 'mortgage', 'bnpl']);
+  assert.equal(scopes.any.subtype_keys.length, 13);
 });
 
 test('a retired row leaves get_options but stays on Categories, marked retired', () => {

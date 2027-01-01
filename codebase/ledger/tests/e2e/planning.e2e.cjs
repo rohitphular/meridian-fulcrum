@@ -3,7 +3,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, assertSound, PHONE, DESKTOP, openMenu } = require('./support/harness.cjs');
 
 let app;
 before(async () => { app = await start(); await app.signIn(); });
@@ -56,8 +56,10 @@ for (const size of [DESKTOP, PHONE]) {
   }));
 }
 
-test('Debts, the payoff planner (0.84): an amount and Enter; the figures, a refusal that keeps what was typed, and the keyboard stays there', attempt(() => app, async () => {
+test('Debts, the debt plan (0.91): an extra and Enter, a refusal beside it, another order, a debt moved, given a date and left out, each from the keyboard\u2019s place', attempt(() => app, async () => {
   const page = app.page;
+  const names = () => page.eval(`[...document.querySelectorAll('#debtPlan .row.tap')].map(row => row.querySelector('.t').firstChild.textContent)`);
+  const act = async (name, key) => { await openMenu(page, '#debtPlan', name); await page.click(`#debtPlan .row-acts [data-act="${key}"]`); await app.settled(); };
   for (const size of [DESKTOP, PHONE]) {
     await page.setViewport(size.width, size.height);
     await app.open('debts');
@@ -66,16 +68,38 @@ test('Debts, the payoff planner (0.84): an amount and Enter; the figures, a refu
     await page.press('Enter');
     await app.says('#debtPlan', 'An amount has at most two decimal places');
     await app.settled();
-    assert.deepEqual(await page.eval(`[document.activeElement.id, document.activeElement.value]`), ['planExtra', '1.234']);
+    assert.deepEqual(await page.eval(`[document.activeElement.id, document.activeElement.value, document.activeElement.getAttribute('aria-invalid')]`), ['planExtra', '1.234', 'true']);
     await page.fill('#planExtra', '50');
-    await page.click('#planAsk');
-    await app.says('#planAnswer', 'With \u00a350 more a month');
+    await page.press('Enter');
+    await app.says('#debtPlan', 'The extra saves');
     await app.settled();
+    assert.equal(await page.eval(`document.activeElement.id + Number(document.activeElement.value)`), 'planExtra50');
     await assertSound(page, `Debts with a plan at ${size.width}px`);
-    assert.ok(await page.eval(`document.querySelectorAll('#planAnswer .row').length`) > 0);
-    // A row opened, and the plan is still there.
+    await page.choose('#planOrder', 'size'); await app.settled();
+    const before = await names();
+    assert.ok(before.length > 1);
+    await act(before[1], 'plan-up');
+    await page.waitFor(`document.getElementById('planOrder').value === 'mine'`, { message: 'the order to be the user\u2019s own' });
+    assert.deepEqual((await names()).slice(0, 2), [before[1], before[0]]);
+    assert.equal(await page.eval(`document.activeElement.querySelector('.t')?.firstChild.textContent`), before[1], 'the keyboard is on the debt that moved');
+    // A date, in the same box.
+    await act(before[1], 'plan-by');
+    await assertSound(page, `a date being chosen at ${size.width}px`);
+    await page.eval(`(() => { const s = document.getElementById('planBy'); s.selectedIndex = s.options.length - 1; })()`);
+    await page.click('#debtPlan [data-act="plan-by-yes"]');
+    await app.says('#debtPlan .badge', 'By ');
+    await app.settled();
+    // Left out, and back in. The box of the same debt below has no menu open.
+    await act(before[1], 'plan-out');
+    await app.says('#debtPlan', 'Not in the plan');
+    await act(before[1], 'plan-in');
+    await page.waitFor(`!document.getElementById('debtPlan').innerText.includes('Not in the plan')`);
+    await act(before[1], 'plan-by');
+    await page.choose('#planBy', ''); await page.click('#debtPlan [data-act="plan-by-yes"]'); await app.settled();
     await page.click('#debtRoot .debts .row.tap');
-    assert.equal(await page.eval(`document.getElementById('planExtra').value + (document.getElementById('planAnswer') !== null)`), '50true');
+    assert.equal(await page.eval(`document.querySelectorAll('#view .row-acts').length`), 1);
+    await page.press('Escape');
+    await page.fill('#planExtra', ''); await page.press('Enter'); await app.settled();
   }
 }));
 

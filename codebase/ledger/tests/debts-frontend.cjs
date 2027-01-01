@@ -73,7 +73,7 @@ test('the page from a real answer: the title and its line, four figures, a card 
   const html = debtsPage(screen(data));
   // One line of facts under the title; the rules are behind the disclosure (0.46).
   assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Debts</h1><p class="sub">3 debts · costliest first</p></div><div class="ph-acts"><button type="button" id="debtAdd" class="primary">'), html.slice(0, 220));
-  assert.ok(html.includes('<details class="how"><summary>How this is worked out</summary><div class="how-b"><p>Costliest first: the order to overpay in.</p><p>Still to pay is every payment to the end, not the settlement figure.</p>'));
+  assert.ok(html.includes('<details class="how"><summary>How this is worked out</summary><div class="how-b"><p>Costliest first.</p><p>Still to pay is every payment to the end, not the settlement figure.</p>'));
   // Four figures in the one strip: a label, a figure in ink, and at most one note.
   assert.equal((html.match(/<dl class="strip debt-figures">/g) || []).length, 1);
   assert.equal((html.match(/<div class="strip-i/g) || []).length, 4);
@@ -114,7 +114,7 @@ test('a card within its limit has a plain bar, and a debt with nothing to say ha
   const { debtsPage } = await load('app/sections/debts.js');
   const data = server().view();
   const card = { ...data.debts[1], flags: [], rate_text: '', line: '', more: '', limit: { ...data.debts[1].limit, over: false, percent: '25.00' } };
-  const html = debtsPage(screen({ ...data, debts: [card], planner: null, timeline: { ...data.timeline, show: false } }));
+  const html = debtsPage(screen({ ...data, debts: [card], plan: null, timeline: { ...data.timeline, show: false } }));
   assert.ok(html.includes('<i style="width:25.00%"></i>'));
   assert.equal(/class="fl|class="facts|class="tl"|<h2>/.test(html), false);
 });
@@ -194,18 +194,22 @@ test('the payee edit form offers the debts from the payload and sends the one ch
   assert.equal('linked_account_id' in JSON.parse(JSON.stringify(payeeBody(row, { name: 'Card B Bank', payee_type_key: '', channel: '', area: '' }))), false);
 });
 
-test('the payoff planner (0.84): asked with the server\u2019s words, a refusal beside what was typed, and each debt as it was answered', async () => {
-  const { debtsPage, planReadable } = await load('app/sections/debts.js');
-  const s = server(), data = s.view();
-  const page = plan => debtsPage({ ...screen(data), plan }).split('id="debtPlan"')[1].split('When each debt ends')[0];
-  assert.ok(page(null).includes('Extra each month (GBP)') && !page(null).includes('planAnswer'));
-  const refused = page({ extra: '1<2', status: 'failed', data: null, message: 'No <number>.' });
-  assert.ok(refused.includes('value="1&lt;2"') && refused.includes('aria-invalid="true"') && refused.includes('No &lt;number&gt;.'));
-  const row = { id: 'a', icon: 'card', name: 'Loan <A>', first: true, amount_text: '\u00a35', amount_note: 'saved', lines: ['Now <x>.', 'Then.'] };
-  const answer = { title: 'With \u00a350 more', advice: 'Pay <A> first.', first_label: 'Pay first', note: '', note_link: null, how: { label: 'How', lines: ['An estimate.'] }, rows: [row, { ...row, id: 'b', name: 'B', first: false }] };
-  assert.equal(planReadable(answer), true);
-  const html = page({ extra: '50', status: 'ok', data: answer, message: '' });
-  assert.ok(!/<A>|<x>/.test(html) && html.includes('Loan &lt;A&gt;') && html.includes('Now &lt;x&gt;.'));
-  assert.equal(html.split('Pay first').length, 2);
-  for (const bad of [null, {}, { ...answer, rows: [null] }, { ...answer, how: null }, { ...answer, rows: [{ ...row, lines: '' }] }]) assert.equal(planReadable(bad), false);
+test('the debt plan (0.91): first under the figures, in the server\u2019s words; its rows are not the boxes below; a refusal stands beside what was typed', async () => {
+  const { debtsPage } = await load('app/sections/debts.js');
+  const { planCard, planReadable, isPlanRow } = await load('app/sections/debts-plan.js');
+  const data = server().view(), plan = data.plan, page = (more = {}) => debtsPage({ ...screen(data), ...more });
+  assert.equal(planReadable(plan), true);
+  assert.ok(page().indexOf('id="debtPlan"') > page().indexOf('debt-figures') && page().indexOf('id="debtPlan"') < page().indexOf('class="debts"'));
+  for (const one of plan.figures) assert.ok(planCard(plan, {}).includes(`<dt>${one.label}</dt><dd><b>${one.text}</b>`), one.label);
+  assert.ok(plan.rows.every((row, n) => row.n === String(n + 1)));
+  // One debt, two rows: a menu in one opens none in the other.
+  const first = plan.rows[0].id, menus = html => html.split('class="row-acts').length - 1;
+  assert.deepEqual([menus(page({ open: 'plan:' + first, menu: 'only' })), menus(page({ open: first, menu: 'only' })), isPlanRow('plan:x'), isPlanRow('x')], [1, 1, true, false]);
+  assert.ok(planCard(plan, { open: 'plan:' + first, menu: 'only', dating: first }).includes('<option value="" selected>No date</option>'));
+  const wrong = planCard(plan, { planDraft: '1<2', planError: 'No <number>.' });
+  assert.ok(wrong.includes('value="1&lt;2" aria-invalid="true"') && wrong.includes('No &lt;number&gt;.'));
+  const many = { ...plan, rows: Array.from({ length: 9 }, (_, n) => ({ ...plan.rows[0], id: 'r' + n, name: '<b>' + n, n: String(n + 1) })), shown: 5 };
+  assert.deepEqual([planCard(many, {}).split('data-open=').length - 1, planCard(many, { planAll: true }).split('data-open=').length - 1 - plan.out.rows.length], [5, 9]);
+  assert.ok(!planCard(many, {}).includes('<b>0'));
+  for (const bad of [null, undefined, {}, { ...plan, rows: null }, { ...plan, by: {} }]) assert.equal(planCard(bad, {}), '');
 });

@@ -364,11 +364,14 @@ function buildHomeView_(month, display, today) {
   const missing = Object.keys(noRate);
   const monthLabel = monthOption_(month).label;
   const earlier = earlierMonths_(display, today);
+  // About today, so on this month only: the debt plan (plan-core.gs, 0.91), and what it leaves of Safe to spend.
+  const now = month === today.slice(0, 7), recurring = !now || existingSheet_(RECURRING_SHEET) === null ? [] : readRecurring_();
+  const plan = now ? debtPlan_(accounts, recurring, planChosen_(), display, today, true) : null;
   return {
     month:            month,
     title:            monthLabel,
     // What can be spent before the next pay day: about today, so on this month only (safe-core.gs, 0.90).
-    safe:             month !== today.slice(0, 7) ? null : safeToSpend_(accounts, existingSheet_(RECURRING_SHEET) === null ? [] : readRecurring_(), display, today, money),
+    safe:             now ? safeToSpend_(accounts, recurring, display, today, money, plan.left) : null,
     display_currency: display,
     count:            count,
     note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.',

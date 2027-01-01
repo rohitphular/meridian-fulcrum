@@ -103,7 +103,8 @@ function viewDebts_(params) {
   const schedulesOf = {};
   let income = 0;
   const thisMonth = today.slice(0, 7);
-  readRecurring_().forEach(function(row) {
+  const recurring = readRecurring_();
+  recurring.forEach(function(row) {
     if (!isActive_(row)) return;
     const key = textOf_(row.subcategory_key);
     const amount = roundMoney_(Number(row.amount) || 0);
@@ -373,7 +374,7 @@ function viewDebts_(params) {
       title:            'Debts',
       // One line of facts (0.46); the rules are behind the disclosure.
       sub:              debts.length === 0 ? '' : screenFacts_([countText_(debts.length, 'debt', 'debts'), debts.length > 1 ? 'costliest first' : '']),
-      how:              screenHow_(debts.length === 0 ? [] : ['Costliest first: the order to overpay in.',
+      how:              screenHow_(debts.length === 0 ? [] : ['Costliest first.',
         'Still to pay is every payment to the end, not the settlement figure.', cardsNote, timelineNote, reportAge.old ? '' : reportNote]),
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
@@ -403,8 +404,9 @@ function viewDebts_(params) {
         Object.keys(debt).forEach(function(key) { if (key.charAt(0) !== '_') sent[key] = debt[key]; });
         return sent;
       }),
-      // What paying more would do: asked on this screen, answered by preview_payoff (payoff-core.gs, 0.84).
-      planner:    payoffWords_(debts.some(function(debt) { return Number(debt.owed) > 0; }), display),
+      // `planner` was 0.84's; a page kept from then draws nothing for null. The plan (plan-view.gs, 0.91).
+      planner:    null,
+      plan:       planCard_(accounts, recurring, display, today, money),
       timeline: {
         show:  timelineRows.length > 0 || later.length > 0,
         title: 'When each debt ends',

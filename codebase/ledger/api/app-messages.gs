@@ -28,6 +28,7 @@ function errorMessage_(code) {
     no_rate:                    'There is no exchange rate for that currency on or before that date.',
     setting_unknown:            'The server does not know that setting.',
     setting_invalid:            'That value is not valid for this setting.',
+    plan_invalid:               'The plan could not be changed that way. Load the screen again.',
     triggers_not_authorized:    'The daily fetch could not be turned on: the Apps Script project is not yet allowed to create its daily trigger. Open the project in the Apps Script editor (script.google.com), run the function authorize once and choose Allow when Google asks. Then press this again.',
     account_name_required:      'An account needs a name.',
     account_name_taken:         'Another active account already has this name.',

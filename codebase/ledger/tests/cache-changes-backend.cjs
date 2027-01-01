@@ -57,6 +57,7 @@ function changes(w) {
     ['create_beneficiary', () => w.post({ action: 'create_beneficiary', beneficiary_value: 'Asha', request_id: uuid() })],
     ['update_beneficiary', () => w.post({ action: 'update_beneficiary', beneficiary_key: 'asha', expected_updated_at: person('asha').updated_at, birth_year: '1990' })],
     ['retire_beneficiary', () => w.post({ action: 'retire_beneficiary', beneficiary_key: 'asha', expected_updated_at: person('asha').updated_at })],
+    ['save_debt_plan', () => w.post({ action: 'save_debt_plan', change: 'extra', value: '120' })],
     ['update_setting', () => w.post({ action: 'update_setting', key: 'display_currency', value: 'INR' })],
     ['update_setting', () => w.post({ action: 'update_setting', key: 'display_currency', value: 'GBP' })],
     ['update_setting', () => w.post({ action: 'update_setting', key: 'home_timezone', value: 'Asia/Kolkata' })],

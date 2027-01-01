@@ -1,4 +1,4 @@
-// What lies ahead and beside the books: Forecast, the payoff planner, what others owe, and what subscriptions cost.
+// What lies ahead and beside the books: Forecast, the debt plan, what others owe, and what subscriptions cost.
 'use strict';
 const assert = require('node:assert/strict');
 
@@ -52,16 +52,30 @@ module.exports = (steps, me) => {
     await me.silent('#fcRoot', 'is expected to go below zero');
   });
 
-  // 5,800 at 400 a month is fifteen repayments, the first next month; the card's 70.40 is one.
-  steps.add('debts: the planner says when each debt is cleared by paying more', { needs: [BOOK] }, async () => {
+  // One plan for every debt: an extra, an order, a debt moved and left out (0.91).
+  steps.add('debts: the plan follows an extra, an order, a move and a debt left out', { needs: [BOOK] }, async () => {
     await me.open('debts');
+    await page.fill('#planExtra', '0.001');
+    await me.send('#planSave');
+    await me.says('#debtPlan', 'at most two decimal places');
     await page.fill('#planExtra', '400');
-    await me.send('#planAsk');
-    await me.shows('#planAnswer', ['With \u00a3400 more a month', `\u00a3400 a month clears it in ${me.shortMonth(-15)}`, `\u00a3400 a month clears it in ${me.shortMonth(-1)}`, 'Now: no monthly repayment', 'No interest rate is entered for it']);
-    await me.look('debts, the planner');
-    await page.fill('#planExtra', '0');
-    await me.send('#planAsk');
-    assert.ok(await page.eval(`document.querySelectorAll('#debtPlan .err, #debtPlan [role="alert"], #debtPlan [aria-invalid="true"]').length`) > 0, 'nothing is said of an extra of 0');
+    await me.send('#planSave');
+    await me.shows('#debtPlan', ['Debt-free', 'The extra saves', '\u00a3400']);
+    await me.look('debts, the plan');
+    const names = () => page.eval(`[...document.querySelectorAll('#debtPlan .row.tap .t')].map(node => node.firstChild.textContent)`);
+    const before = await names();
+    assert.ok(before.length > 1, 'the plan lists the debts');
+    await me.rowPress('#debtPlan', before[1], 'Up');
+    await me.quiet();
+    assert.deepEqual((await names()).slice(0, 2), [before[1], before[0]], 'the debt moved up');
+    await me.rowPress('#debtPlan', before[1], 'Exclude');
+    await me.says('#debtPlan', 'Not in the plan');
+    await me.rowPress('#debtPlan', before[1], 'Include');
+    await me.quiet();
+    await me.silent('#debtPlan', 'Not in the plan');
+    await page.fill('#planExtra', '');
+    await me.send('#planSave');
+    await me.silent('#debtPlan', 'The extra saves');
   });
 
   steps.add('owed to you: from a payment and by hand, paid back in parts, and no figure of the books moves', { needs: [BOOK] }, async () => {

@@ -9,6 +9,7 @@ payment,Anything you can pay with,credit-card
 payment,Anything you can pay with,bnpl
 liability,Any debt,credit-card
 liability,Any debt,personal-loan
+liability,Any debt,family-loan
 liability,Any debt,mortgage
 liability,Any debt,bnpl
 bank-or-liability,Bank & cash or any debt,current
@@ -16,6 +17,7 @@ bank-or-liability,Bank & cash or any debt,savings
 bank-or-liability,Bank & cash or any debt,cash
 bank-or-liability,Bank & cash or any debt,credit-card
 bank-or-liability,Bank & cash or any debt,personal-loan
+bank-or-liability,Bank & cash or any debt,family-loan
 bank-or-liability,Bank & cash or any debt,mortgage
 bank-or-liability,Bank & cash or any debt,bnpl
 investment,Any investment,stocks-shares
@@ -41,5 +43,6 @@ any,Any account,fixed-deposit
 any,Any account,precious-metals
 any,Any account,credit-card
 any,Any account,personal-loan
+any,Any account,family-loan
 any,Any account,mortgage
 any,Any account,bnpl

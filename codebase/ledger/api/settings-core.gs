@@ -11,6 +11,8 @@ function settingDefs_() {
     // Safe to spend (safe-core.gs, 0.90): empty is the choice the server makes.
     everyday_accounts: { label: 'Everyday accounts', fallback: '', input: 'many' },
     pay_income:        { label: 'Pay', fallback: '', input: 'choice' },
+    // What was chosen for the debt plan (plan-settings.gs, 0.91): no row of Settings, and not update_setting's to write.
+    debt_plan:         { label: '', fallback: '', input: '', hidden: true },
   };
 }
 
@@ -89,17 +91,21 @@ function cleanSetting_(key, value) {
 
 function updateSetting_(body) {
   const key = typeof body.key === 'string' ? body.key : '';
-  if (!Object.prototype.hasOwnProperty.call(settingDefs_(), key)) return { ok: false, error: 'setting_unknown' };
+  if (!Object.prototype.hasOwnProperty.call(settingDefs_(), key) || settingDefs_()[key].hidden === true) return { ok: false, error: 'setting_unknown' };
   const value = cleanSetting_(key, body.value);
   if (value === null) return { ok: false, error: 'setting_invalid' };
 
+  writeSetting_(key, value);
+  console.log('updateSetting_: key=' + key);
+  return { ok: true, data: { key: key, value: value } };
+}
+
+function writeSetting_(key, value) {
   const sheet = settingsSheet_();
   const row = liveRows_(sheetToObjects(sheet)).find(function(r) { return String(r.key).trim() === key; });
   if (row === undefined) appendObject_(sheet, stampCreate_({ key: key, value: value }));
   else { row.value = value; writeObject_(sheet, stampUpdate_(row)); }
   forgetSettings_();
-  console.log('updateSetting_: key=' + key);
-  return { ok: true, data: { key: key, value: value } };
 }
 
 // ── Sync card ─────────────────────────────────────────────────────────────────
@@ -169,7 +175,7 @@ function viewSettings_() {
     home_timezone: settings.home_timezone,
   };
   const safe = safeSettingRows_(today);
-  const rows = Object.keys(defs).map(function(key) {
+  const rows = Object.keys(defs).filter(function(key) { return defs[key].hidden !== true; }).map(function(key) {
     const row = { key: key, label: defs[key].label, value: settings[key], text: text[key], input: defs[key].input };
     if (key === 'display_currency') row.options = currencies.map(function(c) { return { value: String(c.currency_code).trim(), label: String(c.currency_code).trim() + ' · ' + String(c.currency_value) }; });
     if (safe[key] !== undefined) {

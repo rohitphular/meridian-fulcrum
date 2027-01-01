@@ -1,0 +1,78 @@
+// =============================================================================
+// LEDGER — What the user chose for the debt plan (0.91): kept as one row of
+// `settings` (debt_plan), written only by save_debt_plan. Ids of debts that are
+// gone are left where they are and mean nothing.
+// =============================================================================
+
+const PLAN_SETTING = 'debt_plan';
+// How far ahead a debt can be given a month to be paid by.
+const PLAN_BY_MONTHS = 60;
+
+// { extra, currency, order, mine: [ids], out: { id: true | false }, by: { id: 'YYYY-MM' } }
+function planChosen_() {
+  let kept = {};
+  try { kept = JSON.parse(settingValue_(PLAN_SETTING) || '{}'); }
+  catch (error) { console.warn('planChosen_: error=debt_plan_unreadable'); }
+  if (!isPlainObject_(kept)) kept = {};
+  const out = {}, by = {}, display = settingValue_('display_currency');
+  // Kept in the currency it was typed in.
+  let extra = Number(kept.extra);
+  if (extra > 0 && typeof kept.currency === 'string' && kept.currency !== display) {
+    try { extra = convert_(extra, kept.currency, display, todayText_()); }
+    catch (error) { if (error.message !== 'no_rate') throw error; extra = 0; }
+  }
+  if (isPlainObject_(kept.out)) Object.keys(kept.out).forEach(function(id) { if (typeof kept.out[id] === 'boolean') out[id] = kept.out[id]; });
+  if (isPlainObject_(kept.by)) Object.keys(kept.by).forEach(function(id) { if (isMonth_(kept.by[id])) by[id] = kept.by[id]; });
+  return {
+    extra: Number.isFinite(extra) && extra > 0 ? roundMoney_(extra) : 0,
+    order: PLAN_ORDERS.indexOf(kept.order) === -1 ? PLAN_ORDERS[0] : kept.order,
+    mine: Array.isArray(kept.mine) ? kept.mine.filter(function(id) { return typeof id === 'string'; }) : [],
+    out: out, by: by, currency: display,
+  };
+}
+
+// ── save_debt_plan ────────────────────────────────────────────────────────────
+
+// One change at a time, so two devices do not undo each other's:
+//   { change: 'extra', value }        an amount in the display currency, or '' for none
+//   { change: 'order', value }        one of PLAN_ORDERS
+//   { change: 'move', id, value }     'first' | 'up' | 'down': from the order on screen, which then is the user's own
+//   { change: 'out', id, value }      true leaves that debt out, false takes it back in
+//   { change: 'by', id, value }       a month it has to be paid by, or '' for none
+function saveDebtPlan_(body) {
+  const chosen = planChosen_(), today = todayText_(), change = textOf_(body.change), bad = { ok: false, error: 'plan_invalid' };
+  if (change === 'extra') {
+    const text = textOf_(body.value), amount = text === '' ? { ok: true, value: 0 } : moneyField_(body.value, 'amount_invalid');
+    if (amount.ok !== true) return amount;
+    if (amount.value < 0) return { ok: false, error: 'amount_invalid' };
+    chosen.extra = amount.value;
+  } else if (change === 'order') {
+    if (PLAN_ORDERS.indexOf(body.value) === -1) return bad;
+    chosen.order = body.value;
+  } else if (change !== 'move' && change !== 'out' && change !== 'by') {
+    return bad;
+  } else {
+    const id = textOf_(body.id), plan = debtPlan_(readAccounts_(), readRecurring_(), chosen, settingValue_('display_currency'), today, true);
+    if (!plan.book.debts.some(function(debt) { return debt.id === id; })) return { ok: false, error: 'account_not_found' };
+    if (change === 'out') {
+      if (typeof body.value !== 'boolean') return bad;
+      chosen.out[id] = body.value;
+    } else if (change === 'by') {
+      const month = textOf_(body.value);
+      if (month === '') delete chosen.by[id];
+      else if (!isMonth_(month) || month < today.slice(0, 7) || month > monthAfter_(today.slice(0, 7), PLAN_BY_MONTHS)) return bad;
+      else chosen.by[id] = month;
+    } else {
+      const ids = plan.ordered[plan.order].map(function(debt) { return debt.id; }), at = ids.indexOf(id);
+      const to = body.value === 'first' ? 0 : body.value === 'up' ? at - 1 : body.value === 'down' ? at + 1 : -1;
+      if (at === -1 || to < 0 || to >= ids.length) return bad;
+      ids.splice(to, 0, ids.splice(at, 1)[0]);
+      // A debt that is left out keeps its place for when it is taken back in.
+      chosen.mine = ids.concat(chosen.mine.filter(function(one) { return ids.indexOf(one) === -1; }));
+      chosen.order = 'mine';
+    }
+  }
+  writeSetting_(PLAN_SETTING, JSON.stringify(chosen));
+  console.log('saveDebtPlan_: change=' + change);
+  return { ok: true, data: { change: change } };
+}

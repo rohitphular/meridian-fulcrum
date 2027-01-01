@@ -49,7 +49,7 @@ const BOX = '#view .row-acts:not(.due,.prob-acts)';
 const GAP = 4;      // between the dots and the box, in px
 const EDGE = 8;     // between the box and the edge of the window
 // These keep the box: they ask something in it, or answer what was asked. Any other choice shuts it.
-const ASKS = ['delete', 'retire', 'remove', 'close', 'merge', 'valuation', 'cancel', 'keep', 'reopen', 'restore'];
+const ASKS = ['delete', 'retire', 'remove', 'close', 'merge', 'valuation', 'cancel', 'keep', 'reopen', 'restore', 'plan-by'];
 const _asks = act => ASKS.includes(act) || /(^|-)(yes|no)$/.test(act ?? '');
 
 let _shut = () => {};

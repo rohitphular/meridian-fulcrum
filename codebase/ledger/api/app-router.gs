@@ -52,6 +52,7 @@ function postActions_() {
     seed_lookups: seedLookups_,
     fetch_rates_today: fetchRatesNow_,
     update_setting: updateSetting_,
+    save_debt_plan: saveDebtPlan_,
     install_triggers: installTriggers_,
     create_account: createAccount_,
     update_account: updateAccount_,
@@ -122,7 +123,6 @@ function postReads_() {
     preview_import_file: previewImportFile_,
     preview_reconcile: previewReconcile_,
     preview_bulk: previewBulk_,
-    preview_payoff: previewPayoff_,
   };
 }
 

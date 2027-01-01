@@ -404,21 +404,28 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 @media(min-width:1280px){.rt.rt-forecast{--rt-grid:minmax(0,1.5fr) repeat(3,minmax(96px,.8fr)) minmax(150px,1.2fr);--rt-end:136px}
   .rt.rt-forecast .amt small{display:none}}
 
-/* Debts, the payoff planner (0.84): the amount and its button on one line; each debt says its sentences in full. */
-.plan-f{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
-.plan-f .field{flex:0 1 240px;margin:0}
-.plan-t{font-weight:600;margin:14px 0 4px}
-#planAnswer>.rows{margin:12px 0}
-.plan-r{align-items:flex-start}
-.plan-r .m{display:block;-webkit-line-clamp:none;white-space:normal;overflow:visible;overflow-wrap:anywhere}
-.plan-r .t{white-space:normal}
-@media(max-width:719px){
-  .plan-f .field,.plan-f>button{flex:1 1 100%}
-  /* The sentences take the width, and what is saved stands under them. */
-  .plan-r{flex-wrap:wrap}
-  .plan-r .body{flex:1 1 calc(100% - 60px)}
-  .plan-r .amt{flex:1 1 100%;padding-left:50px;text-align:left;display:flex;gap:8px;align-items:baseline}
-}
+/* The debt plan, on Debts (0.91): its figures, what to do this month, what it is set by, and the debts numbered. */
+.plan{margin-bottom:var(--gap)}
+.plan-fig{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 24px;margin:0 0 14px}
+.plan-fig dt{color:var(--muted);font-size:var(--text-sm)}
+.plan-fig dd{margin:2px 0 0}
+.plan-fig b{display:block;font:700 var(--text-2xl) var(--grotesk);font-variant-numeric:tabular-nums}
+.plan-fig small{color:var(--muted);font-size:var(--text-sm)}
+.plan-do{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--teal-soft);font-weight:600}
+.plan-do svg{flex:none;width:20px;height:20px;margin-top:1px;color:var(--teal-text)}
+.plan-set{display:grid;grid-template-columns:minmax(0,1fr);gap:12px 24px;margin-bottom:8px}
+.plan-set .field{margin:0;min-width:0}
+.plan-set select{width:100%}
+.plan-f{display:flex;gap:10px;align-items:flex-end}
+#planWrong .msg{margin:10px 0 0}
+.plan-f .field{flex:1 1 0}
+.plan-n{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--tile);font-weight:700;font-variant-numeric:tabular-nums}
+.plan-n svg{width:18px;height:18px}
+.plan-rows .m{white-space:normal}
+.plan-h{margin:16px 0 4px;font-size:var(--text-md)}
+#planAll{min-height:44px}
+.plan[aria-busy=true] .plan-rows,.plan[aria-busy=true] .plan-fig{opacity:.55}
+@media(min-width:900px){.plan-set{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}}
 
 /* Owed to you (0.85): under an open row, where it came from and each payback with its button. */
 .owed-more{padding:0 2px 14px 50px}

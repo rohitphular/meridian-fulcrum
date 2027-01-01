@@ -282,13 +282,14 @@ test('get_options carries the account form: types, currencies, term fields per s
   const runtime = setup();
   const flat = add(runtime, { name: 'Flat', subtype_key: 'property', currency_code: 'INR' });
   const form = JSON.parse(JSON.stringify(runtime.get({ action: 'get_options' }).data.account_form));
-  assert.deepEqual(form.types.map(t => [t.type_key, t.type_value, t.subtypes.length]), [['cash-bank', 'Cash & Bank', 3], ['investment', 'Investments', 5], ['liability', 'Liabilities', 4]]);
+  assert.deepEqual(form.types.map(t => [t.type_key, t.type_value, t.subtypes.length]), [['cash-bank', 'Cash & Bank', 3], ['investment', 'Investments', 5], ['liability', 'Liabilities', 5]]);
   const fields = Object.fromEntries(form.types.flatMap(t => t.subtypes).map(s => [s.subtype_key, s.term_fields]));
   assert.deepEqual(fields, {
     current: [], savings: ['interest_rate', 'rate_type'], cash: [], 'stocks-shares': [], property: [], pension: [],
     'fixed-deposit': ['interest_rate', 'original_principal', 'term_months', 'end_on'], 'precious-metals': [],
     'credit-card': ['interest_rate', 'credit_limit', 'statement_day'],
     'personal-loan': ['interest_rate', 'original_principal', 'term_months', 'end_on'],
+    'family-loan': ['interest_rate', 'original_principal', 'end_on'],
     mortgage: ['interest_rate', 'rate_type', 'original_principal', 'term_months', 'end_on', 'linked_account_id'],
     bnpl: ['interest_rate', 'credit_limit', 'statement_day'],
   });

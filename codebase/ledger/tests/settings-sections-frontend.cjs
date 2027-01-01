@@ -73,7 +73,7 @@ test('choosing a section draws its cards alone and asks the server nothing; the 
   assert.equal(p.state.connection.status, 'idle', 'the connection is not checked before About is shown');
   await choose('about');
   assert.deepEqual(asked, ['ping']);
-  assert.match(text(html()), /Connection Backend Connected Environment \S+ Version 0\.90/);
+  assert.match(text(html()), /Connection Backend Connected Environment \S+ Version 0\.91/);
   // Away and back: what the server said is still there, and nothing is asked again.
   await choose('general');
   await choose('about');

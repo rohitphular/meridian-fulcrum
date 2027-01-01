@@ -107,7 +107,7 @@ export const state = {
   recurring: { status: 'idle', data: null, message: '', open: null, allOpen: false, yearOpen: false, form: null },
 
   // Debts as of today, with the cost of debt for `month` (view_debts).
-  // `plan`, once asked: the payoff planner's { extra, status, data, message } (0.84).
+  // The plan's own (0.91): planDraft (what is typed), planAll (the whole list), planBusy, dating (the debt whose month is chosen).
   debts: { status: 'idle', data: null, message: '', open: null },
 
   // Insights (view_insight, since 0.45): one insight at a time. `view` and

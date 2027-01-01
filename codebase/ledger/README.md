@@ -152,6 +152,8 @@ Budget's side column gains *Essential and discretionary* and *The month so far*.
 
 Pressed twice, or cut short, it does no harm: press it again, or sync again. To put one table back from a backup, use `\copy <table> FROM '<file>' WITH (FORMAT csv, HEADER)` in `psql`, parents before children. The sheet's own second way back is File, Version history: name a version first.
 
+**0.91: the debt plan.** One plan for every debt in place of a list of what-ifs: see *The debt plan on Debts*. A first repayment that starts next month is counted from then. A new type of debt, Family & Friends (`seed_lookups` adds it). Tests: `plan-backend.cjs`, `debts-frontend.cjs`, `e2e/planning.e2e.cjs`.
+
 **0.90: Safe to spend, first on Home.** What the everyday accounts can spare before the next pay day, and what that is a day (`api/safe-core.gs`; `view_home`'s `safe`, null on any month but this one). It is the forecast (`forecast_`) read for one question: the everyday accounts together, from today to the day before pay, and the least they hold at the end of any of those days, rounded down. Below zero it says how much is missing and on which day. The card shows what is held and what goes out, and opens Forecast. Two settings in Settings, General say what counts: **Everyday accounts** (ticks, a new kind of field: `input: 'many'`) and **Pay** (one income of Recurring). Left alone, pay is the largest income in Recurring and the everyday account is the one it is paid into. With no pay it runs to the end of the month. Nothing is stored but the two choices. Tests: `safe-backend.cjs`, `e2e/safe.e2e.cjs`.
 
 **0.89: the three dots open a floating menu.** What can be done with a row is in one menu on every list (`core/row-menu.js`): it floats over the page under the dots, upwards when there is no room, and nothing on the page moves. Each action is an icon and one word, the server's; what takes something away is last. A section still writes its `.row-acts` after the row, only while `menuShown` says so, and its own listener still hears what is chosen; the shared part lifts that box (the Popover API), places it, and shuts it on a choice, a press elsewhere, Escape, or its row leaving the screen. A row with something to read (Payees, Projects, Goals, Beneficiaries, Owed) opens that, and its dots are a button of their own (`withDots`); any other row opens its menu. Questions, a new value and the payee to merge into are asked in the same box. A link to a row marks it and opens no menu. Confirm on Recurring stays on the row. Tests: `row-menu-frontend.cjs`, `e2e/row-menu.e2e.cjs`.
@@ -1226,22 +1228,29 @@ spending row of Transactions opens the same form filled in from that payment.
 - The tab is never pruned. It is copied to Postgres (migration 0015), restored and cleared
   with the rest.
 
-### Payoff planner on Debts (0.84)
+### The debt plan on Debts (0.91)
 
-*What if you paid more?* takes an extra amount a month in the display currency and
-says, for each open debt, when it is cleared and what interest it costs, now and with
-the extra (`preview_payoff`, `api/payoff-core.gs`). It writes nothing.
+Every debt in one plan, month by month (`view_debts`'s `plan`; `api/plan-core.gs` works it
+out, `plan-view.gs` says it, `plan-settings.gs` keeps what was chosen; `sections/debts-plan.js`
+draws it). It replaced 0.84's *What if you paid more?*, which answered each debt as if the
+whole extra went to it alone.
 
-- Interest is worked out once a month on what is owed, then the repayment comes off.
-  The repayment is the debt's running monthly recurring transactions. Both answers come
-  from the same function (`payoffRun_`).
-- Each debt is answered as if the whole extra went to it alone.
-- **Pay first** is the highest rate. A long debt can still show the larger saving,
-  because the extra is paid for longer.
-- A debt with no rate counts no interest and says so. A repayment that does not cover
-  the interest says the debt is never cleared.
-- When the schedule's own end is more than a month away from the date worked out here,
-  the line says so.
+- Each debt goes on being paid what its recurring repayments pay, from the month each starts.
+  The extra goes to the first in the order, and a cleared debt's repayment moves to the next.
+- Five orders, each worked out and shown with its month and interest: highest interest, frees
+  up cash soonest (least owed for its repayment), smallest debt, family and friends (once a
+  debt has the type *Family & Friends*), and my own order (First, Up and Down in a row's menu).
+- A debt can have a month to be paid by: the same is set aside for it each month, whatever
+  the order. If that misses, the debts with a date are paid first; only then is it said
+  that it cannot be met.
+- Any debt can be left out. A mortgage starts out. One that is out neither gives nor gets.
+- This month counts only what is still to come: repayments not recorded yet, the part of the
+  extra not paid yet (a repayment beside the recurring ones is extra), and the rest of the
+  month's interest.
+- An estimate, in the display currency at today's rate. What is never cleared says so.
+- The choices are one hidden row of `settings`, `debt_plan`, written one change at a time by
+  `save_debt_plan`. They name accounts by id, so a factory reset clears them for good.
+- Safe to spend sets this month's remaining extra aside as far as it fits.
 
 ### Forecast (0.83)
 

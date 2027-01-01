@@ -1,4 +1,4 @@
-// Version 0.90: a recurring price that went up (Alerts), and what subscriptions
+// Version 0.91: a recurring price that went up (Alerts), and what subscriptions
 // take in a year (Recurring). Everything here is invented; "today" is Monday
 // 21 December 2026.
 const assert = require('node:assert/strict');

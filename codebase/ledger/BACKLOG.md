@@ -44,12 +44,12 @@ amount, account number, PIN or key.
 | 32 | Release test: six months of data and tasks 25 to 31 | Owner, 31 December 2026 | Done |
 | 33 | The Left over line is over the columns; the note on the Owed forms has its own row | Found on the live release test, 1 January 2027 | Live in 0.88 |
 | 34 | On a phone the actions over a selection stay in one row in the app's own font; the release test on a copy uses that font | Found on the live release test, 1 January 2027 | Live in 0.88 |
-| 35 | Debt planner redesigned: one debt-free date, one numbered order, five ways to choose it | Owner, 1 January 2027 | To do |
-| 36 | The debt planner counts a repayment that starts next month | Found on the way, 1 January 2027 | To do, with 35 |
+| 35 | Debt planner redesigned: one debt-free date, one numbered order, five ways to choose it | Owner, 1 January 2027 | Live in 0.91 |
+| 36 | The debt planner counts a repayment that starts next month | Found on the way, 1 January 2027 | Live in 0.91 |
 | 37 | The three dots open a floating menu, the same on every screen | Owner, 1 January 2027 | Live in 0.89 |
 | 38 | Payees, Beneficiaries, Projects and Categories link to Transactions and Explore, and a transaction links back | Owner, 1 January 2027 | To do, after 37 |
 | 39 | Themes: a dropdown in Settings that changes every colour in the app | Owner, 1 January 2027 | To do |
-| 40 | Safe to spend, at the top of Home | Owner, 1 January 2027 | Live in 0.90; the extra for debts comes with 35 |
+| 40 | Safe to spend, at the top of Home | Owner, 1 January 2027 | Live in 0.90, the extra for debts in 0.91 |
 | 41 | Debt progress on Home | Owner, 1 January 2027 | To do, after 35 |
 | 42 | A simpler menu: five places and Manage | Owner, 1 January 2027 | To do |
 | 43 | Reminders by email | Owner, 1 January 2027 | To do |
@@ -893,6 +893,7 @@ The last one built: the others add parts that a theme has to cover.
 ### 46. Factory reset and import
 
 - Only after 45. The files are first brought up to that day's balances; a transaction recorded before then is exported if it is to be kept.
+- The debt plan and the two choices of Safe to spend are kept by account id: they are entered again after the import, and the type Family & Friends is set in the private files first.
 - A backup is made and checked. The owner does the reset. The files are imported, every balance is compared with them, and the sync is run.
 
 ---

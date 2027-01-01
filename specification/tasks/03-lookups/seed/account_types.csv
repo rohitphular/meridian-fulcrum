@@ -9,5 +9,6 @@ investment,Investments,fixed-deposit,Fixed Deposit,70,true,safe
 investment,Investments,precious-metals,Precious Metals,80,true,gem
 liability,Liabilities,credit-card,Credit Card,90,true,card
 liability,Liabilities,personal-loan,Personal Loan,100,true,doc
+liability,Liabilities,family-loan,Family & Friends,105,true,users
 liability,Liabilities,mortgage,Mortgage,110,true,home
 liability,Liabilities,bnpl,Buy Now Pay Later,120,true,bag

@@ -47,6 +47,7 @@ function termGuide_() {
     'credit-card':   ['interest_rate', 'credit_limit', 'statement_day'],
     'bnpl':          ['interest_rate', 'credit_limit', 'statement_day'],
     'personal-loan': ['interest_rate', 'original_principal', 'term_months', 'end_on'],
+    'family-loan':   ['interest_rate', 'original_principal', 'end_on'],
     'mortgage':      ['interest_rate', 'rate_type', 'original_principal', 'term_months', 'end_on', 'linked_account_id'],
     'savings':       ['interest_rate', 'rate_type'],
     'fixed-deposit': ['interest_rate', 'original_principal', 'term_months', 'end_on'],

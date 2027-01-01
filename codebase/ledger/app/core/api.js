@@ -419,6 +419,8 @@ export const LedgerAPI = {
   linkRecurring:   (id, date, transactionId) => _post({ action: 'link_recurring', id, date, transaction_id: transactionId }),
 
   // Debts (task 13). `month` is yyyy-MM; '' means this month.
+  // One change to the debt plan (0.91): { change, value, id }.
+  saveDebtPlan: fields => _post({ action: 'save_debt_plan', ...fields }),
   viewDebts: month => _get(_filled({ action: 'view_debts', month })),
 
   // One insight at a time (0.45): `view` and `span` are the server's; '' asks for its own. The answer holds every level a click can open.
@@ -442,11 +444,10 @@ export const LedgerAPI = {
   commitImportFile:  fields => _post({ action: 'commit_import_file', ...fields }),
 
   // Reconcile (0.32). `fields` is { account_id, statement_date, statement_balance }; a save adds `replace` and a request_id. The previews here are
-  // POSTs because an amount never goes in an address; they change nothing. previewPayoff is the planner on Debts (0.84).
+  // POSTs because an amount never goes in an address; they change nothing.
   viewReconcile:      accountId => _get({ action: 'view_reconcile', account_id: accountId }),
   previewReconcile:   fields => _post({ action: 'preview_reconcile', ...fields }),
   saveReconciliation: fields => _post({ action: 'save_reconciliation', ...fields }),
-  previewPayoff: extra => _post({ action: 'preview_payoff', extra }),
 
   // Forecast, since 0.83: `span` is '30', '60' or '90' days.
   viewForecast:  (span = '') => _get(_filled({ action: 'view_forecast', span })),

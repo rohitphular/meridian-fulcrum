@@ -115,3 +115,17 @@ test('income due today or overdue and not recorded yet is not there to spend, bu
   due.bill('Gym', '50', '28');
   assert.equal(due.home().amount, '1950.00');
 });
+
+test('the extra for debts that is still to be paid this month is set aside, as far as it fits, and never makes the month short (0.91)', () => {
+  const w = world();
+  w.pay(); w.bill('Rent', '900', '15');
+  const loan = w.account('Loan', { subtype_key: 'personal-loan', opening_balance: '-5000' });
+  w.post({ action: 'save_debt_plan', change: 'extra', value: '300' });
+  assert.deepEqual([w.home().amount, rows(w.home())[2]], ['800.00', ['Extra for debts', '\u2212\u00a3300.00']]);
+  // £100 of it is paid: the bank is down by that, and £200 is still to go.
+  w.post({ action: 'create_transaction', subcategory_key: 'debt-repayment', from_account_id: w.ids.bank, from_amount: '100', to_account_id: loan, to_amount: '100', occurred_at: '2026-12-10T09:00' });
+  assert.deepEqual([w.home().amount, rows(w.home())[2]], ['800.00', ['Extra for debts', '\u2212\u00a3200.00']]);
+  w.post({ action: 'save_debt_plan', change: 'extra', value: '5000' });
+  const safe = w.home();
+  assert.deepEqual([safe.amount, safe.tone, safe.rows[2].text, safe.rows[2].note], ['0.00', '', '\u2212\u00a31,000.00', 'of \u00a34,900.00']);
+});
