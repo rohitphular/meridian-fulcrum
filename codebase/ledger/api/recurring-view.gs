@@ -159,12 +159,12 @@ function viewRecurring_(params) {
         // The transaction that stands for it, when there is one.
         transaction_id: match === null ? '' : String(match.id),
         // Said when the row is opened: how it came to be done, or what to look at first.
-        note:        found.state === 'recorded' ? 'Recorded on ' + shortDay_(matchDay) + ' without Confirm: a transaction on the same account for the same amount.' + (frozen(date) ? '' : ' If that was something else, press Not this one.')
+        note:        found.state === 'recorded' ? 'Recorded on ' + shortDay_(matchDay) + ' without Confirm: a transaction on the same account for the same amount.' + (frozen(date) ? '' : ' If that was something else, press Unlink.')
           : found.state === 'confirmed' ? 'Confirmed by the transaction of ' + shortDay_(matchDay) + '.'
           : skipped ? 'Skipped: it is not expected this time and is left out of the figures above.'
           : possible !== null ? 'A transaction of ' + paidText(possible, item.currency) + ' on ' + shortDay_(possibleDay) + ' may already be this one. Confirm shows it.' : '',
         // What can be done with this one occurrence beside Confirm.
-        // One a transaction stands for by matching alone has its way out: "Not this one" (0.43).
+        // One a transaction stands for by matching alone has its way out: "Unlink" (0.43).
         acts:        skipped ? [acts.unskip] : found.state === 'recorded' && !frozen(date) ? [acts.unlink] : status === 'due' || status === 'upcoming' ? [acts.skip] : [],
         // Where its transaction is (0.43): Transactions, on its month, with the row open.
         show:        match === null ? null : { label: SHOW_TRANSACTIONS_LABEL, icon: 'list', section: 'transactions', month: matchDay.slice(0, 7), open: String(match.id) },

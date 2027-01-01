@@ -53,9 +53,9 @@ const RELATIONSHIP_VALUES = ['self', 'partner', 'child', 'parent', 'relative', '
 // usable for the kinds the add form records (ADD_FORM_KINDS): all four.
 function categoryActions_() {
   return [
-    { key: 'add',          label: 'Transaction',   icon: 'plus',   kinds: ['income', 'spending', 'transfer', 'adjustment'] },
+    { key: 'add',          label: 'Add',           icon: 'plus',   kinds: ['income', 'spending', 'transfer', 'adjustment'] },
     { key: 'transactions', label: 'Transactions',  icon: 'list',   kinds: ['income', 'spending', 'transfer', 'adjustment'] },
-    { key: 'budget',       label: 'Budget target', icon: 'target', kinds: ['spending'] },
+    { key: 'budget',       label: 'Budget',        icon: 'target', kinds: ['spending'] },
     { key: 'recurring',    label: 'Recurring',     icon: 'repeat', kinds: ['income', 'spending', 'transfer'] },
   ];
 }

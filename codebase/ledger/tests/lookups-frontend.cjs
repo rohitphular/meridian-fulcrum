@@ -34,7 +34,7 @@ test('searchCategories matches name, category, kind, description and necessity, 
 });
 
 test('the Categories section escapes server text, uses the shared search and hardcodes no list', () => {
-  const source = fs.readFileSync(path.join(ROOT, 'app/sections/categories.js'), 'utf8');
+  const source = fs.readFileSync(path.join(ROOT, 'app/sections/categories.js'), 'utf8').replace(/^\s*\/\/.*$/gm, '');   // (what its comments say is no list)
   assert.ok(source.includes("from '../core/category-search.js'"));
   // Every value from the payload that reaches markup goes through esc().
   for (const field of ['subcategory_value', 'category_value', 'kind_value', 'scope_value', 'subtypes_text', 'action.label', 'subcategory_key']) {
@@ -42,7 +42,7 @@ test('the Categories section escapes server text, uses the shared search and har
       assert.ok(/^esc\(|^badge\(|=== |\? /.test(match[1].trim()) || match[1].includes('esc('), `${field}: ${match[0]}`);   // badge() escapes its label
     }
   }
-  for (const word of ['essential', 'discretionary', 'Spending', 'Income', 'Budget target', 'Recurring']) assert.equal(source.includes(word), false, word);
+  for (const word of ['essential', 'discretionary', 'Spending', 'Income', 'Budget', 'Recurring']) assert.equal(source.includes(word), false, word);
   assert.equal(/fetch\(|getElementById/.test(source), false);
 });
 

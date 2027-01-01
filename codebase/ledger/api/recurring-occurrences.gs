@@ -3,12 +3,12 @@
 // transaction falls in a month, what has become of each occurrence (confirmed,
 // recorded without Confirm, skipped, still open), what a month still expects
 // (expectedDays_), and the changes to one occurrence: skip and expect again,
-// "Not this one" and its way back. Expected items are worked out, never
+// "Unlink" and its way back. Expected items are worked out, never
 // stored. The tab and create, update and stop are in recurring-core.gs; tying
 // a transaction to an occurrence (link_recurring) is in transactions-core.gs.
 // =============================================================================
 
-// How long the toast offers Undo after a skip and after "Not this one".
+// How long the toast offers Undo after a skip and after "Unlink".
 const UNDO_SECONDS = 10;
 
 // ── Occurrences ───────────────────────────────────────────────────────────────
@@ -102,7 +102,7 @@ function isSkipped_(row, date) {
   return skippedDays_(row).indexOf(date) !== -1;
 }
 
-// The transactions the user said are not this one ("Not this one"), as
+// The transactions the user said are not this one ("Unlink"), as
 // { id: true }. A lower-case id each, however the cell was typed.
 function notMatched_(row) {
   const ids = {};
@@ -214,7 +214,7 @@ function occurrenceBook_(recurring) {
   const recorded = {}, possible = {}, recordedIds = {}, recordedRows = {};
   open.forEach(function(occurrence) {
     const found = nearest(occurrence, function(entry) {
-      // "Not this one" (unlink_recurring): that transaction never stands for
+      // "Unlink" (unlink_recurring): that transaction never stands for
       // this recurring transaction by matching alone. It may still be offered
       // as `possible` below, so Confirm's "It is this one" is the way back.
       if (occurrence.notThese[String(entry.row.id).toLowerCase()] === true) return false;
@@ -333,7 +333,7 @@ function unskipRecurring_(body) {
     message: textOf_(row.name) + ' is expected again for ' + shortDay_(date) + '.' } };
 }
 
-// "Not this one" on an occurrence a transaction stands for by matching alone
+// "Unlink" on an occurrence a transaction stands for by matching alone
 // (recorded): that transaction is not this recurring transaction. Its id is
 // kept on the recurring row (not_matched), so the answer survives a reload, a
 // sync and a restore; the occurrence is expected again, with Confirm. The
@@ -357,7 +357,7 @@ function unlinkRecurring_(body) {
     undo: { label: 'Undo', seconds: UNDO_SECONDS } } };
 }
 
-// Takes "Not this one" back: the transaction may stand for this recurring
+// Takes "Unlink" back: the transaction may stand for this recurring
 // transaction again.
 function rematchRecurring_(body) {
   const sheet = recurringSheet_();

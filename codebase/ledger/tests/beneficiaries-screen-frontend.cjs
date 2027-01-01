@@ -81,12 +81,13 @@ async function screen(s) {
   };
   const fire = async (type, event) => { for (const fn of dom.document.getElementById('benRoot').listeners[type] ?? []) fn(event); await settle(); };
   const press = fields => fire('click', { target: { closest: selector => (selector === 'button' ? { id: '', dataset: {}, ...fields } : null) } });
+  const menu = key => fire('click', { target: { closest: selector => (selector === 'button' ? { id: '', dataset: { menu: key } } : null) } });   // its three dots (0.89)
   const tap = key => fire('click', { target: { closest: selector => (selector === '.row.tap' ? { dataset: { open: key } } : null) } });
   const save = id => fire('submit', { preventDefault() {}, target: { id: 'benForm', dataset: id === undefined ? {} : { id } } });
   const key = name => { let stopped = false; return fire('keydown', { key: name, preventDefault() { stopped = true; }, target: { classList: { contains: () => false }, dataset: {} } }).then(() => stopped); };
   const part = id => dom.document.getElementById(id)?.innerHTML ?? '';
   const toast = () => dom.document.getElementById('msgText').textContent;
-  return { main, dom, state, seen, events, opened, net, show, reload, press, tap, save, key, part, toast, blank, done: () => ui.hideMsg() };
+  return { main, dom, state, seen, events, opened, net, show, reload, press, tap, menu, save, key, part, toast, blank, done: () => ui.hideMsg() };
 }
 
 test('Beneficiaries is in the main menu beside Payees, named by one word; Settings no longer draws it', async () => {
@@ -208,7 +209,10 @@ test('an open row shows what can be done, the latest spending for that person an
   assert.deepEqual([p.state.beneficiaries.open, p.state.beneficiaries.mode], ['reena', null]);
   const open = rowOf(p.part('benList'), 'reena');
   assert.ok(p.part('benList').includes('data-open="reena" role="button" tabindex="0" aria-expanded="true">'));
-  assert.match(open, /<div class="row-acts"><button type="button" data-act="edit" data-id="reena"><svg[\s\S]*?<\/svg>Edit<\/button><button type="button" data-act="retire" data-id="reena"><svg[\s\S]*?<\/svg>Retire<\/button><\/div><div class="ben-recent"><h2 class="set-sub">Recent spending for Reena<\/h2>/);
+  assert.equal(open.includes('row-acts'), false);
+  await p.menu('reena');
+  const acts = rowOf(p.part('benList'), 'reena');
+  assert.match(acts, /<div class="row-acts"><button type="button" data-act="edit" data-id="reena"><svg[\s\S]*?<\/svg>Edit<\/button><button type="button" data-act="retire" data-id="reena"><svg[\s\S]*?<\/svg>Retire<\/button><\/div>/);
   assert.equal(text(open.split('<div class="ben-recent">')[1]), 'Recent spending for Reena 5 Dec 2026 Birthday lunch Groceries \u00a340.00 2 Dec 2026 Tesco &lt;b&gt;Extra&lt;/b&gt; Groceries \u00a350.00 of \u00a3100.00 See in Transactions');
   // A payee's name with markup in it is drawn as text.
   assert.ok(open.includes('Tesco &lt;b&gt;Extra&lt;/b&gt;') && !open.includes('<b>Extra</b>'));
@@ -221,6 +225,7 @@ test('an open row shows what can be done, the latest spending for that person an
   await p.tap('reena');
   assert.equal(p.state.beneficiaries.open, null);
   await p.tap('natasha');
+  await p.menu('natasha');
   const none = rowOf(p.part('benList'), 'natasha');
   assert.ok(text(none).includes('Nothing has been recorded for Natasha yet.') && !none.includes('data-go='));
   assert.match(none, /data-act="retire" data-id="natasha"><svg[\s\S]*?<\/svg>Remove<\/button>/);
@@ -321,7 +326,7 @@ test('Edit is the same form on the row; Retire and Remove ask first in the serve
   assert.equal(await p.key('Escape'), true);
 
   // Retire asks in the row; Keep puts the question away; Yes sends it.
-  await p.tap('reena');
+  await p.menu('reena');
   await p.press({ dataset: { act: 'retire', id: 'reena' } });
   open = rowOf(p.part('benList'), 'reena');
   assert.equal(text(open.split('<div class="row-acts">')[1]), 'Retire Reena? They stop being offered when you add a transaction; what was recorded stays. Yes, retire Keep');
@@ -333,7 +338,7 @@ test('Edit is the same form on the row; Retire and Remove ask first in the serve
   await p.reload();
   const retired = rowOf(p.part('benList'), 'reena');
   assert.ok(retired.includes('>Retired</span>'));
-  await p.tap('reena');
+  await p.menu('reena');
   open = rowOf(p.part('benList'), 'reena');
   assert.match(open, /<div class="row-acts"><span class="tx-ask">Retired: no longer offered when you add a transaction\. What was recorded stays\.<\/span><button type="button" data-act="restore" data-id="reena"><svg[\s\S]*?<\/svg>Restore<\/button><\/div>/);
   await p.press({ dataset: { act: 'restore', id: 'reena' } });
@@ -344,7 +349,7 @@ test('Edit is the same form on the row; Retire and Remove ask first in the serve
   assert.equal(s.view().rows.find(row => row.beneficiary_key === 'reena').is_active, true);
 
   // Natasha was never used: Remove, and she is gone from the list.
-  await p.tap('natasha');
+  await p.menu('natasha');
   await p.press({ dataset: { act: 'retire', id: 'natasha' } });
   assert.ok(text(p.part('benList')).includes('Remove Natasha? Nothing was recorded for them. Yes, remove Keep'));
   await p.press({ dataset: { act: 'retire-yes', id: 'natasha' } });

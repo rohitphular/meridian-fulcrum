@@ -1,5 +1,6 @@
+import { menuShown, detailsShown, pressMenu, pressDetails, withDots } from '../core/row-menu.js';
 import { state } from '../core/state.js';
-import { draw } from '../core/paint.js';
+import { draw, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { pageHead, statStrip, card, cardHead, chip, message, emptyState, button, icon, showMsg, disclosure, warning } from '../core/ui.js';
@@ -59,20 +60,24 @@ export function owedPage(s) {
 }
 
 function _row(item, s, d) {
-  const open = s.open === item.id;
-  return `<div class="row tap${open ? ' open' : ''}" tabindex="0" role="button" aria-expanded="${open}" data-open="${esc(item.id)}">${chip(item.icon)}`
+  const detailed = item.source !== '' || item.paid.length > 0, open = detailsShown(s, item.id) && detailed, menu = menuShown(s, item.id);
+  const row = `<div class="row tap${s.open === item.id ? ' open' : ''}" tabindex="0" role="button" aria-expanded="${detailed ? open : menu}" data-open="${esc(item.id)}"${detailed ? '' : ' data-plain'}>${chip(item.icon)}`
     + `<div class="body"><div class="t">${esc(item.title)}</div>${item.line === '' ? '' : `<div class="m">${esc(item.line)}</div>`}</div>`
-    + `<div class="amt">${esc(item.amount_text)}<small>${esc(item.amount_note)}</small></div><span class="more">${icon('more')}</span></div>`
-    + (open ? _opened(item, s, d) : '');
+    + `<div class="amt">${esc(item.amount_text)}<small>${esc(item.amount_note)}</small></div><span class="more">${icon('more')}</span></div>`;
+  return (detailed ? withDots(row, item.title, item.id, menu) : row)
+    + (open ? _details(item) : '') + (menu ? _menu(item, s, d) : '');
 }
 
-// Opened: where it came from, what came back so far, and what can be done.
-function _opened(item, s, d) {
-  const question = `<span class="acc-ask">${esc(d.confirm.text)}</span>${button(d.confirm.yes_label, { iconName: 'trash', variant: 'danger', data: { act: 'delete-yes', id: item.id } })}${button(d.confirm.no_label, { iconName: 'x', data: { act: 'delete-no', id: item.id } })}`;
+// Opened: where it came from, and what came back so far.
+function _details(item) {
   return `<div class="owed-more">${item.source === '' ? '' : `<p class="facts mut">${esc(item.source)}</p>`}`
-    + item.paid.map(one => `<div class="owed-back"><span>${esc(one.date_text)}</span><b>${esc(one.text)}</b>${button(one.delete_label, { iconName: 'trash', data: { act: 'unpay', id: one.id } })}</div>`).join('')
-    + (s.error === '' ? '' : message('err', s.error))
-    + `<div class="row-acts goal-acts">${s.asking === item.id ? question : item.actions.map(one => button(one.label, { iconName: one.icon, data: { act: one.key, id: item.id } })).join('')}</div></div>`;
+    + item.paid.map(one => `<div class="owed-back"><span>${esc(one.date_text)}</span><b>${esc(one.text)}</b>${button(one.delete_label, { iconName: 'trash', data: { act: 'unpay', id: one.id } })}</div>`).join('') + '</div>';
+}
+
+// What can be done with it, or the question that was asked.
+function _menu(item, s, d) {
+  const question = `<span class="acc-ask">${esc(d.confirm.text)}</span>${button(d.confirm.yes_label, { iconName: 'trash', variant: 'danger', data: { act: 'delete-yes', id: item.id } })}${button(d.confirm.no_label, { iconName: 'x', data: { act: 'delete-no', id: item.id } })}`;
+  return `<div class="row-acts goal-acts">${s.error === '' ? '' : message('err', s.error)}${s.asking === item.id ? question : item.actions.map(one => button(one.label, { iconName: one.icon, data: { act: one.key, id: item.id } })).join('')}</div>`;
 }
 
 const _date = (id, field, label, value, f) => `<div class="field"><label for="${id}">${esc(label)}</label><input id="${id}" data-field="${field}" type="date" min="${esc(f.date_min)}" max="${esc(f.date_max)}" value="${esc(value)}"></div>`;
@@ -125,10 +130,11 @@ function _openForm(kind, id = null) {
   el(kind === 'repay' ? 'owedAmount' : 'owedPerson')?.focus({ preventScroll: true });
 }
 
-function _toggle(id) {
-  Object.assign(state.owed, { open: state.owed.open === id ? null : id, asking: null, error: '' });
+function _toggle(id, menu) {
+  (menu ? pressMenu : pressDetails)(state.owed, id);
+  Object.assign(state.owed, { asking: null, error: '' });
   _repaint();
-  _focus('.row.tap', node => node.dataset.open === id);
+  _focus(menu && el('owedRoot').querySelector(`button${byAttr('data-menu', id)}`) !== null ? 'button[data-menu]' : '.row.tap', node => (node.dataset.open ?? node.dataset.menu) === id);
 }
 
 const _focus = (selector, is) => [...el('owedRoot').querySelectorAll(selector)].find(is)?.focus({ preventScroll: true });
@@ -187,6 +193,7 @@ function _attachEvents() {
     if (b !== null) {
       if (b.id === 'owedAdd' || b.dataset.add !== undefined) { _openForm('new'); return; }
       if (b.id === 'owedCancel') { Object.assign(s, { form: null, from: '' }); _repaint(); return; }
+      if (b.dataset.menu !== undefined) { _toggle(b.dataset.menu, true); return; }
       const { act, id } = b.dataset;
       if (act === 'repay' || act === 'edit') _openForm(act, id);
       // A question takes the keyboard, on the answer that changes nothing.
@@ -196,7 +203,7 @@ function _attachEvents() {
       return;
     }
     const row = e.target.closest('.row.tap');
-    if (row !== null) _toggle(row.dataset.open);
+    if (row !== null) _toggle(row.dataset.open, row.dataset.plain !== undefined);
   });
 
   root.addEventListener('submit', e => { e.preventDefault(); if (state.owed.status !== 'ok') return; _capture(); _save(); });
@@ -206,7 +213,7 @@ function _attachEvents() {
   root.addEventListener('keydown', e => {
     if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
     e.preventDefault();
-    _toggle(e.target.dataset.open);
+    _toggle(e.target.dataset.open, e.target.dataset.plain !== undefined);
   });
 }
 

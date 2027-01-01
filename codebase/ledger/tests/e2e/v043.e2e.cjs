@@ -277,7 +277,7 @@ test('Not this one expects the occurrence again and Undo takes it back; Show Tra
   await app.says(row, 'ecorded');
   await page.click(row);
   await page.locate('.rec-list [data-act="unlink"]');
-  assert.equal(await app.text('.rec-list [data-act="unlink"]'), 'Not this one');
+  assert.equal(await app.text('.rec-list [data-act="unlink"]'), 'Unlink');
   await page.eval(`document.querySelector('.rec-list [data-act="unlink"]').focus()`);
   await page.press('Enter');
   await app.toast('is expected again for 1 Dec 2026');
@@ -295,12 +295,12 @@ test('Not this one expects the occurrence again and Undo takes it back; Show Tra
   const rent = `.rec-list .row.tap[data-open$=":2026-12-02"]`;
   await page.click(rent);
   await page.locate('.rec-list [data-show]');
-  assert.equal(await app.text('.rec-list [data-show]'), 'Show Transactions');
+  assert.equal(await app.text('.rec-list [data-show]'), 'Transactions');
   await page.click('.rec-list [data-show]');
   await app.says('#view h1', 'Transactions');
-  await page.waitFor(`document.querySelectorAll('#txList .row.tap[aria-expanded="true"]').length === 1`, { message: 'the transaction\u2019s row to be open' });
-  await app.says('#txList .row.tap[aria-expanded="true"]', 'Example Lettings');
-  assert.equal(await page.eval(`(() => { const r = document.querySelector('#txList .row.tap[aria-expanded="true"]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`), true, 'the row is in the window');
+  await page.waitFor(`document.querySelectorAll('#txList .row.tap.open').length === 1`, { message: 'the transaction\u2019s row to be open' });
+  await app.says('#txList .row.tap.open', 'Example Lettings');
+  assert.equal(await page.eval(`(() => { const r = document.querySelector('#txList .row.tap.open').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()`), true, 'the row is in the window');
 
   // A phone: the line under the name is read whole, on up to three lines, and is never cut to one with an ellipsis (round 5; it was one line until 0.51).
   await size(page, PHONE);

@@ -103,7 +103,7 @@ test('a payee with no transactions is drawn properly: zero totals, not used, Edi
   const second = saved(post(make({ name: 'Aldi' })));
   data = view(runtime);
   assert.deepEqual(data.rows.map(entry => entry.name), ["Fred's Bakery", 'Aldi']);
-  assert.deepEqual(data.rows[1].actions.map(action => action.label), ['Edit', 'Merge into\u2026', 'Remove']);
+  assert.deepEqual(data.rows[1].actions.map(action => action.label), ['Edit', 'Merge', 'Remove']);
   // Removing it leaves no trace in the list.
   const gone = saved(post({ action: 'retire_payee', id: second.id, expected_updated_at: data.rows[1].updated_at }));
   assert.deepEqual([gone.removed, view(runtime).count], [true, 1]);
@@ -297,5 +297,5 @@ test('the router knows create_payee as a signed-in POST under the lock; each new
   saved(post(make({ name: 'Yellow Door' })));
   assert.equal(runtime.logs.some(line => /zebra|yellow|quayside/i.test(line)), false);
   assert.ok(runtime.logs.some(line => /^createPayee_: created=[0-9a-f-]{36}$/.test(line)) && runtime.logs.some(line => /^createPayee_: revived=[0-9a-f-]{36}$/.test(line)));
-  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.88');
+  assert.equal(runtime.get({ action: 'ping' }).data.version, '0.89');
 });

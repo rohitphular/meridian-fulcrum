@@ -116,12 +116,12 @@ function accountTypeIcon_(typeKey) {
 }
 
 // The owner's own words for the way from a row to its transactions (0.74).
-const SHOW_TRANSACTIONS_LABEL = 'Show Transactions';
+const SHOW_TRANSACTIONS_LABEL = 'Transactions';
 
 function accountActions_() {
   return [
     { key: 'edit',      label: 'Edit',          icon: 'pencil', types: [CASH_BANK_TYPE, INVESTMENT_TYPE, LIABILITY_TYPE] },
-    { key: 'valuation', label: 'Add valuation', icon: 'plus',   types: [INVESTMENT_TYPE] },
+    { key: 'valuation', label: 'Value', icon: 'plus',   types: [INVESTMENT_TYPE] },
     // Opens the Reconcile screen for the row's account (reconcile-core.gs). An
     // investment is known by its valuations, so it does not carry this.
     { key: 'reconcile', label: RECONCILE_TITLE, icon: 'scales', types: statementTypes_(), section: 'reconcile' },

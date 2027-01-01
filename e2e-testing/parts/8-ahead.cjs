@@ -70,7 +70,7 @@ module.exports = (steps, me) => {
     // Friday's meal of 60: half of it is a friend's.
     await me.open('home'); await me.open('transactions'); await me.showMonth(1);
     await me.row('#txList', 'Test Bistro');
-    await me.press('To be paid back', '#txList');
+    await me.press('Owed', '#txList');
     await me.says('#view h1', 'New: owed to you');
     await me.quiet();
     assert.equal(await page.eval(`Number(document.getElementById('owedAmount').value)`), 60, 'the form starts from the payment');
@@ -93,7 +93,7 @@ module.exports = (steps, me) => {
     await me.shows('#owedRoot', ['Still owed to you \u00a345', '\u00a315.00']);
     // Ten of the thirty come back; taken out as a slip, and put back.
     const friend = 'A new payee, typed here';
-    await me.rowPress('#owedRoot', friend, 'Paid back');
+    await me.rowPress('#owedRoot', friend, 'Repaid');
     await me.says('#view h1', 'Money paid back');
     await me.fill({ '#owedAmount': '10' });
     await me.look('form owed, paid back');
@@ -106,16 +106,16 @@ module.exports = (steps, me) => {
     if (await me.has('#msgAction')) await me.send('#msgAction');
     else { // (The answer that offers Undo was lost: it is entered again.)
       me.excused.restore_owed = 'the answer that offers Undo was lost';
-      await me.rowPress('#owedRoot', friend, 'Paid back'); await me.fill({ '#owedAmount': '10' }); await me.send('#owedSave');
+      await me.rowPress('#owedRoot', friend, 'Repaid'); await me.fill({ '#owedAmount': '10' }); await me.send('#owedSave');
     }
     await me.shows('#owedRoot', ['Still owed to you \u00a335']);
     // All of the fifteen, then deleted.
-    await me.rowPress('#owedRoot', 'Test tickets', 'Paid back');
+    await me.rowPress('#owedRoot', 'Test tickets', 'Repaid');
     await me.says('#view h1', 'Money paid back');
     await me.send('#owedSave');
-    await me.shows('#owedRoot', ['Still owed to you \u00a320', 'Paid back']);
+    await me.shows('#owedRoot', ['Still owed to you \u00a320', 'Repaid']);
     await me.look('owed, one paid back');
-    await me.row('#owedRoot', 'Test Cousin');
+    await me.menu('#owedRoot', 'Test Cousin');
     await page.click('#owedRoot [data-act="delete"]');
     await me.send('#owedRoot [data-act="delete-yes"]');
     await me.silent('#owedRoot', 'Test Cousin');

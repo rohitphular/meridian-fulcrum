@@ -47,7 +47,7 @@ for (const [size, tag] of [[DESKTOP, 'desktop'], [PHONE, 'phone']]) {
     // Opened, its row offers Edit and Show Transactions.
     await rowOf(name);
     await app.settled();
-    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#debtRoot .row-acts button')].map(n => n.textContent.trim())`), ['Edit', 'Show Transactions']);
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#debtRoot .row-acts button')].map(n => n.textContent.trim())`), ['Edit', 'Transactions']);
     await assertSound(page, `a debt opened, ${tag}`);
     await page.click('#debtRoot [data-act="edit"]');
     await page.locate('#accForm');
@@ -138,10 +138,10 @@ test('an answer that is lost, or a list that has changed, keeps the form on Debt
   await page.eval(`document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }))`);
   await app.settled();
   assert.deepEqual([await current(), await page.eval(`document.getElementById('aInst').value`)], ['debts', 'Typed here']);
-  // Its name in the trail goes back to its row, opened.
+  // Its name in the trail goes back to its row, marked; no menu opens by itself (0.89).
   await page.click('#view .crumbs a[data-crumb^="debts:open:"]');
   await onDebts('its name');
-  assert.equal(await page.eval(`document.querySelector('#debtRoot .row.tap[aria-expanded="true"]').dataset.open`), id);
+  assert.equal(await page.eval(`document.querySelector('#debtRoot .row.tap.open').dataset.open`), id);
   await page.press('Escape');
   await app.settled();
   assert.equal(await page.eval(`document.querySelectorAll('#debtRoot .row-acts').length`), 0);

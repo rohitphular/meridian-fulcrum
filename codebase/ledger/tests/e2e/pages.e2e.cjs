@@ -113,7 +113,7 @@ test('the payee form is the whole card: the body\u2019s width from 1100px, its f
   await app.settled();
   assert.equal(await page.eval(`[...document.querySelectorAll('#payList .row.tap')].some(row => row.textContent.includes('Zebra Crossing Cafe'))`), true);
   // Edit is the same form on the same page, with the payee's name in the trail's last place.
-  await page.eval(`[...document.querySelectorAll('#payList .row.tap')].find(row => row.textContent.includes('Zebra Crossing Cafe')).click()`);
+  await page.eval(`[...document.querySelectorAll('#payList .row.tap')].find(row => row.textContent.includes('Zebra Crossing Cafe')).closest('.row-w').querySelector('.more-b').click()`);
   await app.idle();
   await page.click('#payList [data-act="edit"]');
   await app.settled();

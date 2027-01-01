@@ -1,3 +1,4 @@
+import { menuShown } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { esc } from '../core/utils.js';
 import { kindChip, button, icon, cardHead } from '../core/ui.js';
@@ -112,12 +113,12 @@ export function _day(day) {
 export const kindOf = row => ({ key: row.kind_key, label: row.kind_value, icon: row.kind_icon });
 
 function _row(row) {
-  const open = state.transactions.open === row.id;
-  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
+  const open = state.transactions.open === row.id, menu = menuShown(state.transactions, row.id);
+  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${menu}">`
     + kindChip(row.icon, kindOf(row))
     + `<div class="body"><div class="t">${esc(row.title)}</div><div class="m">${esc(row.line)}</div>${rowCells(row, listColumns(state.transactions.data))}</div>`
-    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${amountNotes(row)}</div></div>`
-    + (open ? `<div class="row-acts">${_actions(row)}</div>` : '');
+    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}${amountNotes(row)}</div><span class="more">${icon('more')}</span></div>`
+    + (menu ? `<div class="row-acts">${_actions(row)}</div>` : '');
 }
 
 // Delete asks in the same line before anything is sent.

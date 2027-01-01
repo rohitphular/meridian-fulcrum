@@ -1,3 +1,4 @@
+import { shutMenu, rowOf } from './row-menu.js';
 import { state } from './state.js';
 import { el, esc, dockLayout, settingsWide } from './utils.js';
 import { icon, pageHead, card, button } from './ui.js';
@@ -14,19 +15,19 @@ const _byKey = key => SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key
 let _view = null;
 const _mount = () => { if (_view === null) _view = viewMount(el('view')); return _view; };
 
-// `push` is false when the browser's own Back or Forward brought the section:
-// the history already has its entry.
+// `push` is false when the browser's own Back or Forward brought the section: the history already has its entry.
 export function showSection(key, { push = true } = {}) {
   const first = state.section === null;
   const asked = _byKey(key) ?? SECTIONS[0];
-  // The app opens on a section: a form that was remembered (an older version
-  // kept the add form as one) opens as the section it belongs to.
+  // The app opens on a section: a form that was remembered (an older version kept the add form as one) opens as the section it belongs to.
   const section = first && asked.parent !== undefined ? _byKey(asked.parent) ?? SECTIONS[0] : asked;
   const changed = state.section !== section.key;
   // A section that is being left may have something to put away.
   if (state.section !== null && state.section !== section.key) document.dispatchEvent(new CustomEvent('lg:leave', { detail: { section: state.section } }));
   if (changed) { forgetOpeners(); _settled = false; }
   state.section = section.key;
+  // (A menu of a row is not open again when its section is.)
+  if (changed) for (const rows of Object.values(_ROWS)) { const holder = rows(state); if (holder !== null) holder.menu = ''; }
   _setMore(false);
   // The entry of something that was open (the More sheet a section was chosen
   // from) becomes this section's entry; otherwise a new section is a new entry.
@@ -279,8 +280,22 @@ const _ROWS = {
 export function closeRow(s) {
   const holder = _ROWS[s.section]?.(s) ?? null;
   if (holder === null || typeof holder !== 'object' || holder.open === null || holder.open === undefined) return false;
+  if (shutMenu(holder)) return true;
   holder.open = null;
   return true;
+}
+
+// Where the section on screen keeps its rows, for the menu of a row (core/row-menu.js).
+export const rowHolder = s => _ROWS[s.section]?.(s) ?? null;
+
+// The menu of a row is put away, with what it was asking (a press elsewhere).
+export function shutRowMenu() {
+  const holder = rowHolder(state);
+  if (holder === null || state.locked === true) return;
+  if (!layerOpen(state) || ['payees', 'projects', 'beneficiaries'].includes(state.section)) closeLayer(state);
+  shutMenu(holder);
+  const section = _byKey(state.section);
+  draw(section.key, section.render, _mount());
 }
 
 // Pure: closes the topmost thing that is open in `s`, and says what it was:
@@ -321,13 +336,13 @@ export function layerOpen(s) {
 function _closeTop(rows = false) {
   if (state.locked === true) return false;
   const wasMore = state.moreOpen;
-  const row = _rowInHand();
+  const row = _rowInHand(), menu = (rowHolder(state)?.menu ?? '') !== '';
   let closed = closeLayer(state);
   if (closed === 'more') { state.moreOpen = wasMore; _toggleMore(false); return true; }
   if (closed === null && rows && closeRow(state)) closed = 'section';
   // Escape, with nothing open: one level up the trail.
   if (closed === null && rows && goUp(state)) closed = 'section';
-  if (closed === 'section') { const section = _byKey(state.section); draw(section.key, section.render, _mount()); _backToRow(row); return true; }
+  if (closed === 'section') { const section = _byKey(state.section); draw(section.key, section.render, _mount()); _backToRow(row, menu); return true; }
   return false;
 }
 
@@ -336,22 +351,23 @@ function _rowInHand() {
   const view = el('view');
   const active = globalThis.document?.activeElement ?? null;
   if (view === null || active === null || typeof view.querySelectorAll !== 'function') return null;
+  const menu = active.closest?.('.row-acts') ?? null, owner = menu === null ? null : rowOf(menu);
   for (const row of view.querySelectorAll('.row.tap.open')) {
     const under = row.nextElementSibling;
-    if (row === active || row.contains(active) || (under !== null && !under.classList.contains('row') && under.contains(active))) return { open: row.dataset.open ?? null, ben: row.dataset.ben ?? null };
+    if (row === active || row === owner || row.contains(active) || (under !== null && !under.classList.contains('row') && under.contains(active))) return { open: row.dataset.open ?? null, ben: row.dataset.ben ?? null };
   }
   return null;
 }
 
 // After Escape closed something in that row (a question, or the row itself):
 // the keyboard is on the row again, or on its Delete when only the question went.
-function _backToRow(where) {
+function _backToRow(where, menu = false) {
   if (where === null) return;
   const row = [...el('view').querySelectorAll('.row.tap')].find(node => (node.dataset.open ?? null) === where.open && (node.dataset.ben ?? null) === where.ben);
   if (row === undefined) return;
   const under = row.classList.contains('open') ? row.nextElementSibling : null;
   const again = under !== null && !under.classList.contains('row') ? under.querySelector('button[data-act="delete"]') : null;
-  (again ?? row).focus({ preventScroll: true });
+  (again ?? (menu ? row.closest('.row-w')?.querySelector('button[data-menu]') : null) ?? row).focus({ preventScroll: true });
 }
 
 // ── The browser's history ─────────────────────────────────────────────────────

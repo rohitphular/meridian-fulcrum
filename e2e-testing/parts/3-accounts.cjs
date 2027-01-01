@@ -45,7 +45,7 @@ module.exports = (steps, me) => {
     await me.says('#accClosed summary', 'Closed accounts 1');
     await page.click('#accClosed summary');
     await me.row('#accClosed', 'Test Wallet');
-    await me.says('#accRoot', 'Show Transactions');
+    await me.says('#accRoot', 'Transactions');
     await me.look('accounts, a closed one');
     await me.send('#accClosed [data-act="reopen"]');
     await me.silent('#accRoot', 'Closed accounts');

@@ -108,7 +108,7 @@ test('a row shows Edit and Delete; Delete asks in the same line and sends the up
   const actions = source.split('function _actions(row)')[1].split('\n}')[0];
   assert.ok(actions.includes('Delete this transaction?') && actions.includes("'Yes, delete'") && actions.includes("'Keep'"));
   assert.ok(actions.includes("button('Edit'") && actions.includes("button('Delete'"));
-  assert.ok(source.includes("(open ? `<div class=\"row-acts\">${_actions(row)}</div>` : '')"));
+  assert.ok(source.includes("(menu ? `<div class=\"row-acts\">${_actions(row)}</div>` : '')"));
   assert.equal(/confirm\(|alert\(/.test(source), false);   // no browser dialogs
   const remove = source.split('async function _delete(id)')[1].split('\n}')[0];
   assert.ok(remove.includes('LedgerAPI.deleteTransaction(row.id, row.updated_at)'));

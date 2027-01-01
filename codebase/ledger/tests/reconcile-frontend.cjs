@@ -323,7 +323,7 @@ test('Accounts: the row carries the server\u2019s Reconcile action and its sente
     for (const bad of [null, undefined, 'text', { text: 7 }, { tone: 'warn', text: '' }, []]) { row.reconcile = bad; renderAccounts(ui.dom.mount); assert.equal(ui.html().includes('acc-rec'), false, JSON.stringify(bad)); }
 
     // The action: only on the rows the server gives it to, and it opens the screen for that account.
-    ui.state.accounts.open = s.ids.bank;
+    Object.assign(ui.state.accounts, { open: s.ids.bank, menu: 'only' });
     renderAccounts(ui.dom.mount);
     assert.match(ui.html(), new RegExp(`<button type="button" data-act="reconcile" data-id="${s.ids.bank}"><svg[\\s\\S]*?</svg>Reconcile</button>`));
     ui.state.accounts.open = s.ids.fund;

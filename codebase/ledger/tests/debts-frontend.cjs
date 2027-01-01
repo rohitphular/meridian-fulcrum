@@ -105,9 +105,9 @@ test('the page from a real answer: the title and its line, four figures, a card 
   // New debt is the one button (0.77); a debt's own are there once its row is opened, in the server's words.
   assert.deepEqual([(html.split('id="debtPlan"')[0].match(/<button/g) || []).length, text(html.split('class="ph-acts">')[1].split('</div>')[0])], [1, 'New debt']);
   assert.equal((cards.match(/aria-expanded="false"/g) || []).length, 3);
-  const opened = debtsPage({ ...screen(data), open: data.debts[1].id });
+  const opened = debtsPage({ ...screen(data), open: data.debts[1].id, menu: 'only' });
   assert.deepEqual([...opened.matchAll(/<button type="button" data-act="(\w+)" data-id="([^"]+)">/g)].map(m => [m[1], m[2] === data.debts[1].id]), [['edit', true], ['transactions', true]]);
-  assert.ok(text(opened).includes('Edit Show Transactions'));
+  assert.ok(text(opened).includes('Edit Transactions'));
 });
 
 test('a card within its limit has a plain bar, and a debt with nothing to say has no badges and no lines', async () => {

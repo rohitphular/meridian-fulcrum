@@ -2,10 +2,11 @@ import { state } from './core/state.js';
 import { el, store } from './core/utils.js';
 import { icon, hideMsg, showMsg, showLoading, hideLoading, onLoadingCancel } from './core/ui.js';
 import { LedgerAPI } from './core/api.js';
-import { initNav, showSection, failCurrent, onOpen, redrawSection, onPlace, closeAll } from './core/nav.js';
+import { initNav, rowHolder, shutRowMenu, showSection, failCurrent, onOpen, redrawSection, onPlace, closeAll } from './core/nav.js';
 import { applyPlace } from './core/places.js';
 import { nameSections, initPress } from './core/paint.js';
 import { initCombo } from './core/combo.js';
+import { initRowMenu } from './core/row-menu.js';
 import { startAuth } from './core/auth.js';
 import { loadSettings, paintHeader } from './core/header.js';
 import { initMonths } from './core/months.js';
@@ -158,6 +159,7 @@ function init() {
   // A tap that lands while a screen is drawn again still counts (core/paint.js).
   initPress();
   initCombo();
+  initRowMenu(rowHolder, shutRowMenu);
   initMonths();
   initOffline();
   initAttention();

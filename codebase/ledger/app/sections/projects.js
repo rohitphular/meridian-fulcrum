@@ -1,3 +1,4 @@
+import { menuShown, detailsShown, pressMenu, pressDetails, withDots } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, tieHints, focusNext, byAttr, labelOf } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
@@ -92,16 +93,17 @@ function _paint() {
 
 function _row(row, columns) {
   const p = state.projects;
-  const open = p.open === row.id;
+  const open = p.open === row.id, details = detailsShown(p, row.id), menu = menuShown(p, row.id), detailed = _facts(row) !== '';
   const flags = badges(row.flags);
   const amount = row.amount_text === '' ? '<div class="amt"></div>' : `<div class="amt">${esc(row.amount_text)}<small class="pay-all">${esc(row.small_text)}</small></div>`;
-  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
+  const line = `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${detailed ? details : menu}">`
     + chip(row.icon)
     + `<div class="body"><div class="t">${esc(row.name)}${flags === '' ? '' : ' ' + flags}</div><div class="m">${esc(row.line)}</div>${recordCells(row, columns)}</div>`
     + amount
-    + `<span class="more">${icon('more')}</span>`
-    + '</div>'
-    + (!open ? '' : `${_facts(row)}<div class="row-acts">${ASKED[p.mode] === undefined ? _actions(row) : _ask(row, p.mode)}</div>`);
+    + `<span class="more">${icon('more')}</span></div>`;
+  return (detailed ? withDots(line, row.name, row.id, menu) : line)
+    + (details ? _facts(row) : '')
+    + (!menu ? '' : `<div class="row-acts">${ASKED[p.mode] === undefined ? _actions(row) : _ask(row, p.mode)}</div>`);
 }
 
 // What names the project, and its notes.
@@ -152,6 +154,16 @@ function _capture() {
 
 const _focus = (selector, id) => [...(el('proList')?.querySelectorAll(selector) ?? [])].find(node => (node.dataset.open ?? node.dataset.id) === id)?.focus({ preventScroll: true });
 const _focusSort = key => [...el('proList').querySelectorAll('.rt-sort')].find(node => node.dataset.sort === key)?.focus({ preventScroll: true });
+
+// A row, or its dots, was pressed: its details, or its menu.
+function _press(id, press) {
+  const s = state.projects;
+  Object.assign(s, { mode: null, draft: null, error: '' });
+  // Nothing to read about it: the row opens its menu.
+  (_facts(_find(id)) === '' ? pressMenu : press)(s, id);
+  _paint();
+  _focus(press === pressMenu ? '.more-b' : '.row.tap', id);
+}
 
 // Opens a row on what can be done with it, or on one of those (`mode`); closes it when it is open on them already.
 function _open(id, mode) {
@@ -235,6 +247,7 @@ function _pressed(b) {
     _focusSort(b.dataset.sort);
     return;
   }
+  if (b.dataset.menu !== undefined) { _press(b.dataset.menu, pressMenu); return; }
   if (b.id === 'proNew' || b.dataset.add !== undefined) { _openNew(); return; }
   if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
   const act = b.dataset.act;
@@ -258,7 +271,7 @@ function _attachEvents() {
     if (state.projects.status !== 'ok') return;
     if (b !== null) { _pressed(b); return; }
     const row = e.target.closest('.row.tap');
-    if (row !== null) _open(row.dataset.open, null);
+    if (row !== null) _press(row.dataset.open, pressDetails);
   });
   root.addEventListener('submit', e => {
     e.preventDefault();
@@ -275,7 +288,7 @@ function _attachEvents() {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
     e.preventDefault();
-    _open(e.target.dataset.open, null);
+    _press(e.target.dataset.open, pressDetails);
   });
   root.addEventListener('input', e => {
     // Every keystroke is in the draft at once: whatever redraws the screen, or locks the app, finds what was typed.

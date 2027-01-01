@@ -67,9 +67,9 @@ test('a transaction with the same category, account and amount within three days
   const paid = w.add({ occurred_at: '2026-12-03T10:00' });
   assert.equal(objects(w.runtime, 'transactions')[0].recurring_id, '');
   row = w.row(id);
-  assert.deepEqual([row.status, row.badge, row.confirm, row.transaction_id, row.acts], ['done', { label: 'recorded', tone: 'positive' }, null, paid.id, [{ key: 'unlink', label: 'Not this one', icon: 'x' }]]);   // its way out, since 0.43
+  assert.deepEqual([row.status, row.badge, row.confirm, row.transaction_id, row.acts], ['done', { label: 'recorded', tone: 'positive' }, null, paid.id, [{ key: 'unlink', label: 'Unlink', icon: 'x' }]]);   // its way out, since 0.43
   assert.equal(row.small_text, 'actual \u00a31,000.00');
-  assert.equal(row.note, 'Recorded on 3 Dec 2026 without Confirm: a transaction on the same account for the same amount. If that was something else, press Not this one.');
+  assert.equal(row.note, 'Recorded on 3 Dec 2026 without Confirm: a transaction on the same account for the same amount. If that was something else, press Unlink.');
   // Nothing was written to make it so: the transaction still carries no id.
   assert.equal(objects(w.runtime, 'transactions')[0].recurring_id, '');
   // Deleted, it is due again.
@@ -199,7 +199,7 @@ test('skip_recurring leaves one occurrence out: its row says skipped, nothing as
   assert.ok(w.runtime.ctx.dataVersion_() > version);
   assert.equal(objects(w.runtime, 'transactions').length, 0);
   let row = w.row(id);
-  assert.deepEqual([row.status, row.badge, row.small_text, row.confirm, row.acts], ['skipped', { label: 'skipped', tone: 'neutral' }, 'not expected', null, [{ key: 'unskip', label: 'Expect again', icon: 'undo' }]]);
+  assert.deepEqual([row.status, row.badge, row.small_text, row.confirm, row.acts], ['skipped', { label: 'skipped', tone: 'neutral' }, 'not expected', null, [{ key: 'unskip', label: 'Unskip', icon: 'undo' }]]);
   assert.equal(row.note, 'Skipped: it is not expected this time and is left out of the figures above.');
   // Only that one: November's is still due.
   assert.equal(w.row(id, '2026-11').status, 'due');

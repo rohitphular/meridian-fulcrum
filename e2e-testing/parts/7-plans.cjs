@@ -37,9 +37,9 @@ module.exports = (steps, me) => {
     await me.showMonth(1);
     await press('Test phone', 'Skip');
     await me.shows('#recRoot', ['Skipped', 'Commitments \u00a3800']);
-    await undo(() => press('Test phone', 'Expect again'));
+    await undo(() => press('Test phone', 'Unskip'));
     await me.shows('#recRoot', ['Commitments \u00a3812']);
-    await press('Test rent', 'Not this one');
+    await press('Test rent', 'Unlink');
     await me.shows('#recRoot', ['3 expected \u00b7 1 recorded']);
     let tied = false;   // "It is this one" was pressed already, in place of Undo
     const thisOne = async () => {
@@ -53,7 +53,7 @@ module.exports = (steps, me) => {
     await undo(async () => { await thisOne(); tied = true; me.excused.rematch_recurring = 'the answer that offers Undo was lost'; });
     await me.shows('#recRoot', ['3 expected \u00b7 2 recorded']);
     // "Not this one" and then "It is this one", from the form Confirm opens.
-    if (!tied) { await press('Test rent', 'Not this one'); await thisOne(); }
+    if (!tied) { await press('Test rent', 'Unlink'); await thisOne(); }
     await me.shows('#recRoot', ['3 expected \u00b7 2 recorded']);
     // Confirmed: it is a transaction like any other. Deleted again, the book is as it was.
     await press('Test phone', 'Confirm');
@@ -123,7 +123,7 @@ module.exports = (steps, me) => {
       await me.send('#goalSave');
       await me.says('#goalRoot', fields['#goalName']);
     };
-    const act = async (name, words) => { await me.row('#goalRoot', name); await me.press(words, '#goalRoot'); await me.quiet(); };
+    const act = async (name, words) => { await me.menu('#goalRoot', name); await me.press(words, '#goalRoot'); await me.quiet(); };
     await add({ '#goalName': 'Test pot', '#goalKind': 'Save up', '#goalAccount': 'Test Saver', '#goal-target_amount': '10600' });
     await me.shows('#goalRoot', ['\u00a35,300 of \u00a310,600 saved', '50%', '\u00a35,300 to go', 'At about \u00a3100 a month']);
     await add({ '#goalName': 'Test payoff', '#goalKind': 'Pay off', '#goalAccount': 'Test Loan' });
@@ -133,11 +133,11 @@ module.exports = (steps, me) => {
     await me.fill({ '#goal-target_amount': '21200' });
     await me.send('#goalSave');
     await me.shows('#goalRoot', ['\u00a35,300 of \u00a321,200 saved', '25%']);
-    await me.row('#goalRoot', 'Test payoff');
+    await me.menu('#goalRoot', 'Test payoff');
     await page.click('#goalRoot [data-act="close"]');
     await me.look('goal, asked to close');
     await me.send('#goalRoot [data-act="close-yes"]');
-    await me.row('#goalRoot', 'Test pot');
+    await me.menu('#goalRoot', 'Test pot');
     await page.click('#goalRoot [data-act="delete"]');
     await me.send('#goalRoot [data-act="delete-yes"]');
     await me.silent('#goalRoot', 'Test pot');

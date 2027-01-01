@@ -46,7 +46,7 @@ amount, account number, PIN or key.
 | 34 | On a phone the actions over a selection stay in one row in the app's own font; the release test on a copy uses that font | Found on the live release test, 1 January 2027 | Live in 0.88 |
 | 35 | Debt planner redesigned: one debt-free date, one numbered order, five ways to choose it | Owner, 1 January 2027 | To do |
 | 36 | The debt planner counts a repayment that starts next month | Found on the way, 1 January 2027 | To do, with 35 |
-| 37 | The three dots open a floating menu, the same on every screen | Owner, 1 January 2027 | To do, before 35 |
+| 37 | The three dots open a floating menu, the same on every screen | Owner, 1 January 2027 | Live in 0.89 |
 | 38 | Payees, Beneficiaries, Projects and Categories link to Transactions and Explore, and a transaction links back | Owner, 1 January 2027 | To do, after 37 |
 | 39 | Themes: a dropdown in Settings that changes every colour in the app | Owner, 1 January 2027 | To do |
 | 40 | Safe to spend, at the top of Home | Owner, 1 January 2027 | To do |
@@ -767,7 +767,7 @@ Before 35: the planner's list uses the same menu.
 
 - One shared part in `app/core`, used by every screen. It floats under the dots, in line with the right edge of the card; upwards when there is no room below. Nothing on the page moves.
 - One action a line: an icon and one word. Delete and Remove are last, in the danger colour, under a thin line.
-- It closes on a choice, a click elsewhere, a scroll, or Escape, which puts the keyboard back on the dots.
+- It closes on a choice, a click elsewhere, its row being scrolled out of sight, or Escape, which puts the keyboard back on the dots.
 - The dots are a button of their own. Arrow keys move through the menu. On a phone it is the same menu with taller lines.
 
 **The words,** from the server as now:
@@ -782,11 +782,11 @@ Before 35: the planner's list uses the same menu.
 | Not this one | Unlink |
 | Edit, Repeat, Skip, Retire, Reconcile | No change |
 
-Any other action of more than one word gets one word too. The full wording stays as the name a screen reader says.
+Any other action of more than one word gets one word too. A screen reader says the same word, and that the menu is "Actions for" the row: a name that differs from what is drawn cannot be used by voice.
 
 **Details are not actions.** A click on the row shows its details where it has some (recent spending, facts). Where it has none, it opens the menu.
 
-**Questions.** Delete, Remove and Retire ask in a small box over the page; Merge picks its payee in one.
+**Questions.** Delete, Remove and Retire ask in the same floating box; Merge picks its payee in it.
 
 **Confirm on Recurring stays a button on the row.** It is used most.
 

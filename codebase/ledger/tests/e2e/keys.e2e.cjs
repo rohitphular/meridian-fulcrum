@@ -210,16 +210,18 @@ test('Recurring with keys alone: the fold of everything stays open on a row, a r
   assert.equal(await page.eval('document.getElementById("recAll").open'), true, 'the fold is still open');
   assert.equal(await page.eval(`document.activeElement.matches('#recAll .row.tap[aria-expanded="true"]')`), true, `the keyboard is on ${await focused()}`);
 
-  // Edit: the form takes the keyboard; Escape gives it back to Edit.
+  // Edit: the form takes the keyboard; Escape gives it back to the row whose menu it was in (0.89).
   await tabTo('#recAll [data-act="edit"]', { most: 4 });
   await page.press('Enter');
   await page.waitFor('document.activeElement?.id === "recName"', { message: 'the form to take the keyboard' });
   assert.equal(await page.eval(`(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= document.querySelector('.top').getBoundingClientRect().bottom && r.bottom <= innerHeight; })()`), true, 'the field with the keyboard is in sight');
   await page.press('Escape');
   await page.waitFor('document.getElementById("recForm") === null', { message: 'the form to close' });
-  assert.equal(await page.eval(`document.activeElement.matches('[data-act="edit"]')`), true, `the keyboard is on ${await focused()}`);
+  assert.equal(await page.eval(`document.activeElement.matches('#recAll .row.tap')`), true, `the keyboard is on ${await focused()}`);
 
   // A change, saved with Enter from its field.
+  await page.press('Enter');
+  await tabTo('#recAll [data-act="edit"]', { most: 4 });
   await page.press('Enter');
   await page.waitFor('document.activeElement?.id === "recName"');
   await tabTo('#recAmount', { most: 12 });
@@ -325,7 +327,7 @@ test('a question asked in a row or a form takes the keyboard on the answer that 
   await page.setViewport(DESKTOP.width, DESKTOP.height);
   await app.open('goals');
   await fromTop();
-  await tabTo('#goalRoot .row.tap');
+  await tabTo('#goalRoot .more-b');
   await page.press('Enter');
   await tabTo('#goalRoot [data-act="close"]', { most: 6 });
   await page.press('Enter');

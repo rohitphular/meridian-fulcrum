@@ -51,7 +51,7 @@ const go = async link => {
   await app.page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: ${JSON.stringify(link)} } }))`);
   await app.settled();
 };
-const rowOf = (root, name) => app.page.eval(`(() => { const row = [...document.querySelectorAll('${root} .row.tap')].find(node => node.textContent.includes(${JSON.stringify(name)})); row.scrollIntoView({ block: 'center', behavior: 'instant' }); if (!row.classList.contains('open')) row.click(); return true; })()`);
+const rowOf = (root, name) => app.page.eval(`(() => { const row = [...document.querySelectorAll('${root} .row.tap')].find(node => node.textContent.includes(${JSON.stringify(name)})); row.scrollIntoView({ block: 'center', behavior: 'instant' }); const own = row.closest('.row-w')?.querySelector('.more-b') ?? row; if (own.getAttribute('aria-expanded') !== 'true') own.click(); return true; })()`);
 const escape = async () => { await app.page.press('Escape'); await app.settled(); };
 
 // Every screen and every state below one: how it is reached, the trail it shows (none at the top level), whether
@@ -367,6 +367,7 @@ test('the name in the trail of a goal or a recurring one being edited opens it i
   await page.click('#goalRoot .row.tap');
   await app.idle();
   const goal = await page.eval(`document.querySelector('#goalRoot .row.tap[aria-expanded="true"] .t').textContent.trim()`);
+  await page.click('#goalRoot .more-b');
   await page.click('#goalRoot .row-acts button', 'Edit');
   await app.settled();
   assert.equal((await trail())[1], goal);

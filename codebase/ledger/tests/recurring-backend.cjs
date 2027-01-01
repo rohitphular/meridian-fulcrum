@@ -436,7 +436,7 @@ test('merging a payee used by a recurring row points the row at the survivor; a 
   const listed = name => saved(runtime.get({ action: 'view_payees' })).rows.find(row => row.name === name);
   // Never on a transaction, but expected again: it is in use.
   const row = listed('Oak Hill');
-  assert.deepEqual(row.actions.map(action => [action.key, action.label]), [['edit', 'Edit'], ['merge', 'Merge into…'], ['retire', 'Retire']]);
+  assert.deepEqual(row.actions.map(action => [action.key, action.label]), [['edit', 'Edit'], ['merge', 'Merge'], ['retire', 'Retire']]);
   assert.match(row.line, /on 1 recurring transaction/);
   assert.match(row.retire.ask, /^Retire Oak Hill\?/);
 

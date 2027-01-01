@@ -12,7 +12,7 @@ const RECURRING_COLUMNS = ['name', 'subcategory_key', 'from_account_id', 'to_acc
 // skipped_on holds the days (yyyy-MM-dd, separated by ", ") this one was
 // skipped on: an occurrence the user said will not happen (skip_recurring).
 // not_matched (0.43) holds the ids (separated by ", ") of the transactions the
-// user said are not this one ("Not this one", unlink_recurring): such a
+// user said are not this one ("Unlink", unlink_recurring): such a
 // transaction never stands for an occurrence of this row by matching alone.
 // recorded_on (0.43) is the latest day of a transaction that stood for one of
 // its occurrences without Confirm and has since left the sheet with its month
@@ -69,7 +69,7 @@ function recurringActions_() {
 function occurrenceActions_() {
   return {
     skip:   { key: 'skip', label: 'Skip', icon: 'skip' },
-    unskip: { key: 'unskip', label: 'Expect again', icon: 'undo' },
-    unlink: { key: 'unlink', label: 'Not this one', icon: 'x' },
+    unskip: { key: 'unskip', label: 'Unskip', icon: 'undo' },
+    unlink: { key: 'unlink', label: 'Unlink', icon: 'x' },
   };
 }

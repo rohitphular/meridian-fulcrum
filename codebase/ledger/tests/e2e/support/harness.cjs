@@ -262,6 +262,16 @@ function lookOver(heading = true) {
 // Fails the test with everything that is wrong on the screen in front, the
 // errors the page has logged, and any host it should not have asked for.
 // `heading` false is for a sheet over the page: the page behind it, and its h1, cannot be reached.
+// Presses the three dots of the row on screen whose words include `name` (0.89): its own button, or the row itself
+// when it has nothing but its menu. Resolves once the menu floats over the page.
+async function openMenu(page, list, name = '') {
+  const MENU = `document.querySelector('#view .row-acts[data-floating]')`;
+  await page.waitFor(`[...document.querySelectorAll(${JSON.stringify(list + ' .row.tap')})].some(row => row.textContent.includes(${JSON.stringify(name)}))`, { message: `the row ${name}` });
+  await page.eval(`(() => { const row = [...document.querySelectorAll(${JSON.stringify(list + ' .row.tap')})].find(node => node.textContent.includes(${JSON.stringify(name)}));
+    row.scrollIntoView({ block: 'center', behavior: 'instant' }); const own = row.closest('.row-w')?.querySelector('.more-b') ?? row; if (own.getAttribute('aria-expanded') !== 'true') own.click(); })()`);
+  await page.waitFor(`${MENU} !== null`, { message: `the menu of ${name}` });
+}
+
 async function assertSound(page, label, { heading = true } = {}) {
   const wrong = await page.call(lookOver, heading);
   wrong.push(...page.errors);
@@ -292,4 +302,4 @@ function attempt(getApp, body) {
   };
 }
 
-module.exports = { start, attempt, assertSound, lookOver, until, TODAY, PHONE, TABLET, DESKTOP, WIDE, PIN, CODE, ARTIFACTS, EXPECTED_OUTSIDE };
+module.exports = { start, attempt, assertSound, openMenu, lookOver, until, TODAY, PHONE, TABLET, DESKTOP, WIDE, PIN, CODE, ARTIFACTS, EXPECTED_OUTSIDE };

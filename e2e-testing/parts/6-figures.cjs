@@ -18,7 +18,7 @@ module.exports = (steps, me) => {
     await me.open('home');
     await me.showMonth(1);
     await me.open('accounts');
-    await me.rowPress('#accRoot', 'Test Current', 'Show Transactions');
+    await me.rowPress('#accRoot', 'Test Current', 'Transactions');
     await me.says('#view h1', 'Transactions');
     await me.quiet();
     await me.shows('#txRoot', [/7 transactions \u00b7 in \u00a32,500 \u00b7 out \u00a31,710/, 'Test Current']);
@@ -61,7 +61,7 @@ module.exports = (steps, me) => {
     await me.shows('#benRoot', ['Test Friend', '\u00a360.20', 'Spent this month \u00a334', `Spent this year ${me.whole(me.inThisYear({ 5: 845, 4: 860, 3: 1940, 2: 880, 1: 1030.4, 0: 34 }))}`, me.pounds(5529.2)]);
     await me.look('beneficiaries, with the book');
     await me.open('projects');
-    await me.row('#proList', 'Test Holiday Trip');
+    await me.menu('#proList', 'Test Holiday Trip');
     await page.click('#proList button[data-act="page"]');
     await me.says('#view h1', 'Test Holiday Trip');
     await me.shows('#prpRoot', ['\u00a360']);

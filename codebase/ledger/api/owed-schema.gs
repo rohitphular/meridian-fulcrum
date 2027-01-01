@@ -24,7 +24,7 @@ function owedWords_() {
     add_label:     'New',
     empty_text:    'Nobody owes you anything. Add what someone has to pay back, here or from a payment on Transactions.',
     settled_title: 'Paid back',
-    repay_label:   'Paid back',
+    repay_label:   'Repaid',
     edit_label:    'Edit',
     delete_label:  'Delete',
     confirm: { text: 'Delete this? What was paid back on it goes too. Transactions are not touched.', yes_label: 'Yes, delete it', no_label: 'Keep it' },

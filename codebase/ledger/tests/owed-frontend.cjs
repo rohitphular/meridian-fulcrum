@@ -27,8 +27,12 @@ test('each person with what they owe, an open row with its paybacks and its acti
   assert.equal(owedReadable(data), true);
   assert.ok(!/Mina <b>|Dinner <i>/.test(page({})) && text(page({})).includes('Mina <b> \u00a344.00'));
   const open = page({ open: id });
-  assert.ok(text(open).includes('5 Dec 2026 \u00a340.00 Remove') && /data-act="repay"/.test(open) && /data-act="edit"/.test(open));
-  const asking = page({ open: id, asking: id });
+  assert.ok(text(open).includes('5 Dec 2026 \u00a340.00 Remove') && !/data-act="repay"/.test(open) && open.includes(`data-menu="${id}"`));
+  // (0.89) What can be done is in the menu of its dots, over the details or without them.
+  const over = page({ open: id, menu: 'over' }), only = page({ open: id, menu: 'only' });
+  for (const html of [over, only]) assert.ok(/data-act="repay"/.test(html) && /data-act="edit"/.test(html));
+  assert.deepEqual([text(over).includes('5 Dec 2026'), text(only).includes('5 Dec 2026')], [true, false]);
+  const asking = page({ open: id, menu: 'only', asking: id });
   assert.ok(text(asking).includes('Delete this? What was paid back on it goes too.') && /data-act="delete-yes"/.test(asking) && !/data-act="repay"/.test(asking));
   const form = page({ form: { kind: 'new', id: null, draft: data.form.blank, note: 'From <x>.', error: 'No <y>.', requestId: '' } });
   assert.ok(form.includes('From &lt;x&gt;.') && form.includes('No &lt;y&gt;.') && form.includes('max="2026-12-15"') && form.includes('<option value="Mina &lt;b&gt;">'));

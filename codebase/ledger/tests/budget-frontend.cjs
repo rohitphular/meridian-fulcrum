@@ -236,7 +236,7 @@ test('Categories opens Budget on that subcategory with the amount ready to type'
   // The server says which rows carry the action and which do not offer it.
   const s = server();
   const view = s.runtime.get({ action: 'view_categories' }).data;
-  assert.ok(view.actions.some(action => action.key === 'budget' && action.label === 'Budget target'));
+  assert.ok(view.actions.some(action => action.key === 'budget' && action.label === 'Budget'));
   for (const row of view.rows) assert.equal(row.actions.includes('budget'), row.kind_key === 'spending', row.subcategory_key);
   assert.ok(view.rows.every(row => !row.actions_later.includes('budget')));
 });

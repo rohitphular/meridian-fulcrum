@@ -203,12 +203,22 @@ function hands(app, now) {
       if (!found.open && !opened) { await page.click('[data-pack-row]'); await app.idle(); return me.row(list, name, true); }
     },
 
+    // The menu of a row (0.89): its three dots are pressed, or the row itself when it has nothing else to open.
+    async menu(list, name) {
+      await me.row(list, name, true);
+      if (await me.has('#view .row-acts[data-floating]')) return;
+      await page.eval(`(() => { document.querySelectorAll('[data-pack-dots]').forEach(n => n.removeAttribute('data-pack-dots'));
+        const row = document.querySelector('[data-pack-row]'); (row.closest('.row-w')?.querySelector('.more-b') ?? row).setAttribute('data-pack-dots', ''); })()`);
+      await page.click('[data-pack-dots]'); await app.idle(); await me.row(list, name, true);
+    },
+
     // A button of the row `name`: on the row itself, or in what it opened to.
     async rowPress(list, name, words, again = false) {
-      await me.row(list, name);
+      await me.row(list, name, true);
+      if (!await page.eval(`[...(document.querySelector('[data-pack-row]').closest('.rec-item')?.querySelectorAll('.due button') ?? [])].some(n => n.textContent.trim() === ${q(words)})`)) await me.menu(list, name);
       const found = await page.eval(`(() => { document.querySelectorAll('[data-pack-press]').forEach(n => n.removeAttribute('data-pack-press'));
-        const row = document.querySelector('[data-pack-row]'), parts = [row];
-        for (let n = row.nextElementSibling; n !== null && !n.matches('.row.tap') && n.querySelector('.row.tap') === null; n = n.nextElementSibling) parts.push(n);
+        const row = document.querySelector('[data-pack-row]'), parts = [row, ...document.querySelectorAll('#view .row-acts[data-floating]')];
+        for (let n = (row.closest('.row-w') ?? row).nextElementSibling; n !== null && !n.matches('.row.tap') && n.querySelector('.row.tap') === null; n = n.nextElementSibling) parts.push(n);
         const card = row.closest('.card.goal'); if (card !== null) parts.push(card);
         const one = parts.flatMap(part => [...part.querySelectorAll('button, a')]).find(n => n.getClientRects().length > 0 && (n.textContent.replace(/\\s+/g, ' ').trim() === ${q(words)} || n.getAttribute('aria-label') === ${q(words)}));
         if (one === undefined) return parts.map(part => part.textContent.replace(/\\s+/g, ' ').trim()).join(' / ').slice(0, 400); one.setAttribute('data-pack-press', ''); return true; })()`);

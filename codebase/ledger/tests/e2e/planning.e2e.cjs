@@ -101,7 +101,7 @@ for (const size of [DESKTOP, PHONE]) {
     await app.toast(`Saved: ${who} owes you`);
     await app.settled();
     const card = `[...document.querySelectorAll('.owed-p')].find(node => node.querySelector('h2').textContent === '${who}')`;
-    const act = async (name, words) => { await page.eval(`(() => { const row = ${card}.querySelector('.row.tap'); if (row.getAttribute('aria-expanded') !== 'true') row.click(); })()`); await page.eval(`${card}.querySelector('[data-act="${name}"]').click()`); if (words) await app.says('#view h1', words); await app.settled(); };
+    const act = async (name, words) => { await page.eval(`(() => { const row = ${card}.querySelector('.row.tap'), own = '${name}' === 'unpay' ? row : ${card}.querySelector('.more-b') ?? row; if (own.getAttribute('aria-expanded') !== 'true') own.click(); })()`); await page.eval(`${card}.querySelector('[data-act="${name}"]').click()`); if (words) await app.says('#view h1', words); await app.settled(); };
     await act('repay', 'Money paid back');
     await assertSound(page, 'the form of a payback');
     await page.fill('#owedAmount', '3');

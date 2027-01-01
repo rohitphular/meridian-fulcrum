@@ -1,3 +1,4 @@
+import { pressMenu } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, fill, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
@@ -241,7 +242,7 @@ function _focus(selector, id) {
 
 function _toggle(id) {
   const t = state.transactions;
-  t.open = t.open === id ? null : id;
+  pressMenu(t, id);
   t.deleting = null;
   _paint();
   _focus('.row.tap', id);

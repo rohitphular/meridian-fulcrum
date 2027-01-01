@@ -413,7 +413,7 @@ export const LedgerAPI = {
   // One expected occurrence (0.42), by its day: skip leaves it out, unskip takes that back; link ties a transaction already there to it.
   skipRecurring:   (id, date) => _post({ action: 'skip_recurring', id, date }),
   unskipRecurring: (id, date) => _post({ action: 'unskip_recurring', id, date }),
-  // "Not this one" on an occurrence a transaction stood for without Confirm, and its Undo (0.43).
+  // "Unlink" on an occurrence a transaction stood for without Confirm, and its Undo (0.43).
   unlinkRecurring:  (id, date) => _post({ action: 'unlink_recurring', id, date }),
   rematchRecurring: (id, transactionId) => _post({ action: 'rematch_recurring', id, transaction_id: transactionId }),
   linkRecurring:   (id, date, transactionId) => _post({ action: 'link_recurring', id, date, transaction_id: transactionId }),

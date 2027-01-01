@@ -465,8 +465,8 @@ test('a valuation needs an investment, a value of zero or more and a day that is
   assert.equal(runtime.post({ action: 'create_valuation', account_id: fund, valued_on: TODAY, value: '0' }).ok, true);
   assert.equal(shown(runtime, fund).value, '0.00');
   assert.deepEqual([shown(runtime, fund).actions, shown(runtime, bank).actions], [['edit', 'valuation', 'transactions'], ['edit', 'reconcile', 'transactions']]);
-  assert.deepEqual(JSON.parse(JSON.stringify(view(runtime).actions)), [{ key: 'edit', label: 'Edit', icon: 'pencil' }, { key: 'valuation', label: 'Add valuation', icon: 'plus' }, { key: 'reconcile', label: 'Reconcile', icon: 'scales', section: 'reconcile' },
-    { key: 'transactions', label: 'Show Transactions', icon: 'list', section: 'transactions:group:account:' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(view(runtime).actions)), [{ key: 'edit', label: 'Edit', icon: 'pencil' }, { key: 'valuation', label: 'Value', icon: 'plus' }, { key: 'reconcile', label: 'Reconcile', icon: 'scales', section: 'reconcile' },
+    { key: 'transactions', label: 'Transactions', icon: 'list', section: 'transactions:group:account:' }]);
 });
 
 test('view_accounts with no accounts has three empty groups, a zero net worth and the words for the empty screen', () => {

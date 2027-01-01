@@ -1,3 +1,4 @@
+import { menuShown, pressMenu } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, fill, focusNext } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
@@ -11,12 +12,10 @@ import { projectField } from './project-field.js';
 import { trailOf, trailFromHome } from '../core/trail.js';
 
 let _mount = null;
-// A change is on its way: nothing else is sent until it is answered, however
-// the form is submitted (a second click, the Enter key).
+// A change is on its way: nothing else is sent until it is answered, however the form is submitted (a second click, the Enter key).
 let _sending = false;
 
-// The same form is opened from Debts, for a new debt and to change one (0.77):
-// it is drawn there, and `from` says so. Opened on Accounts, one that was left
+// The same form is opened from Debts, for a new debt and to change one (0.77): it is drawn there, and `from` says so. Opened on Accounts, one that was left
 // half typed there is the form of any account.
 const _onDebts = () => state.section === 'debts';
 
@@ -131,15 +130,15 @@ function _closed(closed) {
 
 function _closedRow(row, action) {
   const a = state.accounts;
-  const open = a.open === row.id;
+  const open = a.open === row.id, menu = menuShown(a, row.id);
   const acts = (typeof a.closedError === 'string' && a.closedError !== '' && a.closedErrorId === row.id ? message('err', a.closedError) : '')
     + (row.reopen.allowed === true ? '' : `<span class="hint" id="accReopenWhy">${esc(row.reopen.reason)}</span>`)
     + `<button type="button" data-act="${esc(action.key)}" data-id="${esc(row.id)}"${row.reopen.allowed === true ? '' : ' disabled aria-describedby="accReopenWhy"'}>${icon(action.icon)}${esc(action.label)}</button>`
     + _buttons(row.id, Array.isArray(a.data.closed.actions) ? a.data.closed.actions : []);
-  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
+  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${menu}">`
     + chip(row.icon)
-    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div></div></div>`
-    + (open ? `<div class="row-acts">${acts}</div>` : '');
+    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div></div><span class="more">${icon('more')}</span></div>`
+    + (menu ? `<div class="row-acts">${acts}</div>` : '');
 }
 
 function _group(group) {
@@ -150,13 +149,13 @@ function _group(group) {
 function _row(row) {
   const a = state.accounts;
   const valuing = a.valuing !== null && a.valuing.id === row.id;
-  const open = a.open === row.id || valuing;
+  const open = a.open === row.id || valuing, menu = menuShown(a, row.id) || valuing;
   const flags = badges(row.flags);
-  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
+  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${menu}">`
     + chip(row.icon)
     + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${_reconciled(row)}${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
     + `<div class="amt${row.alert === true ? ' neg' : ''}">${esc(row.value_text)}${row.small_text === '' ? '' : `<small>${esc(row.small_text)}</small>`}</div><span class="more">${icon('more')}</span></div>`
-    + (open ? `<div class="row-acts">${valuing ? _valuation() : _actions(row)}</div>` : '');
+    + (menu ? `<div class="row-acts">${valuing ? _valuation() : _actions(row)}</div>` : '');
 }
 
 // What the server says about the account's latest reconciliation, in its
@@ -278,7 +277,7 @@ function _openForm(id) {
 
 function _toggle(id) {
   const a = state.accounts;
-  a.open = a.open === id ? null : id;
+  pressMenu(a, id);
   a.valuing = null;
   a.closedError = '';
   _repaint();

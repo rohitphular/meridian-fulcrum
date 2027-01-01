@@ -1,3 +1,4 @@
+import { menuShown, detailsShown, pressMenu, pressDetails, withDots } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
@@ -96,7 +97,7 @@ export function goalsPage(g) {
 // One goal: its name and state, the bar with its figures as text beside it,
 // and the server's sentence. Opened, it shows its facts and its actions.
 export function goalCard(goal, g, d) {
-  const open = g.open === goal.id;
+  const open = detailsShown(g, goal.id), menu = menuShown(g, goal.id);
   const line = [goal.kind_label, goal.account_name, goal.date_text].filter(part => typeof part === 'string' && part !== '').join(' \u00b7 ');
   const figures = [goal.progress_text, goal.needed_text].filter(part => typeof part === 'string' && part !== '').join(' \u00b7 ');
   const acts = g.closing !== goal.id
@@ -104,13 +105,13 @@ export function goalCard(goal, g, d) {
     : g.asking === 'delete' ? _deleteAsk(d, goal.id)
     : `<span class="acc-ask">${esc(d.confirm.text)}</span>${button(d.confirm.yes_label, { iconName: 'check', variant: 'primary', data: { act: 'close-yes', id: goal.id } })}${button(d.confirm.no_label, { iconName: 'x', data: { act: 'close-no', id: goal.id } })}`;
   return `<div class="card goal">`
-    + `<div class="row tap" tabindex="0" role="button" aria-expanded="${open}" data-open="${esc(goal.id)}">${chip(goal.icon, goal.tone)}`
+    + withDots(`<div class="row tap" tabindex="0" role="button" aria-expanded="${open}" data-open="${esc(goal.id)}">${chip(goal.icon, goal.tone)}`
     + `<div class="body"><div class="t">${esc(goal.name)}</div><div class="m">${esc(line)}</div></div>`
-    + `<div class="amt">${esc(goal.percent_text)}<small>${badge(goal.state_label, goal.tone)}</small></div><span class="more">${icon('more')}</span></div>`
+    + `<div class="amt">${esc(goal.percent_text)}<small>${badge(goal.state_label, goal.tone)}</small></div><span class="more">${icon('more')}</span></div>`, goal.name, goal.id, menu)
     + `<div class="use">${progressBar({ percent: goal.percent, tone: goal.tone, label: `${goal.bar_label}: ${goal.percent_text}` })}<span class="m">${esc(figures)}</span></div>`
     + (goal.equivalent_text === '' ? '' : `<p class="facts mut">${esc(goal.equivalent_text)}</p>`)
     + `<p class="facts goal-says">${esc(goal.status_text)}</p>`
-    + (open ? facts(goal.facts.map(fact => [fact.label, esc(fact.text)])) + (g.error_id === goal.id && g.error !== '' ? message('err', g.error) : '') + `<div class="row-acts goal-acts">${acts}</div>` : '')
+    + (open ? facts(goal.facts.map(fact => [fact.label, esc(fact.text)])) : '') + (menu ? `<div class="row-acts goal-acts">` + (g.error_id === goal.id && g.error !== '' ? message('err', g.error) : '') + `${acts}</div>` : '')
     + '</div>';
 }
 
@@ -133,13 +134,13 @@ function _closed(d, g) {
   if (d.closed.length === 0) return '';
   const offered = _canDelete(d);
   const rows = d.closed.map(row => {
-    const open = offered && g.open === row.id;
+    const open = offered && g.open === row.id, menu = offered && menuShown(g, row.id);
     const body = `${chip(row.icon)}<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.text)}</div></div>`
-      + `<div class="amt">${badge(row.badge.label, row.badge.tone)}</div></div>`;
+      + `<div class="amt">${badge(row.badge.label, row.badge.tone)}</div>${offered ? `<span class="more">${icon('more')}</span>` : ''}</div>`;
     // From a server that offers nothing for a closed goal, the plain list it always was.
     if (!offered) return `<div class="row" role="listitem">${body}`;
-    return `<div class="row tap${open ? ' open' : ''}" tabindex="0" role="button" aria-expanded="${open}" data-open="${esc(row.id)}">${body}`
-      + (open ? `<div class="row-acts goal-acts">${g.error_id === row.id && g.error !== '' ? message('err', g.error) : ''}`
+    return `<div class="row tap${open ? ' open' : ''}" tabindex="0" role="button" aria-expanded="${menu}" data-open="${esc(row.id)}">${body}`
+      + (menu ? `<div class="row-acts goal-acts">${g.error_id === row.id && g.error !== '' ? message('err', g.error) : ''}`
         + `${g.closing === row.id && g.asking === 'delete' ? _deleteAsk(d, row.id) : _deleteButton(d, row.id)}</div>` : '');
   }).join('');
   return `<div class="card">${cardHead(d.closed_title, { meta: String(d.closed.length) })}<div class="list"${offered ? '' : ' role="list"'}>${rows}</div></div>`;
@@ -214,15 +215,15 @@ function _openForm(id) {
   el('goalName').focus({ preventScroll: true });
 }
 
-function _toggle(id) {
+function _toggle(id, menu = false) {
   const g = state.goals;
-  g.open = g.open === id ? null : id;
+  if (menu || g.data.closed.some(row => row.id === id)) pressMenu(g, id); else pressDetails(g, id);
   g.closing = null;
   g.error = '';
   _repaint();
   // The list was redrawn: put the keyboard back on the row that was used.
-  const row = [...el('goalRoot').querySelectorAll('.row.tap')].find(node => node.dataset.open === id);
-  if (row !== undefined) row.focus({ preventScroll: true });
+  const used = [...el('goalRoot').querySelectorAll(menu ? 'button[data-menu]' : '.row.tap')].find(node => (node.dataset.open ?? node.dataset.menu) === id);
+  if (used !== undefined) used.focus({ preventScroll: true });
 }
 
 // ── Saving ────────────────────────────────────────────────────────────────────
@@ -346,6 +347,7 @@ function _attachEvents() {
       if (b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
       if (b.id === 'goalAdd' || b.dataset.add !== undefined) { _openForm(null); return; }
       if (b.id === 'goalCancel') { g.form = null; _repaint(); return; }
+      if (b.dataset.menu !== undefined) { _toggle(b.dataset.menu, true); return; }
       const { act, id } = b.dataset;
       if (act === 'edit') { _openForm(id); return; }
       // A question takes the keyboard, on the answer that changes nothing; that answer gives it back to the button that asked (0.50).

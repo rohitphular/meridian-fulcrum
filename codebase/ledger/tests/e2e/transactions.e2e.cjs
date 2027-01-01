@@ -345,7 +345,7 @@ for (const size of [DESKTOP, PHONE]) test(`Show Transactions on an account opens
   // (The row may still be open from the size before.)
   if (await page.eval(`document.querySelector('#accRoot [data-act="transactions"]') === null`)) await page.click('#accRoot .row.tap', 'Everyday Current');
   await assertSound(page, 'an open account');
-  assert.equal(await app.text('#accRoot [data-act="transactions"]'), 'Show Transactions');
+  assert.equal(await app.text('#accRoot [data-act="transactions"]'), 'Transactions');
   await page.click('#accRoot [data-act="transactions"]');
   await app.says('#view h1', 'Transactions');
   await app.idle();

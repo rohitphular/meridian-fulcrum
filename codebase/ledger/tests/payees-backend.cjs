@@ -478,7 +478,7 @@ test('view_payees rows: most spent first, with type, channel, place, uses, spent
   assert.deepEqual([row.line, row.used, row.spent, row.received, row.amount_text, row.small_text, row.tone],
     ['Merchant · In person · Isleworth · used 3 times · last 20 Dec 2026', 3, '45.50', '5.00', '£45.50', '+£5.00 received', '']);
   assert.deepEqual(row.form, { name: 'Tesco', payee_type_key: 'merchant', channel: 'in-person', area: 'Isleworth', beneficiary_key: '', linked_account_id: '', project_id: '' });   // the debt joined the form in task 13
-  assert.deepEqual(row.actions, [{ key: 'edit', label: 'Edit', icon: 'pencil' }, { key: 'merge', label: 'Merge into…', icon: 'merge' }, { key: 'retire', label: 'Retire', icon: 'stop' }]);
+  assert.deepEqual(row.actions, [{ key: 'edit', label: 'Edit', icon: 'pencil' }, { key: 'merge', label: 'Merge', icon: 'merge' }, { key: 'retire', label: 'Retire', icon: 'stop' }]);
   assert.deepEqual(row.merge, { label: 'Merge 3 transactions', note: '3 transactions will move to the payee you choose, and Tesco is removed. This cannot be undone.' });
   assert.equal(row.updated_at, byName(runtime, 'Tesco').updated_at);
   assert.deepEqual([data.rows[2].spent, data.rows[2].line], ['10.00', 'No type · used once · last 20 Dec 2026']);

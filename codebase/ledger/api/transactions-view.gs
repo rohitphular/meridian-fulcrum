@@ -263,7 +263,7 @@ function rowActions_(entry, from, to) {
   if (entry.row._older === true || category === null || !isActive_(category) || ADD_FORM_KINDS.indexOf(textOf_(category.kind_key)) === -1) return [];
   if ([from, to].some(function(account) { return account !== null && !isActive_(account); })) return [];
   // What left an account can be marked as owed back (0.85): its form opens filled in, on its own screen.
-  const owed = textOf_(category.kind_key) === SPENDING_KIND && from !== null ? [{ key: 'owed', label: 'To be paid back', icon: OWED_ICON }] : [];
+  const owed = textOf_(category.kind_key) === SPENDING_KIND && from !== null ? [{ key: 'owed', label: 'Owed', icon: OWED_ICON }] : [];
   return [{ key: 'repeat', label: 'Repeat', icon: 'copy' }].concat(owed);
 }
 

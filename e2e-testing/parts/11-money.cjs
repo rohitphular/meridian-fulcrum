@@ -104,7 +104,7 @@ module.exports = (steps, me) => {
 
   steps.add(VALUED, { needs: [RUPEES] }, async () => {
     await me.open('accounts');
-    await me.rowPress('#accRoot', 'Test Shares', 'Add valuation');
+    await me.rowPress('#accRoot', 'Test Shares', 'Value');
     await me.fill({ '#valOn': me.today, '#valValue': '3500' });
     await me.look('form valuation');
     await me.send('#valSave');

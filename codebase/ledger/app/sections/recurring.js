@@ -1,3 +1,4 @@
+import { menuShown, pressMenu } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, fill, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
@@ -19,8 +20,7 @@ let _mount = null;
 let _ticket = 0;
 let _sending = false;
 
-// What is expected in the month, exactly as view_recurring sends it: the
-// figures, each row's status and amounts, and what Confirm starts the add
+// What is expected in the month, exactly as view_recurring sends it: the figures, each row's status and amounts, and what Confirm starts the add
 // form with. The form's accounts follow the subcategory as on the add form,
 // from the same lists (get_options). Nothing is worked out here.
 export function renderRecurring(mount) {
@@ -71,8 +71,7 @@ export function endDefault(info, accountId) {
   return info.ends_by_account[accountId] ?? '';
 }
 
-// What a save sends: only the sides the subcategory has and only the schedule
-// fields the frequency uses. The payee goes as the name typed, where the
+// What a save sends: only the sides the subcategory has and only the schedule fields the frequency uses. The payee goes as the name typed, where the
 // subcategory takes one. The server checks all of it again.
 export function recurringBody(draft, category, frequency) {
   const chosen = chosenSides(category, draft);
@@ -131,33 +130,33 @@ export function occurrenceActs(row) {
 // it and everything it can do (0.46). Only Confirm, on a row that is due,
 // stands beside it without a tap.
 function _row(row, r, d) {
-  const open = r.open === row.key;
+  const open = r.open === row.key, menu = menuShown(r, row.key);
   const confirm = row.confirm === null ? '' : button(row.confirm.label, { iconName: row.confirm.icon, data: { confirm: row.key } });
   const item = _item(d, row.id);
-  const own = open ? occurrenceActs(row) : '';
-  const note = open && typeof row.note === 'string' && row.note !== '' ? `<span class="tx-ask">${esc(row.note)}</span>` : '';
-  const acts = open && item !== undefined ? _acts(item.actions, d, row.id) : '';
+  const own = menu ? occurrenceActs(row) : '';
+  const note = menu && typeof row.note === 'string' && row.note !== '' ? `<span class="tx-ask">${esc(row.note)}</span>` : '';
+  const acts = menu && item !== undefined ? _acts(item.actions, d, row.id) : '';
   // The way to the transaction that stands for it (0.43), in the server's words.
-  const show = open && row.show !== null && typeof row.show === 'object' && typeof row.show.label === 'string' ? button(row.show.label, { iconName: row.show.icon, data: { show: row.key } }) : '';
-  const all = note + confirm + own + show + acts;
+  const show = menu && row.show !== null && typeof row.show === 'object' && typeof row.show.label === 'string' ? button(row.show.label, { iconName: row.show.icon, data: { show: row.key } }) : '';
+  const all = note + own + show + acts;
   // One item (0.42): the row and, beside it on a wide window, what can be done with it.
-  return `<div class="rec-item${open ? ' open' : ''}"><div class="row tap${open ? ' open' : ''}" data-open="${esc(row.key)}" role="button" tabindex="0" aria-expanded="${open}">`
+  return `<div class="rec-item${open ? ' open' : ''}"><div class="row tap${open ? ' open' : ''}" data-open="${esc(row.key)}" role="button" tabindex="0" aria-expanded="${menu}">`
     + `<span class="datechip" title="${esc(row.day_label)}"><b>${esc(row.day)}</b>${esc(row.month_short)}</span>`
     + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${row.badge === null ? '' : `<div class="fl">${badge(row.badge.label, row.badge.tone)}</div>`}${recordCells(row, listColumns(d))}</div>`
     + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}<small>${esc(row.small_text)}</small></div><span class="more">${icon('more')}</span></div>`
-    + (all === '' ? '' : `<div class="row-acts${confirm === '' ? '' : ' due'}">${all}</div>`) + '</div>';
+    + (confirm === '' ? '' : `<div class="row-acts due">${confirm}</div>`) + (all === '' ? '' : `<div class="row-acts">${all}</div>`) + '</div>';
 }
 
 // One of everything that is set up, whether or not it falls in this month.
 function _itemRow(item, r, d) {
   const key = 'all:' + item.id;
-  const open = r.open === key;
+  const open = r.open === key, menu = menuShown(r, key);
   const flags = badges(item.flags);
-  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(key)}" role="button" tabindex="0" aria-expanded="${open}">`
+  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(key)}" role="button" tabindex="0" aria-expanded="${menu}">`
     + kindChip(item.icon, { key: item.kind_key, label: item.kind_value, icon: item.kind_icon })
     + `<div class="body"><div class="t">${esc(item.name)}</div><div class="m">${esc(item.line)}</div>${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
     + `<div class="amt ${esc(item.tone)}">${esc(item.amount_text)}</div><span class="more">${icon('more')}</span></div>`
-    + (open ? `<div class="row-acts">${_acts(item.actions, d, item.id)}</div>` : '');
+    + (menu ? `<div class="row-acts">${_acts(item.actions, d, item.id)}</div>` : '');
 }
 
 const _options = (list, value) => list.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
@@ -269,7 +268,7 @@ function _openForm(id) {
 
 function _toggle(key) {
   const r = state.recurring;
-  r.open = r.open === key ? null : key;
+  pressMenu(r, key);
   _repaint();
   // The list was redrawn: put the keyboard back on the row that was used.
   const row = [...el('recRoot').querySelectorAll('.row.tap')].find(node => node.dataset.open === key);

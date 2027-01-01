@@ -10,13 +10,13 @@ module.exports = (steps, me) => {
 
   steps.add('projects: a used one is closed and reopened, and keeps what it cost', { needs: [BOOK] }, async () => {
     await me.open('projects');
-    await me.row('#proList', 'Test Holiday Trip');
+    await me.menu('#proList', 'Test Holiday Trip');
     assert.equal(await page.eval(`[...document.querySelectorAll('#proList button')].some(b => b.getClientRects().length > 0 && b.textContent.trim() === 'Remove')`), false, 'a project in use can be removed');
     await me.rowPress('#proList', 'Test Holiday Trip', 'Close');
     await me.look('project, asked to close');
     if (await me.has('#proList [data-act="yes"]')) await me.send('#proList [data-act="yes"]');
     await me.rowPress('#proRoot', 'Test Holiday Trip', 'Reopen');
-    await me.rowPress('#proRoot', 'Test Holiday Trip', 'See what it cost');
+    await me.rowPress('#proRoot', 'Test Holiday Trip', 'Costs');
     await me.shows('#prpRoot', ['\u00a360']);
   });
 
@@ -25,7 +25,7 @@ module.exports = (steps, me) => {
     await me.rowPress('#benList', 'Test Friend', 'Retire');
     await me.look('beneficiary, asked to retire');
     if (await me.has('#benList [data-act="retire-yes"]')) await me.send('#benList [data-act="retire-yes"]');
-    await me.row('#benRoot', 'Test Friend');
+    await me.menu('#benRoot', 'Test Friend');
     await me.shows('#benRoot', ['Retired', '\u00a360.20']);
     await me.send('#benRoot [data-act="restore"]');
     await me.silent('#benRoot', 'Retired');
@@ -35,7 +35,7 @@ module.exports = (steps, me) => {
     await me.enter({ what: 'Books', amount: '6', from: 'Test Current', payee: 'Test Corner', description: 'Release test corner' });
     me.kept.corner = 6;
     await me.open('payees');
-    await me.rowPress('#payList', 'Test Corner', 'Merge into\u2026');
+    await me.rowPress('#payList', 'Test Corner', 'Merge');
     await me.pick('#payInto', 'Test Bistro');
     await me.look('payee with transactions, asked to merge');
     await me.send('#payList [data-act="merge-yes"]');

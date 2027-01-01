@@ -64,7 +64,7 @@ test('the list offers Select, says what a selection can do, and a row offers Rep
   assert.deepEqual(view.bulk.actions.map(action => [action.key, action.label]), [['category', 'Change category'], ['payee', 'Change payee'], ['delete', 'Delete']]);
   for (const key of ['limit_text', 'count_text', 'hint', 'tick_label', 'all_label', 'clear_label', 'done_label']) assert.ok(view.bulk[key].length > 0, key);
   assert.ok(view.bulk.count_text.includes('{count}') && view.bulk.tick_label.includes('{title}'));
-  for (const row of view.days.flatMap(day => day.rows)) assert.deepEqual(row.actions, [{ key: 'repeat', label: 'Repeat', icon: 'copy' }].concat(row.kind_key === 'spending' ? [{ key: 'owed', label: 'To be paid back', icon: 'owed' }] : []), row.title);   // (0.85)
+  for (const row of view.days.flatMap(day => day.rows)) assert.deepEqual(row.actions, [{ key: 'repeat', label: 'Repeat', icon: 'copy' }].concat(row.kind_key === 'spending' ? [{ key: 'owed', label: 'Owed', icon: 'owed' }] : []), row.title);   // (0.85)
   // A row on a closed account can be neither ticked nor repeated; one whose category was retired cannot be repeated.
   saved(post({ action: 'update_transaction', id: b.id, expected_updated_at: b.transaction.updated_at, subcategory_key: 'move-money', occurred_at: '2026-12-20T18:30',
     from_account_id: ids.bank, from_amount: '0.01', to_account_id: ids.savings, to_amount: '0.01' }));
@@ -354,8 +354,8 @@ test('a goal\u2019s pace and what needs attention read the live rows: a deleted 
 test('the version is 0.34, in the backend, the page and the worker', () => {
   const fs = require('node:fs'), path = require('node:path');
   const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.88';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.88';/);
-  assert.match(read('app/sw.js'), /const VERSION = '0\.88';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.88');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '0\.89';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.89';/);
+  assert.match(read('app/sw.js'), /const VERSION = '0\.89';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '0.89');
 });

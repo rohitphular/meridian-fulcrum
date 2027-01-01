@@ -1,3 +1,4 @@
+import { menuShown, detailsShown, pressMenu, pressDetails, withDots } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, tieHints, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
@@ -171,15 +172,16 @@ function _facts(row) {
 // and the three dots that say the row opens on several actions.
 function _row(row, columns) {
   const p = state.payees;
-  const open = p.open === row.id;
+  const open = p.open === row.id, details = detailsShown(p, row.id), menu = menuShown(p, row.id), detailed = _facts(row) !== '';
   const flags = badges(row.flags);
-  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${open}">`
+  const line = `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.id)}" role="button" tabindex="0" aria-expanded="${detailed ? details : menu}">`
     + chip(row.icon)
     + `<div class="body"><div class="t">${esc(row.name)}${flags === '' ? '' : ' ' + flags}</div><div class="m">${esc(row.line)}</div>${recordCells(row, columns)}</div>`
     + (payeeAmount(row) || '<div class="amt"></div>')
-    + `<span class="more">${icon('more')}</span>`
-    + '</div>'
-    + (!open ? '' : p.mode === 'merge' ? _merge(row) : (p.mode === 'retire' ? '' : _facts(row)) + `<div class="row-acts">${p.mode === 'retire' ? _retire(row) : _actions(row)}</div>`);
+    + `<span class="more">${icon('more')}</span></div>`;
+  return (detailed ? withDots(line, row.name, row.id, menu) : line)
+    + (details ? _facts(row) : '')
+    + (!menu ? '' : p.mode === 'merge' ? `<div class="row-acts">${_merge(row)}</div>` : `<div class="row-acts">${p.mode === 'retire' ? _retire(row) : _actions(row)}</div>`);
 }
 
 function _actions(row) {
@@ -222,6 +224,16 @@ function _capture() {
 function _focus(selector, id) {
   const target = [...el('payList').querySelectorAll(selector)].find(node => (node.dataset.open ?? node.dataset.id) === id);
   if (target !== undefined) target.focus({ preventScroll: true });
+}
+
+// A row, or its dots, was pressed: its details, or its menu.
+function _press(id, press) {
+  const s = state.payees;
+  Object.assign(s, { mode: null, draft: null, error: '' });
+  // Nothing to read about it: the row opens its menu.
+  (_facts(_find(id)) === '' ? pressMenu : press)(s, id);
+  _paint();
+  _focus(press === pressMenu ? '.more-b' : '.row.tap', id);
 }
 
 // Opens a row on its actions, or on one of them (`mode`); closes it when it
@@ -368,6 +380,7 @@ function _attachEvents() {
       byAttrFocus(b.dataset.sort);
       return;
     }
+    if (b !== null && b.dataset.menu !== undefined) { _press(b.dataset.menu, pressMenu); return; }
     if (b !== null && (b.id === 'payNew' || b.dataset.add !== undefined)) { _openNew(); return; }
     if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     if (b !== null && b.dataset.act === 'cancel-new') { _closeNew(); return; }
@@ -381,7 +394,7 @@ function _attachEvents() {
       return;
     }
     const row = e.target.closest('.row.tap');
-    if (row !== null) _open(row.dataset.open, null);
+    if (row !== null) _press(row.dataset.open, pressDetails);
   });
   root.addEventListener('change', e => {
     if (e.target.id === 'payShow') { _show(e.target.value); return; }
@@ -399,7 +412,7 @@ function _attachEvents() {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
     e.preventDefault();
-    _open(e.target.dataset.open, null);
+    _press(e.target.dataset.open, pressDetails);
   });
   root.addEventListener('input', e => {
     // Every keystroke is in the draft at once: whatever redraws the screen, or

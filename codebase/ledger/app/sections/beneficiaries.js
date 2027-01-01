@@ -1,3 +1,4 @@
+import { menuShown, detailsShown, pressMenu, pressDetails, withDots } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, tieHints, focusNext, byAttr, labelOf } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
@@ -114,17 +115,17 @@ function _paint() {
 // total, and the three dots that say the row opens on what can be done.
 function _row(row, columns) {
   const b = state.beneficiaries;
-  const open = b.open === row.beneficiary_key;
+  const open = b.open === row.beneficiary_key, details = detailsShown(b, row.beneficiary_key), menu = menuShown(b, row.beneficiary_key);
   const flags = badges(row.flags);
   const amount = row.amount_text === '' && row.small_text === '' ? '<div class="amt"></div>'
     : `<div class="amt">${esc(row.amount_text)}${row.small_text === '' ? '' : `<small class="pay-all">${esc(row.small_text)}</small>`}</div>`;
-  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.beneficiary_key)}" role="button" tabindex="0" aria-expanded="${open}">`
+  return withDots(`<div class="row tap${open ? ' open' : ''}" data-open="${esc(row.beneficiary_key)}" role="button" tabindex="0" aria-expanded="${details}">`
     + chip(row.icon)
     + `<div class="body"><div class="t">${esc(row.name)}${flags === '' ? '' : ' ' + flags}</div><div class="m">${esc(row.line)}</div>${recordCells(row, columns)}</div>`
     + amount
-    + `<span class="more">${icon('more')}</span>`
-    + '</div>'
-    + (!open ? '' : `<div class="row-acts">${b.mode === 'retire' ? _retire(row) : _actions(row)}</div>${b.mode === 'retire' ? '' : _recent(row)}`);
+    + `<span class="more">${icon('more')}</span></div>`, row.name, row.beneficiary_key, menu)
+    + (details ? _recent(row) : '')
+    + (!menu ? '' : `<div class="row-acts">${b.mode === 'retire' ? _retire(row) : _actions(row)}</div>`);
 }
 
 function _actions(row) {
@@ -191,6 +192,15 @@ function _capture() {
 function _focus(selector, key) {
   const target = [...el('benList').querySelectorAll(selector)].find(node => (node.dataset.open ?? node.dataset.id) === key);
   if (target !== undefined) target.focus({ preventScroll: true });
+}
+
+// A row, or its dots, was pressed: its details, or its menu.
+function _press(id, press) {
+  const s = state.beneficiaries;
+  Object.assign(s, { mode: null, draft: null, error: '' });
+  press(s, id);
+  _paint();
+  _focus(press === pressMenu ? 'button[data-menu]' : '.row.tap', id);
 }
 
 // Opens a row on what can be done with it, or on one of those (`mode`);
@@ -307,6 +317,7 @@ function _attachEvents() {
       _focusSort(b.dataset.sort);
       return;
     }
+    if (b !== null && b.dataset.menu !== undefined) { _press(b.dataset.menu, pressMenu); return; }
     if (b !== null && (b.id === 'benNew' || b.dataset.add !== undefined)) { _openNew(); return; }
     if (b !== null && b.dataset.go !== undefined) { document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } })); return; }
     // A warning's way to the screen that deals with it is main.js's (data-jump).
@@ -323,7 +334,7 @@ function _attachEvents() {
     }
     if (b !== null) return;
     const row = e.target.closest('.row.tap');
-    if (row !== null) _open(row.dataset.open, null);
+    if (row !== null) _press(row.dataset.open, pressDetails);
   });
   root.addEventListener('change', e => { if (e.target.id !== 'benQ') _capture(); });
   root.addEventListener('submit', e => {
@@ -338,7 +349,7 @@ function _attachEvents() {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
     e.preventDefault();
-    _open(e.target.dataset.open, null);
+    _press(e.target.dataset.open, pressDetails);
   });
   root.addEventListener('input', e => {
     // Every keystroke is in the draft at once: whatever redraws the screen, or locks the app, finds what was typed.

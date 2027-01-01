@@ -61,7 +61,7 @@ function projectWords_() {
     empty_text:    'No projects yet. Add a home, a trip or a piece of work to keep what it costs together.',
     search_empty:  'No project matches.',
     search_label:  'Search projects',
-    page_label:    'See what it cost',
+    page_label:    'Costs',
     close_label:   'Close',
     reopen_label:  'Reopen',
     remove_label:  'Remove',

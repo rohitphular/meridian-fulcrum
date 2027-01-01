@@ -73,8 +73,8 @@ test('a recorded occurrence is drawn done in the server\u2019s word, with no Con
   assert.equal(html.includes('data-act="skip"'), false);
   assert.equal(html.includes('row-acts'), false);
   // Tapped: the server's sentence, then Edit; still nothing to confirm.
-  html = recurringPage(screen(data, { open: row.key }), s.options());
-  assert.ok(html.includes(`<div class="row-acts"><span class="tx-ask">Recorded on 2 Dec 2026 without Confirm: a transaction on the same account for the same amount. If that was something else, press Not this one.</span><button type="button" data-act="unlink" data-id="${id}" data-date="${row.date}">`));
+  html = recurringPage(screen(data, { open: row.key, menu: 'only' }), s.options());
+  assert.ok(html.includes(`<div class="row-acts"><span class="tx-ask">Recorded on 2 Dec 2026 without Confirm: a transaction on the same account for the same amount. If that was something else, press Unlink.</span><button type="button" data-act="unlink" data-id="${id}" data-date="${row.date}">`));
   assert.equal(html.includes('data-confirm='), false);
   // The name is escaped wherever it is drawn.
   assert.equal(html.includes('<b>flat</b>'), false);
@@ -91,7 +91,7 @@ test('a due row shows Confirm and Skip without a tap; a skipped row shows its ba
   assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${row.key}">(?:<svg[\\s\\S]*?</svg>)?Confirm</button></div>`).test(html));
   // One action rule (0.46): Confirm is what the row is waiting for; Skip is one tap away, on the opened row, beside it.
   assert.equal(html.includes('data-act="skip"'), false);
-  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${row.key}">(?:<svg[\\s\\S]*?</svg>)?Confirm</button><button type="button" data-act="skip" data-id="${id}" data-date="2026-12-01">(?:<svg[\\s\\S]*?</svg>)?Skip</button>`).test(recurringPage(screen(data, { open: row.key }), s.options())));
+  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${row.key}">(?:<svg[\\s\\S]*?</svg>)?Confirm</button></div><div class="row-acts"><button type="button" data-act="skip" data-id="${id}" data-date="2026-12-01">(?:<svg[\\s\\S]*?</svg>)?Skip</button>`).test(recurringPage(screen(data, { open: row.key, menu: 'only' }), s.options())));
   s.post({ action: 'skip_recurring', id, date: '2026-12-01' });
   data = s.view();
   row = data.rows.find(entry => entry.id === id);
@@ -100,8 +100,8 @@ test('a due row shows Confirm and Skip without a tap; a skipped row shows its ba
   assert.ok(html.includes('<small>not expected</small>'));
   assert.equal(html.includes('data-confirm=') || html.includes('data-act="unskip"'), false);
   assert.ok(text(html).includes('1 skipped in December 2026 is left out of the figures.'));
-  html = recurringPage(screen(data, { open: row.key }), s.options());
-  assert.ok(new RegExp(`<div class="row-acts"><span class="tx-ask">Skipped: it is not expected this time and is left out of the figures above\\.</span><button type="button" data-act="unskip" data-id="${id}" data-date="2026-12-01">(?:<svg[\\s\\S]*?</svg>)?Expect again</button><button type="button" data-act="edit"`).test(html));
+  html = recurringPage(screen(data, { open: row.key, menu: 'only' }), s.options());
+  assert.ok(new RegExp(`<div class="row-acts"><span class="tx-ask">Skipped: it is not expected this time and is left out of the figures above\\.</span><button type="button" data-act="unskip" data-id="${id}" data-date="2026-12-01">(?:<svg[\\s\\S]*?</svg>)?Unskip</button><button type="button" data-act="edit"`).test(html));
   // The row's own actions are whatever the server lists: none from an older server, and nothing that is not an action.
   assert.equal(occurrenceActs({ id: 'r', date: '2026-12-01' }), '');
   assert.equal(occurrenceActs({ id: 'r', date: '2026-12-01', acts: [null, 'skip', { key: 'skip' }, { label: 'Skip' }] }), '');
@@ -120,7 +120,7 @@ test('Skip and Expect again send one request, show the server\u2019s sentence (w
   assert.equal(/_load\(|viewRecurring/.test(fn), false);
   // The words on the buttons and in the toast are never the section's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');
-  for (const word of ['Skip', 'Expect again', 'skipped', 'recorded', 'Undo', 'not expected']) assert.equal(code.includes(word), false, word);
+  for (const word of ['Skip', 'Unskip', 'skipped', 'recorded', 'Undo', 'not expected']) assert.equal(code.includes(word), false, word);
   // The click is heard on the row's own buttons.
   assert.ok(/const _OCCURRENCE = \['skip', 'unskip', 'unlink'\];/.test(code) && /_OCCURRENCE\.includes\([a-z.]*dataset\.act\)/.test(code));   // and Not this one, since 0.43
 });

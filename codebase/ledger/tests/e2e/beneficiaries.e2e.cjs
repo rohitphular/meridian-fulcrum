@@ -15,7 +15,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, assertSound, openMenu, PHONE, DESKTOP } = require('./support/harness.cjs');
 const { amount, insightsScreen } = require('./support/insights-screen.cjs');
 // The levels below Insights that the page's trail names (0.55): none at the top of a view.
 const LEVELS = "(l => (l.length < 3 ? [] : l.slice(1)))([...document.querySelectorAll('#view .ph .crumbs li')])";
@@ -36,6 +36,7 @@ const size = to => app.page.setViewport(to.width, to.height);
 const fresh = async () => { await app.page.reload(); await app.settled(); };
 const go = section => app.page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: ${JSON.stringify(section)} } }))`);
 const toast = words => app.page.waitFor(`document.getElementById('msgText').textContent.includes(${JSON.stringify(words)})`, { message: `the message "${words}"` });
+const NAMES = { 'daya-ben': 'Daya', 'passing-guest': 'Passing Guest' };
 const rowOf = name => `#benList .row.tap[data-open="${name}"]`;
 const openRow = async key => {
   if (await app.page.eval(`document.querySelector(${JSON.stringify(rowOf(key))}).getAttribute('aria-expanded') !== 'true'`)) await app.page.click(rowOf(key));
@@ -171,8 +172,8 @@ test('an open row lists the latest spending for that person; See in Transactions
   const person = people().rows.find(row => row.recent.link !== null);
   await openRow(person.beneficiary_key);
   const shown = await page.eval(`(() => { const text = n => (n?.textContent ?? '').replace(/\\s+/g, ' ').trim(); const root = document.querySelector('#benList .ben-recent');
-    return { title: text(root.querySelector('h2')), rows: [...root.querySelectorAll('.ben-tx tr')].map(tr => [...tr.children].map(text)), link: text(root.querySelector('button[data-go]')), acts: [...document.querySelectorAll('#benList .row-acts button')].map(text) }; })()`);
-  assert.deepEqual([shown.title, shown.link, shown.acts], [person.recent.title, person.recent.link.label, person.actions.map(action => action.label)]);
+    return { title: text(root.querySelector('h2')), rows: [...root.querySelectorAll('.ben-tx tr')].map(tr => [...tr.children].map(text)), link: text(root.querySelector('button[data-go]')) }; })()`);
+  assert.deepEqual([shown.title, shown.link], [person.recent.title, person.recent.link.label]);
   assert.deepEqual(shown.rows, person.recent.rows.map(row => [row.day_text, row.what, row.category, row.amount_text]));
   await assertSound(page, 'an open beneficiary');
   await page.click('#benList .ben-recent button[data-go]');
@@ -217,7 +218,7 @@ test('a person is added with the form, changed on their row, retired once someth
   assert.ok(asked('get_options').add_form.who_for.chips.some(chip => chip.beneficiary_key === 'daya-ben'));
 
   // Changed on the row: the same form, with what is stored in it.
-  await openRow('daya-ben');
+  await openMenu(page, '#benList', NAMES['daya-ben']);
   await page.click('#benList .row-acts button[data-act="edit"]');
   await page.locate('#benName');
   assert.deepEqual(await page.eval(`[document.getElementById('benName').value, document.getElementById('benRelationship').value, document.getElementById('benBirth').value]`), ['Daya Ben', 'parent', '1958']);
@@ -229,7 +230,7 @@ test('a person is added with the form, changed on their row, retired once someth
   assert.deepEqual([stored('Daya').beneficiary_key, String(stored('Daya').is_household).toLowerCase()], ['daya-ben', 'true']);
 
   // Nothing is recorded for her: the row offers Remove, asks first, and Keep changes nothing.
-  await openRow('daya-ben');
+  await openMenu(page, '#benList', NAMES['daya-ben']);
   assert.deepEqual(await page.eval(`[...document.querySelectorAll('#benList .row-acts button')].map(b => b.textContent.trim())`), ['Edit', 'Remove']);
   await page.click('#benList .row-acts button[data-act="retire"]');
   await page.locate('#benList .row-acts button[data-act="retire-yes"]');
@@ -248,7 +249,7 @@ test('a person is added with the form, changed on their row, retired once someth
   await app.settled();
   now = await page.call(drawn);
   assert.deepEqual([now.rows.find(row => row.key === 'daya-ben').total, now.rows.find(row => row.key === 'daya-ben').cells[1]], ['\u00a315.00', '\u00a315.00']);
-  await openRow('daya-ben');
+  await openMenu(page, '#benList', NAMES['daya-ben']);
   assert.deepEqual(await page.eval(`[...document.querySelectorAll('#benList .row-acts button')].map(b => b.textContent.trim())`), ['Edit', 'Retire']);
   await page.click('#benList .row-acts button[data-act="retire"]');
   await page.locate('#benList .row-acts button[data-act="retire-yes"]');
@@ -261,7 +262,7 @@ test('a person is added with the form, changed on their row, retired once someth
   assert.equal(asked('get_options').add_form.who_for.chips.some(chip => chip.beneficiary_key === 'daya-ben'), false);
 
   // Restored from her row.
-  await openRow('daya-ben');
+  await openMenu(page, '#benList', NAMES['daya-ben']);
   assert.deepEqual(await page.eval(`[...document.querySelectorAll('#benList .row-acts button')].map(b => b.textContent.trim())`), ['Restore']);
   await page.click('#benList .row-acts button[data-act="restore"]');
   await toast('Daya is back');
@@ -276,7 +277,7 @@ test('a person is added with the form, changed on their row, retired once someth
   await page.press('Enter');
   await toast('Added Passing Guest.');
   await app.settled();
-  await openRow('passing-guest');
+  await openMenu(page, '#benList', NAMES['passing-guest']);
   await page.click('#benList .row-acts button[data-act="retire"]');
   await page.locate('#benList .row-acts button[data-act="retire-yes"]');
   await page.click('#benList .row-acts button[data-act="retire-yes"]');

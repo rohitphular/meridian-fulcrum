@@ -95,7 +95,7 @@ async function screen(s, section, hooks = {}) {
   const html = () => dom.mount.innerHTML;
   const toast = () => ({ text: dom.document.getElementById('msgText').textContent, action: dom.document.getElementById('msgAction') });
   const sent = action => seen.filter(call => call.action === action);
-  return { dom, state, seen, sent, events, opened, forms, acc, goals, imp, rec, ui, show, reload, record, fire, press, tap, html, toast, done: () => ui.hideMsg() };
+  return { dom, state, seen, sent, events, opened, forms, acc, goals, imp, rec, ui, show, reload, record, fire, press, tap, menu: id => press({ dataset: { menu: id } }), html, toast, done: () => ui.hideMsg() };
 }
 
 // ── B04: the closed accounts ──────────────────────────────────────────────────
@@ -138,7 +138,7 @@ test('Show Transactions on an open account and on a closed one opens Transaction
     const sent = p.seen.length;
     for (const id of [open, s.ids.old]) {
       await p.tap(id);
-      assert.ok(strip(p.html()).includes(`<button type="button" data-act="transactions" data-id="${id}">Show Transactions</button>`));
+      assert.ok(strip(p.html()).includes(`<button type="button" data-act="transactions" data-id="${id}">Transactions</button>`));
       await p.press({ dataset: { act: 'transactions', id } });
     }
     assert.deepEqual(p.opened, [open, s.ids.old].map(id => 'transactions:group:account:' + id));
@@ -154,7 +154,7 @@ test('a closed account opens to Reopen: one request with the copy the screen hol
     p.record();
     const row = p.state.accounts.data.closed.accounts.find(entry => entry.id === s.ids.old);
     await p.tap(s.ids.old);
-    assert.match(strip(p.html()), new RegExp(`<div class="row-acts"><button type="button" data-act="reopen" data-id="${s.ids.old}">Reopen</button><button type="button" data-act="transactions" data-id="${s.ids.old}">Show Transactions</button></div>`));
+    assert.match(strip(p.html()), new RegExp(`<div class="row-acts"><button type="button" data-act="reopen" data-id="${s.ids.old}">Reopen</button><button type="button" data-act="transactions" data-id="${s.ids.old}">Transactions</button></div>`));
     await p.press({ dataset: { act: 'reopen', id: s.ids.old } });
     assert.deepEqual(p.sent('reopen_account'), [{ method: 'POST', action: 'reopen_account', id: s.ids.old, updated_at: row.updated_at }]);
     assert.deepEqual(p.events, [null]);
@@ -323,7 +323,7 @@ test('an open goal can be deleted: the server\u2019s question first, one request
     p.record();
     const data = p.state.goals.data;
     const goal = data.goals[0];
-    await p.tap(goal.id);
+    await p.menu(goal.id);
     assert.ok(strip(p.html()).includes(`data-act="close" data-id="${goal.id}">${goal.close_label}</button><button type="button" data-act="delete" data-id="${goal.id}">${data.delete_label}</button></div>`));
     await p.press({ dataset: { act: 'delete', id: goal.id } });
     assert.ok(strip(p.html()).includes(`<span class="acc-ask">${data.delete_confirm.text}</span><button type="button" class="danger" data-act="delete-yes" data-id="${goal.id}">${data.delete_confirm.yes_label}</button><button type="button" data-act="delete-no" data-id="${goal.id}">${data.delete_confirm.no_label}</button>`));
@@ -400,7 +400,7 @@ test('a delete the server refuses shows its sentence with the goal; one that is 
     await p.show();
     p.record();
     const goal = p.state.goals.data.goals[0];
-    await p.tap(goal.id);
+    await p.menu(goal.id);
     answerWith = { ok: false, error: 'something_else', message: NASTY };
     await p.press({ dataset: { act: 'delete-yes', id: goal.id } });
     assert.ok(p.html().includes(ESCAPED) && p.html().includes('msg err'));

@@ -259,7 +259,7 @@ function viewPayees_(params) {
     // Said only when the whole history differs from what the sheet holds.
     const more = all !== null && (reportCurrency.mismatch || all.used !== stat.used || all.spent !== spent || all.received !== received);
     const actions = [{ key: 'edit', label: 'Edit', icon: 'pencil' }];
-    if (targets.some(function(target) { return target.id !== String(row.id); })) actions.push({ key: 'merge', label: 'Merge into\u2026', icon: 'merge' });
+    if (targets.some(function(target) { return target.id !== String(row.id); })) actions.push({ key: 'merge', label: 'Merge', icon: 'merge' });
     if (unused) actions.push({ key: 'retire', label: 'Remove', icon: 'trash' });
     else if (active) actions.push({ key: 'retire', label: 'Retire', icon: 'stop' });
     return {

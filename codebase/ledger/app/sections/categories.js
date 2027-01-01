@@ -1,3 +1,4 @@
+import { menuShown, pressMenu } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, fill, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
@@ -166,13 +167,13 @@ function _group(group, searching) {
 }
 
 function _row(row) {
-  const open = state.categories.open === row.subcategory_key;
+  const open = state.categories.open === row.subcategory_key, menu = menuShown(state.categories, row.subcategory_key);
   // Only what differs from the rest of its kind (0.46): the server's line, and its badges.
   const line = typeof row.line === 'string' ? row.line : '';
-  return `<div class="row compact tap${open ? ' open' : ''}" data-open="${esc(row.subcategory_key)}" role="button" tabindex="0" aria-expanded="${open}">`
+  return `<div class="row compact tap${open ? ' open' : ''}" data-open="${esc(row.subcategory_key)}" role="button" tabindex="0" aria-expanded="${menu}">`
     + `<div class="body"><div class="t">${esc(row.subcategory_value)} ${badges(row.badges)}</div>${line === '' ? '' : `<div class="m">${esc(line)}</div>`}</div>`
     + `<span class="more">${icon('more')}</span></div>`
-    + (open ? `<div class="row-acts">${_actions(row)}</div>` : '');
+    + (menu ? `<div class="row-acts">${_actions(row)}</div>` : '');
 }
 
 function _actions(row) {
@@ -199,7 +200,7 @@ function _fold(button) {
 }
 
 function _toggle(key) {
-  state.categories.open = state.categories.open === key ? null : key;
+  pressMenu(state.categories, key);
   _paintList();
   // The list was redrawn: put the keyboard back on the row that was used.
   const row = [...el('catList').querySelectorAll('.row.tap')].find(r => r.dataset.open === key);

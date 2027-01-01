@@ -158,7 +158,7 @@ test('a goal to save up: progress is what the account holds above the starting a
     { label: 'Recent pace', text: 'about \u00a3400 a month (average of Sep, Oct and Nov 2026)' }, { label: 'At this pace', text: 'Oct 2027' },
   ]);
   assert.deepEqual(g.values, { name: 'Holiday', kind: 'save', account_id: w.ids.pot, target_amount: '5000', start_amount: '500', target_on: '2027-06-30' });
-  assert.deepEqual([g.close_label, g.bar_label], ['Close goal', 'Share of the goal reached']);
+  assert.deepEqual([g.close_label, g.bar_label], ['Close', 'Share of the goal reached']);
 });
 
 test('on track when the recent pace is at least what each month needs, counted on the day a transaction happened, either side of midnight', () => {
@@ -207,7 +207,7 @@ test('an investment counts at its valuation; a goal that is reached says so, is 
   assert.equal(balance(w.runtime, w.ids.isa), 100);   // its transactions say 100; it was valued at 160
   assert.deepEqual([g.progress, g.needed, g.percent, g.percent_text, g.state, g.state_label, g.tone], ['160.00', '0.00', '100.00', '100%', 'achieved', 'Reached', 'ok']);
   assert.equal(g.status_text, 'Reached: \u00a3160 saved of the \u00a3150 target. Close the goal when you are ready.');
-  assert.deepEqual([g.needed_text, g.close_label, g.monthly_needed], ['', 'Mark as reached and close', '']);
+  assert.deepEqual([g.needed_text, g.close_label, g.monthly_needed], ['', 'Reached', '']);
   assert.equal(w.view().goals[0].id, g.id);
   // Exactly at the target is reached; a penny short is not.
   saved(w.post({ action: 'update_goal', id: g.id, expected_updated_at: g.updated_at, ...g.values, target_amount: '160' }));

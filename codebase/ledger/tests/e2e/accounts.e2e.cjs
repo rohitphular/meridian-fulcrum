@@ -90,6 +90,7 @@ test('a closed account is listed under Closed accounts, out of the totals and th
 
   // The keyboard: the row is a button, and Reopen is the next stop after it.
   await page.eval('document.querySelector("#accClosed .row.tap").focus()');
+  if (await page.eval('document.querySelector("#accClosed .row-acts") === null')) await page.press('Enter');
   await page.press('Tab');
   assert.equal(await page.eval('document.activeElement.dataset.act'), 'reopen');
 

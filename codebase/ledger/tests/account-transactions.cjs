@@ -60,7 +60,7 @@ test('every open account offers Show Transactions, and so does a closed one, who
   const row = b.get('view_accounts').groups.flatMap(group => group.accounts).find(one => one.id === old);
   b.ok('close_account', { id: old, updated_at: row.updated_at });
   const view = b.get('view_accounts');
-  assert.deepEqual(view.actions.find(action => action.key === 'transactions'), { key: 'transactions', label: 'Show Transactions', icon: 'list', section: 'transactions:group:account:' });
+  assert.deepEqual(view.actions.find(action => action.key === 'transactions'), { key: 'transactions', label: 'Transactions', icon: 'list', section: 'transactions:group:account:' });
   for (const one of view.groups.flatMap(group => group.accounts)) assert.ok(one.actions.includes('transactions'), one.name);
   assert.deepEqual(view.closed.actions, ['transactions']);
   assert.equal(b.list(old).count, 2);

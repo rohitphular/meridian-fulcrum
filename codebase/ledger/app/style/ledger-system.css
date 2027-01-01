@@ -15,6 +15,13 @@
 .row.compact,.compact>.row{min-height:var(--row-h-compact);padding:var(--row-pad-compact) 2px}
 /* What ends a row that opens on several actions: three dots, never a button of their own (the row is the button). */
 .row>.more{color:var(--muted);display:grid;place-items:center;width:28px;flex:none}
+/* The dots of a row that opens on its details are a button of their own, over the ones drawn in the row (core/row-menu.js). */
+/* The row in hand: its menu or its details are open, or a link led to it. */
+.row.tap.open{background:var(--row-hover);border-radius:8px}
+.row-w{position:relative}
+.row-w>.more-b{position:absolute;right:-8px;top:50%;transform:translateY(-50%);width:44px;height:44px;min-height:0;padding:0;border:0;border-radius:8px;background:none}
+.row-w>.more-b:hover,.row-w>.more-b[aria-expanded="true"]{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.list>.row-w:first-child>.row,.rt-head+.row-w>.row,.card-h+.row-w>.row,.card-h+.list>.row-w:first-child>.row,.card>.row-w:first-child>.row{border-top:0}
 @media(max-width:719px){.row>.more{width:20px;margin-left:-4px}}
 
 /* ── The strip ────────────────────────────────────────────────────────────────
@@ -83,6 +90,7 @@
   .rt .rt-head-b,.rt .row>.body{flex:1;min-width:0;display:grid;grid-template-columns:var(--rt-grid);column-gap:24px;align-items:center}
   .rt .rt-head-a,.rt .row>.amt{flex:0 0 var(--rt-end);max-width:none;text-align:right}
   .rt .rt-head-x{flex:0 0 var(--rt-acts)}
+  #txList.rt:not(:has(.tx-pick)) .rt-head::after{content:"";flex:0 0 28px}
   .rt .rt-head .n{text-align:right}
   .rt .row>.body>.t{grid-column:1;grid-row:1}
   .rt .row>.body>.m,.rt .row>.body>.fl{display:none}
@@ -130,8 +138,7 @@
   .rec-list{--acts:112px}
   .rec-item{position:relative}
   .rec-item>.row>.amt{margin-right:calc(var(--acts) + 12px)}
-  .rec-item:not(.open)>.row-acts.due{position:absolute;right:42px;top:50%;transform:translateY(-50%);width:var(--acts);padding:0;flex-wrap:nowrap;justify-content:flex-end}
-  .rec-item.open>.row-acts.due{padding-left:52px}
+  .rec-item>.row-acts.due{position:absolute;right:42px;top:50%;transform:translateY(-50%);width:var(--acts);padding:0;flex-wrap:nowrap;justify-content:flex-end}
 }
 @media(min-width:1280px){
   .rt.rt-recurring{--rt-grid:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.2fr) 96px;--rt-end:124px;--rt-acts:calc(var(--acts) + 40px)}
@@ -210,7 +217,7 @@
 }
 
 /* Goals: a card that is opened grows alone; the cards beside it keep their own height. */
-.goals:has(.row[aria-expanded="true"]),.debts:has(.row[aria-expanded="true"]){align-items:start}
+.goals:has(.row[aria-expanded="true"]){align-items:start}
 
 /* The transaction form from 1100px. An account's name is read whole: its field and When take half the form each.
 */
@@ -223,8 +230,8 @@
 @media(min-width:1280px){
   .rt.rt-recurring{--rt-grid:minmax(0,1.7fr) minmax(0,1.1fr) minmax(0,1.5fr) 96px var(--acts);--rt-end:124px;--rt-acts:28px}
   .rt.rt-recurring .rec-item>.row>.amt{margin-right:0}
-  .rt.rt-recurring .rec-item:not(.open)>.row-acts.due{right:calc(2px + 28px + 12px + var(--rt-end) + 12px);justify-content:flex-start}
-  .rt.rt-recurring .rec-item:not(.open):has(>.row-acts.due)>.row>.body>.rt-c:last-child>.badge{visibility:hidden}
+  .rt.rt-recurring .rec-item>.row-acts.due{right:calc(2px + 28px + 12px + var(--rt-end) + 12px);justify-content:flex-start}
+  .rt.rt-recurring .rec-item:has(>.row-acts.due)>.row>.body>.rt-c:last-child>.badge{visibility:hidden}
   /* A name, a category or an account that does not fit its column takes a second line; none is cut to an ellipsis,
      whatever font the computer has (Linux and Windows set this text wider than a Mac does). */
   .rt.rt-recurring .row>.body>.rt-c:nth-last-child(2),.rt.rt-recurring .row>.body>.rt-c:nth-last-child(3),.rt.rt-recurring .row>.body>.rt-c:nth-last-child(4),.rt.rt-recurring .row>.body>.t{white-space:normal;overflow-wrap:anywhere;overflow:hidden;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}

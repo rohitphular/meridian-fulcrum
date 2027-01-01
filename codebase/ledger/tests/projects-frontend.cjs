@@ -49,6 +49,9 @@ test('the list, an open row, its questions and its form are drawn from what the 
   assert.ok(section.projectsPage().includes('data-go="import:projects"'));
   state.projects.open = id;
   assert.match(text(draw()), /Let & kept/);
+  assert.deepEqual([...draw().matchAll(/data-act="(\w+)"/g)], []);   // the row shows what there is to read, its dots what can be done (0.89)
+  state.projects.menu = 'only';
+  assert.equal(/Let & kept/.test(text(draw())), false);
   assert.deepEqual([...draw().matchAll(/data-act="(\w+)"/g)].map(match => match[1]), ['page', 'edit', 'close']);
   for (const mode of ['close', 'remove']) {
     state.projects.mode = mode;
@@ -132,7 +135,7 @@ test('the page of a project: loading, failed, empty and full are drawn from what
   state.projectPage.status = 'ok';
   applyPlace(state, 'projects:see:' + id);
   assert.equal(state.projectPage.status, 'ok');
-  state.projects.open = null;
+  Object.assign(state.projects, { open: null, menu: '' });
   assert.equal(closeRow(state), false);
   assert.equal(goUp(state), true);
   assert.deepEqual([state.projectPage.id, state.projects.open, placeOf(state)], ['', id, 'projects']);

@@ -26,9 +26,10 @@ const size = to => app.page.setViewport(to.width, to.height);
 const openRow = async (list, name) => {
   await app.page.waitFor(`[...document.querySelectorAll(${JSON.stringify(list + ' .row.tap')})].some(row => row.querySelector('.t').textContent.trim().startsWith(${JSON.stringify(name)}))`, { message: `the row ${name}` });
   const id = await app.page.eval(`[...document.querySelectorAll(${JSON.stringify(list + ' .row.tap')})].find(row => row.querySelector('.t').textContent.trim().startsWith(${JSON.stringify(name)})).dataset.open`);
-  const row = `${list} .row.tap[data-open="${id}"]`;
-  if (await app.page.eval(`document.querySelector(${JSON.stringify(row)}).getAttribute('aria-expanded') !== 'true'`)) await app.page.click(row);
-  await app.page.waitFor(`document.querySelector(${JSON.stringify(row)})?.getAttribute('aria-expanded') === 'true'`, { message: `the row ${name} to open` });
+  // (0.89) Its menu: the three dots, or the row itself where there is nothing else to open.
+  const own = await app.page.eval(`document.querySelector(${JSON.stringify(`${list} [data-menu="${id}"]`)}) !== null`) ? `${list} [data-menu="${id}"]` : `${list} .row.tap[data-open="${id}"]`;
+  if (await app.page.eval(`document.querySelector(${JSON.stringify(own)}).getAttribute('aria-expanded') !== 'true'`)) await app.page.click(own);
+  await app.page.waitFor(`document.querySelector('#view .row-acts[data-floating]') !== null`, { message: `the menu of ${name} to open` });
 };
 async function bring(kind, screen, lines, done) {
   const page = app.page, file = path.join(folder, kind + '.csv');

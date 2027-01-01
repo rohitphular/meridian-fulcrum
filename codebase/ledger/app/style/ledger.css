@@ -146,6 +146,19 @@ button.link .ic{width:16px;height:16px}
 .row-acts{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap;padding:0 2px 12px}
 .row-acts input{width:auto;flex:1 1 120px}
 .row-acts.due{justify-content:flex-start;padding-left:52px}
+/* The menu of a row (0.89, core/row-menu.js): over the page, under the three dots. One action a line; what takes something away is last, under a line. */
+.row-acts[data-floating]{position:absolute;inset:auto;z-index:16;margin:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;gap:2px;min-width:176px;max-width:min(340px,calc(100vw - 16px));width:max-content;padding:6px;border:1px solid var(--hair-strong);border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:0 14px 34px -12px rgba(10,14,20,.45);overflow:visible}
+.row-acts[data-floating]>button{flex:none;justify-content:flex-start;gap:10px;width:100%;min-height:44px;padding:6px 12px;border:0;border-radius:8px;background:none;text-align:left;font-weight:500}
+.row-acts[data-floating]>button:hover:not(:disabled){background:var(--row-hover)}
+.row-acts[data-floating]>button[data-act="delete"],.row-acts[data-floating]>button[data-act="retire"],.row-acts[data-floating]>button[data-act="remove"]{color:var(--neg)}
+.row-acts[data-floating]>button:not(:first-child)[data-act="delete"],.row-acts[data-floating]>button:not(:first-child)[data-act="retire"],.row-acts[data-floating]>button:not(:first-child)[data-act="remove"]{margin-top:5px;box-shadow:0 -4px 0 -3px var(--hair-strong)}
+.row-acts[data-floating]>button.danger,.row-acts[data-floating]>button.primary{justify-content:center;margin-top:4px}
+.row-acts[data-floating]>button.primary{background:var(--ember)}
+.row-acts[data-floating]>:is(.tx-ask,.acc-ask,.hint,.msg,p){flex:none;max-width:none;margin:0;padding:8px 12px 6px;font-size:var(--text-md);white-space:normal}
+.row-acts[data-floating]>.msg{padding:8px 10px}
+.row-acts[data-floating]>input{flex:none;width:100%;margin-bottom:6px}
+.row-acts[data-floating]>.pay-edit{padding:8px;border:0;margin:0}
+@media(pointer:coarse){.row-acts[data-floating]>button{min-height:46px}}
 .fl{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .day{display:flex;justify-content:space-between;gap:10px;padding:16px 2px 4px;font:600 var(--text-base) var(--grotesk)}
 .day:first-child{padding-top:2px}

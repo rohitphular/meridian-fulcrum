@@ -93,13 +93,14 @@ async function screen(s, hooks = {}) {
   const fire = async (type, event) => { for (const fn of dom.document.getElementById('goalRoot')?.listeners[type] ?? []) fn(event); await settle(); };
   const press = fields => { const b = { id: '', dataset: {}, ...fields }; return fire('click', { target: { closest: selector => (selector === 'button' ? b : null), dataset: {}, classList: { contains: () => false } }, preventDefault() {} }); };
   const tap = id => { const row = { dataset: { open: id }, classList: { contains: () => true } }; return fire('click', { target: { closest: selector => (selector === '.row.tap' ? row : null), dataset: {}, classList: { contains: () => false } }, preventDefault() {} }); };
+  const menu = id => press({ dataset: { menu: id } });   // its three dots (0.89)
   // The stand-in page has no fields to read: typing puts the value where every keystroke would.
   const type = fields => { Object.assign(state.goals.form.draft, fields); };
   const submit = () => fire('submit', { preventDefault() {} });
   const pick = kind => { state.goals.form.draft.kind = kind; return fire('change', { target: { closest: () => ({}), dataset: { field: 'kind' } } }); };
   const html = () => dom.mount.innerHTML;
   const sent = action => seen.filter(call => call.action === action);
-  return { dom, state, forget: () => LedgerAPI.forget(), seen, sent, events, opened, net, goals, show, reload, press, tap, type, submit, pick, html, done: () => ui.hideMsg() };
+  return { dom, state, forget: () => LedgerAPI.forget(), seen, sent, events, opened, net, goals, show, reload, press, tap, menu, type, submit, pick, html, done: () => ui.hideMsg() };
 }
 
 const strip = html => html.replace(/<svg[\s\S]*?<\/svg>/g, '');
@@ -233,11 +234,15 @@ test('an open goal shows its facts and its two actions; the question before clos
   await p.tap(goal.id);
   assert.equal(p.state.goals.open, goal.id);
   for (const fact of goal.facts) assert.ok(strip(p.html()).includes(`${esc(fact.label)}</span><b>${esc(fact.text)}</b>`) || (strip(p.html()).includes(esc(fact.label)) && strip(p.html()).includes(esc(fact.text))), fact.label);
+  assert.equal(p.html().includes('goal-acts'), false);
+  await p.menu(goal.id);
   assert.ok(strip(p.html()).includes(`data-act="edit" data-id="${goal.id}">${esc(data.edit_label)}</button>`) && strip(p.html()).includes(`data-act="close" data-id="${goal.id}">${esc(goal.close_label)}</button>`));
-  // Tapped again it shuts.
+  // Its dots again shut the menu and leave the facts; the row again shuts those.
+  await p.menu(goal.id);
+  assert.deepEqual([p.state.goals.open, p.html().includes('goal-acts')], [goal.id, false]);
   await p.tap(goal.id);
   assert.equal(p.state.goals.open, null);
-  await p.tap(goal.id);
+  await p.menu(goal.id);
   await p.press({ dataset: { act: 'close', id: goal.id } });
   assert.ok(p.html().includes(`<span class="acc-ask">${esc(data.confirm.text)}</span>`));
   assert.ok(strip(p.html()).includes(`>${esc(data.confirm.yes_label)}</button>`) && strip(p.html()).includes(`>${esc(data.confirm.no_label)}</button>`));

@@ -167,7 +167,7 @@ test('one density and one table in the stylesheet: two row heights as tokens, he
 test('the one action rule: a row that opens says so with the three dots, and only Confirm stands beside a row without a tap', () => {
   for (const file of ['payees', 'recurring', 'accounts', 'goals', 'categories']) assert.ok(read(`app/sections/${file}.js`).includes('<span class="more">${icon(\'more\')}</span>'), file);
   const recurring = read('app/sections/recurring.js');
-  assert.ok(recurring.includes("const own = open ? occurrenceActs(row) : '';"));
+  assert.ok(recurring.includes("const own = menu ? occurrenceActs(row) : '';"));
   assert.ok(recurring.includes("const confirm = row.confirm === null ? '' : button(row.confirm.label,"));
   assert.match(css, /\.row>\.more\{/);
 });

@@ -113,7 +113,7 @@ function errorMessage_(code) {
     recurring_already_confirmed: 'That one is already confirmed for this period. Edit the transaction that confirmed it, or add this one as a transaction of its own.',
     recurring_occurrence_invalid: 'That is not a day this one is expected on. Reload and try again.',
     recurring_occurrence_done:  'That one is already recorded, so there is nothing to skip or confirm.',
-    recurring_already_skipped:  'That one is already skipped. Choose Expect again to bring it back.',
+    recurring_already_skipped:  'That one is already skipped. Choose Unskip to bring it back.',
     recurring_not_skipped:      'That one is not skipped, so it is expected already.',
     recurring_not_recorded:     'No transaction stands for that one any more, so there is nothing to undo. It is expected, or already confirmed.',
     recurring_not_unlinked:     'That transaction was not set apart from this recurring transaction, so there is nothing to take back.',

@@ -165,10 +165,10 @@ test('each save that used to leave the keyboard on the page names where it goes;
 // ── Recurring: Not this one, Show Transactions ────────────────────────────────
 
 test('Recurring sends Not this one as the server names it, offers the server\u2019s Undo, and Show Transactions opens that row in its month', () => {
-  const source = read('app/sections/recurring.js');
+  const source = read('app/sections/recurring.js').replace(/^\s*\/\/.*$/gm, '');   // (its comments may name them)
   assert.ok(source.includes("const _OCCURRENCE = ['skip', 'unskip', 'unlink'];"));
-  assert.equal(source.includes('Not this one'), false, 'the label is the server\u2019s');
-  assert.equal(source.includes('Show Transactions'), false);
+  assert.equal(source.includes('Unlink'), false, 'the label is the server\u2019s');
+  assert.equal(source.includes('Transactions'), false);
   assert.ok(source.includes('openNext: show.open'));
   const api = read('app/core/api.js');
   assert.ok(/unlinkRecurring:\s+\(id, date\) => _post\(\{ action: 'unlink_recurring', id, date \}\)/.test(api));

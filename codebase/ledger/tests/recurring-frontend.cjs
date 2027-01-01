@@ -118,17 +118,17 @@ test('a tapped row shows Edit; a done row shows its badge and the actual under t
   s.post({ action: 'create_transaction', subcategory_key: 'rent', from_account_id: s.ids.bank, from_amount: '1012.50', occurred_at: '2026-12-02T09:00', recurring_id: rent.id });
   const data = s.view();
   const salary = data.rows.find(row => row.name === 'Salary - Vega');
-  let html = recurringPage(screen(data, { open: salary.key }), s.options());
+  let html = recurringPage(screen(data, { open: salary.key, menu: 'only' }), s.options());
   assert.ok(html.includes('<span class="badge b-positive">done</span>'));
   assert.ok(html.includes('<div class="amt ">−£1,000.00<small>actual £1,012.50</small></div>'));
   // The upcoming row, tapped: Skip for this one time (0.42), then Edit, on the right.
   assert.ok(new RegExp(`data-open="${salary.key}" role="button" tabindex="0" aria-expanded="true">[\\s\\S]*?</div><span class="more">[\\s\\S]*?</span></div><div class="row-acts"><button type="button" data-act="skip" data-id="${salary.id}" data-date="${salary.date}">[\\s\\S]*?Skip</button><button type="button" data-act="edit" data-id="${salary.id}">[\\s\\S]*?Edit</button></div>`).test(html));
   // A due row, tapped: Confirm then Edit, in the same line under its text.
   const loan = data.rows.find(row => row.name === 'Lendable repayment');
-  html = recurringPage(screen(data, { open: loan.key }), s.options());
-  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${loan.key}">[\\s\\S]*?Confirm</button><button type="button" data-act="skip" data-id="${loan.id}" data-date="${loan.date}">[\\s\\S]*?Skip</button><button type="button" data-act="edit" data-id="${loan.id}">`).test(html));
+  html = recurringPage(screen(data, { open: loan.key, menu: 'only' }), s.options());
+  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${loan.key}">[\\s\\S]*?Confirm</button></div><div class="row-acts"><button type="button" data-act="skip" data-id="${loan.id}" data-date="${loan.date}">[\\s\\S]*?Skip</button><button type="button" data-act="edit" data-id="${loan.id}">`).test(html));
   // The list of everything, unfolded, with one of its rows tapped.
-  html = recurringPage(screen(data, { allOpen: true, open: 'all:' + loan.id }), s.options());
+  html = recurringPage(screen(data, { allOpen: true, open: 'all:' + loan.id, menu: 'only' }), s.options());
   assert.ok(html.includes('<details class="card fold" id="recAll" open>'));
   assert.ok(text(html).includes('Lendable repayment Debt repayment · Example Bank → Lendable · Monthly on the 4th · ends 1 Jun 2027 £239.50 Edit'));
 });

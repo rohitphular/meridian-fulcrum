@@ -1,3 +1,4 @@
+import { menuShown, pressMenu } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, fill, focusNext } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
@@ -44,7 +45,7 @@ export function debtsPage(s) {
     + disclosure(d.how)
     + (d.debts.length === 0
       ? `<div class="card">${emptyState(d.empty_icon, d.empty_text, add === null ? '' : button(add.label, { iconName: add.icon, data: { add: 'debt' } }))}</div>`
-      : `<div class="debts">${d.debts.map(debt => _debt(debt, s.open === debt.id, d.actions ?? [])).join('')}</div>`)
+      : `<div class="debts">${d.debts.map(debt => _debt(debt, s.open === debt.id, d.actions ?? [], menuShown(s, debt.id))).join('')}</div>`)
     + _planner(d.planner, s.plan ?? null)
     + _timeline(d.timeline)
     + _source(d.report);
@@ -59,17 +60,17 @@ function _source(report) {
 
 // Name and what is owed; the rate and the flags; for a card the limit used;
 // then the line about its repayments and the muted line under it. Opened, what can be done with it.
-function _debt(debt, open, actions) {
+function _debt(debt, open, actions, menu) {
   const flags = badge(debt.rate_text, 'info') + badges(debt.flags);
   const limit = debt.limit;
-  return `<div class="card"><div class="row tap" tabindex="0" role="button" aria-expanded="${open}" data-open="${esc(debt.id)}">${chip(debt.icon)}`
+  return `<div class="card"><div class="row tap${open ? ' open' : ''}" tabindex="0" role="button" aria-expanded="${menu}" data-open="${esc(debt.id)}">${chip(debt.icon)}`
     + `<div class="body"><div class="t">${esc(debt.name)}</div><div class="m">${esc(debt.subtype)}</div></div>`
     + `<div class="amt">${esc(debt.owed_text)}<small>${esc(debt.owed_label)}</small></div><span class="more">${icon('more')}</span></div>`
     + (flags === '' ? '' : `<div class="fl debt-fl">${flags}</div>`)
     + (limit === null ? '' : `<div class="use">${progressBar({ percent: limit.percent, tone: limit.over ? 'over' : '', label: limit.label })}<span class="m">${esc(limit.text)}</span></div>`)
     + (debt.line === '' ? '' : `<p class="facts">${esc(debt.line)}</p>`)
     + (debt.more === '' ? '' : `<p class="facts mut">${esc(debt.more)}</p>`)
-    + (open ? `<div class="row-acts goal-acts">${actions.map(one => button(one.label, { iconName: one.icon, data: { act: one.key, id: debt.id } })).join('')}</div>` : '')
+    + (menu ? `<div class="row-acts goal-acts">${actions.map(one => button(one.label, { iconName: one.icon, data: { act: one.key, id: debt.id } })).join('')}</div>` : '')
     + '</div>';
 }
 
@@ -159,7 +160,7 @@ function _openForm(id, title) {
 }
 
 function _toggle(id) {
-  state.debts.open = state.debts.open === id ? null : id;
+  pressMenu(state.debts, id);
   _repaint();
   // The list was redrawn: put the keyboard back on the row that was used.
   [...el('debtRoot').querySelectorAll('.row.tap')].find(node => node.dataset.open === id)?.focus({ preventScroll: true });
@@ -167,16 +168,16 @@ function _toggle(id) {
 
 async function _load() {
   const ticket = ++_ticket;
-  const open = state.debts.open ?? null;
+  const { open = null, menu = '' } = state.debts;
   const plan = state.debts.plan ?? null;
-  state.debts = { status: 'loading', data: null, message: '', open, plan };
+  state.debts = { status: 'loading', data: null, message: '', open, menu, plan };
   _repaint();
   const response = await LedgerAPI.viewDebts(state.month ?? '');
   // The month was changed while this was on its way: the newer request draws the screen.
   if (ticket !== _ticket) return;
   const data = response.ok === true ? response.data : null;
   state.debts = debtsReadable(data)
-    ? { status: 'ok', data, message: '', open: state.debts.open ?? null, plan: state.debts.plan ?? null }
+    ? { status: 'ok', data, message: '', open: state.debts.open ?? null, menu: state.debts.menu ?? '', plan: state.debts.plan ?? null }
     : { status: 'failed', data: null, message: response.ok === true ? UNREADABLE : response.message, open: state.debts.open ?? null, plan: null };
   _repaint();
 }
