@@ -56,6 +56,9 @@ amount, account number, PIN or key.
 | 44 | Release tests cover 35 to 43, and everything is reviewed | Owner, 1 January 2027 | Done in 0.97 |
 | 45 | Release tests run, gaps fixed, run again until everything passes | Owner, 1 January 2027 | Done on 0.98: the whole run passed on a copy, 64 steps on a computer and 62 on a phone |
 | 46 | Factory reset, and the files imported again | Owner, 1 January 2027 | Done, 1 January 2027 |
+| 47 | Less text on every screen: short rows, closed groups, explanations behind an "i" | Owner, 1 January 2027 | Budget, Recurring and Debts in 0.99; the rest to follow |
+| 48 | Recurring: Confirm all | Owner, 1 January 2027 | Agreed |
+| 49 | Forecast: a line of the balance with its lowest day | Owner, 1 January 2027 | Agreed |
 
 **Order,** in eight steps, each released and looked at live before the next:
 
@@ -895,6 +898,21 @@ The last one built: the others add parts that a theme has to cover.
 - Only after 45. The files are first brought up to that day's balances; a transaction recorded before then is exported if it is to be kept.
 - The debt plan and the two choices of Safe to spend are kept by account id: they are entered again after the import, and the type Family & Friends is set in the private files first.
 - A backup is made and checked. The owner does the reset. The files are imported, every balance is compared with them, and the sync is run.
+
+### 47. Less text on every screen
+
+- The rules are in SCREENS.md, under Lists and A screen, from the top. Nothing is lost: what left a row is said when it is pressed.
+- In this order: Debts, Budget, Recurring; then Forecast, Accounts, Payees; then the forms, Insights and the rest.
+- The form for a transaction asks for the amount, category, account and payee; the rest is under More details, filled in where it can be.
+
+### 48. Confirm all
+
+- On Recurring, over what waits to be confirmed. It lists what it will record and records nothing until it is pressed.
+- One that may be recorded already, has no amount, or is in two currencies is left out and named: it is confirmed by itself.
+
+### 49. The line of Forecast
+
+- All bank and cash accounts together, day by day, with the lowest day marked. Under it the next seven days; the rest is one closed line.
 
 ---
 

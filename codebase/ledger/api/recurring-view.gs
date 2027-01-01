@@ -135,6 +135,12 @@ function viewRecurring_(params) {
         day_label:   dayLabel_(date),
         name:        item.name,
         line:        [item.subcategory, item.accountsText, weekly ? 'every week' : '', item.endText].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+        // What a row shows and what it says when opened (recurring-groups.gs, 0.99).
+        short:       item.accountsText,
+        flag:        recurringFlag_(status, item.usable, possible !== null),
+        end_small:   status === 'done' && actualText !== item.amountText.replace(/^[+\u2212]/, '') ? 'actual ' + actualText : '',
+        facts:       recurringFacts_([['Category', item.subcategory], ['Account', item.accountsText], ['How often', scheduleText_(row)], ['Ends', item.endOn === '' ? '' : shortDay_(item.endOn)],
+          ['Recorded', actualText], ['Payee', item.payeeName]]),
         kind_key:    item.kind,
         status:      status,
         // A due row has no badge: it shows Confirm instead. `recorded` is one a
@@ -231,6 +237,8 @@ function viewRecurring_(params) {
       kind_value:  kindMark_(item.category).kind_value,
       kind_icon:   kindMark_(item.category).kind_icon,
       line:        [item.subcategory, item.accountsText, scheduleText_(row), item.endText].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
+      short:       scheduleText_(row),
+      facts:       recurringFacts_([['Category', item.subcategory], ['Account', item.accountsText], ['Ends', item.endOn === '' ? '' : shortDay_(item.endOn)], ['Payee', item.payeeName]]),
       flags:       ended(item) ? [screenBadge_('ended', 'neutral')] : !isActive_(row) ? [screenBadge_('off', 'neutral')] : [],
       amount_text: item.amountText,
       tone:        item.tone,
@@ -323,6 +331,7 @@ function viewRecurring_(params) {
       import_action: importEntry_('recurring'),
       actions:    recurringActions_(),
       rows:       rows,
+      groups:     recurringGroups_(rows, month, today),
       subscriptions: yearly === null ? null : { title: yearly.title, count_text: yearly.count_text, text: yearly.text, rows: yearly.rows },
       all:        { title: 'Everything set up', count_text: String(items.length), items: items },
       form: {

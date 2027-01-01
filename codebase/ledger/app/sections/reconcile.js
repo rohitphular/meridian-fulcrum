@@ -3,7 +3,7 @@ import { draw, labelOf, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { newRequestId } from './add.js';
-import { pageHead, card, message, button, icon, facts, cardHead, disclosure } from '../core/ui.js';
+import { pageHead, card, message, button, icon, facts, cardHead } from '../core/ui.js';
 import { trailOf, trailFrom } from '../core/trail.js';
 
 let _mount = null;
@@ -121,7 +121,7 @@ export function saveBody(r) {
 function _head(d) {
   // A place below the account it is for (0.55): Accounts, the account, Reconcile.
   const trail = trailOf(d.back.section, [{ label: d.account?.name ?? '', go: d.back.section + ':open:' + (d.account?.id ?? '') }, { label: d.title }]);
-  return typeof d.summary === 'string' ? pageHead(d.title, d.summary, '', trail) + disclosure(d.how) : pageHead(d.title, d.intro, '', trail);
+  return typeof d.summary === 'string' ? pageHead(d.title, d.summary, '', trail, { how: d.how }) : pageHead(d.title, d.intro, '', trail);
 }
 
 function _page() {

@@ -4,7 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { loadOptions } from '../core/options.js';
 import { el, esc } from '../core/utils.js';
 import { importButton } from './import-table.js';
-import { pageHead, toolbar, statStrip, disclosure, badge, cardHead, progressBar, card, chip, message, emptyState, button, icon, showMsg, listColumns, recordHead, recordCells, meterCard, warning } from '../core/ui.js';
+import { pageHead, toolbar, statStrip, badge, cardHead, progressBar, card, chip, message, emptyState, button, icon, showMsg, listColumns, recordHead, recordCells, meterCard, warning } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -81,14 +81,13 @@ export function budgetPage(b, options) {
   if (b.status !== 'ok' || !budgetGroupsReadable(options)) return pageHead('Budget') + card('', '<p class="mut" role="status">Loading the budget…</p>');
   const d = b.data;
   // Copy and Import end the title's row, as Import does on every screen (0.62): the toolbar is the form. Its hint is in the disclosure, and read out with the amount.
-  return pageHead(d.title, d.sub, _openButton(d, b) + _copyButton(d.copy_action) + importButton(d.import_action))
+  return pageHead(d.title, d.sub, _openButton(d, b) + _copyButton(d.copy_action) + importButton(d.import_action), [], { how: d.how })
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + (b.error === '' ? '' : message('err', b.error))
     + _form(d, options.data.budget_form.groups, b)
     + `<p class="vh" id="budHint">${esc(d.form.hint)}</p>`
     + budgetStrip(d)
-    + disclosure(d.how)
-    + `<div class="two bud-two"><div class="card">${_list(d)}</div><div class="bud-side">${meterCard(d.split)}${meterCard(d.progress)}${_people(d.beneficiaries)}</div></div>`;
+    + `<div class="two bud-two"><div class="card">${_list(d, b)}</div><div class="bud-side">${meterCard(d.split)}${meterCard(d.progress, 'wide-only')}${_people(d.beneficiaries)}</div></div>`;
 }
 
 // The screen's figures (0.46): the one strip every screen has. Planned surplus
@@ -130,22 +129,31 @@ function _copyButton(action) {
   return button(action.label, { id: 'budCopy', iconName: action.icon });
 }
 
-// Each category, then its subcategories indented under it: one table of
-// records (0.46), in the server's columns on a wide window.
-function _list(d) {
+// Each category on its own line; pressed, its subcategories are indented under
+// it (0.99): one table of records (0.46), in the server's columns on a wide window.
+export const groupOpen = (b, d, group) => b.groups?.[group.key] ?? (d.fold ?? null) === null;
+
+function _list(d, b) {
   if (d.groups.length === 0) return emptyState(d.empty_icon, d.empty_text);
   const columns = listColumns(d);
   const head = recordHead(d);
-  return `<div class="list bud-list${head === '' ? '' : ' rt rt-budget'}">${head}${d.groups.map(group => _line(group, columns, false) + group.rows.map(row => _line(row, columns, true)).join('')).join('')}</div>`;
+  const all = d.groups.every(group => groupOpen(b, d, group)), fold = d.fold ?? null;
+  return (fold === null ? '' : cardHead(fold.title, { actionHtml: `<button type="button" class="link" id="budAll" aria-pressed="${all}">${esc(all ? fold.close : fold.open)}</button>` }))
+    + `<div class="list bud-list${head === '' ? '' : ' rt rt-budget'}">${head}${d.groups.map(group => {
+      const open = groupOpen(b, d, group);
+      return _line(group, columns, open) + (open ? group.rows.map(row => _line(row, columns, null)).join('') : '');
+    }).join('')}</div>`;
 }
 
-// One line: its name (and badge), its line of figures for a phone, its cells
-// for a wide window, and its bar. With a target the bar is how much of it is
+// One line: its name (and badge), what is left of it on a phone, its cells
+// for a wide window, and its bar. `open` is null on a subcategory. With a target the bar is how much of it is
 // spent, with the pace line across it, red only when over; without one it is
 // the line's share of the month's spending.
-function _line(line, columns, sub) {
-  return `<div class="row compact bud${sub ? ' bud-sub' : ''}"><div class="body"><div class="t">${sub ? '' : icon(line.icon)}${esc(line.name)}${line.badge === '' ? '' : ' ' + badge(line.badge)}</div>`
-    + `<div class="m">${esc(line.line)}</div>${recordCells(line, columns)}</div><div class="amt">${progressBar(line.bar)}</div></div>`;
+function _line(line, columns, open) {
+  const sub = open === null, alert = line.alert ?? null, short = line.short ?? line.line;
+  return `<div class="row compact bud${sub ? ' bud-sub"' : ` tap" role="button" tabindex="0" aria-expanded="${open}" data-group="${esc(line.key)}"`}><div class="body"><div class="t">${sub ? '' : icon(line.icon)}${esc(line.name)}${line.badge === '' ? '' : ' ' + badge(line.badge)}${alert === null || open ? '' : ' ' + badge(alert.label, alert.tone)}</div>`
+    + `${sub || open ? `<div class="m">${esc(short)}</div>` : ''}${sub || open ? recordCells(line, columns) : recordCells({ cells: { ...line.cells, detail: '' } }, columns)}</div>`
+    + `<div class="bud-end${line.over === true ? ' neg' : ''}">${esc(line.end_text ?? '')}</div>${sub ? '' : '<i class="chev"></i>'}<div class="amt">${progressBar(line.bar)}</div></div>`;
 }
 
 // Who the month's spending was for, largest first, then the two totals; under
@@ -180,8 +188,14 @@ function _attachEvents() {
   const root = el('budRoot');
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
-    if (b === null) return;
+    if (b === null) { _press(e.target.closest('.row.tap')); return; }
     if (b.id === 'budRetry') _load();
+    if (b.id === 'budAll') {
+      const s = state.budget, open = b.getAttribute('aria-pressed') !== 'true';
+      s.groups = Object.fromEntries(s.data.groups.map(group => [group.key, open]));
+      _repaint();
+      el('budAll').focus({ preventScroll: true });
+    }
     if (b.id === 'budSet') _set();
     if (b.id === 'budOpen') { state.budget.open = !_open(state.budget.data, state.budget); _repaint(); el(state.budget.open ? 'budAmount' : 'budOpen').focus({ preventScroll: true }); }
     if (b.id === 'budCopy') _copy();
@@ -197,7 +211,17 @@ function _attachEvents() {
     if (el('budNotes') !== null) el('budNotes').value = b.notes;
   });
   root.addEventListener('input', e => { if (e.target.id === 'budAmount') state.budget.amount = e.target.value; if (e.target.id === 'budNotes') state.budget.notes = e.target.value; });
+  root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.group !== undefined) { e.preventDefault(); _press(e.target); } });
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'budAmount' || e.target.id === 'budNotes')) { e.preventDefault(); _set(); } });
+}
+
+// A category was pressed: its subcategories are shown, or put away.
+function _press(row) {
+  if (row === null || row.dataset.group === undefined) return;
+  const s = state.budget, key = row.dataset.group;
+  s.groups = { ...s.groups, [key]: row.getAttribute('aria-expanded') !== 'true' };
+  _repaint();
+  [...el('budRoot').querySelectorAll('.bud.tap')].find(node => node.dataset.group === key)?.focus({ preventScroll: true });
 }
 
 // The server decides whether the amount is one and what an empty one means.
@@ -208,7 +232,7 @@ async function _set() {
   const response = await LedgerAPI.setBudget(sub, state.budget.amount, state.budget.data.month, el('budNotes') === null ? undefined : state.budget.notes);
   _sending = false;
   if (response.ok === true) {
-    state.budget = { ...state.budget, sub, amount: '', filled: '', notes: '', notesFilled: '', error: '' };
+    state.budget = { ...state.budget, sub, amount: '', filled: '', notes: '', notesFilled: '', error: '', show: sub };
     showMsg(response.data.message);
     // The keyboard stays in the form, ready for the next target (0.43).
     focusNext('#budAmount');
@@ -259,6 +283,9 @@ async function _load() {
   state.budget = problem === ''
     ? { ...state.budget, status: 'ok', data, message: '' }
     : { ...state.budget, status: 'failed', data: null, message: problem };
+  // The category of the target just set is open, with the new target in it.
+  const set = problem === '' && state.budget.show ? data.groups.find(group => group.rows.some(row => row.key === state.budget.show)) : undefined;
+  if (set !== undefined) Object.assign(state.budget, { show: null, groups: { ...state.budget.groups, [set.key]: true } });
   _repaint();
 }
 

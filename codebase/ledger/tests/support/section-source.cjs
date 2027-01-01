@@ -10,7 +10,7 @@ const DIR = path.resolve(__dirname, '../../app/sections');
 const SECTION_FILES = {
   add: ['add.js', 'add-draft.js', 'add-payee.js', 'add-form.js'],
   transactions: ['transactions.js', 'transactions-selection.js', 'transactions-rows.js', 'transactions-cells.js', 'transactions-waiting.js'],
-  recurring: ['recurring.js', 'recurring-year.js'],
+  recurring: ['recurring.js', 'recurring-list.js', 'recurring-year.js'],
   settings: ['settings.js', 'settings-cards.js', 'settings-sync.js'],
 };
 

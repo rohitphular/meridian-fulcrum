@@ -77,13 +77,14 @@ export function rowOf(box) {
 // True for the row a box belongs to and its dots.
 const _ofRow = (box, node) => { const row = rowOf(box); return (row?.closest('.row-w') ?? row)?.contains(node) ?? false; };
 
-// Pure: where the box goes, in the window. Under the dots, or over them when there is no room under them and more above.
+// Pure: where the box goes, in the window. Under the dots, or over them when there is no room under them and more above;
+// with room on neither side it ends where the room does, over its row.
 export function placeFor(anchor, size, room) {
   const under = room.bottom - anchor.bottom - GAP, over = anchor.top - room.top - GAP;
   const up = under < size.height && over > under;
   return {
     up,
-    top: Math.round(up ? Math.max(room.top, anchor.top - GAP - size.height) : anchor.bottom + GAP),
+    top: Math.round(up ? Math.max(room.top, anchor.top - GAP - size.height) : Math.max(room.top, Math.min(anchor.bottom + GAP, room.bottom - size.height))),
     left: Math.round(Math.max(EDGE, Math.min(anchor.right - size.width, room.width - EDGE - size.width))),
   };
 }

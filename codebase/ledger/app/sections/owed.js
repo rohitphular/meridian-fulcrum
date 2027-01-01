@@ -3,7 +3,7 @@ import { state } from '../core/state.js';
 import { draw, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, statStrip, card, cardHead, chip, message, emptyState, button, icon, showMsg, disclosure, warning } from '../core/ui.js';
+import { pageHead, statStrip, card, cardHead, chip, message, emptyState, button, icon, showMsg, warning } from '../core/ui.js';
 import { nameField, nameList } from '../core/combo.js';
 import { trailOf } from '../core/trail.js';
 import { newRequestId } from './add.js';
@@ -50,10 +50,9 @@ export function owedPage(s) {
     return pageHead(title, '', '', trailOf('owed', [{ label: title }], d.title)) + (s.form.kind === 'repay' ? _repayForm(s.form, d) : _form(s.form, d));
   }
   const add = button(d.add_label, { id: 'owedAdd', iconName: 'plus', variant: 'primary' });
-  return pageHead(d.title, d.sub, add)
+  return pageHead(d.title, d.sub, add, [], { how: d.how })
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip(d.figures, { className: 'owed-figures' })
-    + disclosure(d.how)
     + (d.people.length === 0 ? card('', emptyState(d.icon, d.empty_text, button(d.add_label, { iconName: 'plus', data: { add: 'owed' } })))
       : d.people.map(one => `<div class="card owed-p">${cardHead(one.name, { meta: one.total_text })}<div class="list">${one.items.map(item => _row(item, s, d)).join('')}</div></div>`).join(''))
     + (d.settled.length === 0 ? '' : `<div class="card">${cardHead(d.settled_title, { meta: String(d.settled.length) })}<div class="list">${d.settled.map(item => _row(item, s, d)).join('')}</div></div>`);

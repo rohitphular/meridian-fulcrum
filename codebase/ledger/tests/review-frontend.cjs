@@ -110,7 +110,7 @@ test('what is kept answers no press and no key until it is replaced, except Tab,
 test('Import and Reconcile: the title, the server\u2019s line of facts and its disclosure; an older server keeps its sentence', () => {
   for (const file of ['import', 'reconcile']) {
     const source = read(`app/sections/${file}.js`);
-    assert.ok(/typeof \w+\.summary === 'string' \? pageHead\([^)]*\.summary, '', trail\) \+ disclosure\(\w+\.how\) : pageHead\([^)]*\.intro, '', trail\)/.test(source), file);   // with the trail above it (0.55)
+    assert.ok(/typeof \w+\.summary === 'string' \? pageHead\([^)]*\.summary, '', trail, \{ how: \w+\.how \}\) : pageHead\([^)]*\.intro, '', trail\)/.test(source), file);   // with the trail above it (0.55)
     // No screen writes the label or the sentence itself.
     assert.equal(/About this|Nothing is saved|agrees with the statement/.test(source), false, file);
   }
@@ -118,7 +118,7 @@ test('Import and Reconcile: the title, the server\u2019s line of facts and its d
 
 test('Transactions has no loose paragraph under its list, and Categories writes none of the words of its fold', () => {
   const tx = read('app/sections/transactions.js');
-  assert.ok(tx.includes('disclosure(d.how)'));
+  assert.ok(tx.includes('{ how: d.how }'));
   assert.equal(/tx-conv|converted_note/.test(tx), false);
   const cat = read('app/sections/categories.js');
   for (const words of ['Account groups', 'A category names a group', '<th>Group</th>', 'Kinds of account', 'Your accounts']) assert.equal(cat.includes(words), false, words);
@@ -146,8 +146,8 @@ test('the layout rules of the review are in the stylesheet, each once', () => {
     // Goals: an opened card grows alone.
     '.goals:has(.row[aria-expanded="true"]){align-items:start}',
     // Recurring: the amount ends the row; Confirm stands where the status is said.
-    '.rt.rt-recurring .rec-item>.row>.amt{margin-right:0}',
-    '.rt.rt-recurring .rec-item:has(>.row-acts.due)>.row>.body>.rt-c:last-child>.badge{visibility:hidden}',
+    '.rt.rt-recurring .rec-item .row>.amt{margin-right:0}',
+    '.rt.rt-recurring .rec-item.is-due .row>.body>.rt-c:last-child>.badge{visibility:hidden}',
     // Accounts: its small cards have a column of their own on a wide window.
     '.acc-two:has(>.acc-side){grid-template-columns:minmax(0,1fr) minmax(300px,380px)}',
   ]) assert.equal(system.split(rule).length - 1, 1, rule);

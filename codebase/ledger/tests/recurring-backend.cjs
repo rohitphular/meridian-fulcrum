@@ -261,6 +261,10 @@ test('an occurrence dated tomorrow is upcoming, today is due, and next month eve
   // Confirmed today: the add form's When stays on now.
   assert.equal(rowOf(data, 'Today').confirm.prefill.occurred_at, '');
   assert.deepEqual(view(runtime, '2027-01').rows.map(row => row.status), ['upcoming', 'upcoming', 'upcoming']);
+  // In groups (0.99): what waits is open and the rest closed; where there is one group alone, it is open.
+  const groups = data => JSON.parse(JSON.stringify(data.groups.map(group => [group.title, group.count_text, group.open])));
+  assert.deepEqual(groups(data), [['To confirm', '2', true], ['Later this month', '1', false]]);
+  assert.deepEqual(groups(view(runtime, '2027-01')), [['Expected', '3', true]]);
   assert.equal(data.today, TODAY);
 });
 

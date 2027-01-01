@@ -7,7 +7,7 @@ import { newRequestId } from './add.js';
 import { importButton } from './import-table.js';
 import { renderProjectPage } from './project-page.js';
 import { projectAdded } from './project-field.js';
-import { pageHead, toolbar, card, chip, message, emptyState, button, icon, showMsg, disclosure, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
+import { pageHead, toolbar, card, chip, message, emptyState, button, icon, showMsg, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 
 const SEARCH_PAUSE_MS = 350;   // typing stops this long before the server is asked
@@ -74,9 +74,8 @@ function _page() {
   }
   const acts = button(d.add.label, { id: 'proNew', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action);
   if (d.count === 0) return pageHead(_title(), '', acts) + card('', emptyState(d.empty_icon, d.empty_text, button(d.add.label, { iconName: 'plus', data: { add: 'project' } })));
-  return pageHead(_title(), d.summary, acts)
+  return pageHead(_title(), d.summary, acts, [], { how: d.how })
     + toolbar(`<div class="search">${icon('search')}<input id="proQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(p.q)}"></div>`, '', { className: 'pay-filter' })
-    + disclosure(d.how)
     + '<div id="proList"></div>';
 }
 

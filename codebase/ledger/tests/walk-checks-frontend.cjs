@@ -67,14 +67,16 @@ test('a recorded occurrence is drawn done in the server\u2019s word, with no Con
   const data = s.view();
   const row = data.rows.find(entry => entry.id === id);
   let html = recurringPage(screen(data), s.options());
-  assert.ok(html.includes('<span class="badge b-positive">recorded</span>'));
-  assert.ok(html.includes('<small>actual \u00a31,000.00</small>'));
+  assert.ok(text(html).includes('Done 1') && html.includes('<span class="badge b-positive">Recorded</span>'));   // its group says it on a phone, its column on a computer (0.99)
+  assert.equal(html.includes('<small>'), html.split('rec-list')[0].includes('<small>'), 'as expected: nothing under the amount');
   assert.equal(html.includes('data-confirm='), false);
   assert.equal(html.includes('data-act="skip"'), false);
   assert.equal(html.includes('row-acts'), false);
   // Tapped: the server's sentence, then Edit; still nothing to confirm.
+  html = recurringPage(screen(data, { open: row.key, menu: '' }), s.options());
+  assert.ok(html.includes('<p class="row-note">Recorded on 2 Dec 2026 without Confirm: a transaction on the same account for the same amount. If that was something else, press Unlink.</p>'));
   html = recurringPage(screen(data, { open: row.key, menu: 'only' }), s.options());
-  assert.ok(html.includes(`<div class="row-acts"><span class="tx-ask">Recorded on 2 Dec 2026 without Confirm: a transaction on the same account for the same amount. If that was something else, press Unlink.</span><button type="button" data-act="unlink" data-id="${id}" data-date="${row.date}">`));
+  assert.ok(html.includes(`<div class="row-acts"><button type="button" data-act="unlink" data-id="${id}" data-date="${row.date}">`));
   assert.equal(html.includes('data-confirm='), false);
   // The name is escaped wherever it is drawn.
   assert.equal(html.includes('<b>flat</b>'), false);
@@ -88,20 +90,19 @@ test('a due row shows Confirm and Skip without a tap; a skipped row shows its ba
   let data = s.view();
   let row = data.rows.find(entry => entry.id === id);
   let html = recurringPage(screen(data), s.options());
-  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${row.key}">(?:<svg[\\s\\S]*?</svg>)?Confirm</button></div>`).test(html));
+  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" aria-label="Confirm [^"]+" data-confirm="${row.key}">(?:<svg[\\s\\S]*?</svg>)?Confirm</button></div>`).test(html));
   // One action rule (0.46): Confirm is what the row is waiting for; Skip is one tap away, on the opened row, beside it.
   assert.equal(html.includes('data-act="skip"'), false);
-  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" data-confirm="${row.key}">(?:<svg[\\s\\S]*?</svg>)?Confirm</button></div><div class="row-acts"><button type="button" data-act="skip" data-id="${id}" data-date="2026-12-01">(?:<svg[\\s\\S]*?</svg>)?Skip</button>`).test(recurringPage(screen(data, { open: row.key, menu: 'only' }), s.options())));
+  assert.ok(new RegExp(`<div class="row-acts due"><button type="button" aria-label="Confirm [^"]+" data-confirm="${row.key}">(?:<svg[\\s\\S]*?</svg>)?Confirm</button></div><button type="button" class="more-b"[^>]*></button></div><div class="row-acts"><button type="button" data-act="skip" data-id="${id}" data-date="2026-12-01">(?:<svg[\\s\\S]*?</svg>)?Skip</button>`).test(recurringPage(screen(data, { open: row.key, menu: 'only' }), s.options())));
   s.post({ action: 'skip_recurring', id, date: '2026-12-01' });
   data = s.view();
   row = data.rows.find(entry => entry.id === id);
   html = recurringPage(screen(data), s.options());
   assert.ok(html.includes('<span class="badge b-neutral">skipped</span>'));
-  assert.ok(html.includes('<small>not expected</small>'));
   assert.equal(html.includes('data-confirm=') || html.includes('data-act="unskip"'), false);
   assert.ok(text(html).includes('1 skipped in December 2026 is left out of the figures.'));
-  html = recurringPage(screen(data, { open: row.key, menu: 'only' }), s.options());
-  assert.ok(new RegExp(`<div class="row-acts"><span class="tx-ask">Skipped: it is not expected this time and is left out of the figures above\\.</span><button type="button" data-act="unskip" data-id="${id}" data-date="2026-12-01">(?:<svg[\\s\\S]*?</svg>)?Unskip</button><button type="button" data-act="edit"`).test(html));
+  html = recurringPage(screen(data, { open: row.key, menu: 'over' }), s.options());
+  assert.ok(new RegExp(`<p class="row-note">Skipped: it is not expected this time and is left out of the figures above\\.</p><div class="row-acts"><button type="button" data-act="unskip" data-id="${id}" data-date="2026-12-01">(?:<svg[\\s\\S]*?</svg>)?Unskip</button><button type="button" data-act="edit"`).test(html));
   // The row's own actions are whatever the server lists: none from an older server, and nothing that is not an action.
   assert.equal(occurrenceActs({ id: 'r', date: '2026-12-01' }), '');
   assert.equal(occurrenceActs({ id: 'r', date: '2026-12-01', acts: [null, 'skip', { key: 'skip' }, { label: 'Skip' }] }), '');
@@ -217,11 +218,11 @@ const budgetScreen = (data, more = {}) => ({ status: 'ok', data, message: '', su
 test('a category line shows the server\u2019s second sentence under what is left, when some of its spending has no target; a line without one draws nothing more', async () => {
   const { budgetPage } = await load('app/sections/budget.js');
   const s = budgetServer();
-  const html = budgetPage(budgetScreen(s.budget()), s.options());
+  const html = budgetPage(budgetScreen(s.budget(), { groups: { food: true } }), s.options());
   // The row's detail line since 0.46 (every row amount to two decimals); every other line's is empty.
   assert.ok(html.includes('<div class="m rt-d">Another \u00a310.50 was spent here on subcategories with no target: \u00a3130.50 in all.</div>'));
   assert.equal((html.match(/<div class="m rt-d">[^<]/g) ?? []).length, 1);
-  assert.ok(text(html).includes('Food \u00a3120.00 of \u00a3345.50 \u00b7 \u00a3225.50 left Another \u00a310.50 was spent here'));
+  assert.ok(text(html).includes('Food \u00a3120.00 of \u00a3345.50 Another \u00a310.50 was spent here'));
   // The sentence is the server's and escaped; an older answer without it draws the line as before.
   const source = read('app/sections/budget.js');
   assert.ok(source.includes('recordCells(line, columns)') && read('_shared/records.js').includes('<${tag} class="m rt-d">${_cell(cells.detail ?? \'\')}</${tag}>'));

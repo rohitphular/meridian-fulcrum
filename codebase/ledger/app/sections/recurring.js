@@ -1,4 +1,4 @@
-import { menuShown, pressMenu } from '../core/row-menu.js';
+import { pressMenu, pressDetails } from '../core/row-menu.js';
 import { state } from '../core/state.js';
 import { draw, fill, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
@@ -6,8 +6,9 @@ import { el, esc, maxLength } from '../core/utils.js';
 import { nameField, nameList } from '../core/combo.js';
 import { loadOptions } from '../core/options.js';
 import { importButton } from './import-table.js';
-import { pageHead, statStrip, disclosure, badge, badges, card, kindChip, message, emptyState, button, icon, showMsg, listColumns, recordHead, recordCells, cardHead, warning } from '../core/ui.js';
+import { pageHead, statStrip, badge, card, message, emptyState, button, icon, showMsg, warning } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
+import { recurringList, itemRow, groupShown, occurrenceActs } from './recurring-list.js';
 import { projectField } from './project-field.js';
 import { subscriptionsCard, subscriptionsReadable } from './recurring-year.js';
 import { chosenSides, blocked, needsSecond, payeeList, startConfirm, newRequestId } from './add.js';
@@ -32,6 +33,8 @@ export function renderRecurring(mount) {
 }
 
 // ── Pure pieces (tested without a page) ───────────────────────────────────────
+
+export { occurrenceActs };
 
 export function recurringReadable(data) {
   const form = data !== null && typeof data === 'object' ? data.form : null;
@@ -102,61 +105,16 @@ export function recurringPage(r, options) {
   const item = r.form === null || r.form.id === null ? null : _item(d, r.form.id) ?? null;
   const title = item === null ? d.add_label : `Edit ${item.name}`;
   if (r.form !== null && categories.length > 0) return pageHead(title, '', '', trailOf('recurring', [{ label: item?.name ?? '', go: 'recurring:open:' + (item?.id ?? '') }, { label: title }])) + _form(r, d, addForm, categories, options.data.limits);
-  const head = pageHead('Recurring', d.sub, offer ? button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action) : '')
+  const head = pageHead('Recurring', d.sub, offer ? button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action) : '', [], { how: d.how })
     + (d.note === '' ? '' : warning(d.note, d.note_link))
-    + statStrip(d.figures, { className: 'rec-figures' })
-    + disclosure(d.how);
+    + statStrip(d.figures, { className: 'rec-figures' });
   // Without the category lists there is nothing a recurring transaction could be.
   if (categories.length === 0) return head + card('', emptyState(d.empty_icon, d.form.empty_text));
   return head
-    + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text, r.form === null ? button(d.add_label, { iconName: 'plus', data: { add: 'recurring' } }) : '') : `<div class="list rec-list${listColumns(d).length < 2 ? '' : ' rt rt-recurring'}">${recordHead(d)}${d.rows.map(row => _row(row, r, d)).join('')}</div>`}</div>`
+    + `<div class="card">${d.rows.length === 0 ? emptyState(d.empty_icon, d.empty_text, r.form === null ? button(d.add_label, { iconName: 'plus', data: { add: 'recurring' } }) : '') : recurringList(r, d)}</div>`
     + subscriptionsCard(d.subscriptions, r.yearOpen)
     + (d.all.items.length === 0 ? '' : `<details class="card fold" id="recAll"${r.allOpen ? ' open' : ''}><summary>${esc(d.all.title)} ${badge(d.all.count_text)}</summary>`
-      + `<div class="list">${d.all.items.map(item => _itemRow(item, r, d)).join('')}</div></details>`);
-}
-
-function _acts(keys, d, id) {
-  return d.actions.filter(action => keys.includes(action.key)).map(action => button(action.label, { iconName: action.icon, data: { act: action.key, id } })).join('');
-}
-
-// What can be done with one occurrence beside Confirm (the server's `acts`:
-// skip it, or expect it again), each naming the recurring transaction and the day.
-export function occurrenceActs(row) {
-  return (Array.isArray(row.acts) ? row.acts : []).filter(act => act !== null && typeof act === 'object' && typeof act.key === 'string' && typeof act.label === 'string')
-    .map(act => button(act.label, { iconName: typeof act.icon === 'string' ? act.icon : '', data: { act: act.key, id: row.id, date: row.date } })).join('');
-}
-
-// One expected item. A tap, or Enter, opens it on the server's sentence about
-// it and everything it can do (0.46). Only Confirm, on a row that is due,
-// stands beside it without a tap.
-function _row(row, r, d) {
-  const open = r.open === row.key, menu = menuShown(r, row.key);
-  const confirm = row.confirm === null ? '' : button(row.confirm.label, { iconName: row.confirm.icon, data: { confirm: row.key } });
-  const item = _item(d, row.id);
-  const own = menu ? occurrenceActs(row) : '';
-  const note = menu && typeof row.note === 'string' && row.note !== '' ? `<span class="tx-ask">${esc(row.note)}</span>` : '';
-  const acts = menu && item !== undefined ? _acts(item.actions, d, row.id) : '';
-  // The way to the transaction that stands for it (0.43), in the server's words.
-  const show = menu && row.show !== null && typeof row.show === 'object' && typeof row.show.label === 'string' ? button(row.show.label, { iconName: row.show.icon, data: { show: row.key } }) : '';
-  const all = note + own + show + acts;
-  // One item (0.42): the row and, beside it on a wide window, what can be done with it.
-  return `<div class="rec-item${open ? ' open' : ''}"><div class="row tap${open ? ' open' : ''}" data-open="${esc(row.key)}" role="button" tabindex="0" aria-expanded="${menu}">`
-    + `<span class="datechip" title="${esc(row.day_label)}"><b>${esc(row.day)}</b>${esc(row.month_short)}</span>`
-    + `<div class="body"><div class="t">${esc(row.name)}</div><div class="m">${esc(row.line)}</div>${row.badge === null ? '' : `<div class="fl">${badge(row.badge.label, row.badge.tone)}</div>`}${recordCells(row, listColumns(d))}</div>`
-    + `<div class="amt ${esc(row.tone)}">${esc(row.amount_text)}<small>${esc(row.small_text)}</small></div><span class="more">${icon('more')}</span></div>`
-    + (confirm === '' ? '' : `<div class="row-acts due">${confirm}</div>`) + (all === '' ? '' : `<div class="row-acts">${all}</div>`) + '</div>';
-}
-
-// One of everything that is set up, whether or not it falls in this month.
-function _itemRow(item, r, d) {
-  const key = 'all:' + item.id;
-  const open = r.open === key, menu = menuShown(r, key);
-  const flags = badges(item.flags);
-  return `<div class="row tap${open ? ' open' : ''}" data-open="${esc(key)}" role="button" tabindex="0" aria-expanded="${menu}">`
-    + kindChip(item.icon, { key: item.kind_key, label: item.kind_value, icon: item.kind_icon })
-    + `<div class="body"><div class="t">${esc(item.name)}</div><div class="m">${esc(item.line)}</div>${flags === '' ? '' : `<div class="fl">${flags}</div>`}</div>`
-    + `<div class="amt ${esc(item.tone)}">${esc(item.amount_text)}</div><span class="more">${icon('more')}</span></div>`
-    + (menu ? `<div class="row-acts">${_acts(item.actions, d, item.id)}</div>` : '');
+      + `<div class="list">${d.all.items.map(item => itemRow(item, r, d)).join('')}</div></details>`);
 }
 
 const _options = (list, value) => list.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
@@ -266,13 +224,22 @@ function _openForm(id) {
   el('recName').focus({ preventScroll: true });
 }
 
-function _toggle(key) {
+function _toggle(key, press) {
   const r = state.recurring;
-  pressMenu(r, key);
+  press(r, key);
   _repaint();
   // The list was redrawn: put the keyboard back on the row that was used.
   const row = [...el('recRoot').querySelectorAll('.row.tap')].find(node => node.dataset.open === key);
-  if (row !== undefined) row.focus({ preventScroll: true });
+  if (row !== undefined) (press === pressMenu ? row.closest('.row-w').querySelector('.more-b') : row).focus({ preventScroll: true });
+}
+
+// A group was pressed: its rows are shown, or put away with the one that was open.
+function _group(key) {
+  const r = state.recurring, group = r.data.groups.find(one => one.key === key), open = groupShown(r, group);
+  r.groups = { ...r.groups, [key]: !open };
+  if (open && group.rows.includes(r.open)) Object.assign(r, { open: null, menu: '' });
+  _repaint();
+  el('recRoot').querySelector('.grp' + byAttr('data-group', key))?.focus({ preventScroll: true });
 }
 
 // Opens the add form on what was expected. Nothing is saved until it is saved there.
@@ -419,6 +386,8 @@ function _attachEvents() {
       // (The question takes the keyboard, on Keep; Keep gives it back to the button that asked: 0.50.)
       if (b.id === 'recStop' || b.id === 'recStopNo') { r.form.stopping = b.id === 'recStop'; r.form.error = ''; _repaint(); el(r.form.stopping ? 'recStopNo' : 'recStop')?.focus({ preventScroll: true }); return; }
       if (b.id === 'recStopYes') { _stop(); return; }
+      if (b.dataset.menu !== undefined) { _toggle(b.dataset.menu, pressMenu); return; }
+      if (b.dataset.group !== undefined) { _group(b.dataset.group); return; }
       if (b.dataset.confirm !== undefined) { _confirm(b.dataset.confirm); return; }
       if (b.dataset.show !== undefined) { _show(b.dataset.show); return; }
       // Each action a row can carry opens its own form; a new one from the server opens nothing until it has one here.
@@ -428,7 +397,7 @@ function _attachEvents() {
     }
     if (e.target.closest('.row-acts') !== null) return;
     const row = e.target.closest('.row.tap');
-    if (row !== null) _toggle(row.dataset.open);
+    if (row !== null) _toggle(row.dataset.open, pressDetails);
   });
 
   // The list of everything keeps its fold through a redraw. `toggle` does not bubble.
@@ -468,7 +437,7 @@ function _attachEvents() {
     if (!e.target.classList.contains('row') || !e.target.classList.contains('tap')) return;
     e.preventDefault();
     _capture();
-    _toggle(e.target.dataset.open);
+    _toggle(e.target.dataset.open, pressDetails);
   });
 }
 

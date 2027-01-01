@@ -4,7 +4,7 @@ import { draw, fill, focusNext, byAttr } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { searchCategories } from '../core/category-search.js';
-import { disclosure, badge, badges, pageHead, toolbar, segmented, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
+import { badge, badges, pageHead, toolbar, segmented, card, chip, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 
 // Row actions that work. A row's `actions_later` names the ones the server
@@ -59,10 +59,9 @@ function _page() {
   const title = typeof d.title === 'string' && d.title !== '' ? d.title : 'Categories';
   const types = segmented(typesOf(d).map(one => ({ key: one.kind_key, label: one.kind_value, icon: one.icon, count: one.count_text })),
     { value: type === null ? '' : type.kind_key, name: 'kind', id: 'catKinds', className: 'cat-types', label: d.show?.label ?? '' });
-  return pageHead(first ? title : type.kind_value, ' ', '', first ? [] : trailOf('categories', [{ label: type.kind_value }], title))
+  return pageHead(first ? title : type.kind_value, ' ', '', first ? [] : trailOf('categories', [{ label: type.kind_value }], title), { how: d.how })
     + toolbar(types + `<div class="search">${icon('search')}<input id="catQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(w.search_label)}" placeholder="${esc(w.search_label)}" value="${esc(c.q)}"></div>`,
       `<button type="button" id="catFold" aria-pressed="false"></button>`, { className: 'cat-tools' })
-    + disclosure(d.how)
     + '<div class="cat-tree" id="catList"></div>'
     + _scopes(d);
 }

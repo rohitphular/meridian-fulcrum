@@ -26,9 +26,13 @@ export function kindChip(iconName, mark = null) {
 // (0.55) the head starts with the trail (`trail`, see `crumbs`) and the title
 // is the place itself, the trail's last entry; `id` lets the keyboard be put
 // on the title of a place that was just opened.
-// Without actions the head is the title alone, as it always was.
-export function pageHead(title, sub = '', actionsHtml = '', trail = [], { id = '' } = {}) {
-  const words = `${crumbs(trail)}<h1${id === '' ? '' : ` id="${esc(id)}" tabindex="-1"`}>${esc(title)}</h1>${sub === '' ? '' : `<p class="sub">${esc(sub)}</p>`}`;
+// Without actions the head is the title alone, as it always was. How the
+// screen's figures are worked out (`how`, 0.99) is one small "i" beside the
+// title; `howSlot` names an empty place for it, filled later.
+export function pageHead(title, sub = '', actionsHtml = '', trail = [], { id = '', how = null, howSlot = '' } = {}) {
+  const info = infoButton(how), h1 = `<h1${id === '' ? '' : ` id="${esc(id)}" tabindex="-1"`}>${esc(title)}</h1>`;
+  const line = info === '' && howSlot === '' ? h1 : `<div class="ph-h">${h1}${howSlot === '' ? info : `<span class="ph-i" id="${esc(howSlot)}">${info}</span>`}</div>`;
+  const words = `${crumbs(trail)}${line}${sub === '' ? '' : `<p class="sub">${esc(sub)}</p>`}`;
   return actionsHtml === '' ? `<div class="ph">${words}</div>` : `<div class="ph ph-row"><div class="ph-t">${words}</div><div class="ph-acts">${actionsHtml}</div></div>`;
 }
 
@@ -109,6 +113,38 @@ export function disclosure(how, { id = '', className = '' } = {}) {
     + `<div class="how-b">${lines.map(line => `<p>${esc(line)}</p>`).join('')}</div></details>`;
 }
 
+// The same as one small "i" beside a title (0.99). Its words float over the
+// page, so nothing moves; Escape or a press anywhere else shuts it (initInfo).
+export function infoButton(how) {
+  const html = disclosure(how, { className: 'how-i' });
+  return html === '' ? '' : html.replace(`<summary>${esc(how.label)}</summary>`, () => `<summary>${icon('info')}<span class="vh">${esc(how.label)}</span></summary>`);
+}
+
+// Called once, by main.js.
+export function initInfo(doc) {
+  const shut = keep => { let any = null; doc.querySelectorAll('details.how-i[open]').forEach(one => { if (one !== keep) { one.open = false; any = one; } }); return any; };
+  doc.addEventListener('click', e => { shut(e.target.closest?.('details.how-i') ?? null); });
+  doc.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const was = shut(null);
+    if (was === null) return;
+    e.stopPropagation(); e.preventDefault();
+    was.querySelector('summary').focus({ preventScroll: true });
+  }, true);
+}
+
+// What a row says when it is opened (0.99): the server's [{ label, text }].
+export function rowFacts(facts) {
+  const list = (Array.isArray(facts) ? facts : []).filter(one => one !== null && typeof one === 'object' && typeof one.label === 'string' && typeof one.text === 'string' && one.text !== '');
+  return list.length === 0 ? '' : `<dl class="row-facts">${list.map(one => `<div><dt>${esc(one.label)}</dt><dd>${esc(one.text)}</dd></div>`).join('')}</dl>`;
+}
+
+// The line a closed group of rows stands under (0.99): its name, how many, and what asks for attention in it.
+export function groupHead(group, open) {
+  return `<button type="button" class="grp" data-group="${esc(group.key)}" aria-expanded="${open}"><i class="chev"></i><span class="grp-t">${esc(group.title)}</span><span class="grp-n">${esc(group.count_text)}</span>`
+    + `${typeof group.meta === 'string' && group.meta !== '' ? `<span class="grp-m">${esc(group.meta)}</span>` : ''}</button>`;
+}
+
 // The one badge (0.46): one size, one radius, and a tone from a fixed set. A
 // tone the set does not hold is drawn neutral, so a server can never invent a
 // new look. `label` is the server's word.
@@ -148,12 +184,12 @@ export function progressBar(bar) {
 // A small card of measures beside a list (Budget since 0.46, Accounts since
 // 0.48): each a name, a bar and its figure, all the server's. Nothing is drawn
 // from a server that sends none.
-export function meterCard(entry) {
+export function meterCard(entry, className = '') {
   if (entry === null || typeof entry !== 'object' || !Array.isArray(entry.rows)) return '';
   if (entry.rows.length === 0 && (typeof entry.empty_text !== 'string' || entry.empty_text === '')) return '';
   const rows = entry.rows.map(row => `<div class="row"><div class="body"><div class="t">${esc(row.label)}</div>${progressBar(row.bar)}</div>`
     + `<div class="amt">${esc(row.text)}<small>${esc(row.small)}</small></div></div>`).join('');
-  return `<div class="card">${cardHead(entry.title)}${entry.rows.length === 0 ? `<p class="mut bud-none">${esc(entry.empty_text)}</p>` : `<div class="list meters">${rows}</div>`}</div>`;
+  return `<div class="card${className === '' ? '' : ' ' + esc(className)}">${cardHead(entry.title)}${entry.rows.length === 0 ? `<p class="mut bud-none">${esc(entry.empty_text)}</p>` : `<div class="list meters">${rows}</div>`}</div>`;
 }
 
 export function card(title, html) {
@@ -185,9 +221,9 @@ export function emptyState(iconName, text, actionHtml = '') {
 // primary (the screen's or the form's one main action, filled) | link (quiet:
 // words only, for a way through or a small change) | danger (destructive: an
 // outline in the warning colour, kept apart from the others).
-export function button(label, { id = '', iconName = '', variant = '', data = {} } = {}) {
+export function button(label, { id = '', iconName = '', variant = '', data = {}, name = '' } = {}) {
   const attrs = Object.entries(data).map(([k, v]) => ` data-${esc(k)}="${esc(v)}"`).join('');
-  return `<button type="button"${id === '' ? '' : ` id="${esc(id)}"`}${variant === '' ? '' : ` class="${esc(variant)}"`}${attrs}>${iconName === '' ? '' : icon(iconName)}${esc(label)}</button>`;
+  return `<button type="button"${id === '' ? '' : ` id="${esc(id)}"`}${variant === '' ? '' : ` class="${esc(variant)}"`}${name === '' ? '' : ` aria-label="${esc(name)}"`}${attrs}>${iconName === '' ? '' : icon(iconName)}${esc(label)}</button>`;
 }
 
 // A list row: icon chip, title, muted line, right-hand value.

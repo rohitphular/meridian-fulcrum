@@ -37,6 +37,7 @@ test('the box stands under the dots, over them where there is no room, and alway
   assert.equal(placeFor({ top: 300, bottom: 320, right: 100 }, size, room).left, 8);
   assert.equal(placeFor({ top: 300, bottom: 320, right: 400 }, size, room).left, 191);
   assert.equal(placeFor({ top: 500, bottom: 520, right: 345 }, { width: 176, height: 600 }, room).top, 60, 'never above the bar at the top');
+  assert.equal(placeFor({ top: 200, bottom: 300, right: 345 }, { width: 176, height: room.bottom - room.top - 20 }, room).top, 80, 'with room on neither side it ends where the room does');
 });
 
 test('the dots are a button of their own beside the row, named after it, and what a name holds is escaped', async () => {

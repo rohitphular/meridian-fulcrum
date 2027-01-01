@@ -147,13 +147,13 @@ test('Debts says where interest and fees so far comes from, under the list, and 
   const { debtsPage, debtsReadable } = await load('app/sections/debts.js');
   const data = server().view('view_debts');
   assert.equal(debtsReadable(data), true);
-  const html = debtsPage({ status: 'ok', data, message: '' });
+  const html = debtsPage({ status: 'ok', data, message: '', open: data.list.rows[0].id });
   assert.match(text(html), /Interest and fees so far £20 \(all time\)/);
   // Where it comes from is behind the disclosure (0.46); only an old report is a warning on the page.
-  assert.ok(html.includes('<p>Interest and fees so far is the all-time figure from the report generated 19 Nov 2026, 12:30.</p></div></details>'));
+  assert.ok(html.includes('<p>Interest and fees so far is the all-time figure from the report generated 19 Nov 2026, 12:30.</p>'));
   assert.equal(html.includes('report-note'), false);
   const none = server({ reports: false }).view('view_debts');
-  assert.match(text(debtsPage({ status: 'ok', data: none, message: '' })), /How this is worked out.*All-time figures appear after the next sync\..*Interest and fees so far £5 \(months in the sheet\)/);
+  assert.match(text(debtsPage({ status: 'ok', data: none, message: '', open: none.list.rows[0].id })), /How this is worked out.*All-time figures appear after the next sync\..*Interest and fees so far £5 \(months in the sheet\)/);
   const { report: _report, ...before } = data;
   assert.equal(debtsPage({ status: 'ok', data: before, message: '' }).includes('report-note'), false);
   assert.match(debtsPage({ status: 'ok', data: { ...data, report: { exists: true, old: true, note: 'Old.' } }, message: '' }), /<div class="msg warn"[^>]*>.*Old\./s);

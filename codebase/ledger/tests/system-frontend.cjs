@@ -153,7 +153,7 @@ test('one density and one table in the stylesheet: two row heights as tokens, he
   assert.equal(system.split('@media(min-width:1280px){\n  .rt{').length - 1, 1);
   for (const list of ['payees', 'recurring', 'budget']) {
     assert.match(system, new RegExp(`\\.rt\\.rt-${list}\\{--rt-grid:`), list);
-    assert.ok(read(`app/sections/${list}.js`).includes(`rt rt-${list}`), list);
+    assert.ok(read(`app/sections/${list === 'recurring' ? 'recurring-list' : list}.js`).includes(`rt rt-${list}`), list);
   }
   // The Transactions list is the same table, with the widths it had.
   assert.ok(read('app/sections/transactions.js').includes("classList.toggle('rt', columns !== '')"));
@@ -165,10 +165,9 @@ test('one density and one table in the stylesheet: two row heights as tokens, he
 });
 
 test('the one action rule: a row that opens says so with the three dots, and only Confirm stands beside a row without a tap', () => {
-  for (const file of ['payees', 'recurring', 'accounts', 'goals', 'categories']) assert.ok(read(`app/sections/${file}.js`).includes('<span class="more">${icon(\'more\')}</span>'), file);
-  const recurring = read('app/sections/recurring.js');
-  assert.ok(recurring.includes("const own = menu ? occurrenceActs(row) : '';"));
-  assert.ok(recurring.includes("const confirm = row.confirm === null ? '' : button(row.confirm.label,"));
+  for (const file of ['payees', 'recurring-list', 'accounts', 'goals', 'categories']) assert.ok(read(`app/sections/${file}.js`).includes('<span class="more">${icon(\'more\')}</span>'), file);
+  const recurring = read('app/sections/recurring-list.js');
+  assert.ok(recurring.includes("const all = menu ? occurrenceActs(row) + show +") && recurring.includes('due = row.confirm !== null;') && recurring.includes('(!due ? \'\' : `<div class="row-acts due">${button(row.confirm.label,'));
   assert.match(css, /\.row>\.more\{/);
 });
 

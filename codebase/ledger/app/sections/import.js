@@ -4,7 +4,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { nameField, nameList } from '../core/combo.js';
 import { newRequestId } from './add.js';
-import { pageHead, card, message, emptyState, button, icon, badge, disclosure } from '../core/ui.js';
+import { pageHead, card, message, emptyState, button, icon, badge } from '../core/ui.js';
 import { trailOf, trailFrom } from '../core/trail.js';
 import { saveFile } from './transactions-rows.js';
 import { chosenType, canPreviewTable, tableSetup, tableColumns, tablePreview, tableCommitBody, awaitsOther, settleTick } from './import-table.js';
@@ -127,7 +127,7 @@ function _picker(d, type) {
 // The head of the first step: the title, one line of facts and, behind the disclosure, what the import does (0.48).
 // A server that sends no facts keeps its sentence under the title.
 function _head(title, words, trail = []) {
-  return typeof words.summary === 'string' ? pageHead(title, words.summary, '', trail) + disclosure(words.how) : pageHead(title, words.intro, '', trail);
+  return typeof words.summary === 'string' ? pageHead(title, words.summary, '', trail, { how: words.how }) : pageHead(title, words.intro, '', trail);
 }
 
 function _page() {

@@ -170,7 +170,7 @@ test('the page from a real answer: every word on it is one the server sent, in t
   assert.equal(goalsReadable(data), true);
   const html = goalsPage(ok(data));
   // The title row holds the screen's main button (0.41).
-  assert.ok(html.startsWith(`<div class="ph ph-row"><div class="ph-t"><h1>${esc(data.title)}</h1><p class="sub">${esc(data.sub)}</p></div><div class="ph-acts"><button type="button" id="goalAdd" class="primary">`));
+  assert.ok(html.replace(/<details class="how how-i">[\s\S]*?<\/details>/, '').startsWith(`<div class="ph ph-row"><div class="ph-t"><div class="ph-h"><h1>${esc(data.title)}</h1></div><p class="sub">${esc(data.sub)}</p></div><div class="ph-acts"><button type="button" id="goalAdd" class="primary">`));
   // One card per goal, in the order sent.
   // Then the closed ones, which open too since they can be deleted (0.42).
   assert.deepEqual([...html.matchAll(/data-open="([^"]+)"/g)].map(match => match[1]), [...data.goals, ...data.closed].map(goal => goal.id));

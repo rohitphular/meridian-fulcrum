@@ -58,7 +58,7 @@ test('Budget draws the planned surplus with the server\'s sentence about repayme
   assert.deepEqual([commitments.note, commitments.detail], ['bills and debt repayments', 'bills and debt repayments; £20 to buy now pay later accounts is already counted as bills']);
   assert.ok(recurring.how.lines.includes('Commitments: ' + commitments.detail + '.'));
   // Since 0.41 the three figures are the shared strip, which escapes each note.
-  assert.ok(read('app/sections/recurring.js').includes('statStrip(d.figures,') && read('_shared/components.js').includes('<small>${esc(noteOf(item))}</small>') && read('app/sections/recurring.js').includes('disclosure(d.how)'));
+  assert.ok(read('app/sections/recurring.js').includes('statStrip(d.figures,') && read('_shared/components.js').includes('<small>${esc(noteOf(item))}</small>') && read('app/sections/recurring.js').includes('{ how: d.how }'));
 });
 
 test('no section works these figures out or holds their words: the new fields are not read in the browser', () => {

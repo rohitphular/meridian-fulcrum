@@ -12,7 +12,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { start, attempt, TODAY } = require('./support/harness.cjs');
+const { start, attempt, openGroups, TODAY } = require('./support/harness.cjs');
 const { sampleBook, money, dayWords, SAMPLES } = require('./support/samples-book.cjs');
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -225,9 +225,11 @@ test('Insights and Debts: the months together, net worth and what is owed', atte
   await insight('Spending by category', 'spent over');
 
   await app.open('debts');
+  await openGroups(app.page);
   const debts = await reads('#view', `Total owed ${whole(book.owed)}`);
   assertFigure(debts, 'Total owed', whole(book.owed), 'Debts');
   for (const entry of book.accounts.filter(account => account.group === 'Liabilities')) {
-    assert.ok(debts.includes(`${money(-entry.pence / 100, entry.currency)} owed`), `Debts, ${entry.name}: ${debts}`);
+    await app.page.click('#debtList .row.tap', entry.name);
+    await reads('#debtList', `Owed ${money(-entry.pence / 100, entry.currency)}`);
   }
 }));

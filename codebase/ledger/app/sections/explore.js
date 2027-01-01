@@ -4,7 +4,7 @@ import { LedgerAPI } from '../core/api.js';
 import { placeList } from '../core/combo.js';
 import { exploreAsked } from '../core/trail.js';
 import { el, esc } from '../core/utils.js';
-import { icon, pageHead, toolbar, picker, statStrip, disclosure, card, cardHead, chip, message, emptyState, button, warning, progressBar, listColumns, recordHead, recordCells } from '../core/ui.js';
+import { icon, pageHead, toolbar, picker, statStrip, card, cardHead, chip, message, emptyState, button, warning, progressBar, listColumns, recordHead, recordCells } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -43,10 +43,9 @@ export function explorePage(s) {
   if (s.status === 'failed') return pageHead(title) + card('', message('err', s.message) + button('Try again', { id: 'expRetry', iconName: 'sync', variant: 'primary' }));
   if (s.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading\u2026</p>');
   const d = s.data;
-  return pageHead(d.title, d.sub) + _tools(d) + _chips(d)
+  return pageHead(d.title, d.sub, '', [], { how: d.how }) + _tools(d) + _chips(d)
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip(d.figures)
-    + disclosure(d.how)
     + (d.list.rows.length === 0 ? card('', emptyState(d.empty_icon, d.empty_text)) : _list(d.list))
     + (d.latest === null ? '' : `<div class="card">${cardHead(d.latest.title)}<div class="list">${d.latest.rows.map(briefRow).join('')}</div></div>`);
 }

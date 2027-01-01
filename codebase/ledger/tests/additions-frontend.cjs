@@ -39,13 +39,13 @@ const people = { report_key: 'beneficiary-totals', period: 'all', payload: { dis
 
 test('Budget draws planned surplus first in the strip under the form: the title and the figure, and how it was reached behind the disclosure, in the server\u2019s words', async () => {
   const { budgetPage, budgetStrip } = await load('app/sections/budget.js');
-  const { disclosure } = await load('_shared/components.js');
+  const { disclosure, infoButton } = await load('_shared/components.js');
   const s = server();
   const data = s.budget();
   const html = budgetPage(screen(data), s.options());
   const strip = budgetStrip(data);
-  assert.ok(html.includes(strip) && strip !== '' && html.includes(disclosure(data.how)));
-  assert.ok(html.indexOf('bud-set') < html.indexOf('bud-figures') && html.indexOf('bud-figures') < html.indexOf('<details class="how"') && html.indexOf('<details class="how"') < html.indexOf('class="two'));
+  assert.ok(html.includes(strip) && strip !== '' && html.includes(infoButton(data.how)));
+  assert.ok(html.indexOf('bud-set') < html.indexOf('bud-figures') && html.indexOf('<details class="how how-i"') < html.indexOf('bud-set') && html.indexOf('bud-figures') < html.indexOf('class="two'));
   // The figure in whole units with one short note; the sentence that reaches it, and what was assumed, are behind the disclosure (0.46).
   assert.match(strip, /^<dl class="strip bud-figures"><div class="strip-i lead"><div><dt>Planned surplus<\/dt><dd><b>£4,950<\/b><small>income − commitments − targets<\/small><\/dd>/);
   assert.deepEqual(data.how.lines.slice(0, 2), ['Expected income £6,400 − commitments £1,000 − targets £450.', 'Rent: the recurring amount is a commitment, and only the rest of its target is counted.']);
@@ -154,7 +154,7 @@ test('Payees says what its three summaries cover behind the disclosure, in the s
   for (const value of ['', undefined, null, 3, {}, { label: 'x', lines: [] }, { label: '', lines: ['a'] }]) assert.equal(disclosure(value), '');
   assert.ok(disclosure({ label: 'L', lines: ['<b>x</b>'] }).includes('<p>&lt;b&gt;x&lt;/b&gt;</p>'));
   const source = read('app/sections/payees.js');
-  assert.match(source, /el\('payNotes'\)\.innerHTML = [^\n]*disclosure\(d\.how\)\n/);   // under the toolbar, above the list and the three cards (0.46)
+  assert.ok(source.includes("el('payHow').innerHTML = infoButton(d.how);"));   // beside the title (0.99)
   // Before any sync the server sends an empty line, and the disclosure does not say it.
   const view = server().view('view_payees');
   assert.equal(view.cards_note, '');
@@ -210,6 +210,6 @@ test('the restore\u2019s words and its two switches are written the same in the 
 });
 
 test('the page and the backend are both version 0.34', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.98';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.98';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '0\.99';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '0\.99';/);
 });

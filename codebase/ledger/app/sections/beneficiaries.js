@@ -4,7 +4,7 @@ import { draw, tieHints, focusNext, byAttr, labelOf } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc, maxLength } from '../core/utils.js';
 import { newRequestId } from './add.js';
-import { pageHead, toolbar, card, chip, message, warning, emptyState, button, icon, showMsg, statStrip, disclosure, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
+import { pageHead, toolbar, card, chip, message, warning, emptyState, button, icon, showMsg, statStrip, infoButton, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
 import { importButton } from './import-table.js';
 import { trailOf } from '../core/trail.js';
 
@@ -86,11 +86,10 @@ function _page() {
   const acts = (canAdd(d) ? button(d.add.label, { id: 'benNew', iconName: 'plus', variant: 'primary' }) : '') + importButton(d.import_action);
   const top = '<div id="benAdd"></div>';
   if (d.count === 0) return pageHead(_title(), '', acts) + top + card('', emptyState(d.empty_icon ?? 'users', d.empty_text, canAdd(d) ? button(d.add.label, { iconName: 'plus', data: { add: 'beneficiary' } }) : ''));
-  return pageHead(_title(), ' ', acts)
+  return pageHead(_title(), ' ', acts, [], { howSlot: 'benHow' })
     + top
     + '<div id="benTop"></div>'
     + toolbar(`<div class="search">${icon('search')}<input id="benQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(b.q)}"></div>`, '', { className: 'pay-filter' })
-    + '<div id="benHow"></div>'
     + '<div id="benList"></div>';
 }
 
@@ -104,7 +103,7 @@ function _paint() {
   if (el('benList') === null) return;
   el('benRoot').querySelector('.ph .sub').textContent = d.summary;
   el('benTop').innerHTML = statStrip(d.figures) + (d.note === '' || typeof d.note !== 'string' ? '' : warning(d.note, d.note_link ?? null));
-  el('benHow').innerHTML = disclosure(d.how);
+  el('benHow').innerHTML = infoButton(d.how);
   const columns = listColumns(d);
   const sort = b.sort ?? null;
   const rows = sortRecords(d.rows, sort);

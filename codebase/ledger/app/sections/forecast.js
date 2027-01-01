@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw, labelOf } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, toolbar, picker, statStrip, disclosure, card, cardHead, chip, message, emptyState, button, warning, listColumns, recordHead, recordCells } from '../core/ui.js';
+import { pageHead, toolbar, picker, statStrip, card, cardHead, chip, message, emptyState, button, warning, listColumns, recordHead, recordCells } from '../core/ui.js';
 
 const UNREADABLE = 'The server sent an answer the app could not read. Try again.';
 
@@ -36,12 +36,11 @@ export function forecastPage(s) {
   if (s.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading\u2026</p>');
   const d = s.data;
   if (d.list.rows.length === 0) return pageHead(d.title, d.sub) + card('', emptyState(d.empty_icon, d.empty_text));
-  return pageHead(d.title, d.sub)
+  return pageHead(d.title, d.sub, '', [], { how: d.how })
     + d.warnings.map(text => message('warn', text)).join('')
     + d.notes.map(note => warning(note.text, note.link)).join('')
     + statStrip(d.figures)
     + toolbar(picker('fcSpan', d.span.label, d.span.options, d.span.value), '', { className: 'fc-tools' })
-    + disclosure(d.how)
     + _accounts(d.list)
     + (d.days.length === 0 ? card('', emptyState('repeat', d.quiet_text)) : `<div class="card" id="fcDays">${cardHead(d.days_title)}${d.days.map(_day).join('')}</div>`);
 }

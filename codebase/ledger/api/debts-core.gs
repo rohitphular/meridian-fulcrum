@@ -304,6 +304,17 @@ function viewDebts_(params) {
         cost > 0 ? 'Interest and fees so far ' + tidy(cost, currency) + costSource : '',
       ].filter(function(part) { return part !== ''; }).join(' \u00b7 '),
       // Not sent on: what the order and the timeline are worked out from.
+      _end: money(owed, currency, 0),
+      _facts: [
+        { label: 'Type', text: subtype === undefined ? '' : textOf_(subtype.subtype_value) },
+        { label: 'Interest rate', text: rate === null ? '' : rateText_(rate) + '%' },
+        { label: 'Your share', text: share < 100 ? fieldText_(share) + '%' : '' },
+        { label: 'Repayments', text: schedules.length === 0 ? 'None set up' : schedules.length > 1 ? tidy(monthly, paidIn) + ' a month, ' + schedules.length + ' schedules' : monthly > 0 ? tidy(monthly, paidIn) + ' a month' : 'Not yet' },
+        { label: 'Last payment', text: hasEnd ? short(endOn) + ', ' + countText_(left, 'payment', 'payments') + ' left' : '' },
+        { label: 'Still to pay', text: hasEnd ? tidy(toPay, paidIn) : '' },
+        { label: 'Interest and fees so far', text: cost > 0 ? tidy(cost, currency) + costSource : '' },
+        { label: 'Recorded', text: schedules.length > 0 && repaid[id] !== true ? 'No repayment yet' : '' },
+      ].filter(function(fact) { return fact.text !== ''; }),
       _rate: rate, _hasEnd: hasEnd, _endOn: endOn, _ends: ends, _toCard: toCard,
     };
   }).sort(function(a, b) {
@@ -369,6 +380,9 @@ function viewDebts_(params) {
   const missing = Object.keys(noRate);
   const monthLabel = monthOption_(month).label;
   const words = accountWords_();
+  const plan = planCard_(accounts, recurring, display, today, money);
+  const actions = accountActions_().filter(function(action) { return DEBT_ACTIONS.indexOf(action.key) !== -1; })
+    .map(function(action) { return { key: action.key, label: action.label, icon: action.icon, section: action.section === undefined ? '' : action.section }; });
   const figure = function(key, label, amount, note) {
     return { key: key, label: label, amount: amountText_(amount), text: money(amount, display, 0), note: note };
   };
@@ -381,17 +395,17 @@ function viewDebts_(params) {
       display_currency: display,
       title:            'Debts',
       // One line of facts (0.46); the rules are behind the disclosure.
-      sub:              debts.length === 0 ? '' : screenFacts_([countText_(debts.length, 'debt', 'debts'), debts.length > 1 ? 'costliest first' : '']),
-      how:              screenHow_(debts.length === 0 ? [] : ['Costliest first.',
-        'Still to pay is every payment to the end, not the settlement figure.', cardsNote, timelineNote, reportAge.old ? '' : reportNote]),
+      sub:              debts.length === 0 ? '' : screenFacts_([countText_(debts.length, 'debt', 'debts'), debts.length > 1 && plan === null ? 'costliest first' : '']),
+      how:              screenHow_(debts.length === 0 ? [] : [plan === null ? 'Costliest first.' : 'In the order the plan pays them.',
+        'Still to pay is every payment to the end, not the settlement figure.', cardsNote, timelineNote, reportAge.old ? '' : reportNote]
+        .concat(plan === null || plan.meta === '' ? [] : ['The debt-free plan is ' + plan.meta + '.'])),
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
       note_link:        ratesLink_(),
       // A debt is an account under Liabilities: New debt and Edit open its form (0.77).
       add_action: { label: words.new_debt_title, icon: 'plus' },
       form:       { new_title: words.new_debt_title, edit_title: words.edit_title, add_label: words.add_debt_label },
-      actions:    accountActions_().filter(function(action) { return DEBT_ACTIONS.indexOf(action.key) !== -1; })
-        .map(function(action) { return { key: action.key, label: action.label, icon: action.icon, section: action.section === undefined ? '' : action.section }; }),
+      actions:    actions,
       figures: [
         figure('owed', 'Total owed', totalOwed, ''),
         Object.assign(figure('monthly', 'Monthly repayments', totalMonthly, monthlyNote), { detail: monthlyDetail }),
@@ -414,7 +428,9 @@ function viewDebts_(params) {
       }),
       // `planner` was 0.84's; a page kept from then draws nothing for null. The plan (plan-view.gs, 0.91).
       planner:    null,
-      plan:       planCard_(accounts, recurring, display, today, money),
+      plan:       plan,
+      // The one list the screen draws (debts-list.gs, 0.99).
+      list:       debtList_(plan, debts, actions),
       timeline: {
         show:  timelineRows.length > 0 || later.length > 0,
         title: 'When each debt ends',

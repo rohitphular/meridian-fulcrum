@@ -356,7 +356,7 @@ test('the name in the trail of a goal or a recurring one being edited opens it i
   await page.reload();
   await app.settled();
   await app.open('recurring');
-  await page.eval(`(() => { const all = document.getElementById('recAll'); all.open = true; all.querySelector('.row.tap').click(); })()`);
+  await page.eval(`(() => { const all = document.getElementById('recAll'); all.open = true; all.querySelector('.more-b').click(); })()`);
   await app.idle();
   const name = await page.eval(`document.querySelector('#recAll .row.tap.open .t').textContent.trim()`);
   await page.click('#recAll .row-acts button', 'Edit');

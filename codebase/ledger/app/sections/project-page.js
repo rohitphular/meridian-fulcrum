@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw, labelOf } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, statStrip, disclosure, card, cardHead, message, emptyState, button, warning, listColumns, recordHead, recordCells } from '../core/ui.js';
+import { pageHead, statStrip, card, cardHead, message, emptyState, button, warning, listColumns, recordHead, recordCells } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 import { briefRow } from './explore.js';
 
@@ -45,10 +45,9 @@ export function projectPage(p) {
   }
   if (p.status !== 'ok') return pageHead(title) + card('', '<p class="mut" role="status">Loading the project…</p>');
   const d = p.data;
-  return pageHead(d.name, d.sub, '', trailOf('projects', [{ label: d.name }], title))
+  return pageHead(d.name, d.sub, '', trailOf('projects', [{ label: d.name }], title), { how: d.how })
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + statStrip(d.figures)
-    + disclosure(d.how)
     + (d.categories.rows.length === 0 ? card('', emptyState(d.empty_icon, d.empty_text)) : `<div class="two prp-two">${_moneyTable(d.categories)}${_moneyTable(d.months)}</div>`)
     + (d.latest.rows.length === 0 ? '' : _latest(d.latest));
 }

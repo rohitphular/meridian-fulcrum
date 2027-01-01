@@ -94,7 +94,7 @@ test('Transactions draws the server\u2019s primary action as its primary button,
   assert.equal(screenActions({ actions: actions.slice(1) }).includes('class="primary"'), false);
   const source = sectionSource('transactions');
   assert.equal(/['"`>](New|Add) transaction|txAdd|txNew/.test(source), false);
-  assert.ok(source.includes("pageHead('Transactions', ' ', primaryAction(d), trailFromHome(state, 'transactions', 'Transactions'))"));
+  assert.ok(source.includes("pageHead('Transactions', ' ', primaryAction(d), trailFromHome(state, 'transactions', 'Transactions'), { how: d.how })"));
   // On a wide window it shares the title's row, at the right; on a phone it has a line of its own under the title.
   assert.ok(css.includes('.ph.ph-row{display:flex;align-items:center;justify-content:space-between;'));
   assert.ok(css.includes('@media(max-width:479px){.ph-t{flex-basis:100%}.ph-acts{flex:1 1 100%;justify-content:flex-start}.ph-acts>button{flex:1 1 auto}'));

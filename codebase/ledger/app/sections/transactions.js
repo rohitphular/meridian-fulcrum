@@ -3,7 +3,7 @@ import { state } from '../core/state.js';
 import { draw, fill, UNREADABLE } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, toolbar, card, message, emptyState, button, icon, showMsg, disclosure } from '../core/ui.js';
+import { pageHead, toolbar, card, message, emptyState, button, icon, showMsg } from '../core/ui.js';
 import { isOlder, heldText, showMonth } from '../core/months.js';
 import { newRequestId, startRepeat } from './add.js';
 import { bulkOffer, selecting, _rows, _only, chosenRows, stillThere, tickAll, selectionBar, bulkReadable, bulkChange, _pickDay } from './transactions-selection.js';
@@ -77,7 +77,7 @@ function _page() {
   const d = t.data;
   // The title with New transaction beside it; under it one row: the kind and
   // the search from the left, everything else the screen can do from the right.
-  return pageHead('Transactions', ' ', primaryAction(d), trailFromHome(state, 'transactions', 'Transactions'))
+  return pageHead('Transactions', ' ', primaryAction(d), trailFromHome(state, 'transactions', 'Transactions'), { how: d.how })
     + (selecting(d) ? selectionBar(d, state.selection) : '')
     + toolbar(`<select id="txKind" aria-label="Kind">${d.kinds.map(kind => `<option value="${esc(kind.kind_key)}"${kind.kind_key === d.filter.kind ? ' selected' : ''}>${esc(kind.kind_value)}</option>`).join('')}</select>` + spanChoice(d)
       + `<div class="search">${icon('search')}<input id="txQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(t.q)}"></div>`,
@@ -121,7 +121,6 @@ function _paint() {
       : d.filtered ? emptyState('search', d.empty_text)
       : emptyState('list', d.empty_text, held === '' ? primaryAction(d, '') : ''))
     + '</div>'
-    + disclosure(d.how)   // what the small print under an amount in another currency is (0.48); under the list, so no row moves down
     + (d.truncated ? `<p class="hint tx-more">${esc(d.truncated_text)}</p>` : '');
   if (selecting(d)) _syncSelection();
 }

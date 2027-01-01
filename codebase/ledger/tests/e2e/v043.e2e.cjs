@@ -9,7 +9,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openGroups, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
 const SAMPLES = path.resolve(__dirname, '../support/import');
 const WIDE = { width: 2000, height: 1100 };
@@ -100,8 +100,8 @@ test('a row in another currency keeps its own amount and says about what it was 
   assert.equal(row.small.length, 1);
   assert.match(row.small[0], /^\u2248 \u00a3[\d,]+\.\d\d$/);
   // Behind the disclosure over the list since 0.48, shut until asked for; no loose paragraph under the list.
-  assert.equal(await page.eval(`document.querySelector('#txList details.how .how-b').textContent.trim()`), 'Totals are in GBP. A row in another currency shows its own amount, with about what that was in GBP on its day under it.');
-  assert.equal(await page.eval(`document.querySelector('#txList details.how').open`), false);
+  assert.equal(await page.eval(`document.querySelector('#txRoot .ph details.how .how-b').textContent.trim()`), 'Totals are in GBP. A row in another currency shows its own amount, with about what that was in GBP on its day under it.');
+  assert.equal(await page.eval(`document.querySelector('#txRoot .ph details.how').open`), false);
   assert.equal(await page.eval(`document.querySelector('#txList .tx-conv')`), null);
   // A row in the display currency says nothing more.
   assert.equal(await page.eval(`[...document.querySelectorAll('#txList .row.tap')].find(r => r.textContent.includes('Market Hall')).querySelectorAll('.amt small').length`), 0);
@@ -269,13 +269,16 @@ test('an import preview on a phone shows each refused row\u2019s reason under th
 
 // ── Recurring: Not this one, Show Transactions; the month is kept ──────────
 
+// The dots beside a row of Recurring.
+const dots = row => app.page.eval(`document.querySelector('${row}').closest('.row-w').querySelector('.more-b').click()`);
+
 test('Not this one expects the occurrence again and Undo takes it back; Show Transactions opens that row; a phone shows a long line whole', attempt(() => app, async () => {
   const page = app.page;
   await size(page, DESKTOP);
   await app.open('recurring');
   const row = `.rec-list .row.tap[data-open$=":2026-12-01"]`;
-  await app.says(row, 'ecorded');
-  await page.click(row);
+  await openGroups(page);
+  await dots(row);
   await page.locate('.rec-list [data-act="unlink"]');
   assert.equal(await app.text('.rec-list [data-act="unlink"]'), 'Unlink');
   await page.eval(`document.querySelector('.rec-list [data-act="unlink"]').focus()`);
@@ -293,7 +296,8 @@ test('Not this one expects the occurrence again and Undo takes it back; Show Tra
 
   // Show Transactions on a recorded row: Transactions, with that row open and in sight.
   const rent = `.rec-list .row.tap[data-open$=":2026-12-02"]`;
-  await page.click(rent);
+  await openGroups(page);
+  await dots(rent);
   await page.locate('.rec-list [data-show]');
   assert.equal(await app.text('.rec-list [data-show]'), 'Transactions');
   await page.click('.rec-list [data-show]');
@@ -316,16 +320,16 @@ test('Undo in the message takes Not this one back', attempt(() => app, async () 
   await size(page, DESKTOP);
   await app.open('recurring');
   const row = `.rec-list .row.tap[data-open$=":2026-12-02"]`;
-  await app.says(row, 'ecorded');
+  await openGroups(page);
   // (The row may still be open from the test before.)
-  if (await page.eval(`document.querySelector('.rec-list [data-act="unlink"]') === null`)) await page.click(row);
+  if (await page.eval(`document.querySelector('.rec-list [data-act="unlink"]') === null`)) await dots(row);
   await page.click('.rec-list [data-act="unlink"]');
   await app.toast('is expected again for 2 Dec 2026');
   await app.idle();
   await page.press('Tab');
   assert.equal(await focused(page), '#msgAction', 'one Tab reaches Undo');
   await page.press('Enter');
-  await page.waitFor(`document.querySelector('${row}').textContent.includes('recorded')`, { message: 'the row to be recorded again' });
+  await page.waitFor(`document.querySelector('${row}').closest('.rec-item').querySelector('[data-confirm]') === null`, { message: 'the row to be recorded again' });
   assert.equal(app.calls('rematch_recurring').length, 1);
 }));
 

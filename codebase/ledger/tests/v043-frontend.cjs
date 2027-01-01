@@ -48,7 +48,7 @@ test('the list holds no column name, and the stylesheet alone decides by the win
   for (const word of ['Category', 'Account<', 'Amount<', 'Payee or description', 'Totals are in']) assert.equal(source.includes(word), false, word);
   assert.ok(source.includes("el('txList').classList.toggle('rt', columns !== '');"));
   // (The sentence about another currency is behind the disclosure since 0.48: the server's `how`.)
-  assert.ok(source.includes('disclosure(d.how)'));
+  assert.ok(source.includes('{ how: d.how }'));
   assert.equal(source.includes('tx-conv'), false);
   assert.equal(/innerWidth|matchMedia/.test(source), false);
   // Out of sight below 1280px; a grid from there.

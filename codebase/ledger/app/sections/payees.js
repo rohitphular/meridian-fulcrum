@@ -5,7 +5,7 @@ import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
 import { newRequestId } from './add.js';
 import { importButton } from './import-table.js';
-import { pageHead, toolbar, picker, card, chip, message, emptyState, button, icon, showMsg, disclosure, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
+import { pageHead, toolbar, picker, card, chip, message, emptyState, button, icon, showMsg, infoButton, badges, listColumns, recordHead, recordCells, sortRecords, nextSort } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 import { payeeForm, formWords } from './payees-form.js';
 import { viewOf, isFirstView, breakdownHtml, drawBreakdown } from './payees-views.js';
@@ -115,7 +115,7 @@ function _page() {
   const show = view === null || !Array.isArray(d.show?.options) ? '' : picker('payShow', d.show.label, d.show.options, view.key);
   const search = view !== null && view.kind !== 'list' ? ''
     : `<div class="search">${icon('search')}<input id="payQ" type="search" autocomplete="off" enterkeyhint="search" aria-label="${esc(d.search_label)}" placeholder="${esc(d.search_label)}" value="${esc(p.q)}"></div>`;
-  return pageHead(first ? _title(d) : view.label, ' ', acts, first ? [] : trailOf('payees', [{ label: view.label }], _title(d)))
+  return pageHead(first ? _title(d) : view.label, ' ', acts, first ? [] : trailOf('payees', [{ label: view.label }], _title(d)), { howSlot: 'payHow' })
     + '<div id="payAdd"></div>'
     + toolbar(show + search, '', { className: 'pay-filter' })
     + '<div id="payNotes"></div>'
@@ -147,7 +147,8 @@ function _paint() {
   if (el('payList') === null) return;
   const view = _shown();
   el('payRoot').querySelector('.ph .sub').textContent = d.summary;
-  el('payNotes').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report) + disclosure(d.how)
+  el('payHow').innerHTML = infoButton(d.how);
+  el('payNotes').innerHTML = (d.note === '' ? '' : message('warn', d.note)) + reportNote(d.report)
     + (view !== null && view.kind === 'list' && typeof view.note === 'string' && view.note !== '' ? `<p class="hint pay-note">${esc(view.note)}</p>` : '');
   // One of the sums: its bars and its table, with the width of the body.
   if (view !== null && view.kind !== 'list') {

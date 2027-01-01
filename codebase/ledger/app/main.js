@@ -1,6 +1,6 @@
 import { state } from './core/state.js';
 import { el, store } from './core/utils.js';
-import { icon, hideMsg, showMsg, showLoading, hideLoading, onLoadingCancel } from './core/ui.js';
+import { initInfo, icon, hideMsg, showMsg, showLoading, hideLoading, onLoadingCancel } from './core/ui.js';
 import { LedgerAPI } from './core/api.js';
 import { initNav, rowHolder, shutRowMenu, showSection, failCurrent, onOpen, redrawSection, onPlace, closeAll } from './core/nav.js';
 import { applyPlace, toRow, keepRow } from './core/places.js';
@@ -147,6 +147,7 @@ function init() {
   initPress();
   initCombo();
   initRowMenu(rowHolder, shutRowMenu);
+  initInfo(document);
   initMonths();
   initOffline();
   initAttention();
@@ -302,7 +303,7 @@ function init() {
     state.home = { status: 'idle', data: null, message: '' };
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null };
     // What is typed for the plan and not saved stays, and so does its whole list (0.97).
-    state.debts = { status: 'idle', data: null, message: '', open: null, planDraft: state.debts.planDraft ?? null, planAll: state.debts.planAll === true };
+    state.debts = { status: 'idle', data: null, message: '', open: null, planDraft: state.debts.planDraft ?? null, planAll: state.debts.planAll === true, endsOpen: state.debts.endsOpen === true };
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
     // The same view and period stay chosen, and so does the place in the view.
     state.insights = { ...state.insights, status: 'idle', data: null, message: '' };

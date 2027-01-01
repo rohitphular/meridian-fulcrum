@@ -3,7 +3,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el, esc } from '../core/utils.js';
-import { pageHead, statStrip, card, chip, message, emptyState, button, icon, facts, showMsg, badge, cardHead, progressBar, disclosure } from '../core/ui.js';
+import { pageHead, statStrip, card, chip, message, emptyState, button, icon, facts, showMsg, badge, cardHead, progressBar } from '../core/ui.js';
 import { trailOf } from '../core/trail.js';
 import { newRequestId } from './add.js';
 
@@ -84,9 +84,8 @@ export function goalsPage(g) {
   }
   // The title with New goal beside it (gone while the form is open), the
   // server's count of goals by state in one strip, then the goals.
-  return pageHead(d.title, d.sub, forming ? '' : button(d.add_label, { id: 'goalAdd', iconName: 'plus', variant: 'primary' }))
+  return pageHead(d.title, d.sub, forming ? '' : button(d.add_label, { id: 'goalAdd', iconName: 'plus', variant: 'primary' }), [], { how: d.how })
     + statStrip(d.figures, { className: 'goal-strip' })
-    + disclosure(d.how)
     + (forming ? _form(g, d) : '')
     + (d.goals.length === 0
       ? (forming ? '' : `<div class="card">${emptyState(d.icon, d.empty_text, button(d.add_label, { iconName: 'plus', data: { add: 'goal' } }))}</div>`)

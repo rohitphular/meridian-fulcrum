@@ -3,7 +3,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, PHONE, DESKTOP, openMenu } = require('./support/harness.cjs');
+const { start, attempt, assertSound, PHONE, DESKTOP, openMenu, openGroups } = require('./support/harness.cjs');
 
 let app;
 before(async () => { app = await start(); await app.signIn(); });
@@ -58,8 +58,8 @@ for (const size of [DESKTOP, PHONE]) {
 
 test('Debts, the debt plan (0.91): an extra and Enter, a refusal beside it, another order, a debt moved, given a date and left out, each from the keyboard\u2019s place', attempt(() => app, async () => {
   const page = app.page;
-  const names = () => page.eval(`[...document.querySelectorAll('#debtPlan .row.tap')].map(row => row.querySelector('.t').firstChild.textContent)`);
-  const act = async (name, key) => { await openMenu(page, '#debtPlan', name); await page.click(`#debtPlan .row-acts [data-act="${key}"]`); await app.settled(); };
+  const names = () => page.eval(`[...document.querySelectorAll('#debtList .row.tap')].map(row => row.querySelector('.t').firstChild.textContent)`);
+  const act = async (name, key) => { await openMenu(page, '#debtList', name); await page.click(`#debtList .row-acts [data-act="${key}"]`); await app.settled(); };
   for (const size of [DESKTOP, PHONE]) {
     await page.setViewport(size.width, size.height);
     await app.open('debts');
@@ -96,17 +96,21 @@ test('Debts, the debt plan (0.91): an extra and Enter, a refusal beside it, anot
     await page.eval(`(() => { const s = document.getElementById('planBy'); s.selectedIndex = s.options.length - 1; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await page.eval(`import('./core/nav.js').then(nav => nav.redrawSection())`);
     assert.equal(await page.eval(`(() => { const s = document.getElementById('planBy'); return s.selectedIndex === s.options.length - 1; })()`), true);
-    await page.click('#debtPlan [data-act="plan-by-yes"]');
-    await app.says('#debtPlan .badge', 'By ');
+    await page.click('#debtList [data-act="plan-by-yes"]');
+    await page.waitFor(`document.getElementById('planBy') === null && document.querySelector('#debtPlan[aria-busy]') === null`, { message: 'the month to be saved' });
     await app.settled();
+    // Kept or missed, the month is said when the debt is opened (0.99).
+    await page.click('#debtList .row.tap', before[1]);
+    await page.waitFor(`/Pay by|^By /m.test(document.getElementById('debtList').innerText)`, { message: 'the month it is to be clear by' });
     // Left out, and back in. The box of the same debt below has no menu open.
     await act(before[1], 'plan-out');
-    await app.says('#debtPlan', 'Not in the plan');
+    await openGroups(page);
+    await app.says('#debtList', 'Not in the plan');
     await act(before[1], 'plan-in');
-    await page.waitFor(`!document.getElementById('debtPlan').innerText.includes('Not in the plan')`);
+    await page.waitFor(`!document.getElementById('debtList').innerText.includes('Not in the plan')`);
     await act(before[1], 'plan-by');
-    await page.choose('#planBy', ''); await page.click('#debtPlan [data-act="plan-by-yes"]'); await app.settled();
-    await page.click('#debtRoot .debts .row.tap');
+    await page.choose('#planBy', ''); await page.click('#debtList [data-act="plan-by-yes"]'); await app.settled();
+    await openMenu(page, '#debtList');
     assert.equal(await page.eval(`document.querySelectorAll('#view .row-acts').length`), 1);
     await page.press('Escape');
     await page.fill('#planExtra', ''); await page.press('Enter'); await app.settled();

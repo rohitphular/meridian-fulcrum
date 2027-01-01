@@ -160,6 +160,8 @@ Pressed twice, or cut short, it does no harm: press it again, or sync again. To 
 - A debt with no exchange rate is not "all clear" on Home. A plan change made with no rate leaves the extra as it was typed. A debt that is shared is counted whole, and the plan says so.
 - What is typed for the plan, the month being chosen and the whole list stay through a change. Back from a list a link had narrowed returns to the list before it, and the menu opens Explore whole.
 
+0.99 cuts the words on Budget, Recurring and Debts by about three quarters: closed groups, two-line rows that say the rest when pressed, and
+how the figures are worked out behind an "i" beside every title (`api/debts-list.gs`, `api/recurring-groups.gs`, `app/style/ledger-brief.css`).
 0.98 keeps a narrowed list narrowed when the link above a form is pressed (0.97 dropped it; `tests/e2e/links.e2e.cjs`).
 
 Meant as it is: a repayment missed last month is not expected again by the plan, so the month it ends in slips and Home says "behind plan".

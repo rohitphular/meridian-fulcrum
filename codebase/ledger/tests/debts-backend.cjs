@@ -165,8 +165,8 @@ test('the four figures: total owed with E reducing it, monthly repayments with t
   assert.equal(figure(data, 'monthly').detail, '3% of expected income; £448 to credit card accounts is not counted: what is bought on them is already Spending');
   assert.deepEqual([figure(data, 'to_pay').note, figure(data, 'cost').note, figure(data, 'owed').note], ['debts with an end date', 'November 2026', '']);
   assert.deepEqual([data.month, data.today, data.display_currency, data.title, data.note], [MONTH, TODAY, 'GBP', 'Debts', '']);
-  assert.equal(data.sub, '5 debts \u00b7 costliest first');   // one line of facts (0.46); the rules are behind the disclosure
-  assert.deepEqual(data.how.lines.slice(0, 2), ['Costliest first.', 'Still to pay is every payment to the end, not the settlement figure.']);
+  assert.equal(data.sub, '5 debts');   // one line of facts (0.46); the rules are behind the disclosure
+  assert.deepEqual(data.how.lines.slice(0, 2), ['In the order the plan pays them.', 'Still to pay is every payment to the end, not the settlement figure.']);
 });
 
 test('cost of debt follows the chosen month; everything else is as of today', () => {

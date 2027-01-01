@@ -1,0 +1,59 @@
+/* Less on the page (0.99, SCREENS.md "A row"): the "i" beside a title, groups that start closed, and rows that say the rest when pressed.
+   Loaded after the other sheets and before ledger-phone.css. */
+
+/* ── The "i" ── Its words float over the page under the title, so nothing moves. */
+.ph{position:relative}
+.ph-h{display:flex;align-items:center;gap:2px;min-width:0}
+.ph-h>h1{min-width:0}
+.how.how-i{flex:none;align-self:center;width:44px;height:44px;margin:-8px 0}
+.ph-h>.how.how-i[open],.ph-i>.how.how-i[open],.card-h>.how.how-i[open]{margin:-8px 0}
+.ph-i:empty{display:none}
+.how-i>summary{display:grid;place-items:center;width:44px;height:44px;min-height:0;padding:0;margin:0;border-radius:50%;color:var(--muted)}
+.how-i>summary::before{display:none}
+.how-i>summary>.ic{width:18px;height:18px}
+.how-i[open]>summary{color:var(--accent-text)}
+.how-i>.how-b{position:absolute;z-index:30;top:calc(100% + 4px);left:0;width:min(560px,100%);max-height:60vh;overflow:auto;margin:0;padding:14px 16px;border:1px solid var(--hair-strong);border-radius:12px;background:var(--panel);box-shadow:var(--shadow);color:var(--ink);font-weight:400}
+.card-h:has(>.how-i){position:relative}
+.card-h:has(>.how-i)>h2{flex:0 1 auto}
+
+/* ── A group of rows ── */
+.grp{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:48px;padding:0 2px;border:0;border-top:1px solid var(--hair);border-radius:8px;background:none;color:var(--ink);font:600 var(--text-md)/1.3 var(--grotesk);text-align:left}
+.grp:first-child,.rt-head+.grp{border-top:0}
+.grp:hover{background:var(--row-hover)}
+/* The mark of what opens: it points at what is closed, and down once it is open. */
+.chev{flex:none;width:7px;height:7px;margin:0 5px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+[aria-expanded="true"]>.chev{transform:rotate(45deg) translate(-2px,-2px)}
+.grp-n{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.grp-m{margin-left:auto;color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.grp+.rec-item{border-top:0}
+.row-note{margin:0;padding:0 2px 12px;color:var(--muted);font-size:var(--text-md);overflow-wrap:anywhere}
+@media(min-width:720px){.row-note,.plan-use{padding-left:50px}}
+
+/* ── Recurring ── On a phone the tick of an item that is due stands where the others have their date. */
+@media(min-width:900px){.rec-d{display:none}}
+@media(max-width:899px){
+  .rec-item.is-due .datechip{visibility:hidden}
+  .rec-item .row-acts.due{position:absolute;left:-1px;top:50%;transform:translateY(-50%);width:44px;padding:0;margin:0}
+  .rec-item .row-acts.due>button{width:44px;height:44px;min-height:0;padding:0;gap:0;font-size:0;border-radius:50%;justify-content:center;flex:none;color:var(--accent-text)}
+  .rec-item .row-acts.due>button::after{content:"";position:absolute;inset:-2px}
+}
+
+/* ── Budget ── A category is its name, what is left and its bar; pressed, its subcategories stand under it. */
+.bud-end{flex:none;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.bud-sub>.bud-end{font-weight:400;margin-right:27px}
+.bud:not(.bud-sub)>.body>.m{padding-left:28px}
+@media(max-width:1279px){
+  .row.bud{flex-wrap:wrap;gap:6px 10px;padding-block:10px}
+  .row.bud>.amt{flex:1 0 100%}
+  .row.bud.bud-sub>.amt{padding-left:28px}
+}
+@media(min-width:1280px){
+  .bud-end{display:none}
+  .rt.rt-budget .rt-head,.rt.rt-budget .row.bud{padding-right:30px;position:relative}
+  .rt.rt-budget .bud>.chev{position:absolute;right:8px;top:calc(50% - 4px)}
+}
+@media(max-width:719px){.wide-only,.bud-side>.card:has(.bud-none):not(:has(.list)){display:none}}
+
+/* ── Debts ── */
+.plan-use{padding-bottom:12px}
+#debtPlan #planAll{margin-top:4px}

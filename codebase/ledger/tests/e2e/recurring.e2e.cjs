@@ -13,7 +13,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openGroups, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
 const SAMPLES = path.resolve(__dirname, '../support/import');
 const SHOTS = process.env.LEDGER_E2E_SHOTS ?? '';
@@ -62,17 +62,20 @@ const served = (month = MONTH) => JSON.parse(JSON.stringify(ctx().viewRecurring_
 const waiting = () => JSON.parse(JSON.stringify(ctx().viewAttention_().data));
 const transactions = () => ctx().liveRows_(ctx().readTransactions_());
 
-// What the Recurring list shows, row by row: its key, its badge, whether Confirm and Skip are offered.
+// What the Recurring list shows, row by row: its key, its group (0.99) and badge, whether Confirm and Skip are offered.
 const shown = page => page.eval(`[...document.querySelectorAll('#recRoot .row.tap[data-open]')].filter(row => !row.dataset.open.startsWith('all:')).map(row => {
-  const acts = row.nextElementSibling !== null && row.nextElementSibling.classList.contains('row-acts') ? row.nextElementSibling : null;
-  return { key: row.dataset.open, badge: row.querySelector('.fl .badge')?.textContent ?? '', small: row.querySelector('.amt small')?.textContent ?? '',
-    confirm: acts !== null && acts.querySelector('[data-confirm]') !== null, skip: acts !== null && acts.querySelector('[data-act="skip"]') !== null };
+  const item = row.closest('.rec-item'); let head = item; while (head !== null && !head.matches('.grp')) head = head.previousElementSibling;
+  return { key: row.dataset.open, group: head?.querySelector('.grp-t').textContent ?? '', badge: row.querySelector('.t .badge')?.textContent ?? '', small: row.querySelector('.amt small')?.textContent ?? '',
+    confirm: item.querySelector('[data-confirm]') !== null };
 })`);
 const rowOf = (rows, key) => rows.find(row => row.key === key);
 const figure = (page, label) => page.eval(`[...document.querySelectorAll('#recRoot .rec-figures dt')].find(dt => dt.textContent === ${JSON.stringify(label)})?.parentElement.querySelector('dd b')?.textContent ?? ''`);
 const bell = page => page.eval(`(() => { const b = document.getElementById('attentionBell'); return b.hidden ? '' : (b.querySelector('b')?.textContent ?? ''); })()`);
 const press = (page, selector) => page.click(selector);
-const badgeIs = (page, key, label) => page.waitFor(`(document.querySelector('#recRoot [data-open="${key}"] .fl .badge')?.textContent ?? '') === ${JSON.stringify(label)}`, { message: `the row to be marked "${label}"` });
+const badgeIs = (page, key, label) => page.waitFor(`(document.querySelector('#recRoot [data-open="${key}"] .t .badge')?.textContent ?? '') === ${JSON.stringify(label)}`, { message: `the row to be marked "${label}"` });
+const groupIs = (page, key, title) => page.waitFor(`(() => { let head = document.querySelector('#recRoot [data-open="${key}"]')?.closest('.rec-item') ?? null; while (head !== null && !head.matches('.grp')) head = head.previousElementSibling; return head?.querySelector('.grp-t').textContent === ${JSON.stringify(title)}; })()`, { message: `the row to be under "${title}"` });
+// Opens a row's menu, in whichever group it is.
+const openActs = async (page, key) => { await openGroups(page); if (await page.eval(`document.querySelector('#recRoot [data-open="${key}"]').closest('.rec-item').querySelector('.row-acts:not(.due)') === null`)) await page.click(`#recRoot .row-w:has([data-open="${key}"]) .more-b`); };
 // Opens a row unless it is open already.
 const openRow = async (page, key) => { if (await page.eval(`document.querySelector('#recRoot [data-open="${key}"]').getAttribute('aria-expanded') !== 'true'`)) await page.click(`#recRoot [data-open="${key}"]`); };
 
@@ -89,17 +92,20 @@ test('after a first import, what was already paid is recorded: no Confirm that w
   assert.ok(count > 50, 'the sample transactions were imported');
 
   await app.open('recurring');
+  await openGroups(page);
   await app.says('#recRoot', 'Rent');
   const server = served();
   const rows = await shown(page);
   // The page shows each occurrence as the server describes it.
-  assert.deepEqual(rows.map(row => [row.key, row.badge, row.confirm]), server.rows.map(row => [row.key, row.badge === null ? '' : row.badge.label, row.confirm !== null]));
+  const at = key => server.rows.find(row => row.key === key);
+  assert.deepEqual(rows.map(row => row.key), server.groups.flatMap(group => group.rows));
+  assert.deepEqual(rows.map(row => [row.key, row.group, row.badge, row.confirm]), server.groups.flatMap(group => group.rows.map(key => [key, group.title, at(key).flag === null ? '' : at(key).flag.label, at(key).confirm !== null])));
   // The rent, the loan, the council tax and the broadband were in the imported transactions: recorded, and nothing to press.
   const recorded = server.rows.filter(row => row.badge !== null && row.badge.label === 'recorded');
   assert.deepEqual(recorded.map(row => row.name), ['Rent', 'Car loan instalment', 'Council tax', 'Broadband']);
   for (const row of recorded) {
     const on = rowOf(rows, row.key);
-    assert.deepEqual([on.badge, on.confirm, on.skip, on.small.startsWith('actual ')], ['recorded', false, false, true], row.name);
+    assert.deepEqual([on.group, on.badge, on.confirm], ['Done', '', false], row.name);
   }
   // Confirm is offered exactly where nothing was recorded: the two swimming lessons that have passed.
   assert.deepEqual(rows.filter(row => row.confirm).map(row => row.key), server.rows.filter(row => row.confirm !== null).map(row => row.key));
@@ -146,12 +152,13 @@ test('Skip leaves one occurrence out of the list, the figures and the bell; Undo
   const skip = `#recRoot [data-act="skip"][data-id="${lesson.id}"][data-date="2026-12-12"]`;
   // Only Confirm stands beside a row without a tap (0.46): Skip is with the rest of what can be done, on the opened row.
   assert.equal(await page.eval(`document.querySelector(${JSON.stringify(skip)}) === null`), true);
-  await openRow(page, lesson.key);
+  await openActs(page, lesson.key);
   await press(page, skip);
   await app.toast('Skipped Swimming lesson for 12 Dec 2026');
   await page.waitFor(`document.querySelectorAll('#recRoot [data-confirm]').length === 1`, { message: 'the skipped row to lose Confirm' });
+  await openGroups(page);
   let on = rowOf(await shown(page), lesson.key);
-  assert.deepEqual([on.badge, on.confirm, on.skip, on.small], ['skipped', false, false, 'not expected']);
+  assert.deepEqual([on.group, on.badge, on.confirm], ['Done', 'skipped', false]);
   // The sentence about it is with the rest of how the figures are worked out (0.46), and the subtitle counts it.
   await page.waitFor(`(document.querySelector('#recRoot details.how')?.textContent ?? '').includes('1 skipped in December 2026 is left out of the figures.')`, { message: 'the disclosure to say one is skipped' });
   assert.match(await app.text('#view .ph .sub'), /1 skipped/);
@@ -162,13 +169,14 @@ test('Skip leaves one occurrence out of the list, the figures and the bell; Undo
   // The toast has gone by now or not: either way the row itself can undo it.
   await openRow(page, lesson.key);
   await app.says('#recRoot', 'Skipped: it is not expected this time');
+  await openActs(page, lesson.key);
   await press(page, `#recRoot [data-act="unskip"][data-id="${lesson.id}"]`);
   await app.toast('Swimming lesson is expected again for 12 Dec 2026.');
   await page.waitFor(`document.querySelectorAll('#recRoot [data-confirm]').length === 2`, { message: 'Confirm to come back' });
   assert.equal(served().rows.find(row => row.key === lesson.key).status, 'due');
 
   // Undo in the toast does the same.
-  await openRow(page, lesson.key);
+  await openActs(page, lesson.key);
   await press(page, skip);
   await app.toast('Skipped Swimming lesson for 12 Dec 2026');
   await page.waitFor(`document.querySelectorAll('#recRoot [data-confirm]').length === 1`, { message: 'the skipped row to lose Confirm' });
@@ -180,7 +188,7 @@ test('Skip leaves one occurrence out of the list, the figures and the bell; Undo
   // A commitment that is skipped is taken out of Commitments, and put back when it is expected again.
   const card = served().rows.find(row => row.name === 'Card payment');
   assert.equal(await figure(page, 'Commitments'), '\u00a31,695');
-  await openRow(page, card.key);
+  await openActs(page, card.key);
   await press(page, `#recRoot [data-act="skip"][data-id="${card.id}"]`);
   await app.toast('Skipped Card payment for 20 Dec 2026');
   await badgeIs(page, card.key, 'skipped');
@@ -190,10 +198,10 @@ test('Skip leaves one occurrence out of the list, the figures and the bell; Undo
   assert.ok(Number(without.amount) < 1695, 'the skipped payment is out of Commitments');
   assert.equal(waiting().items.some(item => item.text.includes('Card payment')), false, 'a skipped payment is not due');
   assert.equal(await bell(page), String(waiting().count));
-  await openRow(page, card.key);
+  await openActs(page, card.key);
   await press(page, `#recRoot [data-act="unskip"][data-id="${card.id}"]`);
   await app.toast('Card payment is expected again for 20 Dec 2026.');
-  await badgeIs(page, card.key, 'upcoming');
+  await groupIs(page, card.key, 'Later this month');
   assert.equal(await figure(page, 'Commitments'), '\u00a31,695');
   assert.equal(await bell(page), '2');
 }));
@@ -228,8 +236,9 @@ test('a transaction that may already be the one: Confirm warns in the server\u20
   await page.waitFor(`document.querySelector('[data-section="recurring"][aria-current="page"]') !== null`, { message: 'Recurring to be shown again' });
   await app.settled(page);
   await page.waitFor(`document.querySelector('#recRoot [data-confirm="${lesson.key}"]') === null`, { message: 'the confirmed row to lose Confirm' });
+  await openGroups(page);
   const on = rowOf(await shown(page), lesson.key);
-  assert.deepEqual([on.badge, on.confirm, on.small], ['done', false, 'actual \u00a312.00']);
+  assert.deepEqual([on.group, on.confirm], ['Done', false]);
   assert.equal(transactions().length, count, 'no second transaction was saved');
   assert.equal(String(transactions().find(row => String(row.id) === made.data.id).recurring_id), lesson.id);
   // One fewer lesson is waiting.

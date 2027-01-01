@@ -179,7 +179,7 @@ test('the bars of one card have tracks of one length, text under a title and on 
     await size(one);
     for (const section of ['accounts', 'budget']) {
       await app.open(section); await app.settled();
-      const tracks = await page.eval(`[...document.querySelectorAll('.meters')].map(list => [...new Set([...list.querySelectorAll('.bar')].map(bar => Math.round(bar.getBoundingClientRect().width)))])`);
+      const tracks = await page.eval(`[...document.querySelectorAll('.meters')].filter(list => list.getClientRects().length > 0).map(list => [...new Set([...list.querySelectorAll('.bar')].map(bar => Math.round(bar.getBoundingClientRect().width)))])`);
       assert.ok(tracks.length > 0 && tracks.every(card => card.length === 1 && card[0] > 60), `${section} at ${one.width}: ${JSON.stringify(tracks)}`);
     }
     await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'settings:rates' } }))`); await app.settled();
@@ -197,11 +197,10 @@ test('every screen has its parts in one order, and one main action, first', atte
     await size(one);
     for (const section of ['transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']) {
       await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: '${section}', exact: true } }))`); await app.settled();
-      const seen = await page.eval(`(() => { const tops = {}; for (const [name, selector] of Object.entries({ title: '#view h1', figures: '#view .strip', find: '#view .tools:not(.exp-tools,.bud-set) .tools-l', how: '#view .how', list: '#view .card, #view .goals, #view .cat-tree' })) {
-        const node = [...document.querySelectorAll(selector)].find(n => n.getClientRects().length > 0 && !(name === 'how' && n.closest('.card'))); if (node) tops[name] = node.getBoundingClientRect().top; }
+      const seen = await page.eval(`(() => { const tops = {}; for (const [name, selector] of Object.entries({ title: '#view h1', figures: '#view .strip', find: '#view .tools:not(.exp-tools,.bud-set) .tools-l', list: '#view .card, #view .goals, #view .cat-tree' })) {
+        const node = [...document.querySelectorAll(selector)].find(n => n.getClientRects().length > 0); if (node) tops[name] = node.getBoundingClientRect().top; }
         const acts = [...document.querySelectorAll('#view .ph-acts>button')].filter(b => b.getClientRects().length > 0).map(b => b.classList.contains('primary')); return { tops, acts }; })()`);
-      if (section === 'transactions') delete seen.tops.how;   // under its list (SCREENS.md)
-      const order = ['title', 'figures', 'find', 'how', 'list'].filter(name => name in seen.tops), tops = order.map(name => seen.tops[name]);
+      const order = ['title', 'figures', 'find', 'list'].filter(name => name in seen.tops), tops = order.map(name => seen.tops[name]);
       assert.deepEqual(tops, tops.slice().sort((a, b) => a - b), `${section} at ${one.width}: ${JSON.stringify(seen.tops)}`);
       assert.ok(seen.acts.filter(Boolean).length <= 1 && (seen.acts.indexOf(true) <= 0), `${section}: the main action is first`);
     }

@@ -11,7 +11,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, TODAY, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openGroups, TODAY, PHONE, DESKTOP } = require('./support/harness.cjs');
 const { importSamples } = require('./support/samples-import.cjs');
 
 const SECTIONS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
@@ -211,16 +211,18 @@ test('Recurring with keys alone: the fold of everything stays open on a row, a r
   assert.equal(await page.eval(`document.activeElement.matches('#recAll .row.tap[aria-expanded="true"]')`), true, `the keyboard is on ${await focused()}`);
 
   // Edit: the form takes the keyboard; Escape gives it back to the row whose menu it was in (0.89).
+  if (await page.eval(`document.querySelector('#recAll .row-acts') === null`)) { await tabTo('#recAll .more-b', { most: 2 }); await page.press('Enter'); await page.waitFor(`document.querySelector('#recAll .row-acts') !== null`); }
   await tabTo('#recAll [data-act="edit"]', { most: 4 });
   await page.press('Enter');
   await page.waitFor('document.activeElement?.id === "recName"', { message: 'the form to take the keyboard' });
   assert.equal(await page.eval(`(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= document.querySelector('.top').getBoundingClientRect().bottom && r.bottom <= innerHeight; })()`), true, 'the field with the keyboard is in sight');
   await page.press('Escape');
   await page.waitFor('document.getElementById("recForm") === null', { message: 'the form to close' });
-  assert.equal(await page.eval(`document.activeElement.matches('#recAll .row.tap')`), true, `the keyboard is on ${await focused()}`);
+  assert.equal(await page.eval(`document.activeElement.matches('#recAll .more-b, #recAll .row.tap')`), true, `the keyboard is on ${await focused()}`);
 
   // A change, saved with Enter from its field.
-  await page.press('Enter');
+  await tabTo('#recAll .row.tap', { text: 'Swimming lesson' });
+  if (await page.eval(`document.querySelector('#recAll .row-acts') === null`)) { await tabTo('#recAll .more-b', { most: 2 }); await page.press('Enter'); await page.waitFor(`document.querySelector('#recAll .row-acts') !== null`); }
   await tabTo('#recAll [data-act="edit"]', { most: 4 });
   await page.press('Enter');
   await page.waitFor('document.activeElement?.id === "recName"');
@@ -238,6 +240,7 @@ test('Recurring with keys alone: the fold of everything stays open on a row, a r
   await fromTop();
   await tabTo('#recAll .row.tap', { text: 'Swimming lesson' });
   if (await page.eval(`document.activeElement.getAttribute('aria-expanded') !== 'true'`)) await page.press('Enter');
+  if (await page.eval(`document.querySelector('#recAll .row-acts') === null`)) { await tabTo('#recAll .more-b', { most: 2 }); await page.press('Enter'); await page.waitFor(`document.querySelector('#recAll .row-acts') !== null`); }
   await tabTo('#recAll [data-act="edit"]', { most: 4 });
   await page.press('Enter');
   await page.waitFor('document.activeElement?.id === "recName"');
@@ -317,8 +320,9 @@ test('a debt repayment that is due is confirmed with keys alone, through its for
   const sent = app.calls('create_transaction').at(-1).body;
   assert.deepEqual([sent.subcategory_key, sent.from_amount, sent.to_account_id], ['debt-repayment', '60.00', id('Car Loan')]);
   assert.notEqual(await focused(), 'the page', 'after the save');
+  await openGroups(page);
   const row = await page.eval(`[...document.querySelectorAll('.rec-item')].find(item => item.textContent.includes('Loan overpayment')).innerText.replace(/\\s+/g, ' ')`);
-  assert.match(row, /Done \u00a360\.00 actual \u00a360\.00/);
+  assert.match(row, /\u00a360\.00/);
   assert.equal(await page.eval(`[...document.querySelectorAll('.rec-item')].find(item => item.textContent.includes('Loan overpayment')).querySelector('[data-confirm]')`), null, 'nothing is left to confirm on it');
 }));
 

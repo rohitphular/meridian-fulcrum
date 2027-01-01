@@ -282,10 +282,32 @@ function lookOver(heading = true) {
 // The places of the menu that have more than one screen, by the first of them (app/sections/sections.js, GROUPS).
 const PLACES = { budget: ['recurring', 'forecast', 'goals'], debts: ['owed'], insights: ['explore'], accounts: ['payees', 'beneficiaries', 'projects', 'categories', 'settings'] };
 
+// Brings the row whose words include `name` on screen (0.99): a long list starts as closed groups, or stops at a few
+// rows with "Show all", so what holds the row is opened first, the way a person would.
+async function reveal(page, list, name = '') {
+  const FOUND = `[...document.querySelectorAll(${JSON.stringify(list + ' .row')})].some(row => row.matches('.tap:not(.grp)') && row.textContent.includes(${JSON.stringify(name)}))`;
+  await page.waitFor(`document.querySelector(${JSON.stringify(list)}) !== null`, { message: list });
+  for (let tries = 0; tries < 8 && !(await page.eval(FOUND)); tries++) {
+    const pressed = await page.eval(`(() => { const shut = document.querySelector('#view .grp[aria-expanded="false"], #view [data-group][aria-expanded="false"], #view #planAll[aria-expanded="false"]'); if (shut === null) return false; shut.click(); return true; })()`);
+    if (!pressed) break;
+    await new Promise(done => setTimeout(done, 60));
+  }
+  await page.waitFor(FOUND, { message: `the row ${name}` });
+}
+
+// Opens every closed group of the screen in front, and a list that stops at a few rows, for a test that reads all of it.
+async function openGroups(page) {
+  for (let tries = 0; tries < 60; tries++) {
+    const pressed = await page.eval(`(() => { const shut = document.querySelector('#view [data-group][aria-expanded="false"], #view #planAll[aria-expanded="false"]'); if (shut === null) return false; shut.click(); return true; })()`);
+    if (!pressed) return;
+    await new Promise(done => setTimeout(done, 30));
+  }
+}
+
 async function openMenu(page, list, name = '') {
   const MENU = `document.querySelector('#view .row-acts[data-floating]')`;
-  await page.waitFor(`[...document.querySelectorAll(${JSON.stringify(list + ' .row.tap')})].some(row => row.textContent.includes(${JSON.stringify(name)}))`, { message: `the row ${name}` });
-  await page.eval(`(() => { const row = [...document.querySelectorAll(${JSON.stringify(list + ' .row.tap')})].find(node => node.textContent.includes(${JSON.stringify(name)}));
+  await reveal(page, list, name);
+  await page.eval(`(() => { const row = [...document.querySelectorAll(${JSON.stringify(list + ' .row.tap:not(.grp)')})].find(node => node.textContent.includes(${JSON.stringify(name)}));
     row.scrollIntoView({ block: 'center', behavior: 'instant' }); const own = row.closest('.row-w')?.querySelector('.more-b') ?? row; if (own.getAttribute('aria-expanded') !== 'true') own.click(); })()`);
   await page.waitFor(`${MENU} !== null`, { message: `the menu of ${name}` });
 }
@@ -320,4 +342,4 @@ function attempt(getApp, body) {
   };
 }
 
-module.exports = { start, attempt, assertSound, openMenu, lookOver, until, TODAY, PHONE, TABLET, DESKTOP, WIDE, PIN, CODE, ARTIFACTS, EXPECTED_OUTSIDE };
+module.exports = { start, attempt, assertSound, openMenu, openGroups, reveal, lookOver, until, TODAY, PHONE, TABLET, DESKTOP, WIDE, PIN, CODE, ARTIFACTS, EXPECTED_OUTSIDE };

@@ -10,7 +10,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openGroups, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
 const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'];
 const TONES = ['b-neutral', 'b-positive', 'b-warning', 'b-danger', 'b-info'];
@@ -59,6 +59,7 @@ test('every screen draws its figures with the one strip: a label, a value and at
   for (const size of [DESKTOP, PHONE]) {
     for (const key of SCREENS) {
       await at(app, size, key);
+      await openGroups(page);
       const now = await page.call(parts);
       const where = `${key} at ${size.width}px`;
       assert.equal(now.old, 0, where + ': a summary of its own, or something 0.46 removed');
@@ -98,7 +99,8 @@ test('no column mixes whole units with two decimals: every amount down a list ha
   const page = app.page;
   const money = /[\u00a3\u20b9$\u20ac]/;
   let checked = 0;
-  for (const [key, list] of [['transactions', '#txList'], ['accounts', '#accRoot'], ['budget', '#view .rt-budget'], ['debts', '#view'], ['recurring', '#recRoot .rec-list'], ['payees', '#payList'], ['beneficiaries', '#benList'], ['goals', '#view']]) {
+  // (Debts and a phone's Budget are in whole pounds all the way down since 0.99: the pence are in what a row says when it is pressed.)
+  for (const [key, list] of [['transactions', '#txList'], ['accounts', '#accRoot'], ['budget', '#view .rt-budget'], ['recurring', '#recRoot .rec-list'], ['payees', '#payList'], ['beneficiaries', '#benList'], ['goals', '#view']]) {
     await at(app, DESKTOP, key);
     const columns = await page.eval(`(${columnsOfMoney})(${JSON.stringify(list)})`);
     for (const [name, values] of Object.entries(columns)) {
@@ -151,6 +153,7 @@ test('Payees, Beneficiaries, Recurring and Budget are read under a row of headin
   for (const [key, table] of Object.entries(TABLES)) {
     for (const size of [DESKTOP, { width: 1440, height: 900 }, { width: 2000, height: 1100 }]) {
       await at(app, size, key);
+      await openGroups(page);
       const now = await page.eval(`(${tableOf})(${JSON.stringify(table.root)})`);
       const where = `${key} at ${size.width}px`;
       assert.equal(now.head, true, where + ': no row of headings');
@@ -205,6 +208,7 @@ test('what explains a screen is behind the one disclosure, shut until asked for;
     // (Home's two sentences of money and Accounts' small print are figures, said in words; they stay on the page.)
     for (const key of ['transactions', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories']) {
       await at(app, size, key);
+      await openGroups(page);
       const now = await page.call(parts);
       const where = `${key} at ${size.width}px`;
       assert.deepEqual(now.prose, [], where + ': explanation on the page');
@@ -252,10 +256,10 @@ test('one badge and one card header: every badge is one of five tones and one si
   assert.equal(boxes.size, 1, 'badges of more than one size or radius: ' + [...boxes].join(' | '));
 }));
 
-test('cards that share a row share its height, and a row of cards is filled: Accounts, Debts and a view of Payees', attempt(() => app, async () => {
+test('cards that share a row share its height, and a row of cards is filled: Accounts and a view of Payees', attempt(() => app, async () => {
   const page = app.page;
   for (const size of [DESKTOP, { width: 2000, height: 1100 }]) {
-    for (const [key, selector] of [['accounts', '#accRoot .cols > .card'], ['debts', '#view .debts > .card'], ['payees', '#payList .pay-view > .card']]) {
+    for (const [key, selector] of [['accounts', '#accRoot .cols > .card'], ['payees', '#payList .pay-view > .card']]) {
       await at(app, size, key);
       // (The sums of Payees are views of their own since 0.55: the bars and the table of one stand side by side.)
       if (key === 'payees') { await page.choose('#payShow', 'type'); await app.settled(); }
@@ -281,6 +285,7 @@ test('the bar at the top is the same height on every screen, and what stands at 
     const seen = [];
     for (const key of SCREENS) {
       await at(app, size, key);
+      await openGroups(page);
       const now = await page.call(parts);
       seen.push([key, now.top.height, now.top.theme, now.top.picker]);
     }

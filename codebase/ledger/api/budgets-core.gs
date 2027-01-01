@@ -126,6 +126,7 @@ function viewBudget_(params) {
   const exact = function(amount) { return money(amount, display); };
   // A summary figure: whole units.
   const whole = function(amount) { return money(amount, display, 0); };
+  const round = function(amount) { return Math.abs(amount) > 0 && Math.abs(amount) < 1 ? exact(amount) : whole(amount); };
   const categories = categoryIndex_(), icons = categoryIcons_(categories);
   const accountOf = {};
   readAccounts_().forEach(function(row) { accountOf[String(row.id)] = row; });
@@ -217,6 +218,9 @@ function viewBudget_(params) {
       bar_percent: !has ? '' : used.toFixed(2),
       // The line as a row of the table (0.46): its line on a phone, its cells
       // under the headings of a wide window, and its bar at every width.
+      // One short fact under the name, and what ends the row on a phone (0.99). Under a unit the pennies are said.
+      short:       has ? exact(spent) + ' of ' + exact(target) : shareText,
+      end_text:    !has ? round(shown) : over ? round(spent - target) + ' over' : round(target - spent) + ' left',
       line:        has ? exact(spent) + ' of ' + exact(target) + ' \u00b7 ' + (over ? exact(spent - target) + ' over' : exact(target - spent) + ' left') : exact(shown) + ' \u00b7 ' + shareText,
       cells: {
         // A subcategory says its target's notes here (0.62), a category what no target covers.
@@ -352,11 +356,16 @@ function viewBudget_(params) {
       empty_text: budgets.length === 0 ? 'Nothing spent in ' + monthLabel + ' and no targets yet. Choose a subcategory above and set the first one.'
                                        : 'Nothing spent in ' + monthLabel + ', and no target applies to it.',
       empty_icon: BUDGET_EMPTY_ICON,
+      // The button over the list: every category opened, or closed (0.99).
+      fold:       groups.length < 2 ? null : { title: 'By category', open: 'Open all', close: 'Close all' },
       groups:     groups.map(function(group) {
         const sent = line(group.key, group.name, roundMoney_(group.spent), group.target === null ? null : roundMoney_(group.target), '', roundMoney_(group.targeted));
         // The category's icon, on its own line only (0.68).
         sent.icon = Object.prototype.hasOwnProperty.call(icons, group.key) ? icons[group.key] : NO_ICON;
         sent.rows = group.rows;
+        // What is over inside a category that is not is said on its line, which is all a closed one shows (0.99).
+        const over = group.rows.filter(function(row) { return row.over; }).length;
+        sent.alert = over > 0 && !sent.over ? screenBadge_(over + ' over', 'danger') : null;
         return sent;
       }),
       beneficiaries: {

@@ -16,7 +16,7 @@
 const path = require('node:path');
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, TODAY, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openGroups, assertSound, TODAY, DESKTOP } = require('./support/harness.cjs');
 const { importSamples } = require('./support/samples-import.cjs');
 
 const SAMPLES = path.join(__dirname, '..', 'support', 'import');
@@ -156,6 +156,7 @@ test('Budget in columns: a badge stands beside its name, never under it, at 1280
   const page = app.page;
   for (const width of [1280, 1440, 1800]) {
     await at({ width, height: 900 }, 'budget');
+    await openGroups(page);
     const rows = await page.eval(`[...document.querySelectorAll('#view .rt-budget .bud')].map(row => { const t = row.querySelector('.body > .t'), b = t.querySelector('.badge');
       const name = document.createRange(); name.selectNodeContents(t.firstChild); const first = name.getClientRects()[0];
       return { words: t.textContent.trim(), badge: b !== null, level: b === null ? true : Math.abs((b.getBoundingClientRect().top + b.getBoundingClientRect().bottom) / 2 - (t.getBoundingClientRect().top + t.getBoundingClientRect().bottom) / 2) <= 3,

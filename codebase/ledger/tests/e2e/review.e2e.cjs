@@ -12,7 +12,7 @@
 'use strict';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { start, attempt, assertSound, TODAY, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openGroups, assertSound, TODAY, PHONE, DESKTOP } = require('./support/harness.cjs');
 const { importSamples } = require('./support/samples-import.cjs');
 
 const WIDE = { width: 1800, height: 1000 };
@@ -91,9 +91,10 @@ test('the strip of figures is one height on every screen from 1280px, with notes
 
 test('Recurring at 1280px cuts no name, category or account short; every row is one height and ends with its amount beside the dots', attempt(() => app, async () => {
   await at(DESKTOP, 'recurring');
+  await openGroups(app.page);
   const seen = await app.page.eval(`(() => {
     const box = node => node.getBoundingClientRect();
-    const rows = [...document.querySelectorAll('#view .rt .rec-item:not(.open) > .row')];
+    const rows = [...document.querySelectorAll('#view .rt .rec-item:not(.open) .row')];
     const head = [...document.querySelectorAll('#view .rt-head *')].find(node => node.children.length === 0 && node.textContent.trim() === 'Status');
     return {
       rows: rows.length,
@@ -102,7 +103,7 @@ test('Recurring at 1280px cuts no name, category or account short; every row is 
       gaps: [...new Set(rows.map(row => Math.round(box(row.querySelector('.more')).left - box(row.querySelector('.amt')).right)))],
       ends: [...new Set(rows.map(row => Math.round(box(row.querySelector('.amt')).right)))],
       status: head ? [Math.round(box(head).left), Math.round(box(head).right)] : null,
-      confirm: [...document.querySelectorAll('#view .rec-item:not(.open) > .row-acts.due button')].map(node => [Math.round(box(node).left), Math.round(box(node).right)]),
+      confirm: [...document.querySelectorAll('#view .rec-item:not(.open) .row-acts.due button')].map(node => [Math.round(box(node).left), Math.round(box(node).right)]),
       over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   })()`);

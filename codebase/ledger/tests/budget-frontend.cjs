@@ -70,15 +70,37 @@ test('Budget is a section between Accounts and Debts, a month screen, with an ic
   assert.deepEqual([entry.label, entry.month, entry.icon, hasIcon(entry.icon), typeof entry.render], ['Budget', true, 'target', true, 'function']);
 });
 
+// Every category opened, as Open all leaves them; and the page without the "i" beside its title.
+const opened = data => Object.fromEntries(data.groups.map(group => [group.key, true]));
+const noInfo = html => html.replace(/<details class="how how-i">[\s\S]*?<\/details>/, '');
+
+test('a category is one closed line: its name, what is left and its bar; pressed, its subcategories are under it; what is over inside is said on it (0.99)', async () => {
+  const { budgetPage, groupOpen } = await load('app/sections/budget.js');
+  const s = server(), data = s.view(), options = s.options();
+  const list = more => budgetPage(screen(data, more), options).split('id="budAll"')[1].split('<div class="bud-side">')[0];
+  const shut = list();
+  assert.deepEqual([shut.includes('bud-sub'), shut.startsWith(' aria-pressed="false">Open all<'), (shut.match(/aria-expanded="false" data-group=/g) || []).length], [false, true, data.groups.length]);
+  // Takeaway is over while Food is not: a closed Food says so, an open one shows the line itself.
+  assert.deepEqual([data.groups[0].over, data.groups[0].alert], [false, { label: '1 over', tone: 'danger' }]);
+  assert.ok(shut.includes('<span class="badge b-danger">1 over</span>') && shut.includes('<div class="bud-end">\u00a378 left</div>') && !shut.includes('<div class="m">'));
+  const food = list({ groups: { [data.groups[0].key]: true } });
+  assert.deepEqual([(food.match(/bud-sub/g) || []).length, food.includes('1 over')], [data.groups[0].rows.length, false]);
+  // One category alone is open; an answer kept from before the groups shows all of them, with its own line.
+  assert.equal(groupOpen({}, { ...data, fold: null }, data.groups[0]), true);
+  const old = { ...data, fold: undefined, groups: data.groups.map(({ short, end_text, alert, ...group }) => ({ ...group, rows: group.rows.map(({ short: a, end_text: b, ...row }) => row) })) };
+  assert.ok(text(budgetPage(screen(old), options)).includes('Groceries \u00a3180.00 of \u00a3250.00 \u00b7 \u00a370.00 left'));
+});
+
 test('the page from a real answer: the title and its line, the set-target row, categories with their subcategories, bars with the pace line, and By beneficiary', async () => {
   const { budgetPage, budgetReadable, budgetGroupsReadable } = await load('app/sections/budget.js');
   const s = server();
   const data = s.view(), options = s.options();
   assert.equal(budgetReadable(data), true);
   assert.equal(budgetGroupsReadable(options), true);
-  const html = budgetPage(screen(data), options);
+  // Every category opened (0.99): they start closed, which is a test of its own below.
+  const html = budgetPage(screen(data, { groups: opened(data) }), options);
   // One line of facts under the title (0.46); the line about the bars is behind the disclosure.
-  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">5 subcategories · 3 targets</p></div><div class="ph-acts"><button type="button" class="primary phone-only" id="budOpen" aria-expanded="'), html.slice(0, 300));
+  assert.ok(noInfo(html).startsWith('<div class="ph ph-row"><div class="ph-t"><div class="ph-h"><h1>Budget</h1></div><p class="sub">5 subcategories · 3 targets</p></div><div class="ph-acts"><button type="button" class="primary phone-only" id="budOpen" aria-expanded="'), html.slice(0, 300));
   assert.ok(data.how.lines.includes('The line on each bar is how far through the month you are.') && html.includes('<p>The line on each bar is how far through the month you are.</p>'));
   // The set-target row: the server's list grouped by category, the amount on the decimal keypad, one primary button, the hint.
   assert.ok(html.includes('<div class="tools bud-set"><div class="tools-l"><select id="budSub" aria-label="Subcategory"><optgroup label="'));
@@ -95,18 +117,19 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.equal((html.match(/class="primary"/g) || []).length, 1);
   // A category line, then its subcategories indented: one table of records (0.46), every row amount to two decimals.
   const list = html.split('<div class="two bud-two"><div class="card">')[1].split('<div class="bud-side">')[0];
-  assert.ok(list.startsWith('<div class="list bud-list rt rt-budget"><div class="rt-head" aria-hidden="true"><span class="rt-head-b"><span>Category</span><span class="n">Target</span><span class="n">Spent</span><span class="n">Left</span></span><span class="rt-head-a"><span>Progress</span></span></div>'), list.slice(0, 400));
-  const phone = text(list.replace(/<div class="rt-head[\s\S]*?<\/div>/, '').replace(/<div class="rt-c[^"]*">[\s\S]*?<\/div>/g, ''));
-  assert.equal(phone, 'Food £192.00 of £270.00 · £78.00 left Another £31.50 was spent here on subcategories with no target: £223.50 in all. Groceries £180.00 of £250.00 · £70.00 left Eating out Discretionary £31.50 · 13% of spending '
-    + 'Takeaway &amp; delivery Discretionary £12.00 of £0.00 · £12.00 over Coffee &amp; snacks Discretionary £0.00 of £20.00 · £20.00 left Alcohol &amp; tobacco £18.00 · 7% of spending Alcohol Discretionary £18.00 · 7% of spending');
-  assert.equal((list.match(/<div class="row compact bud">/g) || []).length, 2);
+  assert.match(list, /^<div class="card-h"><h2>By category<\/h2><button type="button" class="link" id="budAll" aria-pressed="true">Close all<\/button><\/div>/);
+  assert.ok(list.replace(/^<div class="card-h">.*?<\/div>/, '').startsWith('<div class="list bud-list rt rt-budget"><div class="rt-head" aria-hidden="true"><span class="rt-head-b"><span>Category</span><span class="n">Target</span><span class="n">Spent</span><span class="n">Left</span></span><span class="rt-head-a"><span>Progress</span></span></div>'), list.slice(0, 400));
+  const phone = text(list.replace(/^<div class="card-h">.*?<\/div>/, '').replace(/<div class="rt-head[\s\S]*?<\/div>/, '').replace(/<div class="rt-c[^"]*">[\s\S]*?<\/div>/g, ''));
+  assert.equal(phone, 'Food £192.00 of £270.00 Another £31.50 was spent here on subcategories with no target: £223.50 in all. £78 left Groceries £180.00 of £250.00 £70 left Eating out Discretionary 13% of spending £32 '
+    + 'Takeaway &amp; delivery Discretionary £12.00 of £0.00 £12 over Coffee &amp; snacks Discretionary £0.00 of £20.00 £20 left Alcohol &amp; tobacco 7% of spending £18 Alcohol Discretionary 7% of spending £18');
+  assert.equal((list.match(/<div class="row compact bud tap" role="button" tabindex="0" aria-expanded="true" data-group="/g) || []).length, 2);
   assert.equal((list.match(/<div class="row compact bud bud-sub">/g) || []).length, 5);
   // With a target: its cells in the server's columns, then the bar from the server's percentage with the pace line at the server's place.
   const groceries = data.groups[0].rows[0];
   assert.deepEqual([groceries.cells, groceries.line, groceries.bar], [{ detail: '', target: '£250.00', spent: '£180.00', left: '£70.00' }, '£180.00 of £250.00 · £70.00 left',
     { percent: '72.00', tone: '', label: 'Share of the target spent; the line is how much of the month has gone', mark: '63.33' }]);
-  assert.ok(list.includes('<div class="row compact bud bud-sub"><div class="body"><div class="t">Groceries</div><div class="m">£180.00 of £250.00 · £70.00 left</div><div class="m rt-d"></div>'
-    + '<div class="rt-c n">£250.00</div><div class="rt-c n">£180.00</div><div class="rt-c n">£70.00</div></div>'
+  assert.ok(list.includes('<div class="row compact bud bud-sub"><div class="body"><div class="t">Groceries</div><div class="m">£180.00 of £250.00</div><div class="m rt-d"></div>'
+    + '<div class="rt-c n">£250.00</div><div class="rt-c n">£180.00</div><div class="rt-c n">£70.00</div></div><div class="bud-end">£70 left</div>'
     + '<div class="amt"><div class="bar" role="img" aria-label="Share of the target spent; the line is how much of the month has gone"><i style="width:72.00%"></i><u style="left:63.33%"></u></div></div></div>'), list);
   // Over: the bar is red, and nothing else is.
   assert.ok(list.includes('<i class="over" style="width:100.00%"></i><u style="left:63.33%"></u></div>'));
@@ -114,7 +137,7 @@ test('the page from a real answer: the title and its line, the set-target row, c
   // Without a target: spending only, and a bar that is its share of the month's spending, with no pace line.
   const eating = data.groups[0].rows[1];
   assert.deepEqual([eating.cells.target, eating.cells.spent, eating.cells.left, eating.bar.tone, eating.bar.mark], ['—', '£31.50', '—', 'share', '']);
-  assert.ok(list.includes('<div class="t">Eating out <span class="badge b-neutral">Discretionary</span></div><div class="m">£31.50 · 13% of spending</div>'));
+  assert.ok(list.includes('<div class="t">Eating out <span class="badge b-neutral">Discretionary</span></div><div class="m">13% of spending</div>'));
   // Beside the list: the month's spending by necessity, and how far the month and its targets have gone.
   const side = html.split('<div class="bud-side">')[1];
   assert.ok(text(side).startsWith('Essential and discretionary Essential £180.00 75% Discretionary £61.50 25% The month so far Month gone 63% day 19 of 30 Targets spent'), text(side).slice(0, 300));
@@ -147,8 +170,8 @@ test('with no targets the list still shows the spending, with the server\u2019s 
   const s = server({ targets: false });
   const data = s.view();
   assert.equal(budgetReadable(data), true);
-  const html = budgetPage(screen(data), s.options());
-  assert.ok(html.startsWith('<div class="ph ph-row"><div class="ph-t"><h1>Budget</h1><p class="sub">4 subcategories · no targets yet</p></div><div class="ph-acts"><button type="button" class="primary phone-only" id="budOpen" aria-expanded="'), html.slice(0, 300));
+  const html = budgetPage(screen(data, { groups: opened(data) }), s.options());
+  assert.ok(noInfo(html).startsWith('<div class="ph ph-row"><div class="ph-t"><div class="ph-h"><h1>Budget</h1></div><p class="sub">4 subcategories · no targets yet</p></div><div class="ph-acts"><button type="button" class="primary phone-only" id="budOpen" aria-expanded="'), html.slice(0, 300));
   // The strip says there are none and where to set the first (0.46); the invitation is no longer a paragraph over the list.
   assert.match(html, /<dt>Targets<\/dt><dd><b>None<\/b><small>set the first one above<\/small><\/dd>/);
   assert.equal(html.includes('bud-invite'), false);
@@ -156,8 +179,8 @@ test('with no targets the list still shows the spending, with the server\u2019s 
   assert.equal(html.includes('<u style="left:'), false);
   assert.equal(html.includes('class="over"'), false);
   assert.ok(data.how.lines.includes('With no target, a bar is the line\u2019s share of the month\u2019s spending.') && !data.how.lines.includes('The line on each bar is how far through the month you are.'));
-  const phone = text(html.split('<div class="two bud-two">')[1].split('<div class="bud-side">')[0].replace(/<div class="rt-head[\s\S]*?<\/div>/, '').replace(/<div class="(m rt-d|rt-c[^"]*)">[\s\S]*?<\/div>/g, ''));
-  assert.ok(phone.startsWith('Food £223.50 · 93% of spending Groceries £180.00 · 75% of spending Eating out Discretionary £31.50 · 13% of spending'), phone);
+  const phone = text(html.split('<div class="two bud-two">')[1].split('<div class="bud-side">')[0].replace(/<div class="card-h">.*?<\/div>/, '').replace(/<div class="rt-head[\s\S]*?<\/div>/, '').replace(/<div class="(m rt-d|rt-c[^"]*)">[\s\S]*?<\/div>/g, ''));
+  assert.ok(phone.startsWith('Food 93% of spending £224 Groceries 75% of spending £180 Eating out Discretionary 13% of spending £32'), phone);
 });
 
 test('with nothing spent and no targets there is a sentence with an icon in the list, and one in By beneficiary; the set-target row is still there', async () => {
@@ -193,7 +216,7 @@ test('Set target sends what is chosen and typed for the month on screen; then th
   const set = source.split('async function _set()')[1].split('\n}')[0];
   assert.ok(set.includes("const sub = el('budSub').value;"));
   assert.ok(set.includes('LedgerAPI.setBudget(sub, state.budget.amount, state.budget.data.month, '));
-  assert.ok(/if \(response\.ok === true\) \{\s*state\.budget = \{ \.\.\.state\.budget, sub, amount: '', filled: '', notes: '', notesFilled: '', error: '' \};\s*showMsg\(response\.data\.message\);\s*(?:\/\/[^\n]*\s*)?focusNext\([^;]*\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\);\s*return;/.test(set));
+  assert.ok(/if \(response\.ok === true\) \{\s*state\.budget = \{ \.\.\.state\.budget, sub, amount: '', filled: '', notes: '', notesFilled: '', error: '', show: sub \};\s*showMsg\(response\.data\.message\);\s*(?:\/\/[^\n]*\s*)?focusNext\([^;]*\);\s*document\.dispatchEvent\(new CustomEvent\('lg:reload'\)\);\s*return;/.test(set));
   // A refusal shows the server's sentence and keeps what was typed.
   assert.ok(/state\.budget\.error = response\.message;\s*_repaint\(\);/.test(set));
   assert.equal(/_load\(\)|amount: ''[^}]*\}[^;]*;\s*_repaint/.test(set.split('return;')[1]), false);
@@ -212,12 +235,13 @@ test('the round trip: a target set through the api\u2019s body is on the next vi
   const data = s.post({ action: 'set_budget', subcategory_key: 'eating-out', amount: '60', month: s.view('2026-12').month });
   assert.equal(data.message, 'Target for Eating out is £60 a month from December 2026.');
   // This month is unchanged; next month has it.
-  assert.equal(text(budgetPage(screen(s.view()), s.options())).includes('Eating out Discretionary £31.50 · 13% of spending — £31.50 — Takeaway'), true, text(budgetPage(screen(s.view()), s.options())));
-  assert.ok(text(budgetPage(screen(s.view('2026-12')), s.options())).includes('Eating out Discretionary £0.00 of £60.00 · £60.00 left'));
+  const all = data => text(budgetPage(screen(data, { groups: opened(data) }), s.options()));
+  assert.ok(all(s.view()).includes('Eating out Discretionary 13% of spending — £31.50 — £32 Takeaway'), all(s.view()));
+  assert.ok(all(s.view('2026-12')).includes('Eating out Discretionary £0.00 of £60.00'));
   // Removing a target on a subcategory with no spending takes its line away.
-  assert.ok(text(budgetPage(screen(s.view()), s.options())).includes('Coffee &amp; snacks'));
+  assert.ok(all(s.view()).includes('Coffee &amp; snacks Discretionary £0'));
   s.post({ action: 'set_budget', subcategory_key: 'coffee-snacks', amount: '', month: '2026-11' });
-  assert.equal(text(budgetPage(screen(s.view()), s.options())).includes('Coffee &amp; snacks Discretionary £0'), false);
+  assert.equal(all(s.view()).includes('Coffee &amp; snacks Discretionary £0'), false);
 });
 
 test('Categories opens Budget on that subcategory with the amount ready to type', () => {
@@ -249,7 +273,7 @@ test('Budget is asked for again after every change and every change of month, an
 
 test('every value from the server is escaped, and the section holds no lists, rules or sums of its own', () => {
   const source = read('app/sections/budget.js');
-  for (const field of ['group.label', 'option.value', 'option.label', 'form.subcategory_label', 'form.amount_label', 'form.hint', 'b.amount', 'line.name', 'line.line',
+  for (const field of ['group.label', 'option.value', 'option.label', 'form.subcategory_label', 'form.amount_label', 'form.hint', 'b.amount', 'line.name', 'line.key',
     'person.name', 'person.relationship_text', 'person.text', 'person.percent_text', 'people.empty_text']) {
     const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];
     assert.ok(uses.length > 0, field);
@@ -263,7 +287,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
     for (const match of uses) assert.ok(match[1].includes('esc('), `${field}: ${match[0]}`);
   }
   // The shared pieces escape what they are given.
-  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'meterCard(d.split)', 'meterCard(d.progress)', 'cardHead(people.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'disclosure(d.how)', 'recordHead(d)', 'pageHead(d.title, d.sub, _openButton(d, b) + _copyButton(d.copy_action) + importButton(d.import_action))', 'id="budHint">${esc(d.form.hint)}</p>', "warning(d.note, d.note_link)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'check', variant: 'primary' })"])
+  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'meterCard(d.split)', "meterCard(d.progress, 'wide-only')", 'cardHead(people.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'recordHead(d)', 'pageHead(d.title, d.sub, _openButton(d, b) + _copyButton(d.copy_action) + importButton(d.import_action), [], { how: d.how })', 'id="budHint">${esc(d.form.hint)}</p>', "warning(d.note, d.note_link)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'check', variant: 'primary' })"])
     assert.ok(source.includes(use), use);
   // The words that are rules or lists are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');

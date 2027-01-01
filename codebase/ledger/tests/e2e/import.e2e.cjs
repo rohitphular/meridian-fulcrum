@@ -10,7 +10,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { start, attempt, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
+const { start, attempt, openGroups, assertSound, PHONE, DESKTOP } = require('./support/harness.cjs');
 
 const SAMPLES = path.resolve(__dirname, '../support/import');
 const SHOTS = process.env.LEDGER_E2E_SHOTS ?? '';
@@ -127,6 +127,7 @@ test('a first import: accounts, payees, recurring, transactions and a bank state
   await app.open('payees');
   await app.says('#view', 'Thread & Button');
   await app.open('recurring');
+  await openGroups(app.page);
   await app.says('#view', 'Car loan instalment');
   await look(page, 'Recurring after the imports', '6-recurring-after');
   await app.open('transactions');

@@ -40,7 +40,7 @@ test('every screen with a main button puts it in the title row, first, so the ke
     transactions: "pageHead('Transactions', ' ', primaryAction(d), trailFromHome(",
     accounts: "button(add.label, { id: 'accAdd', iconName: add.icon, variant: 'primary' }) + importButton(a.data.import_action)",
     recurring: "button(d.add_label, { id: 'recAdd', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action)",
-    goals: "pageHead(d.title, d.sub, forming ? '' : button(d.add_label, { id: 'goalAdd', iconName: 'plus', variant: 'primary' }))",
+    goals: "pageHead(d.title, d.sub, forming ? '' : button(d.add_label, { id: 'goalAdd', iconName: 'plus', variant: 'primary' }), [], { how: d.how })",
     payees: "button(d.add.label, { id: 'payNew', iconName: 'plus', variant: 'primary' }) + importButton(d.import_action)",
   };
   for (const [name, use] of Object.entries(heads)) assert.ok(sourceOf(name).includes(use), name);
@@ -166,7 +166,7 @@ test('Transactions (the list, a selection) and Recurring draw every row through 
   assert.ok(tx.includes('export const kindOf = row => ({ key: row.kind_key, label: row.kind_value, icon: row.kind_icon });'));
   assert.equal(tx.match(/kindChip\(row\.icon, /g).length, 2);
   assert.equal(/[^d]chip\(row\.icon/.test(tx), false);
-  assert.ok(read('app/sections/recurring.js').includes('kindChip(item.icon, { key: item.kind_key, label: item.kind_value, icon: item.kind_icon })'));
+  assert.ok(read('app/sections/recurring-list.js').includes('kindChip(item.icon, { key: item.kind_key, label: item.kind_value, icon: item.kind_icon })'));
   for (const name of ['transactions', 'recurring']) assert.equal(/'(Income|Spending|Transfer|Adjustment)'|'(in|out|swap|adjust)'/.test(sourceOf(name)), false, name);
   // The marker: a 20px disc holding a 16px icon, on the tile's corner. Spending, most rows, is quiet; the others are filled.
   assert.ok(css.includes('.chip.kinded{position:relative}'));

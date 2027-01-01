@@ -10,15 +10,15 @@ The one standard for every screen and form, on a computer and on a phone. It add
 The order never changes. A part a screen does not need is left out.
 
 1. **Trail**, only below the top level.
-2. **Title**, with one short line under it, and the screen's actions at its right.
+2. **Title**, with one short line under it, and the screen's actions at its right. How the figures are worked out is behind a
+   small "i" beside the title; it opens over the page and moves nothing.
 3. **What decides the figures** (Show, Group by, Period), only on Insights and Explore: there the figures answer those choices.
 4. **Figures**: one strip, the first one leading. A label, a value and at most one short note each.
 5. **Finding**: filter first, then search, in one row.
-6. **How this is worked out**, shut until asked for.
-7. **The list**, or the screen's own content.
+6. **The list**, or the screen's own content.
 
 Home is the one page with its own order: it is a summary, not a list. On Budget the target form stands where finding does, above
-the figures it changes. On Transactions the note on converted amounts is under the list, as it comes and goes with the rows.
+the figures it changes. On Home the "i" is under its figures, as its title row is the month's.
 
 ## Actions
 
@@ -33,6 +33,11 @@ the figures it changes. On Transactions the note on converted amounts is under t
 ## Lists
 
 - A row: icon, name with one quiet line under it, columns, amount at the right, then "..." or an arrow.
+- The quiet line is one short fact, so a row is two lines at most on a phone. Pressing the row says the rest, each fact under its
+  word; the "..." holds what can be done. Nothing is only on a computer.
+- A badge is for what needs attention. What every row would say is not said on any.
+- A long list starts as closed groups, each with its name, its count or total, and an arrow. Only what needs something done is open.
+  A list in an order that matters shows its first five, then "Show all".
 - On a computer the columns have headings, and a cell does not repeat its heading's word.
 - On a phone there are no headings, so the quiet line says what is needed in words.
 - A missing value is a dash in a column and "Not set" where a choice is missing.
