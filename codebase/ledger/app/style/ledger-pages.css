@@ -251,12 +251,6 @@ a.in:focus-visible{outline:2px solid var(--ember);outline-offset:1px}
 
 /* ── Alerts (0.56) ────────────────────────────────────────────────────────── */
 /* The count beside Alerts in the navigation: at the end of its row, on the icon's corner where the row is an icon alone. */
-.nav-n{min-width:22px;padding:0 6px;border-radius:11px;background:var(--ember);color:var(--on-ember);font:700 var(--text-2xs)/22px var(--grotesk);text-align:center}
-.side nav button{position:relative}
-.side .nav-n{margin-left:auto}
-@media(max-width:1099px){.side .nav-n{position:absolute;top:2px;right:4px;min-width:18px;padding:0 5px;line-height:18px}}
-.sheet-grid button{position:relative}
-.sheet-grid .nav-n{position:absolute;top:6px;right:10px}
 /* The bell's drawer: the height of the window at its right, the whole of a phone. The list scrolls, its head and foot stay. */
 dialog.drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(440px,100vw);max-width:none;height:100dvh;max-height:none;padding:0;border:0;border-left:1px solid var(--hair);background:var(--panel);color:var(--ink);box-shadow:var(--shadow);overflow:hidden}
 dialog.drawer[open]>div{display:flex;flex-direction:column;height:100%}
@@ -308,3 +302,17 @@ dialog.months::backdrop{background:transparent}
   dialog.months::backdrop{background:rgba(10,14,20,.5)}
   .mp-grid button{min-height:52px}
 }
+
+/* The tabs of a place of the menu (0.94): over the page, one line that scrolls sideways where they do not fit. On a phone not over a form. */
+.subnav{position:relative;display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid var(--hair);overflow-x:auto;scrollbar-width:none}
+.subnav[hidden]{display:none}
+.subnav::-webkit-scrollbar{display:none}
+.subnav button{flex:none;min-height:44px;padding:0 14px;border:0;border-bottom:2px solid transparent;border-radius:8px 8px 0 0;background:none;box-shadow:none;color:var(--muted);font-weight:500}
+.subnav button:hover{background:var(--row-hover);color:var(--ink)}
+.subnav button[aria-current="page"]{color:var(--ember);border-bottom-color:var(--ember);font-weight:600}
+.subnav button:focus-visible{outline-offset:-3px}
+.sheet-places h2{margin:14px 2px 8px;font:600 var(--text-md) var(--grotesk);color:var(--muted)}
+.sheet-places section:first-child h2{margin-top:0}
+@media(max-width:719px){.subnav{margin:-4px calc(-1*max(16px,var(--sar))) 12px calc(-1*max(16px,var(--sal)));padding:0 max(12px,var(--sar)) 0 max(12px,var(--sal))}.subnav .ic{display:none}.subnav button{padding:0 12px}.app:has(#view .form-card) .subnav{display:none}}
+@media(max-width:359px){.subnav{margin-left:-12px;margin-right:-12px;padding:0 6px}}
+@media print{.subnav{display:none}}

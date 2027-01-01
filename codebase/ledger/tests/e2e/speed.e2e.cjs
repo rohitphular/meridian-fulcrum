@@ -56,7 +56,7 @@ test('a screen asked for ahead of time is drawn at once, never says Loading, and
     for (const [key, heading] of [['transactions', 'Transactions'], ['accounts', 'Accounts'], ['insights', 'Insights'], ['explore', 'Explore'], ['budget', 'Budget'], ['recurring', 'Recurring'], ['payees', 'Payees'], ['beneficiaries', 'Beneficiaries'], ['debts', 'Debts'], ['goals', 'Goals'], ['categories', 'Categories'], ['home', '']]) {
       const before = gets().length;
       const began = Date.now();
-      await page.click(`#tabNav [data-section="${key}"]`);
+      await app.press(key);
       // Drawn, with its figures, long before the backend could have answered.
       await page.waitFor(`(() => {
         const view = document.getElementById('view');

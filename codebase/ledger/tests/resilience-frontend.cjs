@@ -446,7 +446,7 @@ test('the More sheet is a dialog, the page behind it is inert, and the focus goe
   assert.match(read('app/main.js'), /for \(const node of document\.querySelectorAll\('#appShell > \.skip, #appShell > \.side, #appShell > \.main'\)\) node\.inert = false;/);
   assert.match(nav, /const target = open \? el\('moreGrid'\)\.querySelector\('button'\) : el\('moreToggle'\);\n\s+if \(target !== null\) target\.focus\(\{ preventScroll: true \}\);/);
   assert.match(nav, /keepFocus\(el\('appShell'\), \(\) => \{/);
-  assert.match(nav, /aria-haspopup="dialog" aria-expanded=/);
+  assert.match(read('app/core/menu.js'), /aria-haspopup="dialog" aria-expanded=/);
 });
 
 test('a failure toast is an alert that stays; a success is a status that goes; the loader says what it is doing', async () => {

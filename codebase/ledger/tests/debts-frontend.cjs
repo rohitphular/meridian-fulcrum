@@ -52,18 +52,13 @@ test('the api has viewDebts: a GET carrying the month, or nothing for this month
   }
 });
 
-test('Debts is a section between Accounts and Recurring, a month screen under More on a phone, with an icon that exists', async () => {
+test('Debts is a section between Accounts and Recurring, a month screen, with an icon that exists', async () => {
   const { hasIcon } = await load('_shared/icons.js');
-  const { dockLayout } = await load('_shared/utils.js');
-  const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
   assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'debts');
   assert.deepEqual([entry.label, entry.month, hasIcon(entry.icon), typeof entry.render], ['Debts', true, true, 'function']);
-  const dock = dockLayout(dockKeys(keys));   // the dock also holds the shortcut to the form (0.39)
-  assert.deepEqual(dock.main, ['home', 'transactions', 'add', 'accounts']);
-  assert.ok(dock.rest.includes('debts'));
 });
 
 test('the page from a real answer: the title and its line, four figures, a card per debt in the server\u2019s order, and the timeline', async () => {

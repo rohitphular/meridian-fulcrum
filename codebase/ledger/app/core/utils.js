@@ -1,6 +1,6 @@
-import { el, esc, createStore, storageOf, dockLayout } from '../../_shared/utils.js';
+import { el, esc, createStore, storageOf } from '../../_shared/utils.js';
 
-export { el, esc, dockLayout };
+export { el, esc };
 
 // The maxlength attribute of a text field: the limit the server sent for it
 // (`limits`, from get_options and the Payees and Beneficiaries screens) and

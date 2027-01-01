@@ -7,17 +7,6 @@ const { test } = require('node:test');
 const ROOT = path.resolve(__dirname, '..');
 const load = file => import(path.join(ROOT, file));
 
-test('dockLayout keeps up to five sections in the dock and raises Add in the middle', async () => {
-  const { dockLayout } = await load('_shared/utils.js');
-  assert.deepEqual(dockLayout(['settings']), { main: ['settings'], rest: [], raised: false });
-  assert.deepEqual(dockLayout(['add', 'settings']), { main: ['add', 'settings'], rest: [], raised: false });
-  assert.deepEqual(dockLayout(['home', 'tx', 'add', 'accounts', 'settings']).main, ['home', 'tx', 'add', 'accounts', 'settings']);
-  const full = dockLayout(['home', 'tx', 'add', 'accounts', 'budget', 'debts', 'recurring', 'payees', 'cats', 'settings']);
-  assert.deepEqual(full.main, ['home', 'tx', 'add', 'accounts']);
-  assert.deepEqual(full.rest, ['budget', 'debts', 'recurring', 'payees', 'cats', 'settings']);
-  assert.equal(full.raised, true);
-});
-
 test('esc escapes every character that could start markup', async () => {
   const { esc } = await load('_shared/utils.js');
   assert.equal(esc(`<img src=x onerror="a('b')">&`), '&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;');

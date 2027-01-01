@@ -196,7 +196,7 @@ test('a file with new rows, rows already there and rows refused: refused come fi
   assert.equal(recorded(), before + 3);
   await look(page, 'a mixed file, imported', '8-mixed-done');
   // Opened from Settings: Settings is what the navigation shows, and Back goes there.
-  assert.equal(await page.eval('document.querySelector("#tabNav [aria-current=\\"page\\"]").dataset.section'), 'settings');
+  assert.equal(await page.eval('document.querySelector("#subNav [aria-current=\\"page\\"]").dataset.section'), 'settings');
   // (On the section Import is in: 0.53.)
   await page.click('#impRoot [data-go="settings:data"]');
   await app.says('#view h1', 'Data');   // the section of Settings it was opened from, which is that screen's title (0.55)

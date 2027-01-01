@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { start, attempt, DESKTOP, PHONE } = require('./support/harness.cjs');
 
 let app;
-const current = () => app.page.eval(`[...document.querySelectorAll('#tabNav [aria-current="page"], #dock [aria-current="page"]')].filter(n => n.getClientRects().length > 0).map(n => n.dataset.section ?? n.id)`);
+const current = () => app.page.eval(`[...document.querySelectorAll(':is(#tabNav, #dock) :is([aria-current="page"], [aria-current="true"])')].filter(n => n.getClientRects().length > 0).map(n => n.dataset.section ?? n.id)`);
 const size = one => app.page.setViewport(one.width, one.height);
 
 before(async () => { app = await start({}); await app.signIn(); await size(DESKTOP); });
@@ -33,9 +33,9 @@ test('New transaction can be pressed while another month is on its way', attempt
   }
 }));
 
-test('while a recurring transaction is confirmed the menu shows Recurring, as the trail does; a new transaction shows Transactions', attempt(() => app, async () => {
+test('while a recurring transaction is confirmed the menu shows Plan and its tab Recurring, as the trail does; a new transaction shows Transactions', attempt(() => app, async () => {
   const page = app.page;
-  for (const [one, recurring] of [[DESKTOP, 'recurring'], [PHONE, 'moreToggle']]) {
+  for (const one of [DESKTOP, PHONE]) {
     await size(one);
     await app.open('recurring'); await app.settled();
     if (one === PHONE) await app.settled();
@@ -44,9 +44,10 @@ test('while a recurring transaction is confirmed the menu shows Recurring, as th
     await page.eval(`[...document.querySelectorAll('#recRoot button')].find(b => b.textContent.trim() === 'Confirm').click()`);
     await page.waitFor(`document.getElementById('addForm') !== null`, { message: 'the form' });
     await app.settled();
-    assert.deepEqual(await current(), [recurring]);
+    const tab = () => page.eval(`document.querySelector('#subNav [aria-current="page"]').dataset.section`);   // Plan goes by its first screen, Budget
+    assert.deepEqual([await current(), await tab()], [['budget'], 'recurring']);
     await page.click('#addBack'); await app.settled();
-    assert.deepEqual(await current(), [recurring]);
+    assert.deepEqual([await current(), await tab()], [['budget'], 'recurring']);
     await page.click('#monthNext'); await app.settled();
     await app.open('transactions'); await app.newTransaction(); await app.settled();
     assert.deepEqual(await current(), ['transactions']);

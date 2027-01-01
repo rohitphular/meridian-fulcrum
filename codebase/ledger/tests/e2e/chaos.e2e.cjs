@@ -119,7 +119,7 @@ test('a screen seen before stays when the server sends a page that is not an ans
 test('offline with Settings never opened, Lock now is still there and locks', attempt(() => app, async () => {
   const page = app.page;
   await app.setOffline(true);
-  await page.click('#tabNav [data-section="settings"]');
+  await app.press('settings');
   // (Since 0.53 the connection is on About and the lock on Security; neither waits for the server.)
   // Whether the settings were fetched ahead before the connection went decides which screen this is: the sections
   // (Lock now under Security) or the failed screen (Lock now beside Try again). Lock now is there either way.

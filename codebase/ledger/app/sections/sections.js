@@ -9,7 +9,6 @@
 //   month  — true for a screen about one month: the header shows the month picker
 //   sheetOnly — true for a screen that works on the sheet: for a month the
 //               sheet no longer holds it shows the held-in-Postgres card
-//   counted — true for the screen whose count, the bell's, stands beside it in the navigation
 //   headingTitle — true for a screen whose heading changes with what it is
 //               doing: the browser tab is named after the heading on screen
 import { renderAccounts } from './accounts.js';
@@ -32,7 +31,7 @@ import { renderTransactions } from './transactions.js';
 
 export const SECTIONS = [
   { key: 'home', label: 'Home', icon: 'home', render: renderHome, month: true },
-  { key: 'alerts', label: 'Alerts', icon: 'bell', render: renderAlerts, counted: true },
+  { key: 'alerts', label: 'Alerts', icon: 'bell', render: renderAlerts },
   { key: 'transactions', label: 'Transactions', icon: 'list', render: renderTransactions, month: true },
   { key: 'accounts', label: 'Accounts', icon: 'wallet', render: renderAccounts },
   { key: 'budget', label: 'Budget', icon: 'target', render: renderBudget, month: true, sheetOnly: true },
@@ -48,4 +47,15 @@ export const SECTIONS = [
   { key: 'projects', label: 'Projects', icon: 'briefcase', render: renderProjects },
   { key: 'categories', label: 'Categories', icon: 'tag', render: renderCategories },
   { key: 'settings', label: 'Settings', icon: 'sliders', render: renderSettings },
+];
+
+// The places of the menu (0.94, core/menu.js), each with its screens in the order of its tabs. `also` is a screen
+// that belongs to a place and is not one of its tabs: Alerts is opened by the bell.
+export const GROUPS = [
+  { label: 'Home', icon: 'home', keys: ['home'], also: ['alerts'] },
+  { label: 'Transactions', icon: 'list', keys: ['transactions'] },
+  { label: 'Plan', icon: 'target', keys: ['budget', 'recurring', 'forecast', 'goals'] },
+  { label: 'Debts', icon: 'down', keys: ['debts', 'owed'] },
+  { label: 'Insights', icon: 'bars', keys: ['insights', 'explore'] },
+  { label: 'Manage', icon: 'sliders', keys: ['accounts', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'] },
 ];

@@ -29,15 +29,3 @@ export function importParent(from) {
   const form = FORMS.find(entry => entry.key === from);
   return form === undefined ? from : form.parent;
 }
-
-// What the phone's dock is laid out from: the sections, with the form that has
-// a shortcut there (`dock`) after the section it belongs to (`home`). The side bar and
-// the More sheet list the sections alone.
-// On a phone Alerts is in the More sheet, wherever it stands in the order: the bell is always in sight there.
-export function dockKeys(sectionKeys) {
-  const keys = sectionKeys.filter(key => key !== 'alerts');
-  if (keys.length < sectionKeys.length) keys.splice(3, 0, 'alerts');
-  const shortcut = FORMS.find(form => form.dock === true);
-  if (shortcut !== undefined) keys.splice(keys.indexOf(shortcut.home) + 1, 0, shortcut.key);
-  return keys;
-}

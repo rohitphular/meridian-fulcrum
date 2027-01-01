@@ -1,13 +1,13 @@
 import { shutMenu, rowOf } from './row-menu.js';
 import { state } from './state.js';
-import { el, esc, dockLayout, settingsWide } from './utils.js';
+import { el, esc, settingsWide } from './utils.js';
+import { groupOf, sideHtml, dockHtml, sheetHtml, tabsHtml } from './menu.js';
 import { icon, pageHead, card, button } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
-import { FORMS, dockKeys } from '../sections/forms.js';
+import { FORMS } from '../sections/forms.js';
 import { showMonth, isOlder, chooseCurrent, monthsAgain } from './months.js';
 import { draw, onDraw, keepFocus, viewMount, failSection, forgetOpeners, focusNext, byAttr } from './paint.js';
 import { placeOf, trailTitle, fromNav } from './trail.js';
-import { paintCounts } from './attention.js';
 
 const _byKey = key => SECTIONS.find(s => s.key === key) ?? FORMS.find(s => s.key === key);
 
@@ -140,30 +140,24 @@ function _toggleMore(open) {
   if (target !== null) target.focus({ preventScroll: true });
 }
 
-// Sidebar / rail, phone dock and the More sheet are all drawn from SECTIONS.
+// Side bar, phone dock, More sheet and the tabs over a page, all from the same two lists (core/menu.js).
 export function drawNav() {
-  // The phone's dock also holds the shortcut to a form (forms.js, `dock`): the
-  // raised button in its middle, after the section the form belongs to. It is
-  // not a section: the side bar and the More sheet do not list it, and while
-  // the form is open the dock shows its section as current.
-  const { main, rest, raised } = dockLayout(dockKeys(SECTIONS.map(s => s.key)));
-  // A screen opened from a section (sections.js, FORMS) shows that section as current.
+  // A screen opened from a section (forms.js) shows that section as current.
   const shown = _byKey(state.section)?.parent ?? state.section;
-  const current = key => (key === shown ? 'page' : 'false');
-  const button = (section, dock) => {
-    const fab = dock && raised && section.dock === true;
-    const label = dock && section.dockLabel ? section.dockLabel : section.label;
-    return `<button type="button" data-section="${esc(section.key)}" aria-current="${current(section.key)}" title="${esc(section.label)}"${fab ? ' class="fab"' : ''}>${fab ? `<i>${icon('plus')}</i>` : icon(section.icon)}<span>${esc(label)}</span>${section.counted === true ? '<b class="nav-n" hidden></b>' : ''}</button>`;
-  };
+  const tabs = tabsHtml(shown, _byKey);
   // The buttons are made again; the one that was pressed keeps the focus.
   keepFocus(el('appShell'), () => {
-    el('tabNav').innerHTML = SECTIONS.map(s => button(s, false)).join('');
-    el('dock').innerHTML = main.map(key => button(_byKey(key), true)).join('')
-      + (rest.length > 0 ? `<button type="button" id="moreToggle" aria-haspopup="dialog" aria-expanded="${state.moreOpen}" aria-current="${rest.includes(shown) ? 'page' : 'false'}">${icon('more')}<span>More</span></button>` : '');
-    el('moreGrid').innerHTML = rest.map(key => button(_byKey(key), false)).join('');
+    el('tabNav').innerHTML = sideHtml(shown);
+    el('dock').innerHTML = dockHtml(shown, FORMS.find(form => form.dock === true), state.moreOpen);
+    el('moreGrid').innerHTML = sheetHtml(shown, _byKey);
     el('moreSheet').hidden = !state.moreOpen;
-    paintCounts();
+    el('subNav').innerHTML = tabs;
+    el('subNav').hidden = tabs === '';
+    el('subNav').setAttribute('aria-label', groupOf(shown)?.label ?? '');
   });
+  // (On a phone six tabs are wider than the screen: the one in front is brought into sight, and the page stays where it is.)
+  const at = el('subNav').querySelector('[aria-current="page"]');
+  if (at !== null) el('subNav').scrollLeft = at.offsetLeft - (el('subNav').clientWidth - at.offsetWidth) / 2;
 }
 
 // ── What Escape and the Back button close first ───────────────────────────────
@@ -473,7 +467,7 @@ export function failCurrent() {
 }
 
 export function initNav() {
-  // One listener for sidebar, dock and More sheet: they are redrawn on every change.
+  // One listener for side bar, tabs, dock and More sheet: they are redrawn on every change.
   el('appShell').addEventListener('click', e => {
     // The skip link puts the keyboard in the main region; the address (and with it the history) stays as it is.
     if (e.target.closest('#skipLink') !== null) { e.preventDefault(); el('view').focus(); return; }

@@ -14,8 +14,8 @@ let app;
 before(async () => { app = await start(); await app.signIn(); });
 after(() => app?.stop());
 
-// The sections, as the page's own navigation lists them: [{ key, label }].
-const sections = () => app.page.eval(`[...document.querySelectorAll('#tabNav [data-section]')].map(b => ({ key: b.dataset.section, label: b.title }))`);
+// The sections, as the app's own list has them: [{ key, label }].
+const sections = () => app.page.eval(`import(new URL('sections/sections.js', document.baseURI).href + '?v=' + LEDGER_VERSION).then(m => m.SECTIONS.map(s => ({ key: s.key, label: s.label })))`);
 
 // A section's body is as wide as the window lets it be (0.39). Answers what is
 // wrong: the body stops short of the content area, a card or list stops short

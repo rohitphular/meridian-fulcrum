@@ -71,19 +71,19 @@ function drawn() {
   };
 }
 
-test('Beneficiaries is in the main menu after Payees, one word like every name there, and Settings no longer has People', attempt(() => app, async () => {
+test('Beneficiaries is a tab of Manage after Payees, one word like every name there, and Settings no longer has People', attempt(() => app, async () => {
   const page = app.page;
   await size(DESKTOP);
-  await app.open('home');
-  const menu = await page.eval(`[...document.querySelectorAll('#tabNav [data-section]')].map(item => [item.dataset.section, item.textContent.replace(/\\s+/g, ' ').trim()])`);
+  await app.open('accounts');
+  const menu = await page.eval(`[...document.querySelectorAll('#subNav [data-section]')].map(item => [item.dataset.section, item.textContent.replace(/\\s+/g, ' ').trim()])`);
   const at = menu.findIndex(item => item[0] === 'beneficiaries');
   assert.deepEqual([menu[at - 1], menu[at]], [['payees', 'Payees'], ['beneficiaries', 'Beneficiaries']]);
   for (const [key, label] of menu) assert.match(label, /^\S+$/, `${key} is named "${label}"`);
-  await page.click('#tabNav [data-section="beneficiaries"]');
+  await page.click('#subNav [data-section="beneficiaries"]');
   await page.locate('#benRoot');
   await app.settled();
   assert.deepEqual((await page.call(drawn)).h1, ['Beneficiaries']);
-  assert.equal(await page.eval(`document.querySelector('#tabNav [data-section="beneficiaries"]').getAttribute('aria-current')`), 'page');
+  assert.equal(await page.eval(`document.querySelector('#subNav [data-section="beneficiaries"]').getAttribute('aria-current')`), 'page');
   // Settings: five sections, none of them People.
   await app.open('settings');
   assert.deepEqual(await page.eval(`[...document.querySelectorAll('#setNav [data-set]')].map(item => item.querySelector('.set-l').textContent.trim())`), ['General', 'Rates', 'Data', 'Security', 'About']);
@@ -231,7 +231,7 @@ test('a person is added with the form, changed on their row, retired once someth
 
   // Nothing is recorded for her: the row offers Remove, asks first, and Keep changes nothing.
   await openMenu(page, '#benList', NAMES['daya-ben']);
-  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#benList .row-acts button')].map(b => b.textContent.trim())`), ['Edit', 'Remove']);
+  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#benList .row-acts button')].map(b => b.textContent.trim())`), ['Edit', 'Transactions', 'Explore', 'Remove']);
   await page.click('#benList .row-acts button[data-act="retire"]');
   await page.locate('#benList .row-acts button[data-act="retire-yes"]');
   assert.equal(await page.eval(`document.querySelector('#benList .row-acts .tx-ask').textContent.trim()`), 'Remove Daya? Nothing was recorded for them.');
@@ -250,7 +250,7 @@ test('a person is added with the form, changed on their row, retired once someth
   now = await page.call(drawn);
   assert.deepEqual([now.rows.find(row => row.key === 'daya-ben').total, now.rows.find(row => row.key === 'daya-ben').cells[1]], ['\u00a315.00', '\u00a315.00']);
   await openMenu(page, '#benList', NAMES['daya-ben']);
-  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#benList .row-acts button')].map(b => b.textContent.trim())`), ['Edit', 'Retire']);
+  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#benList .row-acts button')].map(b => b.textContent.trim())`), ['Edit', 'Transactions', 'Explore', 'Retire']);
   await page.click('#benList .row-acts button[data-act="retire"]');
   await page.locate('#benList .row-acts button[data-act="retire-yes"]');
   await page.click('#benList .row-acts button[data-act="retire-yes"]');
@@ -263,7 +263,7 @@ test('a person is added with the form, changed on their row, retired once someth
 
   // Restored from her row.
   await openMenu(page, '#benList', NAMES['daya-ben']);
-  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#benList .row-acts button')].map(b => b.textContent.trim())`), ['Restore']);
+  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#benList .row-acts button')].map(b => b.textContent.trim())`), ['Restore', 'Transactions', 'Explore']);
   await page.click('#benList .row-acts button[data-act="restore"]');
   await toast('Daya is back');
   await app.settled();

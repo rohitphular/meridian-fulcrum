@@ -218,12 +218,12 @@ test('the page of a project: opened from its row, what it cost, sound at every w
   await app.settled();
   await openRow('#proList', 'Harbour Flat');
   await page.click('#proList button[data-act="page"]');
-  await app.says('#prpRoot', 'See Jan 2027 in Transactions');
-  await page.click('#prpRoot [data-go^="transactions:group:project:"]');
+  await app.says('#prpRoot', 'See in Transactions');
+  await page.click('#prpRoot [data-go^="transactions:all:group:project:"]');
   await app.says('#view h1', 'Transactions');
   await app.settled();
   await app.says('#txRoot', 'Harbour Flat');
-  // A project whose money is all in an earlier month opens on that month, with its rows.
+  // A project whose money is all in an earlier month opens with its rows: every month is listed (0.93).
   const shed = make('create_project', { name: 'Garden shed', type_key: 'project' });
   add('repairs', bank, null, '44', '2026-11-20', shed);
   await page.reload();
@@ -231,8 +231,8 @@ test('the page of a project: opened from its row, what it cost, sound at every w
   await app.open('projects');
   await openRow('#proList', 'Garden shed');
   await page.click('#proList button[data-act="page"]');
-  await app.says('#prpRoot', 'See Nov 2026 in Transactions');
-  await page.click('#prpRoot [data-go^="transactions:group:project:"]');
+  await app.says('#prpRoot', 'See in Transactions');
+  await page.click('#prpRoot [data-go^="transactions:all:group:project:"]');
   await app.says('#view h1', 'Transactions');
   await app.settled();
   await page.waitFor(`document.querySelectorAll('#txList .row.tap').length === 1`, { message: 'the one transaction of November' });

@@ -99,21 +99,9 @@ export function paintBell() {
   if (count !== _said && count > 0 && el('announcer') !== null) el('announcer').textContent = data.count_text;
   _said = count;
   bell.innerHTML = count === 0 ? '' : icon(data.icon) + `<b>${esc(count)}</b>`;
-  paintCounts();
   setBadge(count);
   if (count === 0) closeAttention();
   else if (el('attentionDialog').open === true) _paintList();
-}
-
-// The count beside Alerts in the navigation (core/nav.js draws the place for
-// it): the bell's own, hidden at zero.
-export function paintCounts() {
-  const data = _shown();
-  const count = data === null ? 0 : data.count;
-  for (const node of globalThis.document?.querySelectorAll?.('.nav-n') ?? []) {
-    node.hidden = count === 0;
-    node.textContent = count === 0 ? '' : String(count);
-  }
 }
 
 function _paintList() {

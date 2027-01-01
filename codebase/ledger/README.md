@@ -72,7 +72,7 @@ Rules that are settled (the reasons are in `specification/progress.md`, 0.38):
 - **Reminders are in the app only**: the Alerts screen, the bell and the badge.
   Email or a push notification would need a new permission scope.
 
-**Navigation and layout (since 0.39).** The navigation lists sections only: a side bar
+**Navigation and layout (since 0.39).** The navigation lists places only (six since 0.94, below): a side bar
 on a wide window, a dock and a **More** sheet on a phone. The form a transaction is
 added or edited in is part of **Transactions**, not a section of its own: **New
 transaction**, the primary button beside the title of Transactions, opens it in the list's
@@ -151,6 +151,8 @@ Budget's side column gains *Essential and discretionary* and *The month so far*.
 2. **The database, at the next sync** (`jobs/sync/factory_reset.py`). Before it reads anything, the sync looks for the mark, writes every table as CSV to `jobs/backups/factory-reset-<time>-<id>/` (ignored by git), empties the database and takes the mark away. What was entered after the reset is kept. While the mark is there the server refuses the job's checkpoints, prune, reports and restore.
 
 Pressed twice, or cut short, it does no harm: press it again, or sync again. To put one table back from a backup, use `\copy <table> FROM '<file>' WITH (FORMAT csv, HEADER)` in `psql`, parents before children. The sheet's own second way back is File, Version history: name a version first.
+
+**0.94: a simpler menu.** Six places instead of seventeen entries, the same on a desktop and a phone: **Home**, **Transactions**, **Plan** (Budget, Recurring, Forecast, Goals), **Debts** (Debts, Owed), **Insights** (Insights, Explore) and **Manage** (Accounts, Payees, Beneficiaries, Projects, Categories, Settings). A place opens on its first screen, and its screens are tabs over the page; on a phone the tabs go away while a form is open. On a phone the dock has Home, Transactions, the +, Plan and More, and More lists the screens of Debts, Insights and Manage under their names. Alerts is opened by the bell. Every screen keeps its address, so an old link still opens it. The places are `GROUPS` in `app/sections/sections.js`, drawn by `app/core/menu.js`.
 
 **0.93: links to what was recorded, and back.** The menu of every payee, beneficiary, project and category has **Transactions** (the list for that one alone, over every month; what was merged into a payee is in it) and **Explore** (filtered by it, all time; not on a transfer or an adjustment, which Explore does not measure). The menu of a transaction has the way back to each of the four it names, and that row is marked and in sight on its own screen. The browser's Back returns to the row the link was pressed in. A transaction shared with others counts whole in the list of a beneficiary, and the head says their part, which is the figure on their row. The places are made in `api/app-links.gs` and read in `app/core/places.js`. Tests: `links-backend.cjs`, `e2e/links.e2e.cjs`.
 

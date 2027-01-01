@@ -25,17 +25,3 @@ export function createStore(slug, storage) {
     remove(name) { try { storage.removeItem(key(name)); } catch (_) { /* nothing to remove */ } },
   };
 }
-
-// Which sections sit in the phone dock and which go under More.
-// Up to five fit; beyond that the first four stay and the rest move to More.
-// Add is always raised in the middle of the dock.
-export function dockLayout(keys) {
-  let main = keys.length <= 5 ? keys.slice() : keys.slice(0, 4);
-  const rest = keys.filter(k => !main.includes(k));
-  const raised = main.includes('add') && keys.length > 2;
-  if (raised) {
-    main = main.filter(k => k !== 'add');
-    main.splice(Math.floor((main.length + (rest.length > 0 ? 1 : 0)) / 2), 0, 'add');
-  }
-  return { main, rest, raised };
-}

@@ -75,7 +75,7 @@ An icon is drawn once, in `_shared/icons.js`, and has one meaning. Three lists a
 | Alerts | bell |
 | Transactions | list |
 | Accounts | wallet |
-| Budget, a target | target |
+| Plan, Budget, a target | target |
 | Debts, a liability | down |
 | Owed | owed |
 | Recurring | repeat |
@@ -88,7 +88,7 @@ An icon is drawn once, in `_shared/icons.js`, and has one meaning. Three lists a
 | One beneficiary | user |
 | Projects, a project | briefcase |
 | Categories | tag |
-| Settings | sliders |
+| Manage, Settings | sliders |
 | Net worth | layers |
 | Exchange rates, a currency | coins |
 | The database, data | db |

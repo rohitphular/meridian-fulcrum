@@ -103,14 +103,29 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
       return view !== null && !view.classList.contains('hidden') && view.querySelector('h1') !== null && (${IDLE})();
     })()`, { message: 'the section to be drawn' }),
 
-    // Opens a section through the navigation that is on screen: the side bar
+    // Presses the way to a section in the navigation that is on screen, and waits for nothing: the side bar and its tabs
     // on a wide window, the dock (and its More sheet) on a phone.
-    async open(key, page = app.page) {
+    async press(key, page = app.page) {
       const shown = sel => page.eval(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); if (!n) return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`);
       if (await shown(`#tabNav [data-section="${key}"]`)) await page.click(`#tabNav [data-section="${key}"]`);
       else if (await shown(`#dock [data-section="${key}"]`)) await page.click(`#dock [data-section="${key}"]`);
-      else { await page.click('#moreToggle'); await page.click(`#moreGrid [data-section="${key}"]`); }
-      await page.waitFor(`document.querySelector('[data-section="${key}"][aria-current="page"]') !== null`, { message: `${key} to be the current section` });
+      else if (await shown(`#subNav [data-section="${key}"]`)) await page.click(`#subNav [data-section="${key}"]`);
+      // Alerts is opened by the bell, which is there while it has something to say.
+      else if (key === 'alerts') await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'alerts' } }))`);
+      // Another screen of a place (0.94): the place in the menu, then its tab; on a phone what the dock has no room for is under More.
+      else {
+        const first = Object.entries(PLACES).find(([, keys]) => keys.includes(key))?.[0] ?? key;
+        if (await shown(`#tabNav [data-section="${first}"]`) || await shown(`#dock [data-section="${first}"]`)) {
+          await page.click(await shown(`#tabNav [data-section="${first}"]`) ? `#tabNav [data-section="${first}"]` : `#dock [data-section="${first}"]`);
+          await page.click(`#subNav [data-section="${key}"]`);
+        } else { await page.click('#moreToggle'); await page.click(`#moreGrid [data-section="${key}"]`); }
+      }
+    },
+
+    // Opens a section and waits until it is drawn.
+    async open(key, page = app.page) {
+      await app.press(key, page);
+      await page.waitFor(`document.querySelector('[data-section="${key}"][aria-current="page"]') !== null || ${JSON.stringify(key)} === 'alerts'`, { message: `${key} to be the current section` });
       await app.settled(page);
     },
 
@@ -264,6 +279,9 @@ function lookOver(heading = true) {
 // `heading` false is for a sheet over the page: the page behind it, and its h1, cannot be reached.
 // Presses the three dots of the row on screen whose words include `name` (0.89): its own button, or the row itself
 // when it has nothing but its menu. Resolves once the menu floats over the page.
+// The places of the menu that have more than one screen, by the first of them (app/sections/sections.js, GROUPS).
+const PLACES = { budget: ['recurring', 'forecast', 'goals'], debts: ['owed'], insights: ['explore'], accounts: ['payees', 'beneficiaries', 'projects', 'categories', 'settings'] };
+
 async function openMenu(page, list, name = '') {
   const MENU = `document.querySelector('#view .row-acts[data-floating]')`;
   await page.waitFor(`[...document.querySelectorAll(${JSON.stringify(list + ' .row.tap')})].some(row => row.textContent.includes(${JSON.stringify(name)}))`, { message: `the row ${name}` });

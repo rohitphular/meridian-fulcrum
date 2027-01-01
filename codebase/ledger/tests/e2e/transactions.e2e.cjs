@@ -187,7 +187,7 @@ test('on a phone the + of the dock opens the form with Transactions current, and
   await page.setViewport(PHONE.width, PHONE.height);
   await app.open('home');
   const dock = await page.eval(`[...document.querySelectorAll('#dock button')].map(b => [b.dataset.section ?? b.id, b.textContent.trim(), b.classList.contains('fab')])`);
-  assert.deepEqual(dock, [['home', 'Home', false], ['transactions', 'Transactions', false], ['add', 'New', true], ['accounts', 'Accounts', false], ['moreToggle', 'More', false]]);
+  assert.deepEqual(dock, [['home', 'Home', false], ['transactions', 'Transactions', false], ['add', 'New', true], ['budget', 'Plan', false], ['moreToggle', 'More', false]]);
   assert.equal(await page.eval(`document.querySelector('#dock [data-section="add"]').title`), 'New transaction');
   await page.click('#dock [data-section="add"]');
   await app.says('#view h1', 'New transaction');
@@ -401,10 +401,10 @@ for (const size of [DESKTOP, PHONE]) {
       assert.ok(await count() >= inMonth + 4, 'the months before are in it');
       assert.equal(await page.eval('document.getElementById("txQ").value'), 'grocer', 'what was searched for stays');
       assert.equal(await page.eval('document.getElementById("monthPick").hidden'), true, 'the month in the header says nothing about this list');
-      // The oldest has left the sheet: it opens, says why it cannot be changed, and offers nothing.
+      // The oldest has left the sheet: it opens, says why it cannot be changed, and offers only the way to what it is linked to.
       await page.eval(`[...document.querySelectorAll('#txList .row.tap')].at(-1).click()`);
       await page.waitFor(`/it can be read here, not changed/.test(document.querySelector('#txList .row-acts')?.textContent ?? '')`, { message: 'why it cannot be changed' });
-      assert.equal(await page.eval(`document.querySelectorAll('#txList .row-acts button').length`), 0);
+      assert.equal(await page.eval(`document.querySelectorAll('#txList .row-acts button:not([data-jump])').length`), 0);
       await assertSound(page, 'Transactions, all months');
       // Another screen and back: still every month. One month again: the header's month is back.
       await own.open('home');

@@ -62,30 +62,15 @@ test('lists and card grids use the width: account groups and settings gain colum
 test('the navigation lists no form: Add is not a section; it is a form of Transactions, and the dock\u2019s one shortcut', async () => {
   stubDom();
   const { SECTIONS } = await load('app/sections/sections.js');
-  const { FORMS, dockKeys } = await load('app/sections/forms.js');
-  const { dockLayout } = await load('_shared/utils.js');
+  const { FORMS } = await load('app/sections/forms.js');
   assert.equal(SECTIONS.some(section => section.key === 'add' || /add|new transaction/i.test(section.label)), false);
   const add = FORMS.find(form => form.key === 'add');
   assert.deepEqual({ ...add, render: typeof add.render }, { key: 'add', label: 'New transaction', dockLabel: 'New', icon: 'plus', render: 'function', parent: 'transactions', home: 'transactions', dock: true, sheetOnly: true, headingTitle: true });
   assert.deepEqual(FORMS.filter(form => form.dock === true).map(form => form.key), ['add']);
-
-  const keys = SECTIONS.map(section => section.key);
-  assert.deepEqual(dockKeys(keys).slice(0, 4), ['home', 'transactions', 'add', 'accounts']);
-  assert.equal(dockKeys(keys).length, keys.length + 1);
-  assert.deepEqual(keys.slice(0, 4), ['home', 'alerts', 'transactions', 'accounts'], 'the list handed in is not changed');
-  // The dock of a phone: Home, Transactions, the raised +, Accounts, More.
-  const dock = dockLayout(dockKeys(keys));
-  assert.deepEqual(dock.main, ['home', 'transactions', 'add', 'accounts']);
-  assert.equal(dock.raised, true);
-  assert.equal(dock.rest.includes('add'), false);
-  // Alerts, second in the side bar, is the first thing in the More sheet (0.56): the bell is always in sight.
-  assert.deepEqual(dock.rest, ['alerts', ...keys.slice(4)]);
 });
 
 test('the side bar and the More sheet are drawn from the sections only; the dock adds the shortcut, which is never the current section', () => {
   const nav = read('app/core/nav.js');
-  assert.ok(nav.includes('dockLayout(dockKeys(SECTIONS.map(s => s.key)))'));
-  assert.ok(nav.includes('section.dock === true'));
   // A form remembered as the section from before 0.39 opens as its section, not as a form with nothing behind it.
   assert.ok(nav.includes("const section = first && asked.parent !== undefined ? _byKey(asked.parent) ?? SECTIONS[0] : asked;"));
   // The form's own h1 is what the tab and the announcer say.

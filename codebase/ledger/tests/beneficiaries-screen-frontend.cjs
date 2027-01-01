@@ -99,10 +99,6 @@ test('Beneficiaries is in the main menu beside Payees, named by one word; Settin
   assert.deepEqual([entry.label, hasIcon(entry.icon), typeof entry.render, entry.month === true], ['Beneficiaries', true, 'function', false]);
   // The rule for every name in the menu: one word, no space in it.
   for (const section of SECTIONS) assert.match(section.label, /^\S+$/, `"${section.label}" is one word`);
-  // On a phone it is under More with the other lists.
-  const { dockLayout } = await load('app/core/utils.js');
-  const { dockKeys } = await load('app/sections/forms.js');
-  assert.ok(dockLayout(dockKeys(keys)).rest.includes('beneficiaries'));
   // The page module is registered, and the card it replaced is gone with its file.
   const html = read('app/index.html');
   assert.ok(html.includes("'sections/beneficiaries.js'") && !html.includes('settings-beneficiaries'));

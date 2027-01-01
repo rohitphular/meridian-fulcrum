@@ -65,10 +65,8 @@ test('the api has viewInsight: a GET carrying the insight and the period, or nei
   }
 });
 
-test('Insights is a section after Recurring, under More on a phone, not a month screen, with an icon of its own that exists', async () => {
+test('Insights is a section after Recurring, not a month screen, with an icon of its own that exists', async () => {
   const { hasIcon, ICONS } = await load('_shared/icons.js');
-  const { dockLayout } = await load('_shared/utils.js');
-  const { dockKeys } = await load('app/sections/forms.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
   assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
@@ -77,9 +75,6 @@ test('Insights is a section after Recurring, under More on a phone, not a month 
   assert.equal(SECTIONS.filter(section => section.icon === entry.icon).length, 1);
   // Drawn like the others: paths only, no fill or colour of its own.
   assert.match(ICONS.bars, /^(<path d="[^"]+"\/>)+$/);
-  const dock = dockLayout(dockKeys(keys));   // the dock also holds the shortcut to the form (0.39)
-  assert.deepEqual(dock.main, ['home', 'transactions', 'add', 'accounts']);
-  assert.ok(dock.rest.includes('insights'));
   // The page lists the module, so a release fetches it.
   assert.ok(read('app/index.html').includes("'sections/insights.js'"));
 });
