@@ -109,7 +109,8 @@ test('Debts, the debt plan (0.91): an extra and Enter, a refusal beside it, anot
     await act(before[1], 'plan-in');
     await page.waitFor(`!document.getElementById('debtList').innerText.includes('Not in the plan')`);
     await act(before[1], 'plan-by');
-    await page.choose('#planBy', ''); await page.click('#debtList [data-act="plan-by-yes"]'); await app.settled();
+    await page.choose('#planBy', ''); await page.click('#debtList [data-act="plan-by-yes"]');
+    await page.waitFor(`document.getElementById('planBy') === null && document.querySelector('#debtPlan[aria-busy]') === null`, { message: 'the month to be taken off' }); await app.settled();
     await openMenu(page, '#debtList');
     assert.equal(await page.eval(`document.querySelectorAll('#view .row-acts').length`), 1);
     await page.press('Escape');

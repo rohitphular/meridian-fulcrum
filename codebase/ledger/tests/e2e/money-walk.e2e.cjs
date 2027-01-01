@@ -15,7 +15,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { start, attempt, TODAY } = require('./support/harness.cjs');
+const { start, attempt, openGroups, TODAY } = require('./support/harness.cjs');
 const { importSamples } = require('./support/samples-import.cjs');
 const { readSheets, sheetBook } = require('./support/sheet-book.cjs');
 const { insightsScreen } = require('./support/insights-screen.cjs');
@@ -115,6 +115,7 @@ async function differences({ months, display = 'GBP' }) {
   const current = await app.page.eval('document.getElementById("monthPick").value');
 
   await app.open('accounts');
+  await openGroups(app.page);
   let text = await app.text('#view');
   near('Accounts: net worth', after_(text, 'Net worth today'), book.netWorth, 0.5);
   const lists = `${await app.text('#view .acc-strip')} ${await app.text('#view .acc-two > .cols')}`;
@@ -127,9 +128,13 @@ async function differences({ months, display = 'GBP' }) {
   await app.open('debts');
   text = await app.text('#view');
   near('Debts: total owed', after_(text, 'Total owed'), book.owed, 0.5);
-  // (To the penny in its own box; the plan over the boxes names it too, in whole pounds.)
-  const boxes = await app.text('#debtRoot .debts');
-  for (const debt of book.debts) near(`Debts: ${debt.name}`, (new RegExp(`${escaped(debt.name)} .*?(${MONEY}) owed`).exec(boxes) ?? [])[1], -book.balance(debt), 0.005);
+  // (To the penny when it is pressed; its row is in whole pounds since 0.99.)
+  await openGroups(app.page);
+  for (const debt of book.debts) {
+    await app.page.click('#debtList .row.tap', debt.name);
+    await app.page.waitFor(`document.querySelector('#debtList .row.tap.open')?.textContent.includes(${JSON.stringify(debt.name)}) === true`, { message: debt.name + ' to open' });
+    near(`Debts: ${debt.name}`, (new RegExp(`Owed (${MONEY})`).exec(await app.text('#debtList .row-facts')) ?? [])[1], -book.balance(debt), 0.005);
+  }
   near('Debts: cost of debt', after_(text, 'Cost of debt'), book.month(current).costOfDebt, 0.5);
 
   for (const key of months) {
@@ -154,6 +159,7 @@ async function differences({ months, display = 'GBP' }) {
     }
 
     await app.open('budget');
+    await openGroups(app.page);
     text = await app.text('#view');
     near(`Budget ${key}: spent`, after_(text, 'Spent'), sums.spending, 0.5);
     const table = text.slice(text.indexOf('Category Target Spent Left Progress'), text.indexOf('Essential and discretionary'));
@@ -175,7 +181,7 @@ async function differences({ months, display = 'GBP' }) {
 // What the screens say now, and what they say on a page loaded afresh once the
 // server has forgotten every answer and tab it kept.
 async function keptAndFresh(sections) {
-  const read = async () => { const said = {}; for (const section of sections) { await app.open(section); said[section] = await app.text('#view'); } return said; };
+  const read = async () => { const said = {}; for (const section of sections) { await app.open(section); await openGroups(app.page); said[section] = await app.text('#view'); } return said; };
   const kept = await read();
   const store = app.standIn.runtime.cache.store;
   for (const key of [...store.keys()]) if (key.startsWith('lg:t:') || key.startsWith('lg:q:')) store.delete(key);
