@@ -46,6 +46,7 @@ amount, account number, PIN or key.
 | 34 | On a phone the actions over a selection stay in one row in the app's own font; the release test on a copy uses that font | Found on the live release test, 1 January 2027 | Live in 0.88 |
 | 35 | Debt planner redesigned: one debt-free date, one numbered order, five ways to choose it | Owner, 1 January 2027 | To do |
 | 36 | The debt planner counts a repayment that starts next month | Found on the way, 1 January 2027 | To do, with 35 |
+| 37 | The three dots open a floating menu, the same on every screen | Owner, 1 January 2027 | To do, before 35 |
 
 **Order,** in eight steps, each released and looked at live before the next:
 
@@ -742,6 +743,45 @@ The right-hand column changes meaning from row to row: money saved on one, a dat
 Count it from the month it starts.
 
 **Test:** server tests for the five orders, a start next month, a pay-by month that can and cannot be met, two currencies, a debt left out and one never cleared; the screen on desktop and phone.
+
+---
+
+## 37. The three dots open a floating menu
+
+Before 35: the planner's list uses the same menu.
+
+**Why.** The buttons open inside the row, so everything below it jumps, and in a card they open far from the dots.
+
+**Where.** Accounts, Debts, Goals, Owed, Recurring, Payees, Projects, Beneficiaries and Categories. Transactions opens its buttons on a tap and has no dots: it gets them.
+
+**The menu**
+
+- One shared part in `app/core`, used by every screen. It floats under the dots, in line with the right edge of the card; upwards when there is no room below. Nothing on the page moves.
+- One action a line: an icon and one word. Delete and Remove are last, in the danger colour, under a thin line.
+- It closes on a choice, a click elsewhere, a scroll, or Escape, which puts the keyboard back on the dots.
+- The dots are a button of their own. Arrow keys move through the menu. On a phone it is the same menu with taller lines.
+
+**The words,** from the server as now:
+
+| Now | In the menu |
+|---|---|
+| Show Transactions | Transactions |
+| Add valuation | Value |
+| Merge into… | Merge |
+| See what it cost | Costs |
+| Expect again | Unskip |
+| Not this one | Unlink |
+| Edit, Repeat, Skip, Retire, Reconcile | No change |
+
+Any other action of more than one word gets one word too. The full wording stays as the name a screen reader says.
+
+**Details are not actions.** A click on the row shows its details where it has some (recent spending, facts). Where it has none, it opens the menu.
+
+**Questions.** Delete, Remove and Retire ask in a small box over the page; Merge picks its payee in one.
+
+**Confirm on Recurring stays a button on the row.** It is used most.
+
+**Test:** every screen on desktop and phone: no row below moves, the last row on a page opens upwards, the keyboard alone can do all of it, and every action still does what it did.
 
 ---
 
