@@ -57,7 +57,7 @@ test('the code names no icon that is not in the lists, nor one that is not drawn
 });
 
 test('an action has the icon of its word, on every screen', () => {
-  const rules = [[/^(New|Add)\b/, 'plus'], [/^(Edit|Change)$/, 'pencil'], [/^(Delete|Remove)\b/, 'trash'], [/^(Copy|Repeat)\b/, 'copy'], [/^Import/, 'upload'], [/^Export/, 'download'],
+  const rules = [[/^(New|Add)\b/, 'plus'], [/^(Edit|Change)$/, 'pencil'], [/^(Delete|Remove)\b/, 'trash'], [/^(Copy(?! to my database)|Repeat)\b/, 'copy'], [/^Import/, 'upload'], [/^Export/, 'download'],
     [/^(Retire|Stop|Close)\b/, 'stop'], [/^(Restore|Expect again|Reopen)/, 'undo'], [/^Skip/, 'skip'], [/^Select/, 'select'], [/^(Reconcile|RECONCILE)/, 'scales'], [/^Merge/, 'merge'], [/^Confirm/, 'check'],
     [/^(Recurring)$/, 'repeat'], [/^(Transactions|See in Transactions)$/, 'list'], [/^Explore$/, 'compass'], [/^Net worth/, 'layers']];
   const wrong = used().flatMap(one => { const rule = rules.find(([word]) => word.test(one.label)); return rule === undefined || rule[1] === one.name ? [] : [`${one.file}: ${one.label} has ${one.name}`]; });

@@ -58,7 +58,7 @@ function dailyReminders_() {
     const found = remindersFor_(today, sent.short), lines = found.short.concat(found.due);
     if (lines.length > 0) {
       const subject = REMINDERS_SUBJECT + (lines.length === 1 ? lines[0].replace(/\.$/, '') : countText_(lines.length, 'reminder', 'reminders'));
-      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), subject, lines.join('\n') + '\n\nTurn these off in Ledger: Settings, General.');
+      MailApp.sendEmail(Session.getEffectiveUser().getEmail(), subject, lines.join('\n') + '\n\nTurn these off in Ledger: Settings.');
     }
     // An account that is no longer short is forgotten, so it is said again the next time.
     PropertiesService.getScriptProperties().setProperty(REMINDERS_PROPERTY, JSON.stringify({ on: lines.length > 0 ? today : sent.on, short: found.low }));
@@ -72,7 +72,7 @@ function dailyReminders_() {
 function remindersReady_() {
   try { if (Session.getEffectiveUser().getEmail() === '' || MailApp.getRemainingDailyQuota() < 0) return false; }
   catch (error) { return false; }
-  return installTriggers_().ok === true;
+  return ensureDailyTrigger_().ok === true;
 }
 
 function remindersSettingRow_() {

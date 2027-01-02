@@ -65,12 +65,11 @@ project, deployment and sheet already exist.
    *What the first real sync changes in the sheet* in
    [`cicd/README.md`](cicd/README.md#what-the-first-real-sync-changes-in-the-sheet).
 7. **Turn on the sign-in code.** Set `MERIDIAN_FULCRUM_SECRET` and `TOTP_ENABLED` =
-   `true` (table above). Expect Settings → Security → *Authenticator code* to read
+   `true` (table above). Expect Settings → Ledger (the version's row) → *Authenticator code* to read
    *Required at sign-in*; until then it reads *Off*.
 8. **Daily rates.** Settings → **Fetch today's rates** (expect *Today's rates are in.*).
    For the daily trigger: in the Apps Script editor run the function `authorize` and
-   approve, then Settings → **Turn on the daily fetch** (expect *The daily fetch is
-   on.*). If it answers that the project is not yet allowed to create its daily trigger, `authorize` was not approved
+   approve, then Settings → **Update rates every day** on (expect *The rates are updated every day.*). If it answers that the project is not yet allowed to create its daily trigger, `authorize` was not approved
    after the last deploy. The editor's Triggers page should show one daily trigger for
    `dailyRates`.
 9. **Reminders by email** (optional, off). In `api/appsscript.json` add to `oauthScopes`:
@@ -80,7 +79,7 @@ project, deployment and sheet already exist.
    `REMINDERS_ALLOWED` to `true`. Push the code, and **before** deploying it run the
    function `authorize` in the Apps Script editor and choose Allow: a deployment that
    asks for a permission nobody has given stops the whole app. Then deploy, and
-   Settings → General → **Email reminders** → On.
+   Settings → **Email reminders** on.
 10. **Going live** (clearing test data, the acceptance pass):
    [README → Going live](README.md#going-live).
 

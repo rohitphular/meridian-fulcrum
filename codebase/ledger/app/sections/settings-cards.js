@@ -1,15 +1,13 @@
 import { state } from '../core/state.js';
 import { el, esc } from '../core/utils.js';
 import { readSession } from '../core/auth.js';
-import { cardHead, badge, card, message, button, facts, icon, segmented } from '../core/ui.js';
-import { sampleField } from '../core/combo.js';
-import { THEMES, MODES, chosenMode, chosenTheme, shownMode } from '../core/themes.js';
+import { cardHead, badge, card, message, button, facts, icon } from '../core/ui.js';
 import { about } from './settings-sync.js';
 
-// Settings → the cards drawn from view_settings alone (0.53; they were part of
-// settings.js): Preferences, Exchange rates, Lock and sign-in, Connection,
-// Import and App problems. Each returns HTML; settings.js puts the cards of
-// the section chosen on the page and attaches their events.
+// Settings → what a row opens (1.7): the choices of a setting, Exchange rates,
+// and About (how the app is, its technical details, App problems). Each
+// returns HTML; settings.js puts the cards of the row chosen on the page,
+// under the row's own name, and attaches their events.
 
 // What a card is called and says, in the server's words (`card_words`); a
 // server from before 0.53 sends none, and the word the page had is used.
@@ -19,51 +17,24 @@ const _words = (s, key) => {
 };
 const _word = (words, key, fallback) => (typeof words[key] === 'string' && words[key] !== '' ? words[key] : fallback);
 
-// ── Preferences ───────────────────────────────────────────────────────────────
+// ── A setting's choices ───────────────────────────────────────────────────────
 
-// The settings themselves: the display currency, the home timezone. Each row
-// the server marks as changeable has Change; its field is drawn in its place.
-export function preferencesCard(s) {
+// One of a list is saved by the press that chooses it; several are ticked, then saved. The choices, and the sentence
+// about what the setting is for, are the server's.
+export function choiceCard(s, key) {
   if (s.status !== 'ok') return '';
-  const rows = s.data.settings.map(row => [row.label, s.editing === row.key ? _editor(row) : _shown(row)]);
-  return card(_word(_words(s, 'preferences'), 'title', 'Preferences'), facts(rows));
-}
-
-function _shown(row) {
-  return `${esc(row.text)}${row.input === '' ? '' : ` <button type="button" class="link" data-edit="${esc(row.key)}" aria-label="Change ${esc(row.label)}">${icon('pencil')}Change</button>`}`;
-}
-
-// The field for one setting; its choices come from the server.
-function _editor(row) {
-  // What has been typed or chosen so far (kept through a redraw), else the stored value.
-  const value = typeof state.settings.draft === 'string' ? state.settings.draft : row.value;
-  const hinted = typeof row.hint === 'string' && row.hint !== '';
-  const tied = hinted ? ' aria-describedby="setHint"' : '';
-  const field = row.input === 'many' ? _many(row, value.split(','), tied) : row.input === 'choice'
-    ? `<select id="setValue" aria-label="${esc(row.label)}"${tied}>${row.options.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`
-    : `<input id="setValue" inputmode="decimal" autocomplete="off" aria-label="${esc(row.label)}"${tied} enterkeyhint="done" value="${esc(value)}">`;
-  return `<div class="ctl">${field}${button('Save', { id: 'setSave', iconName: 'check', variant: 'primary', data: { key: row.key } })}${button('Cancel', { id: 'setCancel', iconName: 'x' })}</div>`
-    + (hinted ? `<p class="hint" id="setHint">${esc(row.hint)}</p>` : '');
+  const row = s.data.settings.find(one => one.key === key);
+  if (row === undefined) return '';
+  const hint = typeof row.hint === 'string' && row.hint !== '' ? `<p class="set-hint">${esc(row.hint)}</p>` : '';
+  if (row.input === '' || !Array.isArray(row.options)) return card('', hint + `<p class="mut">${esc(row.text)}</p>`);
+  if (row.input === 'many') return card('', hint + _many(row, (typeof s.draft === 'string' ? s.draft : row.value).split(',')) + `<div class="ctl">${button('Save', { id: 'setSave', iconName: 'check', variant: 'primary', data: { key: row.key } })}</div>`);
+  return card('', hint + `<div class="set-opts" role="radiogroup" aria-label="${esc(row.label)}">${row.options.map(o => `<button type="button" role="radio" aria-checked="${o.value === row.value}" data-key="${esc(row.key)}" data-choose="${esc(o.value)}">${icon(o.value === row.value ? 'check' : '')}<span>${esc(o.label)}</span></button>`).join('')}</div>`);
 }
 
 // Several of a list: a tick each (0.90). What is ticked is kept and sent as the values with commas between.
-const _many = (row, chosen, tied) => `<fieldset class="set-many" id="setMany"${tied}><legend class="vh">${esc(row.label)}</legend>`
+const _many = (row, chosen) => `<fieldset class="set-many" id="setMany" data-of="${esc(row.key)}"><legend class="vh">${esc(row.label)}</legend>`
   + `${row.options.map(o => `<label><input type="checkbox" data-many="${esc(o.value)}"${chosen.includes(o.value) ? ' checked' : ''}>${esc(o.label)}</label>`).join('')}</fieldset>`;
 export const manyChosen = () => [...(el('setMany')?.querySelectorAll('input[data-many]') ?? [])].filter(box => box.checked).map(box => box.dataset.many).join(',');
-
-// ── Appearance ────────────────────────────────────────────────────────────────
-
-// The mode and the theme of this device (core/themes.js, 0.96). A sample wears its own theme: the colours in it
-// are the tokens of that theme, in the mode that is showing.
-const _sample = theme => `<span class="swatch" data-theme="${shownMode()}" data-palette="${esc(theme.key)}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>`;
-
-export function appearanceCard(s) {
-  const w = _words(s, 'appearance'), mode = _word(w, 'mode_label', 'Mode'), theme = _word(w, 'theme_label', 'Theme');
-  const themes = THEMES.map(one => ({ key: one.key, label: one.label, sample: _sample(one) }));
-  // (Not a table of facts: its edge would cut the open list short.)
-  return card(_word(w, 'title', 'Appearance'), `<div class="look"><div><span>${esc(mode)}</span>${segmented(MODES, { value: chosenMode(), name: 'mode', label: mode, id: 'modePick' })}</div>`
-    + `<div><span id="themeWord">${esc(theme)}</span>${sampleField('themePick', 'themeWord', themes, chosenTheme(), 'swatch')}</div></div>`);
-}
 
 // ── Exchange rates ────────────────────────────────────────────────────────────
 
@@ -81,11 +52,9 @@ export function ratesCard(s) {
   // The server says whether there is something to fetch, and what the button is called (0.49).
   const canFetch = typeof r.can_fetch === 'boolean' ? r.can_fetch : r.has_today !== true;
   const fetch = canFetch ? button(_word(r, 'fetch_label', 'Fetch today\u2019s rates'), { id: 'ratesFetch', iconName: 'sync' }) : '';
-  const daily = s.data.daily_fetch === true ? '' : button(_word(w, 'daily_label', 'Turn on the daily fetch'), { id: 'ratesDaily', iconName: 'sync' });
   const missing = said(r.missing_text);
   const rows = [[_word(w, 'as_of_label', 'Latest rates'), `<span${r.stale === true ? ' class="neg"' : ''}>${esc(r.as_of_text)}</span>${r.source === '' ? '' : ' ' + badge(r.source)}`
     + (r.stale === true ? `<br><span class="mut">${esc(r.stale_text)}</span>` : '') + (missing !== '' || fetch === '' ? '' : `<div class="ctl rate-act">${fetch}</div>`)]];
-  if (said(r.daily_text) !== '') rows.push([_word(w, 'daily_row_label', 'Daily fetch'), esc(r.daily_text) + (daily === '' ? '' : `<div class="ctl rate-act">${daily}</div>`)]);
   // The dates a transaction is on that no rate reaches: what that means, which they are, and the button that looks for them.
   if (missing !== '') rows.push([_word(w, 'missing_label', 'Dates with no rate'), `<span class="neg">${esc(missing)}</span>`
     + (said(r.missing_days_text) === '' ? '' : `<br><span class="mut">${esc(r.missing_days_text)}</span>`) + (fetch === '' ? '' : `<div class="ctl rate-act">${fetch}</div>`)]);
@@ -95,57 +64,32 @@ export function ratesCard(s) {
     ? `<p class="mut">${esc(r.empty_text)}</p>`
     : `<div class="scroll"><table class="rate-t" aria-label="${esc(_word(w, 'latest_title', 'What each currency is worth'))}"><thead><tr>${columns.map(column => `<th scope="col"${column.numeric === true ? ' class="n"' : ''}>${esc(column.label)}</th>`).join('')}</tr></thead>`
       + `<tbody>${r.rows.map(row => `<tr>${columns.map((column, at) => (at === 0 ? `<th scope="row">${esc(cell(row, column))}</th>` : `<td${column.numeric === true ? ' class="n"' : ''} data-label="${esc(column.label)}">${esc(cell(row, column))}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
-  return card(_word(w, 'title', 'Exchange rates'), (said(r.intro) === '' ? '' : `<p class="rate-intro">${esc(r.intro)}</p>`) + facts(rows)
+  return card('', (said(r.intro) === '' ? '' : `<p class="rate-intro">${esc(r.intro)}</p>`) + facts(rows)
     + `<h3 class="set-sub">${esc(_word(w, 'latest_title', 'What each currency is worth'))}</h3>${table}` + about(s, [said(r.about_text)]));
 }
 
-// ── Lock and sign-in ──────────────────────────────────────────────────────────
+// ── About ─────────────────────────────────────────────────────────────────────
 
-// Display only: how long the session on this device has left.
-function _sessionText() {
+// Display only, on the row of Lock now: how long the session on this device has left.
+export function sessionText() {
   const session = readSession();
-  if (session === null) return 'Locked';
+  if (session === null) return '';
   const minutes = Math.max(0, Math.floor((Date.parse(session.expires_at) - Date.now()) / 60000));
   const hours = Math.floor(minutes / 60);
-  return `Unlocked · ends in ${hours > 0 ? `${hours} h ` : ''}${minutes % 60} min`;
+  return `Locks by itself in ${hours > 0 ? `${hours} h ` : ''}${minutes % 60} min`;
 }
 
-// The lock, the session on this device, and what sign-in takes (the server's
-// rows, in plain ink: off is a choice, not a fault). Nothing here waits for an
-// answer: a device that is offline can still be locked.
-export function securityCard(s) {
-  const w = _words(s, 'security');
-  const rows = [[_word(w, 'session_label', 'Session'), esc(_sessionText())]]
+// How the app is, in a word; what went wrong lately; and behind one line the technical details. `c` is
+// state.connection, what the server says it is, asked for when this is opened (settings.js).
+export function aboutCard(s, c) {
+  const w = _words(s, 'about');
+  const well = c.status === 'failed' ? message('err', c.message) + `<div class="ctl">${button('Try again', { id: 'connectionRetry', iconName: 'sync', variant: 'primary' })}</div>`
+    : c.status !== 'ok' ? `<p class="mut" role="status">${esc(_word(w, 'checking', 'Checking\u2026'))}</p>`
+      : (s.data.problems?.count ?? 0) > 0 ? '' : `<p class="set-well pos">${icon('check')}${esc(_word(w, 'well', 'Working normally'))}</p>`;
+  const rows = (c.status === 'ok' ? [['Version', esc(c.data.version)], ['Environment', esc(c.data.environment)]] : [])
     .concat((Array.isArray(w.rows) ? w.rows : []).filter(row => row !== null && typeof row === 'object' && typeof row.label === 'string' && typeof row.text === 'string').map(row => [row.label, esc(row.text)]));
-  return card(_word(w, 'title', 'Lock and sign-in'), facts(rows)
-    + `<div class="ctl set-acts">${button(_word(w, 'lock_label', 'Lock now'), { id: 'lockNow', iconName: 'lock' })}</div>` + about(s, [w.hint]));
-}
-
-// ── Connection ────────────────────────────────────────────────────────────────
-
-// What the server says it is, asked for when the card is drawn (settings.js).
-export function connectionCard(c, s) {
-  const title = _word(_words(s, 'connection'), 'title', 'Connection');
-  if (c.status === 'ok') {
-    return card(title, facts([
-      ['Backend', `<span class="pos">${icon('check')} Connected</span>`],
-      ['Environment', esc(c.data.environment)],
-      ['Version', esc(c.data.version)],
-    ]));
-  }
-  if (c.status === 'failed') return card(title, message('err', c.message) + `<div class="ctl">${button('Try again', { id: 'connectionRetry', iconName: 'sync', variant: 'primary' })}</div>`);
-  return card(title, '<p class="mut" role="status">Checking the connection…</p>');
-}
-
-// ── The way into Import ───────────────────────────────────────────────────────
-
-// The card that opens Import (0.40). Every word, and the screen its button
-// opens, is the server's; an answer without the card draws nothing.
-export function importCard(s) {
-  const c = s.status === 'ok' ? s.data.import : null;
-  if (c === null || typeof c !== 'object' || typeof c.title !== 'string' || typeof c.hint !== 'string' || c.action === null || typeof c.action !== 'object') return '';
-  return `<div class="card" id="setImport">${cardHead(c.title)}`
-    + `<div class="ctl">${button(c.action.label, { iconName: c.action.icon, data: { go: c.action.section } })}</div>${about(s, [c.hint])}</div>`;
+  return card('', `<div id="conCard">${well}</div>`) + ((s.data.problems?.count ?? 0) > 0 ? problemsCard(s) : '')
+    + `<details class="how set-tech" id="setTech"><summary>${esc(_word(w, 'details_label', 'Technical details'))}</summary><div class="how-b">${facts(rows)}</div></details>`;
 }
 
 // ── App problems ──────────────────────────────────────────────────────────────

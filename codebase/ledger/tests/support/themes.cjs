@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '../..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const THEMES = ['ember', 'ocean', 'plum', 'graphite'];
+const THEMES = ['ember', 'ocean', 'forest', 'indigo', 'gold'];
 
 // { name: value } of every custom property whose value is a colour or holds one (`all`: every one of them).
 function tokens(mode, theme = 'ember', { all = false } = {}) {

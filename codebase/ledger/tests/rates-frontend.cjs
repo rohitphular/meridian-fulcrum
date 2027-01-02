@@ -16,9 +16,9 @@ test('the api has the rates and settings calls', async () => {
 test('Settings draws the card from the payload and hardcodes no currency or zone', () => {
   const source = sectionSource('settings');
   for (const word of ['GBP', 'INR', 'XAU', 'Europe/London', 'Display currency', 'Planning rate', 'Older than two days']) assert.equal(source.includes(word), false, word);
-  for (const field of ['row.label', 'row.text', 'row.value', 'o.label', 'o.value', 'r.as_of_text', 'r.source', 'r.stale_text', 'r.intro', 'r.daily_text', 'r.missing_text', 'r.missing_days_text', 'column.label', 'cell(row, column)', 'r.empty_text', 'row.hint']) {
+  for (const field of ['row.label', 'row.text', 'row.value', 'o.label', 'o.value', 'r.as_of_text', 'r.source', 'r.stale_text', 'r.intro', 'r.missing_text', 'r.missing_days_text', 'column.label', 'cell(row, column)', 'r.empty_text', 'row.hint']) {
     for (const match of source.matchAll(new RegExp('\\$\\{([^}]*' + field.replace('.', '\\.') + '\\b[^}]*)\\}', 'g'))) {
-      assert.ok(match[1].includes('esc(') || /===|\?/.test(match[1]), `${field}: ${match[0]}`);
+      assert.ok(match[1].includes('esc(') || match[1].startsWith('segmented(') || match[1] === '_dots(row.label)' || /===|\?/.test(match[1]), `${field}: ${match[0]}`);
     }
   }
   assert.ok(source.includes("new CustomEvent('lg:reload')"));

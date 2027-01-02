@@ -1,70 +1,83 @@
 // =============================================================================
-// LEDGER — Settings: the sections of the screen (0.53). Settings is a list of
-// sections, each one word, and every card of the screen belongs to exactly one
-// of them. The page draws the list and the cards of the section chosen; which
-// sections there are, what they are called and what is in each is said here.
+// LEDGER — Settings as one page (1.7): rows in groups, each a name, its value
+// and one control. A row that opens (`open`) is also a section: the cards
+// drawn beside the list on a computer, or in a sheet from the bottom on a
+// phone and a tablet. What rows there are, in what order, what each is called
+// and what it says is decided here; the page draws them.
 // =============================================================================
 
-// Every card the Settings screen can draw, by the key the page knows it by.
-const SETTINGS_CARDS = ['preferences', 'appearance', 'rates', 'sync', 'import', 'reset', 'security', 'connection', 'problems'];
+// Every card the Settings screen can draw, by the key the page knows it by. A setting's own card is its key.
+const SETTINGS_CARDS = ['display_currency', 'everyday_accounts', 'pay_income', 'rates', 'sync', 'about'];
 function settingsCards_() { return SETTINGS_CARDS.slice(); }
 
-// Where the other screens send the user for one thing in Settings: the section
-// that has it, as the page opens it ('settings:<key>').
+// Where the other screens send the user for one thing in Settings ('settings:<key>').
 const SETTINGS_RATES_TARGET = 'settings:rates';
-const SETTINGS_DATA_TARGET  = 'settings:data';
-// Sections Settings no longer has, and the screen each one's link opens now:
-// who spending is for is a screen of its own since 0.54 ('settings:people').
-function settingsMoved_() { return { people: 'beneficiaries' }; }
+const SETTINGS_DATA_TARGET  = 'settings:copy';
+// What Settings had before, and where a link to it goes now.
+function settingsMoved_() {
+  return { people: 'beneficiaries', general: 'settings:currency', data: 'settings:copy', security: 'settings', preferences: 'settings:currency' };
+}
 
-// The sections in the order of the list. `label` is ONE word, always: it is
-// what the list shows (a test holds every label to that).
-function settingsSectionDefs_() {
+// The groups, top to bottom. A row's `control`: open (its cards), switch, mode and colour (kept on the device, so the
+// page knows their values), go (another screen), lock.
+function settingsRowDefs_() {
   return [
-    { key: 'general',  label: 'General',  icon: 'sliders', cards: ['preferences', 'appearance'] },
-    { key: 'rates',    label: 'Rates',    icon: 'coins',   cards: ['rates'] },
-    { key: 'data',     label: 'Data',     icon: 'db',      cards: ['sync', 'import', 'reset'] },
-    { key: 'security', label: 'Security', icon: 'lock',    cards: ['security'] },
-    { key: 'about',    label: 'About',    icon: 'info',    cards: ['connection', 'problems'] },
+    { label: 'Your money', rows: [
+      { key: 'currency', label: 'Show amounts in',       icon: 'cash',     control: 'open', cards: ['display_currency'] },
+      { key: 'everyday', label: 'Everyday accounts',     icon: 'bank',     control: 'open', cards: ['everyday_accounts'] },
+      { key: 'payday',   label: 'Payday',                icon: 'calendar', control: 'open', cards: ['pay_income'] },
+      { key: 'rates',    label: 'Exchange rates',        icon: 'coins',    control: 'open', cards: ['rates'] },
+      { key: 'daily',    label: 'Update rates every day', icon: 'sync',    control: 'switch', setting: 'daily_fetch' },
+      { key: 'emails',   label: 'Email reminders',       icon: 'bell',     control: 'switch', setting: REMINDERS_SETTING },
+    ] },
+    { label: 'Look', rows: [
+      { key: 'mode',     label: 'Mode',                  icon: 'sun',      control: 'mode' },
+      { key: 'colour',   label: 'Colour',                icon: 'gem',      control: 'colour' },
+    ] },
+    { label: 'Your data', rows: [
+      { key: 'import',   label: 'Import from a file',    icon: 'upload',   control: 'go' },
+      { key: 'copy',     label: 'Copy to my database',   icon: 'db',       control: 'open', cards: ['sync'] },
+    ] },
+    { label: 'Sign-in', rows: [
+      { key: 'lock',     label: 'Lock now',              icon: 'lock',     control: 'lock' },
+    ] },
+    { label: 'About', rows: [
+      { key: 'about',    label: 'Ledger ' + APP_VERSION, icon: 'info',     control: 'open', cards: ['about'] },
+    ] },
   ];
 }
 
-// The list the page draws: [{ key, label, icon, summary, cards }]. `summary`
-// is the one line under a section's name on a phone (`summaries`: by key).
-// `absent` names the cards this answer does not carry; a section left with no
-// card is not sent.
-function settingsSections_(summaries, absent) {
-  const gone = absent === undefined ? [] : absent;
-  return settingsSectionDefs_().map(function(section) {
-    return {
-      key: section.key, label: section.label, icon: section.icon,
-      summary: textOf_(summaries[section.key]),
-      cards: section.cards.filter(function(card) { return gone.indexOf(card) === -1; }),
-    };
-  }).filter(function(section) { return section.cards.length > 0; });
+// The rows with their values. `values` is by key: { value } or { on } or { section }; a row with none of its own there is
+// drawn without, and one that is null is not there at all.
+function settingsGroups_(values) {
+  return settingsRowDefs_().map(function(group) {
+    return { label: group.label, rows: group.rows.filter(function(row) { return values[row.key] !== null; }).map(function(row) {
+      return Object.assign({ key: row.key, label: row.label, icon: row.icon, control: row.control, setting: row.setting || '', value: '', note: '', on: false, tone: '', section: '' }, values[row.key]);
+    }) };
+  }).filter(function(group) { return group.rows.length > 0; });
 }
 
-// What the cards the page used to name itself are called (0.53), and the
-// words of Security: the lock, the session on this device, the sign-in.
+// The rows that open, as sections of the page: [{ key, label, icon, cards }].
+function settingsSections_() {
+  const sections = [];
+  settingsRowDefs_().forEach(function(group) {
+    group.rows.forEach(function(row) { if (row.control === 'open') sections.push({ key: row.key, label: row.label, icon: row.icon, cards: row.cards.slice() }); });
+  });
+  return sections;
+}
+
+// The words of the cards that are not a setting's own.
 function settingsCardWords_() {
   return {
-    preferences: { title: 'Preferences' },
-    appearance:  { title: 'Appearance', mode_label: 'Mode', theme_label: 'Theme' },   // kept on the device (app/core/themes.js)
-    rates:       { title: 'Exchange rates', as_of_label: 'Latest rates', latest_title: 'What each currency is worth', daily_label: 'Turn on the daily fetch', daily_row_label: 'Daily fetch', missing_label: 'Dates with no rate' },
-    security: {
-      title: 'Lock and sign-in',
-      session_label: 'Session',
-      lock_label: 'Lock now',
-      rows: [{ label: 'Authenticator code', text: versions_().totp ? 'Required at sign-in' : 'Off' }],
-      hint: 'Lock now ends the session on this device. The session also ends by itself; signing in again takes your PIN, and your authenticator code when that is on.',
-    },
-    connection: { title: 'Connection' },
+    rates: { as_of_label: 'Latest rates', latest_title: 'What each currency is worth', missing_label: 'Dates with no rate' },
+    about: { well: 'Working normally', checking: 'Checking\u2026', details_label: 'Technical details', rows: [
+      { label: 'Home timezone', text: settingValue_('home_timezone') },
+      { label: 'Authenticator code', text: versions_().totp ? 'Required at sign-in' : 'Off' },
+    ] },
   };
 }
 
-// A way from a sentence about a missing exchange rate to the place that
-// fetches it: { label, icon, section }. The label names the section by its own word.
+// A way from a sentence about a missing exchange rate to the place that fetches it: { label, icon, section }.
 function ratesLink_() {
-  const section = settingsSectionDefs_().filter(function(one) { return one.key === 'rates'; })[0];
-  return { label: 'Open ' + section.label, icon: section.icon, section: SETTINGS_RATES_TARGET };
+  return { label: 'Open exchange rates', icon: 'coins', section: SETTINGS_RATES_TARGET };
 }

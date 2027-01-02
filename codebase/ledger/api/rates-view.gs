@@ -61,6 +61,7 @@ function ratesTable_(rates, currencies, display, asOf) {
       currency_code: code,
       currency_text: code === GOLD_CODE ? 'Gold \u00b7 by the gram' : (nameOf[code] === '' ? code : nameOf[code] + ' \u00b7 ' + code),
       buys_text:     fxText_(buys, code, symbolOf),
+      short_text:    fxOne_(display, symbolOf) + ' = ' + fxText_(buys, code, symbolOf),
       worth_text:    fxOne_(code, symbolOf) + ' = ' + fxText_(1 / buys, display, symbolOf),
       as_of_text:    day === undefined || day === '' ? '' : shortDay_(day),
     });

@@ -23,8 +23,8 @@ async function importSamples(app, today) {
   }
   const page = app.page;
   const book = sampleBook({ rates: standInRates(app), today });
-  await app.openSettings('data');
-  await page.click('#setImport [data-go]');
+  await app.open('settings');
+  await page.click('#setNav [data-go]');
   await app.says('#view h1', 'Import');
   const choose = async type => {
     // The heading is there before the answer (0.52): wait for the form itself, or for the way back to it.

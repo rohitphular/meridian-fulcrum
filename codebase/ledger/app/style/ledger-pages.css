@@ -317,16 +317,59 @@ dialog.months::backdrop{background:transparent}
 @media(min-width:720px) and (max-width:1099px) and (max-height:999px){.side nav button{min-height:44px;gap:1px}}
 #moreGrid .sheet-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 
-/* Settings, Appearance (0.96): the mode and the theme. A sample wears the theme it is of, by its own data-palette. */
-.look{display:grid;gap:16px;max-width:560px}
-.look>div{display:grid;grid-template-columns:minmax(90px,140px) minmax(0,1fr);gap:8px 16px;align-items:center}
-.look>div>span{color:var(--muted)}
-.look .seg{border:0;box-shadow:0 0 0 1px var(--hair-strong)}/* its edge is outside, so it is 44px as the field under it */
-.swatch{flex:none;display:flex;gap:3px;padding:5px;border-radius:8px;border:1px solid var(--hair-strong);background:var(--canvas)}
-.swatch i{width:12px;height:12px;border-radius:4px;background:var(--ember)}
-.swatch i:nth-child(2){background:var(--teal)}
-.swatch i:nth-child(3){background:var(--slate)}
-.swatch i:nth-child(4){background:var(--invest)}
-.combo>.combo-b:has(>.swatch){gap:10px}
 .combo-l button[role="radio"][aria-checked="true"]{background:var(--accent-soft);font-weight:600}
 @media(max-width:479px){.look>div{grid-template-columns:minmax(0,1fr)}}
+
+/* Settings (1.7): one card of rows in groups, each a name, its value and one control. From 900px what a row opens
+   stands beside it, always; under that it comes up from the bottom, over the list. */
+.set{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.set-nav{background:var(--panel);border:1px solid var(--hair);border-radius:16px;padding:6px 8px 8px;box-shadow:var(--shadow);min-width:0}
+.set-g+.set-g{margin-top:14px}
+.set-g h2{margin:8px 8px 2px;font-size:var(--text-base);font-weight:600;color:var(--muted);letter-spacing:0}
+.set-r{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 8px;border:0;border-radius:10px;background:none;text-align:left;justify-content:flex-start;font-weight:400}
+.set .set-r>.ic{flex:none;width:20px;height:20px;color:var(--muted)}
+.set .set-r>.ic:last-child{width:16px;height:16px}
+.set-w{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-width:min-content}
+.set-l{white-space:nowrap;font-size:var(--text-lg);font-weight:500}
+.set-s{color:var(--muted);font-size:var(--text-sm);font-weight:400;overflow-wrap:anywhere}
+.set-v{flex:0 1 auto;min-width:0;max-width:55%;text-align:right;color:var(--muted);font-size:var(--text-md);overflow-wrap:anywhere}
+.set-v.warn{color:var(--neg);font-weight:600}
+.set-look{flex-wrap:wrap}
+.set-look .set-w{flex:1 1 72px}
+.set-look .seg.segs{border:0;box-shadow:0 0 0 1px var(--hair-strong);margin:0;flex:0 0 auto;width:auto;grid-auto-columns:auto}
+.set-look .seg button{min-height:44px;padding:0 12px;font-weight:500}
+.dots{display:flex;margin:0 -6px 0 0}
+.dots button{width:44px;height:44px;min-height:44px;padding:0;border:0;background:none;justify-content:center;border-radius:50%}
+.dots i{width:26px;height:26px;border-radius:50%;background:var(--ember)}
+.dots button[aria-checked="true"] i{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ember)}
+@media(hover:hover){button.set-r:hover{background:var(--row-hover)}}
+.set-pane{min-width:0}
+.set-pane .card{margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none}
+.set-pane .set-tech{margin:10px 0 0}
+.set-pane .card+.card,.set-pane .set-tech+.card{margin-top:18px;padding-top:16px;border-top:1px solid var(--hair)}
+.set-pane .set-many{margin-bottom:12px}
+.set-pane .set-many label{min-height:48px;gap:14px;font-size:var(--text-lg);font-weight:500;color:var(--ink)}
+.set-pane-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.set-pane-h h2{margin:0;font-size:var(--text-4xl);font-weight:700;letter-spacing:-.01em}
+.set-hint{margin:0 0 12px;color:var(--muted);max-width:60ch}
+.set-opts{display:grid}
+.set-opts button{min-height:48px;padding:6px 4px;border:0;border-radius:0;border-top:1px solid var(--hair);background:none;justify-content:flex-start;gap:12px;text-align:left;font-weight:400}
+.set-opts button:first-child{border-top:0}
+.set-opts button>.ic{width:20px;height:20px;color:transparent;flex:none}
+.set-opts button[aria-checked="true"]{font-weight:600}
+.set-opts button[aria-checked="true"]>.ic{color:var(--ember)}
+.set-well{display:flex;align-items:center;gap:8px;margin:0;font-weight:600}
+.set-acts{margin-top:12px}
+dialog.set-sheet{position:fixed;inset:auto 0 0 0;width:100%;max-width:640px;max-height:88dvh;margin:0 auto;padding:10px max(16px,var(--sar)) calc(var(--sab) + 22px) max(16px,var(--sal));border:0;border-radius:20px 20px 0 0;background:var(--panel);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+dialog.set-sheet::backdrop{background:rgba(10,14,20,.5)}
+dialog.set-sheet:before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--hair-strong);margin:0 auto 8px}
+.set-x{width:44px;height:44px;min-height:44px;padding:0;border:0;background:none;justify-content:center;margin-right:-8px}
+@keyframes set-up{from{transform:translateY(40%)}}
+@media(prefers-reduced-motion:no-preference){dialog.set-sheet:not(.still){animation:set-up .22s ease-out}}
+@media(max-width:899px){.set-pane .ctl>.primary{flex:1 1 auto;min-height:48px}}
+@media(min-width:900px){
+  .set{grid-template-columns:minmax(360px,420px) minmax(0,1fr)}
+  .set-r{min-height:46px}
+  .set-r[aria-current="true"]{background:var(--tile)}
+  .card.set-pane{position:sticky;top:calc(79px + var(--sat));margin:0;padding:22px 26px 26px}
+}

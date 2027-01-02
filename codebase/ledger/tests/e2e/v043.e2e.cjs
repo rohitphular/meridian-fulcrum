@@ -160,14 +160,13 @@ test('after a save the keyboard is on what was used, not on the page: an Insight
   await app.idle();
   await page.waitFor(`document.activeElement !== null && document.activeElement.id === 'budAmount'`, { message: 'the amount field to have the focus after the save' });
 
-  await app.openSettings('general');
-  await page.eval(`document.querySelector('button[data-edit="display_currency"]').focus()`);
-  await page.press('Enter');
-  await page.locate('#setValue');
-  await page.eval(`document.getElementById('setSave').focus()`);
+  await app.openSettings('currency');
+  await page.eval(`document.querySelector('[data-choose="INR"]').focus()`);
   await page.press('Enter');
   await app.toast('Saved.');
-  await page.waitFor(`document.activeElement !== null && document.activeElement.matches('button[data-edit="display_currency"]')`, { message: 'the Change button to have the focus after the save' });
+  await page.waitFor(`document.activeElement?.dataset.choose === 'INR' && document.activeElement.getAttribute('aria-checked') === 'true'`, { message: 'the choice to have the focus after the save' });
+  await page.click('[data-choose="GBP"]');
+  await app.toast('Saved.');
 }));
 
 test('Tab never leaves the list the bell opens', attempt(() => app, async () => {

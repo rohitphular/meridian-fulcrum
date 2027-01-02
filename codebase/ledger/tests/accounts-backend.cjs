@@ -432,7 +432,7 @@ test('terms that are not valid are refused and nothing is written', () => {
   const flat = add(runtime, { name: 'Flat', subtype_key: 'property', currency_code: 'INR' });
   const bad = [
     { interest_rate: 'high' }, { interest_rate: '-1' }, { credit_limit: 'abc' }, { credit_limit: '-5' }, { original_principal: '=2' },
-    { statement_day: '0' }, { statement_day: '32' }, { statement_day: '1.6' }, { term_months: '0' }, { term_months: '2.5' },
+    { statement_day: '0' }, { statement_day: '32' }, { statement_day: '1.7' }, { term_months: '0' }, { term_months: '2.5' },
     { rate_type: 'floating' }, { end_on: '2027-13-01' }, { end_on: 'June' },
     { linked_account_id: bank }, { linked_account_id: 'nope' },
   ];

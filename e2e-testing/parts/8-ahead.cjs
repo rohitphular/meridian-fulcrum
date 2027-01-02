@@ -120,29 +120,27 @@ module.exports = (steps, me) => {
     await page.click('#budExtraEdit'); await page.fill('#budExtra', ''); await me.send('#budExtraSave');
     await me.says('#budExtraCard', 'Nothing set');
     // Both accounts for every day: 3,331 and 5,300. The pay is chosen by name.
-    await app.openSettings('general');
-    await me.shows('#setPane', ['Everyday accounts Test Current (chosen for you)', 'Test pay (chosen for you)']);
-    await me.silent('#setPane', 'Email reminders');   // (built, and off until the owner allows it)
-    await page.click('#setPane [data-edit="everyday_accounts"]');
+    await me.open('settings');
+    await me.shows('#setNav', ['Everyday accounts Test Current', 'Payday Test pay']);
+    await me.silent('#setNav', 'Email reminders');   // (built, and off until the owner allows it)
+    await app.openSettings('everyday');
     const tick = name => page.click('#setMany label', name);
     if (!await page.eval(`[...document.querySelectorAll('#setMany label')].find(one => one.textContent.includes('Test Current')).querySelector('input').checked`)) await tick('Test Current');
     await tick('Test Saver');
     await me.look('settings, everyday accounts');
     await me.send('#setSave');
-    await me.shows('#setPane', ['Test Current, Test Saver']);
-    await page.click('#setPane [data-edit="pay_income"]');
-    await me.pick('#setValue', 'Test pay');
-    await me.send('#setSave');
-    await me.silent('#setPane', 'Test pay (chosen for you)');
+    await me.shows('#setNav', ['Everyday accounts Test Current, Test Saver']);
+    await app.openSettings('payday');
+    await me.send('#setPane [data-choose]', 'Test pay');
+    await me.shows('#setNav', ['Payday Test pay']);
     await me.open('home');
     await me.shows('#view', [...spend(8631 - out), 'In 2 accounts \u00a38,631.00']);
     await page.click('.home-safe .hero-main');
     await me.says('#view h1', 'Forecast');
-    await app.openSettings('general');
-    await page.click('#setPane [data-edit="everyday_accounts"]');
+    await app.openSettings('everyday');
     await tick('Test Saver');
     await me.send('#setSave');
-    await me.silent('#setPane', 'Test Saver');
+    await me.silent('#setNav', 'Test Saver');
     await me.open('home');
     await me.shows('#view', spend(3331 - out));
     await me.showMonth(1);

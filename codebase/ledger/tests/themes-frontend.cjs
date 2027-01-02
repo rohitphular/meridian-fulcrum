@@ -1,4 +1,4 @@
-// Themes (0.96): four, each a whole set of colours in light and in dark, and
+// Themes (0.96; five since 1.7): each a whole set of colours in light and in dark, and
 // nothing in the app with a colour of its own. core/themes.js, style-themes.css.
 'use strict';
 const assert = require('node:assert/strict');
@@ -24,7 +24,7 @@ test('every theme has every colour there is, in light and in dark, and none is l
     for (const picture of ['chevron', 'calendar']) assert.ok(own[picture].includes(`%23${own.muted.slice(1)}`), `${theme} ${mode} ${picture}`);
   }
   // And each is a look of its own, not one colour changed.
-  for (const mode of ['light', 'dark']) for (const name of ['ink', 'canvas', 'tile', 'hair', 'muted', 'ember', 'accent', 'spend', 'teal', 'slate', 'neg']) assert.equal(new Set(THEMES.map(theme => tokens(mode, theme)[name])).size, 4, `${name}, ${mode}`);
+  for (const mode of ['light', 'dark']) for (const name of ['ink', 'canvas', 'tile', 'hair', 'muted', 'ember', 'accent', 'spend', 'teal', 'slate', 'neg']) assert.equal(new Set(THEMES.map(theme => tokens(mode, theme)[name])).size, 5, `${name}, ${mode}`);
 });
 
 // OKLab, and how a red-blind and a green-blind reader see a colour (Machado 2009, in full).
@@ -66,7 +66,7 @@ test('the page has the theme before the first paint: its own list is the app’s
   stubDom();
   const { THEMES: list, MODES } = await load('app/core/themes.js');
   assert.deepEqual(list.map(theme => theme.key), THEMES);
-  assert.deepEqual(MODES.map(mode => mode.label), ['Light', 'Dark', 'Match device']);
+  assert.deepEqual(MODES.map(mode => mode.label), ['Light', 'Dark', 'Auto']);
   const html = read('app/index.html');
   for (const theme of list) {
     assert.deepEqual(theme.bar, { light: tokens('light', theme.key).canvas, dark: tokens('dark', theme.key).canvas }, theme.key);
@@ -81,9 +81,11 @@ test('Appearance: the mode and the theme, each theme with its own colours beside
   const kept = new Map();
   globalThis.document = dom.document;
   const { chosenMode, chosenTheme, shownMode } = await load('app/core/themes.js');
-  const { appearanceCard } = await load('app/sections/settings-cards.js');
-  assert.deepEqual([chosenMode(), chosenTheme(), shownMode(), kept.size], ['device', 'ember', 'light', 0]);
-  const html = appearanceCard({ data: { card_words: { appearance: { title: 'Appearance', mode_label: 'Mode', theme_label: 'Theme' } } } });
+  const { settingsHtml } = await load('app/sections/settings.js');
+  const row = (key, control) => ({ key, label: key, icon: 'sun', control, value: '', note: '', setting: '', section: '' });
+  const html = settingsHtml({ status: 'ok', data: { groups: [{ label: 'Look', rows: [row('mode', 'mode'), row('colour', 'colour')] }], sections: [{ key: 'rates', label: 'Rates', cards: ['about'] }], settings: [], card_words: {} } });
   assert.deepEqual([...html.matchAll(/data-mode="(\w+)" aria-pressed="(\w+)"/g)].map(match => match.slice(1)), [['light', 'false'], ['dark', 'false'], ['device', 'true']]);
-  assert.deepEqual([...html.matchAll(/role="radio" aria-checked="(\w+)" data-swatch="(\w+)"><span class="swatch" data-theme="light" data-palette="(\w+)"/g)].map(match => match.slice(1)), THEMES.map(key => [String(key === 'ember'), key, key]));
+  // A dot wears the theme it stands for, in the mode that is on, and is named for a screen reader.
+  assert.deepEqual([...html.matchAll(/role="radio" aria-checked="(\w+)" data-swatch="(\w+)" aria-label="(\w+)" title="\w+"><i data-theme="light" data-palette="(\w+)"/g)].map(match => match.slice(1)),
+    THEMES.map(key => [String(key === 'ember'), key, key[0].toUpperCase() + key.slice(1), key]));
 });

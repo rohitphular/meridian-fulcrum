@@ -55,6 +55,7 @@ function postActions_() {
     update_setting: updateSetting_,
     save_debt_plan: saveDebtPlan_,
     install_triggers: installTriggers_,
+    remove_triggers: removeTriggers_,
     create_account: createAccount_,
     update_account: updateAccount_,
     close_account: closeAccount_,

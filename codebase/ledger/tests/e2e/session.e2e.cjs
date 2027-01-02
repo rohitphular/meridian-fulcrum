@@ -23,7 +23,7 @@ test('Lock now takes every figure out of the page and ends the session on the se
   const { token } = await session(page);
   assert.equal((await ask(token)).ok, true);
 
-  await app.openSettings('security');
+  await app.open('settings');
   await page.click('#lockNow');
   await page.locate('#pinInput');
   await until(() => app.calls('sign_out').length === 1 || null, { message: 'the server to be told' });
@@ -73,7 +73,7 @@ test('a second tab has no session of its own, and locking one tab leaves the oth
   await app.unlock(second);
   const tokens = [(await session(first)).token, (await session(second)).token];
   assert.notEqual(tokens[0], tokens[1]);
-  await app.openSettings('security', first);
+  await app.open('settings', first);
   await first.click('#lockNow');
   await first.locate('#pinInput');
   await app.open('accounts', second);

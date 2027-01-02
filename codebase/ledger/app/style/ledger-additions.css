@@ -149,13 +149,9 @@ dialog.outbox::backdrop{background:rgba(10,14,20,.5)}
 /* forms and questions keep a readable width, from the left */
 .acc-form,.pay-new,.tx-bulk,.tx-exp,.pay-edit,.imp-edit{max-width:var(--form)}
 .imp-edit{max-width:calc(var(--form) + 46px)}
-/* tiles gain columns instead of growing: the groups of Accounts, the cards of Settings */
+/* tiles gain columns instead of growing: the groups of Accounts */
 .cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));align-items:start;margin-bottom:14px}
 .cols>.card{margin:0}
-.set-cols{columns:440px;column-gap:14px}
-.set-cols>*{break-inside:avoid}
-/* a section of one card gives it the width of the body (0.53) */
-.set-cols.set-one{columns:auto}
 /* ...and a form in it keeps a readable width, from the left */
 @media(min-width:1100px){.wrap{padding-left:max(24px,var(--sal));padding-right:max(24px,var(--sar))}}
 
@@ -278,38 +274,8 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .add-form .add-kind{max-width:calc(50% - 7px)}
 }
 
-/* Settings (0.53): a list of sections, one word each, and the cards of the one chosen. From 900px the list
-   stands at the left of the section; under that the screen is the list, then one section with the way back. */
-.set{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
-.set-nav{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--hair);border-radius:16px;padding:4px 12px;box-shadow:var(--shadow)}
-.set-nav button{justify-content:flex-start;gap:12px;border:0;border-radius:8px;background:none;padding:10px 2px;width:100%;min-height:60px;text-align:left}
-.set-nav button+button{box-shadow:0 -1px 0 var(--hair)}
-.set-nav button>.ic:first-child{width:38px;height:38px;padding:9px;border-radius:12px;background:var(--tile)}
-.set-w{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-width:0}
-.set-l{font-size:var(--text-lg);font-weight:600}
-.set-s{color:var(--muted);font-size:var(--text-sm);font-weight:400;overflow-wrap:anywhere}
-.set-nav button>.ic:last-child{color:var(--muted)}
-.set-pane{min-width:0}
-.set-head{display:flex;flex-direction:column;align-items:flex-start;margin-bottom:12px}
-.set-head h2{margin:0;font-size:var(--text-3xl);font-weight:700;letter-spacing:-.01em}
-.set-acts{margin-top:12px}
 .set-sub{font-size:var(--text-lg);font-weight:600;margin:18px 0 10px}
 .msg button.link.msg-go{display:flex;min-height:44px;margin:0 0 -11px -8px;padding:0 8px;font-size:var(--text-md);color:inherit;font-weight:600}
-@media(hover:hover){.set-nav button:hover{background:var(--row-hover)}}
-@media(min-width:900px){
-  .set{grid-template-columns:200px minmax(0,1fr);gap:24px}
-  .set-nav{position:sticky;top:calc(79px + var(--sat));gap:2px;background:none;border:0;border-radius:0;padding:0;box-shadow:none}
-  .set-nav button{min-height:44px;padding:8px 12px;border-radius:10px;color:var(--muted)}
-  .set-nav button+button{box-shadow:none}
-  .set-nav button:hover{color:var(--ink)}
-  .set-nav button[aria-current="true"]{background:color-mix(in srgb,var(--ember) 12%,var(--panel));color:var(--ember)}
-  .set-nav button>.ic:first-child{width:20px;height:20px;padding:0;border-radius:0;background:none}
-  .set-l{font-size:var(--text-lg);font-weight:500}
-  .set-nav button[aria-current="true"] .set-l{font-weight:600}
-  .set-s,.set-nav button>.ic:last-child{display:none}
-  .set-head h2{font-size:var(--text-2xl)}
-}
-
 /* Facts rows share one height whether or not they carry a button, whatever the font. */
 @media(min-width:480px){.kvt td{height:48px}}
 

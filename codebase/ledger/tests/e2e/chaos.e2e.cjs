@@ -120,12 +120,10 @@ test('offline with Settings never opened, Lock now is still there and locks', at
   const page = app.page;
   await app.setOffline(true);
   await app.press('settings');
-  // (Since 0.53 the connection is on About and the lock on Security; neither waits for the server.)
-  // Whether the settings were fetched ahead before the connection went decides which screen this is: the sections
-  // (Lock now under Security) or the failed screen (Lock now beside Try again). Lock now is there either way.
+  // (Lock now is a row of Settings and does not wait for the server.)
+  // Whether the settings were fetched ahead before the connection went decides which screen this is: the rows
+  // (Lock now among them) or the failed screen (Lock now beside Try again). Lock now is there either way.
   await page.locate('#setNav, #lockNow');
-  if (await page.eval('document.getElementById("setNav") !== null && document.querySelector(\'#setPane[data-section="security"]\') === null')) await page.click('#setNav [data-set="security"]');
-  await page.locate('#lockNow');
   await page.click('#lockNow');
   await page.locate('#pinInput');
   assert.equal(await page.eval('document.getElementById("view").innerHTML'), '');

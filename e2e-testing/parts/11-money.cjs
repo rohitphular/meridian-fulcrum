@@ -83,11 +83,7 @@ module.exports = (steps, me) => {
 
   steps.add('settings: figures in rupees, and back in pounds', { needs: [RUPEES] }, async () => {
     const display = async (words, sign) => {
-      await app.openSettings('general');
-      await page.click('#setPane [data-edit="display_currency"]');
-      await me.pick('#setValue', words);
-      await me.look(`settings, ${words}`);
-      await me.send('#setSave');
+      await me.showIn(words);
       await me.open('accounts');
       await me.quiet();
       const said = await me.figure('#accRoot', 'Net worth today');

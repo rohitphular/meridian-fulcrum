@@ -6,11 +6,11 @@
 // every figure is converted at the rate of its day (rateOn_).
 function settingDefs_() {
   return {
-    display_currency: { label: 'Display currency', fallback: 'GBP', input: 'choice' },
+    display_currency: { label: 'Show amounts in', fallback: 'GBP', input: 'choice' },
     home_timezone:    { label: 'Home timezone', fallback: 'Europe/London', input: '' },
     // Safe to spend (safe-core.gs, 0.90): empty is the choice the server makes.
     everyday_accounts: { label: 'Everyday accounts', fallback: '', input: 'many' },
-    pay_income:        { label: 'Pay', fallback: '', input: 'choice' },
+    pay_income:        { label: 'Payday', fallback: '', input: 'choice' },
     // Reminders by email (reminders-core.gs, 0.95): not a setting at all until the owner allows sending.
     email_reminders:   { label: 'Email reminders', fallback: 'off', input: 'choice', hidden: !remindersAllowed_() },
     // What was chosen for the debt plan (plan-settings.gs, 0.91): no row of Settings, and not update_setting's to write.
@@ -155,6 +155,14 @@ function formatNumber_(n, decimals) {
   return parts.join('.');
 }
 
+// When the sheet was last copied to the database, short: a row's value.
+function copiedText_(today) {
+  const age = reportAge_(readReports_().generated_at, today);
+  return !age.exists ? 'Not yet' : age.generated_day_text;
+}
+
+function screenWords_(words) { return words.filter(function(word) { return word !== ''; }).join(' '); }
+
 function viewSettings_() {
   const settings = readSettings_();
   const defs = settingDefs_();
@@ -170,7 +178,7 @@ function viewSettings_() {
   // Dates of transactions that no rate reaches (rates-backfill.gs).
   const uncoveredDays = uncoveredRateDays_();
   const uncovered = uncoveredDays.length;
-  const daily = PropertiesService.getScriptProperties().getProperty(RATES_TRIGGER_PROPERTY) === 'true';
+  const daily = dailyRatesOn_();
   const table = ratesTable_(rates, readLookup_('currencies'), settings.display_currency, asOf);
   const sources = newest.map(function(row) { return row.source; }).filter(function(s, i, all) { return s !== '' && all.indexOf(s) === i; });
 
@@ -182,6 +190,7 @@ function viewSettings_() {
   extra[REMINDERS_SETTING] = remindersSettingRow_();
   const rows = Object.keys(defs).filter(function(key) { return defs[key].hidden !== true; }).map(function(key) {
     const row = { key: key, label: defs[key].label, value: settings[key], text: text[key], input: defs[key].input };
+    if (key === 'display_currency') row.hint = 'Every total is shown in this currency. What you recorded keeps its own.';
     if (key === 'display_currency') row.options = currencies.map(function(c) { return { value: String(c.currency_code).trim(), label: String(c.currency_code).trim() + ' · ' + String(c.currency_value) }; });
     if (extra[key] !== undefined) {
       Object.assign(row, extra[key]);
@@ -192,24 +201,31 @@ function viewSettings_() {
 
   const problems = clientErrorsCard_(settings.home_timezone);
   const sync = syncCard_(today);
-  // The one line under each section's name in the list (settings-sections.gs).
-  const summaries = {
-    general:  screenFacts_([settings.display_currency, settings.home_timezone]),
-    rates:    uncovered > 0 ? countText_(uncovered, 'date has', 'dates have') + ' no rate' : asOf === '' ? 'No rates yet' : 'As of ' + dayLabel_(asOf),
-    data:     countText_(liveRows_(readTransactions_()).length, 'transaction', 'transactions') + ' in the sheet',
-    security: 'Lock, session and sign-in',
-    about:    screenFacts_(['Version ' + APP_VERSION, problems.count === 0 ? 'no problems' : countText_(problems.count, 'problem', 'problems')]),
+  // What each row of the page says (settings-sections.gs).
+  const currency = currencies.filter(function(c) { return String(c.currency_code).trim() === settings.display_currency; })[0];
+  const symbol = currency === undefined ? '' : textOf_(currency.symbol);
+  const reset = factoryResetCard_();
+  const values = {
+    currency: { value: screenWords_([symbol === settings.display_currency ? '' : symbol, settings.display_currency]) },
+    everyday: { value: extra.everyday_accounts.row_text },
+    payday:   { value: extra.pay_income.row_text },
+    rates:    { value: uncovered > 0 ? countText_(uncovered, 'date has', 'dates have') + ' none' : table.rows.length === 0 ? 'None yet' : table.rows[0].short_text, tone: uncovered > 0 || stale ? 'warn' : '' },
+    daily:    { on: daily },
+    emails:   remindersAllowed_() ? { on: settings[REMINDERS_SETTING] === 'on', note: extra[REMINDERS_SETTING].hint } : null,
+    import:   { section: importSettingsCard_().action.section },
+    copy:     { value: copiedText_(today) },
+    about:    { value: reset.state_text !== '' ? 'Reset not finished' : problems.count === 0 ? 'Working normally' : countText_(problems.count, 'problem', 'problems'), tone: problems.count === 0 && reset.state_text === '' ? '' : 'warn' },
   };
 
   return {
     ok: true,
     data: {
-      // The sections of the screen, and the cards in each (0.53).
-      sections: settingsSections_(summaries),
+      // The rows of the page, in their groups, and what each that opens holds (1.7).
+      groups: settingsGroups_(values),
+      sections: settingsSections_(),
       // Where a link to a section that has moved out of Settings goes (0.54).
       moved: settingsMoved_(),
-      nav_label: 'Settings sections',
-      back_label: 'Settings',
+      close_label: 'Close',
       card_words: settingsCardWords_(),
       header: {
         display_currency: settings.display_currency,
@@ -239,14 +255,13 @@ function viewSettings_() {
         about_text: table.about_text,
         missing_days_text: uncoveredDays.length === 0 ? '' : uncoveredDays.slice(0, RATES_DAYS_NAMED).map(shortDay_).join(', ')
           + (uncoveredDays.length > RATES_DAYS_NAMED ? ' and ' + countText_(uncoveredDays.length - RATES_DAYS_NAMED, 'more', 'more') : ''),
-        daily_text: daily ? 'On: the rates are fetched by themselves every day.' : 'Off: the rates are fetched only when you press the button.',
       },
       daily_fetch: daily,
       sync: sync,
       // The Import card (import-types.gs), since 0.40.
       import: importSettingsCard_(),
       // Factory reset (reset-factory.gs), since 0.73.
-      reset: factoryResetCard_(),
+      reset: reset,
       // What the disclosure in each card of Settings is called (0.46).
       about_label: 'About this',
       // What went wrong in the app lately (client-errors-core.gs).

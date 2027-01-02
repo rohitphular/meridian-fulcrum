@@ -428,15 +428,15 @@ test('Import remembers the screen it was opened from: Back goes there in the ser
     await p.show('import');
     p.record();
     const data = p.state.import.data;
-    assert.ok(strip(p.html()).includes('<button type="button" data-go="settings:data">Back to Settings</button>'));
+    assert.ok(strip(p.html()).includes('<button type="button" data-go="settings">Back to Settings</button>'));
     assert.equal(p.html().includes('data-go="accounts"'), false);
     // Another kind chosen on the screen itself: still back to Settings.
     await p.fire('change', { target: { id: 'impType', value: 'statement', dataset: {} } });
     assert.deepEqual([p.state.import.type, p.state.import.from, form.parent], ['statement', 'settings', 'settings']);
-    assert.ok(strip(p.html()).includes('<button type="button" data-go="settings:data">Back to Settings</button>') && !p.html().includes('data-go="transactions"'));
+    assert.ok(strip(p.html()).includes('<button type="button" data-go="settings">Back to Settings</button>') && !p.html().includes('data-go="transactions"'));
     // (On the section of Settings that Import is in: 0.53.)
-    await p.press({ dataset: { go: 'settings:data' } });
-    assert.deepEqual(p.opened, ['settings:data']);
+    await p.press({ dataset: { go: 'settings' } });
+    assert.deepEqual(p.opened, ['settings']);
     // Opened from Accounts next time, it is Accounts' again.
     p.state.section = 'accounts';
     openImport(p.state, 'accounts');

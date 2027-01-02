@@ -77,8 +77,8 @@ function needImport() { assert.equal(imported, true, 'the sample files were not 
 
 test('the sample files are imported in order, and the statement offers the rows the files say are new and known', attempt(() => app, async () => {
   const page = app.page;
-  await app.openSettings('data');
-  await page.click('#setImport [data-go]');
+  await app.open('settings');
+  await page.click('#setNav [data-go]');
   await app.says('#view h1', 'Import');
   const choose = async type => {
     // The heading is there before the answer (0.52): wait for the form itself, or for the way back to it.

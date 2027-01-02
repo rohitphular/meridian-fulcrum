@@ -21,7 +21,7 @@ export function trailOf(key, under = [], label = '') {
 }
 
 // The trail of a screen reached from another (Import, Reconcile): `link` is
-// the place it goes back to ('accounts', 'settings:data'), `title` its own
+// the place it goes back to ('accounts', 'settings:copy'), `title` its own
 // name. A section of Settings is named as view_settings names it.
 export function trailFrom(link, title, s) {
   const [key, part] = String(link ?? '').split(':');

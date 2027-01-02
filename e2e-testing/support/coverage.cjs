@@ -7,7 +7,7 @@ const path = require('node:path');
 // Not the page's to ask for, or not on a phone.
 const NOT_THE_PAGES = {
   seed_lookups: 'the owner\u2019s first set-up, by hand', reset_data: 'make ledger-reset', finish_reset: 'the sync', restore_data: 'make ledger-restore',
-  install_triggers: 'turns on a daily timer that the app has no way to turn off again',
+  install_triggers: 'a daily timer needs Google\u2019s permission, which a copy does not have (settings.e2e.cjs presses the switch)', remove_triggers: 'the same switch, off',
   write_rates: 'the sync', write_checkpoints: 'the sync', prune_before: 'the sync', write_reports: 'the sync', write_archive: 'the sync',
 };
 const NOT_ON_A_PHONE = { commit_import: 'imports are for a computer', commit_import_file: 'imports are for a computer' };

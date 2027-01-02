@@ -14,8 +14,8 @@ module.exports = (steps, me) => {
   const preview = async (kind, name, lines, account) => {
     const file = path.join(app.downloads, name);
     fs.writeFileSync(file, `${lines.join('\r\n')}\r\n`);
-    await app.openSettings('data');
-    await page.click('#setImport [data-go]');
+    await me.open('settings');
+    await page.click('#setNav [data-go]');
     await me.quiet();
     if (!await me.has('#impFile')) await me.send('[data-act="reset"]');
     await me.pick('#impType', kind);
@@ -105,8 +105,8 @@ module.exports = (steps, me) => {
       const said = await page.eval(`[...document.querySelectorAll('#view button, #view a')].filter(n => n.getClientRects().length > 0 && /\\b(import|export)\\b/i.test(n.textContent)).map(n => n.textContent.trim())`);
       if (said.length > 0) found.push(`${section}: ${said.join(', ')}`);
     }
-    await app.openSettings('data');
-    if (await me.has('#setImport')) found.push('settings: Import from CSV');
+    await me.open('settings');
+    if (await page.eval(`document.querySelector('#setNav [data-go]')?.getClientRects().length > 0`)) found.push('settings: Import');
     assert.deepEqual(found, []);
   });
 };

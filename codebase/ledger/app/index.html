@@ -21,7 +21,7 @@
     document.documentElement.setAttribute('data-theme', theme);
     // The window's own bar as well (0.58), so an installed app in the dark theme does not open under a light one.
     // Each theme's page colour, light then dark: core/themes.js has the same list.
-    var bars = { ember: ['#EEF1F5', '#0D1117'], ocean: ['#E8F1F7', '#071521'], plum: ['#F5EFF6', '#170D1B'], graphite: ['#EEEEEF', '#101112'] };
+    var bars = { ember: ['#EEF1F5', '#0D1117'], ocean: ['#E8F1F7', '#071521'], forest: ['#EBF2EC', '#0B150F'], indigo: ['#EDEEF8', '#0D0E1E'], gold: ['#F7F2E6', '#16120A'] };
     if (!Object.prototype.hasOwnProperty.call(bars, palette)) palette = 'ember';
     document.documentElement.setAttribute('data-palette', palette);
     document.querySelector('meta[name="theme-color"]').setAttribute('content', bars[palette][theme === 'dark' ? 1 : 0]);
@@ -40,7 +40,7 @@
   // same query through an import map, so no import statement names a version.
   // LEDGER_MODULES is every module, relative to this page (a test compares it
   // with the files).
-  var LEDGER_VERSION = '1.6';
+  var LEDGER_VERSION = '1.7';
   var LEDGER_MODULES = [
     'main.js', 'core/api.js', 'core/api-words.js', 'core/attention.js', 'core/auth.js', 'core/batch.js', 'core/category-search.js', 'core/charts-bars.js', 'core/charts-scale.js', 'core/charts-tip.js', 'core/charts-xy.js', 'core/clock.js', 'core/combo.js', 'core/follow.js', 'core/form-rows.js', 'core/header.js',
     'core/implied-rate.js', 'core/menu.js', 'core/month-picker.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/places.js', 'core/prefetch.js', 'core/report.js', 'core/row-menu.js', 'core/state.js', 'core/themes.js', 'core/trail.js', 'core/ui.js',

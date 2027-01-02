@@ -91,8 +91,8 @@ const STATES = [
   { name: 'projects: new project', open: async () => { await go('projects'); await app.page.click('#proNew'); await app.settled(); }, trail: ['Projects', 'New project'], form: '#proForm', close: escape },
   { name: 'categories', open: () => go('categories:spending'), trail: [] },
   ...[['income', 'Income'], ['transfer', 'Transfer'], ['adjustment', 'Adjustment']].map(([key, label]) => ({ name: 'categories: ' + key, open: () => go('categories:' + key), trail: ['Categories', label] })),
-  ...[['general', 'General'], ['rates', 'Rates'], ['data', 'Data'], ['security', 'Security'], ['about', 'About']].map(([key, label]) => ({ name: 'settings: ' + key, open: () => go('settings:' + key), trail: ['Settings', label] })),
-  { name: 'settings: data: import', open: async () => { await go('settings:data'); await app.page.click('#setImport button[data-go]'); await app.settled(); }, trail: ['Settings', 'Data', 'Import projects'] },
+  ...['currency', 'everyday', 'payday', 'rates', 'copy', 'about'].map(key => ({ name: 'settings: ' + key, open: () => go('settings:' + key), trail: [] })),
+  { name: 'settings: import', open: async () => { await go('settings'); await app.page.click('#setNav button[data-go]'); await app.settled(); }, trail: ['Settings', 'Import projects'] },
 ];
 
 // Runs in the page: what breaks one of the five rules on the screen in front.
@@ -219,17 +219,18 @@ const forward = async () => { await app.page.eval('history.forward()'); await ap
 test('the trail is the way back: its links, the browser\u2019s Back and Forward, Escape and the tab\u2019s name all follow the same places', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(1800, 1000);
-  // Settings: a section is a place below it.
+  // Settings is one page (1.7): what is open in it is a place of its own for Back and Forward, and no trail stands over it.
+  const front = () => page.eval(`document.getElementById('setPane')?.dataset.section ?? ''`);
   await go('home');
   await go('settings:rates');
-  assert.deepEqual([await trail(), await heading(), await title()], [['Settings', 'Rates'], 'Rates', 'Rates \u00b7 Settings \u00b7 Ledger']);
-  await page.click('#setNav [data-set="security"]');
+  assert.deepEqual([await trail(), await heading(), await front()], [[], 'Settings', 'rates']);
+  await page.click('#setNav [data-set="copy"]');
   await app.settled();
-  assert.deepEqual([await trail(), await title()], [['Settings', 'Security'], 'Security \u00b7 Settings \u00b7 Ledger']);
+  assert.deepEqual([await trail(), await front()], [[], 'copy']);
   await back();
-  assert.deepEqual(await trail(), ['Settings', 'Rates']);
+  assert.equal(await front(), 'rates');
   await forward();
-  assert.deepEqual(await trail(), ['Settings', 'Security']);
+  assert.equal(await front(), 'copy');
   await back();
   await back();
   assert.equal(await page.eval(`document.querySelector('[data-section="home"][aria-current="page"]') !== null`), true, 'Back from the first place of Settings is the screen before it');
@@ -318,31 +319,25 @@ test('Insights: every level opened is a place in the trail, with a link of its o
   await app.settled();
   assert.deepEqual([await heading(), await page.eval(`document.querySelector('#accRoot .row.tap.open')?.textContent.includes('Everyday Current') === true`)], ['Accounts', true]);
   // Import says the screen it was opened from.
-  await go('settings:data');
-  await page.click('#setImport button[data-go]');
+  await go('settings');
+  await page.click('#setNav button[data-go]');
   await app.settled();
-  assert.deepEqual(await trail(), ['Settings', 'Data', 'Import projects']);
-  await page.click('#view .ph .crumbs a', 'Data');
+  assert.deepEqual(await trail(), ['Settings', 'Import projects']);
+  await page.click('#view .ph .crumbs a', 'Settings');
   await app.settled();
-  assert.deepEqual(await trail(), ['Settings', 'Data']);
+  assert.deepEqual([await trail(), await heading()], [[], 'Settings']);
 }));
 
 test('a phone shows the trail as one link back to the place above', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(375, 812);
-  await go('settings:rates');
   const shown = () => page.eval(`[...document.querySelectorAll('#view .ph .crumbs li')].filter(node => node.getBoundingClientRect().height > 0).map(node => node.textContent.trim())`);
-  assert.deepEqual([await shown(), await heading()], [['Settings'], 'Rates']);
-  const box = await page.eval(`(() => { const r = document.querySelector('#view .ph .crumbs li:nth-last-child(2) a').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
-  assert.ok(box.h >= 44, `the link back is ${box.h}px tall`);
-  await page.click('#view .ph .crumbs li:nth-last-child(2) a');
-  await page.locate('#setNav');
-  await app.settled();
-  assert.deepEqual([await heading(), await page.eval(`document.getElementById('setNav') !== null`)], ['Settings', true]);
   await go('insights:beneficiaries');
   await page.click('#insTable button.ins-open');
   await app.settled();
   assert.deepEqual(await shown(), ['By beneficiary']);
+  const box = await page.eval(`(() => { const r = document.querySelector('#view .ph .crumbs li:nth-last-child(2) a').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
+  assert.ok(box.h >= 44, `the link back is ${box.h}px tall`);
   await page.setViewport(1800, 1000);
 }));
 

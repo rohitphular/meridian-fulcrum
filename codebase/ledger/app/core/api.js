@@ -350,6 +350,7 @@ export const LedgerAPI = {
   viewSettings:    () => _get({ action: 'view_settings' }),
   updateSetting:   (key, value) => _post({ action: 'update_setting', key, value }),
   fetchRatesToday: () => _post({ action: 'fetch_rates_today' }),
+  removeTriggers: () => _post({ action: 'remove_triggers' }),
   installTriggers: () => _post({ action: 'install_triggers' }),
 
   // Accounts (task 05).

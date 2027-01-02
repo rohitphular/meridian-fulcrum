@@ -45,13 +45,10 @@ test('Settings: the accounts it counts are ticked and saved with the keyboard, a
   await page.setViewport(DESKTOP.width, DESKTOP.height);
   await app.open('home'); await app.settled();
   const before = await shown();
-  await app.openSettings('general'); await app.settled();
-  await page.click('[data-edit="everyday_accounts"]');
-  assert.equal(await page.eval(`document.activeElement.dataset.many !== undefined`), true, 'the first tick has the keyboard');
-  await page.press('Tab'); await page.press(' ');
+  await app.openSettings('everyday'); await app.settled();
+  await page.eval(`document.querySelectorAll('#setMany input')[1].focus()`); await page.press(' ');
   await assertSound(page, 'the ticks');
   await page.click('#setSave'); await app.settled();
-  await page.waitFor(`document.getElementById('setMany') === null`);
   await app.open('home'); await app.settled();
   const now = await shown();
   assert.notEqual(now.figure, before.figure);

@@ -300,10 +300,11 @@ test('the bar at the top is the same height on every screen, and what stands at 
 test('Settings says the authenticator code is off in plain ink, and offers nothing to turn it on', attempt(() => app, async () => {
   const page = app.page;
   await at(app, DESKTOP, 'settings');
-  await app.settingsSection('security');
+  await app.settingsSection('about');
+  await page.click('#setTech summary');
   const row = await page.eval(`(() => { const node = [...document.querySelectorAll('#view tr')].find(row => row.textContent.includes('Authenticator code')); if (node === undefined) return null;
     const value = node.lastElementChild;
-        const other = [...document.querySelectorAll('#view tr')].find(row => row.textContent.includes('Session')).lastElementChild;
+        const other = [...document.querySelectorAll('#view tr')].find(row => row.textContent.includes('Home timezone')).lastElementChild;
     return { words: [...node.children].map(cell => cell.textContent.trim()).join(' '), color: getComputedStyle(value).color === getComputedStyle(other).color && getComputedStyle(value).fontWeight === getComputedStyle(other).fontWeight, controls: node.querySelectorAll('button, a, .badge, .neg, .warn, .hint').length }; })()`);
   assert.ok(row !== null, 'Settings names the authenticator code');
   assert.match(row.words, /^Authenticator code ?(Off|Required at sign-in)$/);

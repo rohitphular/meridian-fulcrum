@@ -51,8 +51,9 @@ function lookAtPhone() {
     if (!label) wrong.push(`a field with no label: ${named(node)}`);
   }
   // Scrolled to its end, the page shows its last thing above the dock.
+  // (A sheet over the page is over the dock too, and scrolls by itself.)
   const dock = document.getElementById('dock');
-  if (dock !== null && dock.getBoundingClientRect().height > 0) {
+  if (document.querySelector('dialog[open]') === null && dock !== null && dock.getBoundingClientRect().height > 0) {
     const was = window.scrollY;
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
     const top = dock.getBoundingClientRect().top;

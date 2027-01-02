@@ -84,9 +84,9 @@ test('Beneficiaries is in the menu after Payees, one word like every name there,
   await app.settled();
   assert.deepEqual((await page.call(drawn)).h1, ['Beneficiaries']);
   assert.equal(await page.eval(`document.querySelector('#tabNav [data-section="beneficiaries"]').getAttribute('aria-current')`), 'page');
-  // Settings: five sections, none of them People.
+  // Settings: none of its rows is People.
   await app.open('settings');
-  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#setNav [data-set]')].map(item => item.querySelector('.set-l').textContent.trim())`), ['General', 'Rates', 'Data', 'Security', 'About']);
+  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#setNav [data-set]')].map(item => item.querySelector('.set-l').textContent.trim())`), ['Show amounts in', 'Everyday accounts', 'Payday', 'Exchange rates', 'Copy to my database', 'Ledger 1.7']);
   // A link to the section Settings used to have opens the screen it is now.
   await go('settings:people');
   await page.locate('#benRoot');
@@ -418,8 +418,7 @@ test('Settings \u2192 Rates says what a rate is and reads as sentences, in pound
         // On a phone each figure carries its heading beside it, since the row of headings is not drawn.
         if (to === PHONE) assert.deepEqual(now.labels, head.slice(1), where);
         else assert.equal(now.headSeen, true, where);
-        assert.ok(now.facts.includes('Latest rates') && now.facts.includes('Daily fetch'), where + ': ' + now.facts.join(', '));
-        assert.ok(now.buttons.includes('Turn on the daily fetch'), where);
+        assert.ok(now.facts.includes('Latest rates'), where + ': ' + now.facts.join(', '));
         await assertSound(page, where);
       }
     }

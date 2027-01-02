@@ -92,11 +92,14 @@ function dailyRates() {
   try {
     newExecution_('write');
     recoverUnfinishedWrite_();
-    const result = fetchRatesToday_();
-    added = result.ok === true && result.data.added > 0;
-    if (result.ok !== true) console.warn('dailyRates: error=' + result.error);
-    // And the earlier dates the book needs a rate for (rates-backfill.gs).
-    if (backfillRates_().added > 0) added = true;
+    // Switched off in Settings while the trigger stays for the email reminders (1.7): nothing is fetched.
+    if (dailyRatesOn_() || PropertiesService.getScriptProperties().getProperty(RATES_TRIGGER_PROPERTY) === null) {
+      const result = fetchRatesToday_();
+      added = result.ok === true && result.data.added > 0;
+      if (result.ok !== true) console.warn('dailyRates: error=' + result.error);
+      // And the earlier dates the book needs a rate for (rates-backfill.gs).
+      if (backfillRates_().added > 0) added = true;
+    }
   } catch (error) {
     console.error('dailyRates: error=request_failed');
   } finally {
@@ -107,19 +110,41 @@ function dailyRates() {
   dailyReminders_();   // reminders-core.gs: off until the owner allows it
 }
 
+function dailyRatesOn_() {
+  return PropertiesService.getScriptProperties().getProperty(RATES_TRIGGER_PROPERTY) === 'true';
+}
+
 // Installs the daily trigger unless one is there. Safe to run again.
 function installTriggers_() {
-  let existing;
-  try { existing = ScriptApp.getProjectTriggers(); }
-  catch (error) { console.warn('installTriggers_: error=triggers_not_authorized'); return { ok: false, error: 'triggers_not_authorized' }; }
-  const found = existing.some(function(trigger) { return trigger.getHandlerFunction() === RATES_TRIGGER_HANDLER; });
-  if (!found) {
-    try { ScriptApp.newTrigger(RATES_TRIGGER_HANDLER).timeBased().everyDays(1).atHour(RATES_TRIGGER_HOUR).create(); }
-    catch (error) { console.warn('installTriggers_: error=triggers_not_authorized'); return { ok: false, error: 'triggers_not_authorized' }; }
-  }
+  const result = ensureDailyTrigger_();
+  if (result.ok !== true) return result;
   PropertiesService.getScriptProperties().setProperty(RATES_TRIGGER_PROPERTY, 'true');
   // Settings says whether the daily fetch is on: what it showed is out of date.
   markDirty_(SETTINGS_SHEET);
-  console.log('installTriggers_: installed=' + (found ? 0 : 1));
+  return result;
+}
+
+// Settings → "Update rates every day", switched off (1.7). The trigger goes, unless the email reminders need it.
+function removeTriggers_() {
+  if (settingValue_(REMINDERS_SETTING) !== 'on') {
+    try { ScriptApp.getProjectTriggers().forEach(function(trigger) { if (trigger.getHandlerFunction() === RATES_TRIGGER_HANDLER) ScriptApp.deleteTrigger(trigger); }); }
+    catch (error) { console.warn('removeTriggers_: error=triggers_not_authorized'); return { ok: false, error: 'triggers_not_authorized' }; }
+  }
+  PropertiesService.getScriptProperties().setProperty(RATES_TRIGGER_PROPERTY, 'false');
+  markDirty_(SETTINGS_SHEET);
+  console.log('removeTriggers_: daily_fetch=off');
+  return { ok: true, data: { daily_fetch: false } };
+}
+
+function ensureDailyTrigger_() {
+  let existing;
+  try { existing = ScriptApp.getProjectTriggers(); }
+  catch (error) { console.warn('ensureDailyTrigger_: error=triggers_not_authorized'); return { ok: false, error: 'triggers_not_authorized' }; }
+  const found = existing.some(function(trigger) { return trigger.getHandlerFunction() === RATES_TRIGGER_HANDLER; });
+  if (!found) {
+    try { ScriptApp.newTrigger(RATES_TRIGGER_HANDLER).timeBased().everyDays(1).atHour(RATES_TRIGGER_HOUR).create(); }
+    catch (error) { console.warn('ensureDailyTrigger_: error=triggers_not_authorized'); return { ok: false, error: 'triggers_not_authorized' }; }
+  }
+  console.log('ensureDailyTrigger_: installed=' + (found ? 0 : 1));
   return { ok: true, data: { installed: found ? 0 : 1 } };
 }

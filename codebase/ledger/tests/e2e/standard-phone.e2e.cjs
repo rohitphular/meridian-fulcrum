@@ -15,7 +15,7 @@ after(async () => { await app?.stop(); });
 
 const PHONES = [{ width: 320, height: 700 }, PHONE, { width: 430, height: 930 }];
 const SCREENS = ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights:categories', 'insights:flow', 'insights:split', 'insights:worth', 'insights:debt', 'insights:changes', 'explore',
-  'payees', 'beneficiaries', 'projects', 'categories', 'settings:general', 'settings:rates', 'settings:data', 'settings:security', 'settings:about'];
+  'payees', 'beneficiaries', 'projects', 'categories', 'settings', 'settings:currency', 'settings:everyday', 'settings:payday', 'settings:rates', 'settings:copy', 'settings:about'];
 const go = async section => { await app.page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: '${section}', exact: true } }))`); await app.settled(); };
 const seen = pattern => app.page.eval(`[...document.querySelectorAll('#view button, #view a, #view h2')].filter(n => n.getClientRects().length > 0 && ${pattern}.test(n.textContent)).map(n => n.textContent.trim())`);
 
@@ -25,7 +25,7 @@ test('a phone offers no Import and no Export anywhere; a wider window has them a
   await go('transactions');
   assert.deepEqual(await seen('/^(Import|Export|Select|Recently)/'), ['Select']);
   await size(DESKTOP);
-  for (const section of ['transactions', 'accounts', 'budget', 'recurring', 'payees', 'beneficiaries', 'projects', 'settings:data']) { await go(section); assert.ok((await seen('/^Import/')).length > 0, section); }
+  for (const section of ['transactions', 'accounts', 'budget', 'recurring', 'payees', 'beneficiaries', 'projects', 'settings']) { await go(section); assert.ok((await seen('/^Import/')).length > 0, section); }
   await go('transactions');
   assert.deepEqual(await seen('/^(Import|Export|Select|Recently)/'), ['Import statement', 'Export', 'Select']);
 }));

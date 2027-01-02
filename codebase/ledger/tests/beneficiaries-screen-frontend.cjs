@@ -468,15 +468,15 @@ test('Settings \u2192 Rates reads as sentences: what a rate is for, facts with t
   s.runtime.ctx.bumpDataVersion_();
   const settings = () => ({ status: 'ok', data: JSON.parse(JSON.stringify(s.runtime.get({ action: 'view_settings' }).data)), editing: null });
   let html = ratesCard(settings());
-  assert.equal(text(html), 'Exchange rates Rates turn other currencies into GBP (British Pound). They come from Yahoo Finance each day; a transaction uses the rate of its own day, or the latest earlier one. '
-    + 'Latest rates Wed 23 Dec 2026 script Daily fetch Off: the rates are fetched only when you press the button. Turn on the daily fetch '
+  assert.equal(text(html), 'Rates turn other currencies into GBP (British Pound). They come from Yahoo Finance each day; a transaction uses the rate of its own day, or the latest earlier one. '
+    + 'Latest rates Wed 23 Dec 2026 script '
     + 'What each currency is worth Currency 1 GBP buys Worth in GBP As of Indian Rupee \u00b7 INR \u20b9115.00 \u20b91 = \u00a30.008696 23 Dec 2026 Gold \u00b7 by the gram 0.0146 g 1 g = \u00a368.42 23 Dec 2026 '
     + 'About this Every rate is stored as the price of one gram of gold in that currency, so any two currencies are one division apart. Nothing is ever converted at a fixed rate. Source: Yahoo Finance.');
   assert.equal(/Per \u00a31|Per gram of gold|per_base|per_gram/.test(html), false);
   // A table a screen reader can read across: every heading a column's, every currency its row's.
   assert.equal(count(html, '<th scope="col"'), 4);
   assert.equal(count(html, '<th scope="row">'), 2);
-  assert.ok(html.includes('id="ratesDaily"') && !html.includes('id="ratesFetch"'), 'today\u2019s rates are in: nothing to fetch');
+  assert.ok(!html.includes('id="ratesFetch"'), 'today\u2019s rates are in: nothing to fetch');
 
   // In gold, the owner's own display: grams, in words.
   s.post({ action: 'update_setting', key: 'display_currency', value: 'XAU' });

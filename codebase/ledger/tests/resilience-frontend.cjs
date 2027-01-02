@@ -428,8 +428,6 @@ test('Escape and Back close the topmost thing that is open, one at a time; forms
   assert.match(nav, /if \(e\.key !== 'Escape' \|\| e\.defaultPrevented\) return;\n\s+if \(_closeTop\(true\)\) \{ e\.preventDefault\(\); return; \}/);   // Escape closes an open row as well (0.43)
   assert.match(nav, /addEventListener\?\.\('popstate', _onPop\)/);
   assert.match(nav, /history\.pushState\(entry, ''\)/);
-  // Enter saves the setting that is being edited.
-  assert.match(sectionSource('settings'), /if \(e\.key === 'Enter' && e\.target\.id === 'setValue' && e\.target\.tagName === 'INPUT' && state\.settings\.editing !== null\) \{ e\.preventDefault\(\); _save\(state\.settings\.editing\); \}/);
 
   // The held card's month, when the list of months is not there (after a reload) or has a bad entry.
   assert.equal(heldLabel({ status: 'ok', data: { months: [{ month: '2026-07', label: 'July 2026 (Postgres)' }] } }, '2026-07'), 'July 2026 (Postgres)');

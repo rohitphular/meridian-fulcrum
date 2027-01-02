@@ -120,7 +120,7 @@ function init() {
   el('moreTheme').addEventListener('click', switchMode);
   el('moreThemeIco').innerHTML = icon('moon');
   el('moreCcyIco').innerHTML = icon('coins');
-  el('moreCcy').addEventListener('click', () => document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'settings:general' } })));
+  el('moreCcy').addEventListener('click', () => document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'settings:currency' } })));
 
   el('markSide').innerHTML = el('markTop').innerHTML = icon('logo');
   el('monthPrev').innerHTML = icon('left');

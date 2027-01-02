@@ -8,13 +8,15 @@ module.exports = (steps, me) => {
   const { app, page } = me;
 
   // Every figure of the run is in pounds.
+  me.showIn = async code => {
+    await app.openSettings('currency');
+    if (await page.eval(`document.querySelector('#setPane [data-choose="${code}"]').getAttribute('aria-checked') === 'true'`)) { if (await me.has('#setClose')) await page.click('#setClose'); return; }
+    await me.look(`settings, ${code}`);
+    await me.send(`#setPane [data-choose="${code}"]`);
+  };
   me.inPounds = async () => {
-    await app.openSettings('general');
-    if ((await me.text('#setPane')).includes('Display currency GBP')) return;
-    await page.click('#setPane [data-edit="display_currency"]');
-    await me.pick('#setValue', 'GBP');
-    await me.send('#setSave');
-    await me.shows('#setPane', ['Display currency GBP']);
+    await me.showIn('GBP');
+    await me.shows('#setNav', ['Show amounts in £ GBP']);
   };
 
   steps.add('unlock with the PIN', {}, async () => {
@@ -27,7 +29,7 @@ module.exports = (steps, me) => {
   });
 
   steps.add('factory reset: the wrong words leave the button off, then everything goes', { needs: ['unlock with the PIN'] }, async () => {
-    await app.openSettings('data');
+    await app.openSettings('about');
     await page.click('#resetOpen');
     await page.locate('#resetForm');
     await me.look('Factory reset, asked');

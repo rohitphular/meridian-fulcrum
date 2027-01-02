@@ -95,8 +95,8 @@ test('on a phone no name on a list is cut, nor the line under it; every amount k
 test('a button that cannot be pressed is not the colour of the main action, in either theme, and says so to the pointer', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  await app.openSettings('data');
-  await page.click('#setImport [data-go]');
+  await app.open('settings');
+  await page.click('#setNav [data-go]');
   await app.says('#view h1', 'Import');
   // The heading is there before the answer (0.52): wait for the form itself, or for the way back to it.
   await page.waitFor('document.getElementById("impFile") !== null || document.querySelector(\'[data-act="reset"]\') !== null', { message: 'Import to be drawn' });
@@ -128,8 +128,8 @@ test('a button that cannot be pressed is not the colour of the main action, in e
 test('a refused row of an import is marked as an error, and a row that is fine as fine', attempt(() => app, async () => {
   const page = app.page;
   await page.setViewport(DESKTOP.width, DESKTOP.height);
-  await app.openSettings('data');
-  await page.click('#setImport [data-go]');
+  await app.open('settings');
+  await page.click('#setNav [data-go]');
   await app.says('#view h1', 'Import');
   // The heading is there before the answer (0.52): wait for the form itself, or for the way back to it.
   await page.waitFor('document.getElementById("impFile") !== null || document.querySelector(\'[data-act="reset"]\') !== null', { message: 'Import to be drawn' });
@@ -189,7 +189,7 @@ test('Recurring’s form at 1280px reads an account’s name whole, and the form
   await app.idle();
 }));
 
-test('Settings: on a phone no label of a facts table is broken over two lines; at 1280px a row with a button is as tall as its neighbours', attempt(() => app, async () => {
+test('Settings: on a phone no label of a facts table is broken over two lines', attempt(() => app, async () => {
   const page = app.page;
   // Settings shows one section at a time (0.53): the facts of every section are read.
   const LABELS = `[...document.querySelectorAll('#view .kvt td:first-child')].filter(n => n.getBoundingClientRect().height > 0).map(n => ({ words: n.textContent.trim(), lines: Math.round(n.getBoundingClientRect().height / parseFloat(getComputedStyle(n).lineHeight)), fits: n.scrollWidth <= n.clientWidth + 1 }))`;
@@ -203,20 +203,7 @@ test('Settings: on a phone no label of a facts table is broken over two lines; a
       labels.push(...here);
       await assertSound(page, `settings: ${part} at ${size.width}px`);
     }
-    assert.ok(labels.length >= 8, 'Settings has its facts');
-  }
-  await at(DESKTOP, 'settings');
-  await app.settingsSection('general');
-  const rows = await page.eval(`[...document.querySelectorAll('#view .kvt')].map(table => [...table.rows].map(row => ({ button: row.querySelector('button') !== null, height: Math.round(row.getBoundingClientRect().height), lines: Math.max(...[...row.cells].map(c => Math.round((c.getBoundingClientRect().height - 20) / parseFloat(getComputedStyle(c).lineHeight)))),
-    target: row.querySelector('button') === null ? 44 : Math.round(row.querySelector('button').getBoundingClientRect().height) })))`);
-  const withButton = rows.flat().filter(row => row.button);
-  assert.ok(withButton.length >= 1, 'a value of Settings can be changed');
-  for (const table of rows) {
-    const plain = table.filter(row => !row.button && row.lines <= 1).map(row => row.height);
-    for (const row of table.filter(one => one.button)) {
-      assert.ok(plain.length === 0 || Math.abs(row.height - plain[0]) <= 2, `a row with a button is ${row.height}px beside rows of ${plain[0]}px`);
-      assert.ok(row.target >= 44, 'the button is still a 44px target');
-    }
+    assert.ok(labels.length >= 6, 'Settings has its facts');
   }
 }));
 

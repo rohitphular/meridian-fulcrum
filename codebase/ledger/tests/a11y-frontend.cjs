@@ -360,7 +360,7 @@ if (require.main === module) {
       ['transactions: a selection with one ticked and its question', 'transactions', async () => { await p.press('txRoot', { dataset: { mode: 'select' } }); p.state.selection.ids = [tx]; await p.show('transactions'); await p.press('txRoot', { dataset: { bulk: 'category' } }); }],
       ['transactions: Export', 'transactions', () => p.press('txRoot', { dataset: { export: '' } })],
       ['transactions: a row opened, then Delete?', 'transactions', async () => { Object.assign(p.state.transactions, { open: tx, menu: 'only' }); p.state.transactions.deleting = tx; await p.show('transactions'); }],
-      ['settings: a setting being changed', 'settings', async () => { p.state.settings.editing = setting.settings.find(row => row.input !== '').key; await p.show('settings'); }],
+      ['settings: a setting being changed', 'settings', async () => { p.state.setNav = { key: 'everyday', open: true }; await p.show('settings'); }],
       ['settings: Clear the problems?', 'settings', async () => { p.state.setNav = { key: 'about', open: true }; p.state.settings.clearing = true; await p.show('settings'); }],
       ['add: the category picker', 'add', async () => { p.state.add.pick = true; await p.show('add'); }],
       ['add: a refusal', 'add', async () => { p.state.add.error = 'Enter an amount greater than zero.'; await p.show('add'); }],

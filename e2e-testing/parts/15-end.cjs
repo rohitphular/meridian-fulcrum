@@ -27,7 +27,7 @@ module.exports = (steps, me) => {
   });
 
   steps.add('the end: a last reset leaves nothing in the sheet or the database', { needs: [START] }, async () => {
-    await app.openSettings('data');
+    await app.openSettings('about');
     await page.click('#resetOpen');
     await page.locate('#resetForm');
     await me.fill({ '#resetWords': 'CLEAR ALL LEDGER DATA', '#resetPin': me.phone ? '000000' : me.site.pin });

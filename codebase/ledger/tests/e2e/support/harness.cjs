@@ -103,10 +103,19 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
       return view !== null && !view.classList.contains('hidden') && view.querySelector('h1') !== null && (${IDLE})();
     })()`, { message: 'the section to be drawn' }),
 
+    // The sheet of Settings, when one is over the page: shut by its cross.
+    async shutSheet(page = app.page) {
+      if (!await page.eval(`document.getElementById('setSheet') !== null`)) return;
+      await page.click('#setClose');
+      await page.waitFor(`document.getElementById('setSheet') === null`, { message: 'the sheet of Settings to be shut' });
+    },
+
     // Presses the way to a section in the navigation that is on screen, and waits for nothing: the side bar
     // on a wide window, the dock (and its More sheet) on a phone.
     async press(key, page = app.page) {
       const shown = sel => page.eval(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); if (!n) return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`);
+      // A sheet of Settings is over the page on a phone: it is shut first, as a person does.
+      await app.shutSheet(page);
       if (await shown(`#tabNav [data-section="${key}"]`)) await page.click(`#tabNav [data-section="${key}"]`);
       else if (await shown(`#dock [data-section="${key}"]`)) await page.click(`#dock [data-section="${key}"]`);
       // Alerts is opened by the bell, which is there while it has something to say.
@@ -122,15 +131,16 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
       await app.settled(page);
     },
 
-    // Settings on one of its sections (0.53), chosen from its list: beside the section on a wide window, the
-    // screen itself on a phone (from another section there, by the way back first).
+    // Settings with one of its rows open (1.7): beside the rows on a wide window, in a sheet over them under that
+    // (from another one there, the sheet is shut first).
     async settingsSection(key, page = app.page) {
       await page.waitFor(`document.getElementById('setNav') !== null || document.getElementById('setPane') !== null`, { message: 'the sections of Settings' });
       if (await page.eval(`document.querySelector('#setPane[data-section="${key}"]') === null`)) {
-        if (await page.eval(`document.getElementById('setNav') === null`)) { await page.click('.ph .crumbs a'); await page.locate('#setNav'); }
+        await app.shutSheet(page);
         await page.click(`#setNav [data-set="${key}"]`);
       }
       await page.waitFor(`document.querySelector('#setPane[data-section="${key}"]') !== null`, { message: `Settings to show ${key}` });
+      await page.waitFor(`document.getAnimations().every(one => one.playState !== 'running' || one.effect.getComputedTiming().iterations === Infinity)`, { message: 'the sheet to have come up' });
       await app.settled(page);
     },
 
@@ -143,7 +153,6 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
     // The sections Settings lists, as the page drew them from the server's answer (Settings is in front).
     async settingsKeys(page = app.page) {
       await page.waitFor(`document.getElementById('setNav') !== null || document.getElementById('setPane') !== null`, { message: 'the sections of Settings' });
-      if (await page.eval(`document.getElementById('setNav') === null`)) { await page.click('.ph .crumbs a'); await page.locate('#setNav'); }
       return page.eval(`[...document.querySelectorAll('#setNav [data-set]')].map(node => node.dataset.set)`);
     },
 
@@ -163,6 +172,7 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
     // transaction button beside the title of Transactions (the form is part
     // of Transactions, not a section: 0.39; in the title row since 0.41).
     async newTransaction(page = app.page) {
+      await app.shutSheet(page);
       const dock = await page.eval(`(() => { const n = document.querySelector('#dock [data-section="add"]'); if (!n) return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`);
       if (dock) await page.click('#dock [data-section="add"]');
       else { await app.open('transactions', page); await page.click('#txRoot .ph-acts > button.primary'); }

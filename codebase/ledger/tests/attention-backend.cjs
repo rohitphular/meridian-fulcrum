@@ -360,6 +360,6 @@ test('a sync that has stopped is one thing to check, from the fourth day, and le
   synced('2026-12-18T02:30:00.000Z');
   assert.deepEqual(w.view().items, []);
   synced('2026-12-17T02:30:00.000Z');
-  assert.deepEqual(w.view().items.map(item => [item.kind, item.tone, item.text, item.section]), [['sync', 'warn', 'The last sync was 4 days ago. What was entered since is not backed up.', 'settings:data']]);
+  assert.deepEqual(w.view().items.map(item => [item.kind, item.tone, item.text, item.section]), [['sync', 'warn', 'The last sync was 4 days ago. What was entered since is not backed up.', 'settings:copy']]);
   assert.deepEqual(w.view().groups, [{ key: 'check', title: 'To check', count: 1, at: [0] }]);
 });

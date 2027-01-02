@@ -312,7 +312,7 @@ test('view_import says what Back is called for every screen Import is opened fro
   assert.deepEqual(JSON.parse(JSON.stringify(s.get({ action: 'view_import' }).backs)), [
     { section: 'transactions', label: 'Back to Transactions', target: 'transactions' }, { section: 'accounts', label: 'Back to Accounts', target: 'accounts' }, { section: 'payees', label: 'Back to Payees', target: 'payees' },
     // Settings is gone back to on the section Import is in (0.53).
-    { section: 'recurring', label: 'Back to Recurring', target: 'recurring' }, { section: 'settings', label: 'Back to Settings', target: 'settings:data' }, { section: 'reconcile', label: 'Back to Reconcile', target: 'reconcile' },
+    { section: 'recurring', label: 'Back to Recurring', target: 'recurring' }, { section: 'settings', label: 'Back to Settings', target: 'settings' }, { section: 'reconcile', label: 'Back to Reconcile', target: 'reconcile' },
   ]);
 });
 

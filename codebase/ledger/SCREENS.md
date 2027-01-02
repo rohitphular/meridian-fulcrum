@@ -122,6 +122,9 @@ An icon is drawn once, in `_shared/icons.js`, and has one meaning. Three lists a
 | Unlock, sign in | unlock |
 | The app on a phone, online | phone |
 | Colours, light or dark | moon |
+| Mode, light and dark together | sun |
+| Colour, a theme | gem |
+| The currency amounts are shown in | cash |
 
 **Kinds of transaction, and what a month did**
 

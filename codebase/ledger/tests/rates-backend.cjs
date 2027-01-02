@@ -235,10 +235,9 @@ test('view_settings shows the newest set as sentences: what one unit of the disp
   assert.deepEqual(r.columns, [{ key: 'currency', label: 'Currency', numeric: false }, { key: 'buys', label: '1 GBP buys', numeric: true }, { key: 'worth', label: 'Worth in GBP', numeric: true }, { key: 'as_of', label: 'As of', numeric: false }]);
   // The display currency is not a row of its own table; gold is one, by the gram.
   assert.deepEqual(r.rows, [
-    { currency_code: 'INR', currency_text: 'Indian Rupee \u00b7 INR', buys_text: '\u20b9115.00', worth_text: '\u20b91 = \u00a30.008696', as_of_text: '21 Dec 2026' },
-    { currency_code: 'XAU', currency_text: 'Gold \u00b7 by the gram', buys_text: '0.0146\u00a0g', worth_text: '1\u00a0g = \u00a368.42', as_of_text: '21 Dec 2026' },
+    { currency_code: 'INR', currency_text: 'Indian Rupee \u00b7 INR', buys_text: '\u20b9115.00', short_text: '\u00a31 = \u20b9115.00', worth_text: '\u20b91 = \u00a30.008696', as_of_text: '21 Dec 2026' },
+    { currency_code: 'XAU', currency_text: 'Gold \u00b7 by the gram', buys_text: '0.0146\u00a0g', short_text: '\u00a31 = 0.0146\u00a0g', worth_text: '1\u00a0g = \u00a368.42', as_of_text: '21 Dec 2026' },
   ]);
-  assert.equal(r.daily_text, 'Off: the rates are fetched only when you press the button.');
   assert.ok(r.about_text.includes('Nothing is ever converted at a fixed rate.'));
   for (const row of r.rows) for (const column of r.columns) assert.equal(typeof row[column.key + '_text'], 'string', column.key);
 
@@ -259,7 +258,7 @@ test('view_settings shows the newest set as sentences: what one unit of the disp
   assert.equal(JSON.stringify(r).includes('XAU'), false);
 });
 
-test('Rates names the dates that have no rate, and says what the daily fetch is doing', () => {
+test('Rates names the dates that have no rate', () => {
   const { runtime } = setup();
   store(runtime, [['2026-12-18', 'GBP', 60], ['2026-12-18', 'INR', 6000]]);
   const ok = response => { assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
@@ -270,7 +269,7 @@ test('Rates names the dates that have no rate, and says what the daily fetch is 
   assert.ok(data.rates.missing_text.startsWith('2 dates with transactions have no exchange rate'));
   assert.equal(data.rates.missing_days_text, '10 Dec 2026, 12 Dec 2026');
   assert.equal(data.rates.can_fetch, true);
-  assert.deepEqual([data.card_words.rates.missing_label, data.card_words.rates.daily_row_label, data.card_words.rates.as_of_label, data.card_words.rates.latest_title], ['Dates with no rate', 'Daily fetch', 'Latest rates', 'What each currency is worth']);
+  assert.deepEqual([data.card_words.rates.missing_label, data.card_words.rates.as_of_label, data.card_words.rates.latest_title], ['Dates with no rate', 'Latest rates', 'What each currency is worth']);
   // No fixed rate anywhere: the settings are the two there always were.
   assert.deepEqual(data.settings.map(row => row.key), ['display_currency', 'home_timezone', 'everyday_accounts', 'pay_income']);
 });

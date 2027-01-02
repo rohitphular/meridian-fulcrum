@@ -11,7 +11,7 @@ const WORDS = 'CLEAR ALL LEDGER DATA';
 let app;
 const rows = name => (app.standIn.runtime.sheets.find(tab => tab.name === name)?.rows.length ?? 1) - 1;
 const has = selector => app.page.eval(`document.querySelector(${JSON.stringify(selector)}) !== null`);
-const open = async () => { await app.openSettings('data'); await app.page.click('#resetOpen'); await app.page.locate('#resetForm'); };
+const open = async () => { await app.openSettings('about'); await app.page.click('#resetOpen'); await app.page.locate('#resetForm'); };
 
 before(async () => { app = await start({}); await app.signIn(); });
 after(async () => { await app?.stop(); });
@@ -58,7 +58,7 @@ test('with the words and the PIN everything goes, on the sheet and on this devic
   await page.waitFor(`document.getElementById('resetForm') === null && document.body !== null && localStorage.getItem('lg_outbox') === null`, { message: 'the reset to be done' });
   await app.settled();
   for (const name of ['transactions', 'accounts', 'payees', 'budgets', 'projects', 'goals']) assert.equal(rows(name), 0, name);
-  await app.openSettings('data');
+  await app.openSettings('about');
   await app.says('#resetCard', 'The database will be cleared at the next sync');
   for (const size of [DESKTOP, PHONE]) {
     await page.setViewport(size.width, size.height);

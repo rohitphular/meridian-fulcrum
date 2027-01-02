@@ -32,8 +32,8 @@ async function send(type, name) {
 
 test('the four files go in through the page, and Accounts, Home and Transactions show the figures worked out by hand', attempt(() => app, async () => {
   const page = app.page;
-  await app.openSettings('data');
-  await page.click('#setImport [data-go]');
+  await app.open('settings');
+  await page.click('#setNav [data-go]');
   await app.settled();
   for (const [type, name, done] of FILES) {
     await send(type, name);
@@ -57,8 +57,8 @@ test('the four files go in through the page, and Accounts, Home and Transactions
 }));
 
 test('the January file sent a second time adds nothing: every row is already there', attempt(() => app, async () => {
-  await app.openSettings('data');
-  await app.page.click('#setImport [data-go]');
+  await app.open('settings');
+  await app.page.click('#setNav [data-go]');
   await app.settled();
   await send('transactions', '2027-01-transactions.csv');
   assert.equal((await app.text('#impTable')).match(/Already there/g).length, 20);
@@ -75,8 +75,8 @@ test('a row corrected in the file updates its transaction: the preview says what
     for (const size of [PHONE, DESKTOP]) {
       // Import is opened on a computer (0.71); a window made narrow with it open still works.
       await page.setViewport(DESKTOP.width, DESKTOP.height);
-      await app.openSettings('data');
-      await page.click('#setImport [data-go]');
+      await app.open('settings');
+      await page.click('#setNav [data-go]');
       await app.settled();
       await page.setViewport(size.width, size.height);
       await app.settled();

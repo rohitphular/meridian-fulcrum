@@ -30,7 +30,7 @@ module.exports = (steps, me) => {
     // (The page was open during the sync: it is loaded again, as it would be the next day.)
     await me.page.reload();
     await me.app.settled();
-    await me.app.openSettings('data');
+    await me.app.openSettings('copy');
     await me.shows('#setPane', ['Transactions in the sheet 20']);
     await me.look('settings, after a sync');
     await me.open('accounts');

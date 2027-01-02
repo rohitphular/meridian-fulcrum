@@ -143,14 +143,14 @@ test('after every kind of change, every screen says exactly what it would say wi
     'create_goal', 'create_project', 'save_reconciliation', 'commit_import', 'commit_import_file', 'write_rates', 'dailyRates', 'a hand edit']) assert.ok(moved.includes(name), name + ' changed no screen');
 });
 
-test('the changes above are every change there is but the seven the local job, the owner\u2019s switch or the reset button sends', () => {
+test('the changes above are every change there is but the nine the local job, the owner\u2019s switch or the reset button sends', () => {
   const w = world();
   const sent = new Set(changes(w).map(([name]) => name));
   const all = Object.keys(w.runtime.ctx.postActions_()).concat(Object.keys(w.runtime.ctx.postLogs_()));
   // Those are held to the same rule wherever they are tested: the test runtime refuses any POST that
   // writes to a tab and leaves its version where it was (the next test). Three of them also move every
   // version before they remove or write a row.
-  assert.deepEqual(all.filter(action => !sent.has(action)).sort(), ['factory_reset', 'finish_reset', 'prune_before', 'reset_data', 'restore_data', 'write_archive', 'write_checkpoints', 'write_reports']);
+  assert.deepEqual(all.filter(action => !sent.has(action)).sort(), ['factory_reset', 'finish_reset', 'prune_before', 'remove_triggers', 'reset_data', 'restore_data', 'write_archive', 'write_checkpoints', 'write_reports']);
   for (const [file, action] of [['window-core.gs', 'pruneBefore_'], ['reset-core.gs', 'resetData_'], ['restore-core.gs', 'restoreData_']]) {
     const source = fs.readFileSync(path.join(API, file), 'utf8');
     const body = source.slice(source.indexOf('function ' + action + '('));

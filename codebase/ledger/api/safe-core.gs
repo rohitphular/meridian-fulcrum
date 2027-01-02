@@ -150,12 +150,15 @@ function safeSettingRows_(today) {
   return {
     everyday_accounts: {
       value: choices.accounts.map(function(row) { return String(row.id); }).join(','),
+      // What the row of Settings says: the names, or how many.
+      row_text: names.length === 0 ? 'None yet' : names.length < 3 ? names.join(', ') : countText_(names.length, 'account', 'accounts'),
       text: auto(names.join(', '), choices.accounts_by_default) || 'No bank or cash account yet',
       options: choices.open.map(function(row) { return { value: String(row.id), label: textOf_(row.name) }; }),
       hint: 'Safe to spend on Home counts what is in these.',
     },
     pay_income: {
       value: choices.pay === null ? '' : String(choices.pay.id),
+      row_text: choices.pay === null ? 'Not set' : textOf_(choices.pay.name) + (Number(choices.pay.day_of_month) > 0 ? ', ' + ordinal_(Number(choices.pay.day_of_month)) : ''),
       text: auto(choices.pay === null ? '' : textOf_(choices.pay.name), choices.pay_by_default) || 'No income in Recurring yet',
       options: choices.incomes.map(function(row) { return { value: String(row.id), label: textOf_(row.name) }; }),
       hint: 'Safe to spend runs to the next day this is due.',

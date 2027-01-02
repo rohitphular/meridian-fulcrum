@@ -45,15 +45,12 @@ test('a form keeps a readable width from the left edge: one token, used by every
   assert.ok(css.includes('@media(min-width:1100px){\n.addwrap,.acc-form{max-width:none}\n.add-form .form,.acc-form .form{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}\n.add-form .field.wide,.acc-form .field.wide{grid-column:span 2}'));
 });
 
-test('lists and card grids use the width: account groups and settings gain columns, Budget\u2019s rows are not held to a line of prose', async () => {
+test('lists and card grids use the width: account groups gain columns, Budget\u2019s rows are not held to a line of prose', async () => {
   assert.ok(css.includes('.cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));align-items:start;margin-bottom:14px}'));
-  assert.ok(css.includes('.set-cols{columns:440px;column-gap:14px}'));
-  assert.ok(css.includes('.set-cols>*{break-inside:avoid}'));
   assert.equal(/\.bud(\.[\w-]+)*(>[.\w-]+)*\{[^}]*max-width:\d+ch/.test(css), false);   // one table of records since 0.46: nothing holds a row to a line of prose
   // min(…,100%) keeps one column from being wider than a phone.
   assert.equal(/minmax\(4\d\dpx,1fr\)/.test(css.slice(css.indexOf(':root{--form:680px}'))), false);
   assert.ok(read('app/sections/accounts.js').includes('<div class="cols">'));
-  assert.ok(read('app/sections/settings.js').includes('<div class="set-cols" id="setRoot">'));
   assert.equal(read('app/sections/settings.js').includes('class="narrow" id="setRoot"'), false);
 });
 

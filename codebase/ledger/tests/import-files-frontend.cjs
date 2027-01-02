@@ -254,13 +254,10 @@ test('Accounts, Payees, Recurring and Settings each offer the server\u2019s way 
     assert.ok(source.includes("document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } }))"), file);
     assert.equal(/import:(accounts|payees|recurring)|Import (accounts|payees|recurring)/.test(source), false, `${file} names no kind of file and no label of its own`);
   }
-  const { importCard } = await load('app/sections/settings.js');
-  const s = server();
-  const card = importCard({ status: 'ok', data: s.runtime.get({ action: 'view_settings' }).data });
-  // The card's header, its one button, and what it is for behind the card's disclosure (0.46).
-  assert.match(card, /^<div class="card" id="setImport"><div class="card-h"><h2>Import from CSV<\/h2><\/div><div class="ctl"><button type="button" data-go="import:projects"><svg[\s\S]*<\/svg>Import from CSV<\/button><\/div><details class="how"><summary>About this<\/summary><div class="how-b"><p>[^<]+<\/p><\/div><\/details><\/div>$/);
-  assert.equal(importCard({ status: 'ok', data: {} }), '');
-  assert.equal(importCard({ status: 'loading', data: null }), '');
+  // In Settings it is a row of the server's that goes there (1.7).
+  const rows = server().runtime.get({ action: 'view_settings' }).data.groups.flatMap(group => group.rows);
+  assert.deepEqual(rows.filter(row => row.key === 'import').map(row => [row.label, row.control, row.section]), [['Import from a file', 'go', 'import:projects']]);
+  assert.ok(read('app/sections/settings.js').includes(`if (row.control === 'go') return \`<button type="button" class="set-r" data-go="${'$'}{esc(row.section)}">`));
   assert.equal(/Import from CSV|import:accounts/.test(read('app/sections/settings.js')), false);
 });
 

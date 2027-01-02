@@ -322,7 +322,7 @@ test('budget: fifty redraws of the heaviest screens leave no listener and no ele
     assert.ok(now.nodes <= before.nodes * 1.1 + 20, `${key}: ${before.nodes} elements before fifty redraws, ${now.nodes} after`);
   }
   // Locked: nothing is asked for any more, by a timer or otherwise.
-  await app.openSettings('security');
+  await app.open('settings');
   await page.click('#lockNow');
   await page.locate('#pinInput');
   const from = app.standIn.requests.length;

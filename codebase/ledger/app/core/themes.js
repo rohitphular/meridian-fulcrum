@@ -7,16 +7,17 @@ import { icon } from './ui.js';
 // seen at once: nothing is drawn again. index.html sets both before the first
 // paint, with this list of its own (a test holds the two together).
 //   data-theme    light | dark (style-tokens.css has Ember in both)
-//   data-palette  ember | ocean | plum | graphite (style-themes.css)
+//   data-palette  ember | ocean | forest | indigo | gold (style-themes.css)
 
 // `bar` is the colour of the window's own bar: the page colour of the theme.
 export const THEMES = [
   { key: 'ember',    label: 'Ember',    bar: { light: '#EEF1F5', dark: '#0D1117' } },
   { key: 'ocean',    label: 'Ocean',    bar: { light: '#E8F1F7', dark: '#071521' } },
-  { key: 'plum',     label: 'Plum',     bar: { light: '#F5EFF6', dark: '#170D1B' } },
-  { key: 'graphite', label: 'Graphite', bar: { light: '#EEEEEF', dark: '#101112' } },
+  { key: 'forest', label: 'Forest', bar: { light: '#EBF2EC', dark: '#0B150F' } },
+  { key: 'indigo', label: 'Indigo', bar: { light: '#EDEEF8', dark: '#0D0E1E' } },
+  { key: 'gold',   label: 'Gold',   bar: { light: '#F7F2E6', dark: '#16120A' } },
 ];
-export const MODES = [{ key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }, { key: 'device', label: 'Match device' }];
+export const MODES = [{ key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }, { key: 'device', label: 'Auto' }];
 
 const DARK = '(prefers-color-scheme: dark)';
 const _device = () => (globalThis.matchMedia?.(DARK).matches === true ? 'dark' : 'light');

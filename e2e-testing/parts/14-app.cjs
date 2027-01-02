@@ -84,13 +84,12 @@ module.exports = (steps, me) => {
   steps.add('themes: each one changes the whole app, every screen of it, and stays after loading again', { needs: [BOOK] }, async () => {
     const look = () => page.eval(`[getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).getPropertyValue('--teal').trim(), document.querySelector('meta[name="theme-color"]').content].join(' ')`);
     const pick = async name => {
-      await app.openSettings('general');
-      await page.click('#themePick');
-      await me.choose('#themePickList button', name);
-      await page.waitFor(`document.getElementById('themePick').textContent.trim() === '${name}'`, { message: `${name} to be chosen` });
+      await me.open('settings');
+      await page.click(`#setNav [data-swatch][aria-label="${name}"]`);
+      await page.waitFor(`document.querySelector('#setNav [data-swatch][aria-checked="true"]').getAttribute('aria-label') === '${name}'`, { message: `${name} to be chosen` });
     };
     const was = await look(), seen = new Set([was]), wrong = [];
-    for (const name of ['Ocean', 'Plum', 'Graphite']) {
+    for (const name of ['Ocean', 'Forest', 'Indigo', 'Gold']) {
       await pick(name);
       await me.look(`${name}, settings`);
       const now = await look();
@@ -152,11 +151,11 @@ module.exports = (steps, me) => {
     await me.look('settings, a problem');
     await page.click('#probClear');
     await me.send('#probYes');
-    await me.shows('#setPane', ['No problems']);
+    await me.shows('#setPane', ['Working normally']);
   });
 
   steps.add('lock: it asks for the PIN again, a wrong one is refused, the right one opens the app', { needs: [BOOK] }, async () => {
-    await app.openSettings('security');
+    await me.open('settings');
     await me.look('settings, lock');
     await page.click('#lockNow');
     await page.locate('#pinInput');

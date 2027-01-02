@@ -401,10 +401,8 @@ test('a goal\u2019s progress is the balance of its account, and moves when money
 test('shown in rupees, every screen is converted the same way: each amount at the rate of its day, balances at today\u2019s', attempt(() => app, async () => {
   const page = app.page;
   const display = async code => {
-    await app.openSettings('general');
-    await page.click('#setRoot [data-edit="display_currency"]');
-    await page.choose('#setValue', code);
-    await page.click('#setSave');
+    await app.openSettings('currency');
+    await page.click(`#setPane [data-choose="${code}"]`);
     await app.toast('Saved.');
     await app.idle();
   };
@@ -418,8 +416,8 @@ test('a file with nothing in it is said to be empty, and nothing is sent', attem
   const page = app.page;
   const file = path.join(app.downloads, 'empty.csv');
   fs.writeFileSync(file, '\r\n  \r\n');
-  await app.openSettings('data');
-  await page.click('#setImport [data-go]');
+  await app.open('settings');
+  await page.click('#setNav [data-go]');
   await app.says('#view h1', 'Import');
   await page.choose('#impType', 'transactions');
   await page.locate('#impFile');
