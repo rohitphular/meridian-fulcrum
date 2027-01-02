@@ -24,11 +24,11 @@ No sign-in yet (task 02). The endpoint is open for this task only, and it is the
 2. Create an Apps Script project bound to it, and run `clasp login` on this machine.
 3. Fill `codebase/ledger/cicd/envs.json` with one entry, `prod`: script id, deployment id, script URL and spreadsheet id. The deploy script must refuse to run while any value is `TODO`.
 
-Follow `APP-CICD-PATTERNS.md`, "Adding a new module" and first-time setup. Stop and ask when you reach these steps.
+Follow `deployment/PATTERNS.md`, "Adding a new module" and first-time setup. Stop and ask when you reach these steps.
 
 ### Backend (`api/`)
 
-Standards: `APP-BE-GSCRIPT.md`, `APP-CONVENTIONS.md`, `APP-LOGGING-PATTERNS.md`.
+Standards: `backend/GOOGLE-SCRIPT.md`, `common/CONVENTIONS.md`, `common/LOGGING.md`.
 
 | File | Contents |
 |---|---|
@@ -59,7 +59,7 @@ Actions in this task:
 
 ### Frontend (`app/`, `_shared/`)
 
-Standards: `APP-FE-VANILLA.md`, `APP-SHARED-CODE.md`, `UX-DESIGN-FULCRUM.md`.
+Standards: `frontend/VANILLA-JS.md`, `common/SHARED-CODE.md`, `design/FULCRUM.md`.
 
 - `config.js` holds the one endpoint. `localhost` and `*.github.io` both use it. It also exposes whether the app is running locally (`location.hostname`), which task 15 uses to show **Sync now**.
 - `core/api.js` is the only place that calls the network. Sections never call `fetch`.
@@ -76,7 +76,7 @@ Standards: `APP-FE-VANILLA.md`, `APP-SHARED-CODE.md`, `UX-DESIGN-FULCRUM.md`.
 
 ### Deploy and tests
 
-- `cicd/deploy.sh prod "description"`, as `APP-CICD-PATTERNS.md`. Keep the `<env>` argument the standard uses, with `prod` the only entry. Add `make` targets alongside the existing ones without changing them.
+- `cicd/deploy.sh prod "description"`, as `deployment/PATTERNS.md`. Keep the `<env>` argument the standard uses, with `prod` the only entry. Add `make` targets alongside the existing ones without changing them.
 - `tests/support/`: fakes for the Apps Script globals, copied and owned from the old app's `tests/support/`.
 
 ## Out of scope

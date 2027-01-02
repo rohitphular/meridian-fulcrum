@@ -1,6 +1,6 @@
 # How every Ledger screen is built
 
-The one standard for every screen and form, on a computer and on a phone. It adds to `UX-DESIGN-FULCRUM.md` in
+The one standard for every screen and form, on a computer and on a phone. It adds to `design/FULCRUM.md` in
 `building-standards`. The shared parts are in `_shared/components.js` and `app/style/`: change those, not one screen.
 
 "Phone" is a window under 720 px wide. "Computer" is 1100 px and over; between them is a tablet, which follows the computer.

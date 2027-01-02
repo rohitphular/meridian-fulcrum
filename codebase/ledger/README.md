@@ -1648,10 +1648,10 @@ brought back into the sheet.
 ## Standards
 
 The coding and design standards are the `building-standards` submodule at the
-repository root, under `building-standards/documents/standards/`: `APP-BE-GSCRIPT.md`,
-`APP-BE-PYTHON.md`, `APP-FE-VANILLA.md`, `APP-AUTH-PIN-TOTP.md`, `APP-CICD-PATTERNS.md`,
-`APP-CICD-BE-PYTHON.md`, `UX-DESIGN-FULCRUM.md`, `APP-CONVENTIONS.md`,
-`APP-LOGGING-PATTERNS.md`, `APP-SHARED-CODE.md`. What the product must do, screen by
+repository root, under `building-standards/documents/standards/`: `backend/GOOGLE-SCRIPT.md`,
+`backend/PYTHON.md`, `frontend/VANILLA-JS.md`, `security/AUTH-PIN-TOTP.md`, `deployment/PATTERNS.md`,
+`deployment/PYTHON-JOBS.md`, `design/FULCRUM.md`, `common/CONVENTIONS.md`,
+`common/LOGGING.md`, `common/SHARED-CODE.md`, `database/README.md`. What the product must do, screen by
 screen, is in `specification/tasks/`, and what was built and decided is in
 `specification/progress.md`.
 

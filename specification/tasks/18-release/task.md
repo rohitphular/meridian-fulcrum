@@ -21,7 +21,7 @@ Go through every screen against the mock at every size in the [README's table](.
 | Check on every screen | Standard |
 |---|---|
 | Nothing scrolls sideways except inside a table's card | |
-| Every tap target is at least 44px | `UX-DESIGN-FULCRUM.md` |
+| Every tap target is at least 44px | `design/FULCRUM.md` |
 | On a real phone: nothing under the notch or home indicator; the keyboard never hides the field being typed in or the Save button | |
 | Added to the home screen, it opens full-screen with its own icon and name | |
 | Every action has an icon and words; every category and account shows its icon | |
@@ -45,7 +45,7 @@ Fix what fails. Do not add features.
 | Every mutation validates before writing, stamps the row, and bumps `data_version` | Review each `create_`, `update_`, `delete_` |
 | No secret, PIN, token or account number in any log line | Search for logging calls; read the logs after a session |
 | Every `innerHTML` value from the user goes through `esc()` | Search `app/` |
-| Names follow `APP-CONVENTIONS.md` | Review |
+| Names follow `common/CONVENTIONS.md` | Review |
 
 ### 3. Clear the test data and go live
 

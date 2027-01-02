@@ -34,7 +34,7 @@ project, deployment and sheet already exist.
    | Name | For | Needed | How to make it |
    |---|---|---|---|
    | `MERIDIAN_FULCRUM_PIN` | The PIN at sign-in. The old name `PIN_SECRET` is still read if this one is empty | Required | Choose it |
-   | `MERIDIAN_FULCRUM_SECRET` | The authenticator secret (Base32). The old name `TOTP_SECRET` is still read | Required once `TOTP_ENABLED` is `true` | `python3 -c "import base64, os; print(base64.b32encode(os.urandom(20)).decode())"` (from `APP-AUTH-PIN-TOTP.md`), then add the same text to your authenticator app |
+   | `MERIDIAN_FULCRUM_SECRET` | The authenticator secret (Base32). The old name `TOTP_SECRET` is still read | Required once `TOTP_ENABLED` is `true` | `python3 -c "import base64, os; print(base64.b32encode(os.urandom(20)).decode())"` (from `security/AUTH-PIN-TOTP.md`), then add the same text to your authenticator app |
    | `TOTP_ENABLED` | `true` makes the 6-digit code required. Anything else: the PIN alone unlocks | Set it to `true` | Type `true` |
    | `LEDGER_JOB_SECRET` | Proves a request comes from the local job (rates, checkpoints, prune, reports, reset, restore). 24 characters or more, or it is refused | Required for a full sync | `openssl rand -hex 32`; the same text goes in `infrastructure/.env.prod` |
    | `LEDGER_DEV_KEY` | Read-only developer key for `make ledger-dev-read`. 32 characters or more | Optional | `make ledger-dev-key` (section 5) |

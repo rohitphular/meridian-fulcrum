@@ -26,7 +26,7 @@ Copy the CSVs into `codebase/ledger/api/seed/` (or embed them as the Apps Script
 
 ### Backend
 
-One `<domain>-schema.gs` / `-core.gs` / `-validation.gs` set per lookup, or one shared `lookups-*` set; follow `APP-BE-GSCRIPT.md`.
+One `<domain>-schema.gs` / `-core.gs` / `-validation.gs` set per lookup, or one shared `lookups-*` set; follow `backend/GOOGLE-SCRIPT.md`.
 
 | Action | Method | Returns |
 |---|---|---|

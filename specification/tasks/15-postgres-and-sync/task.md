@@ -28,7 +28,7 @@ Tasks 16 and 17 add the remaining four steps. The whole design is specified belo
 
 ### Python project (`codebase/ledger/jobs/`)
 
-Standards: `APP-BE-PYTHON.md`, `APP-CICD-BE-PYTHON.md`, `APP-LOGGING-PATTERNS.md`. Look at `codebase/data-synchronization/ledger-sheet-extract/` for how a job in this repository is laid out, reads a sheet with a service account, and runs migrations. Do not import from it or change it.
+Standards: `backend/PYTHON.md`, `deployment/PYTHON-JOBS.md`, `common/LOGGING.md`. Look at `codebase/data-synchronization/ledger-sheet-extract/` for how a job in this repository is laid out, reads a sheet with a service account, and runs migrations. Do not import from it or change it.
 
 | Part | Contents |
 |---|---|

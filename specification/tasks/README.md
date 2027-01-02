@@ -49,15 +49,16 @@ All under `building-standards/documents/standards/` in this repository.
 
 | When you are | Read |
 |---|---|
-| Writing backend `.gs` files | `APP-BE-GSCRIPT.md`, `APP-BE-PATTERNS.md` |
-| Writing frontend `.js` / `.html` | `APP-FE-VANILLA.md`, `APP-FE-PATTERNS.md` |
-| Touching sign-in, PIN, TOTP, audit log | `APP-AUTH-PIN-TOTP.md` |
-| Deploying | `APP-CICD-PATTERNS.md` |
-| Writing Python jobs | `APP-BE-PYTHON.md`, `APP-CICD-BE-PYTHON.md` |
-| Styling, layout, dark mode | `UX-DESIGN-FULCRUM.md` |
-| Naming anything | `APP-CONVENTIONS.md` |
-| Logging | `APP-LOGGING-PATTERNS.md` |
-| Adding or reusing a shared utility | `APP-SHARED-CODE.md` |
+| Writing backend `.gs` files | `backend/GOOGLE-SCRIPT.md`, `backend/PATTERNS.md` |
+| Writing frontend `.js` / `.html` | `frontend/VANILLA-JS.md`, `frontend/PATTERNS.md` |
+| Touching sign-in, PIN, TOTP, audit log | `security/AUTH-PIN-TOTP.md` |
+| Deploying | `deployment/PATTERNS.md` |
+| Writing Python jobs | `backend/PYTHON.md`, `deployment/PYTHON-JOBS.md` |
+| Styling, layout, dark mode | `design/FULCRUM.md` |
+| Naming anything | `common/CONVENTIONS.md` |
+| Logging | `common/LOGGING.md` |
+| Changing a table, a Sheet tab or a migration | `database/README.md` |
+| Adding or reusing a shared utility | `common/SHARED-CODE.md` |
 
 Rules that are never broken:
 
@@ -81,7 +82,7 @@ Rules that are never broken:
 
 ## Design
 
-The mock in each task is the reference for layout, spacing and behaviour. The colours and the two font families are the Fulcrum tokens in `UX-DESIGN-FULCRUM.md` and do not change. The type scale and what each colour is used for are Ledger's own, set out under *Type, colour and words* below. What is specific to this app is below. Where it differs from the Fulcrum multi-tab shell (tabs along the top), this section wins for this module; put the difference in the module's own CSS, not in the shared tokens.
+The mock in each task is the reference for layout, spacing and behaviour. The colours and the two font families are the Fulcrum tokens in `design/FULCRUM.md` and do not change. The type scale and what each colour is used for are Ledger's own, set out under *Type, colour and words* below. What is specific to this app is below. Where it differs from the Fulcrum multi-tab shell (tabs along the top), this section wins for this module; put the difference in the module's own CSS, not in the shared tokens.
 
 ### One layout, three widths
 
@@ -167,7 +168,7 @@ Decided once here so every task agrees.
 
 - **One sheet tab per table**, named exactly as the table. Column headers are the column names.
 - **Sync columns on every table:** `id`, `created_at`, `updated_at`, `deleted_at`. One helper stamps them on every write. No row is ever physically deleted by the app. Details: [task 15](15-postgres-and-sync/task.md#what-every-row-carries). They are built from task 01, long before sync exists.
-- **Actions** are named `verb_noun` as in `APP-CONVENTIONS.md`:
+- **Actions** are named `verb_noun` as in `common/CONVENTIONS.md`:
   - `get_options` returns everything forms need (lookups, accounts, payees, beneficiaries), already filtered and sorted.
   - `view_<screen>` returns one screen's payload, ready to render, for a month and display currency.
   - `create_<entity>`, `update_<entity>`, `delete_<entity>` mutate.

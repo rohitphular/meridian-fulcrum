@@ -14,7 +14,7 @@
 
 ## Build
 
-Follow `APP-AUTH-PIN-TOTP.md` exactly, section "Implementing auth in a new application". This task adds no design of its own.
+Follow `security/AUTH-PIN-TOTP.md` exactly, section "Implementing auth in a new application". This task adds no design of its own.
 
 ### Needs you
 
