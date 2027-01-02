@@ -21,7 +21,7 @@ const EXPORT_SCOPE_ALL  = 'all';
 // The columns, in this order: the ones of a transactions file as it is imported
 // (importColumns_ in import-types.gs), so that the file of a month that is
 // exported takes the place of the one that was filled in, under the same name
-// (1.18). A Ref comes back with its row; one recorded in the app has none. The
+// (1.18). Each has its Ref. The
 // file of everything ends with five more. One row per transaction, oldest first. `Amount` is
 // what the transaction did to `Account`: money out is negative, money in is
 // positive. A transaction with two accounts (a transfer, a debt repayment) is
@@ -35,12 +35,6 @@ const EXPORT_MORE_COLUMNS = ['Currency', 'Amount in display currency', 'Display 
 // it never takes the place of the whole month.
 function exportFilename_(scope, span, month, filtered) {
   return '0-' + (scope === EXPORT_SCOPE_ALL ? 'all' : span ? 'all-months' : month) + '-transactions' + (filtered ? '-filtered' : '') + '.csv';
-}
-
-// The Ref a person gave the row, or ''. It is kept in small letters, and read whatever its letters are.
-function exportRef_(row) {
-  const ref = textOf_(row.import_ref);
-  return ref.indexOf(IMPORT_TYPED_REF_PREFIX) === 0 ? ref.slice(IMPORT_TYPED_REF_PREFIX.length).toUpperCase() : '';
 }
 
 // The byte order mark Excel needs to read the file as UTF-8, and the line end
@@ -136,7 +130,7 @@ function exportTransactions_(params) {
     const inDisplay = side === null ? null : hasFrom ? -side : side;
     const two = hasFrom && hasTo;
     lines.push([
-      exportText_(exportRef_(row)),
+      exportText_(refText_(row)),
       exportText_(day),
       exportText_(account === null ? '' : textOf_(account.name)),
       exportText_(category === null ? '' : textOf_(category.kind_value)),
@@ -147,7 +141,8 @@ function exportTransactions_(params) {
       exportAmount_(amount),
       exportText_(everything ? splitText_(entry.split, context.beneficiaryNames) : whoForText_(entry.split, context.beneficiaryNames, self)),
       exportText_(two && to !== null ? textOf_(to.name) : ''),
-      exportAmount_(two ? (Number(row.to_amount) || 0) : null),
+      // As a file is filled in: only when the two accounts hold different currencies.
+      exportAmount_(two && (everything || from === null || to === null || textOf_(from.currency_code) !== textOf_(to.currency_code)) ? (Number(row.to_amount) || 0) : null),
       exportText_(context.projectOf(row)),
     ].concat(everything ? [
       exportText_(currency),

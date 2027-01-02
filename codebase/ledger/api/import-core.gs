@@ -197,9 +197,10 @@ function importWrite_(accepted, named, requestId) {
   let payeesAdded = 0;
   const transactions = [], splits = [];
   let base = null;
+  const nextRef = appRefs_();
   accepted.forEach(function(entry, i) {
     payeesAdded += importPayeeId_(entry, named);
-    const made = transactionRow_(entry.checked, { recurring_id: textOf_(entry.recurringId), request_id: requestId, import_ref: entry.row.ref });
+    const made = transactionRow_(entry.checked, { recurring_id: textOf_(entry.recurringId), request_id: requestId, import_ref: textOf_(entry.row.ref) !== '' ? entry.row.ref : nextRef(textOf_(entry.checked.transaction.occurred_at)) });
     // In the file's order, a millisecond apart: rows of one day are listed in
     // the order the statement has them, here and in the copy in Postgres.
     if (base === null) base = new Date(made.created_at).getTime();

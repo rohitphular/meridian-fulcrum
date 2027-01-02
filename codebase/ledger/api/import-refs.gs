@@ -12,6 +12,32 @@ function importRefKey_(typed) {
   return importNameKey_(typed);
 }
 
+// The Ref of a transaction as a file has it, or '' when it has none. It is kept in small letters, and read whatever its letters are.
+function refText_(row) {
+  const ref = textOf_(row.import_ref);
+  const prefix = [IMPORT_TYPED_REF_PREFIX, IMPORT_APP_REF_PREFIX].find(function(one) { return ref.indexOf(one) === 0; });
+  return prefix === undefined ? '' : ref.slice(prefix.length).toUpperCase();
+}
+
+// Returns next(day): the import_ref of a transaction added in the app, A2701-001
+// for the first of January 2027. An A, so that it is never one a person numbers
+// in the file (T2701-001). The numbers go on from the highest the month has,
+// deleted rows included. Called under the write lock.
+function appRefs_() {
+  const last = {};
+  return function(day) {
+    const month = 'a' + day.slice(2, 4) + day.slice(5, 7) + '-';
+    if (last[month] === undefined) {
+      last[month] = readTransactions_().reduce(function(most, row) {
+        const ref = refText_(row).toLowerCase();
+        return ref.indexOf(month) === 0 && /^\d+$/.test(ref.slice(month.length)) ? Math.max(most, Number(ref.slice(month.length))) : most;
+      }, 0);
+    }
+    last[month]++;
+    return IMPORT_APP_REF_PREFIX + month + ('00' + last[month]).slice(-Math.max(3, String(last[month]).length));
+  };
+}
+
 // A transaction as one line of a refusal: '1 Jan 2027, Rent January, −£1,000.00'.
 function importHeldText_(row, accounts, money) {
   const side = textOf_(row.from_account_id) !== '' ? 'from' : 'to';
@@ -54,9 +80,12 @@ function importRefs_(input) {
     const ref = textOf_(row.import_ref);
     if (isoText_(row.deleted_at) !== '') { if (ref !== '') deleted[ref] = true; return; }
     if (ref !== '') live[ref] = row;
+    // One whose Ref is in the file is that row's, even when the row is refused.
+    if (Object.prototype.hasOwnProperty.call(lines, refText_(row).toLowerCase())) claimed[String(row.id)] = true;
     if (ref.indexOf(IMPORT_TYPED_REF_PREFIX) !== 0) untied.push(row);
   });
   const find = function(index, ref) { return Object.prototype.hasOwnProperty.call(index, ref) ? index[ref] : null; };
+  const byRef = function(index, key) { const typed = find(index, IMPORT_TYPED_REF_PREFIX + key); return typed !== null ? typed : find(index, IMPORT_APP_REF_PREFIX + key); };
 
   const failure = function(row) {
     if (row.refKey === '') return '';
@@ -98,7 +127,7 @@ function importRefs_(input) {
     const changes = importChanges_(transaction, before, edit.checked, context, money);
     if (changes.length === 0 && !adopted) { row.status = IMPORT_ROW_EXISTS; row.reason = importWords_().reasons.imported; return ''; }
     row.status = IMPORT_ROW_UPDATE;
-    row.reason = (adopted ? 'Already recorded without a Ref, and gets this one. ' : '')
+    row.reason = (!adopted ? '' : refText_(transaction) === '' ? 'Already recorded without a Ref, and gets this one. ' : 'Already recorded as ' + refText_(transaction) + ', and gets this Ref. ')
       + (changes.length === 0 ? '' : changes.map(function(change) { return change.label + ': ' + change.was + ' \u2192 ' + change.now + '.'; }).join(' '));
     row.reason = row.reason.trim();
     row.update = { recurringId: edit.recurringId, split: changes.some(function(change) { return change.label === 'For'; }) };
@@ -121,7 +150,7 @@ function importRefs_(input) {
     // Recorded another way: by hand, or from a bank's statement.
     waiting.forEach(function(row) {
       if (row.held !== null || row.status !== IMPORT_ROW_OK) return;
-      if (find(deleted, IMPORT_TYPED_REF_PREFIX + row.refKey) !== null) { row.duplicate = 'deleted'; return; }
+      if (byRef(deleted, row.refKey) !== null) { row.duplicate = 'deleted'; return; }
       const side = row.direction === 'out' ? 'from' : 'to';
       const alike = untied.filter(function(transaction) {
         return claimed[String(transaction.id)] !== true && own[textOf_(transaction.import_ref)] !== true
@@ -134,7 +163,7 @@ function importRefs_(input) {
     });
   };
 
-  return { failure: failure, held: function(row) { return row.refKey === '' ? null : find(live, IMPORT_TYPED_REF_PREFIX + row.refKey); }, plan: plan, settle: settle, claimed: claimed };
+  return { failure: failure, held: function(row) { return row.refKey === '' ? null : byRef(live, row.refKey); }, plan: plan, settle: settle, claimed: claimed };
 }
 
 // What an update would change, field by field: [{ label, was, now }] in words.

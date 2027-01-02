@@ -534,7 +534,16 @@ called `0-2027-01-transactions.csv` and has the columns of an import, the Refs i
 so importing it again changes nothing. A list that is narrowed is saved as
 `0-2027-01-transactions-filtered.csv`, every month as `0-all-months-transactions.csv`, and
 everything in the sheet as `0-all-transactions.csv`. A browser that finds a file of that
-name in its folder adds a number to the new one. A transaction added in the app has no Ref.
+name in its folder adds a number to the new one. `Other amount` is filled only when
+the two accounts hold different currencies, as an import asks for it (1.19).
+
+**A transaction added in the app has a Ref too** (since 1.19): `A2701-001`, the year, the
+month and the next number of that month, with an A so that it is never one numbered by
+hand. It is given under the write lock (`appRefs_`, `api/import-refs.gs`), is never used
+again, and stays when the date is changed. Edit transaction shows it under its title. It
+is stored as `app_a2701-001`, not `ref_`: a row of a file with the same account, day and
+amount is then the same transaction and gives it its own Ref, so what was added on the
+phone can be written in the file later and is there once. Confirmed payments have one too.
 
 One row per transaction, oldest first. A transfer is one row: the account the money
 left, a negative amount, and where it went. Deleted transactions are left out. The
@@ -542,7 +551,7 @@ columns are fixed, in this order; the last five are only in the file of everythi
 
 | Column | What it holds |
 |---|---|
-| `Ref` | The name the row was given in the file it was imported from, or empty. |
+| `Ref` | The name the row was given in its file, or the one the app gave it (`A2701-001`, 1.19). Empty for a line of a bank statement, or one added in the app before 1.19. |
 | `Date` | The day, `YYYY-MM-DD`. |
 | `Account` | The account the money left; for money in, the account it arrived in. |
 | `Type` | Spending, Income, Transfer, Adjustment: the category's type. |
@@ -1475,7 +1484,7 @@ anything, run `SET ROLE ledger_reader;` first.
 The rights are given by `give_ledger_rights()`, a function in the database (migration `0023_roles.py`),
 since a backup carries none: a restore calls it. **A migration that makes a table or a view ends with
 `SELECT give_ledger_rights()`**, and describes it with `COMMENT ON` (row 76, migration
-`0024_descriptions.py`): what one row is, and every column whose name does not say its unit, its sign or
+`0024_descriptions.py`; `0026` for the kinds of Ref): what one row is, and every column whose name does not say its unit, its sign or
 what empty means. Tests hold both.
 
 ### What the tables hold since 1.11

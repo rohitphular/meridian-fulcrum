@@ -95,6 +95,9 @@ amount, account number, PIN or key.
 | 83 | On a phone, More pressed over such a question in Payees, Beneficiaries or Projects left a page that could not be pressed | Done, 1.17 |
 | 84 | A beneficiary's notes are in the sheet and the database, and nowhere on the screen | Done, 1.18: in the form and the opened row |
 | 85 | A file exported has another name and other columns than the one imported, so there are two of the same month | Done, 1.18: `0-2027-01-transactions.csv`, with the same columns and Refs; the templates are numbered as the files are |
+| 86 | A transaction added in the app has no Ref, so the file and the app cannot be told to match | Done, 1.19: `A2701-001`, and the one it is given in the file takes its place |
+| 87 | Paid at the end of the month, Home says "Short this month" until then | Done, 1.19: "£2,500 pay to come on 25 Jan" while the month's pay is expected |
+| 88 | An exported transfer in one currency fills `Other amount`, which the file leaves empty | Done, 1.19 |
 
 Order to build 50 to 60, each step released and tested alone: 58; 54, 50; 53, 51 with 60, 52; 59; 55, 57, 56. Left out for now by the owner (2 January 2027): a copy of the nightly backups off this Mac.
 

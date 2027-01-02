@@ -9,7 +9,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
-const { gasRuntime } = require('./support/gas-runtime.cjs');
+const { gasRuntime, parseCsv } = require('./support/gas-runtime.cjs');
 
 const KEEP = path.join(__dirname, 'support/keep');
 const file = name => fs.readFileSync(path.join(KEEP, name), 'utf8');
@@ -124,7 +124,7 @@ test('names-to-use.csv holds every category, type, currency and person the lists
 test('the month exported has the name, the columns, the Refs and the order of its own file, and imported again it changes nothing', () => {
   const b = book();
   b.all();
-  // One from the app, which has no Ref, whose words start as a formula does.
+  // One from the app, which gave it a Ref of its own (1.19), whose words start as a formula does.
   const bank = b.live('accounts').find(row => row.name === 'Main Current').id;
   b.ok(b.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: bank, from_amount: '4.10', occurred_at: '2027-01-30T17:00', description: '-20% shelf', payee_name: 'Corner Grocer' }));
   const exported = b.ok(b.runtime.get({ action: 'export_transactions', scope: 'list', month: '2027-01' }));
@@ -132,7 +132,10 @@ test('the month exported has the name, the columns, the Refs and the order of it
   const lines = text => text.replace(/^\ufeff/, '').trim().split(/\r?\n/);
   assert.equal(lines(exported.text)[0], lines(file(JANUARY))[0] + ',Project');
   const refs = text => lines(text).slice(1).map(line => line.split(',')[0]).filter(ref => ref !== '');
-  assert.deepEqual(refs(exported.text).slice().sort(), refs(file(JANUARY)).slice().sort());
+  assert.deepEqual(refs(exported.text).slice().sort(), ['A2701-001', ...refs(file(JANUARY))].sort());
+  // Cell for cell, what each row says of the other account is what its own file says: an amount only between two currencies.
+  const other = text => { const [head, ...rows] = parseCsv(text.replace(/^\ufeff/, '')); const at = name => head.indexOf(name); return rows.filter(row => /^T/.test(row[0])).map(row => [row[at('Ref')], row[at('Other account')], row[at('Other amount')] === '' ? '' : Number(row[at('Other amount')])].join(' | ')).sort(); };
+  assert.deepEqual(other(exported.text), other(file(JANUARY)));
   const days = lines(exported.text).slice(1).map(line => line.split(',')[1]);
   assert.deepEqual(days, days.slice().sort());
   const again = b.preview('transactions', exported.text);

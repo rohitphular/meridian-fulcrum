@@ -68,6 +68,20 @@ function nextPayDay_(pay, recurring, today) {
   return '';
 }
 
+// What pay is still to come this month, for Home's Left over (1.19):
+// '£2,500 pay to come on 25 Jan', or '' when it is in, not expected, or less than
+// the month is `short` of: then it is short, pay or none.
+function payToCome_(short, accounts, recurring, display, today, money) {
+  const pay = safeChoices_(accounts, recurring, display, today).pay;
+  const day = nextPayDay_(pay, recurring, today);
+  if (day === '' || day.slice(0, 7) !== today.slice(0, 7)) return '';
+  const currency = textOf_(accounts.find(function(row) { return String(row.id) === textOf_(pay.to_account_id); }).currency_code);
+  const amount = roundMoney_(Number(pay.amount) || 0);
+  try { if (roundMoney_(convert_(amount, currency, display, today)) < short) return ''; }
+  catch (error) { if (error.message !== 'no_rate') throw error; return ''; }
+  return money(amount, currency, 0) + ' pay to come on ' + shortDay_(day).split(' ').slice(0, 2).join(' ');
+}
+
 // The extra for debts that goes before `until`, each on its own day (1.16): what
 // is left of this month's, and that of a month to come while anything is owed.
 // One whose day is pay day or later is paid from that pay.

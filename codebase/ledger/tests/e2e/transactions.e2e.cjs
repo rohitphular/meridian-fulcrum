@@ -74,6 +74,8 @@ for (const size of [DESKTOP, PHONE]) {
     await page.click('[data-act="edit"]');
     await app.says('#view h1', 'Edit transaction');
     await page.waitFor('document.getElementById("addAmount")?.value === "40.00"');
+    // The Ref the app gave it is under the title (1.19).
+    assert.match(await app.text('#view .sub'), /^Ref A\d{4}-\d{3}$/);
     await assertSound(page, 'Edit transaction');
     // The tab is named as the page reads: an edit is not "Add transaction" (0.37).
     assert.equal(await page.eval('document.title'), 'Edit transaction \u00b7 Transactions \u00b7 Ledger');

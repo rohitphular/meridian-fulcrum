@@ -23,6 +23,8 @@ from sheets.rows import Row, SheetRowError, Tables, live
 logger = get_logger(__name__)
 
 SPENDING = "spending"
+# A Ref the app gave (api/import-schema.gs, IMPORT_APP_REF_PREFIX): the transaction was typed in the app, not imported.
+APP_REF = "app_"
 # How many problems a message names; the log names them all.
 SHOWN = 5
 
@@ -200,7 +202,7 @@ def _counted_twice(note: Note, tables: Tables) -> None:
     open_accounts = [(at, row) for at, row in among(tables.numbered("accounts"), "live") if row["is_active"] is True]
     _repeats(note, "accounts", ["name"], open_accounts, {}, False, lambda row: ((row["name"] or "").strip().lower(),))
     # Confirm all and an import write several transactions with one id, on purpose.
-    typed = [(at, row) for at, row in among(tables.numbered(TRANSACTIONS), "live") if row["recurring_id"] is None and row["import_ref"] is None]
+    typed = [(at, row) for at, row in among(tables.numbered(TRANSACTIONS), "live") if row["recurring_id"] is None and (row["import_ref"] is None or row["import_ref"].startswith(APP_REF))]
     _repeats(note, TRANSACTIONS, ["request_id"], typed, {}, False)
 
 

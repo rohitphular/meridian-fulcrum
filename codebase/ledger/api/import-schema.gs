@@ -27,6 +27,10 @@ const IMPORT_REF_PREFIX = 'imp_';
 // The same for a Ref the person wrote in the file (import-refs.gs), and how
 // long one may be.
 const IMPORT_TYPED_REF_PREFIX = 'ref_';
+// The Ref the app gives a transaction that is added here (1.19, import-refs.gs). It is
+// told apart from a typed one: a row of a file that turns out to be this
+// transaction may still give it the Ref it has there.
+const IMPORT_APP_REF_PREFIX = 'app_';
 const IMPORT_TYPED_REF_MAX = 40;
 
 // A payee is suggested for a row when its whole name is in the description,

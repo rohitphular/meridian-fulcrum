@@ -30,7 +30,7 @@ export function _page() {
   const c = state.add.confirming ?? null;
   const title = e === null ? NEW_TITLE : 'Edit transaction';
   // Where the form was opened from is above its title (0.55): Transactions, or Recurring for an expected item.
-  const head = pageHead(title, '', '', trailOf(c !== null ? 'recurring' : 'transactions', [{ label: title }]));
+  const head = pageHead(title, typeof e?.ref === 'string' ? e.ref : '', '', trailOf(c !== null ? 'recurring' : 'transactions', [{ label: title }]));
   // The way back to where the form was opened from: the list, or Recurring for an expected item.
   const back = c !== null ? button(c.back_label, { id: 'addBack', iconName: 'left' }) : button('Back to Transactions', { id: 'addCancel', iconName: 'left' });
   const failed = text => head + card('', message('err', text) + `<div class="ctl">${button('Try again', { id: 'addRetry', iconName: 'sync', variant: 'primary' })}${back}</div>`);

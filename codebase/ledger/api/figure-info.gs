@@ -46,7 +46,7 @@ function debtFreeInfo_(extra) {
 function leftOverInfo_(monthLabel) {
   return ['Income less spending, debt repaid and invested: what is recorded ' + (monthLabel === '' ? 'so far this month' : 'in ' + monthLabel) + '.',
     'Spending is everything bought, from an account or on a card, with interest and fees. Paying a card is not counted again.',
-    monthLabel === '' ? 'Bills still to come are not in it. For what you can spend now, see Safe to spend.' : ''];
+    monthLabel === '' ? 'Pay and bills still to come are not in it. For what you can spend now, see Safe to spend.' : ''];
 }
 
 // Home's and Accounts' net worth today; nothing for a book with no account yet.

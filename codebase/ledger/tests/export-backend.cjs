@@ -94,7 +94,7 @@ test('each column: signed plain amounts, the account\u2019s currency, the displa
   const w = world();
   const rows = Object.fromEntries(table(saved(w.get({ scope: 'all' })).text).rows.map(row => [row.Id, row]));
   assert.deepEqual(rows[w.tx.groceries], {
-    Ref: '',     Date: '2026-12-10', Account: 'Monzo', Type: 'Spending', 'Category group': 'Food', Category: 'Groceries', Payee: 'Tesco', Description: 'weekly shop',
+    Ref: 'A2612-001', Date: '2026-12-10', Account: 'Monzo', Type: 'Spending', 'Category group': 'Food', Category: 'Groceries', Payee: 'Tesco', Description: 'weekly shop',
     Amount: '-42.50', Currency: 'GBP', 'Amount in display currency': '-42.50', 'Display currency': 'GBP', For: 'Rohit 50%, Reena 50%', Project: '',
     'Other account': '', 'Other amount': '', 'Other currency': '', Id: w.tx.groceries,
   });
@@ -281,4 +281,18 @@ test('the list carries the Export action with its choices; export_transactions i
   // The columns are written once, in export-core.gs, and the README documents the same ones.
   const readme = fs.readFileSync(path.resolve(API, '../README.md'), 'utf8');
   for (const column of [...COLUMNS, ...MORE]) assert.ok(readme.includes('| `' + column + '` |'), column);
+});
+
+// As the file is filled in (1.19): what arrived is said only when it is in another currency, and is then never lost.
+test('Other amount is empty between two accounts of one currency and there between two, and the file still changes nothing', () => {
+  const w = world();
+  w.add({ subcategory_key: 'move-money', from_account_id: w.ids.bank, from_amount: '50', to_account_id: w.ids.rupees, to_amount: '5512.25', occurred_at: '2026-12-15T10:00' });
+  const text = saved(w.get({ month: '2026-12' })).text;
+  const moves = table(text).rows.filter(row => row['Other account'] !== '').map(row => [row.Account, row.Amount, row['Other account'], row['Other amount']]);
+  assert.deepEqual(moves, [['Monzo', '-100.00', 'Barclaycard', ''], ['Monzo', '-50.00', 'HDFC, Mumbai', '5512.25']]);
+  const again = saved(w.post({ action: 'preview_import_file', type: 'transactions', text }));
+  assert.deepEqual(again.rows.filter(row => row.status !== 'exists').map(row => [row.status, row.reason]), []);
+  assert.equal(again.rows.length, 6);
+  const less = saved(w.post({ action: 'preview_import_file', type: 'transactions', text: text.replace('5512.25', '5400.00') }));
+  assert.deepEqual(less.rows.filter(row => row.status !== 'exists').map(row => row.status), ['update'], 'and a corrected one is seen');
 });

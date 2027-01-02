@@ -46,17 +46,18 @@ def test_the_job_knows_the_column_the_import_writes():
 
 
 def test_imported_rows_reach_postgres_with_their_reference_and_come_back_from_a_restore_still_known(live, connect, query):
+    # One added in the app has the Ref the app gave it (1.19): only what came from the file is counted here.
     before = len(live.tabs()["transactions"])
     _import(live)
-    imported = [row for row in live.tabs()["transactions"] if row["import_ref"] != ""]
+    imported = [row for row in live.tabs()["transactions"] if row["import_ref"].startswith("imp_")]
     assert len(imported) == 4 and len(live.tabs()["transactions"]) == before + 4
     assert len({row["import_ref"] for row in imported}) == 4 and all(row["request_id"] == REQUEST for row in imported)
 
     # The sync copies the column as it copies every other, and its own check finds nothing missing.
     assert _sync(live, connect) == ALL_DONE
-    held = dict(query("SELECT id::text, import_ref FROM transactions WHERE import_ref IS NOT NULL"))
+    held = dict(query("SELECT id::text, import_ref FROM transactions WHERE import_ref LIKE 'imp!_%' ESCAPE '!'"))
     assert held == {row["id"]: row["import_ref"] for row in imported}
-    assert query("SELECT count(*) FROM transactions WHERE import_ref IS NULL")[0][0] == before
+    assert query("SELECT count(*) FROM transactions WHERE import_ref LIKE 'app!_a%' ESCAPE '!'")[0][0] == before
     assert query("SELECT count(*) FROM transactions WHERE request_id = %s", (REQUEST,))[0][0] == 4
     assert _sync(live, connect) == ALL_DONE
 
@@ -74,4 +75,4 @@ def test_imported_rows_reach_postgres_with_their_reference_and_come_back_from_a_
     again = _preview(live)
     assert [(row["status"], row["selected"]) for row in again["rows"]] == [("duplicate", False)] * 4
     assert _sync(live, connect) == ALL_DONE
-    assert query("SELECT count(*) FROM transactions WHERE import_ref IS NOT NULL")[0][0] == 4
+    assert query("SELECT count(*) FROM transactions WHERE import_ref LIKE 'imp!_%' ESCAPE '!'")[0][0] == 4

@@ -331,7 +331,7 @@ function brokenRules_() {
     if (tab === ACCOUNTS_SHEET) repeats(live.filter(isActive_), ['name'], function(row) { return [textOf_(row.name).toLowerCase()]; });
     if (tab === TRANSACTIONS_SHEET) {
       // Confirm all and an import write several transactions with one id, on purpose.
-      repeats(live.filter(function(row) { return textOf_(row.recurring_id) === '' && textOf_(row.import_ref) === ''; }), ['request_id'], function(row) { return [textOf_(row.request_id)]; });
+      repeats(live.filter(function(row) { return textOf_(row.recurring_id) === '' && (textOf_(row.import_ref) === '' || textOf_(row.import_ref).indexOf(IMPORT_APP_REF_PREFIX) === 0); }), ['request_id'], function(row) { return [textOf_(row.request_id)]; });
       brokenSplits_(live, rowsOf(TRANSACTION_BENEFICIARIES_SHEET).filter(isLive), rowsOf(CATEGORIES_SHEET), note);
     }
   });

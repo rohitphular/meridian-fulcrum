@@ -124,7 +124,7 @@ button.link .ic{width:16px;height:16px}
 .a-spending{background:var(--spend)}.a-debt{background:var(--slate)}.a-invest{background:var(--invest)}.a-left{background:var(--teal)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:var(--text-base);color:var(--muted)}
 .legend i{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:6px}
-.legend b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.legend b{color:var(--ink);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
 .head h2{margin:0;flex:1}
 .head b{font:700 var(--text-lg) var(--grotesk);font-variant-numeric:tabular-nums}
@@ -261,7 +261,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-height:640px){.lock{margin-top:12px;gap:12px;padding-top:18px}.lock .chip{width:40px;height:40px}}
 #pinErrorIco,#pinSubmitIco,#msgIco{display:contents}
 /* accounts */
-.hero .big{margin-bottom:0}
+.hero .big{margin-bottom:0}.hero .big+.pill{margin-top:6px}
 .acc-none{margin:6px 0 0}
 .acc-form{scroll-margin-top:calc(70px + var(--sat))}
 .acc-form>.msg{margin-top:4px}

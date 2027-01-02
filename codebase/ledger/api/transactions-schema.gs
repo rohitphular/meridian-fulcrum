@@ -11,7 +11,8 @@
 // brought in from a bank statement carries the id of that import there, and in
 // import_ref what marks its line of the statement (import-core.gs): the same
 // line imported again is found by it and adds nothing; or the Ref its row has
-// in a file (import-refs.gs). Empty on every other.
+// in a file, or the one the app gave it when it was added here (import-refs.gs,
+// 1.19). Empty on one added before 1.19.
 const TRANSACTION_COLUMNS = ['occurred_at', 'timezone', 'subcategory_key', 'payee_id', 'description',
   'from_account_id', 'from_amount', 'to_account_id', 'to_amount', 'project_id', 'recurring_id', 'area', 'city',
   'country', 'import_ref', 'request_id'];

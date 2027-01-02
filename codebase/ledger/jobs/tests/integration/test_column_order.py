@@ -55,7 +55,7 @@ def test_every_table_comes_out_in_order_with_its_rows_rules_indexes_rights_and_d
     before = _everything(old)
     assert sum(len(before[table]) for table in TABLES) > 200
     old.rollback()
-    apply_migrations(old, first=25)
+    apply_migrations(old, first=25, last=25)
     for table in TABLES:
         assert _order(old, table) == list(columns(table)), table
     after = _everything(old)

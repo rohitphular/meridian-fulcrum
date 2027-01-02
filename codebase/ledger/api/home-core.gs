@@ -367,6 +367,8 @@ function buildHomeView_(month, display, today) {
   // About today, so on this month only: the debt plan (plan-core.gs, 0.91), and what it leaves of Safe to spend.
   const now = month === today.slice(0, 7), recurring = !now || existingSheet_(RECURRING_SHEET) === null ? [] : readRecurring_();
   const plan = now ? debtPlan_(accounts, recurring, planChosen_(), display, today, true) : null;
+  // Paid at the end of the month, a month is below zero until then: that is not being short (1.19).
+  const toCome = now && left < 0 ? payToCome_(-left, accounts, recurring, display, today, money) : '';
   return {
     month:            month,
     title:            monthLabel,
@@ -381,7 +383,7 @@ function buildHomeView_(month, display, today) {
     note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.',
     // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
     note_link:        ratesLink_(),
-    left_over: explained_({
+    left_over: explained_(Object.assign({
       go:          HOME_GO_FLOW,
       label:       'Left over',
       amount:      amountText_(left),
@@ -391,7 +393,7 @@ function buildHomeView_(month, display, today) {
       status:      left < 0 ? 'short' : left > 0 ? 'surplus' : '',
       status_text: left < 0 ? 'Short this month' : left > 0 ? 'Surplus' : '',
       status_icon: left < 0 ? 'alert' : 'check',
-    }, accounts.length === 0 ? [] : leftOverInfo_(now ? '' : monthLabel)),
+    }, toCome === '' ? {} : { tone: '', status: 'waiting', status_text: toCome, status_icon: 'calendar' }), accounts.length === 0 ? [] : leftOverInfo_(now ? '' : monthLabel)),
     net_worth: explained_({ label: 'Net worth', go: HOME_GO_ACCOUNTS, amount: amountText_(netWorth), text: money(netWorth, display, 0), note: 'all accounts, today' }, netWorthInfo_(accounts)),
     // Nothing to draw a bar from: the sentence takes its place.
     bar: {

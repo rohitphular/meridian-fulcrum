@@ -240,6 +240,7 @@ async function _loadEdit() {
     e.status = 'ok';
     e.updated_at = data.updated_at;
     e.note = data.note ?? '';
+    e.ref = data.ref_text ?? '';
     // The people it has, and the split as stored: kept unless they are changed.
     const people = Array.isArray(data.beneficiaries) ? data.beneficiaries : [];
     e.who = people.length === 0 ? null : { keys: people.map(person => person.beneficiary_key), text: data.split_text ?? '' };

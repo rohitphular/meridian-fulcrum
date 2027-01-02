@@ -276,7 +276,7 @@ test('edit a two-currency transfer: both amounts come back and both are saved', 
   assert.deepEqual(got, {
     id: was.id, updated_at: was.updated_at, payee_id: '', project_id: '', payee_name: '', beneficiaries: [], split_text: '', subcategory_key: 'move-money', kind_key: 'transfer',
     from_account_id: ids.bank, from_amount: '500.00', to_account_id: ids.rupees, to_amount: '57500.00',
-    amount: '500.00', amount2: '57500.00', occurred_at: '2026-12-20T18:30', timezone: 'Europe/London', description: 'To India', month: '2026-12', note: '',
+    amount: '500.00', amount2: '57500.00', occurred_at: '2026-12-20T18:30', timezone: 'Europe/London', description: 'To India', ref_text: 'Ref A2612-001', month: '2026-12', note: '',
   });
   const data = saved(post({ action: 'update_transaction', id: got.id, expected_updated_at: got.updated_at, subcategory_key: got.subcategory_key, occurred_at: got.occurred_at,
     description: got.description, from_account_id: got.from_account_id, from_amount: '400', to_account_id: got.to_account_id, to_amount: '46,400' }));
@@ -370,6 +370,7 @@ test('nothing reads the transactions tab without liveRows_', () => {
       if (match[1].includes('function ')) continue;                                             // readTransactions_'s own definition
       if (match[2].startsWith('sheetToObjects')) { assert.ok(['accounts-core.gs', 'window-core.gs'].includes(file), file); continue; }   // its one read of the tab, and the prune, which removes deleted rows too
       if (['import-rows.gs', 'import-refs.gs'].includes(file) && match[1].endsWith('const all = ')) continue;   // the import's duplicate check and its Refs, which tell a deleted import apart (0.29, 0.59)
+      if (file === 'import-refs.gs' && match[1].endsWith('[month] = ')) continue;              // the next Ref: the number of a deleted transaction is not given again (1.19)
       if (file === 'archive-core.gs') continue;                                              // the ids the sheet still holds, deleted ones among them: none is shown twice (0.82)
       if (file === 'beneficiaries-core.gs' && match[1].endsWith(' every = ')) continue;      // read whole to tell the splits of a deleted transaction apart (0.74)
       reads++;

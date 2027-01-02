@@ -15,3 +15,8 @@ def test_every_amount_rate_and_percent_says_its_unit_or_has_its_currency_beside_
            ORDER BY 1"""
     )
     assert unclear == []
+
+
+def test_a_transaction_says_what_each_kind_of_ref_is(query):
+    said = query("SELECT col_description('transactions'::regclass, attnum) FROM pg_attribute WHERE attrelid = 'transactions'::regclass AND attname = 'import_ref'")[0][0]
+    assert all(kind in said for kind in ("imp_", "ref_", "app_"))

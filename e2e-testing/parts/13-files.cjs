@@ -93,6 +93,15 @@ module.exports = (steps, me) => {
     const month = await save('list');
     assert.equal(month.length, 12, month.join('\n'));
     assert.ok(month.some(line => line.includes('Test Lettings') && line.includes('800')));
+    // One added in the app has a Ref (1.19): the file knows it by that, and a Ref of the file's own takes its place, with no second copy.
+    const head = fs.readFileSync(path.join(app.downloads, [...app.browser.saved.values()].at(-1).name), 'utf8').replace(/^\ufeff/, '').split('\r\n')[0];
+    const typed = month.find(line => line.includes('Test Lettings'));
+    assert.match(typed, /^A\d{4}-\d{3},/);
+    assert.match(await preview('6. Transactions', 'again.csv', [head, typed]), /1 already there/);
+    const named = await preview('6. Transactions', 'named.csv', [head, typed.replace(/^[^,]+/, 'TEST-1')]);
+    assert.ok(named.includes(`Already recorded as ${typed.split(',')[0]}, and gets this Ref.`), named.slice(0, 700));
+    await me.look('import, a Ref of its own');
+    await me.send('[data-act="reset"]');
     const all = await save('all');
     assert.ok(all.length > month.length, `${all.length} rows in everything, ${month.length} in the month`);
   });

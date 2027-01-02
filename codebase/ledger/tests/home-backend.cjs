@@ -162,6 +162,26 @@ test('a month with no income: shares are empty, never NaN or Infinity, and the m
   assert.deepEqual([d.borrowed.warning, d.borrowed.title, d.borrowed.detail], [false, '', '']);
 });
 
+// Paid on the 31st: until then the month is below zero, and that is not being short (1.19).
+test('while this month\u2019s pay is still to come, Left over says so in place of short', () => {
+  const { runtime, ids, post } = setup();
+  saved(post({ ...spend(ids, 'groceries', '80', '03'), occurred_at: '2026-12-03T12:00' }));
+  const left = () => { const d = home(runtime, '2026-12').left_over; return [d.text, d.tone, d.status, d.status_text, d.status_icon]; };
+  const pay = more => saved(post({ action: 'create_recurring', name: 'Pay', frequency: 'monthly', start_on: '2026-12-01', end_on: '', subcategory_key: 'monthly-pay', to_account_id: ids.bank, amount: '2500', day_of_month: '31', ...more }));
+  assert.deepEqual(left(), ['\u2212\u00a380', 'neg', 'short', 'Short this month', 'alert'], 'no pay is expected');
+  pay();
+  assert.deepEqual(left(), ['\u2212\u00a380', '', 'waiting', '\u00a32,500 pay to come on 31 Dec', 'calendar']);
+  assert.match(JSON.stringify(home(runtime, '2026-12').left_over.info), /Pay and bills still to come are not in it/);
+  // Pay that will not cover it leaves the month short.
+  const big = saved(post({ ...spend(ids, 'groceries', '2500', '03'), occurred_at: '2026-12-03T13:00' })).transaction;
+  assert.deepEqual(left().slice(1), ['neg', 'short', 'Short this month', 'alert']);
+  saved(post({ action: 'delete_transaction', id: big.id, expected_updated_at: big.updated_at }));
+  assert.equal(left()[2], 'waiting');
+  // More left than gone is a surplus, pay or none.
+  saved(post({ action: 'create_transaction', subcategory_key: 'monthly-pay', to_account_id: ids.bank, to_amount: '90', occurred_at: '2026-12-04T09:00' }));
+  assert.equal(left()[2], 'surplus');
+});
+
 test('a month with nothing in it: zeros, no rows, no warning, and a sentence inviting the first entry', () => {
   const { runtime, ids, post } = setup();
   const d = home(runtime);

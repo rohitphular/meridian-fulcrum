@@ -203,3 +203,63 @@ test('an update passes the checks an edit passes: a row that would be refused is
   // The other side of a transfer, with a Ref of its own, is still not a second transfer.
   assert.deepEqual(what(b.see(HEAD + MOVE + 'T2701-010,2027-01-04,Pot,Move money,,Into savings,200.00,,Main,\n')), ['ok', 'exists']);
 });
+
+// ── The Ref of a transaction added in the app (1.19) ─────────────────────────
+
+const byHand = (b, more = {}) => b.ok(b.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: b.account('Main'), from_amount: '9.00', occurred_at: '2027-01-06T08:15', description: 'by hand', ...more }));
+const refs = b => b.live('transactions').map(row => row.import_ref);
+
+test('a transaction added in the app has a Ref of its month: the next number, never one used before, and a repeated save keeps its own', () => {
+  const b = book();
+  b.put(HEAD + SHOP);
+  const request_id = crypto.randomUUID();
+  const first = byHand(b, { request_id }).transaction.id;
+  byHand(b, { request_id });
+  byHand(b); byHand(b, { occurred_at: '2027-02-01T09:00' });
+  assert.deepEqual(refs(b), ['ref_t2701-001', 'app_a2701-001', 'app_a2701-002', 'app_a2702-001']);
+  const row = b.live('transactions').find(one => one.import_ref === 'app_a2701-002');
+  b.ok(b.post({ action: 'delete_transaction', id: row.id, expected_updated_at: row.updated_at }));
+  byHand(b);
+  assert.equal(refs(b).at(-1), 'app_a2701-003', 'the number of a deleted one is not given again');
+  // Moved to another month it is still the same transaction, by the same Ref.
+  b.edit(first, { occurred_at: '2027-02-03T08:15' });
+  assert.deepEqual([b.live('transactions').find(one => one.id === first).import_ref, b.runtime.get({ action: 'get_transaction', id: first }).data.ref_text], ['app_a2701-001', 'Ref A2701-001']);
+  assert.equal(b.runtime.ctx.sheetProblems_ === undefined || b.runtime.ctx.sheetProblems_().length === 0, true);
+});
+
+test('written in the file later under a Ref of its own, it is the same transaction and takes that Ref: no second copy', () => {
+  const b = book();
+  const id = byHand(b).transaction.id, text = HEAD + 'T2701-005,2027-01-06,Main,Groceries,,by hand,-9.00,,,\n', was = b.balance('Main');
+  const seen = b.see(text);
+  assert.deepEqual([what(seen), why(seen)[2]], [['update'], 'Already recorded as A2701-001, and gets this Ref.']);
+  assert.equal(b.put(text).updated, 1);
+  assert.deepEqual([b.live('transactions').map(row => [row.id, row.import_ref]), b.balance('Main')], [[[id, 'ref_t2701-005']], was]);
+  assert.deepEqual(what(b.see(text)), ['exists']);
+  // Without any Ref, and on a statement of the bank, it is found too.
+  byHand(b, { from_amount: '11.00' });
+  assert.deepEqual(what(b.see(HEAD + ',2027-01-06,Main,Groceries,,other words,-11.00,,,\n')), ['exists']);
+});
+
+test('exported with its Ref it is known by it, corrected by it, and never taken for another row of the same day and amount', () => {
+  const b = book();
+  const id = byHand(b).transaction.id;
+  const own = 'A2701-001,2027-01-06,Main,Groceries,,by hand,-9.00,,,\n', other = 'T2701-006,2027-01-06,Main,Groceries,,another,-9.00,,,\n';
+  assert.deepEqual(what(b.see(HEAD + own + other)), ['exists', 'ok']);
+  assert.equal(b.put(HEAD + own.replace('-9.00', '-9.50') + other).message.startsWith('Imported 1 transaction'), true);
+  assert.deepEqual(b.live('transactions').map(row => [row.id === id, row.import_ref, String(row.from_amount)]), [[true, 'ref_a2701-001', '9.5'], [false, 'ref_t2701-006', '9']]);
+  byHand(b);
+  assert.equal(refs(b).at(-1), 'app_a2701-002', 'a Ref that came back from a file still counts');
+  const row = b.live('transactions').at(-1);
+  b.ok(b.post({ action: 'delete_transaction', id: row.id, expected_updated_at: row.updated_at }));
+  assert.match(why(b.see(HEAD + own.replace('001', '002')))[2], /deleted/i);
+});
+
+test('a refused row keeps its transaction: no other row of that day and amount takes it, with a Ref or without', () => {
+  for (const typed of [false, true]) {
+    const b = book();
+    if (typed) b.put(HEAD + 'A2701-001,2027-01-06,Main,Groceries,,by hand,-9.00,,,\n'); else byHand(b);
+    const wrong = 'A2701-001,2027-01-06,Main,No such category,,by hand,-9.00,,,\n';
+    assert.deepEqual(what(b.see(HEAD + wrong + 'T2701-006,2027-01-06,Main,Groceries,,another,-9.00,,,\n')), ['refused', 'ok'], String(typed));
+    assert.deepEqual(what(b.see(HEAD + wrong + ',2027-01-06,Main,Groceries,,another,-9.00,,,\n')), ['refused', 'ok'], String(typed));
+  }
+});

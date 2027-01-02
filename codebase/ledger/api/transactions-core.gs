@@ -72,7 +72,7 @@ function createTransaction_(body) {
   // Every check has passed: a payee typed for the first time is added now,
   // with the transaction, never without it.
   const payee = savePayeeFor_(checked);
-  const row = transactionRow_(checked, { recurring_id: recurringId, request_id: requestId });
+  const row = transactionRow_(checked, { recurring_id: recurringId, request_id: requestId, import_ref: appRefs_()(textOf_(checked.transaction.occurred_at)) });
   appendObject_(transactionsSheet_(), row);
   saveSplit_(row.id, checked.split);
   forgetTransactions_();
@@ -419,6 +419,8 @@ function getTransaction_(params) {
       occurred_at:     occurredAt.slice(0, 16),
       timezone:        textOf_(row.timezone),
       description:     textOf_(row.description),
+      // What a file of transactions knows it by (1.19); '' for a line of a bank statement.
+      ref_text:        refText_(row) === '' ? '' : 'Ref ' + refText_(row),
       month:           occurredAt.slice(0, 7),
       note:            notes.join(' '),
     },
