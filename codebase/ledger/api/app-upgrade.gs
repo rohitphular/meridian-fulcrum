@@ -6,7 +6,7 @@
 
 // Both stores make the same rows and days: jobs/migrations/0020 and 0021.
 function upgradeSheet_() {
-  // First: a step that opens the tab by its new name would make a second one.
+  // First, so that whatever opens the tab after this finds it by its new name.
   renameArchive_();
   splitLists_();
   dateTerms_();
@@ -24,6 +24,8 @@ function renameArchive_() {
   markDirty_(ARCHIVE_SHEET_WAS);
   markDirty_(ARCHIVE_SHEET);
   old.setName(ARCHIVE_SHEET);
+  // What 1.15 left to say its clean-up had run: nothing reads it now.
+  PropertiesService.getScriptProperties().deleteProperty('LEDGER_OLD_TABS_REMOVED');
   console.log('renameArchive_: renamed=' + ARCHIVE_SHEET_WAS + ' to=' + ARCHIVE_SHEET);
 }
 

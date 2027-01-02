@@ -136,8 +136,14 @@ test('the tab had another name until 1.16: a read finds it under either, the fir
   w.runtime.ctx.bumpDataVersion_();
   assert.equal(w.all({ q: 'pears' }).count, 1, 'before the rename');
   const held = JSON.stringify(tab.rows);
+  const stored = w.runtime.ctx.PropertiesService.getScriptProperties();
+  stored.setProperty('LEDGER_OLD_TABS_REMOVED', AT);
+  const before = Array.from(stored.getKeys());
+  assert.ok(before.includes('LEDGER_OLD_TABS_REMOVED') && before.length > 1);
   change('Asia/Kolkata');
   assert.deepEqual([names(), JSON.stringify(tab.rows) === held, w.all({ q: 'pears' }).count, check()], [['transactions_archive'], true, 1, []]);
+  // The mark 1.15 left goes with it, and no other property does.
+  assert.deepEqual(before.filter(key => !stored.getKeys().includes(key)), ['LEDGER_OLD_TABS_REMOVED']);
   // Old code still answering made the old one again: both stay, and the check names them.
   w.runtime.sheets.push(Object.assign(Object.create(Object.getPrototypeOf(tab)), tab, { name: 'older_transactions', rows: [COLUMNS.slice()] }));
   change('Europe/London');
@@ -150,7 +156,10 @@ test('a sheet whose columns are still to be put in order has the tab renamed fir
   w.sync([w.older({})]);
   const tab = w.runtime.sheets.find(sheet => sheet.name === 'transactions_archive');
   tab.name = 'older_transactions';
-  delete w.properties.LEDGER_COLUMN_ORDER;
+  const stored = w.runtime.ctx.PropertiesService.getScriptProperties();
+  assert.notEqual(stored.getProperty('LEDGER_COLUMN_ORDER'), null);
+  stored.deleteProperty('LEDGER_COLUMN_ORDER');
   saved(w.post({ action: 'update_setting', key: 'home_timezone', value: 'Asia/Kolkata' }));
+  assert.notEqual(stored.getProperty('LEDGER_COLUMN_ORDER'), null, 'the tabs were put in order');
   assert.deepEqual([w.runtime.sheets.filter(sheet => /^(older_transactions|transactions_archive)$/.test(sheet.name)).map(sheet => sheet.name), w.all({ q: 'pears' }).count], [['transactions_archive'], 1]);
 });

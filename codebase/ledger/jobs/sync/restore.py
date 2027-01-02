@@ -17,7 +17,7 @@ What goes back is what the sheet holds between syncs, not the whole history:
     account_checkpoints                    the rows at the cut-off
     every other tab                        every row
     reports                                as the last sync made them
-    older_transactions                     every transaction before the cut-off, for the search over all months
+    transactions_archive                   every transaction before the cut-off, for the search over all months
 
 Each row keeps its id, created_at, updated_at and deleted_at, so the sync that follows finds nothing
 to copy and Verify passes. PostgreSQL is only read: the connection is read-only and nothing is
