@@ -167,6 +167,8 @@ for less motion. Settings → My quotes: Show on Home, Include my progress, how 
 be read), and the list: add, edit, delete. The list is one row of `settings` (`quotes`, JSON, at most 100 of 200 characters), written by `save_quote` and
 `delete_quote` (`api/quotes-core.gs`); until it is first changed there are six to start with. What is shown, in what order and for how long is the server's
 (`quotes` of `view_home`); `app/sections/home-quotes.js` turns it. Messages are lifted over an open sheet or drawer (`raiseMsg`).
+A month read from Postgres has what a month of the sheet has again (`jobs/views/screens.py`): the short and the whole line of a row, its links, and the
+part that was for the person the list is narrowed to.
 
 **1.7: Settings is one page, and five themes.** Rows in groups (Your money, Look, Your data, Sign-in, About), each a name, its value and one control, all
 the server's (`groups` of `view_settings`, `api/settings-sections.gs`). A row that opens shows its cards beside the rows from 900px and in a sheet from the

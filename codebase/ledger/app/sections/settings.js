@@ -181,6 +181,8 @@ function _choose(key) {
   Object.assign(state.settings, { editing: null, draft: null, clearing: false, reset: null, quote: null });
   focusNext('#setPane');
   _repaint();
+  // Beside the rows, with the page scrolled down to a low one: its name is brought clear of the bar at the top.
+  if (settingsWide() && el('setPane')?.getBoundingClientRect?.()?.top < 75) el('setPane').scrollIntoView?.({ block: 'start', behavior: 'instant' });
 }
 
 async function _clearProblems() {

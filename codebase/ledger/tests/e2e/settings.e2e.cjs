@@ -73,7 +73,7 @@ for (const to of [DESKTOP, WIDE]) {
       assert.deepEqual([now.pane.title, now.rows.filter(row => row.current === 'true').map(row => row.label)], [section.label, [section.label]], where);
       assert.ok(Math.abs(now.nav.left - now.body.left) <= 1 && now.nav.right <= now.pane.box.left && Math.abs(now.pane.box.right - now.body.right) <= 1, `${where}: ${JSON.stringify([now.nav, now.pane.box, now.body])}`);
       // (What is open stays in sight when a row far down was pressed: it is sticky.)
-      assert.ok(now.pane.box.top >= now.nav.top - 1 && now.pane.box.top >= 0 && now.pane.box.top < to.height / 2, `${where}: ${now.pane.box.top}`);
+      assert.ok(now.pane.box.top >= now.nav.top - 1 && now.pane.box.top >= 60 && now.pane.box.top < to.height / 2, `${where}: ${now.pane.box.top}`);
       assert.equal(now.over, 0, where);
       await assertSound(page, `Settings, ${where}`);
     }

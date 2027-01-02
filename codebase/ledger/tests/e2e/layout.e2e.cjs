@@ -444,7 +444,7 @@ test('every amount is set in tabular figures, and each screen has at most one pr
 test('Home leads with two boxes of one size, side by side from 1100px and one under the other below that; the cards follow under both', attempt(() => app, async () => {
   const page = app.page;
   const boxes = () => page.eval(`(() => { const b = s => { const n = document.querySelector(s); if (n === null) return null; const r = n.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
-    return { safe: b('.home-safe'), debt: b('.home-debt'), hero: b('.home-hero'), tiles: b('.home-tiles'), low: b('.home-low'), view: b('#view'), over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    return { head: b('#view .ph') ?? b('#view h1'), safe: b('.home-safe'), debt: b('.home-debt'), hero: b('.home-hero'), tiles: b('.home-tiles'), low: b('.home-low'), view: b('#view'), over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       cut: [...document.querySelectorAll('.home-safe b, .home-safe small, .home-debt b, .home-top b, .home-top small, .ht-l')].filter(n => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).display !== 'inline').map(n => n.textContent) }; })()`);
   for (const width of [1100, 1280, 1440, 1600, 2000]) {
     await page.setViewport(width, 900);
@@ -452,7 +452,7 @@ test('Home leads with two boxes of one size, side by side from 1100px and one un
     await app.idle();
     const at = await boxes(), where = `${width}px: ${JSON.stringify(at)}`;
     // Safe to spend and debt progress stand over them on this month (0.92), in the same two columns.
-    assert.ok(at.safe.top <= at.view.top + 60 && at.hero.top >= at.safe.bottom && at.hero.top <= at.safe.bottom + 20 && at.safe.left === at.hero.left && Math.abs(at.safe.right - at.hero.right) <= 1 && Math.abs(at.debt.left - at.tiles.left) <= 1 && Math.abs(at.debt.right - at.view.right) <= 1, where);
+    assert.ok(at.safe.top <= at.head.top + 60 && at.hero.top >= at.safe.bottom && at.hero.top <= at.safe.bottom + 20 && at.safe.left === at.hero.left && Math.abs(at.safe.right - at.hero.right) <= 1 && Math.abs(at.debt.left - at.tiles.left) <= 1 && Math.abs(at.debt.right - at.view.right) <= 1, where);
     assert.ok(Math.abs(at.hero.top - at.tiles.top) <= 1 && Math.abs(at.hero.bottom - at.tiles.bottom) <= 1 && Math.abs((at.hero.right - at.hero.left) - (at.tiles.right - at.tiles.left)) <= 1, where);
     assert.ok(at.tiles.left > at.hero.right && Math.abs(at.tiles.right - at.view.right) <= 1 && at.low.top >= at.hero.bottom && Math.abs(at.low.right - at.view.right) <= 1, where);
     assert.deepEqual([at.over, at.cut], [0, []], where);

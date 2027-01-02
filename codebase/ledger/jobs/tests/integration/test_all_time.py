@@ -81,7 +81,7 @@ def test_every_payees_all_time_figures_and_the_three_summaries_are_what_the_shee
 
     # Used only in June: retired, not removed, though the sheet holds none of its transactions.
     toys = rows_after["Toy Shop"]
-    assert [action["label"] for action in toys["actions"]] == ["Edit", "Merge into\u2026", "Retire"]
+    assert [action["label"] for action in toys["actions"]] == ["Edit", "Merge", "Transactions", "Explore", "Retire"]
     answer = live.post(action="retire_payee", id=toys["id"], expected_updated_at=toys["updated_at"])
     assert answer["ok"] is True and answer["data"]["removed"] is False
     assert next(row for row in live.tabs()["payees"] if row["id"] == toys["id"])["deleted_at"] == ""

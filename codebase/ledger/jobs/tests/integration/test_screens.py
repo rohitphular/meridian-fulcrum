@@ -32,6 +32,7 @@ MEANT_TO_CHANGE = (
     r"/view_report",  # the reports exist now
     r"/view_months",  # older months are listed from the report
     r"/view_settings/data/sync",  # the Sync card
+    r"/view_settings/data/groups\[\d+\]/rows\[\d+\]/value: \"Not yet\" -> ",  # and its row: when it was last copied (1.7)
     # Settings' Data section says how many transactions the sheet holds (0.53); only that section's line may differ.
     r"/view_settings/data/sections\[\d+\]/summary: \"\d+ transactions? in the sheet\"",
     r"/get_options/data/add_form/earliest_at",  # the add form says where history is frozen
@@ -41,13 +42,16 @@ MEANT_TO_CHANGE = (
     r"/view_home:[^/]+/data/(earlier|earlier_months|worth_by_month)",  # cards that show the reports
     r"/view_budget:[^/]+/data/beneficiaries/all_time",
     r"/view_debts:[^/]+/data/(report|how)",  # what the figures cover is said behind the disclosure since 0.46
+    r"/view_debts:[^/]+/data/list/rows\[\d+\]/facts\[\d+\]/text: .*\(all time\)\"$",  # the same figure, now marked (all time)
     r"/view_debts:[^/]+/data/debts\[\d+\]/(cost_source|more)",  # the same figure, now marked (all time)
     r"/view_payees/data/(summary|covers_text|how|cards_note|report)",
     r"/view_payees/data/views\[\d+\]/note",  # each sum says what it covers under its finding (0.55), as cards_note does
     # Whether a recurring amount is fixed is no longer here (it was, in 0.42): a transaction that stood for an
     # occurrence without Confirm leaves its day on the recurring row as it goes (recorded_on, 0.43), so
     # amount_locked and locked_reason read the same before and after the prune.
+    r"/view_recurring:[^/]+/data/(rows\[\d+\]/confirm|confirm_all/items\[\d+\])/updated_at",  # as below, where Confirm is offered
     r"/view_recurring:[^/]+/data/all/items\[\d+\]/updated_at",  # the prune stamps the row it writes that day on
+    r"/view_payees/data/groups\[\d+\]/rows\[\d+\]",  # the most used first, by what the sheet holds; who is listed is checked below
     r"/view_payees/data/rows/[^/]+/",  # a payee's own row counts the sheet's months; its all-time figures are checked below
     # Beneficiaries (0.54) counts the sheet's months too, and says so: this year's figure and its note, what the
     # totals cover, and each person's row. Who is listed, this month's figures and the all-time ones are checked below.
@@ -83,7 +87,8 @@ def test_every_figure_is_the_same_after_two_months_leave_the_sheet(live, connect
     after = _keyed(all_views(live, IN_WINDOW))
     assert [key for key, view in after.items() if view["ok"] is not True] == []
 
-    assert [line for line in diff(before, after) if not _MEANT.match(line)] == []
+    changed = [line for line in diff(before, after) if not _MEANT.match(line)]
+    assert changed == [], "\n".join(changed)
 
     # Payees: the all-time figures are what the sheet itself showed while it had every row.
     was, now = before["view_payees"]["data"]["rows"], after["view_payees"]["data"]["rows"]
@@ -259,7 +264,7 @@ def test_a_payee_added_on_the_payees_screen_and_never_used_is_copied_kept_out_of
     before = shown()
     assert (before["used"], before["spent"], before["received"], before["amount_text"], before["all_time"]) == (0, "0.00", "0.00", "", None)
     assert before["line"] == "Merchant \u00b7 In person \u00b7 Leeds \u00b7 not used" and offered()
-    assert [action["label"] for action in before["actions"]] == ["Edit", "Merge into\u2026", "Remove"]
+    assert [action["label"] for action in before["actions"]] == ["Edit", "Merge", "Transactions", "Explore", "Remove"]
 
     # Pull copies it; the reports, which name the payees that were used, leave it out.
     live.clock(NOVEMBER)

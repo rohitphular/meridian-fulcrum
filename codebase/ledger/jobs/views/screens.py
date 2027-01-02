@@ -132,6 +132,10 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
     return {
         "month": month,
         "title": label,
+        # About today, so on the month that is running only, which is always in the sheet.
+        "safe": None,
+        "debt": None,
+        "quotes": None,
         "display_currency": display,
         "count": count,
         "note": "" if not missing else "There is no exchange rate for " + ", ".join(missing) + " on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.",
@@ -351,7 +355,7 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
             return "" if key == self_key else names.get(key, key)
         return ", ".join(f"{names.get(part['beneficiary_key'], part['beneficiary_key'])} {_percent_text(part['share_percent'])}%" for part in split)
 
-    income = spending = 0.0
+    income = spending = theirs = 0.0
     converted = False
     days: list[dict[str, Any]] = []
     for index, (row, category, split) in enumerate(entries):
@@ -374,6 +378,7 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
             if amount is not None:
                 spending += amount
                 spent = amount
+                theirs += sum(amount * part["share_percent"] / 100 for part in split if part["beneficiary_key"] == who_filter)
         # Past the cap a row is not listed, but the last day that is listed still says what the whole day spent.
         if index >= LIST_CAP:
             if days and days[-1]["day"] == day.isoformat():
@@ -392,7 +397,20 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
         accounts_text = " \u2192 ".join(text_of(account["name"]) for account in (source, target) if account is not None)
         for_whom = who_for(split)
         project = project_of(row)
-        line = ["" if payee_name == "" and description == "" else subcategory, accounts_text, "" if payee_name == "" else description, "" if for_whom == "" else "for " + for_whom, project]
+        what = "" if payee_name == "" and description == "" else subcategory
+        said = ["" if payee_name == "" else description, "" if for_whom == "" else "for " + for_whom, project]
+        line = [what, accounts_text, *said]
+        # To each of the four it names (transactionLinks_ in api/app-links.gs).
+        links = []
+        if payee_name != "":
+            links.append({"label": "Payee", "icon": "store", "go": f"payees:find:{book.payee_ids.get(row['payee_id'], row['payee_id'])}"})
+        if category is not None:
+            links.append({"label": "Category", "icon": "tag", "go": f"categories:find:{'' if kind == SPENDING else kind}:{key}"})
+        people = [part["beneficiary_key"] for part in split if part["beneficiary_key"] != self_key and part["beneficiary_key"] in names]
+        if people:
+            links.append({"label": "Beneficiary" if len(people) == 1 else "Beneficiaries", "icon": "users", "go": f"beneficiaries:find:{people[0]}"})
+        if project != "":
+            links.append({"label": "Project", "icon": "briefcase", "go": f"projects:find:{row['project_id']}"})
         closed = next((account for account in (source, target) if account is not None and account["is_active"] is not True), None)
         converted_text = _converted_text(book, from_amount, from_currency, day) if has_from else _converted_text(book, to_amount, to_currency, day)
         converted = converted or converted_text != ""
@@ -409,14 +427,18 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
                 "title": payee_name if payee_name != "" else subcategory if description == "" else description,
                 "who_for": for_whom,
                 "line": " \u00b7 ".join(part for part in line if part != ""),
+                # The row says what and where; pressed, it says all of it, what the short line leaves out first (1.1).
+                "short": " \u00b7 ".join(part for part in (what, accounts_text) if part != ""),
+                "full": " \u00b7 ".join(part for part in (*said, what, accounts_text) if part != ""),
                 "cells": {
                     "what": payee_name if payee_name != "" else subcategory if description == "" else description,
-                    "detail": " \u00b7 ".join(part for part in ("" if payee_name == "" else description, "" if for_whom == "" else "for " + for_whom, project) if part != ""),
+                    "detail": " \u00b7 ".join(part for part in said if part != ""),
                     "category": subcategory,
                     "account": accounts_text,
                 },
                 "converted_text": converted_text,
                 "amount_text": sign + (book.money(from_amount, from_currency) if has_from else book.money(to_amount, to_currency)),
+                "links": links,
                 "small_text": "\u2192 " + book.money(to_amount, to_currency) if has_from and has_to and from_currency != to_currency else "",
                 "tone": "pos" if kind == INCOME else "",
                 # Why the row can be neither edited nor deleted: one of its accounts is closed.
@@ -430,6 +452,9 @@ def transactions_view(book: Book, month: str, params: dict[str, str]) -> dict[st
         if narrowed is None
         else group_total(book, narrowed, [row for row, _, _ in entries], in_display, income, spending)
     )
+    # Shared with others, a transaction is counted whole; the part that was for them is said after it.
+    if who_filter != "" and round_money(theirs) != round_money(spending):
+        totals_text += f" \u00b7 {book.money(theirs, display, 0)} for {names[who_filter]}"
     truncated = count > LIST_CAP
     label = month_label(month)
     converted_note = f"Totals are in {display}. A row in another currency shows its own amount, with about what that was in {display} on its day under it." if converted else ""
