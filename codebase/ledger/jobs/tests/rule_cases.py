@@ -29,6 +29,8 @@ def breaking(rule: list[Any], row: dict[str, Any]) -> Change:
         return {column: "2026-12-02"}
     if kind == "not_before":
         return {column: "2026-01-01", rule[3]: "2026-02-01"}
+    if kind == "after":
+        return {column: "2026-02-01", rule[3]: "2026-02-01"}
     if kind == "together":
         # Whichever is filled loses its partner.
         return {column: None} if row[column] not in (None, "") else {rule[3]: None} if row[rule[3]] not in (None, "") else {column: 5}

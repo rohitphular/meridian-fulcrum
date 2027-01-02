@@ -92,6 +92,8 @@ TABLES: dict[str, dict[str, str]] = {
         "term_months": "whole",
         "end_on": "date",
         "linked_account_id": "uuid",
+        "valid_from": "date",
+        "valid_until": "date",
     },
     "account_valuations": {"account_id": "uuid", "valued_on": "date", "value": "money", "note": "text"},
     # The sheet holds one row per account, replaced at each new cut-off; here every row ever written is kept.

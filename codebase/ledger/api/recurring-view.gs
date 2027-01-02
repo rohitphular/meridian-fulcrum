@@ -272,7 +272,9 @@ function viewRecurring_(params) {
   });
   // The end date of each debt that has one: where Ends starts on a new repayment.
   const endsByAccount = {};
-  liveRows_(sheetToObjects(termsSheet_())).forEach(function(terms) {
+  const termsNow = termsOn_(today);
+  Object.keys(termsNow).forEach(function(id) {
+    const terms = termsNow[id];
     const account = Object.prototype.hasOwnProperty.call(accountOf, String(terms.account_id)) ? accountOf[String(terms.account_id)] : null;
     const endOn = dayText_(terms.end_on);
     if (account !== null && endOn !== '' && accountTypeKey_(account) === LIABILITY_TYPE) endsByAccount[String(account.id)] = endOn;

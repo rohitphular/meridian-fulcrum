@@ -121,3 +121,35 @@ test('an account with a balance says why it cannot be closed, with Close switche
   assert.equal(app.calls('close_account').length, closes);
   await page.click('#accCancel');
 }));
+
+test('new terms from a day on: the form asks since when, and says what was in force before', attempt(() => app, async () => {
+  const page = app.page;
+  const sets = () => app.standIn.runtime.ctx.termsHistory_()[app.standIn.runtime.ctx.readAccounts_().find(row => row.name === 'Sample Card').id];
+  const edit = async () => {
+    await openMenu(page, '#accRoot .cols', 'Sample Card');
+    await page.click('#accRoot .row-acts [data-act="edit"]');
+    await page.locate('#accForm');
+  };
+  const since = day => page.eval(`(() => { const field = document.getElementById('t_changed_on'); field.value = ${JSON.stringify(day)}; field.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await app.open('accounts');
+  await edit();
+  await app.says('#accForm', 'Leave empty to correct what was entered.');
+  // A day ahead is refused in words, with what was typed still there.
+  await page.fill('#t_interest_rate', '26.9');
+  await since('2030-01-01');
+  await page.click('#accSave');
+  await app.says('#accForm', 'New terms cannot start in the future.');
+  assert.equal(await page.eval(`document.getElementById('t_interest_rate').value`), '26.9');
+  const today = app.standIn.runtime.ctx.todayText_();
+  await since(today);
+  await page.click('#accSave');
+  await page.waitFor(`document.getElementById('accForm') === null`, { message: 'the form to close' });
+  await app.settled(page);
+  assert.equal(JSON.stringify(sets().map(row => [row.interest_rate, row.valid_until])), JSON.stringify([[24.9, today], [26.9, '']]));
+  await edit();
+  assert.equal(await page.eval(`document.getElementById('t_interest_rate').value`), '26.9');
+  assert.equal(await page.eval(`document.getElementById('t_changed_on').value`), '');
+  await app.says('#accForm .acc-terms', 'interest rate 24.9%.');
+  await look(page, 'Edit an account whose terms changed', 'accounts-terms-changed');
+  await page.click('#accCancel');
+}));

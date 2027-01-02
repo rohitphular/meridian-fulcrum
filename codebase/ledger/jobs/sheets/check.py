@@ -82,6 +82,8 @@ def breaks(rule: list[Any], row: Row) -> str | None:
         return f"{column} is not the first day of a month"
     if kind == "not_before" and row[rule[3]] is not None and value < row[rule[3]]:
         return f"{column} is before {rule[3]}"
+    if kind == "after" and row[rule[3]] is not None and not value > row[rule[3]]:
+        return f"{column} is not after {rule[3]}"
     if kind == "differ" and value == row[rule[3]]:
         return f"{column} and {rule[3]} are the same"
     return None
@@ -176,12 +178,12 @@ def _repeats(note: Note, table: str, columns: list[str], rows: list[tuple[int, R
 
 
 def _overlaps(note: Note, table: str, rule: list[str], rows: list[tuple[int, Row]]) -> None:
-    _, column, start, end = rule
+    _, column, start, end, *up_to = rule
     last: dict[Any, tuple[date, int]] = {}
     for at, row in sorted((entry for entry in rows if entry[1][column] is not None and entry[1][start] is not None), key=lambda entry: entry[1][start]):
         before = last.get(row[column])
         # A period that starts on the same day as another is already a repeat.
-        if before is not None and row[start] <= before[0]:
+        if before is not None and (row[start] < before[0] or (not up_to and row[start] == before[0])):
             note(table, at, start, f"{start} is inside the period of row {before[1]}", True)
         ends = date.max if row[end] is None else row[end]
         if before is None or ends > before[0]:
@@ -197,7 +199,6 @@ def _counted_twice(note: Note, tables: Tables) -> None:
         _repeats(note, table, ["name"], rows, {}, False, lambda row: (plain_name(row["name"] or ""),))
     open_accounts = [(at, row) for at, row in among(tables.numbered("accounts"), "live") if row["is_active"] is True]
     _repeats(note, "accounts", ["name"], open_accounts, {}, False, lambda row: ((row["name"] or "").strip().lower(),))
-    _repeats(note, "account_terms", ["account_id"], among(tables.numbered("account_terms"), "live"), {}, False)
     # Confirm all and an import write several transactions with one id, on purpose.
     typed = [(at, row) for at, row in among(tables.numbered(TRANSACTIONS), "live") if row["recurring_id"] is None and row["import_ref"] is None]
     _repeats(note, TRANSACTIONS, ["request_id"], typed, {}, False)

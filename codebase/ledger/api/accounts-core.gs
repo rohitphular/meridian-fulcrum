@@ -282,7 +282,7 @@ function hasAnyTerm_(terms) {
 // (import-table-rows.gs), so an account is stored one way only.
 function newAccountRows_(checked) {
   const account = stampCreate_(Object.assign({ opened_on: '', closed_on: '', notes: '', is_active: true, project_id: '' }, checked.account));
-  return { account: account, terms: hasAnyTerm_(checked.terms) ? stampCreate_(Object.assign({ account_id: account.id }, checked.terms)) : null };
+  return { account: account, terms: hasAnyTerm_(checked.terms) ? stampCreate_(Object.assign({ account_id: account.id, valid_from: account.tracking_from, valid_until: '' }, checked.terms)) : null };
 }
 
 function createAccount_(body) {
@@ -319,16 +319,12 @@ function updateAccount_(body) {
   context.firstTransactionAt = firstTransactionAt_(row);
   const checked = validateAccount_(body, row, context);
   if (checked.ok !== true) return checked;
+  const terms = termsOn_(context.today)[String(row.id)] || null;
+  const since = termsDay_(body.terms, terms, context.today);
+  if (since.ok !== true) return since;
 
   writeObject_(accountsSheet_(), stampUpdate_(Object.assign(row, checked.account)));
-  // At most one terms row per account: it is changed in place once it exists.
-  const termsSheet = termsSheet_();
-  const termsRow = liveRows_(sheetToObjects(termsSheet)).find(function(r) { return String(r.account_id) === String(row.id); });
-  if (termsRow !== undefined) {
-    if (Object.keys(checked.terms).length > 0) writeObject_(termsSheet, stampUpdate_(Object.assign(termsRow, checked.terms)));
-  } else if (hasAnyTerm_(checked.terms)) {
-    appendObject_(termsSheet, stampCreate_(Object.assign({ account_id: row.id }, checked.terms)));
-  }
+  saveTerms_(row, terms, checked.terms, since.day);
   console.log('updateAccount_: id=' + row.id);
   return { ok: true, data: { id: row.id, message: accountWords_().saved_text } };
 }

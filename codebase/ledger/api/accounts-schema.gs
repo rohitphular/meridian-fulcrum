@@ -9,7 +9,7 @@ const ACCOUNT_COLUMNS = ['name', 'institution', 'subtype_key', 'currency_code', 
 const ACCOUNT_KEY_COLUMNS = ['subtype_key', 'tracking_from', 'opening_balance', 'currency_code'];
 
 const TERMS_COLUMNS = ['account_id', 'interest_rate', 'rate_type', 'credit_limit', 'statement_day',
-  'original_principal', 'term_months', 'end_on', 'linked_account_id'];
+  'original_principal', 'term_months', 'end_on', 'linked_account_id', 'valid_from', 'valid_until'];
 const TERMS_KEY_COLUMNS = ['account_id', 'interest_rate'];
 
 const VALUATION_COLUMNS = ['account_id', 'valued_on', 'value', 'note'];
@@ -38,6 +38,11 @@ function termFieldDefs_() {
     { key: 'end_on',             label: 'Ends on',                  input: 'date'    },
     { key: 'linked_account_id',  label: 'Secured on',               input: 'account' },
   ];
+}
+
+// The columns of a set of terms the owner fills in; the others say whose and when.
+function termKeys_() {
+  return termFieldDefs_().map(function(field) { return field.key; });
 }
 
 // Which terms are worth filling per subtype. A guide for the form, not

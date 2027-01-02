@@ -141,6 +141,8 @@ function errorMessage_(code) {
     account_not_settled:        'The account still has a balance. Bring it to zero before closing.',
     account_still_valued:       'The account still has a value. Add a valuation of 0 dated today before closing it.',
     valuation_frozen:           'A new valuation cannot be dated in frozen history. Enter what it is worth on a later day.',
+    terms_day_invalid:          'Changed on is not a valid day. Leave it empty to correct what was entered.',
+    terms_day_future:           'New terms cannot start in the future. Enter the day they began, up to today.',
     terms_invalid:              'One of the terms is not valid. Check the numbers, the statement day (1 to 31), the rate type and the end date.',
     import_account_invalid:     'Choose an open account from the list to import into.',
     import_account_no_statement: 'A bank statement can be imported only into a bank or cash account, or a debt such as a credit card. Choose one of those.',

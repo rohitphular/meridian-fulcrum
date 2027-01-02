@@ -14,13 +14,14 @@ Per table:
              its id or by the column named fourth
     unique   [name, columns, among]: no two rows with the same values. `among` is "all" (deleted rows count
              too), "live", or "open" (live, and closed_on is empty). A row with one of the columns empty is left out
-    overlap  [name, column, from, to]: the periods of one column's live rows do not run into each other
+    overlap  [name, column, from, to]: the periods of one column's live rows do not run into each other.
+             With "up to" as a fifth the last day is not part of the period
 
 Needs and checks hold for deleted rows too: they are copied like any other.
 
 Left out on purpose: transactions.request_id (Confirm all and an import write several with one id), and
 transactions.import_ref (a Ref somebody types is theirs to use again once the transaction that had it has
-left the sheet, where the import would look for it). One set of terms per account is only reported.
+left the sheet, where the import would look for it).
 """
 
 from __future__ import annotations
@@ -93,7 +94,7 @@ RULES: dict[str, Rules] = {
         "refs": {"subtype_key": ["account_types", "subtype_key"], "currency_code": ["currencies", "currency_code"], "project_id": ["projects", "id"]},
     },
     "account_terms": {
-        "needs": ["account_id"],
+        "needs": ["account_id", "valid_from"],
         "checks": [
             ["interest_rate_not_negative", "at_least", "interest_rate", 0],
             ["rate_type_known", "word", "rate_type", ["fixed", "variable"]],
@@ -104,8 +105,10 @@ RULES: dict[str, Rules] = {
             ["statement_day_to_31", "at_most", "statement_day", 31],
             ["term_months_whole", "whole", "term_months"],
             ["term_months_from_1", "at_least", "term_months", 1],
+            ["ends_after_start", "after", "valid_until", "valid_from"],
         ],
         "refs": {"account_id": ["accounts", "id"], "linked_account_id": ["accounts", "id"]},
+        "overlap": ["one_at_a_time", "account_id", "valid_from", "valid_until", "up to"],
     },
     "account_valuations": {
         "needs": ["account_id", "valued_on", "value"],

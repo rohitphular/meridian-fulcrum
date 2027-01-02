@@ -85,7 +85,7 @@ function sheetRules_() {
       refs: { subtype_key: ['account_types', 'subtype_key'], currency_code: ['currencies', 'currency_code'], project_id: ['projects', 'id'] },
     },
     account_terms: {
-      needs: ['account_id'],
+      needs: ['account_id', 'valid_from'],
       checks: [
         ['interest_rate_not_negative', 'at_least', 'interest_rate', 0],
         ['rate_type_known', 'word', 'rate_type', ['fixed', 'variable']],
@@ -96,8 +96,10 @@ function sheetRules_() {
         ['statement_day_to_31', 'at_most', 'statement_day', 31],
         ['term_months_whole', 'whole', 'term_months'],
         ['term_months_from_1', 'at_least', 'term_months', 1],
+        ['ends_after_start', 'after', 'valid_until', 'valid_from'],
       ],
       refs: { account_id: ['accounts', 'id'], linked_account_id: ['accounts', 'id'] },
+      overlap: ['one_at_a_time', 'account_id', 'valid_from', 'valid_until', 'up to'],
     },
     account_valuations: {
       needs: ['account_id', 'valued_on', 'value'],
@@ -243,11 +245,12 @@ function brokenCheck_(rule, row) {
   if (value === '') return '';
   if (kind === 'word') return other.indexOf(value) === -1 ? column + ' is not one of ' + other.join(', ') : '';
   if (kind === 'differ') return value === beside ? column + ' and ' + other + ' are the same' : '';
-  if (kind === 'first_day' || kind === 'not_before') {
+  if (kind === 'first_day' || kind === 'not_before' || kind === 'after') {
     const day = dayText_(row[column]);
     if (day === '') return column + ' is not a day';
     if (kind === 'first_day') return day.slice(8) !== '01' ? column + ' is not the first day of a month' : '';
     const from = dayText_(row[other]);
+    if (kind === 'after') return from !== '' && day <= from ? column + ' is not after ' + other : '';
     return from !== '' && day < from ? column + ' is before ' + other : '';
   }
   if (!sheetNumber_(row[column])) return column + ' is not a number';
@@ -326,7 +329,6 @@ function brokenRules_() {
       repeats(live.filter(function(row) { return textOf_(row.merged_into_id) === ''; }), ['name'], function(row) { return [normalise_(row.name)]; });
     }
     if (tab === ACCOUNTS_SHEET) repeats(live.filter(isActive_), ['name'], function(row) { return [textOf_(row.name).toLowerCase()]; });
-    if (tab === ACCOUNT_TERMS_SHEET) repeats(live, ['account_id'], function(row) { return [textOf_(row.account_id)]; });
     if (tab === TRANSACTIONS_SHEET) {
       // Confirm all and an import write several transactions with one id, on purpose.
       repeats(live.filter(function(row) { return textOf_(row.recurring_id) === '' && textOf_(row.import_ref) === ''; }), ['request_id'], function(row) { return [textOf_(row.request_id)]; });
@@ -338,13 +340,13 @@ function brokenRules_() {
 
 // Periods of the same thing that run into each other: two budgets for one category in one month.
 function brokenPeriods_(rule, rows, note) {
-  const column = rule[1], start = rule[2], end = rule[3], last = {};
+  const column = rule[1], start = rule[2], end = rule[3], upTo = rule[4] === 'up to', last = {};
   rows.map(function(row) { return { row: row, key: textOf_(row[column]), from: dayText_(row[start]), to: dayText_(row[end]) || '9999-12-31' }; })
     .filter(function(period) { return period.key !== '' && period.from !== ''; })
     .sort(function(a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; })
     .forEach(function(period) {
       const before = Object.prototype.hasOwnProperty.call(last, period.key) ? last[period.key] : null;
-      if (before !== null && period.from <= before.to) note(period.row, start, start + ' is inside the period of row ' + before.row._row);
+      if (before !== null && (upTo ? period.from < before.to : period.from <= before.to)) note(period.row, start, start + ' is inside the period of row ' + before.row._row);
       if (before === null || period.to > before.to) last[period.key] = period;
     });
 }

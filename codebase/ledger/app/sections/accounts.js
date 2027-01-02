@@ -149,13 +149,13 @@ function _options(options, value, label) {
   return all.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
 }
 
-function _termField(field, draft) {
+function _termField(field, draft, hint = '') {
   const id = 't_' + field.key;
   const value = draft.terms[field.key] ?? '';
   const control = Array.isArray(field.options)
     ? `<select id="${esc(id)}" data-term="${esc(field.key)}">${_options(field.options, value, value)}</select>`
     : `<input id="${esc(id)}" data-term="${esc(field.key)}" autocomplete="off" ${field.input === 'date' ? 'type="date"' : `inputmode="${field.input === 'integer' ? 'numeric' : 'decimal'}"`} value="${esc(value)}">`;
-  return `<div class="field"><label for="${esc(id)}">${esc(field.label)}</label>${control}</div>`;
+  return `<div class="field"><label for="${esc(id)}">${esc(field.label)}</label>${control}${hint === '' ? '' : `<span class="hint">${esc(hint)}</span>`}</div>`;
 }
 
 function _form() {
@@ -169,6 +169,8 @@ function _form() {
   const subtype = findSubtype(o.types, d.subtype_key);
   const known = subtype !== null;
   const termFields = known ? o.term_fields.filter(field => subtype.term_fields.includes(field.key)) : [];
+  // Terms on record can be corrected, or changed from a day on; what was in force before is said under the heading.
+  const change = row === null || termFields.length === 0 ? null : row.terms_change;
   const types = (known || d.subtype_key === '' ? '' : `<option value="${esc(d.subtype_key)}" selected>${esc(d.subtype_value ?? d.subtype_key)}</option>`)
     + (_onDebts() ? o.types.filter(type => type.type_key === o.debt.type_key) : o.types).map(type => `<optgroup label="${esc(type.type_value)}">${type.subtypes.map(s => `<option value="${esc(s.subtype_key)}"${s.subtype_key === d.subtype_key ? ' selected' : ''}>${esc(s.subtype_value)}</option>`).join('')}</optgroup>`).join('');
   // The form's own words and the question before closing are the server's.
@@ -194,7 +196,7 @@ function _form() {
     + `<div class="field"><label for="aOpen">Opening balance</label><input id="aOpen" data-field="opening_balance" value="${esc(d.opening_balance)}"><span class="hint">${esc(known ? subtype.opening_hint : '')}</span></div>`
     + `<div class="field"><label for="aOwn">Your share (%)</label><input id="aOwn" data-field="ownership_percent" inputmode="decimal" value="${esc(d.ownership_percent)}"><span class="hint">${esc(o.ownership_hint)}</span></div>`
     + projectField(o.project, 'aProject', d.project_id)
-    + (termFields.length === 0 ? '' : `<div class="field wide acc-terms"><h2>Terms</h2><span class="hint">${esc(subtype.terms_hint)}</span></div>${termFields.map(field => _termField(field, d)).join('')}`)
+    + (termFields.length === 0 ? '' : `<div class="field wide acc-terms"><h2>Terms</h2><span class="hint">${esc(subtype.terms_hint)}</span>${change === null ? '' : change.before.map(line => `<span class="hint">${esc(line)}</span>`).join('')}</div>${termFields.map(field => _termField(field, d)).join('')}${change === null ? '' : _termField(change.field, d, change.hint)}`)
     + `<div class="field wide"><div class="ctl">${ends}</div>${why}</div>`
     + '</div></form>';
 }
@@ -288,7 +290,8 @@ async function _save() {
   const f = state.accounts.form;
   if (_sending || f === null) return;
   const subtype = findSubtype(_formOptions().types, f.draft.subtype_key);
-  const body = accountBody(f.draft, subtype === null ? [] : subtype.term_fields);
+  const change = f.id === null ? null : _account(f.id).terms_change;
+  const body = accountBody(f.draft, subtype === null ? [] : change === null ? subtype.term_fields : [...subtype.term_fields, change.field.key]);
   _sending = true;
   const response = f.id === null
     ? await LedgerAPI.createAccount({ ...body, request_id: f.requestId })

@@ -123,8 +123,8 @@ function viewAccounts_() {
   const words = accountWords_();
   const everyAccount = readAccounts_();
 
-  const termsOf = {};
-  liveRows_(sheetToObjects(termsSheet_())).forEach(function(row) { termsOf[String(row.account_id)] = row; });
+  const termsSets = termsHistory_(), termsOf = termsOn_(today, termsSets), nameOf = {};
+  everyAccount.forEach(function(row) { nameOf[String(row.id)] = textOf_(row.name); });
 
   const groups = [];
   typeRows.forEach(function(row) {
@@ -183,8 +183,7 @@ function viewAccounts_() {
     const moved = hasTransactions_(row) || checkpointed;
     const inUse = moved || isNamed_(row);
     const formTerms = {};
-    TERMS_COLUMNS.forEach(function(key) {
-      if (key === 'account_id') return;
+    termKeys_().forEach(function(key) {
       const stored = terms === null ? '' : terms[key];
       formTerms[key] = key === 'end_on' ? dayText_(stored) : (key === 'rate_type' || key === 'linked_account_id') ? textOf_(stored) : fieldText_(stored);
     });
@@ -219,6 +218,8 @@ function viewAccounts_() {
       locked_reason: checkpointed ? CHECKPOINTED_ACCOUNT_TEXT : moved ? 'Fixed: this account has transactions.' : inUse ? 'Fixed: a goal or a checked statement uses this account, or did before it was deleted.' : '',
       // Whether it can be closed now, and why not: said before anything is asked.
       close:         { allowed: closeRefusal === null, reason: closeRefusal === null ? '' : closeRefusal.message },
+      // New terms from a day on, and what was in force before (accounts-terms.gs): null without terms.
+      terms_change:  termsChange_(Object.prototype.hasOwnProperty.call(termsSets, String(row.id)) ? termsSets[String(row.id)] : [], nameOf, currency, money),
       form: {
         name:              textOf_(row.name),
         institution:       textOf_(row.institution),

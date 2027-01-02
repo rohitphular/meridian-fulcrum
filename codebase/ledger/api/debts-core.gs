@@ -96,8 +96,7 @@ function viewDebts_(params) {
   const currencyOf = function(id) {
     return Object.prototype.hasOwnProperty.call(accountOf, String(id)) ? textOf_(accountOf[String(id)].currency_code) : '';
   };
-  const termsOf = {};
-  liveRows_(sheetToObjects(termsSheet_())).forEach(function(row) { termsOf[String(row.account_id)] = row; });
+  const termsOf = termsOn_(today);
 
   const noRate = {};
   // An amount in another currency at the rate on `day`, to the penny; 0 (and

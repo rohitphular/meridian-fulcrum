@@ -39,10 +39,9 @@ function monthsText_(count) {
 // their debts are left out, and are `lost` (account rows). `extraPaid(ids)` is what was repaid this month to
 // those debts beside the schedules.
 function planBook_(accounts, recurring, display, today) {
-  const month = today.slice(0, 7), accountOf = {}, termsOf = {}, schedulesOf = {}, unrated = {};
+  const month = today.slice(0, 7), accountOf = {}, termsOf = termsOn_(today), schedulesOf = {}, unrated = {};
   const has = function(table, key) { return Object.prototype.hasOwnProperty.call(table, key); };
   accounts.forEach(function(row) { accountOf[String(row.id)] = row; });
-  liveRows_(sheetToObjects(termsSheet_())).forEach(function(row) { termsOf[String(row.account_id)] = row; });
   const inDisplay = function(amount, currency) {
     try { return roundMoney_(convert_(amount, currency, display, today)); }
     catch (error) { if (error.message !== 'no_rate') throw error; unrated[currency] = true; return null; }

@@ -6,7 +6,7 @@ under it hold its key. A subcategory keeps its kind, for the rule on necessity, 
 together, so it is always the kind of its category. The groups of accounts a category names are real links.
 
 The new rows are made from the old ones here, and then the repeated columns go. An id is made from the key,
-as splitLists_ in api/lookups-parents.gs makes it in the sheet, so both stores hold the same row.
+as splitLists_ in api/app-upgrade.gs makes it in the sheet, so both stores hold the same row.
 """
 
 from typing import Any

@@ -29,8 +29,9 @@ function scopeMembers_() {
 
 // credit_limit by account id, for the accounts that have one.
 function creditLimits_() {
-  const limits = {};
-  liveRows_(sheetToObjects(termsSheet_())).forEach(function(row) {
+  const limits = {}, terms = termsOn_(todayText_());
+  Object.keys(terms).forEach(function(id) {
+    const row = terms[id];
     if (textOf_(row.credit_limit) !== '' && Number.isFinite(Number(row.credit_limit))) limits[String(row.account_id)] = Number(row.credit_limit);
   });
   return limits;

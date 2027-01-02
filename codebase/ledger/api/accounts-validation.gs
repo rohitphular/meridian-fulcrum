@@ -31,7 +31,7 @@ function validateTerms_(terms, context) {
   const clean = {};
   const given = function(key) { return Object.prototype.hasOwnProperty.call(terms, key); };
   const has = function(key) { return given(key) && textOf_(terms[key]) !== ''; };
-  TERMS_COLUMNS.forEach(function(key) { if (key !== 'account_id' && given(key)) clean[key] = ''; });
+  termKeys_().forEach(function(key) { if (given(key)) clean[key] = ''; });
 
   // enum
   if (has('rate_type')) {

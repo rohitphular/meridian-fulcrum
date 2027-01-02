@@ -278,7 +278,7 @@ function lockedResult_(fn, changesData) {
   if (!held) return { ok: false, error: 'busy_retry' };
   try {
     recoverUnfinishedWrite_();
-    splitLists_();
+    upgradeSheet_();
     const result = fn();
     const saved = changesData && result !== null && typeof result === 'object' && result.ok === true;
     const changed = commitVersions_(saved, false);

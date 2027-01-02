@@ -57,7 +57,19 @@ def book():
         _ok(live.post(action="update_setting", key="home_timezone", value="Europe/London"))
         for tab, row in (
             ("account_checkpoints", {"account_id": ids["bank"], "checkpoint_on": "2026-06-01", "balance": 1000.10}),
-            ("account_terms", {"account_id": ids["card"], "interest_rate": 21.9, "rate_type": "variable", "credit_limit": 3000, "statement_day": 12, "term_months": 12, "original_principal": 100}),
+            (
+                "account_terms",
+                {
+                    "account_id": ids["bank"],
+                    "valid_from": "2026-06-01",
+                    "interest_rate": 21.9,
+                    "rate_type": "variable",
+                    "credit_limit": 3000,
+                    "statement_day": 12,
+                    "term_months": 12,
+                    "original_principal": 100,
+                },
+            ),
         ):
             live.control(op="make", tab=tab)
             live.control(op="row", tab=tab, row=row)
@@ -123,7 +135,7 @@ def test_what_only_the_app_can_compare_is_named_too(book):
         ("payees", _copy(tabs["payees"][0], name=f"  {tabs['payees'][0]['name'].upper()}! "), "name is the same as on row"),
         ("projects", _copy(tabs["projects"][0], name="L\u00e0kes-Trip", request_id=""), "name is the same as on row"),
         ("accounts", _copy(tabs["accounts"][0]), "name is the same as on row"),
-        ("account_terms", _copy(tabs["account_terms"][0]), "account_id is the same as on row"),
+        ("account_terms", _copy(tabs["account_terms"][0]), "valid_from is inside the period of row"),
         ("transactions", _copy(shop, request_id="", import_ref=""), "it has no live row in transaction_beneficiaries"),
     ):
         book.control(op="row", tab=table, row=row)
@@ -229,6 +241,7 @@ def test_postgres_has_exactly_these_rules(copied):
     once |= {name[3:] for (name,) in rows("SELECT indexname FROM pg_indexes WHERE indexname LIKE 'uq\\_%%'")}
     assert once == {f"{table}_{rule[0]}" for table in RULES for rule in RULES[table].get("unique", [])} - {"budgets_subcategory_start"} | {
         "budgets_one_at_a_time",
+        "account_terms_one_at_a_time",
         "accounts_id_currency",
         "category_groups_category_key_kind_key",
     }

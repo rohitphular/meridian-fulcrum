@@ -1452,13 +1452,19 @@ SELECT changed_at, before->>'from_amount', after->>'from_amount'
 FROM change_log WHERE table_name = 'transactions' AND row_id = '…' ORDER BY id;
 ```
 
+Since 1.13 an account's terms keep their history (row 70). A set of terms is in force from `valid_from` up to,
+not including, `valid_until` (empty: still in force), and Postgres refuses two sets of one account at once
+(migration `0021_terms_over_time.py`). Editing an account corrects the set in force; filling in **Changed on**
+ends it that day and begins a new one, and the form says what was different before. Whoever needs a rate or a
+limit asks for the terms on a day (`termsOn_`, `api/accounts-terms.gs`); every screen asks for today's. What
+the sheet needs once after such a release is in `upgradeSheet_` (`api/app-upgrade.gs`).
+
 Since 1.12 each name is in one row (row 69). What the lists belong to has a tab of its own:
 `category_kinds` (Spending, Income), `category_groups` (a category: its name, kind and icon),
 `account_type_groups` and `scopes` (the groups of accounts a category can use). The rows of `categories`,
 `account_types` and `account_scopes` hold the key. To rename a category, change its one row in
 `category_groups`. Readers are given the names with each row (`withParents_`, `api/lookups-parents.gs`), and
-Postgres ties every key to its list (migration `0020_parent_lists.py`). A sheet from before is moved once, at
-the first sign-in or change (`splitLists_`).
+Postgres ties every key to its list (migration `0020_parent_lists.py`).
 
 Since 1.11 no cell holds a list (rows 67 and 68): each skipped day, each transaction said not to be a
 recurring one and each payback is a row, tied to what it belongs to. The columns they were packed in leave
