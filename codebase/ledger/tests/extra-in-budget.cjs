@@ -103,4 +103,7 @@ test('the day is set beside the amount: 15 until then, kept by every other chang
   const open = extraCard(row, { extraOpen: true, extraDay: '7"' });
   assert.ok(open.includes('id="budExtraDay"') && open.includes('value="7&quot;"') && open.includes('Day &lt;b&gt;'));
   assert.ok(extraCard(row, { extraOpen: true }).includes('value="3"'));
+  // The field that is wrong is the one that is marked.
+  const marked = b => [...extraCard(row, { extraOpen: true, extraError: 'No', ...b }).matchAll(/id="(budExtra\w*)"[^>]*aria-invalid="true"/g)].map(found => found[1]);
+  assert.deepEqual([marked({}), marked({ extraDayWrong: true })], [['budExtra'], ['budExtraDay']]);
 });

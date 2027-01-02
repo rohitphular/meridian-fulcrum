@@ -389,8 +389,9 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .plan-kept .hint{flex:1 1 100%;margin:0}
 .bud-extra,.fc-every{padding-block:6px}
 .bud-extra .row,.fc-every .row{border:0}
-.bud-extra .plan-f{flex-wrap:wrap;max-width:520px;margin:4px 0 8px}
+.bud-extra .plan-f{flex-wrap:wrap;max-width:680px;margin:4px 0 8px}
 .bud-extra .plan-f .field{flex:1 1 180px;margin:0}
+@media (max-width:600px){.bud-extra .plan-f .field{flex-basis:100%}}
 .bud-extra .m{white-space:normal}
 .plan-n{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--tile);font-weight:700;font-variant-numeric:tabular-nums}
 .plan-n svg{width:18px;height:18px}

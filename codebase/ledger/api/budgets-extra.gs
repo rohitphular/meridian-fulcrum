@@ -28,7 +28,7 @@ function budgetExtra_(month, display, today, money, noRate) {
     amount: amount,
     row: {
       title: 'Extra for debts', icon: 'flag', line: line, text: amount > 0 ? money(amount, display) : extra === 0 ? '' : BUDGET_DASH, amount: amountText_(amount),
-      label: 'Extra each month (' + display + ')', value: extra === 0 ? '' : fieldText_(extra), day_label: 'Day of the month', day: String(chosen.day), hint: 'Leave it empty for none.',
+      label: 'Extra each month (' + display + ')', value: extra === 0 ? '' : fieldText_(extra), day_label: 'Day of the month', day: String(chosen.day), hint: 'Leave the amount empty for none.',
       edit: extra === 0 ? 'Set' : 'Change', button: 'Save', cancel: 'Cancel',
     },
   };

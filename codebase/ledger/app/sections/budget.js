@@ -105,12 +105,13 @@ export function budgetStrip(d) {
 // What goes to the debts each month on top of their repayments (1.5), a line of its own: it is no target. Pressed, its amount is a field.
 export function extraCard(extra, b) {
   if (extra === null || typeof extra !== 'object' || typeof extra.title !== 'string') return '';
-  const open = b.extraOpen === true, wrong = (b.extraError ?? '') !== '';
+  const open = b.extraOpen === true, wrong = (b.extraError ?? '') !== '', dayWrong = wrong && b.extraDayWrong === true;
+  const marked = on => `aria-describedby="budExtraHint${on ? ' budExtraWrong" aria-invalid="true' : ''}"`;
   return `<section class="card bud-extra" id="budExtraCard" aria-label="${esc(extra.title)}"><div class="row">${chip(extra.icon)}<div class="body"><div class="t">${esc(extra.title)}</div><div class="m">${esc(extra.line)}</div></div>`
     + `<div class="amt">${esc(extra.text)}</div>${open ? '' : button(extra.edit, { id: 'budExtraEdit', iconName: 'pencil' })}</div>`
     + (!open ? '' : `<form id="budExtraForm" class="plan-f" novalidate><div class="field"><label for="budExtra">${esc(extra.label)}</label>`
-      + `<input id="budExtra" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0.00" value="${esc(b.extraDraft ?? extra.value)}" aria-describedby="budExtraHint${wrong ? ' budExtraWrong" aria-invalid="true' : ''}"></div>`
-      + ((extra.day_label ?? '') === '' ? '' : `<div class="field"><label for="budExtraDay">${esc(extra.day_label)}</label><input id="budExtraDay" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="${esc(b.extraDay ?? extra.day)}"></div>`)
+      + `<input id="budExtra" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0.00" value="${esc(b.extraDraft ?? extra.value)}" ${marked(wrong && !dayWrong)}></div>`
+      + ((extra.day_label ?? '') === '' ? '' : `<div class="field"><label for="budExtraDay">${esc(extra.day_label)}</label><input id="budExtraDay" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="${esc(b.extraDay ?? extra.day)}" ${marked(dayWrong)}></div>`)
       + button(extra.button, { id: 'budExtraSave', iconName: 'check', variant: 'primary' }) + button(extra.cancel, { id: 'budExtraCancel', iconName: 'x' }) + '</form>'
       + `<p class="hint" id="budExtraHint">${esc(extra.hint)}</p>${wrong ? `<div id="budExtraWrong">${message('err', b.extraError)}</div>` : ''}`)
     + '</section>';
@@ -287,8 +288,8 @@ async function _saveExtra() {
     document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
     return;
   }
-  state.budget.extraError = response.message;
-  focusNext(response.error === 'plan_day_invalid' ? '#budExtraDay' : '#budExtra');
+  Object.assign(state.budget, { extraError: response.message, extraDayWrong: response.error === 'plan_day_invalid' });
+  focusNext(state.budget.extraDayWrong ? '#budExtraDay' : '#budExtra');
   if (LOST_ANSWERS.includes(response.error)) document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
   else _repaint();
 }
