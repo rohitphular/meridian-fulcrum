@@ -21,7 +21,7 @@ module.exports = (steps, me) => {
     const held = await me.site.database.look();
     assert.equal(held.rows.accounts, 7);
     assert.equal(held.rows.transactions, 28);
-    assert.equal(held.rows.owed, me.kept.owed ?? 0, 'what is owed, and what came back of it');
+    assert.deepEqual([held.rows.owed, held.rows.owed_repayments], me.kept.owed ?? [0, 0], 'what is owed, and what came back of it');
     assert.deepEqual(held.balances, { 'Test Current': '3331.00', 'Test Saver': '5300.00', 'Test Shares': '3200.00', 'Test House': '200000.00', 'Test Card': '-70.40', 'Test Loan': '-5800.00', 'Test Wallet': '10.00' });
     for (const words of ['\u00a31,070', '\u00a32,500', '\u00a31,030', '\u00a3105,971', '\u00a3200']) assert.ok(held.home.includes(words), `Home, worked out from the database, does not say ${words}`);
   });

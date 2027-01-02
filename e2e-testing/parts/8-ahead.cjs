@@ -219,7 +219,7 @@ module.exports = (steps, me) => {
     await page.click('#owedRoot [data-act="delete"]');
     await me.send('#owedRoot [data-act="delete-yes"]');
     await me.silent('#owedRoot', 'Test Cousin');
-    me.kept.owed = 3;   // rows: what the friend owes, the ten that came back, and the cousin's fifteen (hidden with what was deleted, for Undo)
+    me.kept.owed = [2, 1];   // rows: what the friend owes and the cousin's fifteen (hidden with what was deleted, for Undo), and the ten that came back
     await me.open('accounts');
     await me.shows('#accRoot', ['Net worth today \u00a3105,971']);
     await me.open('home'); await me.showMonth(1);
