@@ -109,3 +109,49 @@ test('a menu opened by the keyboard on a row out of sight brings the row with it
   assert.deepEqual(now, [true, true, true, true]);
   await page.setViewport(DESKTOP.width, DESKTOP.height);
 }));
+
+// Until 1.17 "Yes, remove" stood in the middle and "Keep" at the left; the square behind the dots stuck out of the row, and the menu lay over its foot.
+const ASKING = `[...document.querySelectorAll('${BOX} button')].find(n => ['delete', 'remove', 'retire', 'close'].includes(n.dataset.act))`;
+for (const [size, tag] of [[DESKTOP, 'desktop'], [PHONE, 'phone']]) {
+  test(`what a menu asks has its answers in one line down the left, clear of the dots it came from, on a ${tag}`, attempt(() => app, async () => {
+    const page = app.page;
+    await page.setViewport(size.width, size.height);
+    const asked = [];
+    for (const key of LISTS) {
+      await app.open(key); await app.settled();
+      await openGroups(page); await app.settled();
+      await openMenu(page, '#view');
+      // The first row may be one nothing can be taken from (yourself, in Beneficiaries): then the last.
+      if (await page.eval(`${ASKING} === undefined`)) { await page.press('Escape'); await gone(key); await page.eval(`${own(-1)}.click()`); await page.waitFor(`document.querySelector('${BOX}') !== null`); }
+      const seen = await page.eval(`(() => { const box = document.querySelector('${BOX}').getBoundingClientRect(), dots = document.querySelector('#view .more-b[aria-expanded="true"]'); if (dots === null) return null;
+        const r = dots.getBoundingClientRect(), row = dots.closest('.row-w').getBoundingClientRect(), in8 = parseFloat(getComputedStyle(dots, '::before').top); return { square: r.width - 2 * in8, out: r.right - in8 - row.right, over: box.top > r.top ? r.bottom - in8 - box.top : box.bottom - r.top - in8 }; })()`);
+      if (seen !== null) assert.ok(Math.abs(seen.square - 28) <= 1 && seen.out <= 0.5 && seen.over <= 0.5, `${key}: ${JSON.stringify(seen)}`);
+      const press = await page.eval(`(() => { const b = ${ASKING}; b?.click(); return b?.textContent.trim() ?? ''; })()`);
+      if (press !== '') {
+        await app.settled();
+        const at = await page.eval(`[...document.querySelectorAll('${BOX} > button')].map(n => ({ word: n.textContent.trim(), left: Math.round(n.querySelector('.ic').getBoundingClientRect().left) }))`);
+        if (process.env.SHOTS) await page.screenshot(`${process.env.SHOTS}/m18-${tag}-${key}.png`);
+        if (at.length > 1) { asked.push(key); assert.equal(new Set(at.map(one => one.left)).size, 1, `${key}: ${JSON.stringify(at)}`); await assertSound(page, `${key}, asked`); }
+      }
+    }
+    for (const key of ['transactions', 'owed', 'payees', 'beneficiaries', 'projects']) assert.ok(asked.includes(key), asked.join());
+  }));
+}
+
+// Until 1.17 the page behind the sheet stayed inert after it: nothing on it could be pressed until it was loaded again.
+test('on a phone, More pressed over a question opens its sheet, and the page after it can be used', attempt(() => app, async () => {
+  const page = app.page;
+  await page.setViewport(PHONE.width, PHONE.height);
+  const now = () => page.eval(`({ inert: document.querySelector('.main').inert, sheet: !document.getElementById('moreSheet').hidden, box: document.querySelector('${BOX}') !== null })`);
+  for (const key of LISTS) {
+    await app.open(key); await app.settled();
+    await openGroups(page); await app.settled();
+    await page.eval(`${own(-1)}.click()`);
+    await page.waitFor(`document.querySelector('${BOX}') !== null`);
+    await page.eval(`${ASKING}?.click()`); await app.settled();
+    await page.click('#moreToggle');
+    assert.deepEqual(await now(), { inert: true, sheet: true, box: false }, `${key}: the sheet`);
+    await page.click('#moreToggle');
+    assert.deepEqual(await now(), { inert: false, sheet: false, box: false }, `${key}: the page after it`);
+  }
+}));

@@ -289,7 +289,9 @@ export const rowHolder = s => _ROWS[s.section]?.(s) ?? null;
 export function shutRowMenu() {
   const holder = rowHolder(state);
   if (holder === null || state.locked === true) return;
-  if (!layerOpen(state) || ['payees', 'projects', 'beneficiaries'].includes(state.section)) closeLayer(state);
+  // What the section was asking, never the More sheet: the press that shut this may have opened it, and the page
+  // behind it is inert until it is closed by _setMore (1.17).
+  if (!layerOpen({ ...state, moreOpen: false }) || ['payees', 'projects', 'beneficiaries'].includes(state.section)) _LAYERS[state.section]?.(state);
   shutMenu(holder);
   const section = _byKey(state.section);
   draw(section.key, section.render, _mount());

@@ -19,8 +19,11 @@
 /* The row in hand: its menu or its details are open, or a link led to it. */
 .row.tap.open{background:var(--row-hover);border-radius:8px}
 .row-w{position:relative}
-.row-w>.more-b{position:absolute;right:-8px;top:50%;transform:translateY(-50%);width:44px;height:44px;min-height:0;padding:0;border:0;border-radius:8px;background:none}
-.row-w>.more-b:hover,.row-w>.more-b[aria-expanded="true"]{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.row-w>.more-b{position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:44px;height:44px;min-height:0;padding:0;border:0;border-radius:8px;background:none}
+/* What is seen of it is the square around the dots, inside the row; what can be pressed is 44px. */
+.row-w>.more-b::before{content:"";position:absolute;inset:8px;border-radius:8px}
+.row-w>.more-b:hover{background:none}
+.row-w>.more-b:hover::before,.row-w>.more-b[aria-expanded="true"]::before{background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .list>.row-w:first-child>.row,.rt-head+.row-w>.row,.card-h+.row-w>.row,.card-h+.list>.row-w:first-child>.row,.card>.row-w:first-child>.row{border-top:0}
 @media(max-width:719px){.row>.more{width:20px;margin-left:-4px}}
 

@@ -152,7 +152,7 @@ button.link .ic{width:16px;height:16px}
 .row-acts[data-floating]>button:hover:not(:disabled){background:var(--row-hover)}
 .row-acts[data-floating]>button[data-act="delete"],.row-acts[data-floating]>button[data-act="retire"],.row-acts[data-floating]>button[data-act="remove"]{color:var(--neg)}
 .row-acts[data-floating]>button:not(:first-child)[data-act="delete"],.row-acts[data-floating]>button:not(:first-child)[data-act="retire"],.row-acts[data-floating]>button:not(:first-child)[data-act="remove"]{margin-top:5px;box-shadow:0 -4px 0 -3px var(--hair-strong)}
-.row-acts[data-floating]>button.danger,.row-acts[data-floating]>button.primary{justify-content:center;margin-top:4px}
+.row-acts[data-floating]>button.danger,.row-acts[data-floating]>button.primary{margin-top:4px}
 .row-acts[data-floating]>button.primary{background:var(--ember)}
 .row-acts[data-floating]>:is(.tx-ask,.acc-ask,.hint,.msg,p){flex:none;max-width:none;margin:0;padding:8px 12px 6px;font-size:var(--text-md);white-space:normal}
 .row-acts[data-floating]>.msg{padding:8px 10px}

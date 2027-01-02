@@ -113,7 +113,9 @@ function _place() {
   }
   const mark = row.querySelector('.more')?.getBoundingClientRect();
   const line = row.getBoundingClientRect();
-  const at = placeFor({ top: mark?.top ?? line.top, bottom: mark?.bottom ?? line.bottom, right: line.right }, { width: box.offsetWidth, height: box.offsetHeight }, _room());
+  // The dots are seen in a square of 28px (ledger-system.css): the box stands clear of it.
+  const middle = mark === undefined ? 0 : (mark.top + mark.bottom) / 2;
+  const at = placeFor({ top: mark === undefined ? line.top : middle - 14, bottom: mark === undefined ? line.bottom : middle + 14, right: line.right }, { width: box.offsetWidth, height: box.offsetHeight }, _room());
   box.style.top = `${at.top + globalThis.scrollY}px`;
   box.style.left = `${at.left + globalThis.scrollX}px`;
 }
