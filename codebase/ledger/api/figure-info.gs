@@ -4,7 +4,8 @@
 // can be taken for another figure; a count or a plain total has none. What is
 // about the whole screen stays in the screen's own disclosure (screenHow_), and
 // nothing is said in both. Each line must say what the code does: change one
-// with the other. No figure is worked out here.
+// with the other. No figure is worked out here. Home's Left over and Net worth are
+// said again in jobs/views/screens.py, for a month read from Postgres.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // The figure with its explanation, as the screens draw it: `info` is

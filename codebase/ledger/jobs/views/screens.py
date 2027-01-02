@@ -93,6 +93,29 @@ def _held() -> dict[str, Any]:
     return {"read_only": True, "text": HELD_TEXT}
 
 
+def _explained(figure: dict[str, Any], lines: list[str]) -> dict[str, Any]:
+    """A figure with what it means behind its "i" (explained_ in api/figure-info.gs): the same words, line by line."""
+    return {**figure, "info": {"label": "About " + figure["label"], "lines": lines}} if lines else figure
+
+
+def _left_over_info(book: Book, label: str) -> list[str]:
+    """leftOverInfo_ for a month that is over: the only kind that is read from Postgres."""
+    if not book.accounts:
+        return []
+    return [
+        f"Income less spending, debt repaid and invested: what is recorded in {label}.",
+        "Spending is everything bought, from an account or on a card, with interest and fees. Paying a card is not counted again.",
+    ]
+
+
+def _net_worth_info(book: Book) -> list[str]:
+    """netWorthInfo_ in api/figure-info.gs."""
+    if not book.accounts:
+        return []
+    shared = any(number(account["ownership_percent"]) < 100 for account in book.accounts)
+    return ["Everything you own less everything you owe today, in all your accounts."] + (["An account you share counts for your part of it."] if shared else [])
+
+
 def home_view(book: Book, month: str) -> dict[str, Any]:
     figures = month_figures(book, month)
     display, missing = book.display, figures["missing"]
@@ -141,17 +164,20 @@ def home_view(book: Book, month: str) -> dict[str, Any]:
         "note": "" if not missing else "There is no exchange rate for " + ", ".join(missing) + " on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.",
         # Where that is done, drawn with the sentence when there is one (0.53, ratesLink_ in api/settings-sections.gs): Settings, on its Rates section.
         "note_link": {"label": "Open exchange rates", "icon": "coins", "section": "settings:rates"},
-        "left_over": {
-            "go": GO_FLOW,
-            "label": "Left over",
-            "amount": amount_text(left),
-            "text": total(left),
-            "tone": "neg" if left < 0 else "pos" if left > 0 else "",
-            "status": "short" if left < 0 else "surplus" if left > 0 else "",
-            "status_text": "Short this month" if left < 0 else "Surplus" if left > 0 else "",
-            "status_icon": "alert" if left < 0 else "check",
-        },
-        "net_worth": {"label": "Net worth", "go": GO_ACCOUNTS, "amount": amount_text(net_worth), "text": total(net_worth), "note": "all accounts, today"},
+        "left_over": _explained(
+            {
+                "go": GO_FLOW,
+                "label": "Left over",
+                "amount": amount_text(left),
+                "text": total(left),
+                "tone": "neg" if left < 0 else "pos" if left > 0 else "",
+                "status": "short" if left < 0 else "surplus" if left > 0 else "",
+                "status_text": "Short this month" if left < 0 else "Surplus" if left > 0 else "",
+                "status_icon": "alert" if left < 0 else "check",
+            },
+            _left_over_info(book, label),
+        ),
+        "net_worth": _explained({"label": "Net worth", "go": GO_ACCOUNTS, "amount": amount_text(net_worth), "text": total(net_worth), "note": "all accounts, today"}, _net_worth_info(book)),
         "bar": {
             "label": "How the month\u2019s income was used",
             "show": whole > 0,

@@ -23,6 +23,8 @@ for (const [width, height] of [[1280, 800], [375, 812], [320, 640]]) {
       assert.equal(await page.eval(`${FIGURES}.length`), count, where);
       assert.equal(await page.eval(`${FIGURES}.some(one => one.open)`), false, where + ': open before it is asked for');
       const title = await page.eval(`document.querySelector('#view h1').textContent`);
+      // The "i" and the button under it each have their own room.
+      assert.deepEqual(await page.eval(`[...document.querySelectorAll('#view .fig')].filter(fig => fig.querySelector('summary').getBoundingClientRect().bottom > fig.querySelector('button').getBoundingClientRect().top + 0.5).map(fig => fig.textContent.slice(0, 20))`), [], where + ': one over the other');
       for (let n = 0; n < count; n++) {
         await page.eval(`(() => { const s = ${FIGURES}[${n}].querySelector('summary'); s.scrollIntoView({ block: 'center' }); s.focus({ preventScroll: true }); })()`);
         await page.press('Enter');

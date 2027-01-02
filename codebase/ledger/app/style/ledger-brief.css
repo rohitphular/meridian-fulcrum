@@ -25,6 +25,10 @@
 .strip dt:has(>.how-i),.fig-h{display:flex;align-items:center}
 .strip dt>.how.how-i,.strip dt>.how.how-i[open],.fig-h>.how.how-i,.fig-h>.how.how-i[open]{margin:-13px -12px -13px -8px}
 .strip dt>.how-i .ic,.fig-h>.how-i .ic{width:16px;height:16px;margin:0}
+/* On Home the figure under it is a button: the "i" has its 44px above the line, so that neither lies over the other. */
+.fig-h>.how.how-i,.fig-h>.how.how-i[open]{margin:-26px -12px 0 -8px}
+.fig-h>.how-i>summary{place-items:end center;border-radius:12px}
+.fig-h>.how-i>summary>.ic{margin-bottom:1px}
 .fig{min-width:0}
 .fig>button.lk.hero-main,.fig>button.lk.hero-side{width:calc(100% + 20px);margin-top:0;padding-top:2px}
 @media(max-width:719px){.strip dt>.how-i>.how-b{top:auto;margin-top:44px}}
