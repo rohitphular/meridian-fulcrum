@@ -52,7 +52,8 @@ function stop() {
 // The controls on screen that Tab did not reach (and clears the marks). Runs in the page.
 function unreached() {
   const out = [];
-  for (const node of document.querySelectorAll('button, a[href], select, input, textarea, summary, [role="button"], [tabindex]')) {
+  // (While a sheet is over the page, the page is out of reach, as it should be.)
+  for (const node of (document.querySelector('dialog[open]') ?? document).querySelectorAll('button, a[href], select, input, textarea, summary, [role="button"], [tabindex]')) {
     const box = node.getBoundingClientRect();
     const shown = box.width > 0 && box.height > 0 && node.closest('[hidden], [inert]') === null && node.checkVisibility({ visibilityProperty: true });
     if (!shown || node.disabled || node.type === 'hidden' || node.id === 'skipLink' || node.getAttribute('tabindex') === '-1' || node.dataset.reached === '1') continue;
@@ -68,11 +69,11 @@ function unreached() {
 async function walk({ shift = false, most = 300 } = {}) {
   const page = app.page;
   const stops = [];
-  await page.eval(`window.scrollTo({ top: 0, behavior: 'instant' }); document.getElementById('skipLink').focus()`);
+  await page.eval(`window.scrollTo({ top: 0, behavior: 'instant' }); (document.querySelector('dialog[open] [tabindex="-1"]') ?? document.getElementById('skipLink')).focus()`);
   for (let presses = 0; presses < most; presses++) {
     await page.press('Tab', { shift });
     const at = await page.call(stop);
-    if (at === null || at.id === 'skipLink') break;
+    if (at === null || (stops.length > 0 && at.name === stops[0].name && at.id === stops[0].id && at.id !== '') || at.id === 'skipLink') break;
     stops.push(at);
   }
   return stops;
@@ -111,7 +112,7 @@ test('on a phone what has the keyboard is never under the dock or the bar at the
   await page.setViewport(PHONE.width, 667);
   await app.visit(SECTIONS, async key => {
     const stops = await walk();
-    assert.ok(stops.length > 5, `${key}: Tab moves through the screen`);
+    assert.ok(stops.length > (key.startsWith('settings: ') ? 1 : 5), `${key}: Tab moves through the screen`);
     assert.deepEqual(await page.call(unreached), [], `${key}: controls Tab did not reach`);
     assert.deepEqual(stops.filter(at => at.under !== '').map(at => `${at.name} under ${at.under}`), [], `${key} at 375px`);
     assert.deepEqual(stops.filter(at => !at.ring).map(at => at.name), [], `${key}: stops with no ring`);

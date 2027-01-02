@@ -102,6 +102,6 @@ test('on a phone the theme and the currency are in More: the switch changes the 
   assert.deepEqual(await theme(), was);
   assert.equal(await app.text('#moreCcyText'), 'GBP');
   await page.click('#moreCcy');
-  await app.says('#view', 'Display currency');
+  await app.says('#setSheet', 'Show amounts in');
   assert.equal(await page.eval('document.getElementById("moreSheet").hidden'), true);
 }));

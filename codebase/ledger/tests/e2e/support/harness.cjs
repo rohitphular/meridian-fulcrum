@@ -105,6 +105,8 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
 
     // The sheet of Settings, when one is over the page: shut by its cross.
     async shutSheet(page = app.page) {
+      // (A window just made narrower is drawn that way first.)
+      await page.waitFor(`(() => { const root = document.getElementById('setRoot'); return root === null || root.dataset.mode === undefined || (root.dataset.mode === 'wide') === matchMedia('(min-width:900px)').matches; })()`);
       if (!await page.eval(`document.getElementById('setSheet') !== null`)) return;
       await page.click('#setClose');
       await page.waitFor(`document.getElementById('setSheet') === null`, { message: 'the sheet of Settings to be shut' });

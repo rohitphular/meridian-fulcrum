@@ -145,7 +145,7 @@ function _openSheet(was) {
   if (sheet === null || typeof sheet.showModal !== 'function') return;
   sheet.classList.toggle('still', was !== null);   // drawn again while open: it does not slide up a second time
   sheet.showModal();
-  if (was !== null) sheet.scrollTop = was;
+  sheet.scrollTop = was ?? 0;   // opening it puts the keyboard on its first control, and would scroll to it
   sheet.addEventListener('cancel', e => { e.preventDefault(); });   // Escape is the app's (core/nav.js): it shuts what is open inside first
   sheet.addEventListener('close', () => { if (sheet.isConnected) _shut(); });
   sheet.addEventListener('click', e => { if (e.target === sheet) _shut(); });
