@@ -8,7 +8,8 @@ services:
       dockerfile: Dockerfile
     container_name: ${FULCRUM_CONTAINER_NAME}
     ports:
-      - "${FULCRUM_POSTGRES_PORT}:5432"
+      # This machine only: nothing else on the network can reach it.
+      - "127.0.0.1:${FULCRUM_POSTGRES_PORT}:5432"
     volumes:
       - ../../${FULCRUM_VOLUME_PATH}:/var/lib/postgresql/data
     env_file:

@@ -24,6 +24,7 @@ REQUIRED = (
     "LEDGER_SERVICE_ACCOUNT_FILE",
     "LEDGER_SCRIPT_URL",
     "LEDGER_JOB_SECRET",
+    "LEDGER_DB_CONTAINER",
     LOG_ROOT,
 )
 # Only for a sync started from the terminal, which has no session of the app's to use.
@@ -41,6 +42,8 @@ class Settings:
     script_url: str
     # Proves to the sheet's server that a write comes from this job (the Script Property of the same name).
     job_secret: str
+    # The container the database runs in, for the copies pg_dump makes there.
+    db_container: str
 
 
 def require(name: str) -> str:
@@ -67,6 +70,7 @@ def load() -> Settings:
         service_account_file=values["LEDGER_SERVICE_ACCOUNT_FILE"],
         script_url=values["LEDGER_SCRIPT_URL"],
         job_secret=values["LEDGER_JOB_SECRET"],
+        db_container=values["LEDGER_DB_CONTAINER"],
     )
 
 

@@ -91,6 +91,16 @@ ledger-nightly-off: ## Stop the daily Ledger sync and backup
 ledger-nightly-status: ## Say whether the daily run is on, and how the last one ended
 	@python3 codebase/ledger/jobs/cicd/nightly.py status
 
+.PHONY: ledger-backup ledger-backup-check ledger-restore-database
+ledger-backup: ## Copy the whole Ledger database to jobs/backups now
+	@$(MAKE) -C codebase/ledger/jobs backup
+
+ledger-backup-check: ## Prove that a Ledger backup can be put back (the latest, or FROM=<folder>)
+	@$(MAKE) -C codebase/ledger/jobs check-backup FROM="$(FROM)"
+
+ledger-restore-database: ## Put a backup in the database's place: LEDGER_DATABASE_RESTORE=yes make ledger-restore-database FROM=<folder> CONFIRM='REPLACE LEDGER DATABASE'
+	@$(MAKE) -C codebase/ledger/jobs restore-database FROM="$(FROM)" CONFIRM="$(CONFIRM)"
+
 .PHONY: ledger-restore
 ledger-restore: ## Fill an empty Ledger sheet from Postgres: LEDGER_RESTORE=yes make ledger-restore CONFIRM='RESTORE LEDGER SHEET'
 	@$(MAKE) -C codebase/ledger/jobs restore CONFIRM="$(CONFIRM)"

@@ -26,6 +26,7 @@ from py_logging import get_logger
 import database.store as store
 from sheets.backend import BackendError
 from sync.backup import BACKUPS, write_tables
+from sync.dump import PostgresTools
 from sync.reset import EMPTIED
 
 logger = get_logger(__name__)
@@ -35,12 +36,12 @@ CLEARING, CLEARED = "clearing", "cleared"
 UNFINISHED = "A factory reset of the sheet did not finish. Open Settings, Data and press Factory reset again, then sync. Nothing was changed here."
 
 
-def back_up(cursor: Any, folder: Path, reset_id: str, now: datetime) -> Path | None:
+def back_up(cursor: Any, folder: Path, reset_id: str, now: datetime, tools: PostgresTools | None = None) -> Path | None:
     """Every table before the emptying. None when there is nothing to keep."""
-    return write_tables(cursor, folder, f"factory-reset-{now:%Y%m%d-%H%M%S}-{reset_id[:8]}")
+    return write_tables(cursor, folder, f"factory-reset-{now:%Y%m%d-%H%M%S}-{reset_id[:8]}", tools)
 
 
-def finish_factory_reset(conn: Any, backend: Any, folder: Path = BACKUPS) -> bool:
+def finish_factory_reset(conn: Any, backend: Any, folder: Path = BACKUPS, tools: PostgresTools | None = None) -> bool:
     """Empty the database when the sheet was cleared by the button. True when it was."""
     reset_id, state = backend.check_reset()
     if state == "":
@@ -53,7 +54,7 @@ def finish_factory_reset(conn: Any, backend: Any, folder: Path = BACKUPS) -> boo
             if applied is None or applied["detail"] != reset_id:
                 # Nothing is written between the backup and the emptying.
                 cursor.execute(sql.SQL("LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE").format(sql.SQL(", ").join(map(sql.Identifier, EMPTIED))))
-                kept = back_up(cursor, folder, reset_id, datetime.now(UTC))
+                kept = back_up(cursor, folder, reset_id, datetime.now(UTC), tools)
                 cursor.execute(sql.SQL("TRUNCATE TABLE {}").format(sql.SQL(", ").join(map(sql.Identifier, EMPTIED))))
                 store.record_check(cursor, APPLIED, True, reset_id)
                 logger.info(f"finish_factory_reset: emptied=true tables={len(EMPTIED)} backup={kept is not None}")

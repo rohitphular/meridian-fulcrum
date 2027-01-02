@@ -3,6 +3,12 @@
 python -m core.runner --mode serve   the local API behind Sync now, until stopped
 python -m core.runner --mode sync    one sync from the terminal; exits 1 if a step fails
 python -m core.runner --mode nightly one sync, then a copy of the database (sync/nightly.py); exits 1 if either fails
+python -m core.runner --mode backup  one copy of the database now (sync/backup.py)
+python -m core.runner --mode check-backup [--from <folder>]
+                                     prove that a copy can be put back: the latest one, or the one named
+python -m core.runner --mode restore-database --from <folder> --confirm '<the words>'
+                                     put a copy in the database's place (sync/database_restore.py); refused
+                                     unless LEDGER_DATABASE_RESTORE=yes is in the environment too
 python -m core.runner --mode reset --confirm '<the words>'
                                      clear the data on both sides (sync/reset.py); refused unless
                                      LEDGER_RESET=yes is in the environment and the words are exact
@@ -16,16 +22,18 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from dataclasses import replace
 
 import core.config as config
 
-MODES = ("serve", "sync", "nightly", "reset", "restore")
+MODES = ("serve", "sync", "nightly", "backup", "check-backup", "restore-database", "reset", "restore")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Ledger local jobs: copy the sheet to PostgreSQL, verify the copy, fill missing rates, keep the sheet to its window and make the reports")
     parser.add_argument("--mode", required=True, choices=MODES, help="serve: the local API the app calls for Sync now; sync: run the steps once, here; nightly: a sync, then a copy of the database")
     parser.add_argument("--confirm", default=None, help="reset and restore: the confirmation, typed out")
+    parser.add_argument("--from", dest="backup", default=None, help="check-backup and restore-database: the name of a folder in jobs/backups")
     args = parser.parse_args()
     if args.mode == "reset":
         # Before the configuration is read: a reset that was not asked for in full touches nothing.
@@ -41,6 +49,14 @@ def main() -> None:
         from sync.restore import refusal as restore_refusal
 
         reason = restore_refusal(os.environ.get(RESTORE_SWITCH), args.confirm)
+        if reason is not None:
+            sys.stderr.write(f"runner: restore_refused {reason}\n")
+            sys.exit(1)
+    if args.mode == "restore-database":
+        from sync.database_restore import SWITCH as DATABASE_SWITCH
+        from sync.database_restore import refusal as database_refusal
+
+        reason = database_refusal(os.environ.get(DATABASE_SWITCH), args.confirm) or ("Nothing was replaced. Name the copy: FROM=<its folder in jobs/backups>." if not args.backup else None)
         if reason is not None:
             sys.stderr.write(f"runner: restore_refused {reason}\n")
             sys.exit(1)
@@ -60,6 +76,7 @@ def main() -> None:
     from rates.source import fetch_rates
     from sheets.backend import BackendError, SheetBackend, sign_in
     from sheets.client import LedgerSheet
+    from sync.dump import DumpFailure, in_container
     from sync.run import DONE, Sources, run_sync
 
     logger = get_logger(__name__)
@@ -67,19 +84,53 @@ def main() -> None:
     def connect() -> object:
         return get_client(settings.db)
 
+    def connect_to(database: str) -> object:
+        return get_client(replace(settings.db, connect_database=database))
+
+    tools = in_container(settings.db_container, settings.db.user)
+
     def sheet() -> LedgerSheet:
         return LedgerSheet(settings.service_account_file, settings.spreadsheet_id)
 
     logger.info(f"runner: start=true mode={args.mode}")
     try:
         if args.mode == "serve":
-            service = SyncService(connect, sheet, lambda token: SheetBackend(settings.script_url, lambda: token, settings.job_secret), fetch_rates)
+            service = SyncService(connect, sheet, lambda token: SheetBackend(settings.script_url, lambda: token, settings.job_secret), fetch_rates, tools=tools)
             server = make_server(service, config.APP_ORIGINS, config.API_HOST, config.API_PORT)
             logger.info(f"runner: serving=true host={config.API_HOST} port={config.API_PORT}")
             try:
                 server.serve_forever()
             finally:
                 server.server_close()
+        elif args.mode in ("backup", "check-backup", "restore-database"):
+            from datetime import datetime
+
+            from sync.backup import BACKUPS, back_up
+            from sync.database_restore import DatabaseRestoreRefused, check, newest
+            from sync.database_restore import replace as replace_database
+
+            now = datetime.now()
+            try:
+                if args.mode == "backup":
+                    conn = connect()
+                    try:
+                        made = back_up(conn, BACKUPS, f"manual-{now:%Y%m%d-%H%M%S}", tools)
+                    finally:
+                        conn.close()
+                    sys.stdout.write("There is nothing to back up yet.\n" if made is None else f"Backed up to jobs/backups/{made.name}.\n")
+                else:
+                    # A name, never a path: only what this job wrote can be put back.
+                    folder = newest(BACKUPS) if not args.backup else BACKUPS / os.path.basename(args.backup)
+                    if folder is None:
+                        raise DatabaseRestoreRefused("There is no backup that can be put back yet. Make one with make ledger-backup.")
+                    if args.mode == "check-backup":
+                        said = check(connect_to, tools, folder, now)
+                    else:
+                        said = replace_database(connect_to, tools, folder, settings.db.connect_database, os.environ.get(DATABASE_SWITCH), args.confirm, now)
+                    sys.stdout.write(said + "\n")
+            except (DumpFailure, DatabaseRestoreRefused) as error:
+                sys.stderr.write(f"runner: {args.mode} failed: {error}\n")
+                sys.exit(1)
         elif args.mode == "reset":
             from sync.reset import SWITCH, reset
 
@@ -125,13 +176,13 @@ def main() -> None:
             pin, secret = secrets
             # One sign-in for the run, asked for before anything else.
             session = cache(lambda: sign_in(settings.script_url, pin, secret))
-            sources = Sources(connect=connect, sheet=sheet, backend=lambda: SheetBackend(settings.script_url, session, settings.job_secret), rates=fetch_rates)
+            sources = Sources(connect=connect, sheet=sheet, backend=lambda: SheetBackend(settings.script_url, session, settings.job_secret), rates=fetch_rates, tools=tools)
             if not nightly(sources, session, datetime.now().astimezone(), BACKUPS):
                 sys.exit(1)
         else:
             pin, secret = secrets
             backend = SheetBackend(settings.script_url, lambda: sign_in(settings.script_url, pin, secret), settings.job_secret)
-            steps = run_sync(Sources(connect=connect, sheet=sheet, backend=lambda: backend, rates=fetch_rates))
+            steps = run_sync(Sources(connect=connect, sheet=sheet, backend=lambda: backend, rates=fetch_rates, tools=tools))
             for step in steps:
                 # The log gets the step and how it ended. Its sentence can carry a balance, so it goes
                 # to the terminal only.

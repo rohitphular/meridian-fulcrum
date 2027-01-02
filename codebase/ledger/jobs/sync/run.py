@@ -32,6 +32,7 @@ from sheets.client import read_tables
 from sheets.rows import SheetRowError
 from sync.backup import BACKUPS
 from sync.checkpoint import StepFailure, checkpoint
+from sync.dump import DumpFailure, PostgresTools
 from sync.factory_reset import finish_factory_reset
 from sync.prune import prune
 from sync.pull import pull, pull_text
@@ -47,7 +48,7 @@ STEPS = (("pull", "Pull"), ("verify", "Verify"), ("rates", "Rates"), ("checkpoin
 WAITING, RUNNING, DONE, FAILED, NOT_RUN = "waiting", "running", "done", "failed", "not_run"
 _STATUS_TEXT = {WAITING: "Waiting", RUNNING: "Running\u2026", NOT_RUN: "Not run"}
 # Failures whose message was written to be shown. Anything else is reported without its detail.
-_SHOWN = (SheetRowError, VerifyFailure, BackendError, RatesSourceError, StepFailure)
+_SHOWN = (SheetRowError, VerifyFailure, BackendError, RatesSourceError, StepFailure, DumpFailure)
 BALANCE_CHECK = "balances"
 # When the last run began, when one last finished every step, and where one last stopped: kept in
 # sync_checks for the Sync card, which says "Last synced" only of a run that finished.
@@ -71,6 +72,8 @@ class Sources:
     now: Callable[[], datetime] | None = None
     # Where the database is written before a factory reset empties it.
     backups: Path = BACKUPS
+    # What writes the whole database to one file. None only in tests: then a copy is its CSV files.
+    tools: PostgresTools | None = None
 
 
 def blank_steps() -> list[dict[str, str]]:
@@ -160,7 +163,7 @@ def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], Non
         _record_run(conn, RUN_STARTED, True)
         backend = sources.backend()
         # Before the sheet is read: after a factory reset the database is emptied first (factory_reset.py).
-        cleared = finish_factory_reset(conn, backend, sources.backups)
+        cleared = finish_factory_reset(conn, backend, sources.backups, sources.tools)
         if cleared:
             _record_run(conn, RUN_STARTED, True)
         sheet = sources.sheet()

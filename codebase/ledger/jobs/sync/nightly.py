@@ -56,7 +56,7 @@ def nightly(sources: Sources, session: Callable[[], str], now: datetime, folder:
         synced, text, held = False, str(error) + (HELD if error.refused else ""), error.refused
     conn = sources.connect()
     try:
-        made = back_up_nightly(conn, folder, now)
+        made = back_up_nightly(conn, folder, now, sources.tools)
         copied, copy_text = True, "Nothing to back up yet." if made is None else f"Backed up; the last {NIGHTLY_KEPT} are kept."
     except Exception as error:
         logger.error(f"nightly: error={type(error).__name__} step=backup")

@@ -12,6 +12,7 @@ _VALUES = {
     "LEDGER_SERVICE_ACCOUNT_FILE": "/nowhere/key.json",
     "LEDGER_SCRIPT_URL": "https://script.invalid/exec",
     "LEDGER_JOB_SECRET": "not-a-real-secret-0123456789",
+    "LEDGER_DB_CONTAINER": "a-container",
     "MERIDIAN_LOG_ROOT": "/tmp/logs",
 }
 

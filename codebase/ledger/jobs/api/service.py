@@ -22,6 +22,7 @@ from core.window import today_in
 from database.tables import TABLES, TRANSACTIONS
 from sheets.client import read_tables
 from sync.backup import BACKUPS
+from sync.dump import PostgresTools
 from sync.nightly import read_status
 from sync.pull import count_text, waiting
 from sync.rates import RateSource
@@ -79,8 +80,16 @@ class SyncService:
     sheet's own server, asked with the session the app sent; `rates` fetches missing rate sets."""
 
     def __init__(
-        self, connect: Callable[[], Any], sheet: Callable[[], Any], backend: Callable[[str], Any], rates: RateSource, now: Callable[[], datetime] | None = None, backups: Path | None = None
+        self,
+        connect: Callable[[], Any],
+        sheet: Callable[[], Any],
+        backend: Callable[[str], Any],
+        rates: RateSource,
+        now: Callable[[], datetime] | None = None,
+        backups: Path | None = None,
+        tools: PostgresTools | None = None,
     ) -> None:
+        self._tools = tools
         self._backups = BACKUPS if backups is None else backups
         self._connect, self._sheet, self._backend, self._rates, self._now = connect, sheet, backend, rates, now
         self._lock = threading.Lock()
@@ -173,7 +182,7 @@ class SyncService:
             def progress(steps: list[dict[str, str]]) -> None:
                 self._steps = steps
 
-            steps = run_sync(Sources(connect=self._connect, sheet=self._sheet, backend=lambda: self._backend(token), rates=self._rates, now=self._now), progress)
+            steps = run_sync(Sources(connect=self._connect, sheet=self._sheet, backend=lambda: self._backend(token), rates=self._rates, now=self._now, tools=self._tools), progress)
             self._steps, self._message = steps, summary(steps)
             return {"ok": True, "data": {"passed": all(step["status"] == DONE for step in steps), "steps": steps, "message": self._message}}
         finally:

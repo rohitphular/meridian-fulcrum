@@ -70,8 +70,26 @@ amount, account number, PIN or key.
 | 58 | Clean-up, these only: delete `codebase/expense-tracker` and `codebase/data-synchronization` whole (with their files outside git: the pipeline's dev and prod settings and its saved run results); their commands in the `Makefile`; the README and `.gitignore` lines that mention them; all but the latest two reports in `e2e-testing/reports`. `meridian/CLAUDE.md`, which sends Claude to a file of `expense-tracker` before any task, points at Ledger instead. Everything else stays as it is: the old databases in `_volume`, `_do-not-touch`, the worktree, `infrastructure`, `specification`. Nothing of Ledger runs the two folders (checked: jobs, nightly run, CI) | Owner, 1 January 2027 | Done, 2 January 2027 |
 | 59 | New transaction: a panel of suggestions: every bill due now, without a limit, and up to five patterns and often used; five cards show at first, a mix of both, and "Show all (12)" opens the rest (on a phone, swipe on); a press fills the form and saves nothing. First what Recurring expects around now (saved, it counts as that one), then patterns seen in what is recorded (same payee and category near the same day of the month, or the same weekday), then the most often used lately. Each says why it is there. Nothing already recorded for this turn is suggested. Monthly: seen in 2 of the last 3 months, within 3 days of the date; weekly: on this weekday in 3 of the last 5 weeks. Choosing a payee narrows the list to what is usual there. A pattern seen 3 months in a row offers "Make this recurring?". Worked out on the server by plain rules | Owner, 2 January 2027 | Done, 1.6 |
 | 60 | Forecast covers the next 30, 60, 90, 120, 150, 180, 270 or 365 days (today 30, 60, 90), in the same list; it still opens on 60. Suggested with it: what comes after the next 7 days is one closed line a month; a loan's payments stop when it is cleared and a recurring item at its end date, to be proved by a test over 365 days; the low-balance warnings keep looking 30 days ahead. Built with 51 | Owner, 2 January 2027 | Done, 1.5 |
+| 61 | The database answers on this Mac only, not on the whole network (`infrastructure/postgres/docker-compose.yml`). In force once the container is made again, which the owner does | Database review, 2 January 2027 | File done; restart by the owner |
+| 62 | Backups hold the whole database, its rules and migration history too; one command proves that a copy can be put back, another puts it back | Database review, 2 January 2027 | Done |
+| 63 | One list of rules for every tab: a sync names each row that breaks one before it writes, and the sheet check covers the same tabs | Database review, 2 January 2027 | Open |
+| 64 | Postgres: what must have a value has to have one (NOT NULL) | Database review, 2 January 2027 | Open |
+| 65 | Postgres: values it may not hold are refused (CHECK): amounts, shares, days, lists of words; counts and days as whole numbers | Database review, 2 January 2027 | Open |
+| 66 | Postgres: what the app keeps unique is unique there too: budget periods, valuations, reconciliations, open goals, scopes, request ids, import refs | Database review, 2 January 2027 | Open |
+| 67 | Recurring: skipped days and "not this one" as rows of their own, not lists in one cell | Database review, 2 January 2027 | Open |
+| 68 | Owed: what came back in a table of its own, apart from what is owed | Database review, 2 January 2027 | Open |
+| 69 | Categories, account types and scopes: each name in one place, in parent lists | Database review, 2 January 2027 | Open |
+| 70 | Interest rates and other terms keep their history: from which day each was in force | Database review, 2 January 2027 | Open |
+| 71 | A change log: what a row said before it was edited | Database review, 2 January 2027 | Open |
+| 72 | An account's currency cannot change under its goals and reconciliations | Database review, 2 January 2027 | Open |
+| 73 | Tracking from is a day, in the sheet and in Postgres | Database review, 2 January 2027 | Open |
+| 74 | The sync works with only the rights it needs (database roles). A separate login needs a password, so that part is the owner's | Database review, 2 January 2027 | Open |
+| 75 | One view of the splits of live transactions, used by everything that counts them | Database review, 2 January 2027 | Open |
+| 76 | Tables and unclear columns described in the database itself | Database review, 2 January 2027 | Open |
 
 Order to build 50 to 60, each step released and tested alone: 58; 54, 50; 53, 51 with 60, 52; 59; 55, 57, 56. Left out for now by the owner (2 January 2027): a copy of the nightly backups off this Mac.
+
+Order to build 61 to 76, agreed between the two sessions that reviewed it: 61 and 62, 63, 64 to 66 together, 72, 73, 71, 67, 68, 69, 70, 75, 74, 76. The standard is `documents/standards/database/` of meridian-building-standards. Each: tests, the migration tried on a restored copy, counts and balances equal before and after, then applied and synced by hand.
 
 **Order,** in eight steps, each released and looked at live before the next:
 

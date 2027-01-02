@@ -1259,9 +1259,17 @@ has worked. A Mac that is switched off does nothing.
 - The copies are on the same Mac as the database. They help against a mistake or a
   damaged database, not against losing the Mac.
 
-To put a copy back: empty database with the migrations applied, then
-`\copy <table> from '<folder>/<table>.csv' csv header` for each file, `accounts` and
-the lists before what refers to them.
+**What a copy is, and back (row 62).** Each is a folder in `jobs/backups`: `ledger.dump` (the whole
+database, its rules and migration history included, by `pg_dump` inside the database's container),
+`manifest.json` (rows per table and every balance, to compare with) and each table as CSV, to read.
+
+- `make ledger-backup` makes one now; those are never removed by the job.
+- `make ledger-backup-check` puts the latest back into a database of its own, compares every count and
+  balance, and removes it again. `FROM=<folder>` checks another. Nothing in use is touched.
+- `LEDGER_DATABASE_RESTORE=yes make ledger-restore-database FROM=<folder> CONFIRM='REPLACE LEDGER DATABASE'`
+  does the same and then gives that database the real one's name. The one that was there is renamed
+  and kept, never emptied. Stop `make ledger-serve` first, and run a sync after it.
+- Copies from before 2 January 2027 have only the CSV files and cannot be put back this way.
 
 ### Year in review (0.87)
 

@@ -132,7 +132,9 @@ Deploy the backend before pushing the page when the page needs a new action; eit
 order is safe otherwise.
 
 **A sync and a backup every night.** `make ledger-nightly-on`, once; `make
-ledger-nightly-status` says whether it is on and how the last one ended.
+ledger-nightly-status` says whether it is on and how the last one ended. `make ledger-backup-check`
+proves that the latest backup can be put back; `make ledger-backup` makes one now, before anything risky.
+Putting one back:
 [README → Every night, by itself](README.md#every-night-by-itself-081).
 
 **Run a sync.** Page opened locally with `make ledger-serve` running: Settings →

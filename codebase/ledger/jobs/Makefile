@@ -17,6 +17,20 @@ serve: ## Start the local API behind Sync now → http://127.0.0.1:8003 (applies
 sync: ## Run one sync from the terminal: Pull, Verify, Rates, Checkpoint, Prune, Reports (applies pending migrations first)
 	bash cicd/start-up.sh sync
 
+##@ Backups
+
+FROM ?=
+
+.PHONY: backup check-backup restore-database
+backup: ## Copy the whole database to jobs/backups now
+	@bash cicd/start-up.sh backup
+
+check-backup: ## Prove that a backup can be put back (the latest, or FROM=<folder>); nothing in use is touched
+	@bash cicd/start-up.sh check-backup "$(FROM)"
+
+restore-database: ## Put a backup in the database's place: LEDGER_DATABASE_RESTORE=yes make restore-database FROM=<folder> CONFIRM='REPLACE LEDGER DATABASE'
+	@bash cicd/start-up.sh restore-database "$(CONFIRM)" "$(FROM)"
+
 ##@ Release (task 18)
 
 # Clears the data on both sides. Refused unless both are on the command line:
