@@ -66,7 +66,7 @@ function questions(w) {
 const KEPT = ['get_options', 'view_categories', 'view_settings', 'view_accounts', 'view_transactions', 'view_all_transactions', 'view_months', 'view_payees', 'view_beneficiaries', 'view_home', 'view_recurring', 'view_suggestions',
   'view_debts', 'view_budget', 'view_import', 'view_insights', 'view_insight', 'view_reconcile', 'view_goals', 'view_owed', 'view_forecast', 'view_projects', 'view_project', 'view_explore', 'view_attention'];
 // The most Spreadsheet calls a GET may make with nothing cached: one to open, then two per tab (find it, read it).
-const MOST_TABS = 14;
+const MOST_TABS = 18;
 
 // Every screen, asked the ways the page asks.
 function screens(w) {

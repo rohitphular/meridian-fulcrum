@@ -247,7 +247,7 @@ function gasRuntime({ files, globals = {}, properties = {}, sheets = [], clock =
         return date.toISOString();
       },
       parseCsv,
-      DigestAlgorithm: { SHA_256: 'sha256' },
+      DigestAlgorithm: { MD5: 'md5', SHA_256: 'sha256' },
       Charset: { UTF_8: 'utf8' },
       // GAS returns signed bytes (-128..127).
       computeDigest: (algorithm, value, charset) => Array.from(crypto.createHash(algorithm).update(Buffer.from(String(value), charset)).digest(), byte => (byte > 127 ? byte - 256 : byte)),

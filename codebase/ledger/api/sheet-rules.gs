@@ -12,22 +12,43 @@
 // Built inside a function (load order).
 function sheetRules_() {
   return {
+    account_type_groups: {
+      needs: ['type_key', 'type_value'],
+      unique: [['type_key', ['type_key'], 'all']],
+    },
+    scopes: {
+      needs: ['scope_key', 'scope_value'],
+      unique: [['scope_key', ['scope_key'], 'all']],
+    },
+    category_kinds: {
+      needs: ['kind_key', 'kind_value'],
+      checks: [['kind_known', 'word', 'kind_key', ['income', 'spending', 'transfer', 'adjustment']]],
+      unique: [['kind_key', ['kind_key'], 'all']],
+    },
+    category_groups: {
+      needs: ['category_key', 'category_value', 'kind_key'],
+      refs: { kind_key: ['category_kinds', 'kind_key'] },
+      unique: [['category_key', ['category_key'], 'all']],
+    },
     account_types: {
-      needs: ['type_key', 'type_value', 'subtype_key', 'subtype_value', 'is_active'],
+      needs: ['type_key', 'subtype_key', 'subtype_value', 'is_active'],
+      refs: { type_key: ['account_type_groups', 'type_key'] },
       unique: [['subtype_key', ['subtype_key'], 'all']],
     },
     account_scopes: {
-      needs: ['scope_key', 'scope_value', 'subtype_key'],
-      refs: { subtype_key: ['account_types', 'subtype_key'] },
+      needs: ['scope_key', 'subtype_key'],
+      refs: { scope_key: ['scopes', 'scope_key'], subtype_key: ['account_types', 'subtype_key'] },
       unique: [['scope_subtype', ['scope_key', 'subtype_key'], 'live']],
     },
     categories: {
-      needs: ['kind_key', 'kind_value', 'category_key', 'category_value', 'subcategory_key', 'subcategory_value', 'is_active'],
+      needs: ['kind_key', 'category_key', 'subcategory_key', 'subcategory_value', 'is_active'],
       checks: [
         ['kind_known', 'word', 'kind_key', ['income', 'spending', 'transfer', 'adjustment']],
         ['necessity_known', 'word', 'necessity', ['essential', 'discretionary']],
         ['necessity_for_spending', 'only_for', 'necessity', 'kind_key', ['spending']],
       ],
+      refs: { category_key: ['category_groups', 'category_key'], from_scope_key: ['scopes', 'scope_key'], to_scope_key: ['scopes', 'scope_key'] },
+      same: { kind_key: ['category_key', 'category_groups', 'kind_key', 'category_key'] },
       unique: [['subcategory_key', ['subcategory_key'], 'all']],
     },
     currencies: {
@@ -277,8 +298,8 @@ function brokenRules_() {
       });
     });
     Object.keys(rule.same || {}).forEach(function(column) {
-      const by = rule.same[column][0], target = rule.same[column][1], theirs = rule.same[column][2], values = {};
-      rowsOf(target).forEach(function(row) { values[textOf_(row.id)] = textOf_(row[theirs]); });
+      const by = rule.same[column][0], target = rule.same[column][1], theirs = rule.same[column][2], key = rule.same[column][3] || 'id', values = {};
+      rowsOf(target).forEach(function(row) { values[textOf_(row[key])] = textOf_(row[theirs]); });
       rows.forEach(function(row) {
         const named = textOf_(row[by]), value = textOf_(row[column]);
         if (value !== '' && Object.prototype.hasOwnProperty.call(values, named) && values[named] !== value) note(row, column, column + ' is not that of the row in ' + target);

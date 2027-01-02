@@ -22,6 +22,10 @@
 function restoreTabs_() {
   const lookup = function(name) { return function() { return lookupSheet_(name); }; };
   return [
+    { name: ACCOUNT_TYPE_GROUPS_SHEET,       sheet: lookup('account_type_groups') },
+    { name: SCOPES_SHEET,                    sheet: lookup('scopes') },
+    { name: CATEGORY_KINDS_SHEET,            sheet: lookup('category_kinds') },
+    { name: CATEGORY_GROUPS_SHEET,           sheet: lookup('category_groups') },
     { name: ACCOUNT_TYPES_SHEET,             sheet: lookup('account_types') },
     { name: ACCOUNT_SCOPES_SHEET,            sheet: lookup('account_scopes') },
     { name: CATEGORIES_SHEET,                sheet: lookup('categories') },

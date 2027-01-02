@@ -109,7 +109,7 @@ test('names-to-use.csv holds every category, type, currency and person the lists
   const rows = b.runtime.ctx.Utilities.parseCsv(file('names-to-use.csv')).slice(1);
   const listed = column => rows.filter(row => row[0] === column).map(row => row[3]);
   const column = (tab, name) => b.live(tab).map(row => row[name]);
-  assert.deepEqual(rows.filter(row => row[0] === 'Category').map(row => row.slice(1, 4)), b.live('categories').map(row => [row.kind_value, row.category_value, row.subcategory_value]));
+  assert.deepEqual(rows.filter(row => row[0] === 'Category').map(row => row.slice(1, 4)), b.runtime.ctx.readLookup_('categories').map(row => [row.kind_value, row.category_value, row.subcategory_value]));
   assert.deepEqual(listed('Account type'), column('account_types', 'subtype_value'));
   assert.deepEqual(listed('Currency'), ['GBP', 'INR']);
   assert.deepEqual(listed('For'), column('beneficiaries', 'beneficiary_value'));

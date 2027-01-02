@@ -67,8 +67,11 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
 
 def test_every_foreign_key_is_deferred_and_the_soft_delete_keys_are_partial(query):
     keys = query("SELECT conrelid::regclass::text, condeferrable, condeferred FROM pg_constraint WHERE contype = 'f'")
-    assert len(keys) == 38 and all(deferrable and deferred for _, deferrable, deferred in keys)
+    assert len(keys) == 44 and all(deferrable and deferred for _, deferrable, deferred in keys)
     assert {table for table, _, _ in keys} == {
+        "account_types",
+        "category_groups",
+        "categories",
         "account_scopes",
         "exchange_rates",
         "accounts",
@@ -91,7 +94,18 @@ def test_every_foreign_key_is_deferred_and_the_soft_delete_keys_are_partial(quer
     assert set(partial) == {"uq_exchange_rates_day_currency", "uq_settings_key", "uq_transaction_beneficiaries_live"}
     assert "(transaction_id, beneficiary_key) WHERE (deleted_at IS NULL)" in partial["uq_transaction_beneficiaries_live"]
     unique = {name for (name,) in query("SELECT conname FROM pg_constraint WHERE contype = 'u' AND connamespace = 'public'::regnamespace")}
-    assert unique == {"uq_account_types_subtype_key", "uq_categories_subcategory_key", "uq_currencies_currency_code", "uq_beneficiaries_beneficiary_key", "uq_accounts_id_currency"}
+    assert unique == {
+        "uq_account_type_groups_type_key",
+        "uq_scopes_scope_key",
+        "uq_category_kinds_kind_key",
+        "uq_category_groups_category_key",
+        "uq_category_groups_category_key_kind_key",
+        "uq_account_types_subtype_key",
+        "uq_categories_subcategory_key",
+        "uq_currencies_currency_code",
+        "uq_beneficiaries_beneficiary_key",
+        "uq_accounts_id_currency",
+    }
 
 
 def test_first_pull_of_the_full_fixture_copies_every_row_of_every_table(connect, query, ledger):

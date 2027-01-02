@@ -256,9 +256,13 @@ def load(cursor: Any, today: date, display: str | None = None) -> Book:
     `display` is the currency to work in; left out, it is the display currency setting."""
     book = Book(display=display or store.setting(cursor, "display_currency") or DISPLAY_FALLBACK, today=today)
     book.symbols = {text_of(row["currency_code"]): text_of(row["symbol"]) for row in _rows(cursor, "currencies", ["currency_code", "symbol"])}
+    # A subcategory with the names of its category and kind, as readLookup_ gives it on the server (api/lookups-parents.gs).
+    kinds = {row["kind_key"]: {"kind_value": row["kind_value"]} for row in _rows(cursor, "category_kinds", ["kind_key", "kind_value"])}
+    groups = {row["category_key"]: {"category_value": row["category_value"], "icon": row["icon"]} for row in _rows(cursor, "category_groups", ["category_key", "category_value", "icon"])}
+    nameless = {"kind_value": None, "category_value": None, "icon": None}
     book.categories = {
-        text_of(row["subcategory_key"]): _upgrade_icon(row)
-        for row in _rows(cursor, "categories", ["kind_key", "kind_value", "category_key", "category_value", "subcategory_key", "subcategory_value", "from_scope_key", "necessity", "icon"])
+        text_of(row["subcategory_key"]): _upgrade_icon({**row, **nameless, **kinds.get(row["kind_key"], {}), **groups.get(row["category_key"], {})})
+        for row in _rows(cursor, "categories", ["kind_key", "category_key", "subcategory_key", "subcategory_value", "from_scope_key", "necessity"])
     }
     subtypes = _rows(cursor, "account_types", ["subtype_key", "type_key", "subtype_value", "sort_order"])
     book.subtype_types = {text_of(row["subtype_key"]): text_of(row["type_key"]) for row in subtypes}

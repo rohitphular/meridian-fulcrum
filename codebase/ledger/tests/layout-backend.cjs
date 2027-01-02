@@ -131,24 +131,23 @@ test('every icon the server names exists in the one set, and the pairs that shar
 test('a sheet seeded before 0.41 is read with the new icons, and an icon the owner chose is left alone', () => {
   const s = setup();
   const { ctx } = s.runtime;
-  const sheet = ctx.lookupSheet_('categories');
-  const head = sheet.rows[0], icon = head.indexOf('icon'), category = head.indexOf('category_key'), sub = head.indexOf('subcategory_key');
-  const rowOf = key => sheet.rows.find(row => row[sub] === key);
-  const dividends = sheet.rows.find(row => row[category] === 'investment-income'), other = sheet.rows.find(row => row[category] === 'other');
+  const sheet = ctx.lookupSheet_('category_groups');
+  const head = sheet.rows[0], icon = head.indexOf('icon'), category = head.indexOf('category_key');
+  const rowOf = key => sheet.rows.find(row => row[category] === key);
+  const dividends = rowOf('investment-income'), other = rowOf('other');
+  const iconOf = key => String(Object.values(ctx.categoryIndex_()).find(row => row.category_key === key).icon);
   // As 0.40 seeded them.
   dividends[icon] = 'chart'; other[icon] = 'dot';
   ctx.bumpDataVersion_();
-  const read1 = ctx.categoryIndex_();
-  assert.equal(String(read1[dividends[sub]].icon), 'coins');
-  assert.equal(String(read1[other[sub]].icon), 'box');
+  assert.equal(iconOf('investment-income'), 'coins');
+  assert.equal(iconOf('other'), 'box');
   // The sheet itself is not written to by a read.
-  assert.deepEqual([rowOf(dividends[sub])[icon], rowOf(other[sub])[icon]], ['chart', 'dot']);
+  assert.deepEqual([rowOf('investment-income')[icon], rowOf('other')[icon]], ['chart', 'dot']);
   // Investing keeps its chart: only the old value of the two named categories is replaced.
-  const investing = sheet.rows.find(row => row[category] === 'investing');
-  assert.equal(String(read1[investing[sub]].icon), 'chart');
+  assert.equal(iconOf('investing'), 'chart');
   dividends[icon] = 'gift';
   ctx.bumpDataVersion_();
-  assert.equal(String(ctx.categoryIndex_()[dividends[sub]].icon), 'gift');
+  assert.equal(iconOf('investment-income'), 'gift');
 });
 
 test('every way into Import has the upload icon: Transactions, Accounts, Payees, Recurring, Settings and Reconcile', () => {

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Writes api/lookups-seed.gs from the seed CSVs in specification/tasks/03-lookups/seed/.
 
+A name the CSVs repeat on each row goes into the list it belongs to (PARENTS), once.
 The CSVs are the single source. Apps Script cannot read a CSV file, so the rows
 are embedded. Run this again after changing a CSV; a test fails while the two differ.
 """
@@ -15,6 +16,33 @@ OUT = APP / "api" / "lookups-seed.gs"
 TABLES = ["account_types", "account_scopes", "categories", "currencies", "beneficiaries"]
 INTEGERS = {"sort_order", "decimals", "birth_year"}
 BOOLEANS = {"is_active", "is_dependent", "is_household"}
+
+
+# new list: the CSV it comes from, its key, what it holds, and what leaves the CSV's own list for it
+PARENTS = {
+    "account_type_groups": ("account_types", "type_key", ["type_key", "type_value"], ["type_value"]),
+    "scopes": ("account_scopes", "scope_key", ["scope_key", "scope_value"], ["scope_value"]),
+    "category_kinds": ("categories", "kind_key", ["kind_key", "kind_value"], ["kind_value"]),
+    "category_groups": ("categories", "category_key", ["category_key", "category_value", "kind_key", "icon"], ["category_value", "icon"]),
+}
+
+
+def split(seed):
+    """The lists with each name in one row. A key with two different names stops here."""
+    parents, gone = {}, {}
+    for name, (source, key, columns, leaves) in PARENTS.items():
+        found = {}
+        for row in seed[source]["rows"]:
+            values = dict(zip(seed[source]["columns"], row))
+            line = [values[column] for column in columns]
+            if found.setdefault(values[key], line) != line:
+                raise ValueError(f"{source}: {values[key]!r} has two different names, kinds or icons")
+        parents[name] = {"columns": columns, "rows": list(found.values())}
+        gone.setdefault(source, set()).update(leaves)
+    for source, leaves in gone.items():
+        keep = [i for i, column in enumerate(seed[source]["columns"]) if column not in leaves]
+        seed[source] = {"columns": [seed[source]["columns"][i] for i in keep], "rows": [[row[i] for i in keep] for row in seed[source]["rows"]]}
+    return {**parents, **seed}
 
 
 def typed(column, text):
@@ -40,6 +68,7 @@ def main():
             columns = next(reader)
             rows = [[typed(c, v) for c, v in zip(columns, row)] for row in reader if row]
         seed[table] = {"columns": columns, "rows": rows}
+    seed = split(seed)
 
     lines = [
         "// =============================================================================",
@@ -50,7 +79,7 @@ def main():
         "function lookupSeed_() {",
         "  return {",
     ]
-    for table in TABLES:
+    for table in seed:
         lines.append(f"    {table}: {{")
         lines.append(f"      columns: {json.dumps(seed[table]['columns'])},")
         lines.append("      rows: [")
@@ -58,7 +87,7 @@ def main():
         lines += ["      ],", "    },"]
     lines += ["  };", "}", ""]
     OUT.write_text("\n".join(lines), encoding="utf-8")
-    print(", ".join(f"{t}={len(seed[t]['rows'])}" for t in TABLES))
+    print(", ".join(f"{t}={len(seed[t]['rows'])}" for t in seed))
 
 
 if __name__ == "__main__":

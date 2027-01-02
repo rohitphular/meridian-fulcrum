@@ -78,7 +78,7 @@ amount, account number, PIN or key.
 | 66 | Postgres: what the app keeps unique is unique there too: budget periods, valuations, reconciliations, open goals, scopes, request ids; not import refs, which may be used again | Database review, 2 January 2027 | Done |
 | 67 | Recurring: skipped days and "not this one" as rows of their own, not lists in one cell | Database review, 2 January 2027 | Done, 1.11 |
 | 68 | Owed: what came back in a table of its own, apart from what is owed | Database review, 2 January 2027 | Done, 1.11 |
-| 69 | Categories, account types and scopes: each name in one place, in parent lists | Database review, 2 January 2027 | Open |
+| 69 | Categories, account types and scopes: each name in one place, in parent lists | Database review, 2 January 2027 | Done, 1.12 |
 | 70 | Interest rates and other terms keep their history: from which day each was in force | Database review, 2 January 2027 | Open |
 | 71 | A change log: what a row said before it was edited | Database review, 2 January 2027 | Done, 1.10 |
 | 72 | An account's currency cannot change under its goals and reconciliations | Database review, 2 January 2027 | Done, 1.10 |

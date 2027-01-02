@@ -6,8 +6,9 @@ const { test } = require('node:test');
 const { Sheet, gasRuntime } = require('./support/gas-runtime.cjs');
 
 const SEED_DIR = path.resolve(__dirname, '../../../specification/tasks/03-lookups/seed');
-const TABLES = ['account_types', 'account_scopes', 'categories', 'currencies', 'beneficiaries'];
-const COUNTS = { account_types: 13, account_scopes: 47, categories: 66, currencies: 3, beneficiaries: 4 };
+const CSVS = ['account_types', 'account_scopes', 'categories', 'currencies', 'beneficiaries'];
+const COUNTS = { account_type_groups: 3, scopes: 7, category_kinds: 4, category_groups: 22, account_types: 13, account_scopes: 47, categories: 66, currencies: 3, beneficiaries: 4 };
+const TABLES = Object.keys(COUNTS);
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -54,19 +55,71 @@ function readCsv(file) {
 }
 
 test('the embedded seed is the seed CSVs, cell for cell', () => {
-  const seed = plain(gasRuntime().ctx.lookupSeed_());
-  for (const name of TABLES) {
+  const runtime = gasRuntime();
+  const seed = plain(runtime.ctx.lookupSeed_()), parents = plain(runtime.ctx.lookupParents_());
+  const rowsOf = name => seed[name].rows.map(row => Object.fromEntries(seed[name].columns.map((column, i) => [column, String(row[i])])));
+  for (const name of CSVS) {
     const [columns, ...rows] = readCsv(path.join(SEED_DIR, `${name}.csv`));
-    assert.deepEqual(seed[name].columns, columns, name);
-    assert.deepEqual(seed[name].rows.map(row => row.map(String)), rows.map(row => row.map(cell => cell.trim())), name);
+    // Each row, with the names of what it belongs to put back beside it.
+    const whole = rowsOf(name).map(row => Object.assign({}, row, ...(parents[name] || []).map(parent => {
+      const found = rowsOf(parent.tab).filter(one => one[parent.key] === row[parent.key]);
+      assert.equal(found.length, 1, `${parent.tab} ${row[parent.key]}`);
+      return Object.fromEntries(parent.columns.map(column => [column, found[0][column]]));
+    })));
+    assert.deepEqual(whole.map(row => columns.map(column => row[column])), rows.map(row => row.map(cell => cell.trim())), name);
+    assert.equal(Object.keys(whole[0]).length, columns.length, name);
   }
+});
+
+// The lists as a sheet from before 1.12 has them: every name on every row.
+function packed(runtime) {
+  const parents = plain(runtime.ctx.lookupParents_());
+  for (const name of ['account_types', 'account_scopes', 'categories']) {
+    const sheet = tab(runtime, name), rows = objects(runtime, name);
+    for (const parent of parents[name]) {
+      const index = Object.fromEntries(objects(runtime, parent.tab).map(row => [row[parent.key], row]));
+      for (const column of parent.columns) sheet.rows.forEach((line, i) => line.push(i === 0 ? column : index[rows[i - 1][parent.key]][column]));
+    }
+  }
+  for (const name of Object.keys(plain(runtime.ctx.lookupTables_())).filter(name => !CSVS.includes(name))) runtime.sheets.splice(runtime.sheets.indexOf(tab(runtime, name)), 1);
+  runtime.ctx.bumpDataVersion_();
+}
+
+test('a sheet from before 1.12 answers as it did, and the next change of any kind moves each name to one row', () => {
+  const runtime = seeded();
+  const ask = () => ['get_options', 'view_categories'].map(action => JSON.stringify(runtime.get({ action }).data));
+  const before = ask();
+  packed(runtime);
+  assert.deepEqual(ask(), before);
+  assert.equal(tab(runtime, 'category_groups'), undefined);   // a read moves nothing
+  assert.equal(runtime.post({ action: 'clear_client_errors' }).ok, true);
+  assert.deepEqual(ask(), before);
+  assert.deepEqual(runtime.get({ action: 'check_lookups' }), { ok: true, data: { rows: COUNTS } });
+  for (const [name, gone] of [['account_types', 'type_value'], ['account_scopes', 'scope_value'], ['categories', 'category_value'], ['categories', 'kind_value'], ['categories', 'icon']]) {
+    assert.equal(tab(runtime, name).rows[0].includes(gone), false, `${name} ${gone}`);
+  }
+  const food = objects(runtime, 'category_groups').find(row => row.category_key === 'food');
+  assert.deepEqual([food.category_value, food.kind_key, food.deleted_at], ['Food', 'spending', '']);
+  // The id jobs/migrations/0020_parent_lists.py gives it: md5 of the list and the key.
+  assert.equal(food.id.replaceAll('-', ''), require('node:crypto').createHash('md5').update('category_groups:food').digest('hex'));
+  // Once: the next change finds nothing to move.
+  const rows = JSON.stringify(tab(runtime, 'category_groups').rows);
+  runtime.post({ action: 'seed_lookups' });
+  assert.equal(JSON.stringify(tab(runtime, 'category_groups').rows), rows);
+});
+
+test('a name is changed in one place: every subcategory of the category has the new one', () => {
+  const runtime = seeded();
+  edit(runtime, 'category_groups', row => row.category_key === 'food', 'category_value', 'Food & drink');
+  const rows = runtime.get({ action: 'view_categories' }).data.rows.filter(row => row.category_key === 'food');
+  assert.ok(rows.length > 1 && rows.every(row => row.category_value === 'Food & drink'));
 });
 
 test('seed_lookups on empty sheets adds every row, with id and timestamps', () => {
   const runtime = gasRuntime();
   const response = runtime.post({ action: 'seed_lookups' });
   // Since 0.47 a change also says which tabs it wrote to (`changed`), so the page forgets only what was made from them.
-  assert.deepEqual(response, { ok: true, data: { added: COUNTS }, changed: ['account_types', 'account_scopes', 'categories', 'currencies', 'beneficiaries'] });
+  assert.deepEqual(response, { ok: true, data: { added: COUNTS }, changed: TABLES });
   const tables = plain(runtime.ctx.lookupTables_());
   for (const name of TABLES) {
     assert.deepEqual(plain(tab(runtime, name).rows[0]), [...tables[name].columns, 'id', 'created_at', 'updated_at', 'deleted_at'], name);
@@ -89,7 +142,7 @@ test('seed_lookups twice adds nothing the second time and keeps edits made in th
   edit(runtime, 'categories', row => row.subcategory_key === 'taxis', 'deleted_at', '2026-12-21T10:00:00.000Z');
   const before = TABLES.map(name => tab(runtime, name).rows.length);
   const again = runtime.post({ action: 'seed_lookups' });
-  assert.deepEqual(again, { ok: true, data: { added: { account_types: 0, account_scopes: 0, categories: 0, currencies: 0, beneficiaries: 0 } } });
+  assert.deepEqual(again, { ok: true, data: { added: Object.fromEntries(TABLES.map(name => [name, 0])) } });
   assert.deepEqual(TABLES.map(name => tab(runtime, name).rows.length), before);
   assert.equal(objects(runtime, 'categories').find(row => row.subcategory_key === 'groceries').subcategory_value, 'Food shop');
 });
@@ -99,7 +152,7 @@ test('seed_lookups adds only the rows that are missing', () => {
   const sheet = tab(runtime, 'currencies');
   sheet.rows.splice(2, 1);
   const again = runtime.post({ action: 'seed_lookups' });
-  assert.deepEqual(again.data.added, { account_types: 0, account_scopes: 0, categories: 0, currencies: 1, beneficiaries: 0 });
+  assert.deepEqual(again.data.added, { ...Object.fromEntries(TABLES.map(name => [name, 0])), currencies: 1 });
   assert.deepEqual(objects(runtime, 'currencies').map(row => row.currency_code).sort(), ['GBP', 'INR', 'XAU']);
 });
 
@@ -134,15 +187,16 @@ const BROKEN = [
   ['category_scope_mismatch', r => edit(r, 'categories', row => row.subcategory_key === 'rent', 'to_scope_key', 'bank')],
   ['category_scope_mismatch', r => edit(r, 'categories', row => row.subcategory_key === 'monthly-pay', 'to_scope_key', '')],
   ['category_scope_mismatch', r => edit(r, 'categories', row => row.subcategory_key === 'balance-increase', 'from_scope_key', 'any')],
-  ['category_scope_mismatch', r => edit(r, 'categories', row => row.subcategory_key === 'monthly-pay', 'kind_key', 'present')],
+  ['category_kind_mismatch', r => edit(r, 'category_groups', row => row.category_key === 'food', 'kind_key', 'income')],
+  ['lookup_unknown_parent', r => edit(r, 'categories', row => row.subcategory_key === 'rent', 'category_key', 'nowhere')],
+  ['lookup_unknown_parent', r => edit(r, 'account_types', row => row.subtype_key === 'cash', 'type_key', 'pocket')],
   ['category_necessity_invalid', r => edit(r, 'categories', row => row.subcategory_key === 'rent', 'necessity', '')],
   ['category_necessity_invalid', r => edit(r, 'categories', row => row.subcategory_key === 'rent', 'necessity', 'vital')],
   ['category_necessity_invalid', r => edit(r, 'categories', row => row.subcategory_key === 'bonus', 'necessity', 'essential')],
   ['beneficiary_self_invalid', r => edit(r, 'beneficiaries', row => row.beneficiary_key === 'rohit', 'relationship_key', '')],
   ['beneficiary_self_invalid', r => edit(r, 'beneficiaries', row => row.beneficiary_key === 'reena', 'relationship_key', 'self')],
   ['beneficiary_self_invalid', r => edit(r, 'beneficiaries', row => row.beneficiary_key === 'rohit', 'is_active', false)],
-  ['lookup_icon_invalid', r => edit(r, 'categories', row => row.subcategory_key === 'rent', 'icon', '')],
-  ['lookup_icon_invalid', r => edit(r, 'categories', row => row.subcategory_key === 'gas', 'icon', 'car')],
+  ['lookup_icon_invalid', r => edit(r, 'category_groups', row => row.category_key === 'food', 'icon', '')],
   ['lookup_icon_invalid', r => edit(r, 'account_types', row => row.subtype_key === 'cash', 'icon', '')],
 ];
 

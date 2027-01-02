@@ -227,7 +227,11 @@ def test_postgres_has_exactly_these_rules(copied):
     assert {(table, column) for table, column in required if table in RULES} == {(table, column) for table in RULES for column in [*needs(table), "id", "updated_at"]}
     once = {name[3:] for (name,) in rows("SELECT conname FROM pg_constraint WHERE contype IN ('u', 'x') AND connamespace = 'public'::regnamespace")}
     once |= {name[3:] for (name,) in rows("SELECT indexname FROM pg_indexes WHERE indexname LIKE 'uq\\_%%'")}
-    assert once == {f"{table}_{rule[0]}" for table in RULES for rule in RULES[table].get("unique", [])} - {"budgets_subcategory_start"} | {"budgets_one_at_a_time", "accounts_id_currency"}
+    assert once == {f"{table}_{rule[0]}" for table in RULES for rule in RULES[table].get("unique", [])} - {"budgets_subcategory_start"} | {
+        "budgets_one_at_a_time",
+        "accounts_id_currency",
+        "category_groups_category_key_kind_key",
+    }
     refs = {
         (table, column, target)
         for table, column, target in rows(
@@ -238,6 +242,7 @@ def test_postgres_has_exactly_these_rules(copied):
     assert refs == {(table, column, target[0]) for table in RULES for column, target in RULES[table].get("refs", {}).items()} | {
         ("goals", "currency_code", "accounts"),
         ("reconciliations", "currency_code", "accounts"),
+        ("categories", "kind_key", "category_groups"),
     }
 
 

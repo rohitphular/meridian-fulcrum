@@ -1452,6 +1452,14 @@ SELECT changed_at, before->>'from_amount', after->>'from_amount'
 FROM change_log WHERE table_name = 'transactions' AND row_id = '…' ORDER BY id;
 ```
 
+Since 1.12 each name is in one row (row 69). What the lists belong to has a tab of its own:
+`category_kinds` (Spending, Income), `category_groups` (a category: its name, kind and icon),
+`account_type_groups` and `scopes` (the groups of accounts a category can use). The rows of `categories`,
+`account_types` and `account_scopes` hold the key. To rename a category, change its one row in
+`category_groups`. Readers are given the names with each row (`withParents_`, `api/lookups-parents.gs`), and
+Postgres ties every key to its list (migration `0020_parent_lists.py`). A sheet from before is moved once, at
+the first sign-in or change (`splitLists_`).
+
 Since 1.11 no cell holds a list (rows 67 and 68): each skipped day, each transaction said not to be a
 recurring one and each payback is a row, tied to what it belongs to. The columns they were packed in leave
 the sheet with the next change to that tab, if nothing is in them (`RETIRED_COLUMNS_`, `api/app-sheets.gs`).

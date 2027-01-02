@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '1.11';
+const APP_VERSION     = '1.12';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns after its own (see getOrCreateSheet).
@@ -38,6 +38,11 @@ const VIEW_CACHE_MAX_BYTES   = 95000;
 
 // Sheet names. Later tasks add one constant per tab.
 const AUDIT_SHEET = 'audit_access';
+// The lists the next three belong to (1.12, lookups-parents.gs).
+const ACCOUNT_TYPE_GROUPS_SHEET = 'account_type_groups';
+const SCOPES_SHEET         = 'scopes';
+const CATEGORY_KINDS_SHEET = 'category_kinds';
+const CATEGORY_GROUPS_SHEET = 'category_groups';
 const ACCOUNT_TYPES_SHEET  = 'account_types';
 const ACCOUNT_SCOPES_SHEET = 'account_scopes';
 const CATEGORIES_SHEET     = 'categories';

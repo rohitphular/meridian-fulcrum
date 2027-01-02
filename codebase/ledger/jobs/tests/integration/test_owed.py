@@ -51,8 +51,8 @@ def test_what_an_older_database_packed_together_is_moved_row_by_row(connect, que
            ALTER TABLE recurring_transactions ADD COLUMN skipped_on TEXT, ADD COLUMN not_matched TEXT;
            ALTER TABLE owed DROP CONSTRAINT fk_owed_transaction, DROP CONSTRAINT ex_owed_request_id, DROP CONSTRAINT ck_owed_amount_above_zero,
                ALTER COLUMN person DROP NOT NULL, ADD COLUMN repays_id UUID CONSTRAINT fk_owed_repays REFERENCES owed (id) DEFERRABLE INITIALLY DEFERRED;
-           INSERT INTO account_types (id, created_at, updated_at, type_key, type_value, subtype_key, subtype_value, is_active)
-               VALUES (gen_random_uuid(), now(), now(), 'asset', 'Asset', 'current', 'Current', TRUE);
+           INSERT INTO account_types (id, created_at, updated_at, type_key, subtype_key, subtype_value, is_active)
+               VALUES (gen_random_uuid(), now(), now(), 'asset', 'current', 'Current', TRUE);
            INSERT INTO currencies (id, created_at, updated_at, currency_code, currency_value, is_active) VALUES (gen_random_uuid(), now(), now(), 'GBP', 'Pound', TRUE);
            INSERT INTO accounts (id, created_at, updated_at, name, subtype_key, currency_code, ownership_percent, tracking_from, opening_balance, is_active)
                VALUES (%(other)s, now(), now(), 'Bank', 'current', 'GBP', 100, '2026-01-01', 0, TRUE);

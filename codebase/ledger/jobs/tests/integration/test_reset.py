@@ -35,7 +35,7 @@ SHEET_EMPTIED = (
     "reports",
 )
 SHEET_KEPT = ("exchange_rates", "settings")
-LOOKUPS = ("account_types", "account_scopes", "categories", "currencies", "beneficiaries")
+LOOKUPS = ("account_type_groups", "scopes", "category_kinds", "category_groups", "account_types", "account_scopes", "categories", "currencies", "beneficiaries")
 ALL_DONE = ["done"] * 6
 
 

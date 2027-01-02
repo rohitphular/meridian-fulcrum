@@ -144,8 +144,8 @@ def check(tables: Tables, elsewhere: Callable[[str, list[str], str], dict[tuple[
             for at, row in named:
                 if row[column] not in known:
                     note(table, at, column, f"{column} is not in {target}", True)
-        for column, (by, target, theirs) in rules.get("same", {}).items():
-            values = {row["id"]: row[theirs] for row in tables[target]}
+        for column, (by, target, theirs, *key) in rules.get("same", {}).items():
+            values = {row[key[0] if key else "id"]: row[theirs] for row in tables[target]}
             for at, row in rows:
                 if row[column] is not None and row[by] in values and values[row[by]] != row[column]:
                     note(table, at, column, f"{column} is not that of the row in {target}", True)

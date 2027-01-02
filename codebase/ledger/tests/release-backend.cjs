@@ -13,7 +13,7 @@ const ALLOWED = 'LEDGER_RESET_ALLOWED';
 const EMPTIED = ['accounts', 'account_terms', 'account_valuations', 'payees', 'transactions', 'transaction_beneficiaries',
   'recurring_transactions', 'budgets', 'account_checkpoints', 'reconciliations', 'goals', 'reports'];
 const KEPT = ['exchange_rates', 'settings', 'audit_access'];
-const LOOKUPS = ['account_types', 'account_scopes', 'categories', 'currencies', 'beneficiaries'];
+const LOOKUPS = ['account_type_groups', 'scopes', 'category_kinds', 'category_groups', 'account_types', 'account_scopes', 'categories', 'currencies', 'beneficiaries'];
 
 const tab = (runtime, name) => runtime.sheets.find(sheet => sheet.name === name);
 const cells = runtime => Object.fromEntries(runtime.sheets.map(sheet => [sheet.name, JSON.stringify(sheet.rows)]));
@@ -204,7 +204,7 @@ test('reset_data logs what it did by count only, and the app has no way to send 
   runtime.logs.length = 0;
   ok(post({ action: 'reset_data', confirm: CONFIRM }));
   const line = runtime.logs.find(entry => entry.startsWith('resetData_:'));
-  assert.match(line, /^resetData_: tabs=23 rows=\d+$/);
+  assert.match(line, /^resetData_: tabs=27 rows=\d+$/);
   assert.equal(runtime.logs.some(entry => /Northern|Corner Shop|Acme/.test(entry)), false);
   const app = path.resolve(API, '../app');
   const sources = fs.readdirSync(app, { recursive: true }).filter(file => /\.(js|html)$/.test(String(file))).map(file => fs.readFileSync(path.join(app, String(file)), 'utf8'));

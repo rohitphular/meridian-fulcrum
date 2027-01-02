@@ -24,13 +24,16 @@ from __future__ import annotations
 SYNC_COLUMNS: dict[str, str] = {"id": "uuid", "created_at": "utc", "updated_at": "utc", "deleted_at": "utc"}
 
 TABLES: dict[str, dict[str, str]] = {
-    "account_types": {"type_key": "text", "type_value": "text", "subtype_key": "text", "subtype_value": "text", "sort_order": "number", "is_active": "boolean", "icon": "text"},
-    "account_scopes": {"scope_key": "text", "scope_value": "text", "subtype_key": "text"},
+    # What the next three lists belong to: each name in one row (1.12, migration 0020).
+    "account_type_groups": {"type_key": "text", "type_value": "text"},
+    "scopes": {"scope_key": "text", "scope_value": "text"},
+    "category_kinds": {"kind_key": "text", "kind_value": "text"},
+    "category_groups": {"category_key": "text", "category_value": "text", "kind_key": "text", "icon": "text"},
+    "account_types": {"type_key": "text", "subtype_key": "text", "subtype_value": "text", "sort_order": "number", "is_active": "boolean", "icon": "text"},
+    "account_scopes": {"scope_key": "text", "subtype_key": "text"},
     "categories": {
         "kind_key": "text",
-        "kind_value": "text",
         "category_key": "text",
-        "category_value": "text",
         "subcategory_key": "text",
         "subcategory_value": "text",
         "from_scope_key": "text",
@@ -39,7 +42,6 @@ TABLES: dict[str, dict[str, str]] = {
         "description": "text",
         "sort_order": "number",
         "is_active": "boolean",
-        "icon": "text",
     },
     "currencies": {"currency_code": "text", "currency_value": "text", "symbol": "text", "decimals": "whole", "is_active": "boolean"},
     "beneficiaries": {

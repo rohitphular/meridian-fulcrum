@@ -3,12 +3,30 @@
 // sheet, so they are checked as a whole instead of row by row on write.
 // =============================================================================
 
-// `data` is { account_types: [...], account_scopes: [...], categories: [...],
-// currencies: [...], beneficiaries: [...] } of live rows. Returns the error
+// `data` is { <list>: [...] } of live rows, one entry per list. Returns the error
 // codes that apply, in a fixed order; an empty list means the lookups are sound.
 function lookupProblems_(data) {
   const problems = [];
   const text = function(value) { return String(value === null || value === undefined ? '' : value).trim(); };
+
+  // What a row belongs to is in its list, and a category's subcategories are of its kind.
+  const parents = lookupParents_();
+  let unknownParent = false, otherKind = false;
+  Object.keys(parents).forEach(function(name) {
+    parents[name].forEach(function(parent) {
+      const known = {};
+      data[parent.tab].forEach(function(row) { known[text(row[parent.key])] = true; });
+      data[name].forEach(function(row) { if (known[text(row[parent.key])] !== true) unknownParent = true; });
+    });
+  });
+  const kindOf = {};
+  data.category_groups.forEach(function(row) { kindOf[text(row.category_key)] = text(row.kind_key); });
+  data.categories.forEach(function(row) {
+    const kind = kindOf[text(row.category_key)];
+    if (kind !== undefined && kind !== text(row.kind_key)) otherKind = true;
+  });
+  if (unknownParent) problems.push('lookup_unknown_parent');
+  if (otherKind) problems.push('category_kind_mismatch');
 
   const subtypes = {};
   data.account_types.forEach(function(row) { subtypes[text(row.subtype_key)] = true; });
@@ -22,7 +40,6 @@ function lookupProblems_(data) {
 
   const rules = categoryKindRules_();
   const seen = {};
-  const iconOfCategory = {};
   let unknownScope = false, duplicate = false, mismatch = false, necessity = false, iconBad = false;
 
   data.categories.forEach(function(row) {
@@ -40,13 +57,8 @@ function lookupProblems_(data) {
 
     const need = text(row.necessity);
     if (kind === 'spending' ? NECESSITY_VALUES.indexOf(need) === -1 : need !== '') necessity = true;
-
-    const icon = text(row.icon), category = text(row.category_key);
-    if (icon === '') iconBad = true;
-    else if (!Object.prototype.hasOwnProperty.call(iconOfCategory, category)) iconOfCategory[category] = icon;
-    else if (iconOfCategory[category] !== icon) iconBad = true;
   });
-  data.account_types.forEach(function(row) { if (text(row.icon) === '') iconBad = true; });
+  data.category_groups.concat(data.account_types).forEach(function(row) { if (text(row.icon) === '') iconBad = true; });
 
   if (unknownScope) problems.push('category_unknown_scope');
   if (duplicate)    problems.push('duplicate_subcategory_key');

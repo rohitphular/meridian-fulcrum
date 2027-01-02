@@ -590,7 +590,7 @@ test('the all-time list says when nothing was spent, when the report is old and 
 
 const WORDS = 'RESTORE LEDGER SHEET';
 const ALLOWED = 'LEDGER_RESTORE_ALLOWED';
-const DATA_TABS = ['account_types', 'account_scopes', 'categories', 'currencies', 'beneficiaries', 'exchange_rates', 'settings', 'projects', 'accounts', 'account_terms', 'account_valuations',
+const DATA_TABS = ['account_type_groups', 'scopes', 'category_kinds', 'category_groups', 'account_types', 'account_scopes', 'categories', 'currencies', 'beneficiaries', 'exchange_rates', 'settings', 'projects', 'accounts', 'account_terms', 'account_valuations',
   'account_checkpoints', 'reconciliations', 'goals', 'payees', 'recurring_transactions', 'recurring_skips', 'budgets', 'transactions', 'transaction_beneficiaries',
   'recurring_exclusions', 'owed', 'owed_repayments'];
 
@@ -823,5 +823,5 @@ test('the restore\u2019s tabs are every tab the job copies, in an order where a 
   assert.match(config, /const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';/);
   assert.match(config, /const RESTORE_ALLOWED_VALUE {4}= 'yes';/);
   assert.match(config, /const RESTORE_CONFIRM_TEXT {5}= 'RESTORE LEDGER SHEET';/);
-  assert.match(config, /const APP_VERSION {5}= '1\.11';/);
+  assert.match(config, /const APP_VERSION {5}= '1\.12';/);
 });
