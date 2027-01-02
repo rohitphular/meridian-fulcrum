@@ -495,8 +495,9 @@ Rules worth knowing:
   evenly) or `Rohit 50%, Reena 50%`.
 - **An opening balance** is stored exactly as the Accounts form stores it: on the
   account, with its Tracking from date. A debt is zero or negative.
-- **A file exported from Transactions can be imported**: its column names are the
-  same, and its extra columns are ignored.
+- **A file exported from Transactions can be imported**: it has the same columns, and
+  what the file of everything has besides is ignored.
+- **A template has the number and name of the file it is for**: `6-budget-template.csv` (1.18).
 - **Limits:** 1 MB and 500 rows per file, as for a statement.
 - **An import is taken only for the preview it was pressed on.** If the book changed
   in between so that any row would now be something else, nothing is written and the
@@ -528,12 +529,20 @@ months to Postgres they are in neither file, and the sentence shown after an exp
 of everything says so, with the date the sheet's history starts. A month read from
 Postgres (older than the window) has no Export button.
 
-One row per transaction, newest first. A transfer is one row: the account the money
-left, a negative amount, and where it went in the last columns. Deleted transactions
-are left out. The columns are fixed, in this order:
+**The file of a month takes the place of the one that was filled in** (since 1.18). It is
+called `0-2027-01-transactions.csv` and has the columns of an import, the Refs included,
+so importing it again changes nothing. A list that is narrowed is saved as
+`0-2027-01-transactions-filtered.csv`, every month as `0-all-months-transactions.csv`, and
+everything in the sheet as `0-all-transactions.csv`. A browser that finds a file of that
+name in its folder adds a number to the new one. A transaction added in the app has no Ref.
+
+One row per transaction, oldest first. A transfer is one row: the account the money
+left, a negative amount, and where it went. Deleted transactions are left out. The
+columns are fixed, in this order; the last five are only in the file of everything:
 
 | Column | What it holds |
 |---|---|
+| `Ref` | The name the row was given in the file it was imported from, or empty. |
 | `Date` | The day, `YYYY-MM-DD`. |
 | `Account` | The account the money left; for money in, the account it arrived in. |
 | `Type` | Spending, Income, Transfer, Adjustment: the category's type. |
@@ -542,13 +551,13 @@ are left out. The columns are fixed, in this order:
 | `Payee` | The payee's name, or empty. |
 | `Description` | As typed. |
 | `Amount` | Signed, in the account's currency: negative for money out. A plain number with a full stop and two places, no thousands separator, no currency sign. |
+| `For` | Who it was for: empty for you, a name, or shares: `Rohit 50%, Reena 50%`. In the file of everything always with shares. |
+| `Other account` | For a row with two accounts, the one the money arrived in. |
+| `Other amount` | What arrived there, positive, in that account's currency. |
+| `Project` | The project it belongs to (0.61), or empty. |
 | `Currency` | The account's currency code. |
 | `Amount in display currency` | The same amount in the display currency at that day's rate; empty when there is no rate for the day (the sentence says how many). |
 | `Display currency` | The display currency's code, so the header never changes with the setting. |
-| `For` | Who it was for, with shares: `Rohit 50%, Reena 50%`. |
-| `Project` | The project it belongs to (0.61), or empty. |
-| `Other account` | For a row with two accounts, the one the money arrived in. |
-| `Other amount` | What arrived there, positive, in that account's currency. |
 | `Other currency` | That account's currency code. |
 | `Id` | The transaction's id in the sheet. |
 

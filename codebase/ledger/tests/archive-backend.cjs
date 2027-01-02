@@ -118,8 +118,8 @@ test('an export of the list over all months has the older rows; everything in th
   const w = world();
   w.sync([w.older({})]);
   const file = saved(w.runtime.get({ action: 'export_transactions', scope: 'list', span: 'all', q: 'apples' }));
-  assert.deepEqual([file.count, file.filename, file.message], [2, 'ledger-transactions-all-months-filtered.csv', 'Exported 2 transactions from all months, as the list is narrowed.']);
-  assert.match(file.text, /2026-03-04,Harbour Bank,Spending,Food,Groceries,Corner Shop,Apples and pears,-35.50,GBP,-35.50,GBP,Rohit/);
+  assert.deepEqual([file.count, file.filename, file.message], [2, '0-all-months-transactions-filtered.csv', 'Exported 2 transactions from all months, as the list is narrowed.']);
+  assert.match(file.text, /2026-03-04,Harbour Bank,Spending,Food,Groceries,Corner Shop,Apples and pears,-35.50,,,,\r/);
   assert.equal(saved(w.runtime.get({ action: 'export_transactions', scope: 'all' })).count, 1);
   assert.ok(Array.from(w.runtime.ctx.resetDataTabs_()).some(tab => tab.name === 'transactions_archive'));
 });

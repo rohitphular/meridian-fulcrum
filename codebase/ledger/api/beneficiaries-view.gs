@@ -167,7 +167,7 @@ function buildBeneficiariesView_(params) {
       // On a phone the row says the first of it; the rest is said when the row is pressed (1.1).
       short:           relationText,
       facts:           [['About', about.charAt(0).toUpperCase() + about.slice(1)], ['This month', month > 0 ? money(month, display) : ''], ['This year', year > 0 ? money(year, display) : ''],
-        ['Transactions', String(spent.used)]].filter(function(fact) { return fact[1] !== ''; }).map(function(fact) { return { label: fact[0], text: fact[1] }; }),
+        ['Transactions', String(spent.used)], ['Notes', textOf_(row.notes)]].filter(function(fact) { return fact[1] !== ''; }).map(function(fact) { return { label: fact[0], text: fact[1] }; }),
       used:            spent.used,
       spent:           amountText_(sheetTotal),
       spent_month:     amountText_(month),
@@ -186,7 +186,7 @@ function buildBeneficiariesView_(params) {
       },
       sort: { beneficiary: name.toLowerCase(), relationship: relationship === '' ? null : relationshipLabel_(relationship).toLowerCase(), month: month > 0 ? month : null,
         year: year > 0 ? year : null, share: sheetTotal > 0 ? sheetTotal : null, status: status.text.toLowerCase(), total: sheetTotal > 0 ? sheetTotal : null },
-      form:            { beneficiary_value: name, relationship_key: relationship, is_dependent: dependent, is_household: household, birth_year: birthYear },
+      form:            { beneficiary_value: name, relationship_key: relationship, is_dependent: dependent, is_household: household, birth_year: birthYear, notes: textOf_(row.notes) },
       relationship_text: isSelf ? relationshipLabel_(relationship) + ': this is you.' : '',
       // A retired beneficiary is history: shown, not edited, until it is restored.
       editable:        isActive,
@@ -250,7 +250,7 @@ function buildBeneficiariesView_(params) {
     relationships:    relationships,
     yes_no:           yesNoOptions_(),
     not_set:          BENEFICIARY_NOT_SET,
-    labels:           { beneficiary_value: 'Name', relationship_key: 'Relationship', is_dependent: 'Dependent', is_household: 'Household', birth_year: 'Birth year' },
+    labels:           { beneficiary_value: 'Name', relationship_key: 'Relationship', is_dependent: 'Dependent', is_household: 'Household', birth_year: 'Birth year', notes: 'Notes' },
     hints:            { is_dependent: 'You support them financially.', is_household: 'They live with you.', birth_year: 'Four digits. Only for reports by age.' },
     edit:             { title: 'Edit beneficiary', save_label: 'Save changes', cancel_label: 'Cancel', keep_label: 'Keep' },
     // Opens Import on a file of beneficiaries (import-types.gs), since 0.61.
@@ -264,7 +264,7 @@ function buildBeneficiariesView_(params) {
       cancel_label: 'Cancel',
       placeholder:  'Name',
       button:       'Add',
-      form:         { beneficiary_value: '', relationship_key: '', is_dependent: '', is_household: '', birth_year: '' },
+      form:         { beneficiary_value: '', relationship_key: '', is_dependent: '', is_household: '', birth_year: '', notes: '' },
     },
     limits:           textLimits_(),
     rows:             rows,

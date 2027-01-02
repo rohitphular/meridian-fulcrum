@@ -86,7 +86,7 @@ test('Beneficiaries is in the menu after Payees, one word like every name there,
   assert.equal(await page.eval(`document.querySelector('#tabNav [data-section="beneficiaries"]').getAttribute('aria-current')`), 'page');
   // Settings: none of its rows is People.
   await app.open('settings');
-  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#setNav [data-set]')].map(item => item.querySelector('.set-l').textContent.trim())`), ['Show amounts in', 'Everyday accounts', 'Payday', 'Exchange rates', 'My quotes', 'Copy to my database', 'Ledger 1.17']);
+  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#setNav [data-set]')].map(item => item.querySelector('.set-l').textContent.trim())`), ['Show amounts in', 'Everyday accounts', 'Payday', 'Exchange rates', 'My quotes', 'Copy to my database', 'Ledger 1.18']);
   // A link to the section Settings used to have opens the screen it is now.
   await go('settings:people');
   await page.locate('#benRoot');
@@ -207,6 +207,7 @@ test('a person is added with the form, changed on their row, retired once someth
   await page.fill('#benName', 'Daya Ben');
   await page.choose('#benRelationship', 'Parent');
   await page.fill('#benBirth', '1958');
+  await page.fill('#benNotes', 'Allergic to <nuts>');
   await page.click('#benSave');
   await toast('Added Daya Ben.');
   await app.settled();
@@ -221,13 +222,22 @@ test('a person is added with the form, changed on their row, retired once someth
   await openMenu(page, '#benList', NAMES['daya-ben']);
   await page.click('#benList .row-acts button[data-act="edit"]');
   await page.locate('#benName');
-  assert.deepEqual(await page.eval(`[document.getElementById('benName').value, document.getElementById('benRelationship').value, document.getElementById('benBirth').value]`), ['Daya Ben', 'parent', '1958']);
+  assert.deepEqual(await page.eval(`[document.getElementById('benName').value, document.getElementById('benRelationship').value, document.getElementById('benBirth').value, document.getElementById('benNotes').value]`), ['Daya Ben', 'parent', '1958', 'Allergic to <nuts>']);
   await page.choose('#benHousehold', 'Yes');
   await page.fill('#benName', 'Daya');
   await page.click('#benSave');
   await toast('Saved.');
   await app.settled();
-  assert.deepEqual([stored('Daya').beneficiary_key, String(stored('Daya').is_household).toLowerCase()], ['daya-ben', 'true']);
+  assert.deepEqual([stored('Daya').beneficiary_key, String(stored('Daya').is_household).toLowerCase(), stored('Daya').notes], ['daya-ben', 'true', 'Allergic to <nuts>']);
+  // Its notes are said in the opened row (1.18).
+  await page.click('#benList .row.tap[data-open="daya-ben"] .t');
+  await page.waitFor(`document.querySelector('#benList').textContent.includes('Allergic to <nuts>')`, { message: 'the notes in the opened row' });
+  for (const [width, height] of [[1280, 800], [375, 812], [320, 640]]) {
+    await page.setViewport(width, height); await app.settled(); await assertSound(page, `the notes at ${width}px`);
+    if (process.env.SHOTS) await page.screenshot(`${process.env.SHOTS}/n19-${width}.png`);
+  }
+  await size(DESKTOP); await app.settled();
+  await page.click('#benList .row.tap[data-open="daya-ben"] .t');
 
   // Nothing is recorded for her: the row offers Remove, asks first, and Keep changes nothing.
   await openMenu(page, '#benList', NAMES['daya-ben']);

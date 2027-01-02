@@ -165,7 +165,7 @@ function staleBeneficiary_(row, expectedUpdatedAt) {
 }
 
 // A new beneficiary: a name, and any of the attributes (relationship,
-// dependent, household, birth year), each checked as an edit checks it. Its
+// dependent, household, birth year, notes), each checked as an edit checks it. Its
 // key is the name in lowercase with hyphens, and no row of the tab that is in
 // use or retired may have it already. One that was removed (it had never been
 // used) and is added again comes back as the same row, with the same key.
@@ -188,13 +188,13 @@ function createBeneficiary_(body) {
   if (taken) return { ok: false, error: 'beneficiary_key_taken' };
   // The attributes sent with the name, checked against a row that has none.
   const fields = {};
-  ['relationship_key', 'is_dependent', 'is_household', 'birth_year'].forEach(function(field) {
+  ['relationship_key', 'is_dependent', 'is_household', 'birth_year', 'notes'].forEach(function(field) {
     if (Object.prototype.hasOwnProperty.call(body, field) && textOf_(body[field]) !== '') fields[field] = body[field];
   });
   const checked = validateBeneficiary_(fields, { beneficiary_key: key, relationship_key: '', is_active: true }, { beneficiaries: live, year: Number(todayText_().slice(0, 4)) });
   if (checked.ok !== true) return checked;
 
-  const attributes = Object.assign({ relationship_key: '', is_dependent: '', is_household: '', birth_year: '' }, checked.changes);
+  const attributes = Object.assign({ relationship_key: '', is_dependent: '', is_household: '', birth_year: '', notes: '' }, checked.changes);
   const removed = rows.find(function(row) { return textOf_(row.beneficiary_key) === key; });
   if (removed !== undefined) {
     Object.assign(removed, attributes, { beneficiary_value: name, is_active: true });
@@ -204,7 +204,7 @@ function createBeneficiary_(body) {
   } else {
     let last = 0;
     rows.forEach(function(row) { if (Number(row.sort_order) > last) last = Number(row.sort_order); });
-    appendObject_(sheet, stampCreate_(Object.assign({ beneficiary_key: key, beneficiary_value: name, sort_order: last + 10, is_active: true, notes: '' }, attributes)));
+    appendObject_(sheet, stampCreate_(Object.assign({ beneficiary_key: key, beneficiary_value: name, sort_order: last + 10, is_active: true }, attributes)));
   }
   // The key is the person's name: it stays out of the log.
   console.log('createBeneficiary_: added=1 back=' + (removed !== undefined));

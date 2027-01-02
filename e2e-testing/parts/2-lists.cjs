@@ -55,9 +55,13 @@ module.exports = (steps, me) => {
     await add('Test Visitor', 'Other');
     await me.menu('#benList', 'Test Visitor');
     await me.press('Edit', '#benList');
-    await me.fill({ '#benName': 'Test Cousin', '#benRelationship': 'Relative', '#benBirth': '1990' });
+    await me.fill({ '#benName': 'Test Cousin', '#benRelationship': 'Relative', '#benBirth': '1990', '#benNotes': 'Sings at weddings' });
+    await me.look('form beneficiary, with notes');
     await me.send('#benSave');
     await me.says('#benList', 'Test Cousin');
+    await page.click('#benList .row.tap[data-open="test-visitor"] .t');
+    await me.says('#benList', 'Sings at weddings');
+    await me.look('beneficiary, opened on its notes');
     await me.silent('#benList', 'Test Visitor');
     await me.menu('#benList', 'Test Cousin');
     await page.click('#benList .row-acts button[data-act="retire"]');

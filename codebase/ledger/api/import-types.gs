@@ -28,31 +28,33 @@ const IMPORT_TEMPLATE_MIME = 'text/csv;charset=utf-8';
 
 // The kinds of file, in the order they are loaded into an empty book.
 //   label    — in the list on the Import screen
+//   file     — what its template is called, before -template.csv (1.18): numbered as
+//              the person's own files are, transactions first because they are used most
 //   title    — the screen's heading while that kind is chosen
 //   entry    — the button that opens the screen on that kind, on the screen
 //              `back_section` names (Accounts, Payees, Recurring)
 //   one/many — what a row of it is
 function importTypeDefs_() {
   return [
-    { key: 'projects', label: '1. Projects', title: 'Import projects', entry: 'Import projects', one: 'project', many: 'projects',
+    { key: 'projects', file: '1-projects', label: '1. Projects', title: 'Import projects', entry: 'Import projects', one: 'project', many: 'projects',
       back_section: 'projects', back_label: 'Back to Projects',
       intro: 'Bring your projects (homes, trips, pieces of work) in from a CSV file: one row each. The other files can then name them. Nothing is saved until you have seen every row and pressed Import.' },
-    { key: 'beneficiaries', label: '2. Beneficiaries', title: 'Import beneficiaries', entry: 'Import beneficiaries', one: 'beneficiary', many: 'beneficiaries',
+    { key: 'beneficiaries', file: '2-beneficiaries', label: '2. Beneficiaries', title: 'Import beneficiaries', entry: 'Import beneficiaries', one: 'beneficiary', many: 'beneficiaries',
       back_section: 'beneficiaries', back_label: 'Back to Beneficiaries',
       intro: 'Bring the people your spending is for in from a CSV file: one row each. Someone already there is brought up to date with what the file says. Nothing is saved until you have seen every row and pressed Import.' },
-    { key: 'accounts', label: '3. Accounts, with opening balances', title: 'Import accounts', entry: 'Import accounts', one: 'account', many: 'accounts',
+    { key: 'accounts', file: '3-accounts', label: '3. Accounts, with opening balances', title: 'Import accounts', entry: 'Import accounts', one: 'account', many: 'accounts',
       back_section: 'accounts', back_label: 'Back to Accounts',
       intro: 'Bring your accounts in from a CSV file: one row per account, with what it held on the day you start from. Nothing is saved until you have seen every row and pressed Import.' },
-    { key: 'payees', label: '4. Payees', title: 'Import payees', entry: 'Import payees', one: 'payee', many: 'payees',
+    { key: 'payees', file: '4-payees', label: '4. Payees', title: 'Import payees', entry: 'Import payees', one: 'payee', many: 'payees',
       back_section: 'payees', back_label: 'Back to Payees',
       intro: 'Bring a list of payees in from a CSV file: one row per payee. Only the name is needed. Nothing is saved until you have seen every row and pressed Import.' },
-    { key: 'recurring', label: '5. Recurring transactions', title: 'Import recurring', entry: 'Import recurring', one: 'recurring transaction', many: 'recurring transactions',
+    { key: 'recurring', file: '5-recurring', label: '5. Recurring transactions', title: 'Import recurring', entry: 'Import recurring', one: 'recurring transaction', many: 'recurring transactions',
       back_section: 'recurring', back_label: 'Back to Recurring',
       intro: 'Bring what comes round (pay, rent, bills, repayments) in from a CSV file: one row each. Its accounts must be there already. Nothing is saved until you have seen every row and pressed Import.' },
-    { key: 'transactions', label: '6. Transactions, several accounts in one file', title: 'Import transactions', entry: 'Import transactions', one: 'transaction', many: 'transactions',
+    { key: 'transactions', file: '0-transactions', label: '6. Transactions, several accounts in one file', title: 'Import transactions', entry: 'Import transactions', one: 'transaction', many: 'transactions',
       back_section: 'transactions', back_label: 'Back to Transactions',
       intro: 'Bring transactions of any of your accounts in from one CSV file: each row names its account and its category. A transfer is one row. Nothing is saved until you have seen every row and pressed Import.' },
-    { key: 'budget', label: '7. Budget, a target for each category', title: 'Import budget', entry: 'Import budget', one: 'budget target', many: 'budget targets',
+    { key: 'budget', file: '6-budget', label: '7. Budget, a target for each category', title: 'Import budget', entry: 'Import budget', one: 'budget target', many: 'budget targets',
       back_section: 'budget', back_label: 'Back to Budget',
       intro: 'Bring your monthly targets in from a CSV file: one row for each spending category and the month its target starts. A target carries on until a later month has its own. Nothing is saved until you have seen every row and pressed Import.' },
     { key: IMPORT_TYPE_STATEMENT, label: 'Bank statement, into one account', title: IMPORT_TITLE, entry: IMPORT_TITLE, one: 'transaction', many: 'transactions',
@@ -293,7 +295,7 @@ function importTemplate_(type, columns) {
   const lines = [shown.map(function(column) { return column.name; })];
   for (let i = 0; i < 2; i++) lines.push(shown.map(function(column) { return column.examples[i]; }));
   return {
-    filename: 'ledger-import-' + type.key + '-template.csv',
+    filename: type.file + '-template.csv',
     mime: IMPORT_TEMPLATE_MIME,
     text: EXPORT_BOM + lines.map(function(cells) { return cells.map(importTemplateCell_).join(','); }).join(EXPORT_CRLF) + EXPORT_CRLF,
   };

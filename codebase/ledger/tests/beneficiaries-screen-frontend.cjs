@@ -140,13 +140,13 @@ test('the pure pieces: the filter, the body of a save (you are never sent a rela
   assert.deepEqual([beneficiaryFilter({ q: '  ree ' }), beneficiaryFilter({})], [{ q: 'ree' }, { q: '' }]);
   const reena = data.rows.find(row => row.beneficiary_key === 'reena');
   assert.deepEqual(beneficiaryBody(reena, { ...reena.form, birth_year: '1990' }),
-    { beneficiary_key: 'reena', expected_updated_at: reena.updated_at, beneficiary_value: 'Reena', relationship_key: '', is_dependent: '', is_household: '', birth_year: '1990' });
+    { beneficiary_key: 'reena', expected_updated_at: reena.updated_at, beneficiary_value: 'Reena', relationship_key: '', is_dependent: '', is_household: '', birth_year: '1990', notes: '' });
   const rohit = data.rows.find(row => row.is_self);
   assert.equal(Object.prototype.hasOwnProperty.call(beneficiaryBody(rohit, { ...rohit.form }), 'relationship_key'), false);
   assert.equal(canAdd(data), true);
   for (const add of [undefined, null, 'x', {}, { ...data.add, label: '' }, { ...data.add, form: null }]) assert.equal(canAdd({ ...data, add }), false, JSON.stringify(add));
   const draft = newBeneficiaryDraft(data.add, 'id-9');
-  assert.deepEqual(draft, { beneficiary_value: '', relationship_key: '', is_dependent: '', is_household: '', birth_year: '', request_id: 'id-9' });
+  assert.deepEqual(draft, { beneficiary_value: '', relationship_key: '', is_dependent: '', is_household: '', birth_year: '', notes: '', request_id: 'id-9' });
   assert.notEqual(draft, data.add.form);
 });
 
@@ -311,7 +311,7 @@ test('Edit is the same form on the row; Retire and Remove ask first in the serve
   await p.save('reena');
   assert.deepEqual([p.toast(), p.events], ['Saved.', [null]]);
   await p.reload();
-  assert.deepEqual(s.view().rows[1].form, { beneficiary_value: 'Reena', relationship_key: 'partner', is_dependent: '', is_household: '', birth_year: '1990' });
+  assert.deepEqual(s.view().rows[1].form, { beneficiary_value: 'Reena', relationship_key: 'partner', is_dependent: '', is_household: '', birth_year: '1990', notes: '' });
 
   // You: the relationship is a sentence, not a list, and there is nothing to retire.
   await p.tap('rohit');
@@ -392,7 +392,7 @@ test('the screen holds no list, word or sum of its own, and follows the rules ev
   assert.equal(/reduce\(|toFixed\(|toLocaleString\(/.test(source), false, 'nothing is added up or formatted in the page');
   // What the user typed, or the server said about them, is escaped wherever it is drawn.
   for (const use of ['esc(row.name)', 'esc(row.short ?? row.line)', 'esc(row.note)', 'esc(row.retire.ask)', 'esc(row.relationship_text)', 'esc(one.what)', 'esc(one.category)', 'esc(one.amount_text)', 'esc(r.title)', 'esc(row.amount_text)', 'esc(row.small_text)',
-    "esc(f.beneficiary_value ?? '')", "esc(f.birth_year ?? '')", 'esc(d.not_set)', 'esc(o.label)', 'esc(d.search_label)', 'esc(b.q)']) assert.ok(source.includes(use), use);
+    "esc(f.beneficiary_value ?? '')", "esc(f.birth_year ?? '')", "esc(f.notes ?? '')", 'esc(d.not_set)', 'esc(o.label)', 'esc(d.search_label)', 'esc(b.q)']) assert.ok(source.includes(use), use);
   // A change says what happened and dispatches the reload; nothing loads the list directly after it.
   for (const fn of ['async function _send(key, call) {', 'async function _create() {']) {
     const body = source.split(fn)[1].split('\n}')[0];

@@ -10,8 +10,9 @@ const { API, gasRuntime, parseCsv } = require('./support/gas-runtime.cjs');
 
 const NOON = Date.parse('2026-12-21T12:00:00Z');
 const BOM = '\uFEFF';
-const COLUMNS = ['Date', 'Account', 'Type', 'Category group', 'Category', 'Payee', 'Description', 'Amount', 'Currency', 'Amount in display currency',
-  'Display currency', 'For', 'Project', 'Other account', 'Other amount', 'Other currency', 'Id'];
+// The columns of the file that is imported (1.18), then the five only the file of everything has.
+const COLUMNS = ['Ref', 'Date', 'Account', 'Type', 'Category group', 'Category', 'Payee', 'Description', 'Amount', 'For', 'Other account', 'Other amount', 'Project'];
+const MORE = ['Currency', 'Amount in display currency', 'Display currency', 'Other currency', 'Id'];
 const SECRET = 'stand-in-job-secret-0123456789abcdef';
 
 const saved = response => { assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
@@ -27,6 +28,14 @@ function table(text) {
   assert.equal(text.startsWith(BOM), true);
   const [headers, ...rows] = parseCsv(text.slice(1));
   return { headers, rows: rows.map(row => { assert.equal(row.length, headers.length); return Object.fromEntries(headers.map((h, i) => [h, row[i]])); }) };
+}
+
+// The ids of a file's rows: the file of a month does not hold them, so each row is found in the file of everything.
+const keyOf = row => [row.Date, row.Account, row.Amount, row.Description].join('|');
+function idsOf(w, text) {
+  const all = table(saved(w.get({ scope: 'all' })).text).rows;
+  assert.equal(new Set(all.map(keyOf)).size, all.length);
+  return table(text).rows.map(row => all.find(one => keyOf(one) === keyOf(row)).Id);
 }
 
 // Two currencies with a rate on two days, three accounts, and a few
@@ -61,7 +70,7 @@ function world() {
   return { runtime, clock, post, ids, tx, add, get, list };
 }
 
-test('the file: the mark, CRLF after every line, the fixed columns, and one row per transaction, newest first, as the list has them', () => {
+test('the file: the mark, CRLF after every line, the fixed columns, and one row per transaction, oldest first', () => {
   const w = world();
   const data = saved(w.get({ month: '2026-12' }));
   assert.equal(data.text.charCodeAt(0), 0xFEFF);
@@ -72,19 +81,20 @@ test('the file: the mark, CRLF after every line, the fixed columns, and one row 
   const t = table(data.text);
   assert.deepEqual(t.headers, COLUMNS);
   assert.deepEqual([data.count, t.rows.length], [5, 5]);
-  assert.deepEqual([data.filename, data.mime], ['ledger-transactions-2026-12.csv', 'text/csv;charset=utf-8']);
+  assert.deepEqual([data.filename, data.mime], ['0-2026-12-transactions.csv', 'text/csv;charset=utf-8']);
   assert.equal(data.message, 'Exported 5 transactions from December 2026.');
-  // The same rows as the list, in the list's order.
+  // The same rows as the list, which has the newest first.
   const shown = w.list({ month: '2026-12' }).days.flatMap(day => day.rows).map(row => row.id);
-  assert.deepEqual(t.rows.map(row => row.Id), shown);
-  assert.deepEqual(t.rows.map(row => row.Date), ['2026-12-12', '2026-12-10', '2026-12-05', '2026-12-02', '2026-12-01']);
+  assert.deepEqual(idsOf(w, data.text), shown.reverse());
+  assert.deepEqual(t.rows.map(row => row.Date), ['2026-12-01', '2026-12-02', '2026-12-05', '2026-12-10', '2026-12-12']);
+  assert.deepEqual(table(saved(w.get({ scope: 'all' })).text).headers, [...COLUMNS, ...MORE]);
 });
 
 test('each column: signed plain amounts, the account\u2019s currency, the display amount at that day\u2019s rate, who it was for, and the other side of a transfer', () => {
   const w = world();
-  const rows = Object.fromEntries(table(saved(w.get({ month: '2026-12' })).text).rows.map(row => [row.Id, row]));
+  const rows = Object.fromEntries(table(saved(w.get({ scope: 'all' })).text).rows.map(row => [row.Id, row]));
   assert.deepEqual(rows[w.tx.groceries], {
-    Date: '2026-12-10', Account: 'Monzo', Type: 'Spending', 'Category group': 'Food', Category: 'Groceries', Payee: 'Tesco', Description: 'weekly shop',
+    Ref: '',     Date: '2026-12-10', Account: 'Monzo', Type: 'Spending', 'Category group': 'Food', Category: 'Groceries', Payee: 'Tesco', Description: 'weekly shop',
     Amount: '-42.50', Currency: 'GBP', 'Amount in display currency': '-42.50', 'Display currency': 'GBP', For: 'Rohit 50%, Reena 50%', Project: '',
     'Other account': '', 'Other amount': '', 'Other currency': '', Id: w.tx.groceries,
   });
@@ -101,24 +111,26 @@ test('each column: signed plain amounts, the account\u2019s currency, the displa
   assert.equal(Number(early['Amount in display currency']), Math.round(-1100 * 0.8 / 80 * 100) / 100);
   assert.equal(Number(late['Amount in display currency']), Math.round(-1100 * 0.8 / 88 * 100) / 100);
   // An amount is never given thousands separators, a currency sign or quotes.
-  const text = saved(w.get({ month: '2026-12' })).text;
-  assert.ok(text.includes(',3000.00,GBP,3000.00,GBP,'));
+  const text = saved(w.get({ scope: 'all' })).text;
+  assert.ok(text.includes(',3000.00,Rohit,,,,GBP,3000.00,GBP,') || text.includes(',3000.00,,,,,GBP,3000.00,GBP,'));
   assert.equal(/[\u00a3\u20b9$]/.test(text), false);
 });
 
 test('the display currency is the setting\u2019s, and a day with no rate leaves that cell empty and the sentence says so', () => {
   const w = world();
   saved(w.post({ action: 'update_setting', key: 'display_currency', value: 'INR' }));
-  const rows = Object.fromEntries(table(saved(w.get({ month: '2026-12' })).text).rows.map(row => [row.Id, row]));
+  const rows = Object.fromEntries(table(saved(w.get({ scope: 'all' })).text).rows.map(row => [row.Id, row]));
   assert.deepEqual([rows[w.tx.groceries].Amount, rows[w.tx.groceries]['Amount in display currency'], rows[w.tx.groceries]['Display currency']], ['-42.50', '-4675.00', 'INR']);
   assert.deepEqual([rows[w.tx.rupeesLate]['Amount in display currency']], ['-1100.00']);
   // Before the first rate there is nothing to convert with.
   saved(w.post({ action: 'update_setting', key: 'display_currency', value: 'GBP' }));
   w.add({ subcategory_key: 'eating-out', from_account_id: w.ids.rupees, from_amount: '500', occurred_at: '2026-10-05T20:00' });
-  const data = saved(w.get({ month: '2026-10' }));
-  const [row] = table(data.text).rows;
+  const data = saved(w.get({ scope: 'all' }));
+  const row = table(data.text).rows.find(one => one.Date === '2026-10-05');
   assert.deepEqual([row.Amount, row.Currency, row['Amount in display currency'], row['Display currency']], ['-500.00', 'INR', '', 'GBP']);
-  assert.equal(data.message, 'Exported 1 transaction from October 2026. It has no exchange rate on that date, so the amount in GBP is left empty there.');
+  assert.equal(data.message, 'Exported 7 transactions: everything in the sheet, October 2026 to December 2026. 1 of them has no exchange rate on that date, so the amount in GBP is left empty there.');
+  // The file of a month has no such column, so nothing is said of it.
+  assert.equal(saved(w.get({ month: '2026-10' })).message, 'Exported 1 transaction from October 2026.');
 });
 
 test('quoting: a comma, a quote and a line break are quoted as RFC 4180 says, and read back exactly', () => {
@@ -130,7 +142,7 @@ test('quoting: a comma, a quote and a line break are quoted as RFC 4180 says, an
   assert.ok(data.text.includes('"Smith, Jones & ""Co"""'));
   assert.ok(data.text.includes('"He said ""two, please""\r\nthen left"'));
   const [row] = table(data.text).rows;
-  assert.deepEqual([row.Id, row.Account, row.Payee, row.Description], [id, 'HDFC, Mumbai', 'Smith, Jones & "Co"', nasty]);
+  assert.deepEqual([idsOf(w, data.text)[0], row.Account, row.Payee, row.Description], [id, 'HDFC, Mumbai', 'Smith, Jones & "Co"', nasty]);
   // Plain text is not quoted.
   assert.ok(saved(w.get({ month: '2026-12', q: 'weekly' })).text.includes(',Tesco,weekly shop,-42.50,'));
   // The cell writer on its own.
@@ -148,7 +160,7 @@ test('formula injection: text that starts with = + - @, a tab or a carriage retu
   assert.equal(cell('=HYPERLINK("https://example.test","x")'), '"\'=HYPERLINK(""https://example.test"",""x"")"');
   // In a file: a payee and a description that are formulas, on a row whose amount is negative.
   const id = w.add({ subcategory_key: 'groceries', from_account_id: w.ids.bank, from_amount: '7.25', occurred_at: '2026-12-16T10:00', payee_name: '=cmd|\' /C calc\'!A0', description: '@SUM(1+1)*cmd' });
-  const data = saved(w.get({ month: '2026-12' }));
+  const data = saved(w.get({ scope: 'all' }));
   const row = table(data.text).rows.find(entry => entry.Id === id);
   assert.deepEqual([row.Payee, row.Description, row.Amount], ["'=cmd|' /C calc'!A0", "'@SUM(1+1)*cmd", '-7.25']);
   // No cell of the file starts with a character a spreadsheet would run, except the negative amounts.
@@ -159,7 +171,7 @@ test('formula injection: text that starts with = + - @, a tab or a carriage retu
     }
   }
   // The negative amount is a bare number in the text itself: no apostrophe, no quotes.
-  assert.ok(data.text.includes(',-7.25,GBP,-7.25,GBP,'));
+  assert.ok(data.text.includes(',-7.25,') && data.text.includes(',GBP,-7.25,GBP,'));
 });
 
 test('the export is the list: every filter and the search give the rows the list gives, and the sentence and the name say it is narrowed', () => {
@@ -169,13 +181,13 @@ test('the export is the list: every filter and the search give the rows the list
     const shown = w.list({ month: '2026-12', ...filter }).days.flatMap(day => day.rows).map(row => row.id);
     const response = w.get({ month: '2026-12', ...filter });
     if (shown.length === 0) { assert.equal(response.error, 'export_nothing', JSON.stringify(filter)); continue; }
-    assert.deepEqual(table(saved(response).text).rows.map(row => row.Id), shown, JSON.stringify(filter));
+    assert.deepEqual(idsOf(w, saved(response).text), shown.reverse(), JSON.stringify(filter));
   }
   const narrowed = saved(w.get({ month: '2026-12', kind: 'spending', q: 'tesco' }));
-  assert.deepEqual([narrowed.count, narrowed.filename, narrowed.message], [1, 'ledger-transactions-2026-12-filtered.csv', 'Exported 1 transaction from December 2026, as the list is narrowed.']);
+  assert.deepEqual([narrowed.count, narrowed.filename, narrowed.message], [1, '0-2026-12-transactions-filtered.csv', 'Exported 1 transaction from December 2026, as the list is narrowed.']);
   // Another month is another file; a month that is not one is this month.
-  assert.deepEqual(table(saved(w.get({ month: '2026-11' })).text).rows.map(row => row.Id), [w.tx.november]);
-  assert.equal(saved(w.get({ month: 'soon' })).filename, 'ledger-transactions-2026-12.csv');
+  assert.deepEqual(idsOf(w, saved(w.get({ month: '2026-11' })).text), [w.tx.november]);
+  assert.equal(saved(w.get({ month: 'soon' })).filename, '0-2026-12-transactions.csv');
 });
 
 test('a deleted transaction is in no file', () => {
@@ -184,7 +196,7 @@ test('a deleted transaction is in no file', () => {
   saved(w.post({ action: 'delete_transaction', id: w.tx.groceries, expected_updated_at: w.runtime.ctx.isoText_(row.updated_at) }));
   for (const params of [{ month: '2026-12' }, { scope: 'all' }]) {
     const data = saved(w.get(params));
-    assert.equal(table(data.text).rows.some(entry => entry.Id === w.tx.groceries), false);
+    assert.equal(table(data.text).rows.length > 0 && idsOf(w, data.text).includes(w.tx.groceries), false);
     assert.equal(data.text.includes('weekly shop'), false);
   }
   assert.equal(saved(w.get({ month: '2026-12' })).count, 4);
@@ -193,7 +205,7 @@ test('a deleted transaction is in no file', () => {
 test('everything in the sheet: every month, whatever the list is narrowed to, and the sentence says what the sheet no longer holds', () => {
   const w = world();
   const all = saved(w.get({ scope: 'all', month: '2026-11', kind: 'income', q: 'nothing matches this' }));
-  assert.deepEqual([all.count, all.filename], [6, 'ledger-transactions-all-2026-12-21.csv']);
+  assert.deepEqual([all.count, all.filename], [6, '0-all-transactions.csv']);
   assert.equal(all.message, 'Exported 6 transactions: everything in the sheet, November 2026 to December 2026.');
   assert.deepEqual(table(all.text).rows.map(row => row.Id).sort(), Object.values(w.tx).sort());
   // After a sync has moved history out, the file is not the whole history, and says so.
@@ -268,5 +280,5 @@ test('the list carries the Export action with its choices; export_transactions i
   for (const code of ['export_nothing', 'export_too_many']) assert.ok(w.runtime.ctx.errorMessage_(code).length > 20 && !/[a-z]_[a-z]/.test(w.runtime.ctx.errorMessage_(code)), code);
   // The columns are written once, in export-core.gs, and the README documents the same ones.
   const readme = fs.readFileSync(path.resolve(API, '../README.md'), 'utf8');
-  for (const column of COLUMNS) assert.ok(readme.includes('| `' + column + '` |'), column);
+  for (const column of [...COLUMNS, ...MORE]) assert.ok(readme.includes('| `' + column + '` |'), column);
 });

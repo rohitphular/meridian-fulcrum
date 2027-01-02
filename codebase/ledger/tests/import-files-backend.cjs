@@ -65,7 +65,7 @@ test('view_import lists the eight kinds of file in loading order, each with its 
   for (const type of data.types.slice(0, 7)) {
     assert.ok(type.columns.length >= ({ budget: 5, projects: 5, beneficiaries: 6 }[type.key] ?? 10), type.key);
     for (const column of type.columns) assert.ok(column.name !== '' && column.help !== '' && column.needed !== '', `${type.key} ${column.name}`);
-    assert.equal(type.template.filename, `ledger-import-${type.key}-template.csv`);
+    assert.equal(type.template.filename, { projects: '1-projects', beneficiaries: '2-beneficiaries', accounts: '3-accounts', payees: '4-payees', recurring: '5-recurring', transactions: '0-transactions', budget: '6-budget' }[type.key] + '-template.csv');
     assert.equal(type.template.text.charCodeAt(0), 0xfeff, 'a byte order mark, so Excel reads it as UTF-8');
     assert.equal(type.template.text.split('\r\n').length, 4, 'the column names, two example rows, the last line end');
   }

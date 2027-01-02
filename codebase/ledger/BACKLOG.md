@@ -93,6 +93,8 @@ amount, account number, PIN or key.
 | 81 | It is not clear what a figure means, above all Safe to spend beside Planned surplus: an "i" with an explanation wherever one is needed | Done, 1.17: beside every figure that is worked out from others, on nine screens |
 | 82 | In the menu of a row, the answers to "Remove?" stand apart: one in the middle, one at the left | Done, 1.17: one line down the left, and the square behind the dots stays inside its row |
 | 83 | On a phone, More pressed over such a question in Payees, Beneficiaries or Projects left a page that could not be pressed | Done, 1.17 |
+| 84 | A beneficiary's notes are in the sheet and the database, and nowhere on the screen | Done, 1.18: in the form and the opened row |
+| 85 | A file exported has another name and other columns than the one imported, so there are two of the same month | Done, 1.18: `0-2027-01-transactions.csv`, with the same columns and Refs; the templates are numbered as the files are |
 
 Order to build 50 to 60, each step released and tested alone: 58; 54, 50; 53, 51 with 60, 52; 59; 55, 57, 56. Left out for now by the owner (2 January 2027): a copy of the nightly backups off this Mac.
 

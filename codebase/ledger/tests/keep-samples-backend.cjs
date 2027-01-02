@@ -119,3 +119,23 @@ test('names-to-use.csv holds every category, type, currency and person the lists
     for (const value of listed(name)) assert.ok(help.includes(value), value);
   }
 });
+
+// The file of a month that is exported takes the place of the one that was filled in (1.18).
+test('the month exported has the name, the columns, the Refs and the order of its own file, and imported again it changes nothing', () => {
+  const b = book();
+  b.all();
+  // One from the app, which has no Ref, whose words start as a formula does.
+  const bank = b.live('accounts').find(row => row.name === 'Main Current').id;
+  b.ok(b.post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: bank, from_amount: '4.10', occurred_at: '2027-01-30T17:00', description: '-20% shelf', payee_name: 'Corner Grocer' }));
+  const exported = b.ok(b.runtime.get({ action: 'export_transactions', scope: 'list', month: '2027-01' }));
+  assert.equal(exported.filename, '0-' + JANUARY);
+  const lines = text => text.replace(/^\ufeff/, '').trim().split(/\r?\n/);
+  assert.equal(lines(exported.text)[0], lines(file(JANUARY))[0] + ',Project');
+  const refs = text => lines(text).slice(1).map(line => line.split(',')[0]).filter(ref => ref !== '');
+  assert.deepEqual(refs(exported.text).slice().sort(), refs(file(JANUARY)).slice().sort());
+  const days = lines(exported.text).slice(1).map(line => line.split(',')[1]);
+  assert.deepEqual(days, days.slice().sort());
+  const again = b.preview('transactions', exported.text);
+  assert.deepEqual(again.rows.filter(row => row.status !== 'exists').map(row => [row.line, row.status, row.reason]), []);
+  assert.equal(again.rows.length, 21);
+});

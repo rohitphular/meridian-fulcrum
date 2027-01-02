@@ -90,9 +90,10 @@ test('a group: its chip, its total, its empty words; one the server does not kno
   }
   assert.equal(w.get({ action: 'view_transactions', month: '2026-09', group: 'category:food' }).empty_text, 'Nothing under Food in September 2026.');
   assert.equal(w.get({ action: 'view_transactions', month: '2026-09', kind: 'income' }).empty_text, 'Nothing under Income in September 2026.');
-  const file = JSON.stringify(w.get({ action: 'export_transactions', scope: 'list', month: '2026-12', group: 'category:food' }));
-  for (const row of food.days.flatMap(day => day.rows)) assert.ok(file.includes(row.id));
-  for (const row of all.days.flatMap(day => day.rows).filter(one => !food.days.flatMap(day => day.rows).some(other => other.id === one.id))) assert.equal(file.includes(row.id), false);
+  const file = w.get({ action: 'export_transactions', scope: 'list', month: '2026-12', group: 'category:food' });
+  const inFile = file.text.trim().split('\r\n').slice(1);
+  assert.equal(inFile.length, food.days.flatMap(day => day.rows).length);
+  assert.ok(inFile.length > 0 && inFile.length < all.days.flatMap(day => day.rows).length && inFile.every(line => line.includes(',Food,')));
 });
 
 test('the months beside a figure: the shown one and the two before it, each what Home shows for that month; the longest is the whole height', () => {

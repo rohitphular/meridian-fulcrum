@@ -18,13 +18,30 @@ const EXPORT_MAX_ROWS = 5000;
 const EXPORT_SCOPE_LIST = 'list';
 const EXPORT_SCOPE_ALL  = 'all';
 
-// The columns, in this order, always. One row per transaction. `Amount` is
+// The columns, in this order: the ones of a transactions file as it is imported
+// (importColumns_ in import-types.gs), so that the file of a month that is
+// exported takes the place of the one that was filled in, under the same name
+// (1.18). A Ref comes back with its row; one recorded in the app has none. The
+// file of everything ends with five more. One row per transaction, oldest first. `Amount` is
 // what the transaction did to `Account`: money out is negative, money in is
 // positive. A transaction with two accounts (a transfer, a debt repayment) is
 // one row: `Account` is the one the money left, and the three `Other` columns
 // say where it arrived and how much arrived there, in that account's currency.
-const EXPORT_COLUMNS = ['Date', 'Account', 'Type', 'Category group', 'Category', 'Payee', 'Description', 'Amount', 'Currency',
-  'Amount in display currency', 'Display currency', 'For', 'Project', 'Other account', 'Other amount', 'Other currency', 'Id'];
+const EXPORT_COLUMNS = ['Ref', 'Date', 'Account', 'Type', 'Category group', 'Category', 'Payee', 'Description', 'Amount', 'For', 'Other account', 'Other amount', 'Project'];
+const EXPORT_MORE_COLUMNS = ['Currency', 'Amount in display currency', 'Display currency', 'Other currency', 'Id'];
+
+// What the file is called: 0-2027-01-transactions.csv for a whole month, as the
+// one that was imported. A list that is narrowed has a name of its own, so that
+// it never takes the place of the whole month.
+function exportFilename_(scope, span, month, filtered) {
+  return '0-' + (scope === EXPORT_SCOPE_ALL ? 'all' : span ? 'all-months' : month) + '-transactions' + (filtered ? '-filtered' : '') + '.csv';
+}
+
+// The Ref a person gave the row, or ''. It is kept in small letters, and read whatever its letters are.
+function exportRef_(row) {
+  const ref = textOf_(row.import_ref);
+  return ref.indexOf(IMPORT_TYPED_REF_PREFIX) === 0 ? ref.slice(IMPORT_TYPED_REF_PREFIX.length).toUpperCase() : '';
+}
 
 // The byte order mark Excel needs to read the file as UTF-8, and the line end
 // RFC 4180 asks for.
@@ -101,9 +118,10 @@ function exportTransactions_(params) {
   }
 
   const display = context.display;
+  const self = selfKey_(readLookup_('beneficiaries'));
   let unrated = 0;
-  const lines = [EXPORT_COLUMNS.map(exportText_).join(',')];
-  entries.forEach(function(entry) {
+  const lines = [EXPORT_COLUMNS.concat(everything ? EXPORT_MORE_COLUMNS : []).map(exportText_).join(',')];
+  entries.slice().reverse().forEach(function(entry) {
     const row = entry.row, category = entry.category;
     const day = entry.at.slice(0, 10);
     const hasFrom = textOf_(row.from_account_id) !== '', hasTo = textOf_(row.to_account_id) !== '';
@@ -113,11 +131,12 @@ function exportTransactions_(params) {
     const account = hasFrom ? from : to;
     const amount = hasFrom ? -(Number(row.from_amount) || 0) : (Number(row.to_amount) || 0);
     const currency = account === null ? '' : textOf_(account.currency_code);
-    const side = sideInDisplay_(context, entry, hasFrom ? 'from' : 'to');
+    const side = everything ? sideInDisplay_(context, entry, hasFrom ? 'from' : 'to') : 0;
     if (side === null) unrated++;
     const inDisplay = side === null ? null : hasFrom ? -side : side;
     const two = hasFrom && hasTo;
     lines.push([
+      exportText_(exportRef_(row)),
       exportText_(day),
       exportText_(account === null ? '' : textOf_(account.name)),
       exportText_(category === null ? '' : textOf_(category.kind_value)),
@@ -126,16 +145,17 @@ function exportTransactions_(params) {
       exportText_(context.payeeOf(row)),
       exportText_(textOf_(row.description)),
       exportAmount_(amount),
+      exportText_(everything ? splitText_(entry.split, context.beneficiaryNames) : whoForText_(entry.split, context.beneficiaryNames, self)),
+      exportText_(two && to !== null ? textOf_(to.name) : ''),
+      exportAmount_(two ? (Number(row.to_amount) || 0) : null),
+      exportText_(context.projectOf(row)),
+    ].concat(everything ? [
       exportText_(currency),
       exportAmount_(inDisplay),
       exportText_(display),
-      exportText_(splitText_(entry.split, context.beneficiaryNames)),
-      exportText_(context.projectOf(row)),
-      exportText_(two && to !== null ? textOf_(to.name) : ''),
-      exportAmount_(two ? (Number(row.to_amount) || 0) : null),
       exportText_(two && to !== null ? textOf_(to.currency_code) : ''),
       exportText_(textOf_(row.id)),
-    ].join(','));
+    ] : []).join(','));
   });
 
   const count = entries.length;
@@ -158,7 +178,7 @@ function exportTransactions_(params) {
   return {
     ok: true,
     data: {
-      filename: 'ledger-transactions-' + (everything ? 'all-' + todayText_() : (span ? 'all-months' : month) + (filter.filtered ? '-filtered' : '')) + '.csv',
+      filename: exportFilename_(scope, span, month, filter.filtered),
       mime: 'text/csv;charset=utf-8',
       text: EXPORT_BOM + lines.join(EXPORT_CRLF) + EXPORT_CRLF,
       count: count,

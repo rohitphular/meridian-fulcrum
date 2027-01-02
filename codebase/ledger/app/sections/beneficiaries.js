@@ -146,7 +146,7 @@ function _recent(row) {
 const _options = (list, value) => list.map(o => `<option value="${esc(o.value)}"${o.value === value ? ' selected' : ''}>${esc(o.label)}</option>`).join('');
 const _error = () => (state.beneficiaries.error === '' ? '' : message('err', state.beneficiaries.error));
 
-// Name, relationship, dependent, household, birth year: the server's labels,
+// Name, relationship, dependent, household, birth year, notes: the server's labels,
 // lists and hints. With no row it is the form of a new beneficiary.
 function _edit(row) {
   const fresh = row === null;
@@ -162,6 +162,7 @@ function _edit(row) {
     + pick('benDependent', 'is_dependent', d.yes_no, d.hints.is_dependent)
     + pick('benHousehold', 'is_household', d.yes_no, d.hints.is_household)
     + `<div class="field"><label for="benBirth">${esc(l.birth_year ?? '')}</label><input id="benBirth" data-field="birth_year" inputmode="numeric" maxlength="4" placeholder="${esc(d.not_set)}" value="${esc(f.birth_year ?? '')}"><span class="hint">${esc(d.hints.birth_year)}</span></div>`
+    + `<div class="field wide"><label for="benNotes">${esc(l.notes ?? '')}</label><input id="benNotes" data-field="notes"${maxLength(d.limits, 'notes')} value="${esc(f.notes ?? '')}"></div>`
     + `<div class="field wide"><div class="ctl">${fresh
       ? `<button type="submit" class="primary" id="benSave">${icon('check')}${esc(d.add.save_label)}</button>${button(d.add.cancel_label, { iconName: 'x', data: { act: 'cancel-new' } })}`
       : `<button type="submit" class="primary" id="benSave">${icon('check')}${esc(d.edit.save_label)}</button>${button(d.edit.cancel_label, { iconName: 'x', data: { act: 'cancel', id: row.beneficiary_key } })}`}</div></div>`

@@ -74,8 +74,8 @@ test('view_beneficiaries says the whole screen: the title, the line of facts, fo
   assert.ok(data.how.lines[0].includes('counts each person\u2019s share once') && data.how.lines[1].endsWith('Totals cover everything recorded.'));
   // The form's words, lists and limits; the button that opens it empty.
   assert.deepEqual(data.add, { label: 'New beneficiary', title: 'New beneficiary', hint: 'Only the name is needed. The rest can be set now or later.', save_label: 'Add beneficiary', cancel_label: 'Cancel', placeholder: 'Name', button: 'Add',
-    form: { beneficiary_value: '', relationship_key: '', is_dependent: '', is_household: '', birth_year: '' } });
-  assert.deepEqual(data.labels, { beneficiary_value: 'Name', relationship_key: 'Relationship', is_dependent: 'Dependent', is_household: 'Household', birth_year: 'Birth year' });
+    form: { beneficiary_value: '', relationship_key: '', is_dependent: '', is_household: '', birth_year: '', notes: '' } });
+  assert.deepEqual(data.labels, { beneficiary_value: 'Name', relationship_key: 'Relationship', is_dependent: 'Dependent', is_household: 'Household', birth_year: 'Birth year', notes: 'Notes' });
   assert.deepEqual(data.edit, { title: 'Edit beneficiary', save_label: 'Save changes', cancel_label: 'Cancel', keep_label: 'Keep' });
   assert.deepEqual([data.search_label, data.filtered, data.filter, data.limits.name, data.note, data.note_link], ['Search beneficiaries', false, { q: '' }, 80, '', null]);
 });
@@ -161,10 +161,10 @@ test('an empty tab: no figures, the sentence that says how to start, and the but
 test('create_beneficiary takes the attributes with the name, checks each before anything is written, and says which tab changed', () => {
   const s = setup();
   const people = () => s.runtime.ctx.readLookup_('beneficiaries').length;
-  const made = s.send({ action: 'create_beneficiary', beneficiary_value: 'Daya Ben', relationship_key: 'parent', is_dependent: 'true', is_household: 'false', birth_year: '1958' });
+  const made = s.send({ action: 'create_beneficiary', beneficiary_value: 'Daya Ben', relationship_key: 'parent', is_dependent: 'true', is_household: 'false', birth_year: '1958', notes: 'Lives in Pune' });
   assert.deepEqual([made.ok, made.data.beneficiary_key, made.data.message, made.changed], [true, 'daya-ben', 'Added Daya Ben.', ['beneficiaries']]);
   const row = s.row('daya-ben');
-  assert.deepEqual([row.form, row.cells.relationship, row.line], [{ beneficiary_value: 'Daya Ben', relationship_key: 'parent', is_dependent: 'true', is_household: 'false', birth_year: '1958' }, 'Parent',
+  assert.deepEqual([row.form, row.cells.relationship, row.line], [{ beneficiary_value: 'Daya Ben', relationship_key: 'parent', is_dependent: 'true', is_household: 'false', birth_year: '1958', notes: 'Lives in Pune' }, 'Parent',
     'Parent \u00b7 dependent \u00b7 lives elsewhere \u00b7 born 1958 \u00b7 nothing recorded']);
   // A name alone still does, and says what is left to set.
   assert.equal(s.post({ action: 'create_beneficiary', beneficiary_value: 'Asha' }).message, 'Added Asha. Set the relationship when you know it.');
@@ -181,9 +181,9 @@ test('create_beneficiary takes the attributes with the name, checks each before 
 test('the edit form saves every field at once; you stay "self" whatever is sent', () => {
   const s = setup();
   const reena = s.row('reena');
-  const saved = s.send({ action: 'update_beneficiary', beneficiary_key: 'reena', expected_updated_at: reena.updated_at, beneficiary_value: 'Reena P', relationship_key: 'partner', is_dependent: 'false', is_household: 'true', birth_year: '1990' });
+  const saved = s.send({ action: 'update_beneficiary', beneficiary_key: 'reena', expected_updated_at: reena.updated_at, beneficiary_value: 'Reena P', relationship_key: 'partner', is_dependent: 'false', is_household: 'true', birth_year: '1990', notes: 'Vegetarian' });
   assert.deepEqual([saved.ok, saved.data.message, saved.changed], [true, 'Saved.', ['beneficiaries']]);
-  assert.deepEqual(s.row('reena').form, { beneficiary_value: 'Reena P', relationship_key: 'partner', is_dependent: 'false', is_household: 'true', birth_year: '1990' });
+  assert.deepEqual(s.row('reena').form, { beneficiary_value: 'Reena P', relationship_key: 'partner', is_dependent: 'false', is_household: 'true', birth_year: '1990', notes: 'Vegetarian' });
   // The key never changes, so what was recorded for her is still hers.
   assert.equal(s.row('reena').spent, (SPENT.reena.month / 100).toFixed(2));
   const self = s.send({ action: 'update_beneficiary', beneficiary_key: 'rohit', expected_updated_at: s.row('rohit').updated_at, relationship_key: 'friend' });
@@ -248,7 +248,7 @@ test('the answer is kept, made from the tabs its plan names, and worked out agai
 test('Settings no longer has People, and a link to the old one names the screen it is now', () => {
   const s = setup();
   const data = plain(s.runtime.get({ action: 'view_settings' }).data);
-  assert.deepEqual(data.sections.map(section => section.label), ['Show amounts in', 'Everyday accounts', 'Payday', 'Exchange rates', 'My quotes', 'Copy to my database', 'Ledger 1.17']);
+  assert.deepEqual(data.sections.map(section => section.label), ['Show amounts in', 'Everyday accounts', 'Payday', 'Exchange rates', 'My quotes', 'Copy to my database', 'Ledger 1.18']);
   assert.equal(data.moved.people, 'beneficiaries');
   assert.equal(data.sections.some(section => section.cards.includes('beneficiaries')), false);
 });
@@ -328,8 +328,8 @@ test('with no spending in the period the view says so plainly; a period or view 
 });
 
 test('the version is 0.54, in the backend, the page and the worker', () => {
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '1\.17';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.17';/);
-  assert.match(read('app/sw.js'), /const VERSION = '1\.17';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.17');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '1\.18';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.18';/);
+  assert.match(read('app/sw.js'), /const VERSION = '1\.18';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.18');
 });

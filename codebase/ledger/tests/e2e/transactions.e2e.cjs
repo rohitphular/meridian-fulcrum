@@ -245,11 +245,11 @@ test('the list is exported to a CSV file', attempt(() => app, async () => {
   await app.action('[data-export="export"]');
   await page.click('[data-scope="list"]');
   const name = await app.browser.download(savedBefore);
-  assert.equal(name, 'ledger-transactions-2026-12.csv');
+  assert.equal(name, '0-2026-12-transactions.csv');
   const bytes = fs.readFileSync(path.join(app.downloads, name));
   assert.deepEqual([...bytes.subarray(0, 3)], [0xEF, 0xBB, 0xBF], 'the file starts with a byte order mark, so Excel reads it as UTF-8');
   const lines = bytes.subarray(3).toString('utf8').split('\r\n');
-  assert.match(lines[0], /^Date,Account,Type,Category group,Category,Payee,Description,Amount,Currency,/);
+  assert.match(lines[0], /^Ref,Date,Account,Type,Category group,Category,Payee,Description,Amount,For,Other account,Other amount,Project$/);
   assert.ok(lines.some(line => line.includes('Corner Grocer') && line.includes('Everyday Current')), 'a row of the list is in the file');
   assert.equal(app.calls('export_transactions').length, 1);
 }));

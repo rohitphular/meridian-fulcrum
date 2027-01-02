@@ -131,7 +131,7 @@ test('the template is the server\u2019s file, handed to the browser to save as i
   try { await ui.press({ dataset: { act: 'template' } }); }
   finally { ui.dom.document.createElement = real.createElement; globalThis.URL = real.URL; globalThis.Blob = real.Blob; }
   const template = ui.state.import.data.types.find(type => type.key === 'payees').template;
-  assert.deepEqual(saved, [{ text: template.text, type: template.mime, name: 'ledger-import-payees-template.csv' }]);
+  assert.deepEqual(saved, [{ text: template.text, type: template.mime, name: '4-payees-template.csv' }]);
   assert.equal(ui.seen.length, 1);
 });
 

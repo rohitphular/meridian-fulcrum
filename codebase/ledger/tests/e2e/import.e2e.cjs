@@ -80,7 +80,7 @@ test('a first import: accounts, payees, recurring, transactions and a bank state
   const savedBefore = app.browser.saved.size;
   await page.click('[data-act="template"]');
   const template = await app.browser.download(savedBefore);
-  assert.equal(template, 'ledger-import-accounts-template.csv');
+  assert.equal(template, '3-accounts-template.csv');
   const lines = fs.readFileSync(path.join(app.downloads, template)).subarray(3).toString('utf8').split('\r\n');
   assert.match(lines[0], /^Name,Institution,Type,Group,Currency,Tracking from,Opening balance,/);
   assert.equal(lines.length, 4, 'the column names, two example rows, and the last line end');

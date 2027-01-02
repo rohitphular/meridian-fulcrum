@@ -459,13 +459,13 @@ test('view_beneficiaries: rows for the Settings card; what is not set is said to
   assert.deepEqual(part(reena, ['beneficiary_key', 'updated_at', 'name', 'icon', 'is_active', 'is_self', 'flags', 'line', 'form', 'relationship_text', 'editable', 'note', 'retire']), {
     beneficiary_key: 'reena', updated_at: person(runtime, 'reena').updated_at, name: 'Reena', icon: 'user', is_active: true, is_self: false, flags: [],
     line: 'Partner · not a dependent · lives with you · born 1990 · nothing recorded',
-    form: { beneficiary_value: 'Reena', relationship_key: 'partner', is_dependent: 'false', is_household: 'true', birth_year: '1990' },
+    form: { beneficiary_value: 'Reena', relationship_key: 'partner', is_dependent: 'false', is_household: 'true', birth_year: '1990', notes: '' },
     relationship_text: '', editable: true, note: '',
     // Nothing was ever recorded for Reena, so she can be removed outright (0.54); Aryan, who has a share of a transaction, is retired.
     retire: { label: 'Remove', ask: 'Remove Reena? Nothing was recorded for them.', yes: 'Yes, remove' },
   });
   // Never set: empty in the form, and the line says so. No "no", no zero.
-  assert.deepEqual(JSON.parse(JSON.stringify(natasha.form)), { beneficiary_value: 'Natasha', relationship_key: '', is_dependent: '', is_household: '', birth_year: '' });
+  assert.deepEqual(JSON.parse(JSON.stringify(natasha.form)), { beneficiary_value: 'Natasha', relationship_key: '', is_dependent: '', is_household: '', birth_year: '', notes: '' });
   assert.equal(natasha.line, 'Relationship not set \u00b7 nothing recorded');
   // You: marked, the relationship is fixed, and there is no retiring.
   assert.deepEqual([rohit.is_self, rohit.flags[0].label, rohit.relationship_text, rohit.retire, rohit.line], [true, 'You', 'Self: this is you.', null, 'Self · not a dependent · lives with you · 1 transaction · £5 this month']);

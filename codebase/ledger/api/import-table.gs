@@ -88,11 +88,13 @@ function importTableInput_(body) {
 }
 
 // Returns cell(row, key): that column's cell, its spaces tidied; '' when the
-// file has no such column.
+// file has no such column. The apostrophe an export puts before = + - @
+// (exportText_) is taken off again, so that an exported file says what the
+// transaction says (1.18).
 function importCellReader_(input) {
   return function(row, key) {
     if (!Object.prototype.hasOwnProperty.call(input.index, key)) return '';
-    return textOf_(row.cells[input.index[key]]).replace(/\s+/g, ' ').trim();
+    return textOf_(row.cells[input.index[key]]).replace(/\s+/g, ' ').trim().replace(/^'(?=[=+\-@])/, '');
   };
 }
 
