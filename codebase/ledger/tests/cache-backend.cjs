@@ -48,7 +48,7 @@ test('ping makes no Spreadsheet call at all: one read of the properties and one 
   const w = world();
   w.get('ping');
   const { answer, services } = w.cost(() => w.get('ping'));
-  assert.equal(answer.data.version, '1.19');
+  assert.equal(answer.data.version, '1.20');
   assert.deepEqual([services.sheet, services.props_read, services.props_write, services.cache_read, services.cache_write], [0, 1, 0, 1, 0]);
 });
 
@@ -199,7 +199,7 @@ test('view_batch answers each question exactly as its own request would, in orde
     assert.equal(Array.isArray(tabs), alone[i].ok === true, asked[i].action);
   });
   assert.deepEqual([answers[5].error, answers[6].error], ['report_missing', 'unknown_action']);
-  assert.ok(answers[3].tabs.includes('transactions') && answers[3].tabs.includes('accounts') && !answers[3].tabs.includes('budgets'), answers[3].tabs.join(','));
+  assert.ok(answers[3].tabs.includes('transactions') && answers[3].tabs.includes('accounts') && answers[3].tabs.includes('budgets'), answers[3].tabs.join(','));
   // One open, each tab once, nothing written; one read of the cache for everything.
   const s = batch.services;
   assert.deepEqual([s.open, s.sheet_write, s.props_write, s.sheet_meta], [1, 0, 0, 0]);

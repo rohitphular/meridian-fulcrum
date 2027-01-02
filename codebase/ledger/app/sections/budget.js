@@ -83,17 +83,17 @@ export function budgetPage(b, options) {
   // Copy and Import end the title's row, as Import does on every screen (0.62): the toolbar is the form. Its hint is in the disclosure, and read out with the amount.
   return pageHead(d.title, d.sub, _openButton(d, b) + _copyButton(d.copy_action) + importButton(d.import_action), [], { how: d.how })
     + (d.note === '' ? '' : warning(d.note, d.note_link))
+    + ((d.plan_note ?? '') === '' ? '' : warning(d.plan_note))
     + (b.error === '' ? '' : message('err', b.error))
     + _form(d, options.data.budget_form.groups, b)
     + `<p class="vh" id="budHint">${esc(d.form.hint)}</p>`
     + budgetStrip(d)
     + extraCard(d.extra ?? null, b)
-    + `<div class="two bud-two"><div class="card">${_list(d, b)}</div><div class="bud-side">${meterCard(d.split)}${meterCard(d.progress, 'wide-only')}${_people(d.beneficiaries)}</div></div>`;
+    + `<div class="two bud-two"><div class="card">${_list(d, b)}</div><div class="bud-side">${meterCard(d.split)}${meterCard(d.progress)}${_people(d.beneficiaries)}</div></div>`;
 }
 
-// The screen's figures (0.46): the one strip every screen has. Planned surplus
-// leads, in the ink of money (red only when the plan does not cover itself);
-// how it was reached is behind the disclosure under the strip. A server that
+// The screen's figures (0.46): the one strip every screen has. Since 1.20 it is
+// the plan as a sum, and Planned surplus ends it. A server that
 // sends no figures (an older one) has its planned surplus drawn alone.
 export function budgetStrip(d) {
   if (Array.isArray(d.figures)) return statStrip(d.figures, { className: 'bud-figures' });

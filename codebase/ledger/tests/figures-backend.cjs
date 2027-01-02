@@ -67,9 +67,9 @@ test('a transaction that touches a closed account can be neither deleted nor cha
   s.ok(s.post({ action: 'delete_transaction', id: other.id, expected_updated_at: other.transaction.updated_at }));
 });
 
-// ── 2. Planned surplus counts the rest of a target ────────────────────────────
+// ── 2. Planned surplus counts a target once, its bills in it ────────────────────────────
 
-test('planned surplus counts a recurring spend as a commitment and the rest of its subcategory\u2019s target as a target', () => {
+test('planned surplus takes off a target whole, the bills in it included, and the bills when they are more', () => {
   const s = setup();
   const bank = s.account({ name: 'Example Bank', opening_balance: '5000' });
   const recurring = fields => s.ok(s.post({ action: 'create_recurring', frequency: 'monthly', day_of_month: '5', start_on: '2026-07-24', ...fields }));
@@ -77,20 +77,19 @@ test('planned surplus counts a recurring spend as a commitment and the rest of i
   recurring({ name: 'Veg box', subcategory_key: 'groceries', from_account_id: bank, amount: '40' });
   s.ok(s.post({ action: 'set_budget', subcategory_key: 'groceries', amount: '200', month: '2026-12' }));
   let planned = s.get({ action: 'view_budget', month: '2026-12' }).planned;
-  // 3,000 − 40 − (200 − 40): the whole 200 of groceries is planned for, not just the box.
-  assert.deepEqual([planned.amount, planned.commitments, planned.targets], ['2800.00', '40.00', '160.00']);
-  assert.equal(planned.line, 'Expected income £3,000 − commitments £40 − targets £160.');
-  assert.equal(planned.note, 'Groceries: the recurring amount is a commitment, and only the rest of its target is counted.');
+  // 3,000 − 200: the box is inside the 200.
+  assert.deepEqual([planned.amount, planned.budget, planned.bills], ['2800.00', '200.00', '40.00']);
+  assert.equal(planned.line, 'Expected income £3,000 − budget £200 = £2,800.');
 
-  // A commitment larger than its target takes the target to nothing, never below.
+  // Bills larger than their target count instead of it.
   recurring({ name: 'Big shop', subcategory_key: 'groceries', from_account_id: bank, amount: '300', day_of_month: '12' });
   planned = s.get({ action: 'view_budget', month: '2026-12' }).planned;
-  assert.deepEqual([planned.amount, planned.commitments, planned.targets], ['2660.00', '340.00', '0.00']);
+  assert.deepEqual([planned.amount, planned.budget, planned.bills], ['2660.00', '340.00', '340.00']);
   // A weekly item counts every time it falls in the month: December 2026 has four Tuesdays after the 1st... five in all.
   recurring({ name: 'Coffee', subcategory_key: 'coffee-snacks', from_account_id: bank, amount: '3', frequency: 'weekly', day_of_week: '2' });
   s.ok(s.post({ action: 'set_budget', subcategory_key: 'coffee-snacks', amount: '20', month: '2026-12' }));
   planned = s.get({ action: 'view_budget', month: '2026-12' }).planned;
-  assert.deepEqual([planned.commitments, planned.targets], ['355.00', '5.00']);   // 5 Tuesdays × 3 = 15 committed; 20 − 15 left
+  assert.deepEqual([planned.bills, planned.budget], ['355.00', '360.00']);   // 5 Tuesdays × 3 = 15, inside its 20
 });
 
 // ── 3 and 7. What a valued account is worth ───────────────────────────────────
@@ -410,7 +409,7 @@ test('stopping a recurring transaction that has not started switches it off on i
   // Nothing is expected in its month, and it cannot be stopped twice.
   const february = s.get({ action: 'view_recurring', month: '2027-02' });
   assert.equal(february.rows.some(entry => entry.name === 'Gym'), false);
-  assert.equal(s.get({ action: 'view_budget', month: '2027-02' }).planned.commitments, '0.00');
+  assert.equal(s.get({ action: 'view_budget', month: '2027-02' }).planned.budget, '0.00');
   s.refused({ action: 'stop_recurring', id: made.id, expected_updated_at: row().updated_at }, 'recurring_stopped');
 });
 

@@ -33,8 +33,9 @@ accounts, naming them by their labels, in a sentence under the tiles). Repayment
 loans and mortgages are Debt repaid. The same rule on the other screens: Debts leaves
 those repayments out of Monthly repayments and says how much they are; Recurring leaves
 a recurring repayment to a card out of Commitments only as far as recurring spending on
-that same card covers it, and counts the rest; Budget's planned surplus has the same
-commitments, and takes that much of the targets to be what the repayment pays for.
+that same card covers it, and counts the rest; Budget's Debt repayments leave out the
+same part, for what was bought is in the budget already. Nothing is taken off a target
+for a repayment to a card (since 1.20).
 
 Interest and fees are counted once too (since 0.38). Interest or a fee **added to a
 loan or mortgage itself** is Spending on the day it is added, and the repayment that
@@ -96,7 +97,7 @@ from three shared pieces in `_shared/components.js` (`pageHead`, `toolbar`,
 |---|---|
 | Title row | The `h1` with its one line, and on the same row, at the right, what the screen can start: its main button first (New transaction, Add account, Add recurring transaction, New goal, New payee), then Import where there is one. The main button is the first thing the keyboard reaches after the title. |
 | Toolbar | One row under the title: what narrows the list from the left (Transactions: kind and search; Payees: search and *No type set*; Categories: search; Budget: the set-target row; Insights: the *Show* dropdown, then the periods), what else can be done from the right (Transactions: Import statement, Export, Select; Categories: the kinds). The search takes the spare width, up to 520px. |
-| Summary strip | The screen's figures in one line about 66px tall, a rule between them, the first a little larger: net worth and the three totals on Accounts, the three figures on Recurring, the planned surplus on Budget, how many goals stand in each state on Goals. |
+| Summary strip | The screen's figures in one line about 66px tall, a rule between them, the first a little larger: net worth and the three totals on Accounts, the three figures on Recurring, the sum that ends in the planned surplus on Budget, how many goals stand in each state on Goals. |
 
 From 720px up the toolbar is one row and nothing in it wraps (since 0.42; it was
 1280px): the search shrinks, a row of choices scrolls inside itself, and under 1440px
@@ -160,6 +161,14 @@ Pressed twice, or cut short, it does no harm: press it again, or sync again. To 
 - A debt with no exchange rate is not "all clear" on Home. A plan change made with no rate leaves the extra as it was typed. A debt that is shared is counted whole, and the plan says so.
 - What is typed for the plan, the month being chosen and the whole list stay through a change. Back from a list a link had narrowed returns to the list before it, and the menu opens Explore whole.
 
+**1.20: Budget is one sum.** Income, less the budget, less the debt repayments, is the planned surplus (`budgetPlan_`, `api/budgets-plan.gs`), and the
+strip is that sum in its order. The budget has the bills in it: a subcategory counts its target, or the bills Recurring expects in it when they are more or
+it has no target, and the screen then says so (`plan_note`; the target that is set is not changed). The list shows each bill beside its category and ends
+with the debt repayments and the extra, so it adds up to the strip; the repayments are in no spending, no target and no count. What is kept for every day
+is one figure, used by Forecast, Debts and Home: each target, less what is spent this month, less its bills still to come, over the days left
+(`everydayDaily_`, `api/forecast-estimates.gs`). When Safe to spend is less than that needs until pay, Home says by how much; the amount itself is not
+changed. Tests: `additions-backend.cjs`, `forecast-estimates.cjs`, `differential-backend.cjs`, `e2e/budget-plan.e2e.cjs`.
+
 **1.8: quotes at the top of Home.** A panel in the theme's colour over the month, on this month only: the owner's quotes one at a time, with lines about what has
 been achieved mixed in when they are true (debt cleared since it was entered, debts gone, months ahead of the plan, money saved towards a goal). Arrows from
 720px, a swipe or a touch under that, the arrow keys; it waits under the pointer, a finger or the keyboard and never moves by itself on a device that asks
@@ -188,8 +197,8 @@ A habit seen three months in a row offers "Make this recurring?". Nothing is sto
 Planned surplus until the debts are clear (`api/budgets-extra.gs`; kept in the `debt_plan` setting as before). Debts is a calculator: an amount is tried
 there (`view_debts` with `extra`) and nothing is saved; it says what is spare before the next pay and warns when the extra is more (`api/plan-room.gs`), and
 "Use in my budget" takes the amount to Budget. Forecast looks up to 365 days ahead, a closed line a month after the first week, and adds two estimates
-(`api/forecast-estimates.gs`): what is left of each target that has no recurring transaction, a day at a time, and the extra on its own day of the month (1.16, the 15th until another is set beside it on Budget; Home and Debts use the same day). A loan is
-followed day by day, so its repayments stop when it is clear. Warnings stay 30 days ahead, the same as Alerts. Safe to spend uses none of the estimates.
+(`api/forecast-estimates.gs`): what is left of each target a day at a time (since 1.20 less its bills, which go on their own days), and the extra on its own day of the month (1.16, the 15th until another is set beside it on Budget; Home and Debts use the same day). A loan is
+followed day by day, so its repayments stop when it is clear. Warnings stay 30 days ahead, the same as Alerts. The amount of Safe to spend uses none of the estimates.
 
 **1.4: one menu, and months only where they help.** Every screen is in one list, in one order, on every device: Home, Transactions, Accounts, Budget,
 Recurring, Forecast, Debts, Owed, Goals, Insights, Explore, a line, then Payees, Beneficiaries, Projects, Categories, Settings. A tablet has the name
@@ -1207,6 +1216,7 @@ on a temporary profile, and stops both when it ends, pass or fail.
 | `keep.e2e.cjs` | 0.58. The files of `tests/support/keep/` imported through the page on 3 February 2027, with the figures worked out by hand; a book from 2026 opened on 2 January 2027, every screen, phone and wide |
 | `projects.e2e.cjs` | 0.61. Files of projects and beneficiaries imported from their screens; a project added, changed, closed, opened again and removed, at six widths; an account's and a payee's project filled in on a new transaction, changed to none, and found by the search; the page of a project at six widths, left by Escape and by Back; the reminder, and the No project list. Runs as Linux too |
 | `explore.e2e.cjs` | 0.64. Explore from a row, the controls and a project's page; the way back by Escape, Back and a chip; six widths, plain and narrowed. |
+| `budget-plan.e2e.cjs` | 1.20. Budget as one sum at four sizes, and a list that adds up to it; a target under its bill is said; Home's line under Safe to spend agrees with Forecast; the extra in the sum. |
 | `budget.e2e.cjs` | 0.60. A budget file from **Import budget** to the targets on the screen, sent again with one amount changed; **Copy** the month before, once with something to copy and once without; both controls at 1280px and 375px. Notes on a target (0.62): typed, shown, kept, with the form and the bars at seven widths. |
 | `home.e2e.cjs` | 0.56. On the sample files: every figure on Home pressed, and the total above the list that opens compared with it; a column's month, the chip, Back and the navigation; the keyboard; Alerts and the drawer at 1600px and on a phone. Runs as Linux too |
 | `consistency.e2e.cjs` | 0.55. Every screen and every state below one, at 1280px and 1800px, held to the five layout rules (spans the body, shared form, one h1 with its trail, main action in the head, one toolbar); the allow-list with a reason for each entry; the trail's words and links, Back and Forward, deep links, Escape and the tab's name on Settings, Payees, Categories, Insights, Reconcile and Import; the single back link on a phone |

@@ -163,15 +163,25 @@ async function differences({ months, display = 'GBP' }) {
     await app.open('budget');
     await openGroups(app.page);
     text = await app.text('#view');
-    near(`Budget ${key}: spent`, after_(text, 'Spent'), sums.spending, 0.5);
-    const table = text.slice(text.indexOf('Category Target Spent Left Progress'), text.indexOf('Essential and discretionary'));
+    // The sum at the top (1.20), and that the list adds up to it.
+    const strip = Object.fromEntries(await app.page.eval(`[...document.querySelectorAll('.bud-figures .strip-i')].map(one => [one.querySelector('dt').firstChild.textContent.trim(), one.querySelector('dd b').textContent.trim()])`));
+    const all = await app.page.eval(`[...document.querySelectorAll('.bud-list .row.bud.tap')].map(row => [row.querySelector('.t').textContent.trim(), row.querySelector('.rt-c').textContent.trim()])`);
+    const added = rows => rows.reduce((total, row) => total + (row[1] === '\u2014' ? 0 : amount(row[1])), 0);
+    near(`Budget ${key}: budget`, strip['\u2212 Budget'], added(all.filter(row => row[0] !== 'Debt repayments')), 0.5);
+    if (strip['\u2212 Debt repayments'] !== undefined) near(`Budget ${key}: debt repayments`, strip['\u2212 Debt repayments'], added(all.filter(row => row[0] === 'Debt repayments')), 0.5);
+    if (strip['= Planned surplus'] !== '\u2014') near(`Budget ${key}: planned surplus`, strip['= Planned surplus'], amount(strip.Income) - amount(strip['\u2212 Budget']) - amount(strip['\u2212 Debt repayments'] ?? '\u00a30'), 2);
+    assert.ok(text.includes('Category Budget Spent Left Progress'), 'the columns of Budget');
+    // Name, budget, spent, left: read cell by cell, for a bill is written beside the name (1.20).
+    const lines = await app.page.eval(`[...document.querySelectorAll('.bud-list .row.bud-sub')].map(row => [row.querySelector('.t').firstChild.textContent.trim(), ...[...row.querySelectorAll('.rt-c.n')].map(cell => cell.textContent.trim())])`);
     for (const [name, value] of sums.bySubcategory) {
-      const row = new RegExp(` ${escaped(name)}(?: Discretionary)? (\u2014|${MONEY}) (${MONEY}) (\u2014|${MONEY})`).exec(table);
+      const row = lines.find(one => one[0] === name);
       near(`Budget ${key}: ${name}`, row?.[2], value, 0.005);
       const sub = [...book.categories.values()].find(one => one.subcategory_value === name);
       const target = book.target(sub.subcategory_key, key);
-      if (target !== null) near(`Budget ${key}: target of ${name}`, row?.[1], target, 0.005);
-      else if (row !== null && row[1] !== '\u2014') wrong.push(`Budget ${key}: ${name} shows a target of ${row[1]} and the sheet has none`);
+      // Its bills count instead when they are more than the target, or there is none (1.20).
+      const bills = book.bills(sub.subcategory_key, key);
+      if (target !== null || bills > 0) near(`Budget ${key}: budget of ${name}`, row?.[1], Math.max(target ?? 0, bills), 0.005);
+      else if (row !== null && row[1] !== '\u2014') wrong.push(`Budget ${key}: ${name} shows a budget of ${row[1]} and the sheet has no target and no bill`);
     }
     const side = text.slice(text.indexOf('Essential and discretionary'));
     if (sums.spending > 0) { near(`Budget ${key}: essential`, after_(side, 'Essential'), sums.essential, 0.005); near(`Budget ${key}: discretionary`, after_(side, 'Discretionary'), sums.discretionary, 0.005); }

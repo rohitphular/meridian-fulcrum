@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '1.19';
+const APP_VERSION     = '1.20';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns around its own: the id first, the

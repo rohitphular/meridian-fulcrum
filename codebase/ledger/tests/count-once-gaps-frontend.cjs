@@ -49,10 +49,9 @@ test('Budget draws the planned surplus with the server\'s sentence about repayme
   // The figure is in the strip; the sentence that reaches it and the one about repayments are behind the disclosure (0.46).
   const html = budgetStrip(budget).replace(/<p>/g, '<small>').replace(/<\/p>/g, '</small>');
   assert.ok(html.includes('<small>' + budget.planned.line + '</small>'));
-  assert.equal(budget.planned.note, '£20 to buy now pay later accounts is left out: recurring spending on them is already a commitment. '
-    + '£30 to buy now pay later accounts is a commitment, and £30 of the targets is bought on them, so it is counted once.');
+  assert.equal(budget.planned.note, '£20 of repayments pays for spending, interest or fees that are in the budget already, so it is not taken off twice.');
   assert.ok(html.includes('<small>' + budget.planned.note + '</small>'));
-  assert.ok(html.includes('>£1,680</b>'));   // 2,000 − (200 + 20 + 30) − (100 − 30)
+  assert.ok(html.includes('>£1,650</b>'));   // 2,000 − (20 + 100) − (200 + 30)
   const commitments = recurring.figures.find(entry => entry.key === 'commitments');
   assert.deepEqual([commitments.note, commitments.detail], ['bills and debt repayments', 'bills and debt repayments; £20 to buy now pay later accounts is already counted as bills']);
   assert.equal(commitments.info.lines[0], 'The month\u2019s ' + commitments.detail + '.');

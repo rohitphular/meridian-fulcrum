@@ -12,7 +12,8 @@
 // { label, lines }. With nothing to say the figure is left as it was.
 function explained_(figure, lines) {
   const said = lines.filter(function(line) { return textOf_(line) !== ''; });
-  return said.length === 0 ? figure : Object.assign({}, figure, { info: { label: 'About ' + (figure.label === undefined ? figure.title : figure.label), lines: said } });
+  // (A figure of a sum starts with its sign: '= Planned surplus'.)
+  return said.length === 0 ? figure : Object.assign({}, figure, { info: { label: 'About ' + (figure.label === undefined ? figure.title : figure.label).replace(/^[\u2212=] /, ''), lines: said } });
 }
 
 // A strip's figures; without their explanations while nothing is entered (`any` is false): there is nothing to explain.
@@ -22,7 +23,7 @@ function explainedIf_(any, figures) {
 
 // ── Home ─────────────────────────────────────────────────────────────────────
 
-// `state`: { names, before ('pay on 29 Jan'), short, later, into, extra }, as safeToSpend_ found them.
+// `state`: { names, before ('pay on 29 Jan'), short, later, into, extra, need ('£1,375', '' for none) }, as safeToSpend_ found them.
 function safeInfo_(state) {
   const where = state.names.length === 1 ? state.names[0] : 'your ' + state.names.length + ' everyday accounts';
   const extra = state.extra > 0 ? ', less the extra for debts' : '';
@@ -31,7 +32,7 @@ function safeInfo_(state) {
       : state.later || state.into > 0 ? 'The lowest ' + where + ' will hold before ' + state.before + ', once each payment has gone out' + extra + '.'
       : 'What is in ' + where + ' now, less what goes out before ' + state.before + extra + '.',
     'What goes out is what Recurring still expects, and anything entered with a later date. A bill that is in neither is not known here.',
-    'Food, travel and other everyday spending are not taken off: they come out of this money.',
+    'Food, travel and other everyday spending are not taken off: they come out of this money.' + (state.need === '' ? '' : ' Your budget has ' + state.need + ' for them until then.'),
     'Planned surplus on Budget is another figure: a plan for the whole month, with all the pay you expect and your budget targets taken off.',
   ];
 }
@@ -57,7 +58,7 @@ function netWorthInfo_(accounts) {
 
 // ── Budget and Recurring ─────────────────────────────────────────────────────
 
-// `planned` is plannedSurplus_'s: its own sum first, then what it is not.
+// `planned` is budgetPlan_'s: its own sum first, then what it is not.
 function plannedInfo_(planned) {
   return [planned.line,
     'It is a plan for the whole month, from all your accounts, whether the money has come yet or not.',
@@ -69,9 +70,10 @@ function budgetSpentInfo_(monthLabel) {
     'Paying off a debt, investing and moving money between your accounts are not spending.'];
 }
 
-function budgetTargetsInfo_(monthLabel) {
-  return ['The targets that apply in ' + monthLabel + ', added up. Only spending that has a target counts against them.',
-    'Planned surplus can take off less than this: a bill that Recurring already counts is not taken off twice.'];
+// `any` is false while nothing is planned to be spent; `over` when bills count for more than the targets.
+function budgetInfo_(any, monthLabel, over) {
+  return !any ? [] : ['What you plan to spend in ' + monthLabel + ': your targets, added up. A target covers the bills in it, so none is counted twice.',
+    over ? 'Bills that are more than their target, or have none, count in full.' : ''];
 }
 
 function necessityInfo_() {

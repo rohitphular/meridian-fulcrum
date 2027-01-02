@@ -146,7 +146,7 @@ const TABLES = {
   payees: { root: '#payList', words: ['Payee', 'Type', 'Last used', 'Spent'], cells: 2 },   // the essentials since 0.55: the rest is in the opened row
   beneficiaries: { root: '#benList', words: ['Beneficiary', 'Relationship', 'This month', 'This year', 'Share', 'Status', 'Total'], cells: 5 },
   recurring: { root: '#recRoot .rec-list', words: ['Date', 'Name', 'Category', 'Account', 'Frequency', 'Status', 'Amount'], cells: 4 },
-  budget: { root: '#view .rt-budget', words: ['Category', 'Target', 'Spent', 'Left', 'Progress'], cells: 3 },
+  budget: { root: '#view .rt-budget', words: ['Category', 'Budget', 'Spent', 'Left', 'Progress'], cells: 3 },
 };
 
 test('Payees, Beneficiaries, Recurring and Budget are read under a row of headings from 1280px, each cell under its word, and as stacked rows on a phone', attempt(() => app, async () => {

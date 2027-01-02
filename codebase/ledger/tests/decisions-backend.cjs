@@ -147,8 +147,8 @@ test('Recurring and planned surplus: a recurring repayment is a commitment only 
   s.recurring('Overdraft interest', 'interest-charged', { from_account_id: s.ids.bank }, '5');
   assert.deepEqual(shown()[0], '1355.00');
   const planned = s.get({ action: 'view_budget', month: '2026-12' }).planned;
-  assert.deepEqual([planned.income, planned.commitments, planned.amount], ['2000.00', '1355.00', '645.00']);
-  assert.equal(planned.note, '£40 of repayments pays interest and fees already counted as a commitment.');
+  assert.deepEqual([planned.income, planned.commitments, planned.budget, planned.debts, planned.amount], ['2000.00', '1355.00', '1095.00', '260.00', '645.00']);
+  assert.equal(planned.note, '£40 of repayments pays for spending, interest or fees that are in the budget already, so it is not taken off twice.');
 });
 
 // ── 2. A part-owned account ───────────────────────────────────────────────────
@@ -240,5 +240,5 @@ test('view_transactions lists its actions: Select once there is a row to tick, a
 });
 
 test('the version is 0.47', () => {
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.19');
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.20');
 });

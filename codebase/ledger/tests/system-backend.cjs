@@ -71,7 +71,7 @@ test('every screen: the subtitle is one line of facts, every strip note is short
   assert.ok(s.get('view_recurring', s.month).how.lines.includes('Nothing is posted until you confirm it.'));
   assert.ok(s.get('view_debts').figures[2].info.lines[0].includes('It is not the settlement figure'));
   assert.ok(s.get('view_payees').how.lines.includes('Totals cover everything recorded.'));
-  assert.ok(s.get('view_budget', s.month).figures[0].info.lines.some(line => line.startsWith('Expected income ')));
+  assert.ok(s.get('view_budget', s.month).figures.at(-1).info.lines.some(line => line.startsWith('Expected income ')));
   assert.ok(s.get('view_categories').how.lines.some(line => line === 'Spending: from Anything you can pay with, unless a row says otherwise.'));
 });
 
@@ -117,7 +117,7 @@ test('the tables: Payees, Recurring and Budget name their columns, and every row
   // A row that is due is the one that stands out.
   assert.ok(recurring.rows.filter(row => row.status === 'due').every(row => row.cells.status.tone === 'warning'));
   const budget = s.get('view_budget', s.month);
-  assert.deepEqual(budget.columns.map(column => column.label), ['Category', 'Target', 'Spent', 'Left', 'Progress']);
+  assert.deepEqual(budget.columns.map(column => column.label), ['Category', 'Budget', 'Spent', 'Left', 'Progress']);
   for (const line of budget.groups.flatMap(group => [group, ...group.rows])) {
     assert.deepEqual(Object.keys(line.cells).sort(), ['detail', 'left', 'spent', 'target']);
     // A bar on every line: of the target where there is one, else the line's share of the month's spending.
@@ -126,7 +126,7 @@ test('the tables: Payees, Recurring and Budget name their columns, and every row
   }
   // Beside Budget's list: essential against discretionary, and how far the month has gone.
   assert.deepEqual(budget.split.rows.map(row => row.label), ['Essential', 'Discretionary']);
-  assert.deepEqual(budget.progress.rows.map(row => row.label), ['Month gone', 'Targets spent']);
+  assert.deepEqual(budget.progress.rows.map(row => row.label), ['Month gone', 'Budget spent']);
 });
 
 test('every badge and flag the screens send has one of the five tones', () => {

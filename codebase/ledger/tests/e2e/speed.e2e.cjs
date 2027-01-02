@@ -99,11 +99,11 @@ test('after a change, only what was made from the tab it wrote to is asked for a
   // The change itself answered what the screen in front and the header are drawn from (0.52): the new list was
   // drawn without a second request for it. What was forgotten is only what was made from the budgets tab: of the
   // screens asked for ahead of time, Budget (its other months are asked for again behind it), and since 1.5 Forecast
-  // and Debts, which count the everyday spending the budget leaves.
+  // and Debts, which count the everyday spending the budget leaves, as Home does since 1.20.
   const again = [...new Set(app.standIn.calls.slice(from + 1).map(call => call.action))];
-  assert.deepEqual(again.filter(action => !['view_budget', 'view_debts', 'view_forecast'].includes(action)), [], app.standIn.calls.slice(from).map(call => call.action + ':' + JSON.stringify(call.body)).join(' | ').slice(0, 1500));
+  assert.deepEqual(again.filter(action => !['view_budget', 'view_debts', 'view_forecast', 'view_home'].includes(action)), [], app.standIn.calls.slice(from).map(call => call.action + ':' + JSON.stringify(call.body)).join(' | ').slice(0, 1500));
   assert.equal(app.standIn.calls.slice(from + 1).some(call => call.action === 'view_budget' && call.body.month === TODAY.slice(0, 7)), false, 'the month on screen came with the change');
-  for (const action of ['view_home', 'view_transactions', 'view_accounts', 'view_insight', 'view_recurring', 'view_payees']) assert.equal(again.includes(action), false, action + ' was not made from the budgets tab, and was asked for again');
+  for (const action of ['view_transactions', 'view_accounts', 'view_insight', 'view_recurring', 'view_payees']) assert.equal(again.includes(action), false, action + ' was not made from the budgets tab, and was asked for again');
   // Accounts is still what the server says, and is drawn without a wait. (Budget itself was asked for again and
   // may have said Loading while it was: that is not what is counted here.)
   await page.eval('window.__loadings = 0');

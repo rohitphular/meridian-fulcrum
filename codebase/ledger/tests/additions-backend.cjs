@@ -63,45 +63,97 @@ function plan(options = {}) {
   return { ...s, ids, recurring, salary, rent, repayment, target, planned, figures };
 }
 
-test('planned surplus is expected income less commitments less the targets of everything that is not a commitment', () => {
+test('planned surplus is one subtraction: expected income less the budget, bills included, less the debt repayments', () => {
   const p = plan();
   p.salary(); p.rent(); p.repayment();
   p.target('groceries', '250'); p.target('eating-out', '80'); p.target('takeaway-delivery', '0');
   const planned = p.planned();
-  // 6,400 − (1,000 + 500) − (250 + 80 + 0) = 4,570.
-  assert.deepEqual([planned.show, planned.has_figure, planned.title, planned.amount, planned.text, planned.tone], [true, true, 'Planned surplus', '4570.00', '£4,570', '']);
-  assert.deepEqual([planned.income, planned.commitments, planned.targets], ['6400.00', '1500.00', '330.00']);
-  assert.equal(planned.line, 'Expected income £6,400 − commitments £1,500 − targets £330.');
+  // The rent has no target, so its bill is what is planned for it: 6,400 − (1,000 + 250 + 80 + 0) − 500 = 4,570.
+  assert.deepEqual([planned.show, planned.has_figure, planned.title, planned.amount, planned.text, planned.tone], [true, true, 'Planned surplus', '4570.00', '£4,570', 'pos']);
+  assert.deepEqual([planned.income, planned.budget, planned.targets, planned.bills, planned.debts], ['6400.00', '1330.00', '330.00', '1000.00', '500.00']);
+  assert.equal(planned.line, 'Expected income £6,400 − budget £1,330 − debt repayments £500 = £4,570.');
   assert.equal(planned.note, '');
-  // The first two are the very figures Recurring shows for the month.
+  // Income and commitments are the very figures Recurring shows for the month.
   const figures = p.figures();
   assert.deepEqual([planned.income, planned.commitments], [figures.income, figures.commitments]);
   assert.equal(Number(planned.amount), Number(figures.left) - 330);
+  // The strip is that sum, and the list under it adds up to it: the bill with no target has a line, and the debts are the last of it.
+  const data = p.view('view_budget', { month: MONTH });
+  assert.deepEqual(data.figures.map(one => [one.label, one.text, one.note]), [['Income', '£6,400', 'expected in November'], ['− Budget', '£1,330', 'bills included'], ['− Debt repayments', '£500', 'from Recurring'], ['= Planned surplus', '£4,570', 'left at the end']]);
+  assert.deepEqual(data.groups.map(group => [group.name, group.target]), [['Housing', '1000.00'], ['Food', '330.00'], ['Debt repayments', '500.00']]);
+  assert.deepEqual(data.groups[0].rows.map(row => [row.name, row.target, row.cells.detail]), [['Rent', '1000.00', 'Bill £1,000.00 on the 1st · no target set']]);
+  assert.deepEqual(data.groups[2].rows.map(row => [row.name, row.target, row.end_text, row.cells.detail]), [['Lendable', '500.00', '£500 to pay', 'on the 1st']]);
+  assert.equal(data.sub, '4 subcategories · 3 targets');
 });
 
-test('a subcategory that is both a commitment and a target counts the recurring amount as the commitment and only the rest of the target', () => {
+test('a target covers the bills in it; bills that are more than it count in full, and the screen says so', () => {
   const p = plan();
   p.salary(); p.rent();
   p.target('rent', '1200'); p.target('groceries', '250');
-  const planned = p.planned();
-  // Rent counts as the 1,000 that recurs and the 200 of its 1,200 target that is left: 6,400 − 1,000 − (200 + 250).
-  assert.deepEqual([planned.amount, planned.commitments, planned.targets], ['4950.00', '1000.00', '450.00']);
-  assert.equal(planned.note, 'Rent: the recurring amount is a commitment, and only the rest of its target is counted.');
-  // A second one: the sentence names both.
+  let planned = p.planned();
+  // 6,400 − (1,200 + 250): the 1,000 that recurs is inside the 1,200.
+  assert.deepEqual([planned.amount, planned.budget, planned.bills, planned.commitments], ['4950.00', '1450.00', '1000.00', '1000.00']);
+  // A second one inside its target changes nothing.
   p.recurring({ name: 'Shop', subcategory_key: 'groceries', from_account_id: p.ids.bank, amount: '200', day_of_month: '5' });
-  const both = p.planned();
-  // Groceries: 200 recurs, 50 of its 250 target is left. 6,400 − 1,200 − (200 + 50).
-  assert.deepEqual([both.amount, both.commitments, both.targets], ['4950.00', '1200.00', '250.00']);
-  assert.equal(both.note, 'Rent and Groceries: the recurring amounts are commitments, and only the rest of each target is counted.');
+  assert.deepEqual([p.planned().amount, p.planned().budget, p.view('view_budget', { month: MONTH }).plan_note], ['4950.00', '1450.00', '']);
+  // Two more make 420 of it: the 420 is counted, not the 250.
+  p.recurring({ name: 'Veg box', subcategory_key: 'groceries', from_account_id: p.ids.bank, amount: '220', day_of_month: '9' });
+  const data = p.view('view_budget', { month: MONTH });
+  assert.deepEqual([data.planned.amount, data.planned.budget, data.planned.targets], ['4780.00', '1620.00', '1450.00']);
+  assert.equal(data.plan_note, 'Groceries: bills of £420 are more than your £250 target, so £420 is counted.');
+  const row = data.groups.flatMap(group => group.rows).find(one => one.key === 'groceries');
+  assert.deepEqual([row.target, row.left, row.cells.detail], ['420.00', '420.00', '2 bills, £420.00 · your target is £250.00']);
+  // What is set is still what was typed, for the form and for a copy.
+  assert.equal(data.form.targets.groceries, '250');
+  assert.match(data.figures.find(one => one.key === 'budget').info.lines[1], /more than their target/);
+  // More than one is named in one sentence; a month that is over has no warning.
+  p.target('rent', '900');
+  assert.equal(p.view('view_budget', { month: MONTH }).plan_note, 'Bills are more than your target for Rent and Groceries, so the bills are counted.');
+  p.moveTo('2026-12-10T12:00:00Z');
+  assert.equal(p.view('view_budget', { month: MONTH }).plan_note, '');
 });
 
-test('with income expected and no target yet the figure is income less commitments, and the line says no target applies', () => {
+test('the debts end the list: what is paid, what is left, and the extra; none of it is spending', () => {
+  const p = plan();
+  p.salary(); p.target('groceries', '250');
+  const loan = p.repayment({ day_of_month: '5' });
+  p.post({ action: 'save_debt_plan', change: 'extra', value: '300' });
+  const view = () => p.view('view_budget', { month: MONTH }), debts = data => data.groups.at(-1);
+  let data = view();
+  assert.deepEqual([data.planned.debts, data.planned.extra, data.planned.amount], ['800.00', '300.00', '5350.00']);
+  assert.deepEqual([data.figures[2].text, data.figures[2].note], ['£800', '£300 extra included']);
+  assert.deepEqual(debts(data).rows.map(row => [row.name, row.target, row.spent, row.left]), [['Lendable', '500.00', '0.00', '500.00'], ['Extra for debts', '300.00', '0.00', '300.00']]);
+  p.post({ action: 'create_transaction', subcategory_key: 'debt-repayment', from_account_id: p.ids.bank, from_amount: '500', to_account_id: p.ids.loan, to_amount: '500', occurred_at: '2026-11-05T09:00', recurring_id: loan.id });
+  data = view();
+  assert.deepEqual([debts(data).target, debts(data).spent, debts(data).left, debts(data).end_text], ['800.00', '500.00', '300.00', '£300 to pay']);
+  assert.deepEqual(debts(data).rows.map(row => [row.name, row.spent, row.end_text, row.bar.percent]), [['Lendable', '500.00', 'paid', '100.00'], ['Extra for debts', '0.00', '£300 to pay', '0.00']]);
+  // Spending, its two parts, the people and the budget spent know nothing of it.
+  assert.deepEqual([data.spending.amount, data.split.rows, data.beneficiaries.rows, data.progress.rows[1].small], ['0.00', [], [], '£0.00 of £250.00']);
+});
+
+test('a repayment recorded without its link is paid here as it is in Forecast, whatever its amount; a second payment to the debt is not it', () => {
+  for (const [amount, day, paid, toPay] of [['500', '18', '500.00', 'paid'], ['480', '19', '480.00', 'paid'], ['60', '03', '0.00', '£500 to pay']]) {
+    const p = plan();
+    p.salary(); p.repayment({ day_of_month: '18' });
+    p.post({ action: 'create_transaction', subcategory_key: 'debt-repayment', from_account_id: p.ids.bank, from_amount: amount, to_account_id: p.ids.loan, to_amount: amount, occurred_at: `2026-11-${day}T09:00` });
+    const row = p.view('view_budget', { month: MONTH }).groups.at(-1).rows[0];
+    assert.deepEqual([row.target, row.spent, row.end_text], ['500.00', paid, toPay], amount);
+  }
+});
+
+test('with income expected and no target yet the bills are the budget', () => {
   const p = plan();
   p.salary(); p.rent();
   const planned = p.planned();
-  assert.deepEqual([planned.show, planned.has_figure, planned.amount, planned.targets], [true, true, '5400.00', '0.00']);
-  assert.equal(planned.line, 'Expected income £6,400 − commitments £1,000. No target applies to November 2026 yet.');
+  assert.deepEqual([planned.show, planned.has_figure, planned.amount, planned.budget, planned.targets], [true, true, '5400.00', '1000.00', '0.00']);
+  assert.equal(planned.line, 'Expected income £6,400 − budget £1,000 = £5,400.');
   assert.equal(planned.amount, p.figures().left);
+  // Nothing owed and nothing repaid: no figure and no line for debts.
+  const data = p.view('view_budget', { month: MONTH });
+  assert.deepEqual([data.figures.map(one => one.key), data.groups.map(group => group.key)], [['income', 'budget', 'planned'], ['housing']]);
+  // Pay alone: the strip says where to start.
+  const q = plan(); q.salary();
+  assert.deepEqual([q.view('view_budget', { month: MONTH }).figures[1].text, q.view('view_budget', { month: MONTH }).figures[1].note], ['£0', 'set the first target above']);
 });
 
 test('with no expected income there is no figure, only a sentence that points to Recurring', () => {
@@ -124,7 +176,7 @@ test('with nothing planned at all the card is not shown, and the rest of Budget 
   assert.deepEqual([data.title, data.groups, data.beneficiaries.rows], ['Budget', [], []]);
 });
 
-test('a plan that does not cover itself is negative and red; one that does is never coloured', () => {
+test('a plan that does not cover itself is negative and red; one that leaves something is green, one that leaves nothing is neither', () => {
   const p = plan();
   p.salary({ amount: '900' }); p.rent(); p.target('groceries', '250');
   const planned = p.planned();
@@ -138,9 +190,9 @@ test('the month decides: a target or a recurring transaction that does not reach
   const p = plan();
   p.salary(); p.rent({ start_on: '2026-12-01' }); p.target('groceries', '250', '2026-12');
   // November: the rent has not started and the target does not apply yet.
-  assert.deepEqual([p.planned().amount, p.planned().commitments, p.planned().targets], ['6400.00', '0.00', '0.00']);
+  assert.deepEqual([p.planned().amount, p.planned().commitments, p.planned().budget], ['6400.00', '0.00', '0.00']);
   const december = p.planned('2026-12');
-  assert.deepEqual([december.amount, december.commitments, december.targets], ['5150.00', '1000.00', '250.00']);
+  assert.deepEqual([december.amount, december.commitments, december.budget], ['5150.00', '1000.00', '1250.00']);
   assert.deepEqual([december.income, december.commitments], [p.figures('2026-12').income, p.figures('2026-12').commitments]);
 });
 
@@ -823,5 +875,5 @@ test('the restore\u2019s tabs are every tab the job copies, in an order where a 
   assert.match(config, /const RESTORE_ALLOWED_PROPERTY = 'LEDGER_RESTORE_ALLOWED';/);
   assert.match(config, /const RESTORE_ALLOWED_VALUE {4}= 'yes';/);
   assert.match(config, /const RESTORE_CONFIRM_TEXT {5}= 'RESTORE LEDGER SHEET';/);
-  assert.match(config, /const APP_VERSION {5}= '1\.19';/);
+  assert.match(config, /const APP_VERSION {5}= '1\.20';/);
 });

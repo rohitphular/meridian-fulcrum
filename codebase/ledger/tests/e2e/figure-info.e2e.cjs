@@ -11,7 +11,7 @@ after(() => app?.stop());
 
 const FIGURES = `[...document.querySelectorAll('#view :is(.strip, .fig, .bud-side) details.how-i')]`;
 // How many figures of a screen have one, on the sample book.
-const EXPECTED = { home: 4, accounts: 1, budget: 4, recurring: 2, debts: 4, forecast: 1, explore: 1, insights: 1 };
+const EXPECTED = { home: 4, accounts: 1, budget: 3, recurring: 2, debts: 4, forecast: 1, explore: 1, insights: 1 };
 
 for (const [width, height] of [[1280, 800], [375, 812], [320, 640]]) {
   test(`at ${width}px every explanation can be opened and read whole, one at a time`, attempt(() => app, async () => {

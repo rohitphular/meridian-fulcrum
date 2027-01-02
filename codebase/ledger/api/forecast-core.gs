@@ -231,7 +231,7 @@ function viewForecast_(params) {
       ],
       how: screenHow_(bare ? [] : [
         'It starts from what each account holds now and adds every recurring transaction still to come, and anything already entered with a later date.',
-        'Everyday spending is an estimate: what is left of each budget target that has no recurring transaction, spread over the days of its month. What card repayments already pay for is not counted twice.',
+        'Everyday spending is an estimate: what is left of each budget target once its bills are taken out, spread over the days of its month.',
         'The extra for debts goes on the ' + ordinal_(planChosen_().day) + ', the day set on Budget. A loan\u2019s repayments stop when it is clear, and a recurring transaction at its end date.',
         'What is bought on a card counts when the card is paid. One that is overdue counts today.',
         'An account is short when a day ends below zero. Warnings look ' + FORECAST_ALERT_DAYS + ' days ahead.',

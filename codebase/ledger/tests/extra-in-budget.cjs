@@ -34,12 +34,13 @@ test('the extra is a line of its own on Budget, taken off Planned surplus from t
   assert.deepEqual([now.planned.amount, now.extra.text, now.extra.line, now.extra.edit, now.extra.value], ['1600.00', '', 'Nothing set. Any amount clears the debts sooner.', 'Set', '']);
   assert.equal(w.extra('300').message, 'Extra for debts: \u00a3300 on the 15th of each month.');
   now = w.budget('2026-12');
-  assert.deepEqual([now.planned.amount, now.planned.extra, now.planned.targets, now.extra.text, now.extra.line, now.extra.edit], ['1300.00', '300.00', '400.00', '\u00a3300.00', 'on the 15th \u00b7 on top of the repayments \u00b7 goes to Card first', 'Change']);
-  assert.equal(now.planned.line, 'Expected income \u00a32,000 \u2212 commitments \u00a30 \u2212 targets \u00a3400 \u2212 extra for debts \u00a3300.');
-  assert.match(now.figures[0].note, /targets \u2212 extra$/);
-  // It is no spending and no target: nothing in the list, or in the targets, is about it.
-  assert.equal(JSON.stringify(now.groups).includes('debt'), false);
-  assert.equal(now.figures.find(one => one.key === 'targets').amount, '400.00');
+  assert.deepEqual([now.planned.amount, now.planned.extra, now.planned.budget, now.extra.text, now.extra.line, now.extra.edit], ['1300.00', '300.00', '400.00', '\u00a3300.00', 'on the 15th \u00b7 on top of the repayments \u00b7 goes to Card first', 'Change']);
+  assert.equal(now.planned.line, 'Expected income \u00a32,000 \u2212 budget \u00a3400 \u2212 debt repayments \u00a3300 = \u00a31,300.');
+  // In the sum it is with the debt repayments (1.20), and it ends the list with them; it is no spending and no target.
+  assert.deepEqual(now.figures.map(one => one.text), ['\u00a32,000', '\u00a3400', '\u00a3300', '\u00a31,300']);
+  assert.equal(now.figures[2].note, '\u00a3300 extra included');
+  assert.deepEqual(now.groups.map(group => [group.key, group.target]), [['food', '400.00'], ['debts', '300.00']]);
+  assert.deepEqual(now.groups[1].rows.map(row => [row.name, row.end_text, row.cells.detail]), [['Extra for debts', '\u00a3300 to pay', 'on the 15th']]);
   // 1,000 at 300 a month is four months: December to March.
   assert.deepEqual(['2026-11', '2027-03', '2027-04'].map(month => { const view = w.budget(month); return [view.planned.amount, view.extra?.line ?? null]; }),
     [['1600.00', null], ['1300.00', 'on the 15th \u00b7 on top of the repayments \u00b7 goes to Card first'], ['1600.00', 'The debts are clear by Mar 2027, so nothing is set aside.']]);

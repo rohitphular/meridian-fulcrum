@@ -5,11 +5,12 @@
 // is no spending and no target: a line of its own, taken off Planned surplus.
 // =============================================================================
 
-// { amount, row }: what is set aside in `month`, in the display currency, and
+// { amount, left, day, row }: what is set aside in `month`, in the display currency, what
+// of it is still to pay, the day it goes, and
 // the line as the screen draws it. A month that has passed has neither, and a
 // book with nothing owed has no line until an amount is set.
 function budgetExtra_(month, display, today, money, noRate) {
-  const none = { amount: 0, row: null };
+  const none = { amount: 0, left: 0, day: 0, row: null };
   if (month < today.slice(0, 7)) return none;
   const plan = debtPlan_(readAccounts_(), readRecurring_(), planChosen_(), display, today, true), chosen = plan.chosen, extra = chosen.extra;
   if (chosen.unrated !== '') noRate[chosen.unrated] = true;
@@ -25,7 +26,7 @@ function budgetExtra_(month, display, today, money, noRate) {
     : over ? 'The debts are clear by ' + monthOption_(clear).short_label + ', so nothing is set aside.'
     : screenFacts_(['on the ' + ordinal_(chosen.day), 'on top of the repayments', 'goes to ' + first + ' first']);
   return {
-    amount: amount,
+    amount: amount, left: month === plan.month ? Math.min(amount, plan.toPay) : amount, day: chosen.day,
     row: {
       title: 'Extra for debts', icon: 'flag', line: line, text: amount > 0 ? money(amount, display) : extra === 0 ? '' : BUDGET_DASH, amount: amountText_(amount),
       label: 'Extra each month (' + display + ')', value: extra === 0 ? '' : fieldText_(extra), day_label: 'Day of the month', day: String(chosen.day), hint: 'Leave the amount empty for none.',

@@ -112,8 +112,11 @@ function addsDebtCost_(category, from, cardLike) {
 }
 
 // What `month` expects from the recurring transactions, as the Recurring
-// screen counts it: income, commitments (spending and debt repayments), and
-// the spending subcategories that have a commitment (`committed`). A
+// screen counts it: income, commitments (spending and debt repayments), the
+// spending subcategories that have a commitment (`committed`), the days of each
+// (`bills`: { subcategory: [date] }) and the debts that are repaid
+// (`repayments`: [{ id, days: [{ row, date, worth }], covered }], `covered` the
+// part left out because it is spending already). A
 // repayment to a card is a commitment only for the part that recurring
 // spending on that card does not cover (cardRepayments_): `cards` is the part
 // left out, `cardsCounted` the part inside `commitments`, each with the words
@@ -131,7 +134,7 @@ function monthPlan_(month, inPlan) {
   const display = settingValue_('display_currency');
   const cardLike = spendableDebtSubtypes_();
   let income = 0, commitments = 0, count = 0;
-  const committed = {}, repaidBy = {}, spentBy = {}, loanRepaidBy = {}, costBy = {};
+  const committed = {}, bills = {}, daysOf = {}, repaidBy = {}, spentBy = {}, loanRepaidBy = {}, costBy = {};
   readRecurring_().forEach(function(row) {
     const key = textOf_(row.subcategory_key);
     const category = Object.prototype.hasOwnProperty.call(categories, key) ? categories[key] : null;
@@ -148,7 +151,8 @@ function monthPlan_(month, inPlan) {
       if (kind === INCOME_KIND) income += inPlan(amount, currency);
       if (key === RECURRING_DEBT_REPAYMENT && isSpendableDebt_(to, cardLike)) repaidBy[String(to.id)] = (repaidBy[String(to.id)] || 0) + inPlan(amount, currency);
       else if (kind === SPENDING_KIND || key === RECURRING_DEBT_REPAYMENT) commitments += inPlan(amount, currency);
-      if (kind === SPENDING_KIND) committed[key] = (committed[key] || 0) + inPlan(amount, currency);
+      if (kind === SPENDING_KIND) { committed[key] = (committed[key] || 0) + inPlan(amount, currency); bills[key] = (bills[key] || []).concat(date); }
+      if (key === RECURRING_DEBT_REPAYMENT && to !== null) daysOf[String(to.id)] = (daysOf[String(to.id)] || []).concat({ row: row, date: date, worth: inPlan(amount, currency) });
       if (kind === SPENDING_KIND && isSpendableDebt_(from, cardLike)) spentBy[String(from.id)] = (spentBy[String(from.id)] || 0) + inPlan(amount, currency);
       if (key === RECURRING_DEBT_REPAYMENT && to !== null && !isSpendableDebt_(to, cardLike)) loanRepaidBy[String(to.id)] = (loanRepaidBy[String(to.id)] || 0) + inPlan(amount, currency);
       if (addsDebtCost_(category, from, cardLike)) costBy[String(from.id)] = (costBy[String(from.id)] || 0) + inPlan(amount, currency);
@@ -156,7 +160,12 @@ function monthPlan_(month, inPlan) {
   });
   const split = cardRepayments_(repaidBy, spentBy, accountOf);
   const costRepaid = costRepayments_(loanRepaidBy, costBy);
+  const coveredOf = function(id) {
+    const card = Object.prototype.hasOwnProperty.call(repaidBy, id), all = roundMoney_((card ? repaidBy : loanRepaidBy)[id]);
+    return Math.min(all, roundMoney_((card ? spentBy : costBy)[id] || 0));
+  };
   return {
+    bills: bills, repayments: Object.keys(daysOf).map(function(id) { return { id: id, name: textOf_(accountOf[id].name), days: daysOf[id], covered: coveredOf(id) }; }),
     income: roundMoney_(income), commitments: roundMoney_(commitments + split.counted - costRepaid), costRepaid: costRepaid, cards: split.cards, cardsWords: split.words,
     cardsCounted: split.counted, cardsCountedWords: split.countedWords, committed: committed, count: count,
   };

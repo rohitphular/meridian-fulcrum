@@ -6,96 +6,122 @@
 
 // ── Planned surplus ───────────────────────────────────────────────────────────
 
-// Planned surplus for `month`: expected income − commitments − the targets
-// of everything that is not already a commitment − the extra for debts
-// (`extra`, budgets-extra.gs, 1.5).
-//   expected income, commitments — what Recurring expects in that month. A
-//             repayment to a card is one only for the part that recurring
-//             spending on that card does not cover, and a repayment to any
-//             other debt only for what is over the recurring interest and
-//             fees added to that debt (monthPlan_)
-//   targets — the targets in force in that month; a subcategory that also has
-//             a recurring transaction in the month is counted once, as the
-//             commitment. A card repayment that is a commitment pays for
-//             things no recurring transaction expects, and those are what the
-//             targets plan for: so that much of the targets is taken to be
-//             bought on the cards and is not counted a second time. Which
-//             account a target is spent from is not known; the note says what
-//             was assumed.
+// Planned surplus for `month` is one subtraction (1.20):
+//   expected income − the budget − debt repayments
+//   income    what Recurring expects to come in
+//   budget    every subcategory's target, bills included. Where Recurring
+//             expects more than the target, or there is no target, the bills
+//             count instead: that money goes whatever the target says
+//   debts     the recurring repayments, and the extra for debts (`extra`,
+//             budgets-extra.gs). A repayment is left out as far as it pays
+//             recurring spending on that card, or recurring interest and fees
+//             added to that debt: that is in the budget already (monthPlan_)
+// Everyday spending on a card is not guessed at: a repayment clears what is
+// owed, and what is bought on the card adds to it.
 // Every amount is converted as everywhere else in the app: at the rate of the
 // day, and when that day has none, the latest one before it (rateOn_). For a
 // plan the day is today, so its income and commitments equal Recurring's.
-// With no expected income there is no figure, only a sentence; with nothing
-// planned at all the card is not shown.
-// `budgets` are the rows of readBudgets_; `noRate` collects currencies
-// that have no rate.
-function plannedSurplus_(month, monthLabel, budgets, categories, display, today, money, noRate, extra) {
-  const inPlan = function(amount, currency) {
-    try {
-      return roundMoney_(convert_(amount, currency, display, today));
-    } catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return 0; }
-  };
-  const plan = monthPlan_(month, inPlan);
-  let targets = 0, counted = 0;
-  const twice = [];
-  budgets.forEach(function(budget) {
-    if (!budgetCovers_(budget, month)) return;
-    counted++;
-    // A target covers everything spent in its subcategory, the recurring
-    // transactions included: what is still to count is the rest of it.
-    const target = inPlan(roundMoney_(Number(budget.row.amount) || 0), textOf_(budget.row.currency_code));
-    const committed = Object.prototype.hasOwnProperty.call(plan.committed, budget.key) ? roundMoney_(plan.committed[budget.key]) : 0;
-    if (committed > 0) twice.push(Object.prototype.hasOwnProperty.call(categories, budget.key) ? textOf_(categories[budget.key].subcategory_value) : budget.key);
-    targets += Math.max(0, roundMoney_(target - committed));
+// With no expected income there is no surplus, only a sentence; with nothing
+// planned at all there is nothing to show.
+// `targetOf` is { subcategory: its target in the display currency };
+// `noRate` collects currencies that have no rate.
+function budgetPlan_(month, monthLabel, targetOf, display, today, money, noRate, extra) {
+  const plan = monthPlan_(month, function(amount, currency) {
+    try { return roundMoney_(convert_(amount, currency, display, today)); }
+    catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; return 0; }
   });
-  // What the card repayments in commitments already pay for.
-  const onCards = Math.min(roundMoney_(targets), plan.cardsCounted);
-  targets = roundMoney_(targets - onCards);
-  const surplus = roundMoney_(plan.income - plan.commitments - targets - extra);
+  const has = function(map, key) { return Object.prototype.hasOwnProperty.call(map, key); };
+  // What each subcategory is counted at, and the bills in it.
+  const countedOf = {}, billsOf = {}, over = [];
+  let budget = 0, targets = 0, bills = 0;
+  Object.keys(plan.committed).forEach(function(key) { billsOf[key] = roundMoney_(plan.committed[key]); });
+  Object.keys(targetOf).concat(Object.keys(billsOf).filter(function(key) { return !has(targetOf, key); })).forEach(function(key) {
+    const target = has(targetOf, key) ? targetOf[key] : 0, billed = has(billsOf, key) ? billsOf[key] : 0;
+    countedOf[key] = Math.max(target, billed);
+    if (has(targetOf, key) && billed > target) over.push(key);
+    budget += countedOf[key]; targets += target; bills += billed;
+  });
+  budget = roundMoney_(budget); targets = roundMoney_(targets); bills = roundMoney_(bills);
+  const repaid = roundMoney_(plan.commitments - bills), debts = roundMoney_(repaid + extra);
+  const surplus = roundMoney_(plan.income - budget - debts);
   const tidy = function(amount) { return budgetMoney_(money, amount, display); };
   const hasFigure = plan.income > 0;
-  const symbols = {};
-  readLookup_('currencies').forEach(function(row) { symbols[textOf_(row.currency_code)] = textOf_(row.symbol); });
-  const notes = [];
-  if (hasFigure && twice.length > 0) {
-    notes.push(twice.length === 1 ? twice[0] + ': the recurring amount is a commitment, and only the rest of its target is counted.'
-      : twice.slice(0, -1).join(', ') + ' and ' + twice[twice.length - 1] + ': the recurring amounts are commitments, and only the rest of each target is counted.');
-  }
-  // Repayments to cards (monthPlan_): say what was counted, and as what.
-  if (hasFigure && plan.cards > 0) notes.push(tidy(plan.cards) + ' to ' + plan.cardsWords + ' is left out: recurring spending on them is already a commitment.');
-  if (hasFigure && plan.cardsCounted > 0) {
-    notes.push(tidy(plan.cardsCounted) + ' to ' + plan.cardsCountedWords + ' is a commitment'
-      + (onCards > 0 ? ', and ' + tidy(onCards) + ' of the targets is bought on them, so it is counted once.' : ': no recurring spending covers it.'));
-  }
-  // Repayments that pay recurring interest and fees added to a debt (monthPlan_).
-  if (hasFigure && plan.costRepaid > 0) notes.push(tidy(plan.costRepaid) + ' of repayments pays interest and fees already counted as a commitment.');
+  const covered = roundMoney_(plan.cards + plan.costRepaid);
   return {
-    show:        counted > 0 || plan.count > 0 || extra > 0,
-    title:       'Planned surplus',
-    has_figure:  hasFigure,
-    amount:      hasFigure ? amountText_(surplus) : '',
-    // A summary figure: whole units.
-    text:        hasFigure ? money(surplus, display, 0) : '',
-    // Red only when the plan does not cover itself.
-    tone:        hasFigure && surplus < 0 ? 'neg' : '',
-    income:      amountText_(plan.income),
-    commitments: amountText_(plan.commitments),
-    // Expected repayments to cards: `cards` is in no figure here,
-    // `cards_counted` is inside commitments, and `targets_on_cards` is the part
-    // of the targets left out because those repayments pay for it. The note
-    // says each.
-    cards:            amountText_(plan.cards),
-    cards_counted:    amountText_(plan.cardsCounted),
-    targets_on_cards: amountText_(onCards),
-    targets:     amountText_(targets),
-    extra:       amountText_(extra),
-    // How it was worked out, or why there is no figure.
-    line:        !hasFigure ? 'No income is expected in ' + monthLabel + ', so there is no planned surplus yet. Add your pay on Recurring.'
-      : 'Expected income ' + tidy(plan.income) + ' \u2212 commitments ' + tidy(plan.commitments)
-        + (counted === 0 ? '' : ' \u2212 targets ' + tidy(targets)) + (extra > 0 ? ' \u2212 extra for debts ' + tidy(extra) : '')
-        + '.' + (counted === 0 ? ' No target applies to ' + monthLabel + ' yet.' : ''),
-    note:        notes.join(' '),
+    plan: plan, countedOf: countedOf, billsOf: billsOf, over: over,
+    planned: {
+      show:        Object.keys(targetOf).length > 0 || plan.count > 0 || extra > 0,
+      title:       'Planned surplus',
+      has_figure:  hasFigure,
+      amount:      hasFigure ? amountText_(surplus) : '',
+      // A summary figure: whole units.
+      text:        hasFigure ? money(surplus, display, 0) : '',
+      // Red when the plan does not cover itself.
+      tone:        !hasFigure || surplus === 0 ? '' : surplus < 0 ? 'neg' : 'pos',
+      income:      amountText_(plan.income),
+      // What Recurring calls Commitments: the bills, and the repayments without the extra.
+      commitments: amountText_(plan.commitments),
+      budget:      amountText_(budget),
+      targets:     amountText_(targets),
+      bills:       amountText_(bills),
+      debts:       amountText_(debts),
+      extra:       amountText_(extra),
+      // How it was worked out, to the penny, or why there is no figure.
+      line:        !hasFigure ? 'No income is expected in ' + monthLabel + ', so there is no planned surplus yet. Add your pay on Recurring.'
+        : 'Expected income ' + tidy(plan.income) + ' \u2212 budget ' + tidy(budget) + (debts > 0 ? ' \u2212 debt repayments ' + tidy(debts) : '') + ' = ' + tidy(surplus) + '.',
+      note:        hasFigure && covered > 0 ? tidy(covered) + ' of repayments pays for spending, interest or fees that are in the budget already, so it is not taken off twice.' : '',
+    },
   };
+}
+
+// The bills of one subcategory in words: 'Bill £216.00 on the 1st',
+// '3 bills, £72.28 on the 10th', '2 bills, £357.74'. `days` are their dates.
+function budgetBillsText_(days, amount, exact) {
+  const alike = days.every(function(day) { return day === days[0]; });
+  return (days.length === 1 ? 'Bill ' : days.length + ' bills, ') + exact(amount) + (alike ? ' on the ' + ordinal_(Number(days[0].slice(8, 10))) : '');
+}
+
+// The debts as the last category of the list (1.20): what the month repays,
+// from Recurring, and the extra. It is no spending and no target, so it is in
+// none of the month's other figures. What is paid is what a transaction stands
+// for (occurrenceBook_), at the amount that was paid; what is left is what is
+// still expected. `extra` is budgetExtra_'s. Null when nothing is repaid.
+function budgetDebts_(plan, extra, exact, whole, pace, inPlan) {
+  const book = occurrenceBook_(readRecurring_()), currencyOf = {};
+  readAccounts_().forEach(function(row) { currencyOf[String(row.id)] = textOf_(row.currency_code); });
+  const line = function(key, name, target, paid, left, detail) {
+    const used = paid + left > 0 ? paid / (paid + left) * 100 : 0, end = left > 0 ? whole(left) + ' to pay' : 'paid';
+    return {
+      key: key, name: name, badge: '', over: false, has_target: true,
+      spent: amountText_(paid), spent_text: exact(paid), target: amountText_(target), left: amountText_(left), total: amountText_(paid), rest: '0.00', rest_text: '',
+      of_text: 'of ' + exact(target), left_text: exact(left) + ' left', total_text: exact(paid), bar_percent: used.toFixed(2),
+      short: exact(paid) + ' of ' + exact(target), end_text: end, line: exact(paid) + ' of ' + exact(target) + ' \u00b7 ' + end,
+      cells: { detail: detail, target: exact(target), spent: exact(paid), left: exact(left) },
+      bar: screenBar_(used, '', 'Share of the month\u2019s repayments paid; the line is how much of the month has gone', (pace * 100).toFixed(2)),
+    };
+  };
+  const rows = plan.repayments.map(function(debt) {
+    let all = 0, open = 0, paid = 0;
+    debt.days.forEach(function(day) {
+      const found = book.of(day.row, day.date);
+      // One that may be recorded already is taken as paid, as Forecast takes it; a second payment to the debt is not it.
+      const paidBy = found.transaction !== null ? found.transaction : found.possible !== null && !isExtraRepayment_(day.row, day.date, found.possible) ? found.possible : null;
+      all += day.worth;
+      if (paidBy === null) open += day.worth;
+      else paid += inPlan(paidBy.from_amount, currencyOf[textOf_(paidBy.from_account_id)]);
+    });
+    const target = roundMoney_(all - debt.covered), left = Math.min(target, roundMoney_(open));
+    const days = debt.days.map(function(day) { return day.date; }).filter(function(date, i, list) { return list.indexOf(date) === i; }).sort();
+    return { target: target, left: left, paid: debt.covered > 0 ? roundMoney_(target - left) : roundMoney_(paid), id: debt.id, name: debt.name,
+      detail: screenFacts_([days.length === 1 ? 'on the ' + ordinal_(Number(days[0].slice(8, 10))) : countText_(debt.days.length, 'payment', 'payments'), debt.covered > 0 ? exact(debt.covered) + ' more is in the budget' : '']) };
+  }).filter(function(debt) { return debt.target > 0; });
+  if (extra.amount > 0) rows.push({ target: extra.amount, left: extra.left, paid: roundMoney_(extra.amount - extra.left), id: 'extra', name: 'Extra for debts', detail: 'on the ' + ordinal_(extra.day) });
+  if (rows.length === 0) return null;
+  const sum = function(name) { return roundMoney_(rows.reduce(function(total, row) { return total + row[name]; }, 0)); };
+  const sent = line('debts', 'Debt repayments', sum('target'), sum('paid'), sum('left'), 'From Recurring');
+  sent.icon = 'card'; sent.alert = null;
+  sent.rows = rows.sort(function(a, b) { return b.target - a.target || (a.name < b.name ? -1 : 1); }).map(function(row) { return line('debt-' + row.id, row.name, row.target, row.paid, row.left, row.detail); });
+  return sent;
 }
 
 // What was spent for each beneficiary over the whole history, as the

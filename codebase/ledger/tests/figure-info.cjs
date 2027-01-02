@@ -39,17 +39,18 @@ test('Safe to spend and Planned surplus each say what they are made of, and name
   assert.match(home.safe.info.lines[2], /everyday spending are not taken off/);
   assert.match(home.safe.info.lines[3], /^Planned surplus on Budget is another figure/);
   const planned = infoOf(budget.figures, 'planned');
-  assert.equal(planned.lines[0], 'Expected income \u00a32,000 \u2212 commitments \u00a3800 \u2212 targets \u00a3400.');
+  assert.equal(planned.label, 'About Planned surplus', 'without the sign of the sum');
+  assert.equal(planned.lines[0], 'Expected income \u00a32,000 \u2212 budget \u00a31,100 \u2212 debt repayments \u00a3100 = \u00a3800.');
   assert.ok(planned.lines.some(line => line.includes('Safe to spend on Home')));
   // With the extra set, both take it off and say so.
   w.ok('save_debt_plan', { change: 'extra', value: '300' });
   assert.equal(w.get('view_home').safe.info.lines[0], 'What is in Bank now, less what goes out before pay on 28 Dec, less the extra for debts.');
   assert.deepEqual([debtFree(home), debtFree(w.get('view_home'))], ['what you pay now.', 'what you pay now and the extra.']);
-  assert.match(infoOf(w.get('view_budget').figures, 'planned').lines[0], /\u2212 extra for debts \u00a3300\.$/);
+  assert.match(infoOf(w.get('view_budget').figures, 'planned').lines[0], /\u2212 debt repayments \u00a3400 = \u00a3500\.$/);
 });
 
 test('the first line of Safe to spend follows how it was worked out: more than one account, money coming in first, and short', () => {
-  const ctx = world().runtime.ctx, said = state => plain(ctx.safeInfo_({ names: ['Bank'], before: 'pay on 28 Dec', short: false, later: false, into: 0, extra: 0, ...state }))[0];
+  const ctx = world().runtime.ctx, said = state => plain(ctx.safeInfo_({ names: ['Bank'], before: 'pay on 28 Dec', short: false, later: false, into: 0, extra: 0, need: '', ...state }))[0];
   assert.equal(said({ names: ['Bank', 'Other'] }), 'What is in your 2 everyday accounts now, less what goes out before pay on 28 Dec.');
   assert.equal(said({ later: true }), 'The lowest Bank will hold before pay on 28 Dec, once each payment has gone out.');
   assert.equal(said({ into: 20, extra: 5 }), 'The lowest Bank will hold before pay on 28 Dec, once each payment has gone out, less the extra for debts.');
@@ -61,7 +62,7 @@ test('every figure that is worked out from others is explained, and a plain coun
   const shared = { left_over: home.left_over, net_worth: home.net_worth, debt: home.debt };
   for (const [name, one] of Object.entries(shared)) assert.ok(one.info.lines.length > 0, name);
   const expected = {
-    view_budget: { planned: 1, spent: 1, targets: 1, pace: 0 }, view_recurring: { income: 0, commitments: 1, left: 1 },
+    view_budget: { income: 0, budget: 1, debts: 0, planned: 1 }, view_recurring: { income: 0, commitments: 1, left: 1 },
     view_debts: { owed: 1, monthly: 1, to_pay: 1, cost: 1 }, view_forecast: { end: 1, now: 0, change: 0 }, view_explore: { total: 1 },
   };
   const all = [home.safe, ...Object.values(shared), w.get('view_accounts').net_worth, w.get('view_budget').split];
@@ -79,7 +80,7 @@ test('every figure that is worked out from others is explained, and a plain coun
   const infos = all.filter(one => one.info !== undefined);
   assert.ok(infos.length >= 25, String(infos.length));
   for (const one of infos) {
-    assert.equal(one.info.label, 'About ' + (one.label ?? one.title));
+    assert.equal(one.info.label, 'About ' + (one.label ?? one.title).replace(/^[\u2212=] /, ''));
     assert.ok(one.info.lines.length >= 1 && one.info.lines.length <= 5, one.info.label);
     for (const line of one.info.lines) assert.ok(line.length <= 190 && /^[A-Z\u00a3].*\.$/.test(line) && !/undefined|NaN|null|\.\.|  /.test(line), `${one.info.label}: ${line}`);
   }

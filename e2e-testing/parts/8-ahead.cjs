@@ -108,7 +108,7 @@ module.exports = (steps, me) => {
     await me.says('#view h1', 'Budget');
     await me.look('Budget, the extra for debts in hand');
     await me.send('#budExtraSave');
-    await me.shows('#budRoot', ['Extra for debts', '\u00a3400.00', 'goes to Test Loan first']);
+    await me.shows('#budRoot', ['Extra for debts', '\u00a3400.00', 'goes to Test Loan first', '\u2212 Debt repayments', '\u00a3400 extra included']);
     await me.look('Budget, the extra for debts');
     await me.open('home');
     // It goes on the 15th, or today when that has been: always before this pay (1.16).

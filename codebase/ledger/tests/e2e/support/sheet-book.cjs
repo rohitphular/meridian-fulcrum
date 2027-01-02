@@ -176,12 +176,31 @@ function sheetBook(tabs, { today, display = 'GBP' }) {
     return row === undefined ? null : converted(num(row.amount), String(row.currency_code), today);
   };
 
+  // What Recurring expects to be spent in a subcategory in a month, in the display currency at today's rate: one that
+  // is on, on each of its days between its start and its end, except a day that was skipped.
+  const skips = new Set(live(tabs.recurring_skips ?? []).map(row => `${row.recurring_id} ${dayOf(row.occurs_on ?? row.skipped_on ?? row.date)}`));
+  const bills = (subcategoryKey, key) => {
+    const last = new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0)).getUTCDate();
+    let total = 0;
+    for (const row of live(tabs.recurring_transactions)) {
+      if (row.subcategory_key !== subcategoryKey || !['true', '1'].includes(String(row.is_active).toLowerCase())) continue;
+      for (let n = 1; n <= last; n++) {
+        const day = `${key}-${String(n).padStart(2, '0')}`, month = Number(key.slice(5, 7)), from = Number(row.month_of_year);
+        if (day < dayOf(row.start_on) || (String(row.end_on) !== '' && day > dayOf(row.end_on)) || skips.has(`${row.id} ${day}`)) continue;
+        const weekday = (new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7 + 1, onDay = n === Math.min(Number(row.day_of_month), last);
+        const falls = { weekly: weekday === Number(row.day_of_week), monthly: onDay, quarterly: onDay && (month - from + 12) % 3 === 0, yearly: onDay && month === from }[row.frequency];
+        if (falls) total += converted(num(row.amount), account(row.from_account_id).currency, today);
+      }
+    }
+    return total;
+  };
+
   // Interest and fees so far on a debt: cost-of-debt spending from the debt itself, or to a payee tied to it.
   const costSoFar = debt => sum(entries.filter(row => row.kind === 'spending' && row.categoryKey === COST_OF_DEBT && (row.from === debt.id || payees.get(row.payeeId)?.linked_account_id === debt.id))
     .map(row => converted(row.out, account(row.from).currency, row.day, debt.currency)));
 
   const months = [...new Set(entries.map(row => row.day.slice(0, 7)))].sort();
-  return { accounts, open, account, named, entries, balance, value, worth, groups, netWorth, owed, debts, month, between, months, target, costSoFar, converted, categories, payees, people };
+  return { accounts, open, account, named, entries, balance, value, worth, groups, netWorth, owed, debts, month, between, months, target, bills, costSoFar, converted, categories, payees, people };
 }
 
 module.exports = { readSheets, sheetBook };

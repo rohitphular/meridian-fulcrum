@@ -150,6 +150,8 @@ function safeToSpend_(accounts, recurring, display, today, money, plan) {
   const dayName = function(day) { return shortDay_(day).split(' ').slice(0, 2).join(' '); };
   const named = payDay !== '' ? 'pay on ' + dayName(payDay) : 'the end of ' + monthOption_(today.slice(0, 7)).label.split(' ')[0];
   const names = choices.accounts.map(function(row) { return textOf_(row.name); });
+  // What the budget has for everyday spending until then, as Forecast takes it off (1.20). Said only when this is less.
+  const need = payDay === '' ? 0 : everydayNeed_(accounts, recurring, display, today, days), lacking = short ? 0 : Math.round(need - roundMoney_(low - aside));
   const card = {
     title: 'Safe to spend', icon: SAFE_ICON, go: SAFE_GO, go_label: 'Open Forecast',
     amount: amountText_(spare), text: whole(spare), tone: short ? 'neg' : '',
@@ -162,10 +164,10 @@ function safeToSpend_(accounts, recurring, display, today, money, plan) {
       .concat(aside === 0 ? [] : [{ key: 'extra', label: 'Extra for debts', text: money(-aside, display), note: aside < extra ? 'of ' + money(extra, display) : extras.days.map(dayName).join(' and ') }]),
     note: unrated.length > 0 ? 'There is no exchange rate for ' + unrated.join(', ') + ', so those amounts are left out.'
         : found.unsure.length > 0 ? found.unsure.join(', ') + (found.unsure.length === 1 ? ' may be recorded already, so it is not counted.' : ' may be recorded already, so they are not counted.') : '',
-    hint: choices.pay === null ? 'Add your pay to Recurring and this runs to your next pay day.' : '',
+    hint: choices.pay === null ? 'Add your pay to Recurring and this runs to your next pay day.' : lacking > 0 ? whole(lacking) + ' less than your everyday budget needs until then.' : '',
   };
   if (choices.pay === null) card.hint_link = { label: 'Open Recurring', icon: RECURRING_ICON, section: 'recurring' };
-  return explained_(card, safeInfo_({ names: names, before: named, short: short, later: later, into: into, extra: aside }));
+  return explained_(card, safeInfo_({ names: names, before: named, short: short, later: later, into: into, extra: aside, need: need > 0 ? whole(need) : '' }));
 }
 
 // The two rows of Settings → Preferences: which accounts, and which income.

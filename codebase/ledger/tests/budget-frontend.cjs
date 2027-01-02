@@ -118,7 +118,7 @@ test('the page from a real answer: the title and its line, the set-target row, c
   // A category line, then its subcategories indented: one table of records (0.46), every row amount to two decimals.
   const list = html.split('<div class="two bud-two"><div class="card">')[1].split('<div class="bud-side">')[0];
   assert.match(list, /^<div class="card-h"><h2>By category<\/h2><button type="button" class="link" id="budAll" aria-pressed="true">Close all<\/button><\/div>/);
-  assert.ok(list.replace(/^<div class="card-h">.*?<\/div>/, '').startsWith('<div class="list bud-list rt rt-budget"><div class="rt-head" aria-hidden="true"><span class="rt-head-b"><span>Category</span><span class="n">Target</span><span class="n">Spent</span><span class="n">Left</span></span><span class="rt-head-a"><span>Progress</span></span></div>'), list.slice(0, 400));
+  assert.ok(list.replace(/^<div class="card-h">.*?<\/div>/, '').startsWith('<div class="list bud-list rt rt-budget"><div class="rt-head" aria-hidden="true"><span class="rt-head-b"><span>Category</span><span class="n">Budget</span><span class="n">Spent</span><span class="n">Left</span></span><span class="rt-head-a"><span>Progress</span></span></div>'), list.slice(0, 400));
   const phone = text(list.replace(/^<div class="card-h">.*?<\/div>/, '').replace(/<div class="rt-head[\s\S]*?<\/div>/, '').replace(/<div class="rt-c[^"]*">[\s\S]*?<\/div>/g, ''));
   assert.equal(phone, 'Food £192.00 of £270.00 Another £31.50 was spent here on subcategories with no target: £223.50 in all. £78 left Groceries £180.00 of £250.00 £70 left Eating out Discretionary 13% of spending £32 '
     + 'Takeaway &amp; delivery Discretionary £12.00 of £0.00 £12 over Coffee &amp; snacks Discretionary £0.00 of £20.00 £20 left Alcohol &amp; tobacco 7% of spending £18 Alcohol Discretionary 7% of spending £18');
@@ -140,7 +140,7 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.ok(list.includes('<div class="t">Eating out <span class="badge b-neutral">Discretionary</span></div><div class="m">13% of spending</div>'));
   // Beside the list: the month's spending by necessity, and how far the month and its targets have gone.
   const side = noInfo(html.split('<div class="bud-side">')[1]);
-  assert.ok(text(side).startsWith('Essential and discretionary Essential £180.00 75% Discretionary £61.50 25% The month so far Month gone 63% day 19 of 30 Targets spent'), text(side).slice(0, 300));
+  assert.ok(text(side).startsWith('Essential and discretionary Essential £180.00 75% Discretionary £61.50 25% The month so far Month gone 63% day 19 of 30 Budget spent'), text(side).slice(0, 300));
   // By beneficiary: a two-line row each, largest first, then the note with the two totals.
   const people = html.split('<div class="card bud-people">')[1];
   assert.ok(people.startsWith('<div class="card-h"><h2>By beneficiary</h2></div><div class="list"><div class="row"><span class="chip ">'));
@@ -287,7 +287,7 @@ test('every value from the server is escaped, and the section holds no lists, ru
     for (const match of uses) assert.ok(match[1].includes('esc('), `${field}: ${match[0]}`);
   }
   // The shared pieces escape what they are given.
-  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'meterCard(d.split)', "meterCard(d.progress, 'wide-only')", 'cardHead(people.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'recordHead(d)', 'pageHead(d.title, d.sub, _openButton(d, b) + _copyButton(d.copy_action) + importButton(d.import_action), [], { how: d.how })', 'id="budHint">${esc(d.form.hint)}</p>', "warning(d.note, d.note_link)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'check', variant: 'primary' })"])
+  for (const use of ['badge(line.badge)', 'recordCells(line, columns)', 'progressBar(line.bar)', 'meterCard(d.split)', 'meterCard(d.progress)', 'warning(d.plan_note)', 'cardHead(people.title)', "statStrip(d.figures, { className: 'bud-figures' })", 'recordHead(d)', 'pageHead(d.title, d.sub, _openButton(d, b) + _copyButton(d.copy_action) + importButton(d.import_action), [], { how: d.how })', 'id="budHint">${esc(d.form.hint)}</p>', "warning(d.note, d.note_link)", "message('err', b.error)", 'emptyState(d.empty_icon, d.empty_text)', 'chip(person.icon)', "button(form.button, { id: 'budSet', iconName: 'check', variant: 'primary' })"])
     assert.ok(source.includes(use), use);
   // The words that are rules or lists are the server's.
   const code = source.replace(/^\s*\/\/.*$/gm, '');

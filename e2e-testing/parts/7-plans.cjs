@@ -94,25 +94,30 @@ module.exports = (steps, me) => {
       await me.look(`form budget ${what} ${amount}`);
       await me.send('#budSet');
     };
+    // This month's bills, as Recurring has them: what the budget is beside its targets.
+    await me.open('recurring'); await me.showMonth(0); await me.quiet();
+    const bills = await page.eval(`Number([...document.querySelectorAll('#recRoot .strip-i')].find(one => one.querySelector('dt').textContent.startsWith('Commitments')).querySelector('dd b').textContent.replace(/[^\\d.]/g, ''))`);
+    const budget = amount => `Budget \u00a3${amount.toLocaleString('en-GB')}`;
     await me.open('budget');
     await me.showMonth(1);
     await target('Groceries', '200', 'Made up');
     await me.told('Target for Groceries is \u00a3200 a month');
-    // 2,500 of pay, less rent 800, phone 15 and the target of 200.
-    await me.shows('#budRoot', ['Targets \u00a3200', '\u00a3120 of them spent', 'Planned surplus \u00a31,485', ...left('200.00', '120.40', '79.60'), 'Essential \u00a3970.40 94%', 'Discretionary \u00a360.00 6%', '\u00a3120.40 of \u00a3200.00', '\u00a3970.20 94%', '\u00a360.20 6%']);
+    // 2,500 of pay, less a budget of rent 800, phone 15 and the target of 200; nothing is repaid.
+    await me.shows('#budRoot', ['Income \u00a32,500', 'Budget \u00a31,015', 'bills included', '= Planned surplus', 'Planned surplus \u00a31,485', ...left('200.00', '120.40', '79.60'), 'Essential \u00a3970.40 94%', 'Discretionary \u00a360.00 6%', '\u00a3970.20 94%', '\u00a360.20 6%']);
     await me.look('budget');
     await target('Eating out', '50');
-    await me.shows('#budRoot', ['Targets \u00a3250', me.phone ? '\u00a310 over' : '\u00a310.00 over']);
+    await me.shows('#budRoot', ['Budget \u00a31,065', me.phone ? '\u00a310 over' : '\u00a310.00 over']);
     await target('Eating out', '');
     await me.told('Target removed');
-    await me.shows('#budRoot', ['Targets \u00a3200']);
+    await me.shows('#budRoot', ['Budget \u00a31,015']);
     await me.showMonth(0);
-    await me.shows('#budRoot', ['Targets \u00a3200', '\u00a330 of them spent', ...left('200.00', '30.00', '170.00')]);
+    await me.shows('#budRoot', [budget(bills + 200), ...left('200.00', '30.00', '170.00')]);
     // Taken away this month, and copied again from the last.
     await target('Groceries', '');
     await me.told('Target removed');
+    if (bills > 0) await me.shows('#budRoot', [budget(bills)]);
     await me.send('#budCopy');
-    await me.shows('#budRoot', ['Targets \u00a3200', ...left('200.00', '30.00', '170.00')]);
+    await me.shows('#budRoot', [budget(bills + 200), ...left('200.00', '30.00', '170.00')]);
   });
 
   steps.add('goals: one to save up, one to pay off; changed, closed, deleted and brought back', { needs: [BOOK] }, async () => {

@@ -35,7 +35,7 @@ const repay = (w, to, amount, fields = {}) => w.item({ name: 'Repay', subcategor
 const rows = (data, title) => data.days.flatMap(day => day.rows.filter(row => row.title === title).map(row => [day.day, row.amount_text]));
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.05, `${a} is not ${b}`);
 
-test('everyday spending: what is left of this month\u2019s targets over its last days, then each month\u2019s own; Safe to spend is not changed by it', () => {
+test('everyday spending: what is left of this month\u2019s targets over its last days, then each month\u2019s own; Safe to spend is not changed by it, and says so when it is less', () => {
   const w = world();
   pay(w); w.spend({});
   const safe = () => plain(saved(w.runtime.get({ action: 'view_home' })).safe);
@@ -46,23 +46,79 @@ test('everyday spending: what is left of this month\u2019s targets over its last
   near(Number(w.of(data, 'Harbour Bank').amount), 1000 - 20 + 1500 - 489.96);
   assert.deepEqual([data.everyday.line, data.everyday.amount_text, data.everyday.small_text], ['about £26 a day, from your budget', '\u2212£490', 'by 20 Jan 2027']);
   assert.equal(data.days.some(day => day.rows.some(row => row.title === 'Everyday spending')), false, 'an estimate is no bill in the list');
-  assert.deepEqual(safe(), before);
+  // Only its explanation knows of it: 290 of the 310 is for the 7 days before pay at 26.36, and there is more than that to spend.
+  const after = safe();
+  assert.deepEqual([after.amount, after.text, after.line, after.rows, after.hint], [before.amount, before.text, before.line, before.rows, '']);
+  assert.match(after.info.lines[2], /Your budget has \u00a3185 for them until then\.$/);
   // Over the target: nothing more this month, and the next starts afresh.
   w.spend({ from_amount: '400' });
   const over = w.view('30');
   assert.deepEqual([over.everyday.line, over.everyday.amount_text], ['about £10 a day from January, from your budget', '\u2212£200']);
 });
 
-test('nothing twice: a target with a recurring transaction is the bill alone, and what the card repayment pays for is not spent again', () => {
+test('nothing twice: a bill goes on its day and the rest of its target over the month; a card repayment takes nothing off it', () => {
   const w = world();
   pay(w);
-  w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '700', day_of_month: '2', start_on: '2027-01-01' });
+  const rent = w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '700', day_of_month: '2', start_on: '2027-01-01' });
   budget(w, 'rent', 700);
+  // All of December's target is left for its 11 days (no rent was due yet); in January the bill is the whole of it.
+  assert.equal(w.view('30').everyday.amount_text, '\u2212\u00a3700');
+  saved(w.post({ action: 'set_budget', subcategory_key: 'rent', amount: '', month: '2026-12' }));
+  budget(w, 'rent', 700, '2027-01');
   assert.equal(w.view('90').everyday, null);
+  // 31 more than the bill is a pound a day in January, and 31 over 28 days in February.
+  budget(w, 'rent', 731, '2027-01');
+  assert.equal(w.view('30').everyday.amount_text, '\u2212\u00a320');
   budget(w, 'groceries', 310, '2027-01');
-  assert.equal(w.view('30').everyday.line, 'about £10 a day from January, from your budget');
+  assert.equal(w.view('30').everyday.line, 'about \u00a311 a day from January, from your budget');
   repay(w, w.ids.card, 155);
-  assert.equal(w.view('30').everyday.line, 'about £5 a day from January, from your budget');
+  assert.equal(w.view('30').everyday.line, 'about \u00a311 a day from January, from your budget', 'what is bought on a card adds to what it is owed');
+  // A skipped bill does not go out, so its money is there to spend: 731 + 310 over 31 days.
+  saved(w.post({ action: 'skip_recurring', id: rent, date: '2027-01-02' }));
+  assert.equal(w.view('30').everyday.line, 'about \u00a334 a day from January, from your budget');
+});
+
+test('a bill that is still to go, other spending beside it, one that is paid, and one paid with a card: the rest of the target each time', () => {
+  const w = world();
+  pay(w);
+  const bill = w.item({ name: 'Power', subcategory_key: 'electricity', from_account_id: w.ids.bank, amount: '165', day_of_month: '23' });
+  budget(w, 'electricity', 220);
+  const daily = () => w.view('30').everyday.line;
+  // 220 − 165 = 55 over 11 days.
+  assert.equal(daily(), 'about \u00a35 a day, from your budget');
+  // 22 topped up: 33 over 11 days. The bill is still to come, and is not taken as covered by the 22.
+  w.spend({ subcategory_key: 'electricity', from_account_id: w.ids.saver, from_amount: '22' });
+  assert.equal(daily(), 'about \u00a33 a day, from your budget');
+  // Paid early: the same 33 are left, and the bill is no longer to come.
+  saved(w.spend({ subcategory_key: 'electricity', from_amount: '165', occurred_at: '2026-12-20T10:00', recurring_id: bill }));
+  assert.equal(daily(), 'about \u00a33 a day, from your budget');
+  assert.deepEqual(rows(w.view('30'), 'Power').filter(row => row[0] < '2027-01-01'), []);
+  // Paid with a card it takes nothing out of the bank, and the target still has it.
+  const c = world();
+  pay(c);
+  c.item({ name: 'Power', subcategory_key: 'electricity', from_account_id: c.ids.card, amount: '165', day_of_month: '23' });
+  budget(c, 'electricity', 220);
+  assert.equal(c.view('30').everyday.line, 'about \u00a35 a day, from your budget');
+  // Bills over the target leave nothing, never less than nothing.
+  budget(c, 'electricity', 100);
+  assert.equal(c.view('30').everyday, null);
+});
+
+test('Home says when what is safe to spend is less than the budget needs, and by how much: the same as Forecast finds', () => {
+  const w = world();
+  pay(w);
+  w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '900', day_of_month: '24' });
+  budget(w, 'rent', 900); budget(w, 'groceries', 330);
+  const home = () => plain(saved(w.runtime.get({ action: 'view_home' })).safe);
+  // 1,000 − 900 is 100; 30 a day for the 7 days to the 27th is 210.
+  assert.deepEqual([home().text, home().hint], ['\u00a3100', '\u00a3110 less than your everyday budget needs until then.']);
+  assert.match(w.of(w.view('30'), 'Harbour Bank').line, /lowest \u2212\u00a3110\.00 on 27 Dec/);
+  // Short already, the card says that and nothing more; with no pay known it asks for the pay.
+  w.spend({ from_amount: '200', subcategory_key: 'clothing' });
+  assert.deepEqual([home().tone, home().hint], ['neg', '']);
+  const q = world();
+  budget(q, 'groceries', 3000);
+  assert.equal(plain(saved(q.runtime.get({ action: 'view_home' })).safe).hint, 'Add your pay to Recurring and this runs to your next pay day.');
 });
 
 test('a loan is paid until it is clear, the last payment what is left; one with an end date and no rate to that date; a card for the whole year', () => {

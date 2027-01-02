@@ -149,7 +149,7 @@ test('Recurring and Budget count it once too: a recurring card repayment is left
   const figure = key => view.figures.find(entry => entry.key === key);
   assert.deepEqual([figure('income').amount, figure('commitments').amount, figure('left').amount, figure('commitments').note], ['2000.00', '1010.00', '990.00', 'bills and debt repayments']);
   let planned = s.ok(s.runtime.get({ action: 'view_budget', month: '2026-12' })).planned;
-  assert.deepEqual([planned.commitments, planned.amount, planned.note], ['1010.00', '990.00', '']);
+  assert.deepEqual([planned.budget, planned.debts, planned.amount, planned.note], ['810.00', '200.00', '990.00', '']);
 
   // £300 to the card: Netflix (£10) is bought on it and is already a commitment, so £10 is left
   // out; the other £290 pays for something no recurring transaction expects. ₹11,500 (£100) to
@@ -163,9 +163,8 @@ test('Recurring and Budget count it once too: a recurring card repayment is left
   assert.deepEqual(view.rows.map(row => row.name).sort(), ['Card', 'Loan', 'Netflix', 'Pay', 'Rent', 'Rupee card']);
   assert.equal(view.rows.find(row => row.name === 'Card').confirm.prefill.subcategory_key, 'debt-repayment');
   planned = s.ok(s.runtime.get({ action: 'view_budget', month: '2026-12' })).planned;
-  assert.deepEqual([planned.income, planned.commitments, planned.cards, planned.cards_counted, planned.targets_on_cards, planned.targets, planned.amount], ['2000.00', '1400.00', '10.00', '390.00', '0.00', '0.00', '600.00']);
-  assert.equal(planned.note, '£10 to credit card accounts is left out: recurring spending on them is already a commitment. '
-    + '£390 to credit card accounts is a commitment: no recurring spending covers it.');
+  assert.deepEqual([planned.income, planned.commitments, planned.budget, planned.debts, planned.amount], ['2000.00', '1400.00', '810.00', '590.00', '600.00']);
+  assert.equal(planned.note, '£10 of repayments pays for spending, interest or fees that are in the budget already, so it is not taken off twice.');
   // Debts leaves every card repayment out of Monthly repayments, as Home leaves them out of Debt repaid.
   const debts = s.ok(s.runtime.get({ action: 'view_debts' }));
   assert.equal(debts.figures.find(entry => entry.key === 'monthly').amount, '200.00');

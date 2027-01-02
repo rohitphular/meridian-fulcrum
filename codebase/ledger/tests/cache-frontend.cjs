@@ -124,7 +124,7 @@ test('a change takes out only what was made from the tabs it wrote to, and what 
   LedgerAPI.afterChange();   // lg:reload
   p.asked();
   await Promise.all([LedgerAPI.viewHome(month), LedgerAPI.viewAccounts(), LedgerAPI.viewBeneficiaries(), LedgerAPI.viewCategories()]);
-  assert.deepEqual(p.asked(), [], 'nothing made from the budgets tab was among them');
+  assert.deepEqual(p.asked(), [['view_home']], 'Home says what the budget needs until pay (1.20); nothing else among them is made from the budgets tab');
   await LedgerAPI.viewBudget(month);
   assert.deepEqual(p.asked(), [['view_budget']]);
 

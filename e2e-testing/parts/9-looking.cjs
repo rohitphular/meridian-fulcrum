@@ -131,7 +131,10 @@ module.exports = (steps, me) => {
     await me.open('transactions'); await me.quiet();
     said.Transactions = await me.figure('#txRoot', 'out ');
     await me.open('budget'); await me.quiet();
-    said.Budget = await me.figure('#budRoot', 'Spent ');
+    const text_ = await me.text('#budRoot .bud-side');
+    // Its strip is the plan (1.20); the month's spending is its two parts, essential and discretionary.
+    const parts = ['Essential', 'Discretionary'].map(name => new RegExp(`${name} \\u00a3([\\d,.]+)`).exec(text_)?.[1].replace(',', ''));
+    said.Budget = P + Math.round(parts.reduce((total, one) => total + Number(one), 0)).toLocaleString('en-GB');
     await me.open('insights'); await me.pick('#insView', 'Spending by category'); await me.quiet(); await me.pick('#insSpan', 'Last month'); await me.quiet();
     said.Insights = await me.figure('#view .ins-strip', 'Spent ');
     await me.open('explore'); await explore({ '#expMeasure': 'Spending', '#expBy': 'Category group', '#expSpan': 'Last month' }, []);

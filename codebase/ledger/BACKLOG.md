@@ -98,6 +98,9 @@ amount, account number, PIN or key.
 | 86 | A transaction added in the app has no Ref, so the file and the app cannot be told to match | Done, 1.19: `A2701-001`, and the one it is given in the file takes its place |
 | 87 | Paid at the end of the month, Home says "Short this month" until then | Done, 1.19: "£2,500 pay to come on 25 Jan" while the month's pay is expected |
 | 88 | An exported transfer in one currency fills `Other amount`, which the file leaves empty | Done, 1.19 |
+| 89 | Budget and Recurring overlap, and the planned surplus was too high: card repayments were taken off the targets | Done, 1.20: one sum, income less the budget (bills in it) less the debt repayments |
+| 90 | Forecast and Debts counted too little for every day: a target with any bill, and as much as is repaid to cards, was left out | Done, 1.20: each target less its bills still to come, one daily figure on Home, Forecast and Debts |
+| 91 | Nothing said that Safe to spend has the month's food and travel still in it | Done, 1.20: a line on Home when it is less than the budget needs until pay |
 
 Order to build 50 to 60, each step released and tested alone: 58; 54, 50; 53, 51 with 60, 52; 59; 55, 57, 56. Left out for now by the owner (2 January 2027): a copy of the nightly backups off this Mac.
 

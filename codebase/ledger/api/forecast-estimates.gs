@@ -2,14 +2,14 @@
 // LEDGER — What Forecast adds to the bills that are known (1.6): the everyday
 // spending still in the budget, and the extra for debts. Both are the budget's
 // own amounts; no one types them for the forecast.
-//   everyday  each target whose subcategory has no recurring transaction, the
-//             part of it not spent yet, spread over the days left of its
-//             month. What the month's card repayments already pay for is not
-//             counted a second time, as in Planned surplus.
+//   everyday  what each target has left once its bills are taken out of it
+//             (they are counted on their own days), the part not spent yet,
+//             spread over the days left of its month (1.20)
 //   extra     on its own day of the month (1.16), until the debts of the plan are clear
 // A loan is also followed day by day, so its repayments stop when it is clear.
-// Safe to spend does not use any of this: what it answers is how much is left
-// for exactly that spending.
+// Safe to spend does not take any of this off: what it answers is how much is
+// left for exactly that spending. It says when that is less than the budget
+// needs (everydayNeed_).
 // =============================================================================
 
 // How far an account is looked ahead on before a day's spending is taken from it.
@@ -21,11 +21,11 @@ const ESTIMATE_LOOK_DAYS = 31;
 function forecastEstimates_(accounts, recurring, display, today, tried) {
   const choices = safeChoices_(accounts, recurring, display, today);
   const plan = debtPlan_(accounts, recurring, planChosen_(tried), display, today, true);
-  const month = today.slice(0, 7), daysIn = function(one) { return new Date(Date.UTC(Number(one.slice(0, 4)), Number(one.slice(5, 7)), 0)).getUTCDate(); };
+  const month = today.slice(0, 7);
   const cardLike = spendableDebtSubtypes_();
   return {
     display: display, account_ids: choices.accounts.map(function(row) { return String(row.id); }),
-    daily: everydayDaily_(accounts, recurring, display, today, daysIn),
+    daily: everydayDaily_(accounts, recurring, display, today),
     extraOf: function(of) {
       const amount = of === month ? plan.left : plan.chosen.extra;
       const on = extraDay_(plan.chosen, of);
@@ -40,43 +40,51 @@ function forecastEstimates_(accounts, recurring, display, today, tried) {
   };
 }
 
-// What everyday spending comes to a day in `month`, in the display currency.
-function everydayDaily_(accounts, recurring, display, today, daysIn) {
-  const month = today.slice(0, 7), categories = categoryIndex_(), budgets = existingSheet_(BUDGETS_SHEET) === null ? [] : readBudgets_(budgetsSheet_()), accountOf = {}, known = {}, spent = {}, cards = {};
+// What everyday spending comes to a day in a month, in the display currency: of each target, what is neither spent nor
+// still to go out as a bill. A bill that may be recorded already is taken as recorded, as the forecast takes it.
+function everydayDaily_(accounts, recurring, display, today) {
+  const month = today.slice(0, 7), categories = categoryIndex_(), budgets = existingSheet_(BUDGETS_SHEET) === null ? [] : readBudgets_(budgetsSheet_()), currencyOf = {}, known = {}, spent = {};
+  const daysIn = function(one) { return new Date(Date.UTC(Number(one.slice(0, 4)), Number(one.slice(5, 7)), 0)).getUTCDate(); };
   const worth = function(amount, currency, day) {
     try { return roundMoney_(convert_(Number(amount) || 0, currency, display, day)); }
     catch (error) { if (error.message !== 'no_rate') throw error; return 0; }
   };
-  accounts.forEach(function(row) { accountOf[String(row.id)] = row; });
-  // All that is recorded this month, what is entered with a later date too: that is counted on its own day.
+  const isSpending = function(key) { return categories[key] !== undefined && textOf_(categories[key].kind_key) === SPENDING_KIND; };
+  accounts.forEach(function(row) { currencyOf[String(row.id)] = textOf_(row.currency_code); });
+  // All that is recorded from this month on, what is entered with a later date too: that is counted on its own day.
   liveRows_(readTransactions_()).forEach(function(row) {
-    const day = transactionDay_(row), key = textOf_(row.subcategory_key), from = accountOf[textOf_(row.from_account_id)];
-    if (day.slice(0, 7) !== month || from === undefined || categories[key] === undefined || textOf_(categories[key].kind_key) !== SPENDING_KIND) return;
-    spent[key] = (spent[key] || 0) + worth(row.from_amount, textOf_(from.currency_code), day);
+    const day = transactionDay_(row), key = textOf_(row.subcategory_key), currency = currencyOf[textOf_(row.from_account_id)];
+    if (day.slice(0, 7) < month || currency === undefined || !isSpending(key)) return;
+    const at = day.slice(0, 7) + ' ' + key;
+    spent[at] = (spent[at] || 0) + worth(row.from_amount, currency, day < today ? day : today);
   });
-  const billed = function(key, of) {
-    return recurring.some(function(row) { return isActive_(row) && textOf_(row.subcategory_key) === key && (dayText_(row.end_on) === '' || dayText_(row.end_on).slice(0, 7) >= of); });
-  };
-  // The months to come are taken to repay the cards as the next one does.
-  const next = nextMonth_(month), repaid = function(of) {
-    const at = of === month ? month : next;
-    if (cards[at] === undefined) cards[at] = monthPlan_(at, function(amount, currency) { return worth(amount, currency, today); }).cardsCounted;
-    return cards[at];
-  };
+  const bills = recurring.filter(function(row) { return isActive_(row) && isSpending(textOf_(row.subcategory_key)) && currencyOf[textOf_(row.from_account_id)] !== undefined; });
+  const book = occurrenceBook_(recurring);
   return function(of) {
     if (known[of] !== undefined) return known[of];
-    let whole = 0, left = 0;
-    budgets.forEach(function(budget) {
-      if (!budgetCovers_(budget, of) || billed(budget.key, of)) return;
-      const target = worth(budget.row.amount, textOf_(budget.row.currency_code), today);
-      whole += target;
-      left += of === month ? Math.max(0, target - (spent[budget.key] || 0)) : target;
+    const toCome = {};
+    bills.forEach(function(row) {
+      occurrencesIn_(row, of).forEach(function(date) {
+        const found = book.of(row, date), key = textOf_(row.subcategory_key);
+        if (found.state === 'open' && found.possible === null) toCome[key] = (toCome[key] || 0) + worth(row.amount, currencyOf[textOf_(row.from_account_id)], today);
+      });
     });
-    const share = whole > 0 ? 1 - Math.min(whole, repaid(of)) / whole : 0;
-    const days = of === month ? daysIn(of) - Number(today.slice(8, 10)) + 1 : daysIn(of);
-    known[of] = roundMoney_(left * share / days);
+    let left = 0;
+    budgets.forEach(function(budget) {
+      if (!budgetCovers_(budget, of)) return;
+      left += Math.max(0, worth(budget.row.amount, textOf_(budget.row.currency_code), today) - (spent[of + ' ' + budget.key] || 0) - (toCome[budget.key] || 0));
+    });
+    known[of] = roundMoney_(left / (of === month ? daysIn(of) - Number(today.slice(8, 10)) + 1 : daysIn(of)));
     return known[of];
   };
+}
+
+// What that comes to over `days` days from today on, for Home's Safe to spend.
+function everydayNeed_(accounts, recurring, display, today, days) {
+  const daily = everydayDaily_(accounts, recurring, display, today);
+  let need = 0;
+  for (let i = 0; i < days; i++) need += daily(attentionDayAfter_(today, i).slice(0, 7));
+  return roundMoney_(need);
 }
 
 // The known moves with each loan followed: a repayment is no more than what is

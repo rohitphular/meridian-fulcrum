@@ -114,7 +114,9 @@ function setBudget_(body) {
 //   by beneficiary — each spending transaction's amount × each share
 // A category's target is the sum of its subcategories' targets and is empty
 // only when none has one; with a target, its line counts the spending of the
-// subcategories that have one, and says the rest beside it (`line` below). Planned surplus is plannedSurplus_ above.
+// subcategories that have one, and says the rest beside it (`line` below). What a
+// subcategory is counted at is its target, or its bills when they are more or it
+// has no target, so the list adds up to the budget of the plan (budgetPlan_).
 // Not cached: it depends on today and on the rates.
 function viewBudget_(params) {
   const display = settingValue_('display_currency');
@@ -173,6 +175,11 @@ function viewBudget_(params) {
     if (textOf_(budget.row.notes) !== '') notesOf[budget.key] = textOf_(budget.row.notes);
     if (target !== null) { targetOf[budget.key] = target; targetFields[budget.key] = Number.isInteger(target) ? String(target) : amountText_(target); }
   });
+
+  // The plan (budgets-plan.gs): what each subcategory is counted at, and the month's sum.
+  const monthLabel = monthOption_(month).label;
+  const extra = budgetExtra_(month, display, today, money, noRate);
+  const found = budgetPlan_(month, monthLabel, targetOf, display, today, money, noRate, extra.amount), planned = found.planned, countedOf = found.countedOf;
 
   // Share of the month gone.
   const thisMonth = today.slice(0, 7);
@@ -242,20 +249,25 @@ function viewBudget_(params) {
   bySortOrder_(Object.keys(categories).map(function(key) { return categories[key]; })).forEach(function(row) {
     const key = textOf_(row.subcategory_key);
     const hasSpending = Object.prototype.hasOwnProperty.call(spentOf, key);
-    const hasTarget = Object.prototype.hasOwnProperty.call(targetOf, key);
+    const hasTarget = Object.prototype.hasOwnProperty.call(countedOf, key);
     if (textOf_(row.kind_key) !== SPENDING_KIND || (!hasSpending && !hasTarget)) return;
     const categoryKey = textOf_(row.category_key);
     if (!Object.prototype.hasOwnProperty.call(groupOf, categoryKey)) {
-      groupOf[categoryKey] = { key: categoryKey, name: textOf_(row.category_value), spent: 0, targeted: 0, target: null, rows: [] };
+      groupOf[categoryKey] = { key: categoryKey, name: textOf_(row.category_value), spent: 0, targeted: 0, target: null, bills: 0, rows: [] };
       groups.push(groupOf[categoryKey]);
     }
     const group = groupOf[categoryKey];
     const spent = roundMoney_(hasSpending ? spentOf[key] : 0);
     group.spent += spent;
-    if (hasTarget) { group.target = (group.target === null ? 0 : group.target) + targetOf[key]; group.targeted += spent; }
-    group.rows.push(line(key, textOf_(row.subcategory_value), spent, hasTarget ? targetOf[key] : null,
-      textOf_(row.necessity) === BUDGET_DISCRETIONARY ? 'Discretionary' : '', undefined, Object.prototype.hasOwnProperty.call(notesOf, key) ? notesOf[key] : ''));
-    if (hasTarget) { targetTotal += targetOf[key]; targetSpent += spent; }
+    if (hasTarget) { group.target = (group.target === null ? 0 : group.target) + countedOf[key]; group.targeted += spent; }
+    // Under its name: the bills in it, then the target's notes. A target that the bills are over, or that is not set, is said with them.
+    const billed = Object.prototype.hasOwnProperty.call(found.billsOf, key) ? found.billsOf[key] : 0, own = Object.prototype.hasOwnProperty.call(targetOf, key);
+    group.bills += billed;
+    group.rows.push(line(key, textOf_(row.subcategory_value), spent, hasTarget ? countedOf[key] : null,
+      textOf_(row.necessity) === BUDGET_DISCRETIONARY ? 'Discretionary' : '', undefined, screenFacts_([
+        billed > 0 ? budgetBillsText_(found.plan.bills[key], billed, exact) : '', billed > 0 && !own ? 'no target set' : billed > 0 && billed > targetOf[key] ? 'your target is ' + exact(targetOf[key]) : '',
+        Object.prototype.hasOwnProperty.call(notesOf, key) ? notesOf[key] : ''])));
+    if (hasTarget) { targetTotal += countedOf[key]; targetSpent += spent; }
     lines++;
   });
 
@@ -269,26 +281,33 @@ function viewBudget_(params) {
   }).filter(function(person) { return person.amount > 0; })
     .sort(function(a, b) { return b.amount - a.amount || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
 
-  const monthLabel = monthOption_(month).label;
-  const extra = budgetExtra_(month, display, today, money, noRate);
-  const planned = plannedSurplus_(month, monthLabel, budgets, categories, display, today, money, noRate, extra.amount);
+  const debts = budgetDebts_(found.plan, extra, exact, whole, pace, function(amount, currency) { return exchange(amount, currency, today) || 0; });
   const missing = Object.keys(noRate);
-  const anyTarget = Object.keys(targetOf).length > 0;
+  const anyTarget = Object.keys(targetOf).length > 0, anyBudget = Object.keys(countedOf).length > 0;
   targetTotal = roundMoney_(targetTotal); targetSpent = roundMoney_(targetSpent);
   const dayOfMonth = month === thisMonth ? Number(today.slice(8, 10)) : month < thisMonth ? daysInMonth : 0;
   const percentText = function(share) { return (share > 0 && share < 1 ? '<1' : String(Math.round(share))) + '%'; };
   const ofSpending = function(amount) { return spending > 0 ? amount / spending * 100 : 0; };
-  // The strip (0.46): the plan, what was spent, the targets and how far the month has gone. A month with nothing spent
-  // and no target has no figures to show: the screen is its form and the sentence that says how to start.
+  // The strip (1.20): the plan as the sum it is. With nothing planned it is what was spent and how far the month has
+  // gone; a month with neither has no figures: the screen is its form and the sentence that says how to start.
   const bare = groups.length === 0;
-  const figures = [];
-  if (planned.show) figures.push(explained_(screenStat_('planned', planned.title, planned.has_figure ? planned.text : BUDGET_DASH,
-    { amount: planned.amount, tone: planned.tone, note: planned.has_figure ? 'income \u2212 commitments \u2212 targets' + (extra.amount > 0 ? ' \u2212 extra' : '') : 'no income expected yet' }), plannedInfo_(planned)));
-  figures.push(explained_(screenStat_('spent', 'Spent', whole(spending), { amount: amountText_(spending), note: monthLabel }), budgetSpentInfo_(monthLabel)));
-  figures.push(anyTarget
-    ? explained_(screenStat_('targets', 'Targets', whole(targetTotal), { amount: amountText_(targetTotal), note: whole(targetSpent) + ' of them spent' }), budgetTargetsInfo_(monthLabel))
-    : screenStat_('targets', 'Targets', 'None', { note: 'set the first one above' }));
-  figures.push(screenStat_('pace', 'Month gone', percentText(pace * 100), { note: 'day ' + dayOfMonth + ' of ' + daysInMonth }));
+  const monthGone = 'day ' + dayOfMonth + ' of ' + daysInMonth;
+  const figures = !planned.show ? [
+    explained_(screenStat_('spent', 'Spent', whole(spending), { amount: amountText_(spending), note: monthLabel }), budgetSpentInfo_(monthLabel)),
+    screenStat_('targets', 'Targets', 'None', { note: 'set the first one above' }),
+    screenStat_('pace', 'Month gone', percentText(pace * 100), { note: monthGone }),
+  ] : [
+    screenStat_('income', 'Income', whole(Number(planned.income)), { amount: planned.income, note: planned.has_figure ? 'expected in ' + monthLabel.split(' ')[0] : 'none expected yet' }),
+    explained_(screenStat_('budget', '\u2212 Budget', whole(Number(planned.budget)), { amount: planned.budget, note: !anyBudget ? 'set the first target above' : Number(planned.bills) > 0 ? 'bills included' : 'your targets' }),
+      budgetInfo_(anyBudget, monthLabel, found.over.length > 0 || Number(planned.budget) > Number(planned.targets))),
+  ].concat(Number(planned.debts) > 0 ? [screenStat_('debts', '\u2212 Debt repayments', whole(Number(planned.debts)), { amount: planned.debts, note: extra.amount > 0 ? whole(extra.amount) + ' extra included' : 'from Recurring' })] : [])
+    .concat([explained_(screenStat_('planned', '= ' + planned.title, planned.has_figure ? planned.text : BUDGET_DASH,
+      { amount: planned.amount, tone: planned.tone, note: planned.has_figure ? (Number(planned.amount) < 0 ? 'short at the end' : 'left at the end') : 'add your pay on Recurring' }), plannedInfo_(planned))]);
+  // Bills that are more than their target, for a month that is not over.
+  const named = found.over.map(function(key) { return textOf_(categories[key].subcategory_value); });
+  const warned = month < thisMonth || named.length === 0 ? '' : named.length === 1
+    ? named[0] + ': bills of ' + tidy(found.billsOf[found.over[0]]) + ' are more than your ' + tidy(targetOf[found.over[0]]) + ' target, so ' + tidy(found.billsOf[found.over[0]]) + ' is counted.'
+    : 'Bills are more than your target for ' + named.slice(0, -1).join(', ') + ' and ' + named[named.length - 1] + ', so the bills are counted.';
   return {
     ok: true,
     data: {
@@ -302,13 +321,14 @@ function viewBudget_(params) {
       figures:          bare && !planned.show ? [] : figures,
       // How the figures are reached, and the screen's rules, behind the disclosure.
       how:              screenHow_(bare && !planned.show ? [] : [
-        anyTarget ? 'The line on each bar is how far through the month you are.' : 'With no target, a bar is the line\u2019s share of the month\u2019s spending.',
-        'A category\u2019s target is the sum of its subcategories\u2019 targets.',
+        anyBudget ? 'The line on each bar is how far through the month you are.' : 'With no target, a bar is the line\u2019s share of the month\u2019s spending.',
+        'A target is for everything in its subcategory, its bills too. Bills come from Recurring; when they are more than the target, or there is no target, the bills are counted.',
+        'A category\u2019s budget is the sum of its subcategories.',
         // How the form works (0.62: it stood beside the title).
         'A target you set applies from ' + monthLabel + ' on. To remove one, leave its amount empty.',
         people.length === 0 ? '' : 'By beneficiary comes from the beneficiary split on each spending transaction.']),
       columns: [
-        screenColumn_('category', 'Category'), screenColumn_('target', 'Target', { numeric: true }), screenColumn_('spent', 'Spent', { numeric: true }),
+        screenColumn_('category', 'Category'), screenColumn_('target', 'Budget', { numeric: true }), screenColumn_('spent', 'Spent', { numeric: true }),
         screenColumn_('left', 'Left', { numeric: true }), screenColumn_('progress', 'Progress'),
       ],
       // Beside the list (0.46): the month's spending by necessity, and how far the month and its targets have gone.
@@ -322,13 +342,15 @@ function viewBudget_(params) {
       }, necessityInfo_()),
       progress: {
         title: 'The month so far',
-        rows: bare ? [] : [{ key: 'month', label: 'Month gone', text: percentText(pace * 100), small: 'day ' + dayOfMonth + ' of ' + daysInMonth, bar: screenBar_(pace * 100, 'share', 'Share of the month gone') }]
-          .concat(anyTarget ? [{ key: 'targets', label: 'Targets spent', text: percentText(targetTotal > 0 ? targetSpent / targetTotal * 100 : 0), small: exact(targetSpent) + ' of ' + exact(targetTotal),
-            bar: screenBar_(targetTotal > 0 ? targetSpent / targetTotal * 100 : (targetSpent > 0 ? 100 : 0), targetSpent > targetTotal ? 'over' : '', 'Share of all targets spent', (pace * 100).toFixed(2)) }] : []),
+        rows: bare ? [] : [{ key: 'month', label: 'Month gone', text: percentText(pace * 100), small: monthGone, bar: screenBar_(pace * 100, 'share', 'Share of the month gone') }]
+          .concat(anyBudget ? [{ key: 'targets', label: 'Budget spent', text: percentText(targetTotal > 0 ? targetSpent / targetTotal * 100 : 0), small: exact(targetSpent) + ' of ' + exact(targetTotal),
+            bar: screenBar_(targetTotal > 0 ? targetSpent / targetTotal * 100 : (targetSpent > 0 ? 100 : 0), targetSpent > targetTotal ? 'over' : '', 'Share of the budget spent', (pace * 100).toFixed(2)) }] : []),
       },
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' on some of these dates, so those amounts are left out. Fetch today\u2019s rates in Settings.',
       // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
       note_link:        ratesLink_(),
+      // Bills over their target (1.20), a warning of its own.
+      plan_note:        warned,
       pace:             pace.toFixed(4),
       pace_percent:     (pace * 100).toFixed(2),
       pace_label:       'Share of the target spent; the line is how much of the month has gone',
@@ -361,16 +383,18 @@ function viewBudget_(params) {
       empty_icon: BUDGET_EMPTY_ICON,
       // The button over the list: every category opened, or closed (0.99).
       fold:       groups.length < 2 ? null : { title: 'By category', open: 'Open all', close: 'Close all' },
+      // The debts end the list, so it adds up to the sum above it (1.20).
       groups:     groups.map(function(group) {
         const sent = line(group.key, group.name, roundMoney_(group.spent), group.target === null ? null : roundMoney_(group.target), '', roundMoney_(group.targeted));
         // The category's icon, on its own line only (0.68).
         sent.icon = Object.prototype.hasOwnProperty.call(icons, group.key) ? icons[group.key] : NO_ICON;
         sent.rows = group.rows;
+        if (group.bills > 0) sent.short = screenFacts_([sent.short, whole(group.bills) + ' in bills']);
         // What is over inside a category that is not is said on its line, which is all a closed one shows (0.99).
         const over = group.rows.filter(function(row) { return row.over; }).length;
         sent.alert = over > 0 && !sent.over ? screenBadge_(over + ' over', 'danger') : null;
         return sent;
-      }),
+      }).concat(debts === null ? [] : [debts]),
       beneficiaries: {
         title:      'By beneficiary',
         empty_text: 'No spending in ' + monthLabel + ' yet.',
