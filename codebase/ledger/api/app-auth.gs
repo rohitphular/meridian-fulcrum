@@ -3,7 +3,7 @@
 //
 // Sign-in (`verify`) takes the PIN and an authenticator code and hands back a
 // random session token. Every other action carries that token; the PIN is sent
-// once and never stored in the browser. (APP-AUTH-PIN-TOTP.md, hardened option.)
+// once and never stored in the browser. (security/AUTH-PIN-TOTP.md, hardened option.)
 //
 // Script Properties: MERIDIAN_FULCRUM_PIN, MERIDIAN_FULCRUM_SECRET, TOTP_ENABLED.
 // Never log a PIN, a code, a secret or a token.

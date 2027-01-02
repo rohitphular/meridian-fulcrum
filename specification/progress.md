@@ -191,7 +191,7 @@ Anything that differs from a task brief, and why. Newest first.
 | 2026-12-21 | 01 | The router calls `bumpDataVersion_()` once after every successful POST (and after one that threw), so a handler cannot forget it. Handlers do not call it themselves. |
 | 2026-12-21 | 01 | `stampUpdate_` always moves `updated_at` forward by at least 1 ms, so two writes in the same millisecond still differ. `checkFresh_` and sync rely on that. |
 | 2026-12-21 | 01 | Rows are read and written by header name (`sheetToObjects`, `appendObject_`, `writeObject_`), never by position, because `getOrCreateSheet` appends new columns after the sync columns. |
-| 2026-12-21 | 01 | The app has one `#view` mount and one `SECTIONS` array (`app/sections/sections.js`); navigation is drawn from it. This replaces the per-section `<section>` elements in `APP-FE-VANILLA.md`, as the brief asks. |
+| 2026-12-21 | 01 | The app has one `#view` mount and one `SECTIONS` array (`app/sections/sections.js`); navigation is drawn from it. This replaces the per-section `<section>` elements in `frontend/VANILLA-JS.md`, as the brief asks. |
 | 2026-12-21 | 01 | Ledger has its own `codebase/ledger/_shared/` (tokens copied from the old app plus amber, slate, shadow and safe-area variables). The old app's files are untouched. |
 | 2026-12-21 | 01 | Local server is `make ledger-start` on port 8001, separate from the old app's 8000. PNG icons are drawn by `cicd/make-icons.py` (standard library only). A public `authorize()` function exists for the one-time Google permission prompt. |
 
