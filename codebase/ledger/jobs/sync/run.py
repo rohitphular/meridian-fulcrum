@@ -143,6 +143,18 @@ def _only_one(conn: Any) -> None:
         raise SyncRunning("Another sync is running. Wait for it to finish, then try again.")
 
 
+def _let_go(conn: Any) -> None:
+    """Give the lock back before the connection closes: PostgreSQL may take a moment to notice that one
+    has gone, and the next sync, asked for at once, would be told that this one is still running."""
+    try:
+        conn.rollback()
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock_all()")
+        conn.rollback()
+    except Exception as error:
+        logger.warning(f"_let_go: error={type(error).__name__}")
+
+
 def check_sheet(conn: Any, tables: Tables) -> str:
     """Every row of the sheet against the rules, before one is copied. Raises when PostgreSQL would refuse any; returns what to
     say about the rest, which are copied as they stand."""
@@ -230,6 +242,7 @@ def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], Non
             mark(later, NOT_RUN)
     finally:
         if conn is not None:
+            _let_go(conn)
             conn.close()
     logger.info(f"run_sync: complete=true passed={all(step['status'] == DONE for step in steps)}")
     return steps

@@ -170,8 +170,8 @@ test('Import is a row of Settings, and Back from an import opened there goes to 
 });
 
 test('the version is 0.54, in the backend, the page and the worker', () => {
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '1\.9';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.9';/);
-  assert.match(read('app/sw.js'), /const VERSION = '1\.9';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.9');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '1\.10';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.10';/);
+  assert.match(read('app/sw.js'), /const VERSION = '1\.10';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.10');
 });

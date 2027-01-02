@@ -190,7 +190,7 @@ def net_worth(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]
     """
     book = _book(conn, today, display)
     moves = sorted((row for row in book.transactions if row["occurred_at"] is not None), key=lambda row: row["occurred_at"])
-    starts = [account["tracking_from"].date() for account in book.accounts if account["tracking_from"] is not None] + [row["occurred_at"].date() for row in moves[:1]]
+    starts = [account["tracking_from"] for account in book.accounts if account["tracking_from"] is not None] + [row["occurred_at"].date() for row in moves[:1]]
     if not starts or min(starts) > today:
         return []
     balances: dict[str, Decimal] = {account["id"]: account["opening_balance"] or Decimal(0) for account in book.accounts}
@@ -210,7 +210,7 @@ def net_worth(conn: Any, today: date, display: str) -> list[tuple[str, Payload]]
         for account in book.accounts:
             type_key = book.subtype_types.get(text_of(account["subtype_key"]), "")
             started, closed = account["tracking_from"], account["closed_on"]
-            if type_key == "" or (started is not None and started.date() > as_of):
+            if type_key == "" or (started is not None and started > as_of):
                 continue
             if (closed is not None and closed <= as_of) or (closed is None and account["is_active"] is not True):
                 continue

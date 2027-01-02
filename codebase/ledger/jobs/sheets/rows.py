@@ -125,7 +125,7 @@ def parse_date(value: Any) -> date | None:
 
 
 def parse_wall_time(value: Any) -> datetime | None:
-    """A local date-time with no timezone of its own (occurred_at, tracking_from)."""
+    """A local date-time with no timezone of its own (occurred_at)."""
     if is_blank(value):
         return None
     if _is_number(value):

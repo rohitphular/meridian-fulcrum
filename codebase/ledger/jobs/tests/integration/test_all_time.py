@@ -21,8 +21,9 @@ MONTHS = ("2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11")
 
 
 def _sync(live, connect):
-    statuses = [step["status"] for step in run_sync(live.sources(connect, no_rates))]
-    assert statuses == ALL_DONE, statuses
+    steps = run_sync(live.sources(connect, no_rates))
+    statuses = [step["status"] for step in steps]
+    assert statuses == ALL_DONE, steps
 
 
 def _two_prunes(live, connect):

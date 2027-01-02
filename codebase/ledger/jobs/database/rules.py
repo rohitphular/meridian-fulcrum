@@ -10,6 +10,7 @@ Per table:
     checks   [name, kind, column, ...]; the constraint in PostgreSQL is ck_<table>_<name>. An empty cell passes
              every kind but `together`, `some` and `only_for`, as it does in SQL
     refs     {column: [table, column]}: what it names has to exist
+    same     {column: [reference, table, column]}: its value is the one of the row that `reference` names
     unique   [name, columns, among]: no two rows with the same values. `among` is "all" (deleted rows count
              too), "live", or "open" (live, and closed_on is empty). A row with one of the columns empty is left out
     overlap  [name, column, from, to]: the periods of one column's live rows do not run into each other
@@ -100,6 +101,7 @@ RULES: dict[str, Rules] = {
     "reconciliations": {
         "needs": ["account_id", "statement_date", "statement_balance", "currency_code"],
         "refs": {"account_id": ["accounts", "id"], "currency_code": ["currencies", "currency_code"]},
+        "same": {"currency_code": ["account_id", "accounts", "currency_code"]},
         "unique": [["account_day", ["account_id", "statement_date"], "live"], ["request_id", ["request_id"], "live"]],
     },
     "goals": {
@@ -111,6 +113,7 @@ RULES: dict[str, Rules] = {
             ["start_not_negative", "at_least", "start_amount", 0],
         ],
         "refs": {"account_id": ["accounts", "id"], "currency_code": ["currencies", "currency_code"]},
+        "same": {"currency_code": ["account_id", "accounts", "currency_code"]},
         "unique": [["account_open", ["account_id"], "open"], ["request_id", ["request_id"], "live"]],
     },
     "payees": {

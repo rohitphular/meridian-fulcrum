@@ -80,9 +80,9 @@ amount, account number, PIN or key.
 | 68 | Owed: what came back in a table of its own, apart from what is owed | Database review, 2 January 2027 | Open |
 | 69 | Categories, account types and scopes: each name in one place, in parent lists | Database review, 2 January 2027 | Open |
 | 70 | Interest rates and other terms keep their history: from which day each was in force | Database review, 2 January 2027 | Open |
-| 71 | A change log: what a row said before it was edited | Database review, 2 January 2027 | Open |
-| 72 | An account's currency cannot change under its goals and reconciliations | Database review, 2 January 2027 | Open |
-| 73 | Tracking from is a day, in the sheet and in Postgres | Database review, 2 January 2027 | Open |
+| 71 | A change log: what a row said before it was edited | Database review, 2 January 2027 | Done, 1.10 |
+| 72 | An account's currency cannot change under its goals and reconciliations | Database review, 2 January 2027 | Done, 1.10 |
+| 73 | Tracking from is a day, in the sheet and in Postgres | Database review, 2 January 2027 | Done, 1.10 |
 | 74 | The sync works with only the rights it needs (database roles). A separate login needs a password, so that part is the owner's | Database review, 2 January 2027 | Open |
 | 75 | One view of the splits of live transactions, used by everything that counts them | Database review, 2 January 2027 | Open |
 | 76 | Tables and unclear columns described in the database itself | Database review, 2 January 2027 | Open |

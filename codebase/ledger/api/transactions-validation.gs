@@ -43,7 +43,7 @@ function occurredAtFailure_(occurredAt, timezone, accounts, now) {
   if (frozen !== null) return frozen;
   for (const account of accounts) {
     if (account === null || account === undefined) continue;
-    const trackingFrom = wallTimeText_(account.tracking_from);
+    const trackingFrom = dayText_(account.tracking_from);
     if (trackingFrom !== '' && occurredAt < trackingFrom) return { ok: false, error: 'before_tracking' };
   }
   return null;
@@ -108,7 +108,7 @@ function validateTransaction_(body, context) {
   if (!isTimezone_(timezone)) return fail('occurred_at_invalid');
   // Nothing sent is not "now": the form says when, and an empty When is refused.
   if (textOf_(body.occurred_at) === '') return fail('occurred_at_required');
-  const occurredAt = cleanTrackingFrom_(body.occurred_at);
+  const occurredAt = cleanWallTime_(body.occurred_at);
   if (occurredAt === '') return fail('occurred_at_invalid');
   // 7. Not out of range, not more than a day ahead, not in frozen history and
   // not before either account started being tracked (occurredAtFailure_).

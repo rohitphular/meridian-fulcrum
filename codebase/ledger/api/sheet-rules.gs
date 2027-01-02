@@ -91,6 +91,7 @@ function sheetRules_() {
     reconciliations: {
       needs: ['account_id', 'statement_date', 'statement_balance', 'currency_code'],
       refs: { account_id: ['accounts', 'id'], currency_code: ['currencies', 'currency_code'] },
+      same: { currency_code: ['account_id', 'accounts', 'currency_code'] },
       unique: [['account_day', ['account_id', 'statement_date'], 'live'], ['request_id', ['request_id'], 'live']],
     },
     goals: {
@@ -102,6 +103,7 @@ function sheetRules_() {
         ['start_not_negative', 'at_least', 'start_amount', 0],
       ],
       refs: { account_id: ['accounts', 'id'], currency_code: ['currencies', 'currency_code'] },
+      same: { currency_code: ['account_id', 'accounts', 'currency_code'] },
       unique: [['account_open', ['account_id'], 'open'], ['request_id', ['request_id'], 'live']],
     },
     payees: {
@@ -253,6 +255,14 @@ function brokenRules_() {
       rows.forEach(function(row) {
         const named = textOf_(row[column]);
         if (named !== '' && known[named] !== true) note(row, column, column + ' is not in ' + target[0]);
+      });
+    });
+    Object.keys(rule.same || {}).forEach(function(column) {
+      const by = rule.same[column][0], target = rule.same[column][1], theirs = rule.same[column][2], values = {};
+      rowsOf(target).forEach(function(row) { values[textOf_(row.id)] = textOf_(row[theirs]); });
+      rows.forEach(function(row) {
+        const named = textOf_(row[by]), value = textOf_(row[column]);
+        if (value !== '' && Object.prototype.hasOwnProperty.call(values, named) && values[named] !== value) note(row, column, column + ' is not that of the row in ' + target);
       });
     });
     const repeats = function(among, columns, keyOf) {

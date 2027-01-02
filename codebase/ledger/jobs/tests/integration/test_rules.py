@@ -217,13 +217,13 @@ def test_postgres_refuses_what_the_rules_refuse(copied, table, name, rule):
 
 def test_postgres_has_exactly_these_rules(copied):
     _, rows = copied
-    checks = {name for (name,) in rows("SELECT conname FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace")}
+    checks = {name for (name,) in rows("SELECT conname FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace AND conrelid <> 'change_log'::regclass")}
     assert checks == {f"ck_{table}_{rule[0]}" for table in RULES for rule in RULES[table].get("checks", []) if rule[1] not in ("whole", "places")}
     required = set(rows("SELECT table_name::text, column_name::text FROM information_schema.columns WHERE table_schema = 'public' AND is_nullable = 'NO'"))
     assert {(table, column) for table, column in required if table in RULES} == {(table, column) for table in RULES for column in [*needs(table), "id", "updated_at"]}
     once = {name[3:] for (name,) in rows("SELECT conname FROM pg_constraint WHERE contype IN ('u', 'x') AND connamespace = 'public'::regnamespace")}
     once |= {name[3:] for (name,) in rows("SELECT indexname FROM pg_indexes WHERE indexname LIKE 'uq\\_%%'")}
-    assert once == {f"{table}_{rule[0]}" for table in RULES for rule in RULES[table].get("unique", [])} - {"budgets_subcategory_start"} | {"budgets_one_at_a_time"}
+    assert once == {f"{table}_{rule[0]}" for table in RULES for rule in RULES[table].get("unique", [])} - {"budgets_subcategory_start"} | {"budgets_one_at_a_time", "accounts_id_currency"}
     refs = {
         (table, column, target)
         for table, column, target in rows(
@@ -231,7 +231,10 @@ def test_postgres_has_exactly_these_rules(copied):
            JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) WHERE c.contype = 'f'"""
         )
     }
-    assert refs == {(table, column, target[0]) for table in RULES for column, target in RULES[table].get("refs", {}).items()}
+    assert refs == {(table, column, target[0]) for table in RULES for column, target in RULES[table].get("refs", {}).items()} | {
+        ("goals", "currency_code", "accounts"),
+        ("reconciliations", "currency_code", "accounts"),
+    }
 
 
 @pytest.mark.parametrize(("table", "unique"), [(table, unique) for table in RULES for unique in RULES[table].get("unique", [])], ids=lambda value: value if isinstance(value, str) else value[0])
@@ -255,3 +258,19 @@ def test_a_budget_shortened_and_the_next_one_begun_arrive_together(copied, postg
     assert refused(after, (budget,)).constraint_name == "ex_budgets_one_at_a_time"
     assert refused(after + "; UPDATE budgets SET end_month = '2027-02-01' WHERE id = %s", (budget, budget)) is None
     assert refused(after + "; UPDATE budgets SET end_month = '2027-03-01' WHERE id = %s", (budget, budget)).constraint_name == "ex_budgets_one_at_a_time"
+
+
+@pytest.mark.parametrize("table", ["goals", "reconciliations"])
+def test_an_amount_in_another_currency_than_its_account_is_refused_everywhere(book, copied, table):
+    refused, rows = copied
+    row = next(row for row in book.tabs()[table] if row["deleted_at"] == "")
+    other = next(code for code in ("INR", "GBP") if code != row["currency_code"])
+    book.cell(table, row["id"], "currency_code", other)
+    try:
+        said = _said_by_both(book)
+    finally:
+        book.cell(table, row["id"], "currency_code", row["currency_code"])
+    assert [(tab, what) for tab, _, what in said] == [(table, "currency_code is not that of the row in accounts")]
+    assert refused(f"UPDATE {table} SET currency_code = %s WHERE id = %s", (other, row["id"])).constraint_name == f"fk_{table}_account"
+    # The account cannot move away from them either.
+    assert refused("UPDATE accounts SET currency_code = %s WHERE id = %s", (other, row["account_id"])).constraint_name.endswith("_account")

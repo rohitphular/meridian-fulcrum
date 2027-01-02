@@ -4,6 +4,7 @@ database, how it ended kept in a file, and never two syncs at once."""
 from __future__ import annotations
 
 import csv
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -84,9 +85,30 @@ def test_two_syncs_never_run_at_once_and_the_second_leaves_no_mark(sources, conn
         steps = run_sync(sources)
         assert steps[0]["status"] == "failed" and steps[0]["text"].startswith("Another sync is running.")
         assert query("SELECT check_key, passed, detail, checked_at FROM sync_checks ORDER BY 1") == before
+        with other.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_unlock_all()")
     finally:
         other.close()
-    assert all(step["status"] == "done" for step in run_sync(sources)), "the lock goes with its connection"
+    assert all(step["status"] == "done" for step in run_sync(sources))
+
+
+def test_a_sync_gives_its_lock_back_before_postgres_notices_it_has_gone(sources, connect):
+    class Lingering:
+        """A connection that PostgreSQL still sees after it was closed here."""
+
+        def __init__(self, real):
+            self.real = real
+
+        def __getattr__(self, name):
+            return getattr(self.real, name)
+
+        def close(self):
+            pass
+
+    first = Lingering(connect())
+    assert all(step["status"] == "done" for step in run_sync(replace(sources, connect=lambda: first)))
+    assert all(step["status"] == "done" for step in run_sync(sources))
+    first.real.close()
 
 
 def test_the_sync_card_says_how_the_last_night_went(live, connect, sources, tmp_path):

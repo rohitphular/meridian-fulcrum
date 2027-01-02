@@ -23,7 +23,7 @@ function wallTimeText_(value) {
     if (isNaN(value.getTime())) return '';
     return Utilities.formatDate(value, sheetZone_(), WALL_TIME_PATTERN);
   }
-  return cleanTrackingFrom_(value);
+  return cleanWallTime_(value);
 }
 
 // The wall time in `zone` at an instant.

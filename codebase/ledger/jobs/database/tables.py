@@ -73,7 +73,7 @@ TABLES: dict[str, dict[str, str]] = {
         "ownership_percent": "number",
         "opened_on": "date",
         "closed_on": "date",
-        "tracking_from": "wall",
+        "tracking_from": "date",
         "opening_balance": "money",
         "is_active": "boolean",
         "notes": "text",

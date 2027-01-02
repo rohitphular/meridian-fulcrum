@@ -349,7 +349,7 @@ function insightFacts_(spanValue, display, today, yearly) {
       if (type === '') return;
       if (isToday) { if (!isActive_(row)) return; }
       else {
-        const tracked = wallTimeText_(row.tracking_from).slice(0, 10), closed = dayText_(row.closed_on);
+        const tracked = dayText_(row.tracking_from), closed = dayText_(row.closed_on);
         if (tracked !== '' && tracked > day) return;
         if (closed !== '' ? closed <= day : !isActive_(row)) return;
       }

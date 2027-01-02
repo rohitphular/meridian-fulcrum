@@ -6,6 +6,8 @@ all or nothing. Table and column names come only from database.tables, never fro
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -29,12 +31,39 @@ def _insert(cursor: Any, table: str, rows: list[Row]) -> None:
     execute_values(cursor, statement, [tuple(row[name] for name in names) for row in rows])
 
 
+@contextmanager
+def logged(cursor: Any, table: str, where: str, values: tuple[Any, ...]) -> Iterator[None]:
+    """What the block does to the rows of `table` that match `where` is written to change_log: each one as it
+    was and as it is. A row that is new, or that only got a later updated_at, has no line."""
+    cursor.execute("CREATE TEMPORARY TABLE IF NOT EXISTS rows_before (row_id uuid, held jsonb) ON COMMIT DROP")
+    cursor.execute("TRUNCATE rows_before")
+    target = sql.Identifier(table)
+    cursor.execute(sql.SQL("INSERT INTO rows_before SELECT t.id, to_jsonb(t) FROM {} t WHERE " + where).format(target), values)
+    yield
+    cursor.execute(
+        sql.SQL(
+            """INSERT INTO change_log (table_name, row_id, action, before, after)
+               SELECT {name}, b.row_id, CASE WHEN t.id IS NULL THEN 'delete' ELSE 'update' END, b.held, CASE WHEN t.id IS NULL THEN NULL ELSE to_jsonb(t) END
+               FROM rows_before b LEFT JOIN {table} t ON t.id = b.row_id
+               WHERE t.id IS NULL OR b.held - 'updated_at' <> to_jsonb(t) - 'updated_at'
+               ORDER BY b.row_id"""
+        ).format(name=sql.Literal(table), table=target)
+    )
+
+
 def upsert(cursor: Any, table: str, rows: list[Row]) -> None:
     """Insert or update by id. A row with deleted_at is written too; nothing is deleted.
 
     Deleted rows go first: a row that replaces a removed one may carry the same key, and the unique
     indexes cover only rows that are not deleted.
     """
+    if not rows:
+        return
+    with logged(cursor, table, "t.id = ANY(%s::uuid[])", ([row["id"] for row in rows],)):
+        _write(cursor, table, rows)
+
+
+def _write(cursor: Any, table: str, rows: list[Row]) -> None:
     for batch in ([row for row in rows if row["deleted_at"] is not None], [row for row in rows if row["deleted_at"] is None]):
         if batch:
             _insert(cursor, table, batch)
@@ -50,20 +79,30 @@ def replace_splits(cursor: Any, transaction_ids: list[str], rows: list[Row]) -> 
     transaction_ids = sorted({row["transaction_id"] for row in rows} & set(transaction_ids))
     if not transaction_ids:
         return
-    cursor.execute(sql.SQL("DELETE FROM {} WHERE transaction_id = ANY(%s::uuid[])").format(sql.Identifier(SPLITS)), (transaction_ids,))
-    upsert(cursor, SPLITS, rows)
+    with logged(cursor, SPLITS, "t.transaction_id = ANY(%s::uuid[])", (transaction_ids,)):
+        cursor.execute(sql.SQL("DELETE FROM {} WHERE transaction_id = ANY(%s::uuid[])").format(sql.Identifier(SPLITS)), (transaction_ids,))
+        _write(cursor, SPLITS, rows)
 
 
 def repoint_payees(cursor: Any, merges: dict[str, str]) -> int:
     """Every row that still names a merged payee names the payee it was merged into. Returns rows changed."""
     moved = 0
+    if not merges:
+        return moved
     for table in PAYEE_REFERENCES:
-        for merged, kept in merges.items():
-            # Only rows that are not deleted, as the sheet's merge does (repointPayee_ in
-            # api/payees-core.gs): a deleted row keeps the payee it had on both sides, or a prune's
-            # proof would find the two copies differ.
-            cursor.execute(sql.SQL("UPDATE {} SET payee_id = %s::uuid WHERE payee_id = %s::uuid AND deleted_at IS NULL").format(sql.Identifier(table)), (kept, merged))
-            moved += cursor.rowcount
+        with logged(cursor, table, "t.payee_id = ANY(%s::uuid[]) AND t.deleted_at IS NULL", (list(merges),)):
+            moved += _repoint(cursor, table, merges)
+    return moved
+
+
+def _repoint(cursor: Any, table: str, merges: dict[str, str]) -> int:
+    moved = 0
+    for merged, kept in merges.items():
+        # Only rows that are not deleted, as the sheet's merge does (repointPayee_ in
+        # api/payees-core.gs): a deleted row keeps the payee it had on both sides, or a prune's
+        # proof would find the two copies differ.
+        cursor.execute(sql.SQL("UPDATE {} SET payee_id = %s::uuid WHERE payee_id = %s::uuid AND deleted_at IS NULL").format(sql.Identifier(table)), (kept, merged))
+        moved += cursor.rowcount
     return moved
 
 
@@ -231,7 +270,7 @@ def first_day_needing_rates(cursor: Any) -> date | None:
             """SELECT min(day) FROM (
                    SELECT min(rate_on) AS day FROM {rates} WHERE deleted_at IS NULL
                    UNION ALL SELECT min(occurred_at)::date FROM {transactions} WHERE deleted_at IS NULL
-                   UNION ALL SELECT min(tracking_from)::date FROM {accounts} WHERE deleted_at IS NULL
+                   UNION ALL SELECT min(tracking_from) FROM {accounts} WHERE deleted_at IS NULL
                ) days"""
         ).format(rates=sql.Identifier(RATES), transactions=sql.Identifier(TRANSACTIONS), accounts=sql.Identifier(ACCOUNTS))
     )

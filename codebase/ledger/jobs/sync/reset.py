@@ -9,7 +9,7 @@ when both of these were given on that command line:
 The sheet's server has a switch of its own (the Script Property LEDGER_RESET_ALLOWED, which it removes
 after a run), so the owner has to mean it in two places.
 
-PostgreSQL: every synced table, sync_state, sync_checks, reports and sheet_positions are emptied in one transaction; the
+PostgreSQL: every synced table, sync_state, sync_checks, reports, sheet_positions and change_log are emptied in one transaction; the
 schema and the migration history stay. The sheet: its server empties the data tabs, puts the five lists
 back to the seed and keeps exchange_rates, settings and audit_access. PostgreSQL is committed only once
 the sheet's server has done its part, so a refusal there leaves both sides exactly as they were. The
@@ -36,7 +36,7 @@ SWITCH_ON = "yes"
 # The same words the sheet's server asks for (RESET_CONFIRM_TEXT in api/app-config.gs).
 CONFIRM_TEXT = "CLEAR ALL LEDGER DATA"
 # Everything the job keeps in PostgreSQL apart from the schema itself and the migration history.
-EMPTIED: tuple[str, ...] = (*TABLES, "sync_state", "sync_checks", "reports", "sheet_positions")
+EMPTIED: tuple[str, ...] = (*TABLES, "sync_state", "sync_checks", "reports", "sheet_positions", "change_log")
 # The id of a reset that was asked for and has not finished, kept in sync_checks (its `detail`). The
 # sheet's server remembers the id of the last reset it carried out, so the same command run again after
 # a lost answer is told "already done" and goes on to clear PostgreSQL.
@@ -57,8 +57,13 @@ def refusal(switch: str | None, confirm: str | None) -> str | None:
 
 
 def row_counts(cursor: Any) -> dict[str, int]:
+    """Rows per table. A table a later migration adds is left out: a backup can be made, and an old one
+    looked at, before it is there."""
     counts = {}
     for table in EMPTIED:
+        cursor.execute("SELECT to_regclass(%s) IS NULL", (table,))
+        if cursor.fetchone()[0]:
+            continue
         cursor.execute(sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table)))
         counts[table] = cursor.fetchone()[0]
     return counts

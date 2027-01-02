@@ -180,7 +180,8 @@ function viewAccounts_() {
     const reconcile = reconcileStatus_(row, money);
     const closeRefusal = closeRefusal_(row, today, money);
     const checkpointed = hasCheckpoint_(row);
-    const inUse = hasTransactions_(row) || checkpointed;
+    const moved = hasTransactions_(row) || checkpointed;
+    const inUse = moved || isNamed_(row);
     const formTerms = {};
     TERMS_COLUMNS.forEach(function(key) {
       if (key === 'account_id') return;
@@ -215,7 +216,7 @@ function viewAccounts_() {
       alert:         flags.some(function(flag) { return flag.key === 'negative' || flag.key === 'over_limit'; }),
       actions:       actions.filter(function(action) { return action.types.indexOf(typeKey) !== -1; }).map(function(action) { return action.key; }),
       locked_fields: checkpointed ? ['subtype_key', 'currency_code', 'tracking_from', 'opening_balance'] : inUse ? ['subtype_key', 'currency_code'] : [],
-      locked_reason: checkpointed ? CHECKPOINTED_ACCOUNT_TEXT : inUse ? 'Fixed: this account has transactions.' : '',
+      locked_reason: checkpointed ? CHECKPOINTED_ACCOUNT_TEXT : moved ? 'Fixed: this account has transactions.' : inUse ? 'Fixed: a goal or a checked statement uses this account, or did before it was deleted.' : '',
       // Whether it can be closed now, and why not: said before anything is asked.
       close:         { allowed: closeRefusal === null, reason: closeRefusal === null ? '' : closeRefusal.message },
       form: {

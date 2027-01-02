@@ -53,7 +53,7 @@ test('a current account in pounds opening at 127.91 is saved and has that balanc
   const id = add(runtime, { opening_balance: '127.91' });
   const row = stored(runtime, id);
   assert.deepEqual([row.name, row.subtype_key, row.currency_code, row.ownership_percent, row.opening_balance, row.is_active, row.tracking_from, row.closed_on, row.deleted_at],
-    ['Example Bank Bank', 'current', 'GBP', 100, 127.91, true, '2026-07-24T00:00:00', '', '']);
+    ['Example Bank Bank', 'current', 'GBP', 100, 127.91, true, '2026-07-24', '', '']);
   assert.match(row.id, /^[0-9a-f-]{36}$/);
   assert.equal(runtime.ctx.balanceOf_(row), 127.91);
   const line = shown(runtime, id);
@@ -359,6 +359,23 @@ test('type and currency are fixed once the account has transactions; the rest ca
   assert.deepEqual([stored(runtime, id).name, stored(runtime, id).subtype_key, stored(runtime, id).currency_code], ['Renamed', 'savings', 'INR']);
 });
 
+test('a goal or a checked statement fixes the currency as well, a deleted one too', () => {
+  const runtime = setup();
+  const id = add(runtime, { opening_balance: '10' }), free = add(runtime, { name: 'Free', opening_balance: '10' });
+  const sheet = runtime.ctx.goalsSheet_();
+  const goal = runtime.ctx.appendObject_(sheet, runtime.ctx.stampCreate_({ name: 'Pot', kind: 'save', account_id: id, target_amount: 20, start_amount: 10, currency_code: 'GBP' }));
+  const locked = () => {
+    assert.deepEqual(shown(runtime, id).locked_fields, ['subtype_key', 'currency_code']);
+    assert.match(shown(runtime, id).locked_reason, /a goal or a checked statement/);
+    refused(runtime.post(edit(runtime, id, { currency_code: 'INR' })), 'account_in_use');
+  };
+  locked();
+  runtime.ctx.writeObject_(sheet, runtime.ctx.stampUpdate_(Object.assign(goal, { deleted_at: '2026-12-21T09:00:00.000Z' })));
+  locked();
+  assert.deepEqual(shown(runtime, free).locked_fields, []);
+  assert.equal(runtime.post(edit(runtime, free, { currency_code: 'INR' })).ok, true);
+});
+
 test('an update changes the row in place, keeps terms that were not sent and clears one sent empty', () => {
   const runtime = setup();
   const id = add(runtime, { name: 'Card', subtype_key: 'credit-card', opening_balance: '-10', terms: { interest_rate: '24.9', credit_limit: '3000', statement_day: '15' } });
@@ -398,6 +415,7 @@ test('each account rule is refused with its own code and nothing is written', ()
     [{ tracking_from: '2026-12-22' }, 'account_tracking_invalid'],   // tomorrow
     [{ tracking_from: '2026-02-30' }, 'account_tracking_invalid'],
     [{ tracking_from: 'yesterday' }, 'account_tracking_invalid'],
+    [{ tracking_from: '2026-07-24T09:30' }, 'account_tracking_invalid'],
     [{ opening_balance: '' }, 'account_opening_invalid'],
     [{ opening_balance: '=1+1' }, 'account_opening_invalid'],
     [{ opening_balance: '1e3' }, 'account_opening_invalid'],
@@ -408,9 +426,9 @@ test('each account rule is refused with its own code and nothing is written', ()
   refused(runtime.post(account({ name: '', subtype_key: 'x', ownership_percent: '500' })), 'account_name_required');
   refused(runtime.post(account({ subtype_key: 'x', ownership_percent: '500' })), 'account_subtype_invalid');
   assert.equal(objects(runtime, 'accounts').length, 0);
-  // Today is allowed, a time of day is kept, and grouping commas are read.
-  const id = add(runtime, { tracking_from: '2026-12-21T09:30', opening_balance: '1,250.5', opened_on: '2020-01-31', notes: ' joint with R ' });
-  assert.deepEqual([stored(runtime, id).tracking_from, stored(runtime, id).opening_balance, stored(runtime, id).opened_on, stored(runtime, id).notes], ['2026-12-21T09:30:00', 1250.5, '2020-01-31', 'joint with R']);
+  // Today is allowed, a day is stored as a day, and grouping commas are read.
+  const id = add(runtime, { tracking_from: '2026-12-21', opening_balance: '1,250.5', opened_on: '2020-01-31', notes: ' joint with R ' });
+  assert.deepEqual([stored(runtime, id).tracking_from, stored(runtime, id).opening_balance, stored(runtime, id).opened_on, stored(runtime, id).notes], ['2026-12-21', 1250.5, '2020-01-31', 'joint with R']);
   assert.equal(shown(runtime, id).form.tracking_from, '2026-12-21');
 });
 
@@ -432,7 +450,7 @@ test('terms that are not valid are refused and nothing is written', () => {
   const flat = add(runtime, { name: 'Flat', subtype_key: 'property', currency_code: 'INR' });
   const bad = [
     { interest_rate: 'high' }, { interest_rate: '-1' }, { credit_limit: 'abc' }, { credit_limit: '-5' }, { original_principal: '=2' },
-    { statement_day: '0' }, { statement_day: '32' }, { statement_day: '1.9' }, { term_months: '0' }, { term_months: '2.5' },
+    { statement_day: '0' }, { statement_day: '32' }, { statement_day: '1.10' }, { term_months: '0' }, { term_months: '2.5' },
     { rate_type: 'floating' }, { end_on: '2027-13-01' }, { end_on: 'June' },
     { linked_account_id: bank }, { linked_account_id: 'nope' },
   ];

@@ -23,7 +23,7 @@ from psycopg2 import sql
 
 import database.store as store
 from sync.dump import PostgresTools
-from sync.reset import EMPTIED, row_counts
+from sync.reset import row_counts
 
 # In .gitignore: it holds real figures.
 BACKUPS = Path(__file__).resolve().parents[1] / "backups"
@@ -55,7 +55,7 @@ def write_tables(cursor: Any, folder: Path, name: str, tools: PostgresTools | No
         cursor.execute("SELECT pg_export_snapshot(), current_database()")
         snapshot, database = cursor.fetchone()
         tools.dump(database, snapshot, part / DUMP)
-    for table in EMPTIED:
+    for table in found["rows"]:
         with (part / f"{table}.csv").open("w", encoding="utf-8", newline="") as file:
             cursor.copy_expert(sql.SQL("COPY {} TO STDOUT WITH (FORMAT csv, HEADER)").format(sql.Identifier(table)), file)
             file.flush()

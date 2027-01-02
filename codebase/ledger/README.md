@@ -1439,6 +1439,23 @@ accounts are compared only by the app and the sync, which both ignore accents an
 A new rule goes in both files and in a migration; `tests/integration/test_rules.py` breaks it in all
 three places.
 
+### What a row was before it changed (1.10, row 71)
+
+When a sync overwrites a row in PostgreSQL, or takes one away, the same transaction adds a line to
+`change_log`: when, the table, the row's id, and the whole row before and after. A new row has no line,
+and neither has one that only got a later `updated_at`. So what a row once said is its first line's
+`before`, or the row itself when it has none. Changes made between two syncs arrive as one. The log is
+kept until a reset, and is in every backup.
+
+```sql
+SELECT changed_at, before->>'from_amount', after->>'from_amount'
+FROM change_log WHERE table_name = 'transactions' AND row_id = '…' ORDER BY id;
+```
+
+Also in 1.10: **Tracking from** is stored as a day (`DATE`; it was a date-time that was always 00:00),
+and a goal or a checked statement is tied to its account's currency, so an account with either, even a
+deleted one, keeps its type and currency (rows 72 and 73).
+
 ### A sync failed halfway
 
 Read the step the Sync card stopped at, fix what it names, and press **Sync now**
@@ -1624,7 +1641,7 @@ For the owner, in this order. Until step 6 the sheet holds only test data.
    `goals` and `reports` (header
    rows stay), puts the five lookup tabs back to the seed, and keeps
    `exchange_rates`, `settings` and `audit_access`. In Postgres it empties every
-   Ledger table, `sync_state`, `sync_checks`, `reports` and `sheet_positions` in one transaction (the
+   Ledger table, `sync_state`, `sync_checks`, `reports`, `sheet_positions` and `change_log` in one transaction (the
    schema and the migration history stay), and only if the sheet side succeeded;
    the next sync copies the lists, rates and settings back. On success the backend
    removes `LEDGER_RESET_ALLOWED` itself, so a second run is refused. The

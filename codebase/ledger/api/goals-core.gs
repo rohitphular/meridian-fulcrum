@@ -150,7 +150,7 @@ function goalPace_(row, account, ctx) {
     const own = function(table) { return table !== undefined && Object.prototype.hasOwnProperty.call(table, id); };
     return { known: true, monthly: roundMoney_(ctx.scheduled[id]), months: [], source: 'schedule', skipped: own(ctx.skipped) ? ctx.skipped[id] : {}, due: own(ctx.due) ? roundMoney_(ctx.due[id]) : 0 };
   }
-  const tracking = wallTimeText_(account.tracking_from).slice(0, 10);
+  const tracking = dayText_(account.tracking_from);
   const floor = ctx.cutoff > tracking ? ctx.cutoff : tracking;
   const months = [];
   let sum = 0;

@@ -46,7 +46,7 @@ function errorMessage_(code) {
     account_opening_invalid:    'Opening balance must be a number.',
     account_opened_invalid:     'The opening date is not a valid date.',
     account_opening_sign:       'A debt\'s opening balance is zero or negative. Any other account\'s is zero or more.',
-    account_in_use:             'The type and currency cannot change once the account has transactions.',
+    account_in_use:             'The type and currency cannot change once the account has transactions, a goal or a checked statement.',
     history_frozen:             'That date is in frozen history, which has left the sheet. Record an adjustment dated today instead, with the reason in its description.',
     dev_key_off:                'The developer key is switched off on the server (Script Property LEDGER_DEV_KEY).',
     job_not_setup:              'The local job\'s secret has not been set on the server yet (Script Property LEDGER_JOB_SECRET).',

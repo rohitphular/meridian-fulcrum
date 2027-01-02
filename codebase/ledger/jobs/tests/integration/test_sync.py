@@ -46,7 +46,7 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
     for table, column, data_type in query("SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public'"):
         # Small or not, a whole number is one.
         found.setdefault(table, {})[column] = "integer" if data_type == "smallint" else data_type
-    assert set(found) == set(TABLES) | {"sync_state", "sync_checks", "reports", "sheet_positions"}
+    assert set(found) == set(TABLES) | {"sync_state", "sync_checks", "reports", "sheet_positions", "change_log"}
     assert found["sheet_positions"] == {"table_name": "text", "row_id": "uuid", "position": "integer"}
     assert found["reports"] == {"report_key": "text", "period": "text", "generated_at": "timestamp with time zone", "payload": "jsonb"}
     assert set(found["sync_checks"]) == {"check_key", "passed", "detail", "checked_at"}
@@ -88,7 +88,7 @@ def test_every_foreign_key_is_deferred_and_the_soft_delete_keys_are_partial(quer
     assert set(partial) == {"uq_exchange_rates_day_currency", "uq_settings_key", "uq_transaction_beneficiaries_live"}
     assert "(transaction_id, beneficiary_key) WHERE (deleted_at IS NULL)" in partial["uq_transaction_beneficiaries_live"]
     unique = {name for (name,) in query("SELECT conname FROM pg_constraint WHERE contype = 'u' AND connamespace = 'public'::regnamespace")}
-    assert unique == {"uq_account_types_subtype_key", "uq_categories_subcategory_key", "uq_currencies_currency_code", "uq_beneficiaries_beneficiary_key"}
+    assert unique == {"uq_account_types_subtype_key", "uq_categories_subcategory_key", "uq_currencies_currency_code", "uq_beneficiaries_beneficiary_key", "uq_accounts_id_currency"}
 
 
 def test_first_pull_of_the_full_fixture_copies_every_row_of_every_table(connect, query, ledger):

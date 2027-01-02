@@ -12,9 +12,9 @@ function cleanDay_(value) {
   return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text ? text : '';
 }
 
-// `tracking_from` is a local date-time. The form sends a day, which means the
-// start of that day. Returns yyyy-MM-ddTHH:mm:ss, or '' when unreadable.
-function cleanTrackingFrom_(value) {
+// A local date-time as yyyy-MM-ddTHH:mm:ss, or '' when unreadable. A day alone
+// means the start of it.
+function cleanWallTime_(value) {
   const match = /^(\d{4}-\d{2}-\d{2})(?:[T ]([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?)?$/.exec(textOf_(value));
   if (match === null || cleanDay_(match[1]) === '') return '';
   return match[1] + 'T' + (match[2] || '00') + ':' + (match[3] || '00') + ':' + (match[4] || '00');
@@ -80,7 +80,7 @@ function validateTerms_(terms, context) {
 
 // `existing` is the stored row on update, null on create.
 // `context`: { accounts (live rows), subtypes (by key), currencies (active
-// rows), today, inUse (the account has transactions or a checkpoint),
+// rows), today, inUse (the account has transactions, a checkpoint, a goal or a checked statement),
 // checkpointed (it has a checkpoint), firstTransactionAt (wall time of its
 // earliest transaction, or '') }.
 function validateAccount_(body, existing, context) {
@@ -114,10 +114,12 @@ function validateAccount_(body, existing, context) {
   const opening = openingTyped.value;
 
   // dates
-  const trackingFrom = cleanTrackingFrom_(body.tracking_from);
-  if (trackingFrom === '' || trackingFrom.slice(0, 10) > context.today) return fail('account_tracking_invalid');
+  // The day counting starts, from its first minute. Before 1.10 it was stored
+  // with a time, always 00:00: dayText_ reads both.
+  const trackingFrom = cleanDay_(body.tracking_from);
+  if (trackingFrom === '' || trackingFrom > context.today) return fail('account_tracking_invalid');
   // The day it is stored with may stay; a new one has to be a real year.
-  const trackingRange = existing !== null && trackingFrom === wallTimeText_(existing.tracking_from) ? null : dayOutOfRange_(trackingFrom);
+  const trackingRange = existing !== null && trackingFrom === dayText_(existing.tracking_from) ? null : dayOutOfRange_(trackingFrom);
   if (trackingRange !== null) return trackingRange;
   const openedGiven = body.opened_on !== undefined && body.opened_on !== null;
   const openedOn = openedGiven ? cleanDay_(body.opened_on) : '';
@@ -138,7 +140,7 @@ function validateAccount_(body, existing, context) {
   // A checkpoint was worked out from the opening balance and the day it was
   // true: neither can change once the account has one.
   if (existing !== null && context.checkpointed === true
-      && (trackingFrom !== wallTimeText_(existing.tracking_from) || roundMoney_(opening) !== roundMoney_(Number(existing.opening_balance) || 0))) {
+      && (trackingFrom !== dayText_(existing.tracking_from) || roundMoney_(opening) !== roundMoney_(Number(existing.opening_balance) || 0))) {
     return { ok: false, error: 'account_in_use', message: 'Tracking from and the opening balance are fixed once older history has left the sheet. To correct the balance, record an adjustment dated today.' };
   }
   // History starts at tracking_from: it may move back freely, but never past

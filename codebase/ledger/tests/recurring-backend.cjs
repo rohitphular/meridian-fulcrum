@@ -156,7 +156,7 @@ test('field validation: each refusal has its code and writes nothing', () => {
   for (const amount of ['', '0', '-5', 'abc']) refused(runtime, rent(ids, { amount }), 'recurring_amount_invalid');
   refused(runtime, rent(ids, { frequency: 'daily' }), 'recurring_schedule_invalid');
   refused(runtime, rent(ids, { frequency: '' }), 'recurring_schedule_invalid');
-  for (const day of ['', '0', '32', '1.9', 'x']) refused(runtime, rent(ids, { day_of_month: day }), 'recurring_schedule_invalid');
+  for (const day of ['', '0', '32', '1.10', 'x']) refused(runtime, rent(ids, { day_of_month: day }), 'recurring_schedule_invalid');
   for (const day of ['', '0', '8']) refused(runtime, rent(ids, { frequency: 'weekly', day_of_week: day }), 'recurring_schedule_invalid');
   refused(runtime, rent(ids, { frequency: 'quarterly', month_of_year: '' }), 'recurring_schedule_invalid');
   refused(runtime, rent(ids, { frequency: 'yearly', month_of_year: '13' }), 'recurring_schedule_invalid');

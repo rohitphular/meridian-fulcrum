@@ -133,6 +133,21 @@ function hasTransactions_(account) {
   });
 }
 
+// Whether a goal or a checked statement names the account. Both keep its currency
+// with their amounts, and PostgreSQL holds the two together (migration 0017),
+// so deleted ones count too: they are copied like any other row.
+function isNamed_(account) {
+  const named = accountMemo_('named', function() {
+    const ids = {};
+    [GOALS_SHEET, RECONCILIATIONS_SHEET].forEach(function(name) {
+      const sheet = existingSheet_(name);
+      if (sheet !== null) sheetToObjects(sheet).forEach(function(row) { ids[textOf_(row.account_id)] = true; });
+    });
+    return ids;
+  });
+  return Object.prototype.hasOwnProperty.call(named, String(account.id));
+}
+
 // Valuations by account, each list oldest first.
 function valuationIndex_() {
   return accountMemo_('valuations', function() {
@@ -300,7 +315,7 @@ function updateAccount_(body) {
   // An account whose older history has left the sheet is in use even when no
   // transaction of the window names it.
   context.checkpointed = hasCheckpoint_(row);
-  context.inUse = hasTransactions_(row) || context.checkpointed;
+  context.inUse = hasTransactions_(row) || context.checkpointed || isNamed_(row);
   context.firstTransactionAt = firstTransactionAt_(row);
   const checked = validateAccount_(body, row, context);
   if (checked.ok !== true) return checked;

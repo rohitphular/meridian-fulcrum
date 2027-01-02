@@ -129,7 +129,7 @@ function reconcileAccount_(accountId) {
 // The first day a statement of this account can close on: not before the
 // account was tracked, and not in history that has left the sheet.
 function reconcileEarliest_(account) {
-  const tracking = wallTimeText_(account.tracking_from).slice(0, 10);
+  const tracking = dayText_(account.tracking_from);
   const cutoff = currentCutoff_();
   let earliest = EARLIEST_DAY;
   if (tracking !== '' && tracking > earliest) earliest = tracking;
@@ -156,7 +156,7 @@ function reconcileInput_(body) {
   const range = dayOutOfRange_(day);
   if (range !== null) return range;
   if (day > todayText_()) return { ok: false, error: 'reconcile_date_future' };
-  const tracking = wallTimeText_(account.tracking_from).slice(0, 10);
+  const tracking = dayText_(account.tracking_from);
   if (tracking !== '' && day < tracking) {
     return { ok: false, error: 'reconcile_before_tracking',
       message: name + ' is tracked from ' + shortDay_(tracking) + '. Enter a statement date on or after that day, or move Tracking from back on Accounts.' };
@@ -288,7 +288,7 @@ function reconcileLines_(input, money) {
     label = 'Balance brought forward to ' + shortDay_(checkpoint.checkpoint_on);
   } else {
     running = Number(account.opening_balance) || 0;
-    const tracking = wallTimeText_(account.tracking_from).slice(0, 10);
+    const tracking = dayText_(account.tracking_from);
     label = 'Opening balance' + (tracking === '' ? '' : ' on ' + shortDay_(tracking));
   }
   const start = { label: label, balance_text: money(running, currency) };
