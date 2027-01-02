@@ -3,8 +3,8 @@
 // A payee is a row, not typed text: transactions reference its id.
 // =============================================================================
 
-const PAYEE_COLUMNS = ['name', 'payee_type_key', 'channel', 'area', 'city', 'country',
-  'linked_account_id', 'beneficiary_key', 'is_active', 'merged_into_id', 'notes', 'project_id'];
+const PAYEE_COLUMNS = ['name', 'payee_type_key', 'channel', 'area', 'city', 'country', 'beneficiary_key',
+  'linked_account_id', 'project_id', 'merged_into_id', 'notes', 'is_active'];
 // A tab named `payees` without these belongs to the old app (see getOrCreateSheet).
 const PAYEE_KEY_COLUMNS = ['payee_type_key', 'merged_into_id'];
 

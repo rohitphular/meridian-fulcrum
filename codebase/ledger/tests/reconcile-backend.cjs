@@ -259,7 +259,7 @@ test('a save records the reconciliation only when Ledger equals the statement, w
     [data.id, w.ids.bank, '2026-11-30', 2637.6, 'GBP', ID, '']);
   assert.ok(row.created_at !== '' && w.runtime.ctx.isoText_(row.created_at) === w.runtime.ctx.isoText_(row.updated_at));
   assert.deepEqual(Array.from(w.runtime.sheets.find(sheet => sheet.name === 'reconciliations').rows[0]),
-    ['account_id', 'statement_date', 'statement_balance', 'currency_code', 'request_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
+    ['id', 'account_id', 'statement_date', 'statement_balance', 'currency_code', 'request_id', 'created_at', 'updated_at', 'deleted_at']);
   assert.ok(w.runtime.ctx.dataVersion_() !== before.version);
 
   // It matched when it was compared, and a transaction changed before it was recorded: refused.

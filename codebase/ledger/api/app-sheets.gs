@@ -27,11 +27,10 @@ function sheetZone_() {
   return EXECUTION_.zone;
 }
 
-// The one way to reach a tab. Creates it with its header row when missing, and
-// appends any expected column the tab does not have yet (a column a later
-// version added goes after the last one, whatever rows the tab already has).
-// Existing columns and data are never moved or rewritten; all reads and writes
-// go by header name.
+// The one way to reach a tab. Creates it with its header row when missing, adds
+// any expected column the tab does not have yet, and puts the columns in the
+// declared order (1.14): a column is moved whole, as a person dragging it
+// would, and no cell is rewritten (a log's columns stay where they are). All reads and writes go by header name.
 // `options.sync === false` is for logs (audit_access): no sync columns.
 // `options.keyColumns` names the columns a Ledger tab must have. A tab of this
 // name that has a header row without them is one of two things:
@@ -46,7 +45,8 @@ function sheetZone_() {
 function getOrCreateSheet(name, columns, options) {
   const withSync = !(options !== undefined && options !== null && options.sync === false);
   const keyColumns = options !== undefined && options !== null && Array.isArray(options.keyColumns) ? options.keyColumns : [];
-  const expected = withSync ? columns.concat(SYNC_COLUMNS.filter(function(col) { return columns.indexOf(col) === -1; })) : columns.slice();
+  const expected = withSync ? declaredColumns_(columns) : columns.slice();
+  EXECUTION_.declared[name] = expected;
   if (EXECUTION_.mode === 'read') return readSheet_(name, expected, keyColumns);
   const kept = EXECUTION_.mode === 'write';
   if (kept && Object.prototype.hasOwnProperty.call(EXECUTION_.sheets, name)) return EXECUTION_.sheets[name];
@@ -87,8 +87,47 @@ function getOrCreateSheet(name, columns, options) {
   }
   // Outside the router (the editor) the tab is handed over as it is.
   if (!kept) return sheet;
+  if (withSync) orderColumns_(sheet, name, headers.concat(absent), expected);
   EXECUTION_.sheets[name] = trackedSheet_(sheet, name);
   return EXECUTION_.sheets[name];
+}
+
+// A table's own columns with the sync columns around them.
+function declaredColumns_(columns) {
+  return ['id'].concat(columns.filter(function(col) { return SYNC_COLUMNS.indexOf(col) === -1; }), TIME_COLUMNS);
+}
+
+// Where each column should stand, as positions in `headers`: the declared ones
+// in their order, then whatever else the tab has, as it stood.
+function columnPlaces_(headers, expected) {
+  const named = expected.map(function(col) { return headers.indexOf(col); }).filter(function(at) { return at !== -1; });
+  return named.concat(headers.map(function(_, at) { return at; }).filter(function(at) { return named.indexOf(at) === -1; }));
+}
+
+function inOrder_(headers, expected) {
+  return columnPlaces_(headers, expected).every(function(at, place) { return at === place; });
+}
+
+// Moves the columns that are out of place. Nothing reads by position, so a tab
+// that cannot be put in order (a merged cell, a protected column) still works:
+// it is logged, and the change goes on. checkColumns_ says which tab it is.
+function orderColumns_(sheet, name, headers, expected) {
+  if (inOrder_(headers, expected)) return;
+  const places = columnPlaces_(headers, expected), now = headers.map(function(_, at) { return at; });
+  let moved = 0;
+  markDirty_(name);
+  try {
+    places.forEach(function(was, place) {
+      const at = now.indexOf(was);
+      if (at === place) return;
+      sheet.moveColumns(sheet.getRange(1, at + 1), place + 1);
+      now.splice(place, 0, now.splice(at, 1)[0]);
+      moved++;
+    });
+    console.log('orderColumns_: sheet=' + name + ' moved=' + moved);
+  } catch (_) {
+    console.error('orderColumns_: error=columns_not_moved sheet=' + name + ' moved=' + moved);
+  }
 }
 
 // Columns a tab once had and nothing reads any more, by tab.

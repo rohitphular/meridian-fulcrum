@@ -463,7 +463,7 @@ test('the same create sent twice is one goal: the second is answered with what t
   refused(w.runtime, w.create({ ...fields, request_id: OTHER }), mark(w.runtime), 'goal_account_taken');
   // The row as it is stored: by header name, with the sync columns.
   const row = w.row(first.id);
-  assert.deepEqual(Object.keys(row), ['name', 'kind', 'account_id', 'target_amount', 'start_amount', 'target_on', 'currency_code', 'closed_on', 'outcome', 'request_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
+  assert.deepEqual(Object.keys(row), ['id', 'name', 'kind', 'account_id', 'currency_code', 'start_amount', 'target_amount', 'target_on', 'closed_on', 'outcome', 'request_id', 'created_at', 'updated_at', 'deleted_at']);
   assert.deepEqual([row.name, row.kind, row.account_id, row.currency_code, row.closed_on, row.outcome, row.deleted_at], ['Holiday', 'save', w.ids.pot, 'GBP', '', '', '']);
 });
 
@@ -568,7 +568,7 @@ test('reset_data empties the tab; the log never holds a name or an amount of a g
   assert.equal(objects(runtime, 'goals').length, 1);
   saved(post({ action: 'reset_data', confirm: 'CLEAR ALL LEDGER DATA' }));
   const tab = runtime.sheets.find(sheet => sheet.name === 'goals');
-  assert.deepEqual([tab.rows.length, tab.rows[0].slice(0, 3).join(' ')], [1, 'name kind account_id']);
+  assert.deepEqual([tab.rows.length, tab.rows[0].slice(0, 3).join(' ')], [1, 'id name kind']);
 });
 
 test('the tab is reached only through getOrCreateSheet, reading never makes it, and the screen is not cached', () => {

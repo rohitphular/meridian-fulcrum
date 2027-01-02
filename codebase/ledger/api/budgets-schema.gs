@@ -7,7 +7,7 @@
 
 // start_month and end_month hold the first day of a month (2026-10-01). notes
 // (0.62) is what the person wrote about the target: why it is what it is.
-const BUDGET_COLUMNS = ['subcategory_key', 'amount', 'currency_code', 'start_month', 'end_month', 'notes'];
+const BUDGET_COLUMNS = ['subcategory_key', 'start_month', 'end_month', 'amount', 'currency_code', 'notes'];
 const BUDGET_KEY_COLUMNS = ['subcategory_key', 'start_month'];
 
 const BUDGET_DISCRETIONARY = 'discretionary';

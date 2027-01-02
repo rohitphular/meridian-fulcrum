@@ -39,6 +39,7 @@ function readPlans_() {
     // Checks of the sheet as it is: worked out every time.
     check_lookups:             asked(lists),
     check_balances:            asked(book),
+    check_columns:             asked(book),
     // What a factory reset would clear, and whether one waits for the local job.
     view_reset:                asked(book),
     check_reset:               asked([]),

@@ -61,9 +61,9 @@ test('a recurring item saved again with the same request id is answered with the
   assert.equal(objects(s.runtime, 'recurring_transactions').length, 3);
 });
 
-test('the request id is the last column of the recurring tab, and a tab made before it gets the column without moving a cell', () => {
+test('a recurring tab made before the request id gets the column, and every value stays under its own header', () => {
   const s = setup();
-  // (recorded_on came after it, in 0.43, and project_id in 0.61: each is added the same way, after everything the tab already has.)
+  // (recorded_on came after it, in 0.43, and project_id in 0.61: each is added the same way. Since 1.14 the tab is then put in order.)
   const columns = ['name', 'subcategory_key', 'from_account_id', 'to_account_id', 'amount', 'frequency', 'day_of_month', 'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'request_id', 'recorded_on', 'project_id'];
   // A tab as version 0.22 left it: every column but request_id, with a row in it.
   const before = columns.filter(name => !['request_id', 'recorded_on', 'project_id'].includes(name)).concat(['id', 'created_at', 'updated_at', 'deleted_at']);
@@ -73,8 +73,9 @@ test('the request id is the last column of the recurring tab, and a tab made bef
   const bank = s.account({ name: 'Example Bank' });
   s.ok(s.post({ action: 'create_recurring', name: 'Rent', subcategory_key: 'rent', from_account_id: bank, amount: '950', frequency: 'monthly', day_of_month: '1', start_on: '2026-12-01', request_id: ID }));
   const sheet = tab(s.runtime, 'recurring_transactions');
-  assert.deepEqual(sheet.rows[0], [...before, 'request_id', 'recorded_on', 'project_id']);
-  assert.deepEqual(sheet.rows[1].slice(0, before.length), before.map(name => old[name] ?? ''));
+  assert.deepEqual([...sheet.rows[0]].sort(), [...before, 'request_id', 'recorded_on', 'project_id'].sort());
+  assert.deepEqual([sheet.rows[0][0], sheet.rows[0].at(-1)], ['id', 'deleted_at']);
+  assert.deepEqual(before.map(name => sheet.rows[1][sheet.rows[0].indexOf(name)]), before.map(name => old[name] ?? ''));
   const rows = objects(s.runtime, 'recurring_transactions');
   assert.deepEqual(rows.map(row => [row.name, row.request_id ?? '']), [['Gym', ''], ['Rent', ID]]);
 });

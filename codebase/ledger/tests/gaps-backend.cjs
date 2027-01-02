@@ -154,7 +154,7 @@ test('a new request_id, or none, saves a new transaction; one that is not a UUID
   assert.equal(objects(runtime, 'transactions').filter(r => r.deleted_at === '').length, 4);
 });
 
-test('a transactions tab made before request_id gets the column added after its last one, rows untouched', () => {
+test('a transactions tab made before request_id gets the column where it belongs, each row\u2019s values under their own headers', () => {
   const first = setup();
   ok(first.post(spend(first.ids, { description: 'Before' })));
   // The tab as version 0.17 left it: no request_id column.
@@ -166,9 +166,9 @@ test('a transactions tab made before request_id gets the column added after its 
   first.runtime.ctx.bumpDataVersion_();
   ok(first.post(spend(first.ids, { description: 'After', request_id: UUID('c') })));
   assert.equal(first.runtime.sheets.some(s => s.name.startsWith('old_')), false);
-  assert.deepEqual(sheet.rows[0].slice(0, old[0].length), old[0]);
-  assert.equal(sheet.rows[0][old[0].length], 'request_id');
-  assert.deepEqual(sheet.rows[1].slice(0, old[0].length), old[1]);
+  assert.deepEqual(sheet.rows[0].filter(name => name !== 'request_id'), old[0]);
+  assert.equal(sheet.rows[0].indexOf('request_id'), at);
+  assert.deepEqual(sheet.rows[1].filter((_, i) => i !== at), old[1]);
   const rows = objects(first.runtime, 'transactions');
   assert.deepEqual(rows.map(row => [row.description, row.request_id ?? '']), [['Before', ''], ['After', UUID('c')]]);
   assert.equal(ok(first.post(spend(first.ids, { request_id: UUID('c') }))).already_saved, true);
@@ -267,7 +267,7 @@ test('a Ledger tab whose header was damaged by hand is not renamed: the request 
 test('only a tab without Ledger\u2019s own columns is the old app\u2019s: that one is still set aside', () => {
   // The old app's tabs had id and updated_at, never deleted_at.
   const old = new Sheet('transactions', [['id', 'date', 'amount', 'updated_at'], ['t1', '2025-01-01', 5, '2025-01-01T00:00:00Z']]);
-  const runtime = gasRuntime({ clock: { now: NOON }, sheets: [old] });
+  const runtime = gasRuntime({ clock: { now: NOON }, sheets: [old], properties: { LEDGER_COLUMN_ORDER: '1.14' } });
   runtime.post({ action: 'seed_lookups' });
   // A read writes nothing (0.47): the first change that writes a transaction sets the tab aside.
   assert.equal(runtime.get({ action: 'view_months' }).ok, true);

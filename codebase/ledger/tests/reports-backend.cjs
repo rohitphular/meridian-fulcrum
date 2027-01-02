@@ -194,8 +194,7 @@ test('write_reports makes the tab with its columns and the sync columns, one row
   const answer = world.write();
   assert.deepEqual([answer.ok, answer.data], [true, { generated_at: AT, written: 5 }]);
   const sheet = world.tab('reports');
-  assert.deepEqual([...sheet.rows[0].slice(0, 4)], ['report_key', 'period', 'generated_at', 'payload']);
-  for (const column of ['id', 'created_at', 'updated_at', 'deleted_at']) assert.ok(sheet.rows[0].includes(column), column);
+  assert.deepEqual([...sheet.rows[0]], ['id', 'report_key', 'period', 'generated_at', 'payload', 'created_at', 'updated_at', 'deleted_at']);
   assert.equal(sheet.formulas, 0);
   const rows = world.objects('reports');
   assert.deepEqual(rows.map(row => [row.report_key, row.period, row.generated_at]), [

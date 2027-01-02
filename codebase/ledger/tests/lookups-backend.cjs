@@ -139,7 +139,7 @@ test('seed_lookups on empty sheets adds every row, with id and timestamps', () =
   assert.deepEqual(response, { ok: true, data: { added: COUNTS }, changed: TABLES });
   const tables = plain(runtime.ctx.lookupTables_());
   for (const name of TABLES) {
-    assert.deepEqual(plain(tab(runtime, name).rows[0]), [...tables[name].columns, 'id', 'created_at', 'updated_at', 'deleted_at'], name);
+    assert.deepEqual(plain(tab(runtime, name).rows[0]), ['id', ...tables[name].columns, 'created_at', 'updated_at', 'deleted_at'], name);
     const rows = objects(runtime, name);
     assert.equal(rows.length, COUNTS[name], name);
     for (const row of rows) {

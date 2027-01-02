@@ -45,7 +45,9 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
     }
     found: dict[str, dict[str, str]] = {}
     tables = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
-    for table, column, data_type in query(f"SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN ({tables})"):
+    for table, column, data_type in query(
+        f"SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN ({tables}) ORDER BY table_name, ordinal_position"
+    ):
         # Small or not, a whole number is one.
         found.setdefault(table, {})[column] = "integer" if data_type == "smallint" else data_type
     assert set(found) == set(TABLES) | {"sync_state", "sync_checks", "reports", "sheet_positions", "change_log"}
@@ -54,6 +56,7 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
     assert set(found["sync_checks"]) == {"check_key", "passed", "detail", "checked_at"}
     for table in TABLES:
         assert found[table] == {column: kinds[kind] for column, kind in columns(table).items()}, table
+        assert list(found[table]) == list(columns(table)), f"{table}: the order of its columns"
     assert set(found["sync_state"]) == {"table_name", "last_pulled_at", "last_run_at", "rows_moved"}
     scales = {
         (table, column): (precision, scale)

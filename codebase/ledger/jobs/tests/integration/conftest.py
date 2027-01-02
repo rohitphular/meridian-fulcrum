@@ -34,8 +34,10 @@ MODULE_ROOT = Path(__file__).resolve().parents[2]
 PORT = 55436
 
 
-def apply_migrations(client: Any) -> None:
+def apply_migrations(client: Any, first: int = 1, last: int = 9999) -> None:
     for path in sorted((MODULE_ROOT / "migrations").glob("[0-9][0-9][0-9][0-9]_*.py")):
+        if not first <= int(path.stem[:4]) <= last:
+            continue
         spec = importlib.util.spec_from_file_location(f"ledger_jobs_migration_{path.stem}", path)
         assert spec is not None and spec.loader is not None
         module = importlib.util.module_from_spec(spec)
@@ -92,8 +94,8 @@ def postgres_cluster() -> Iterator[dict[str, Any]]:
 
 
 @contextlib.contextmanager
-def database(postgres_cluster: dict[str, Any]) -> Iterator[Callable[[], Any]]:
-    """An empty, migrated database of its own, dropped afterwards. Gives what opens a connection to it: with the
+def database(postgres_cluster: dict[str, Any], template: str = "ledger_template") -> Iterator[Callable[[], Any]]:
+    """An empty, migrated database of its own, dropped afterwards (not migrated when made from another `template`). Gives what opens a connection to it: with the
     rights the job has, or the server's own (`admin`)."""
     name = f"ledger_test_{uuid4().hex}"
     admin = psycopg2.connect(**postgres_cluster, dbname="postgres")
@@ -109,7 +111,7 @@ def database(postgres_cluster: dict[str, Any]) -> Iterator[Callable[[], Any]]:
 
     try:
         with admin.cursor() as cursor:
-            cursor.execute(pg_sql.SQL("CREATE DATABASE {} TEMPLATE ledger_template").format(pg_sql.Identifier(name)))
+            cursor.execute(pg_sql.SQL("CREATE DATABASE {} TEMPLATE {}").format(pg_sql.Identifier(name), pg_sql.Identifier(template)))
         yield open_connection
     finally:
         for connection in opened:

@@ -8,6 +8,49 @@
 function upgradeSheet_() {
   splitLists_();
   dateTerms_();
+  orderTabs_();
+}
+
+// Every tab that has an order, with the function that opens it.
+function orderedTabs_() {
+  return restoreTabs_().concat([{ name: REPORTS_SHEET, sheet: reportsSheet_ }]);
+}
+
+// 1.14: every tab's columns in the declared order, once (jobs/migrations/0025
+// does the same to the tables). Opening a tab orders it (getOrCreateSheet), so
+// all this adds is opening each. A tab that is not there is not made. When one
+// cannot be put in order the rest are, and it is tried again the next day, not
+// at every change: each try opens every tab.
+function orderTabs_() {
+  const tried = COLUMN_ORDER + ' tried ' + nowIso_().slice(0, 10);
+  if ([COLUMN_ORDER, tried].indexOf(versions_().order) !== -1) return;
+  let left = 0;
+  orderedTabs_().forEach(function(tab) {
+    // A damaged header row stops the change that needs that tab, not this one.
+    try { tab.sheet(); } catch (_) { left++; return; }
+    const sheet = ss_().getSheetByName(tab.name);
+    if (sheet !== null && !inOrder_(rawHeaders_(sheet), EXECUTION_.declared[tab.name])) left++;
+  });
+  const mark = left === 0 ? COLUMN_ORDER : tried;
+  PropertiesService.getScriptProperties().setProperty(COLUMN_ORDER_PROPERTY, mark);
+  EXECUTION_.versions.order = mark;
+  console.log('orderTabs_: left=' + left);
+}
+
+// check_columns: the tabs whose columns are not as declared, for the check
+// after a release. Names of tabs and columns only.
+function checkColumns_() {
+  const wrong = [], missing = [];
+  let checked = 0;
+  orderedTabs_().forEach(function(tab) {
+    const values = tabValues_(tab.name);
+    if (values === null || values.length === 0) { missing.push(tab.name); return; }
+    try { tab.sheet(); } catch (_) { wrong.push({ tab: tab.name, has: values[0], should: [] }); return; }
+    checked++;
+    const should = EXECUTION_.declared[tab.name];
+    if (values[0].map(String).join('|') !== should.join('|')) wrong.push({ tab: tab.name, has: values[0], should: should });
+  });
+  return { ok: true, data: { checked: checked, wrong: wrong, missing: missing } };
 }
 
 // 1.13: a set of terms from before says since when it has been in force: the

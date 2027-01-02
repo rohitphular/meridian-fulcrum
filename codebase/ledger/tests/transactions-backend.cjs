@@ -98,8 +98,8 @@ test('the saved row has its sync columns, the home timezone, and no kind anywher
   assert.deepEqual([row.occurred_at, row.timezone, row.subcategory_key, row.from_account_id, row.from_amount, row.to_account_id, row.to_amount, row.payee_id, row.recurring_id, row.deleted_at],
     ['2026-12-20T18:30:00', 'Europe/London', 'groceries', ids.current, 20, '', '', '', '', '']);
   assert.deepEqual([row.description, row.area, row.city, row.country], ['Tesco', 'Isleworth', 'London', 'UK']);
-  assert.deepEqual([...tab(runtime, 'transactions').rows[0]], ['occurred_at', 'timezone', 'subcategory_key', 'from_account_id', 'from_amount', 'to_account_id', 'to_amount',
-    'payee_id', 'description', 'area', 'city', 'country', 'recurring_id', 'request_id', 'import_ref', 'project_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
+  assert.deepEqual([...tab(runtime, 'transactions').rows[0]], ['id', 'occurred_at', 'timezone', 'subcategory_key', 'payee_id', 'description', 'from_account_id', 'from_amount',
+    'to_account_id', 'to_amount', 'project_id', 'recurring_id', 'area', 'city', 'country', 'import_ref', 'request_id', 'created_at', 'updated_at', 'deleted_at']);
   for (const sheet of runtime.sheets) assert.equal(sheet.rows[0].includes('kind'), false, sheet.name);
   assert.equal(Object.keys(data.transaction).includes('kind'), false);
   assert.equal(runtime.ctx.dataVersion_() > 0, true);
@@ -457,7 +457,7 @@ test('tracking_from may move back, but never past the account\'s first transacti
 test('a tab named transactions left by the old app is set aside, untouched', () => {
   const { Sheet } = require('./support/gas-runtime.cjs');
   const old = new Sheet('transactions', [['date', 'type', 'amount', 'account', 'category'], ['2025-01-01', 'money-out', 5, 'Example Bank', 'Food']]);
-  const runtime = gasRuntime({ clock: { now: NOON }, sheets: [old] });
+  const runtime = gasRuntime({ clock: { now: NOON }, sheets: [old], properties: { LEDGER_COLUMN_ORDER: '1.14' } });
   runtime.post({ action: 'seed_lookups' });
   // A read writes nothing (0.47): the old tab reads as an empty one, and stays where it is.
   assert.deepEqual(runtime.get({ action: 'view_months' }).data.months.map(m => m.month), ['2026-12']);

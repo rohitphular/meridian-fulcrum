@@ -539,8 +539,8 @@ test("a tab named payees left by the old app is set aside as old_payees, untouch
   const { runtime, ids, post } = setup({ sheets: [old] });
   saved(post(spend(ids, { payee_name: 'Aldi' })));
   assert.deepEqual(tab(runtime, 'old_payees').rows, [['name', 'category', 'is_active'], ['Tesco', 'Groceries', true]]);
-  assert.deepEqual([...tab(runtime, 'payees').rows[0]], ['name', 'payee_type_key', 'channel', 'area', 'city', 'country', 'linked_account_id', 'beneficiary_key',
-    'is_active', 'merged_into_id', 'notes', 'project_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
+  assert.deepEqual([...tab(runtime, 'payees').rows[0]], ['id', 'name', 'payee_type_key', 'channel', 'area', 'city', 'country', 'beneficiary_key', 'linked_account_id',
+    'project_id', 'merged_into_id', 'notes', 'is_active', 'created_at', 'updated_at', 'deleted_at']);
   assert.deepEqual(payees(runtime).map(row => row.name), ['Aldi']);
 });
 

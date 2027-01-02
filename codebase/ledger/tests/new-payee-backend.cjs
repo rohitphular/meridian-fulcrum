@@ -67,8 +67,8 @@ test('create_payee with only a name adds one row: stamped, in use, nothing else 
   assert.equal(row.created_at, row.updated_at);
   assert.equal(row.created_at, new Date(NOON + 4000).toISOString());
   // No column was added for it.
-  assert.deepEqual([...runtime.sheets.find(sheet => sheet.name === 'payees').rows[0]], ['name', 'payee_type_key', 'channel', 'area', 'city', 'country', 'linked_account_id', 'beneficiary_key',
-    'is_active', 'merged_into_id', 'notes', 'project_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
+  assert.deepEqual([...runtime.sheets.find(sheet => sheet.name === 'payees').rows[0]], ['id', 'name', 'payee_type_key', 'channel', 'area', 'city', 'country', 'beneficiary_key', 'linked_account_id',
+    'project_id', 'merged_into_id', 'notes', 'is_active', 'created_at', 'updated_at', 'deleted_at']);
 });
 
 test('a payee with no transactions is drawn properly: zero totals, not used, Edit and Remove, found by search, offered on Add transaction', () => {
@@ -297,5 +297,5 @@ test('the router knows create_payee as a signed-in POST under the lock; each new
   saved(post(make({ name: 'Yellow Door' })));
   assert.equal(runtime.logs.some(line => /zebra|yellow|quayside/i.test(line)), false);
   assert.ok(runtime.logs.some(line => /^createPayee_: created=[0-9a-f-]{36}$/.test(line)) && runtime.logs.some(line => /^createPayee_: revived=[0-9a-f-]{36}$/.test(line)));
-  assert.equal(runtime.get({ action: 'ping' }).data.version, '1.13');
+  assert.equal(runtime.get({ action: 'ping' }).data.version, '1.14');
 });

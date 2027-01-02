@@ -21,25 +21,28 @@ compares the two, and another compares this file with the headers the Apps Scrip
 
 from __future__ import annotations
 
-SYNC_COLUMNS: dict[str, str] = {"id": "uuid", "created_at": "utc", "updated_at": "utc", "deleted_at": "utc"}
+# Around a table's own columns: its id first, its three times last.
+ID_COLUMN: dict[str, str] = {"id": "uuid"}
+TIME_COLUMNS: dict[str, str] = {"created_at": "utc", "updated_at": "utc", "deleted_at": "utc"}
+SYNC_COLUMNS: dict[str, str] = {**ID_COLUMN, **TIME_COLUMNS}
 
 TABLES: dict[str, dict[str, str]] = {
     # What the next three lists belong to: each name in one row (1.12, migration 0020).
     "account_type_groups": {"type_key": "text", "type_value": "text"},
     "scopes": {"scope_key": "text", "scope_value": "text"},
     "category_kinds": {"kind_key": "text", "kind_value": "text"},
-    "category_groups": {"category_key": "text", "category_value": "text", "kind_key": "text", "icon": "text"},
-    "account_types": {"type_key": "text", "subtype_key": "text", "subtype_value": "text", "sort_order": "number", "is_active": "boolean", "icon": "text"},
+    "category_groups": {"kind_key": "text", "category_key": "text", "category_value": "text", "icon": "text"},
+    "account_types": {"type_key": "text", "subtype_key": "text", "subtype_value": "text", "icon": "text", "sort_order": "number", "is_active": "boolean"},
     "account_scopes": {"scope_key": "text", "subtype_key": "text"},
     "categories": {
         "kind_key": "text",
         "category_key": "text",
         "subcategory_key": "text",
         "subcategory_value": "text",
+        "description": "text",
+        "necessity": "text",
         "from_scope_key": "text",
         "to_scope_key": "text",
-        "necessity": "text",
-        "description": "text",
         "sort_order": "number",
         "is_active": "boolean",
     },
@@ -48,12 +51,12 @@ TABLES: dict[str, dict[str, str]] = {
         "beneficiary_key": "text",
         "beneficiary_value": "text",
         "relationship_key": "text",
+        "birth_year": "whole",
         "is_dependent": "boolean",
         "is_household": "boolean",
-        "birth_year": "whole",
+        "notes": "text",
         "sort_order": "number",
         "is_active": "boolean",
-        "notes": "text",
     },
     "exchange_rates": {"rate_on": "date", "currency_code": "text", "rate": "rate", "source": "text"},
     "settings": {"key": "text", "value": "text"},
@@ -63,8 +66,8 @@ TABLES: dict[str, dict[str, str]] = {
         "type_key": "text",
         "starts_on": "date",
         "ends_on": "date",
-        "notes": "text",
         "closed_on": "date",
+        "notes": "text",
         "request_id": "uuid",
     },
     "accounts": {
@@ -73,27 +76,27 @@ TABLES: dict[str, dict[str, str]] = {
         "subtype_key": "text",
         "currency_code": "text",
         "ownership_percent": "number",
+        "opening_balance": "money",
+        "tracking_from": "date",
         "opened_on": "date",
         "closed_on": "date",
-        "tracking_from": "date",
-        "opening_balance": "money",
-        "is_active": "boolean",
-        "notes": "text",
         # The project it belongs to, on these four tables (migration 0012).
         "project_id": "uuid",
+        "notes": "text",
+        "is_active": "boolean",
     },
     "account_terms": {
         "account_id": "uuid",
-        "interest_rate": "number",
+        "valid_from": "date",
+        "valid_until": "date",
         "rate_type": "text",
+        "interest_rate": "number",
         "credit_limit": "money",
         "statement_day": "whole",
         "original_principal": "money",
         "term_months": "whole",
         "end_on": "date",
         "linked_account_id": "uuid",
-        "valid_from": "date",
-        "valid_until": "date",
     },
     "account_valuations": {"account_id": "uuid", "valued_on": "date", "value": "money", "note": "text"},
     # The sheet holds one row per account, replaced at each new cut-off; here every row ever written is kept.
@@ -111,10 +114,10 @@ TABLES: dict[str, dict[str, str]] = {
         "name": "text",
         "kind": "text",
         "account_id": "uuid",
-        "target_amount": "money",
-        "start_amount": "money",
-        "target_on": "date",
         "currency_code": "text",
+        "start_amount": "money",
+        "target_amount": "money",
+        "target_on": "date",
         "closed_on": "date",
         "outcome": "text",
         "request_id": "uuid",
@@ -126,58 +129,58 @@ TABLES: dict[str, dict[str, str]] = {
         "area": "text",
         "city": "text",
         "country": "text",
-        "linked_account_id": "uuid",
         "beneficiary_key": "text",
-        "is_active": "boolean",
+        "linked_account_id": "uuid",
+        "project_id": "uuid",
         "merged_into_id": "uuid",
         "notes": "text",
-        "project_id": "uuid",
+        "is_active": "boolean",
     },
     "recurring_transactions": {
         "name": "text",
         "subcategory_key": "text",
+        "payee_id": "uuid",
+        "amount": "money",
         "from_account_id": "uuid",
         "to_account_id": "uuid",
-        "amount": "money",
         "frequency": "text",
-        "day_of_month": "whole",
         "day_of_week": "whole",
+        "day_of_month": "whole",
         "month_of_year": "whole",
         "start_on": "date",
         "end_on": "date",
-        "payee_id": "uuid",
-        "is_active": "boolean",
-        "notes": "text",
-        # The id the Recurring form gave the draft a row was saved from (migration 0006).
-        "request_id": "uuid",
         # The latest day of a transaction that stood for an occurrence without Confirm and has left the sheet (migration 0011).
         "recorded_on": "date",
         "project_id": "uuid",
+        "notes": "text",
+        "is_active": "boolean",
+        # The id the Recurring form gave the draft a row was saved from (migration 0006).
+        "request_id": "uuid",
     },
     # The days a recurring transaction was skipped on: 1.11, migration 0019.
     "recurring_skips": {"recurring_id": "uuid", "skipped_on": "date"},
-    "budgets": {"subcategory_key": "text", "amount": "money", "currency_code": "text", "start_month": "date", "end_month": "date", "notes": "text"},
+    "budgets": {"subcategory_key": "text", "start_month": "date", "end_month": "date", "amount": "money", "currency_code": "text", "notes": "text"},
     "transactions": {
         "occurred_at": "wall",
         "timezone": "text",
         "subcategory_key": "text",
+        "payee_id": "uuid",
+        "description": "text",
         "from_account_id": "uuid",
         "from_amount": "money",
         "to_account_id": "uuid",
         "to_amount": "money",
-        "payee_id": "uuid",
-        "description": "text",
+        "project_id": "uuid",
+        "recurring_id": "uuid",
         "area": "text",
         "city": "text",
         "country": "text",
-        "recurring_id": "uuid",
-        # The id the Add form gave the draft a row was saved from (migration 0004). On a row brought in
-        # from a bank statement, the id of that import.
-        "request_id": "uuid",
         # What marks the statement line an imported row came from, so the same line is never imported
         # twice (migration 0007). Empty on every row that was not imported.
         "import_ref": "text",
-        "project_id": "uuid",
+        # The id the Add form gave the draft a row was saved from (migration 0004). On a row brought in
+        # from a bank statement, the id of that import.
+        "request_id": "uuid",
     },
     "transaction_beneficiaries": {"transaction_id": "uuid", "beneficiary_key": "text", "share_percent": "number"},
     # The transactions the user said are not a recurring one ("Unlink"): 1.11, migration 0019.
@@ -192,7 +195,7 @@ TABLES: dict[str, dict[str, str]] = {
         "transaction_id": "uuid",
         "request_id": "uuid",
     },
-    "owed_repayments": {"owed_id": "uuid", "amount": "money", "repaid_on": "date", "request_id": "uuid"},
+    "owed_repayments": {"owed_id": "uuid", "repaid_on": "date", "amount": "money", "request_id": "uuid"},
 }
 
 TRANSACTIONS = "transactions"
@@ -211,5 +214,5 @@ PAYEE_REFERENCES = ("transactions", "recurring_transactions")
 
 
 def columns(table: str) -> dict[str, str]:
-    """Every column of a table with its kind: its own, then the sync columns."""
-    return {**TABLES[table], **SYNC_COLUMNS}
+    """Every column of a table with its kind, in the order both stores keep them (1.14, migration 0025)."""
+    return {**ID_COLUMN, **TABLES[table], **TIME_COLUMNS}

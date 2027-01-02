@@ -42,10 +42,10 @@ def _project(live, name: str) -> dict:
 
 def test_the_job_knows_the_tab_and_the_column_on_the_four_tables_that_name_it():
     order = list(TABLES)
-    assert list(columns(TABLE))[-4:] == ["id", "created_at", "updated_at", "deleted_at"]
+    assert [list(columns(TABLE))[0], *list(columns(TABLE))[-3:]] == ["id", "created_at", "updated_at", "deleted_at"]
     assert order.index("currencies") < order.index(TABLE)
     for table in NAMING:
-        assert order.index(TABLE) < order.index(table) and list(TABLES[table])[-1] == "project_id" and TABLES[table]["project_id"] == "uuid"
+        assert order.index(TABLE) < order.index(table) and TABLES[table]["project_id"] == "uuid"
     assert TABLE in EMPTIED and TABLE not in PRUNED
 
 

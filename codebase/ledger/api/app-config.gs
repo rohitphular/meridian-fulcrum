@@ -3,11 +3,19 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '1.13';
+const APP_VERSION     = '1.14';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
-// Every table carries these four columns after its own (see getOrCreateSheet).
-const SYNC_COLUMNS = ['id', 'created_at', 'updated_at', 'deleted_at'];
+// Every table carries these four columns around its own: the id first, the
+// three times last (declaredColumns_ in app-sheets.gs).
+const TIME_COLUMNS = ['created_at', 'updated_at', 'deleted_at'];
+const SYNC_COLUMNS = ['id'].concat(TIME_COLUMNS);
+
+// Script Property that says every tab has its columns in the declared order
+// (orderTabs_ in app-upgrade.gs): the mark below, or that with the day of a
+// try that left a tab out of order. Raise the mark when an order changes.
+const COLUMN_ORDER_PROPERTY = 'LEDGER_COLUMN_ORDER';
+const COLUMN_ORDER          = '1.14';
 
 // Columns that hold what a person typed, or a key made from it, in any tab.
 // Every string written to one is stored as text exactly as typed: Sheets would

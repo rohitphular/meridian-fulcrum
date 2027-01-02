@@ -164,7 +164,8 @@ def test_every_tab_the_backend_writes_has_exactly_the_columns_the_job_expects(le
     grids = sheet.read_tabs(list(TABLES))
     assert set(sheet.grids) == set(TABLES)
     for table in TABLES:
-        assert sorted(grids[table][0]) == sorted(columns(table)), table
+        # In the same order too: the id first, the three times last (1.14).
+        assert grids[table][0] == list(columns(table)), table
 
 
 def test_the_whole_fixture_parses_with_exact_types(ledger):

@@ -448,5 +448,5 @@ test('set_budget is a POST behind sign-in that bumps the data version; view_budg
   const source = fs.readFileSync(path.join(API, 'budgets-core.gs'), 'utf8') + fs.readFileSync(path.join(API, 'budgets-plan.gs'), 'utf8');
   assert.equal(/getSheetByName|rateOn_\(/.test(source), false);
   assert.ok(source.includes('getOrCreateSheet(BUDGETS_SHEET, BUDGET_COLUMNS, { keyColumns: BUDGET_KEY_COLUMNS })'));
-  assert.deepEqual([...tab(runtime, 'budgets').rows[0]], ['subcategory_key', 'amount', 'currency_code', 'start_month', 'end_month', 'notes', 'id', 'created_at', 'updated_at', 'deleted_at']);
+  assert.deepEqual([...tab(runtime, 'budgets').rows[0]], ['id', 'subcategory_key', 'start_month', 'end_month', 'amount', 'currency_code', 'notes', 'created_at', 'updated_at', 'deleted_at']);
 });

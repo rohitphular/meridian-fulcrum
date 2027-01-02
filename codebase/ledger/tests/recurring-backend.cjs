@@ -136,9 +136,9 @@ test('create_recurring stores a template row and never a transaction', () => {
   assert.deepEqual([row.name, row.subcategory_key, row.from_account_id, row.to_account_id, row.amount, row.frequency, row.day_of_month, row.day_of_week, row.month_of_year, row.start_on, row.end_on, row.payee_id, row.is_active, row.notes, row.deleted_at],
     ['Rent - OldMill', 'rent', ids.bank, '', 1000, 'monthly', 1, '', '', '2026-08-01', '', '', true, 'flat 2', '']);
   assert.ok(row.id === data.id && row.created_at === row.updated_at);
-  // The tab has every column of the specification, then the sync columns.
-  assert.deepEqual([...tab(runtime, 'recurring_transactions').rows[0]], ['name', 'subcategory_key', 'from_account_id', 'to_account_id', 'amount', 'frequency', 'day_of_month',
-    'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'request_id', 'recorded_on', 'project_id', 'id', 'created_at', 'updated_at', 'deleted_at']);
+  // The tab has every column of the specification: the id first, the three times last.
+  assert.deepEqual([...tab(runtime, 'recurring_transactions').rows[0]], ['id', 'name', 'subcategory_key', 'payee_id', 'amount', 'from_account_id', 'to_account_id', 'frequency', 'day_of_week', 'day_of_month',
+    'month_of_year', 'start_on', 'end_on', 'recorded_on', 'project_id', 'notes', 'is_active', 'request_id', 'created_at', 'updated_at', 'deleted_at']);
   // Nothing was posted: no transaction, and the balance has not moved.
   assert.equal(objects(runtime, 'transactions').length, 0);
   assert.equal(runtime.ctx.balanceOf_(runtime.ctx.readAccounts_().find(a => a.id === ids.bank)), 5000);

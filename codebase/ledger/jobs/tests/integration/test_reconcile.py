@@ -51,7 +51,7 @@ def _row_says(live) -> dict | None:
 
 def test_the_job_knows_the_tab_its_columns_and_where_it_comes_in_a_pull():
     assert TABLES[TABLE] == {"account_id": "uuid", "statement_date": "date", "statement_balance": "money", "currency_code": "text", "request_id": "uuid"}
-    assert list(columns(TABLE)) == ["account_id", "statement_date", "statement_balance", "currency_code", "request_id", "id", "created_at", "updated_at", "deleted_at"]
+    assert list(columns(TABLE)) == ["id", "account_id", "statement_date", "statement_balance", "currency_code", "request_id", "created_at", "updated_at", "deleted_at"]
     # A row names an account and a currency: both are pulled before it.
     order = list(TABLES)
     assert order.index(ACCOUNTS) < order.index(TABLE) and order.index("currencies") < order.index(TABLE)

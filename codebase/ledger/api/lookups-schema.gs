@@ -14,10 +14,10 @@ function lookupTables_() {
     account_type_groups: { sheet: ACCOUNT_TYPE_GROUPS_SHEET, key: ['type_key'],     columns: ['type_key', 'type_value'] },
     scopes:              { sheet: SCOPES_SHEET,              key: ['scope_key'],    columns: ['scope_key', 'scope_value'] },
     category_kinds:      { sheet: CATEGORY_KINDS_SHEET,      key: ['kind_key'],     columns: ['kind_key', 'kind_value'] },
-    category_groups:     { sheet: CATEGORY_GROUPS_SHEET,     key: ['category_key'], columns: ['category_key', 'category_value', 'kind_key', 'icon'] },
+    category_groups:     { sheet: CATEGORY_GROUPS_SHEET,     key: ['category_key'], columns: ['kind_key', 'category_key', 'category_value', 'icon'] },
     account_types: {
       sheet: ACCOUNT_TYPES_SHEET, key: ['subtype_key'],
-      columns: ['type_key', 'subtype_key', 'subtype_value', 'sort_order', 'is_active', 'icon'],
+      columns: ['type_key', 'subtype_key', 'subtype_value', 'icon', 'sort_order', 'is_active'],
     },
     account_scopes: {
       sheet: ACCOUNT_SCOPES_SHEET, key: ['scope_key', 'subtype_key'],
@@ -25,8 +25,8 @@ function lookupTables_() {
     },
     categories: {
       sheet: CATEGORIES_SHEET, key: ['subcategory_key'],
-      columns: ['kind_key', 'category_key', 'subcategory_key', 'subcategory_value',
-        'from_scope_key', 'to_scope_key', 'necessity', 'description', 'sort_order', 'is_active'],
+      columns: ['kind_key', 'category_key', 'subcategory_key', 'subcategory_value', 'description', 'necessity',
+        'from_scope_key', 'to_scope_key', 'sort_order', 'is_active'],
     },
     currencies: {
       sheet: CURRENCIES_SHEET, key: ['currency_code'],
@@ -34,8 +34,8 @@ function lookupTables_() {
     },
     beneficiaries: {
       sheet: BENEFICIARIES_SHEET, key: ['beneficiary_key'],
-      columns: ['beneficiary_key', 'beneficiary_value', 'relationship_key', 'is_dependent', 'is_household',
-        'birth_year', 'sort_order', 'is_active', 'notes'],
+      columns: ['beneficiary_key', 'beneficiary_value', 'relationship_key', 'birth_year', 'is_dependent',
+        'is_household', 'notes', 'sort_order', 'is_active'],
     },
   };
 }

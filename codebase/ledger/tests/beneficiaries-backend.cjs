@@ -89,7 +89,7 @@ test('spend with no split sent: one row, yourself at 100', () => {
   assert.equal(listed(runtime)[0].who_for, '');
   assert.equal(/for /.test(listed(runtime)[0].line), false);
   // The tab has its own columns and the four sync columns, and each row is stamped.
-  assert.deepEqual([...tab(runtime, 'transaction_beneficiaries').rows[0]], ['transaction_id', 'beneficiary_key', 'share_percent', 'id', 'created_at', 'updated_at', 'deleted_at']);
+  assert.deepEqual([...tab(runtime, 'transaction_beneficiaries').rows[0]], ['id', 'transaction_id', 'beneficiary_key', 'share_percent', 'created_at', 'updated_at', 'deleted_at']);
   const row = splits(runtime)[0];
   assert.ok(row.id.length > 10 && row.created_at === row.updated_at && row.deleted_at === '');
   // An empty list is nothing sent.

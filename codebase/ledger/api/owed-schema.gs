@@ -12,7 +12,7 @@
 const OWED_COLUMNS = ['person', 'reason', 'amount', 'currency_code', 'owed_on', 'transaction_id', 'request_id'];
 const OWED_KEY_COLUMNS = ['amount', 'owed_on'];
 // Money that came back: `amount`, in the currency of what it repays, on `repaid_on`.
-const OWED_REPAYMENT_COLUMNS = ['owed_id', 'amount', 'repaid_on', 'request_id'];
+const OWED_REPAYMENT_COLUMNS = ['owed_id', 'repaid_on', 'amount', 'request_id'];
 const OWED_REPAYMENT_KEY_COLUMNS = ['owed_id', 'amount', 'repaid_on'];
 
 const OWED_TITLE = 'Owed to you';

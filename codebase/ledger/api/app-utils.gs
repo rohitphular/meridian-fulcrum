@@ -174,7 +174,7 @@ function checkFresh_(row, expectedUpdatedAt) {
 //   uncached  a read that leaves the cache alone (a change is being written somewhere)
 function freshExecution_(mode) {
   return { mode: mode === undefined ? null : mode, versions: null, settings: null, ss: null, zone: null,
-    tabs: {}, fresh: {}, asked: {}, seen: {}, sheets: {}, dirty: {}, flagged: false, all: false, uncached: false,
+    tabs: {}, fresh: {}, asked: {}, seen: {}, sheets: {}, declared: {}, dirty: {}, flagged: false, all: false, uncached: false,
     // Where the time went (app-timing.gs): when it started, milliseconds and calls per phase, the phases in hand.
     timings: { started: Date.now(), phases: {}, stack: [] } };
 }

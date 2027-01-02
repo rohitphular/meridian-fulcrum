@@ -60,8 +60,8 @@ def test_the_job_knows_the_tab_its_columns_and_where_it_comes_in_a_pull():
         "outcome": "text",
         "request_id": "uuid",
     }
-    assert list(columns(TABLE))[-4:] == ["id", "created_at", "updated_at", "deleted_at"]
-    assert list(columns(TABLE))[:-4] == list(TABLES[TABLE])
+    assert [list(columns(TABLE))[0], *list(columns(TABLE))[-3:]] == ["id", "created_at", "updated_at", "deleted_at"]
+    assert list(columns(TABLE))[1:-3] == list(TABLES[TABLE])
     # A row names an account and a currency: both are pulled before it.
     order = list(TABLES)
     assert order.index(ACCOUNTS) < order.index(TABLE) and order.index("currencies") < order.index(TABLE)

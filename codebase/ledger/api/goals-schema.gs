@@ -19,7 +19,8 @@
 //   currency_code  the account's currency: every amount of the row is in it
 //   request_id     the id the form gave the draft, so the same create sent
 //                  twice (its first answer was lost) is one row
-const GOAL_COLUMNS = ['name', 'kind', 'account_id', 'target_amount', 'start_amount', 'target_on', 'currency_code', 'closed_on', 'outcome', 'request_id'];
+const GOAL_COLUMNS = ['name', 'kind', 'account_id', 'currency_code', 'start_amount', 'target_amount', 'target_on',
+  'closed_on', 'outcome', 'request_id'];
 const GOAL_KEY_COLUMNS = ['kind', 'account_id', 'target_amount'];
 
 const GOAL_SAVE   = 'save';

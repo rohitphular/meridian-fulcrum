@@ -13,7 +13,7 @@
 //                  twice (its first answer was lost) is one row
 // Accounts, payees, recurring transactions and transactions each name at most
 // one project, in their column project_id.
-const PROJECT_COLUMNS = ['name', 'type_key', 'starts_on', 'ends_on', 'notes', 'closed_on', 'request_id'];
+const PROJECT_COLUMNS = ['name', 'type_key', 'starts_on', 'ends_on', 'closed_on', 'notes', 'request_id'];
 const PROJECT_KEY_COLUMNS = ['type_key', 'starts_on', 'closed_on'];
 
 const PROJECTS_TITLE = 'Projects';

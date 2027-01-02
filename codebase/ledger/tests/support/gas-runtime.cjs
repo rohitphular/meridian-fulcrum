@@ -160,6 +160,13 @@ class Sheet {
   maxColumns() { return Math.max(this.columns ?? 26, this.lastColumn()); }
   getMaxColumns() { tally.sheet_meta++; return this.maxColumns(); }
   deleteColumn(at) { this.wrote(); for (const row of this.rows) row.splice(at - 1, 1); }
+  // As Sheets: `to` counts places as they were before the move, and the column comes to stand before the one there.
+  moveColumns(range, to) {
+    if (this.stuck) throw new Error('fake sheet: this column cannot be moved');
+    this.wrote();
+    const from = range.column - 1, width = this.lastColumn();
+    for (const row of this.rows) { while (row.length < width) row.push(''); const [cell] = row.splice(from, 1); row.splice(to - 1 > from ? to - 2 : to - 1, 0, cell); }
+  }
   insertColumnsAfter(after, count) { if (after !== this.maxColumns()) throw new Error('fake sheet: columns can only be added at the end'); this.wrote(); this.columns = after + count; }
   // As Sheets: every row as wide as the widest, and one empty cell for an empty tab.
   getDataRange() {
@@ -179,6 +186,7 @@ class Sheet {
       });
     };
     return {
+      column,
       getValues: () => { tally.sheet_read++; return Array.from({ length: count }, (_, o) => Array.from({ length: width }, (_, i) => this.rows[start - 1 + o]?.[column - 1 + i] ?? '')); },
       setValues: write,
       setValue: value => write([[value]]),

@@ -1389,7 +1389,7 @@ written in this repository; these are the names.
 | `LEDGER_DEV_KEY` | Optional. The developer's read-only key: lets `make ledger-dev-read` read from the backend without a sign-in. It reaches no action that writes. Made by `make ledger-dev-key` (kept in `codebase/ledger/.dev-key`, which git ignores). Delete the property to switch it off |
 | `LEDGER_RESET_ALLOWED` | Set to `yes` only to arm one reset (see *Going live*); the reset removes it |
 | `LEDGER_RESTORE_ALLOWED` | Set to `yes` only to arm one restore of the sheet from Postgres (see *Recovery*); the restore removes it |
-| `DATA_VERSION`, `RATES_TRIGGER_INSTALLED`, `LEDGER_LAST_RESET`, `LEDGER_FACTORY_RESET` | Written by the backend itself. Do not set them by hand |
+| `DATA_VERSION`, `RATES_TRIGGER_INSTALLED`, `LEDGER_LAST_RESET`, `LEDGER_FACTORY_RESET`, `LEDGER_COLUMN_ORDER` | Written by the backend itself. Do not set them by hand |
 
 **Environment variables** of the job (`infrastructure/.env.prod`, read by `jobs/cicd/start-up.sh`):
 
@@ -1471,6 +1471,16 @@ what empty means. Tests hold both.
 A deleted transaction keeps its splits, so that undoing brings them back. What counts or adds up splits
 reads `live_transaction_beneficiaries` (row 75, migration `0022_live_splits_view.py`), which leaves those
 out. Only what copies, replaces or removes rows names `transaction_beneficiaries` itself.
+
+Since 1.14 the columns stand in one order in both stores (row 77): `id`; what the row belongs to or is called; its
+main facts, days, links and notes; the order of a list and whether it is in use; what marks a repeated save; then
+`created_at`, `updated_at` and `deleted_at`. The order of a tab is its `..._COLUMNS` in `api/`, of a table `TABLES`
+in `jobs/database/tables.py`; `tests/column-order-backend.cjs`, `test_rows.py` and `test_sync.py` hold the tab, that
+list and the table to each other. Nothing reads or writes by position. In the sheet a change moves whole columns
+(`orderColumns_`), once for every tab and then whenever one it opens is out of order; a tab whose columns cannot be
+moved still works. In Postgres, migration `0025` makes each table again. `make ledger-dev-read READ=check_columns`
+names every tab that is out of order: run it after a release that changes a column. The logs (`audit_access`,
+`client_errors`) and `older_transactions` keep the order they have.
 
 Since 1.13 an account's terms keep their history (row 70). A set of terms is in force from `valid_from` up to,
 not including, `valid_until` (empty: still in force), and Postgres refuses two sets of one account at once

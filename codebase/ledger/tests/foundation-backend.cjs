@@ -141,19 +141,19 @@ test('checkFresh_ returns stale_write for an older, missing or different timesta
   }
 });
 
-test('getOrCreateSheet on a new tab writes the given columns followed by the four sync columns', () => {
+test('getOrCreateSheet on a new tab writes the id, the given columns and the three times', () => {
   const runtime = gasRuntime();
   const sheet = runtime.ctx.getOrCreateSheet('payees', ['payee_key', 'payee_value']);
   assert.equal(runtime.sheets.length, 1);
   assert.equal(sheet.getName(), 'payees');
-  assert.deepEqual(sheet.rows, [['payee_key', 'payee_value', ...SYNC]]);
+  assert.deepEqual(plain(sheet.rows), [['id', 'payee_key', 'payee_value', ...SYNC.slice(1)]]);
   // A sync column already listed by the caller is not written twice.
   const own = runtime.ctx.getOrCreateSheet('own', ['id', 'name']);
-  assert.deepEqual(own.rows[0], ['id', 'name', 'created_at', 'updated_at', 'deleted_at']);
+  assert.deepEqual(plain(own.rows[0]), ['id', 'name', 'created_at', 'updated_at', 'deleted_at']);
   // Asking again changes nothing.
   runtime.ctx.getOrCreateSheet('payees', ['payee_key', 'payee_value']);
   assert.equal(runtime.sheets.length, 2);
-  assert.deepEqual(sheet.rows, [['payee_key', 'payee_value', ...SYNC]]);
+  assert.deepEqual(plain(sheet.rows), [['id', 'payee_key', 'payee_value', ...SYNC.slice(1)]]);
 });
 
 test('getOrCreateSheet appends a missing column to an existing tab and leaves the data as it was', () => {
