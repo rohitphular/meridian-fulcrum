@@ -3,11 +3,12 @@ import { draw, focusNext, byAttr, labelOf } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc, runMode, settingsWide, SETTINGS_WIDE } from '../core/utils.js';
 import { lockNow } from '../core/auth.js';
-import { pageHead, card, message, button, icon, segmented, showMsg } from '../core/ui.js';
+import { pageHead, card, message, button, icon, segmented, showMsg, raiseMsg } from '../core/ui.js';
 import { loadSettings } from '../core/header.js';
 import { syncCard, underSection, _loadSync, _syncNow } from './settings-sync.js';
 import { manyChosen, choiceCard, ratesCard, aboutCard, sessionText } from './settings-cards.js';
 import { THEMES, MODES, chosenMode, chosenTheme, shownMode, chooseMode, chooseTheme } from '../core/themes.js';
+import { quotesCard, quoteTyped, quotePressed, saveQuoteForm } from './settings-quotes.js';
 import { resetCard, resetTyped, openReset, closeReset, sendReset } from './settings-reset.js';
 
 // Settings is one page (1.7): rows in groups, each a name, its value and one
@@ -31,6 +32,7 @@ const CARDS = {
   everyday_accounts: s => choiceCard(s, 'everyday_accounts'),
   pay_income: s => choiceCard(s, 'pay_income'),
   rates: s => ratesCard(s),
+  quotes: s => quotesCard(s),
   sync: s => `<div id="syncCard">${syncCard(s, state.sync, runMode())}</div>`,
   about: s => aboutCard(s, state.connection) + resetCard(s),
 };
@@ -145,6 +147,9 @@ function _openSheet(was) {
   if (sheet === null || typeof sheet.showModal !== 'function') return;
   sheet.classList.toggle('still', was !== null);   // drawn again while open: it does not slide up a second time
   sheet.showModal();
+  // Drawn again, the keyboard goes back to where it was (core/paint.js), not to the sheet's first control.
+  if (was !== null) document.activeElement?.blur?.();
+  raiseMsg();
   sheet.scrollTop = was ?? 0;   // opening it puts the keyboard on its first control, and would scroll to it
   sheet.addEventListener('cancel', e => { e.preventDefault(); });   // Escape is the app's (core/nav.js): it shuts what is open inside first
   sheet.addEventListener('close', () => { if (sheet.isConnected) _shut(); });
@@ -154,7 +159,7 @@ function _openSheet(was) {
 function _shut() {
   const key = state.setNav.key;
   state.setNav = { key, open: false };
-  Object.assign(state.settings, { editing: null, draft: null, clearing: false, reset: null });
+  Object.assign(state.settings, { editing: null, draft: null, clearing: false, reset: null, quote: null });
   focusNext('#setNav ' + byAttr('data-set', key));
   _repaint();
 }
@@ -173,7 +178,7 @@ globalThis.document?.addEventListener?.('lg:theme', () => _repaint());
 // One row that opens is chosen: its cards are drawn, and they take the keyboard.
 function _choose(key) {
   state.setNav = { key, open: true };
-  Object.assign(state.settings, { editing: null, draft: null, clearing: false, reset: null });
+  Object.assign(state.settings, { editing: null, draft: null, clearing: false, reset: null, quote: null });
   focusNext('#setPane');
   _repaint();
 }
@@ -225,7 +230,7 @@ function _attachEvents() {
   // One listener for the whole screen: its parts are redrawn on every change.
   el('setRoot').addEventListener('click', e => {
     const b = e.target.closest('button');
-    if (b === null) return;
+    if (b === null || quotePressed(state.settings, b, _repaint)) return;
     if (b.dataset.set !== undefined) { _choose(b.dataset.set); return; }
     if (b.dataset.mode !== undefined) { focusNext('button' + byAttr('data-mode', b.dataset.mode)); chooseMode(b.dataset.mode); return; }
     if (b.dataset.swatch !== undefined) { focusNext('button' + byAttr('data-swatch', b.dataset.swatch)); chooseTheme(b.dataset.swatch); return; }
@@ -250,10 +255,11 @@ function _attachEvents() {
   });
   el('setRoot').addEventListener('submit', async e => {
     e.preventDefault();
+    if (e.target.id === 'quoteForm') { saveQuoteForm(state.settings, _repaint); return; }
     if (e.target.id === 'resetForm' && await sendReset(state.settings, _repaint)) document.dispatchEvent(new CustomEvent('lg:cleared'));
   });
   // What is ticked is kept until it is saved, whatever redraws the screen.
-  const typed = e => { if (e.target.dataset.many !== undefined) Object.assign(state.settings, { editing: e.target.closest('[data-of]').dataset.of, draft: manyChosen() }); else resetTyped(state.settings); };
+  const typed = e => { if (e.target.closest('#quoteForm') !== null) quoteTyped(state.settings); else if (e.target.id === 'quoteEvery') { if (e.type === 'change') quotePressed(state.settings, e.target, _repaint); } else if (e.target.dataset.many !== undefined) Object.assign(state.settings, { editing: e.target.closest('[data-of]').dataset.of, draft: manyChosen() }); else resetTyped(state.settings); };
   el('setRoot').addEventListener('input', typed);
   el('setRoot').addEventListener('change', typed);
   el('setRoot').addEventListener('keydown', e => {

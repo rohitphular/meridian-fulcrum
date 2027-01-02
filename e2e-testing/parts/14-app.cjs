@@ -37,6 +37,29 @@ module.exports = (steps, me) => {
     assert.equal(await colour(), was);
   });
 
+  // The quotes at the top of Home (1.8).
+  steps.add('quotes: one is added, changed and deleted, and the panel on Home has it while it is there', { needs: [BOOK] }, async () => {
+    const onHome = async () => { await me.open('home'); return page.eval(`[...document.querySelectorAll('#quotes .qt-l blockquote')].map(n => n.textContent)`); };
+    await app.openSettings('quotes');
+    await me.look('settings, quotes');
+    await me.fill({ '#quoteWords': 'Test quote one', '#quoteWho': 'Test person' });
+    await me.send('#quoteSave');
+    await me.shows('.qs-l', ['Test quote one', 'Test person']);
+    await app.settled();
+    await page.click('.qs-l [aria-label="Edit: Test quote one"]');
+    await page.fill('#quoteWords', 'Test quote two');
+    await me.send('#quoteSave');
+    await me.shows('.qs-l', ['Test quote two']);
+    const there = await onHome();
+    assert.ok(there.includes('Test quote two') && !there.includes('Test quote one'), there.join(' | '));
+    await me.look('home, quotes');
+    await app.openSettings('quotes');
+    await page.click('.qs-l [aria-label="Delete: Test quote two"]');
+    await me.send('#quoteYes');
+    await page.waitFor(`!document.querySelector('.qs-l').textContent.includes('Test quote two')`, { message: 'the quote to be gone' });
+    assert.ok(!(await onHome()).includes('Test quote two'));
+  });
+
   // The menu (1.4): one list at a desk; on a phone three of it in the bar and the rest as boxes under More.
   steps.add('menu: the whole list, in its order, and every screen of it opens', { needs: [BOOK] }, async () => {
     const MENU = ['Home', 'Transactions', 'Accounts', 'Budget', 'Recurring', 'Forecast', 'Debts', 'Owed', 'Goals', 'Insights', 'Explore', 'Payees', 'Beneficiaries', 'Projects', 'Categories', 'Settings'];

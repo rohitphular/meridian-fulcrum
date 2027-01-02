@@ -58,6 +58,7 @@ export const ICONS = {
   food: '<path d="M7 3v18M5 3v5a2 2 0 0 0 4 0V3"/><path d="M17 21V3c-2 2-3 5-3 9h3"/>',
   car: '<path d="M5 16l1.5-6h11L19 16"/><path d="M4 16h16v3H4zM7 19v1.5M17 19v1.5M8 13h.01M16 13h.01"/>',
   bolt: '<path d="M13 3 5 13h6l-1 8 8-10h-6z"/>',
+  quote: '<path d="M10 7H5v6h5zM10 10c0 4-1.5 6-4 7M19 7h-5v6h5zM19 10c0 4-1.5 6-4 7"/>',
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   play: '<circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l6-3.5z"/>',
   plane: '<path d="M3 12.5 21 4l-6 17-3-7.5z"/><path d="M12 13.5 21 4"/>',

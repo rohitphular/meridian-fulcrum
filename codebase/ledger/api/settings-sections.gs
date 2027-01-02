@@ -7,7 +7,7 @@
 // =============================================================================
 
 // Every card the Settings screen can draw, by the key the page knows it by. A setting's own card is its key.
-const SETTINGS_CARDS = ['display_currency', 'everyday_accounts', 'pay_income', 'rates', 'sync', 'about'];
+const SETTINGS_CARDS = ['display_currency', 'everyday_accounts', 'pay_income', 'rates', 'quotes', 'sync', 'about'];
 function settingsCards_() { return SETTINGS_CARDS.slice(); }
 
 // Where the other screens send the user for one thing in Settings ('settings:<key>').
@@ -31,6 +31,7 @@ function settingsRowDefs_() {
       { key: 'emails',   label: 'Email reminders',       icon: 'bell',     control: 'switch', setting: REMINDERS_SETTING },
     ] },
     { label: 'Look', rows: [
+      { key: 'quotes',   label: 'My quotes',             icon: 'quote',    control: 'open', cards: ['quotes'] },
       { key: 'mode',     label: 'Mode',                  icon: 'sun',      control: 'mode' },
       { key: 'colour',   label: 'Colour',                icon: 'gem',      control: 'colour' },
     ] },

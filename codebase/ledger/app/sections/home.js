@@ -5,6 +5,7 @@ import { el, esc, runMode } from '../core/utils.js';
 import { pageHead, card, chip, message, button, icon, cardHead, badge, disclosure, warning, progressBar } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
 import { goalsCard, shownAttention } from '../core/attention.js';
+import { quotesPanel, attachQuotes } from './home-quotes.js';
 
 let _mount = null;
 let _ticket = 0;
@@ -15,6 +16,7 @@ export function renderHome(mount) {
   _mount = mount;
   mount.innerHTML = `<div id="homeRoot">${homePage(state.home, shownAttention())}</div>`;
   _attachEvents();
+  attachQuotes(state.home.data?.quotes ?? null);
   if (state.home.status === 'idle') _load();
 }
 
@@ -29,7 +31,7 @@ export function homePage(h, attention = null) {
   // Composition (0.56): what is left of the month and its four figures, side by
   // side and as tall as each other; the sentences about them; then where the
   // money went, the longer history and the goals.
-  return pageHead(d.title)
+  return quotesPanel(d.quotes ?? null) + pageHead(d.title)
     + (d.note === '' ? '' : warning(d.note, d.note_link))
     + _now(safeCard(d.safe), debtCard(d.debt))
     + `<div class="home-top">${_hero(d)}${tilesCard(d.tiles)}</div>`

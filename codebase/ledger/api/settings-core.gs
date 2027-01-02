@@ -13,6 +13,11 @@ function settingDefs_() {
     pay_income:        { label: 'Payday', fallback: '', input: 'choice' },
     // Reminders by email (reminders-core.gs, 0.95): not a setting at all until the owner allows sending.
     email_reminders:   { label: 'Email reminders', fallback: 'off', input: 'choice', hidden: !remindersAllowed_() },
+    // The quotes at the top of Home (quotes-core.gs, 1.8): the three choices, and the list itself, which save_quote writes.
+    quotes_show:       { label: 'Show on Home', fallback: 'on', input: 'quotes' },
+    quotes_every:      { label: 'Change quote', fallback: '3', input: 'quotes' },
+    quotes_progress:   { label: 'Include my progress', fallback: 'on', input: 'quotes' },
+    quotes:            { label: '', fallback: '', input: '', hidden: true },
     // What was chosen for the debt plan (plan-settings.gs, 0.91): no row of Settings, and not update_setting's to write.
     debt_plan:         { label: '', fallback: '', input: '', hidden: true },
   };
@@ -88,6 +93,7 @@ function cleanSetting_(key, value) {
   }
   if (key === 'home_timezone') return isUsableTimezone_(text) ? text : null;
   if (key === 'everyday_accounts' || key === 'pay_income') return cleanSafeSetting_(key, text);
+  if (key === QUOTES_SHOW || key === QUOTES_EVERY || key === QUOTES_PROGRESS) return cleanQuoteSetting_(key, text);
   if (key === REMINDERS_SETTING) return text === 'on' || text === 'off' ? text : null;
   return null;
 }
@@ -188,7 +194,7 @@ function viewSettings_() {
   };
   const extra = safeSettingRows_(today);
   extra[REMINDERS_SETTING] = remindersSettingRow_();
-  const rows = Object.keys(defs).filter(function(key) { return defs[key].hidden !== true; }).map(function(key) {
+  const rows = Object.keys(defs).filter(function(key) { return defs[key].hidden !== true && defs[key].input !== 'quotes'; }).map(function(key) {
     const row = { key: key, label: defs[key].label, value: settings[key], text: text[key], input: defs[key].input };
     if (key === 'display_currency') row.hint = 'Every total is shown in this currency. What you recorded keeps its own.';
     if (key === 'display_currency') row.options = currencies.map(function(c) { return { value: String(c.currency_code).trim(), label: String(c.currency_code).trim() + ' · ' + String(c.currency_value) }; });
@@ -212,6 +218,7 @@ function viewSettings_() {
     rates:    { value: uncovered > 0 ? countText_(uncovered, 'date has', 'dates have') + ' none' : table.rows.length === 0 ? 'None yet' : table.rows[0].short_text, tone: uncovered > 0 || stale ? 'warn' : '' },
     daily:    { on: daily },
     emails:   remindersAllowed_() ? { on: settings[REMINDERS_SETTING] === 'on', note: extra[REMINDERS_SETTING].hint } : null,
+    quotes:   { value: quotesRowText_() },
     import:   { section: importSettingsCard_().action.section },
     copy:     { value: copiedText_(today) },
     about:    { value: reset.state_text !== '' ? 'Reset not finished' : problems.count === 0 ? 'Working normally' : countText_(problems.count, 'problem', 'problems'), tone: problems.count === 0 && reset.state_text === '' ? '' : 'warn' },
@@ -232,6 +239,7 @@ function viewSettings_() {
         note: stale ? 'rates as of ' + dayLabel_(asOf).split(' ').slice(1, 3).join(' ') : '',
       },
       settings: rows,
+      quotes: quotesCard_(),
       rates: {
         as_of: asOf,
         as_of_text: asOf === '' ? 'No rates yet' : dayLabel_(asOf),

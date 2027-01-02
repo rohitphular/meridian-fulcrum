@@ -87,7 +87,8 @@ test('the page from a real answer: the month as title, left over and net worth, 
   const data = server().home();
   assert.equal(homeReadable(data), true);
   const html = homePage({ status: 'ok', data, message: '' });
-  assert.ok(html.startsWith('<div class="ph"><h1>December 2026</h1></div>'));
+  // The quotes lead (1.8), then the month.
+  assert.match(html, /^<section class="qt" id="quotes"[\s\S]*?<\/section><div class="ph"><h1>December 2026<\/h1><\/div>/);
   // Left over leads, large and teal when there is a surplus; net worth beside it in ink.
   assert.ok(html.includes('<button type="button" class="lk hero-main" data-go="insights:flow"><span class="eyebrow">Left over</span><b class="big pos">£750</b><span class="pill pos">'));
   assert.ok(html.includes('Surplus</span>'));

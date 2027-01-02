@@ -38,18 +38,20 @@ function planPace_(aim, free) {
 }
 
 // What the debts of the plan were when they were first entered, and are now:
-// { start, now, count, cleared }. A debt that is closed counts as cleared.
+// { start, now, count, cleared, from }. A debt that is closed counts as cleared. `from` is the first day one of them was entered for.
 function planCleared_(plan, accounts, display, today) {
-  let start = 0, count = 0, cleared = 0;
+  let start = 0, count = 0, cleared = 0, from = '';
   accounts.forEach(function(row) {
     const opening = -(Number(row.opening_balance) || 0);
     if (accountTypeKey_(row) !== LIABILITY_TYPE || planIsOut_(plan.chosen, row) || !(opening > 0)) return;
     try { start += roundMoney_(convert_(opening, textOf_(row.currency_code), display, today)); }
     catch (error) { if (error.message !== 'no_rate') throw error; return; }
     count++;
+    const day = dayText_(row.tracking_from);
+    if (day !== '' && (from === '' || day < from)) from = day;
     if (!isActive_(row) || balanceOf_(row) >= 0) cleared++;
   });
-  return { start: roundMoney_(start), now: roundMoney_(plan.inside.reduce(function(sum, debt) { return sum + debt.left; }, 0)), count: count, cleared: cleared };
+  return { start: roundMoney_(start), now: roundMoney_(plan.inside.reduce(function(sum, debt) { return sum + debt.left; }, 0)), count: count, cleared: cleared, from: from };
 }
 
 // Debts of the plan that are cleared while their repayment is still set up:

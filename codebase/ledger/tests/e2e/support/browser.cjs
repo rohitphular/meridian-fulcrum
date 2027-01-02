@@ -82,7 +82,7 @@ class Connection {
 // The keys the tests press. `text` is what the key types, when it types anything.
 const KEYS = {
   Tab: { code: 'Tab', keyCode: 9 }, Enter: { code: 'Enter', keyCode: 13, text: '\r' }, Escape: { code: 'Escape', keyCode: 27 },
-  ' ': { code: 'Space', keyCode: 32, text: ' ' }, ArrowDown: { code: 'ArrowDown', keyCode: 40 }, ArrowUp: { code: 'ArrowUp', keyCode: 38 },
+  ' ': { code: 'Space', keyCode: 32, text: ' ' }, ArrowDown: { code: 'ArrowDown', keyCode: 40 }, ArrowUp: { code: 'ArrowUp', keyCode: 38 }, ArrowLeft: { code: 'ArrowLeft', keyCode: 37 }, ArrowRight: { code: 'ArrowRight', keyCode: 39 },
   Backspace: { code: 'Backspace', keyCode: 8 }, Home: { code: 'Home', keyCode: 36 }, End: { code: 'End', keyCode: 35 },
 };
 // A character's own code is not its key's (46 is Delete, not the full stop).

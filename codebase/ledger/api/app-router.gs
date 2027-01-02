@@ -54,6 +54,8 @@ function postActions_() {
     fetch_rates_today: fetchRatesNow_,
     update_setting: updateSetting_,
     save_debt_plan: saveDebtPlan_,
+    save_quote: saveQuote_,
+    delete_quote: deleteQuote_,
     install_triggers: installTriggers_,
     remove_triggers: removeTriggers_,
     create_account: createAccount_,

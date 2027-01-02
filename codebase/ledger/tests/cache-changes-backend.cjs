@@ -60,6 +60,8 @@ function changes(w) {
     ['save_debt_plan', () => w.post({ action: 'save_debt_plan', change: 'extra', value: '120' })],
     ['update_setting', () => w.post({ action: 'update_setting', key: 'display_currency', value: 'INR' })],
     ['update_setting', () => w.post({ action: 'update_setting', key: 'display_currency', value: 'GBP' })],
+    ['save_quote', () => w.post({ action: 'save_quote', words: 'One step more.', who: 'Me' })],
+    ['delete_quote', () => w.post({ action: 'delete_quote', id: 'start-2' })],
     ['update_setting', () => w.post({ action: 'update_setting', key: 'home_timezone', value: 'Asia/Kolkata' })],
     ['update_setting', () => w.post({ action: 'update_setting', key: 'home_timezone', value: 'Europe/London' })],
     ['fetch_rates_today', () => { w.tomorrow(); w.post({ action: 'fetch_rates_today' }); }],

@@ -154,7 +154,7 @@ test('a month with no income: shares are empty, never NaN or Infinity, and the m
   saved(post(move('debt-repayment', ids.bank, ids.loan, '20', '04')));
   const d = home(runtime);
   assert.deepEqual(d.where.rows.map(row => [row.label, row.share_text, row.bar]), [['Food', '', '100.00'], ['Debt repaid', '', '25.00']]);
-  assert.equal(/NaN|Infinity|null/.test(JSON.stringify({ ...d, safe: undefined, debt: undefined })), false);
+  assert.equal(/NaN|Infinity|null/.test(JSON.stringify({ ...d, safe: undefined, debt: undefined, quotes: undefined })), false);
   assert.deepEqual([d.left_over.amount, d.left_over.text, d.left_over.status, d.left_over.status_text, d.left_over.tone, d.left_over.status_icon], ['-100.00', '−£100', 'short', 'Short this month', 'neg', 'alert']);
   // Nothing is left, so the two uses fill the bar and Left over has no segment.
   assert.deepEqual(d.bar.parts.map(p => [p.key, p.show, p.percent]), [['spending', true, '80.00'], ['debt', true, '20.00'], ['invest', false, '0.00'], ['left', false, '0.00']]);

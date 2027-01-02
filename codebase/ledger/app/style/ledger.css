@@ -240,6 +240,8 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* The dismiss button is a full 44px target; the negative margin keeps the banner its height. */
 .toast button{border:0;background:none;min-height:44px;width:44px;padding:0;flex:none;margin:-10px -10px -10px 0}
 @media(max-width:719px){.toast{bottom:calc(var(--dock) + var(--sab) + 16px)}}
+/* Lifted over an open sheet or drawer (raiseMsg): at the top, where it covers none of its controls. */
+.toast[popover]{inset:calc(var(--sat) + 16px) auto auto 50%}
 .kvt td:first-child{color:var(--muted);width:40%}
 .kvt button.link{min-height:44px;padding:0 8px}
 .top #ratesNote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}

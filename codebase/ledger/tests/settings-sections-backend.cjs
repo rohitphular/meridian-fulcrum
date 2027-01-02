@@ -33,7 +33,7 @@ test('view_settings gives one page: groups of rows, each a name, its value and o
   const data = s.view('view_settings');
   assert.deepEqual(data.groups.map(group => [group.label, group.rows.map(row => [row.key, row.control])]), [
     ['Your money', [['currency', 'open'], ['everyday', 'open'], ['payday', 'open'], ['rates', 'open'], ['daily', 'switch']]],
-    ['Look', [['mode', 'mode'], ['colour', 'colour']]],
+    ['Look', [['quotes', 'open'], ['mode', 'mode'], ['colour', 'colour']]],
     ['Your data', [['import', 'go'], ['copy', 'open']]],
     ['Sign-in', [['lock', 'lock']]],
     ['About', [['about', 'open']]],
@@ -68,11 +68,11 @@ const book = s => {
 test('a row says what it stands on now', () => {
   const s = setup();
   const says = () => Object.fromEntries(Object.entries(rowsOf(s)).filter(([, row]) => row.value !== '').map(([key, row]) => [key, row.value]));
-  assert.deepEqual(says(), { currency: '\u00a3 GBP', everyday: 'None yet', payday: 'Not set', rates: 'None yet', copy: 'Not yet', about: 'Working normally' });
+  assert.deepEqual(says(), { currency: '\u00a3 GBP', everyday: 'None yet', payday: 'Not set', rates: 'None yet', quotes: '6', copy: 'Not yet', about: 'Working normally' });
   withRates(s);
   book(s);
   s.post({ action: 'log_client_error', message: 'TypeError: x', stack: '', version: '0.54', section: 'home', kind: 'render', viewport: '375x812', online: true, agent: 'test', occurred_at: '2026-12-21T11:00:00.000Z' });
-  assert.deepEqual(says(), { currency: '\u00a3 GBP', everyday: 'Bank', payday: 'Pay, 25th', rates: '\u00a31 = \u20b9115.00', copy: 'Not yet', about: '1 problem' });
+  assert.deepEqual(says(), { currency: '\u00a3 GBP', everyday: 'Bank', payday: 'Pay, 25th', rates: '\u00a31 = \u20b9115.00', quotes: '6', copy: 'Not yet', about: '1 problem' });
   assert.deepEqual([rowsOf(s).about.tone, rowsOf(s).rates.tone, rowsOf(s).import.section], ['warn', '', 'import:projects']);
   s.post({ action: 'update_setting', key: 'display_currency', value: 'INR' });
   assert.equal(rowsOf(s).currency.value, '\u20b9 INR');
@@ -170,8 +170,8 @@ test('Import is a row of Settings, and Back from an import opened there goes to 
 });
 
 test('the version is 0.54, in the backend, the page and the worker', () => {
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '1\.7';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.7';/);
-  assert.match(read('app/sw.js'), /const VERSION = '1\.7';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.7');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '1\.8';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.8';/);
+  assert.match(read('app/sw.js'), /const VERSION = '1\.8';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.8');
 });

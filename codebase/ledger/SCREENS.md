@@ -124,6 +124,7 @@ An icon is drawn once, in `_shared/icons.js`, and has one meaning. Three lists a
 | Colours, light or dark | moon |
 | Mode, light and dark together | sun |
 | Colour, a theme | gem |
+| Quotes | quote |
 | The currency amounts are shown in | cash |
 
 **Kinds of transaction, and what a month did**

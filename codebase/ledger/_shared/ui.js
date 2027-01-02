@@ -237,6 +237,19 @@ export function showMsg(text, type = 'success', action = null) {
   _tabFrom = null;
   _leaveMs = offered ? _toastAction.ms : warn ? null : TOAST_MS;
   if (_leaveMs !== null) _leaveLater(banner, _leaveMs);
+  raiseMsg();
+}
+
+// A sheet or a drawer that is open lies over everything of the page, a message too: the message is lifted over it.
+// Called again when one is opened, or drawn again, while a message is there.
+export function raiseMsg() {
+  const banner = document.getElementById('msgBanner');
+  if (banner === null || typeof banner.showPopover !== 'function') return;
+  if (banner.matches(':popover-open')) banner.hidePopover();
+  banner.removeAttribute('popover');
+  if (banner.classList.contains('hidden') || document.querySelector('dialog[open]') === null) return;
+  banner.setAttribute('popover', 'manual');
+  banner.showPopover();
 }
 
 export function hideMsg() {
