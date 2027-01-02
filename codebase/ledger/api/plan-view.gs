@@ -96,6 +96,7 @@ function planCard_(accounts, recurring, display, today, money, tried) {
     how: screenHow_(['Each choice under Pay first shows the month you are debt-free and the interest until then.',
       'Each debt goes on being paid what it is paid now. The extra goes to the first in the list; when one is cleared, its repayment moves to the next.',
       'A debt with a date gets its share each month first, whatever the order.',
+      room === null ? '' : 'What is spare is the least your everyday accounts hold between this extra and the next pay, after bills and the everyday spending of your budget.',
       'An estimate: interest once a month at the rate on the account. New spending on a card and fees are not in it.',
       plan.book.debts.some(function(debt) { return debt.currency !== display; }) ? 'Debts in other currencies are counted at today\u2019s rate.' : '',
       plan.book.debts.some(function(debt) { return ownershipOf_(debt.row) < 100; }) ? 'A debt you share is counted whole: the plan is about all that has to be paid.' : '',

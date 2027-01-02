@@ -50,7 +50,7 @@ function extraRoom_(accounts, recurring, display, today, money, tried) {
   }
   const spare = Math.floor((low + taken) / ROOM_STEP) * ROOM_STEP, name = choices.accounts.length === 1 ? textOf_(choices.accounts[0].name) : 'The everyday accounts';
   return {
-    note: spare > 0 ? 'About ' + money(spare, display, 0) + ' is spare before the next pay, after bills and everyday spending.' : 'Nothing is spare before the next pay, after bills and everyday spending.',
+    note: spare > 0 ? 'About ' + money(spare, display, 0) + ' is spare before the next pay.' : 'Nothing is spare before the next pay.',
     warning: taken > 0 && low < 0 ? name + ' would be about ' + money(Math.ceil(-low), display, 0) + ' short on ' + shortDay_(lowOn).split(' ').slice(0, 2).join(' ') + ', before pay, with this much extra.' : '',
   };
 }

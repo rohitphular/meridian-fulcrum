@@ -68,7 +68,7 @@ module.exports = (steps, me) => {
     await page.fill('#planExtra', '400');
     await me.send('#planTry');
     // Neither has a repayment: 5,870.40 at 400 a month is fifteen payments, this month's the first. The card (70.40) goes first.
-    await me.shows('#debtPlan', [`Debt-free ${me.shortMonth(-14)}`, 'Without the extra No date', 'This month, pay \u00a370.40 to Test Card and \u00a3329.60 to Test Loan']);
+    await me.shows('#debtPlan', [`Debt-free ${me.shortMonth(-14)}`, 'Without the extra No date', 'With \u00a3400 extra a month: this month, pay \u00a370.40 to Test Card and \u00a3329.60 to Test Loan']);
     await me.look('debts, the plan');
     const names = () => page.eval(`[...document.querySelectorAll('#debtPlan .row.tap .t')].map(node => node.firstChild.textContent)`);
     const before = await names();

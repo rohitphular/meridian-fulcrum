@@ -138,7 +138,7 @@ test('Debts says what is spare before the next pay and warns when the extra is m
   w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '1900', day_of_month: '2', start_on: '2027-01-01' });
   budget(w, 'groceries', 310);
   // 1,000 + 1,500 − 310 over December's last days − 1,900 − 10 a day to 27 January = 20 on its lowest day.
-  assert.equal(debts().extra.spare, 'About £20 is spare before the next pay, after bills and everyday spending.');
+  assert.equal(debts().extra.spare, 'About £20 is spare before the next pay.');
   assert.deepEqual(debts('15').warnings.filter(text => text.includes('short')), []);
   const tried = debts('100');
   // From 20 to 80 below at the end of 27 January.

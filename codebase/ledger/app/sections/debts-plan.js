@@ -35,7 +35,7 @@ export function planCard(plan, s, list = '') {
 }
 
 // What the budget has, and the way there with the amount that is being tried.
-const _kept = extra => `<div class="plan-kept"><p class="hint">${esc(extra.note ?? '')} ${esc(extra.spare ?? '')}</p>`
+const _kept = extra => `<div class="plan-kept"><p class="hint">${esc(extra.note ?? '')}</p>${(extra.spare ?? '') === '' ? '' : `<p class="hint">${esc(extra.spare)}</p>`}`
   + ((extra.use ?? null) === null ? '' : button(extra.use.label, { id: 'planUse', iconName: 'check', variant: 'primary' }) + button(extra.reset, { id: 'planReset', iconName: 'undo' })) + '</div>';
 
 // The first few, then all of them with what is not in the plan. A debt that is open (a link to it) is never left folded.
