@@ -54,8 +54,8 @@ function extraRoom_(accounts, recurring, display, today, money, tried) {
   const spare = Math.floor(free / ROOM_STEP) * ROOM_STEP, name = choices.accounts.length === 1 ? textOf_(choices.accounts[0].name) : 'The everyday accounts';
   const dayName = function(day) { return shortDay_(day).split(' ').slice(0, 2).join(' '); };
   return {
-    // Which days it is about is said: it is not what can be spent from today (1.16).
-    note: (spare > 0 ? 'About ' + money(spare, display, 0) : 'Nothing') + ' is spare from ' + dayName(on) + ' until pay on ' + dayName(until) + ', after bills and everyday spending.',
+    // Which days it is about is said: it is not what can be spent from today (1.16). What is taken off is said under How this is worked out.
+    note: (spare > 0 ? 'About ' + money(spare, display, 0) : 'Nothing') + ' is spare from ' + dayName(on) + ' until pay.',
     warning: taken > 0 && low < 0 ? name + ' would be about ' + money(Math.ceil(-low), display, 0) + ' short on ' + dayName(lowOn) + ', before pay, with this much extra.' : '',
   };
 }

@@ -142,7 +142,7 @@ test('Debts says what is spare from the day of the extra to the pay after it and
   budget(w, 'groceries', 310);
   plan(w, { change: 'extra', value: '', day: '29' });
   // 1,000 + 1,500 − 310 over December's last days − 1,900 − 10 a day to 27 January = 20 on its lowest day.
-  assert.equal(debts().extra.spare, 'About £20 is spare from 29 Dec until pay on 28 Jan, after bills and everyday spending.');
+  assert.equal(debts().extra.spare, 'About £20 is spare from 29 Dec until pay.');
   assert.deepEqual(debts('15').warnings.filter(text => text.includes('short')), []);
   const tried = debts('100');
   // From 20 to 80 below at the end of 27 January.
@@ -162,7 +162,7 @@ test('the extra before pay day: Home sets it aside, Forecast pays it that day an
   assert.deepEqual(home().rows.at(-1), { key: 'extra', label: 'Extra for debts', text: '\u2212\u00a3200.00', note: '15 Dec' });
   assert.deepEqual(rows(w.view('30'), 'Extra for debts'), [['2026-12-15', '\u2212\u00a3200.00']]);
   // Without the extra: 600 less 18 days at 10 a day, to 27 December = 420.
-  assert.equal(debts().extra.spare, 'About \u00a3420 is spare from 15 Dec until pay on 28 Dec, after bills and everyday spending.');
+  assert.equal(debts().extra.spare, 'About \u00a3420 is spare from 15 Dec until pay.');
   assert.equal(debts().warnings.some(text => text.includes('short')), false);
   plan(w, { change: 'extra', value: '500' });
   assert.ok(debts().warnings[0].startsWith('Harbour Bank would be about \u00a380 short on 27 Dec, before pay'), debts().warnings[0]);
@@ -181,5 +181,5 @@ test('after pay day what is set aside is what is left of this month and the next
   assert.deepEqual([extra().text, extra().note], ['\u2212\u00a3100.00', '15 Jan']);
   // 1,000 and the pay of yesterday, less what was paid: what is spare is before the next one goes.
   const spare = saved(w.runtime.get({ action: 'view_debts' })).plan.extra.spare;
-  assert.ok(spare.startsWith('About \u00a32,400 is spare from 15 Jan until pay on 28 Jan'), spare);
+  assert.ok(spare.startsWith('About \u00a32,400 is spare from 15 Jan until pay.'), spare);
 });
