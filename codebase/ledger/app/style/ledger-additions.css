@@ -476,4 +476,5 @@ button.link.sug-more{min-height:44px;margin-top:6px;padding:0 10px}
   .sug-l{display:flex;overflow-x:auto;padding:2px 16px 4px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:16px}
   .sug-l:not(.all) .later{display:grid}
   button.sug{flex:0 0 200px;min-height:0;scroll-snap-align:start}
+  @media(max-width:359px){.add-suggest{margin-left:-12px;margin-right:-12px}.sug-h{margin-left:14px}.sug-l{padding-left:12px;padding-right:12px}}
 }
