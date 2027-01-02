@@ -83,9 +83,9 @@ amount, account number, PIN or key.
 | 71 | A change log: what a row said before it was edited | Database review, 2 January 2027 | Done, 1.10 |
 | 72 | An account's currency cannot change under its goals and reconciliations | Database review, 2 January 2027 | Done, 1.10 |
 | 73 | Tracking from is a day, in the sheet and in Postgres | Database review, 2 January 2027 | Done, 1.10 |
-| 74 | The sync works with only the rights it needs (database roles). A separate login needs a password, so that part is the owner's | Database review, 2 January 2027 | Open |
+| 74 | The sync works with only the rights it needs (database roles). A separate login needs a password, so that part is the owner's | Database review, 2 January 2027 | Done, the job only. A separate login is the owner's |
 | 75 | One view of the splits of live transactions, used by everything that counts them | Database review, 2 January 2027 | Done, the job only |
-| 76 | Tables and unclear columns described in the database itself | Database review, 2 January 2027 | Open |
+| 76 | Tables and unclear columns described in the database itself | Database review, 2 January 2027 | Done, the job only |
 
 Order to build 50 to 60, each step released and tested alone: 58; 54, 50; 53, 51 with 60, 52; 59; 55, 57, 56. Left out for now by the owner (2 January 2027): a copy of the nightly backups off this Mac.
 

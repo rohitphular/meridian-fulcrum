@@ -1452,6 +1452,26 @@ SELECT changed_at, before->>'from_amount', after->>'from_amount'
 FROM change_log WHERE table_name = 'transactions' AND row_id = '…' ORDER BY id;
 ```
 
+### Who may do what in Postgres (row 74)
+
+The job signs in as the server's administrator, as the migrations and a restore need, and then takes on
+the role `ledger_app` (`as_app`, `jobs/database/roles.py`): it reads and writes rows, and cannot drop or
+change a table, change a line of `change_log`, or reach another database. `ledger_owner` has the tables,
+and `ledger_reader` only reads. None of the three can sign in. To look around without being able to break
+anything, run `SET ROLE ledger_reader;` first.
+
+The rights are given by `give_ledger_rights()`, a function in the database (migration `0023_roles.py`),
+since a backup carries none: a restore calls it. **A migration that makes a table or a view ends with
+`SELECT give_ledger_rights()`**, and describes it with `COMMENT ON` (row 76, migration
+`0024_descriptions.py`): what one row is, and every column whose name does not say its unit, its sign or
+what empty means. Tests hold both.
+
+### What the tables hold since 1.11
+
+A deleted transaction keeps its splits, so that undoing brings them back. What counts or adds up splits
+reads `live_transaction_beneficiaries` (row 75, migration `0022_live_splits_view.py`), which leaves those
+out. Only what copies, replaces or removes rows names `transaction_beneficiaries` itself.
+
 Since 1.13 an account's terms keep their history (row 70). A set of terms is in force from `valid_from` up to,
 not including, `valid_until` (empty: still in force), and Postgres refuses two sets of one account at once
 (migration `0021_terms_over_time.py`). Editing an account corrects the set in force; filling in **Changed on**

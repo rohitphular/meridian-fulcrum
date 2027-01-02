@@ -60,7 +60,7 @@ def test_migration_0012_can_be_run_again_over_rows(connect, query):
         "INSERT INTO payees (id, created_at, updated_at, name, is_active, project_id) "
         "VALUES ('00000000-0000-4000-8000-000000000002', now(), now(), 'Builder', TRUE, '00000000-0000-4000-8000-000000000001')"
     )
-    connection = connect()
+    connection = connect(admin=True)
     try:
         module.upgrade(connection)
         module.upgrade(connection)

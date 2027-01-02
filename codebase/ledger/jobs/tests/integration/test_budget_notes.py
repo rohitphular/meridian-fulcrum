@@ -36,7 +36,7 @@ def test_a_note_reaches_postgres_and_survives_a_restore_and_the_migration_run_ag
     spec = importlib.util.spec_from_file_location("ledger_jobs_migration_0013_again", MIGRATION)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    with connect() as client:
+    with connect(admin=True) as client:
         module.upgrade(client)
     assert query(NOTED) == [("Two shops, £20 each",)]
 

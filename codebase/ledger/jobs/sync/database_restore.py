@@ -24,6 +24,7 @@ from typing import Any
 from psycopg2 import sql
 from py_logging import get_logger
 
+from database.roles import give_rights
 from sync.backup import DUMP, MANIFEST, figures
 from sync.dump import PostgresTools
 
@@ -86,6 +87,7 @@ def build(connect_to: Callable[[str], Any], tools: PostgresTools, backup: Path, 
         tools.restore(backup / DUMP, database)
         conn = connect_to(database)
         try:
+            give_rights(conn)
             with conn.cursor() as cursor:
                 found = figures(cursor)
         finally:

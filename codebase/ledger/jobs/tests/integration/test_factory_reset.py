@@ -94,7 +94,7 @@ def test_the_button_then_a_sync_leaves_both_sides_empty_and_equal_with_a_backup_
         with (book.folder / name / f"{table}.csv").open(newline="") as file:
             rows = sum(1 for _ in csv.reader(file)) - 1
         assert rows >= before[table] if table == "sync_checks" else rows == before[table], table
-    conn = connect()
+    conn = connect(admin=True)
     with conn.cursor() as cursor:
         cursor.execute("SET session_replication_role = replica")
         cursor.execute("TRUNCATE transactions CASCADE")

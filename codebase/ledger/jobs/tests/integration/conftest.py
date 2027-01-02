@@ -25,6 +25,8 @@ from uuid import uuid4
 
 import pytest
 
+from database.roles import as_app
+
 psycopg2 = pytest.importorskip("psycopg2", reason="Database integration checks require the postgres dependency extra")
 pg_sql = pytest.importorskip("psycopg2.sql")
 
@@ -91,14 +93,17 @@ def postgres_cluster() -> Iterator[dict[str, Any]]:
 
 @contextlib.contextmanager
 def database(postgres_cluster: dict[str, Any]) -> Iterator[Callable[[], Any]]:
-    """An empty, migrated database of its own, dropped afterwards. Gives what opens a connection to it."""
+    """An empty, migrated database of its own, dropped afterwards. Gives what opens a connection to it: with the
+    rights the job has, or the server's own (`admin`)."""
     name = f"ledger_test_{uuid4().hex}"
     admin = psycopg2.connect(**postgres_cluster, dbname="postgres")
     admin.autocommit = True
     opened: list[Any] = []
 
-    def open_connection() -> Any:
+    def open_connection(admin: bool = False) -> Any:
         connection = psycopg2.connect(**postgres_cluster, dbname=name)
+        if not admin:
+            as_app(connection)
         opened.append(connection)
         return connection
 
@@ -123,8 +128,8 @@ def connect(postgres_cluster: dict[str, Any]) -> Iterator[Callable[[], Any]]:
 
 @pytest.fixture
 def query(connect: Callable[[], Any]) -> Callable[..., list[tuple]]:
-    """Run one statement in its own transaction and return its rows."""
-    connection = connect()
+    """Run one statement in its own transaction, as the server's administrator, and return its rows."""
+    connection = connect(admin=True)
 
     def run(statement: str, parameters: tuple = ()) -> list[tuple]:
         with connection.cursor() as cursor:

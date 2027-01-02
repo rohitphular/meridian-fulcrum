@@ -25,7 +25,7 @@ def test_terms_from_before_start_with_their_account_and_periods_follow_each_othe
     spec = importlib.util.spec_from_file_location("ledger_jobs_migration_0021_again", MIGRATION)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    connection = connect()
+    connection = connect(admin=True)
 
     def refused(statement):
         try:

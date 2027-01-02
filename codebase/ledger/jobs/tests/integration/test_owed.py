@@ -68,7 +68,7 @@ def test_what_an_older_database_packed_together_is_moved_row_by_row(connect, que
     spec = importlib.util.spec_from_file_location("ledger_jobs_migration_0019_again", MIGRATION)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    connection = connect()
+    connection = connect(admin=True)
     try:
         module.upgrade(connection)
         module.upgrade(connection)

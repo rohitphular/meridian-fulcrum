@@ -70,6 +70,8 @@ def filled(live, connect, query, server, tmp_path):
     run_sync(Sources(connect=connect, sheet=live.sheet, backend=live.backend, rates=no_rates, now=lambda: live.now))
     query("CREATE TABLE schema_migrations_ledger (version text PRIMARY KEY)")
     query("INSERT INTO schema_migrations_ledger VALUES ('0001'), ('0002')")
+    # The tool that runs the migrations makes this table before the first of them.
+    query("SELECT give_ledger_rights()")
     conn = connect()
     with conn.cursor() as cursor:
         was = figures(cursor)

@@ -87,7 +87,7 @@ def test_migration_0008_makes_the_table_with_its_keys_and_can_be_run_again(conne
            INSERT INTO reconciliations (id, created_at, updated_at, account_id, statement_date, statement_balance, currency_code)
            VALUES ('00000000-0000-4000-8000-000000000001', now(), now(), '00000000-0000-4000-8000-0000000000aa', '2026-09-30', 12.34, 'GBP')"""
     )
-    connection = connect()
+    connection = connect(admin=True)
     try:
         module.upgrade(connection)
         module.upgrade(connection)

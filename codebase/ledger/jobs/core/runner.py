@@ -73,6 +73,7 @@ def main() -> None:
 
     from api.server import make_server
     from api.service import SyncService
+    from database.roles import as_app
     from rates.source import fetch_rates
     from sheets.backend import BackendError, SheetBackend, sign_in
     from sheets.client import LedgerSheet
@@ -82,8 +83,9 @@ def main() -> None:
     logger = get_logger(__name__)
 
     def connect() -> object:
-        return get_client(settings.db)
+        return as_app(get_client(settings.db))
 
+    # As the login itself: only it may make a database, or give one another name.
     def connect_to(database: str) -> object:
         return get_client(replace(settings.db, connect_database=database))
 

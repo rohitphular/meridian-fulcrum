@@ -43,7 +43,7 @@ def _before(query):
 
 def test_each_name_moves_to_one_row_with_an_id_made_from_its_key(connect, query):
     _before(query)
-    connection = connect()
+    connection = connect(admin=True)
     try:
         _upgrade(connection, times=2)
     finally:
@@ -61,7 +61,7 @@ def test_each_name_moves_to_one_row_with_an_id_made_from_its_key(connect, query)
 
 def test_postgres_refuses_a_subcategory_of_another_kind_than_its_category_and_a_group_that_is_not_there(connect, query):
     _before(query)
-    connection = connect()
+    connection = connect(admin=True)
     try:
         _upgrade(connection)
         query("INSERT INTO category_kinds (kind_key, kind_value, id, created_at, updated_at) VALUES ('income', 'Income', gen_random_uuid(), now(), now())")
