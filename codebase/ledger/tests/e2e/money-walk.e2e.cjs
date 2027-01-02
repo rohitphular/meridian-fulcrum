@@ -135,12 +135,14 @@ async function differences({ months, display = 'GBP' }) {
     await app.page.waitFor(`document.querySelector('#debtList .row.tap.open')?.textContent.includes(${JSON.stringify(debt.name)}) === true`, { message: debt.name + ' to open' });
     near(`Debts: ${debt.name}`, (new RegExp(`Owed (${MONEY})`).exec(await app.text('#debtList .row-facts')) ?? [])[1], -book.balance(debt), 0.005);
   }
+  // (Debts is about no month, so a debt that is open stays open: closed again, for what is compared after this.)
+  if (book.debts.length > 0) { await app.page.click('#debtList .row.tap.open'); await app.page.waitFor(`document.querySelector('#debtList .row.tap.open') === null`); }
   near('Debts: cost of debt', after_(text, 'Cost of debt'), book.month(current).costOfDebt, 0.5);
 
   for (const key of months) {
     const sums = book.month(key);
-    await showMonth(key);
     await app.open('home');
+    await showMonth(key);
     text = (await app.text('#view')).replace(/(Spending|Debt repaid|Invested|Left over) \d+%/g, '');
     for (const [label, value] of [['Income', sums.income], ['Spending', sums.spending], ['Debt repaid', sums.debtRepaid], ['Invested', sums.invested], ['Left over', sums.leftOver], ['Net worth', book.netWorth]]) near(`Home ${key}: ${label}`, after_(text, label), value, 0.5);
     const went = text.slice(text.indexOf('Where it went'));
@@ -206,8 +208,8 @@ test('Home says the sum to the penny when its whole-pound figures do not add up 
   for (const key of MONTHS) {
     const sums = book.month(key);
     const adds = whole(sums.income) - whole(sums.spending) - whole(sums.debtRepaid) - whole(sums.invested) === whole(sums.leftOver);
-    await showMonth(key);
     await app.open('home');
+    await showMonth(key);
     const text = await app.text('#view');
     const said = /To the penny: (\S+) \u2212 (\S+) \u2212 (\S+) \u2212 (\S+) = (\S+?)\.(?: |$)/.exec(text);
     assert.equal(said !== null, !adds, `${key}: ${text.slice(0, 300)}`);

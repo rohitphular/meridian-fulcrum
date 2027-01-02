@@ -77,8 +77,6 @@ for (const size of [DESKTOP, PHONE]) {
     await back('New transaction'); await back('Transactions');
     assert.deepEqual(await shown(), ['all', 1], 'Back from the form');
     await back('Payees');
-    // (On a wide window Payees is opened by way of Accounts, the first tab of Manage.)
-    if (size === DESKTOP) await back('Accounts');
     await back('Transactions');
     assert.deepEqual(await shown(), ['', 0], 'Back to the month');
   }));

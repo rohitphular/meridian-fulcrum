@@ -174,7 +174,7 @@ async function held(press) {
 const fromMemory = (seen, label) => assert.deepEqual([seen.busy, seen.loading, seen.failed], [false, false, false], `${label} was not drawn from memory: ${JSON.stringify({ ...seen, text: seen.text.slice(0, 80) })}`);
 
 test('budget: a step to the month before or after is drawn from memory on every screen about a month, and so is the step back', attempt(() => app, async () => {
-  for (const key of ['home', 'transactions', 'budget', 'recurring', 'debts']) {
+  for (const key of ['home', 'transactions', 'budget', 'recurring']) {
     await app.open(key);
     const month = await app.page.eval(`document.getElementById('monthPick').value`);
     const back = await held(`document.getElementById('monthPrev').click()`);
