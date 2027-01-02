@@ -187,7 +187,7 @@ test('on a phone the + of the dock opens the form with Transactions current, and
   await page.setViewport(PHONE.width, PHONE.height);
   await app.open('home');
   const dock = await page.eval(`[...document.querySelectorAll('#dock button')].map(b => [b.dataset.section ?? b.id, b.textContent.trim(), b.classList.contains('fab')])`);
-  assert.deepEqual(dock, [['home', 'Home', false], ['transactions', 'Transactions', false], ['add', 'New', true], ['budget', 'Plan', false], ['moreToggle', 'More', false]]);
+  assert.deepEqual(dock, [['home', 'Home', false], ['transactions', 'Transactions', false], ['add', 'New', true], ['budget', 'Budget', false], ['moreToggle', 'More', false]]);
   assert.equal(await page.eval(`document.querySelector('#dock [data-section="add"]').title`), 'New transaction');
   await page.click('#dock [data-section="add"]');
   await app.says('#view h1', 'New transaction');

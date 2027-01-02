@@ -1,11 +1,11 @@
 import { shutMenu, rowOf } from './row-menu.js';
 import { state } from './state.js';
 import { el, esc, settingsWide } from './utils.js';
-import { groupOf, sideHtml, dockHtml, sheetHtml, tabsHtml } from './menu.js';
+import { sideHtml, dockHtml, sheetHtml } from './menu.js';
 import { icon, pageHead, card, button } from './ui.js';
 import { SECTIONS } from '../sections/sections.js';
 import { FORMS } from '../sections/forms.js';
-import { showMonth, isOlder, chooseCurrent, monthsAgain } from './months.js';
+import { showMonth, fitMonth, isOlder, chooseCurrent, monthsAgain } from './months.js';
 import { draw, onDraw, keepFocus, viewMount, failSection, forgetOpeners, focusNext, byAttr } from './paint.js';
 import { placeOf, trailTitle, fromNav } from './trail.js';
 
@@ -38,7 +38,9 @@ export function showSection(key, { push = true } = {}) {
   // asked for again behind it (main.js).
   if (changed && !first && _beforeOpen !== null) _beforeOpen();
   drawNav();
-  showMonth(section.month === true);
+  // (A month to come is left for this one by a screen that only looks back: what it showed is asked for again.)
+  if (fitMonth(section.month) && _beforeOpen !== null) _beforeOpen();
+  showMonth(section.month);
   _drawSection(section);
   // Another section is on screen: a screen reader hears its name once (the
   // focus stays on the button that was pressed).
@@ -140,24 +142,24 @@ function _toggleMore(open) {
   if (target !== null) target.focus({ preventScroll: true });
 }
 
-// Side bar, phone dock, More sheet and the tabs over a page, all from the same two lists (core/menu.js).
+// Side bar, phone dock and More sheet, all from the same list (core/menu.js).
 export function drawNav() {
   // A screen opened from a section (forms.js) shows that section as current.
   const shown = _byKey(state.section)?.parent ?? state.section;
-  const tabs = tabsHtml(shown, _byKey);
   // The buttons are made again; the one that was pressed keeps the focus.
   keepFocus(el('appShell'), () => {
-    el('tabNav').innerHTML = sideHtml(shown);
-    el('dock').innerHTML = dockHtml(shown, FORMS.find(form => form.dock === true), state.moreOpen);
+    el('tabNav').innerHTML = sideHtml(shown, _byKey);
+    el('dock').innerHTML = dockHtml(shown, FORMS.find(form => form.dock === true), state.moreOpen, _byKey);
     el('moreGrid').innerHTML = sheetHtml(shown, _byKey);
     el('moreSheet').hidden = !state.moreOpen;
-    el('subNav').innerHTML = tabs;
-    el('subNav').hidden = tabs === '';
-    el('subNav').setAttribute('aria-label', groupOf(shown)?.label ?? '');
   });
-  // (On a phone six tabs are wider than the screen: the one in front is brought into sight, and the page stays where it is.)
-  const at = el('subNav').querySelector('[aria-current="page"]');
-  if (at !== null) el('subNav').scrollLeft = at.offsetLeft - (el('subNav').clientWidth - at.offsetWidth) / 2;
+  // In a low window the side bar scrolls: the screen in front is brought into sight in it, and the page stays where it is.
+  const side = el('tabNav').parentNode, at = el('tabNav').querySelector('[aria-current="page"]');
+  if (at !== null && side.scrollHeight > side.clientHeight) {
+    const over = at.offsetTop + at.offsetHeight + 8 - side.clientHeight;
+    if (side.scrollTop < over) side.scrollTop = over;
+    else if (side.scrollTop > at.offsetTop - 8) side.scrollTop = at.offsetTop - 8;
+  }
 }
 
 // ── What Escape and the Back button close first ───────────────────────────────
@@ -468,7 +470,7 @@ export function failCurrent() {
 }
 
 export function initNav() {
-  // One listener for side bar, tabs, dock and More sheet: they are redrawn on every change.
+  // One listener for side bar, dock and More sheet: they are redrawn on every change.
   el('appShell').addEventListener('click', e => {
     // The skip link puts the keyboard in the main region; the address (and with it the history) stays as it is.
     if (e.target.closest('#skipLink') !== null) { e.preventDefault(); el('view').focus(); return; }

@@ -128,8 +128,8 @@ async function _load() {
   const { status, data: old, message: said, ...kept } = state.debts;
   state.debts = { open: null, menu: '', ...kept, status: 'loading', data: null, message: '' };
   _repaint();
-  const response = await LedgerAPI.viewDebts(state.month ?? '');
-  // The month was changed while this was on its way: the newer request draws the screen.
+  const response = await LedgerAPI.viewDebts();
+  // It was asked for again while this was on its way: the newer request draws the screen.
   if (ticket !== _ticket) return;
   const data = response.ok === true ? response.data : null;
   state.debts = debtsReadable(data)

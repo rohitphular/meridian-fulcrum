@@ -33,7 +33,7 @@ test('New transaction can be pressed while another month is on its way', attempt
   }
 }));
 
-test('while a recurring transaction is confirmed the menu shows Plan and its tab Recurring, as the trail does; a new transaction shows Transactions', attempt(() => app, async () => {
+test('while a recurring transaction is confirmed the menu shows Recurring, as the trail does; a new transaction shows Transactions', attempt(() => app, async () => {
   const page = app.page;
   for (const one of [DESKTOP, PHONE]) {
     await size(one);
@@ -44,10 +44,10 @@ test('while a recurring transaction is confirmed the menu shows Plan and its tab
     await page.eval(`[...document.querySelectorAll('#recRoot button')].find(b => b.textContent.trim() === 'Confirm').click()`);
     await page.waitFor(`document.getElementById('addForm') !== null`, { message: 'the form' });
     await app.settled();
-    const tab = () => page.eval(`document.querySelector('#subNav [aria-current="page"]').dataset.section`);   // Plan goes by its first screen, Budget
-    assert.deepEqual([await current(), await tab()], [['budget'], 'recurring']);
+    const marked = one === PHONE ? ['moreToggle'] : ['recurring'];   // on a phone it is under More
+    assert.deepEqual(await current(), marked);
     await page.click('#addBack'); await app.settled();
-    assert.deepEqual([await current(), await tab()], [['budget'], 'recurring']);
+    assert.deepEqual(await current(), marked);
     await page.click('#monthNext'); await app.settled();
     await app.open('transactions'); await app.newTransaction(); await app.settled();
     assert.deepEqual(await current(), ['transactions']);

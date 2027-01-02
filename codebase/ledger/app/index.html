@@ -40,7 +40,7 @@
   // same query through an import map, so no import statement names a version.
   // LEDGER_MODULES is every module, relative to this page (a test compares it
   // with the files).
-  var LEDGER_VERSION = '1.3';
+  var LEDGER_VERSION = '1.4';
   var LEDGER_MODULES = [
     'main.js', 'core/api.js', 'core/api-words.js', 'core/attention.js', 'core/auth.js', 'core/batch.js', 'core/category-search.js', 'core/charts-bars.js', 'core/charts-scale.js', 'core/charts-tip.js', 'core/charts-xy.js', 'core/clock.js', 'core/combo.js', 'core/follow.js', 'core/form-rows.js', 'core/header.js',
     'core/implied-rate.js', 'core/menu.js', 'core/month-picker.js', 'core/months.js', 'core/nav.js', 'core/offline.js', 'core/options.js', 'core/outbox.js', 'core/paint.js', 'core/places.js', 'core/prefetch.js', 'core/report.js', 'core/row-menu.js', 'core/state.js', 'core/themes.js', 'core/trail.js', 'core/ui.js',
@@ -120,12 +120,11 @@
         </form>
       </section>
       <div class="msg warn hidden" id="staleNote" role="status"><span id="staleIco"></span><div id="staleText"></div></div>
-      <nav class="subnav" id="subNav" hidden></nav>
       <main id="view" tabindex="-1"></main>
     </div>
   </div>
   <nav class="dock" id="dock" aria-label="Sections"></nav>
-  <div class="sheet" id="moreSheet" role="dialog" aria-modal="true" aria-label="More sections" hidden><div class="sheet-in"><div class="sheet-places" id="moreGrid"></div>
+  <div class="sheet" id="moreSheet" role="dialog" aria-modal="true" aria-label="More sections" hidden><div class="sheet-in"><div id="moreGrid"></div>
     <div class="sheet-rows">
       <button type="button" id="moreTheme" role="switch" aria-checked="false"><span id="moreThemeIco"></span><span class="grow">Dark theme</span><i class="switch"></i></button>
       <button type="button" id="moreCcy" hidden><span id="moreCcyIco"></span><span class="grow">Currency<small id="moreCcyNote"></small></span><span id="moreCcyText"></span></button>

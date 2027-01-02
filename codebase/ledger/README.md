@@ -160,6 +160,13 @@ Pressed twice, or cut short, it does no harm: press it again, or sync again. To 
 - A debt with no exchange rate is not "all clear" on Home. A plan change made with no rate leaves the extra as it was typed. A debt that is shared is counted whole, and the plan says so.
 - What is typed for the plan, the month being chosen and the whole list stay through a change. Back from a list a link had narrowed returns to the list before it, and the menu opens Explore whole.
 
+**1.4: one menu, and months only where they help.** Every screen is in one list, in one order, on every device: Home, Transactions, Accounts, Budget,
+Recurring, Forecast, Debts, Owed, Goals, Insights, Explore, a line, then Payees, Beneficiaries, Projects, Categories, Settings. A tablet has the name
+under each icon; a phone has Home, Transactions, the +, Budget and More, and More is the rest as boxes. The tabs of 0.94 are gone. The list is `MENU`
+and `DOCK` in `app/sections/sections.js`, drawn by `app/core/menu.js`. The month in the header goes back only on Home and Transactions; Budget and
+Recurring go twelve months ahead too (`view_months` marks those months `ahead`); Debts is always of this month. Left for Home, a month to come is this
+month again. With one month to show, there are no arrows (`app/core/months.js`, `tests/menu-frontend.cjs`, `tests/e2e/months.e2e.cjs`).
+
 1.2 adds Confirm all: what waits to be confirmed in a month, listed and then recorded in one press, each as its own Confirm would record it, all
 or none, and once however often it is sent. What may be recorded already, has no amount, is in two currencies or has a retired payee is left out
 and named (`api/recurring-confirm.gs`, `app/sections/recurring-confirm-all.js`, `tests/recurring-confirm-all.cjs`). Since 1.3 an answer that was
@@ -182,7 +189,7 @@ Put right with it: **Save** beside the plan's extra did nothing when pressed (En
 
 **0.95: reminders by email, switched off.** One email a day at most, to the owner alone: a payment due tomorrow, and an account about to go below zero within a week (said once). It is sent by the daily run after the rates. It is off in the code (`REMINDERS_ALLOWED`) until the owner gives the permission, so Settings shows nothing new.
 
-**0.94: a simpler menu.** Six places instead of seventeen entries, the same on a desktop and a phone: **Home**, **Transactions**, **Plan** (Budget, Recurring, Forecast, Goals), **Debts** (Debts, Owed), **Insights** (Insights, Explore) and **Manage** (Accounts, Payees, Beneficiaries, Projects, Categories, Settings). A place opens on its first screen, and its screens are tabs over the page; on a phone the tabs go away while a form is open. On a phone the dock has Home, Transactions, the +, Plan and More, and More lists the screens of Debts, Insights and Manage under their names. Alerts is opened by the bell. Every screen keeps its address, so an old link still opens it. The places are `GROUPS` in `app/sections/sections.js`, drawn by `app/core/menu.js`.
+**0.94: a simpler menu** (replaced in 1.4). Six places instead of seventeen entries, the same on a desktop and a phone: **Home**, **Transactions**, **Plan** (Budget, Recurring, Forecast, Goals), **Debts** (Debts, Owed), **Insights** (Insights, Explore) and **Manage** (Accounts, Payees, Beneficiaries, Projects, Categories, Settings). A place opens on its first screen, and its screens are tabs over the page; on a phone the tabs go away while a form is open. On a phone the dock has Home, Transactions, the +, Plan and More, and More lists the screens of Debts, Insights and Manage under their names. Alerts is opened by the bell. Every screen keeps its address, so an old link still opens it. The places are `GROUPS` in `app/sections/sections.js`, drawn by `app/core/menu.js`.
 
 **0.93: links to what was recorded, and back.** The menu of every payee, beneficiary, project and category has **Transactions** (the list for that one alone, over every month; what was merged into a payee is in it) and **Explore** (filtered by it, all time; not on a transfer or an adjustment, which Explore does not measure). The menu of a transaction has the way back to each of the four it names, and that row is marked and in sight on its own screen. The browser's Back returns to the row the link was pressed in. A transaction shared with others counts whole in the list of a beneficiary, and the head says their part, which is the figure on their row. The places are made in `api/app-links.gs` and read in `app/core/places.js`. Tests: `links-backend.cjs`, `e2e/links.e2e.cjs`.
 

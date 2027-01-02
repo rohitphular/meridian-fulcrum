@@ -68,8 +68,9 @@ the figures it changes. On Home the "i" is under its figures, as its title row i
 
 ## The menu
 
-- Six places: Home, Transactions, Plan, Debts, Insights, Manage. A place with more than one screen shows them as tabs at the top.
-- A new screen is a tab of the place it belongs to (`GROUPS` in `app/sections/sections.js`), never a seventh place.
+- One list, in one order, on every device (`MENU` in `app/sections/sections.js`): no tabs, no headings. A phone's bar has three of it and the +; the rest are boxes under More.
+- A new screen gets its line in that list.
+- A screen about a month says which months it shows: `back`, or `ahead` when it is for planning. Any other screen has no month.
 
 ## Colours
 

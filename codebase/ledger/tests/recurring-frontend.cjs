@@ -69,7 +69,7 @@ test('Recurring is a section after Accounts, a month screen, with an icon that e
   const keys = SECTIONS.map(section => section.key);
   assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'recurring');
-  assert.deepEqual([entry.label, entry.month, hasIcon(entry.icon), typeof entry.render], ['Recurring', true, true, 'function']);
+  assert.deepEqual([entry.label, entry.month, hasIcon(entry.icon), typeof entry.render], ['Recurring', 'ahead', true, 'function']);
 });
 
 test('the page from a real answer: three figures, the rows by date with status, and Confirm on a due row without a tap', async () => {

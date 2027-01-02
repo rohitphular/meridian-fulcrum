@@ -33,7 +33,7 @@ function server({ empty = false } = {}) {
 const text = html => html.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const screen = data => ({ status: 'ok', data, message: '' });
 
-test('the api has viewDebts: a GET carrying the month, or nothing for this month', async () => {
+test('the api has viewDebts: a GET of this month, always (1.4)', async () => {
   const { LedgerAPI } = await load('app/core/api.js');
   const realFetch = globalThis.fetch;
   const seen = [];
@@ -42,23 +42,21 @@ test('the api has viewDebts: a GET carrying the month, or nothing for this month
     LedgerAPI.setSession({ token: 'tok', expires_at: new Date(Date.now() + 60000).toISOString() });
     globalThis.fetch = async (url, options) => { seen.push({ url, options }); return { ok: true, json: async () => ({ ok: true, data: {} }) }; };
     const query = () => Object.fromEntries(new URL(seen.at(-1).url).searchParams);
-    await LedgerAPI.viewDebts('2026-10');
-    assert.deepEqual([seen.at(-1).options.method, query()], ['GET', { action: 'view_debts', month: '2026-10', token: 'tok' }]);
-    await LedgerAPI.viewDebts('');
-    assert.deepEqual(query(), { action: 'view_debts', token: 'tok' });
+    await LedgerAPI.viewDebts();
+    assert.deepEqual([seen.at(-1).options.method, query()], ['GET', { action: 'view_debts', token: 'tok' }]);
   } finally {
     globalThis.fetch = realFetch;
     LedgerAPI.setSession(null);
   }
 });
 
-test('Debts is a section between Accounts and Recurring, a month screen, with an icon that exists', async () => {
+test('Debts is a section between Accounts and Recurring, without a month to choose (1.4), with an icon that exists', async () => {
   const { hasIcon } = await load('_shared/icons.js');
   const { SECTIONS } = await load('app/sections/sections.js');
   const keys = SECTIONS.map(section => section.key);
   assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'debts');
-  assert.deepEqual([entry.label, entry.month, hasIcon(entry.icon), typeof entry.render], ['Debts', true, true, 'function']);
+  assert.deepEqual([entry.label, entry.month, hasIcon(entry.icon), typeof entry.render], ['Debts', undefined, true, 'function']);
 });
 
 test('the page from a real answer: the title and its line, four figures, one list of debts in the order to pay, and the timeline', async () => {
@@ -151,16 +149,16 @@ test('loading, a failure with Try again, a note about a missing rate, and an ans
   for (const broken of [null, {}, { ...data, figures: null }, { ...data, debts: 'x' }, { ...data, timeline: null }, { ...data, timeline: {} }, { ...data, sub: undefined }]) assert.equal(debtsReadable(broken), false);
 });
 
-test('Debts is asked for again after every change and every change of month', () => {
+test('Debts is asked for again after every change', () => {
   const main = read('app/main.js');
   const body = event => main.split(`addEventListener('${event}'`)[1].split('});')[0];
-  for (const event of ['lg:reload', 'lg:month']) assert.ok(body(event).includes("state.debts = { status: 'idle', data: null, message: '', open: null"), event);
+  for (const event of ['lg:reload']) assert.ok(body(event).includes("state.debts = { status: 'idle', data: null, message: '', open: null"), event);
   // What is typed for the plan and not saved stays through a change, and so does its whole list (0.97).
   assert.ok(body('lg:reload').includes('planDraft: state.debts.planDraft ?? null, planAll: state.debts.planAll === true, endsOpen: state.debts.endsOpen === true };'));
   assert.ok(read('app/core/state.js').includes("debts: { status: 'idle', data: null, message: '', open: null },"));
   const source = read('app/sections/debts.js');
   assert.ok(source.includes("if (state.debts.status === 'idle') _load();"));
-  assert.ok(source.includes("LedgerAPI.viewDebts(state.month ?? '')") && source.includes('if (ticket !== _ticket) return;'));
+  assert.ok(source.includes("LedgerAPI.viewDebts()") && source.includes('if (ticket !== _ticket) return;'));
   assert.ok(source.includes("if (state.section === 'debts' && _mount !== null) draw('debts', renderDebts, _mount);"));
 });
 

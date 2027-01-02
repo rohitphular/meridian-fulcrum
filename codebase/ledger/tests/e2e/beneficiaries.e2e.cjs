@@ -71,19 +71,19 @@ function drawn() {
   };
 }
 
-test('Beneficiaries is a tab of Manage after Payees, one word like every name there, and Settings no longer has People', attempt(() => app, async () => {
+test('Beneficiaries is in the menu after Payees, one word like every name there, and Settings no longer has People', attempt(() => app, async () => {
   const page = app.page;
   await size(DESKTOP);
   await app.open('accounts');
-  const menu = await page.eval(`[...document.querySelectorAll('#subNav [data-section]')].map(item => [item.dataset.section, item.textContent.replace(/\\s+/g, ' ').trim()])`);
+  const menu = await page.eval(`[...document.querySelectorAll('#tabNav [data-section]')].map(item => [item.dataset.section, item.textContent.replace(/\\s+/g, ' ').trim()])`);
   const at = menu.findIndex(item => item[0] === 'beneficiaries');
   assert.deepEqual([menu[at - 1], menu[at]], [['payees', 'Payees'], ['beneficiaries', 'Beneficiaries']]);
   for (const [key, label] of menu) assert.match(label, /^\S+$/, `${key} is named "${label}"`);
-  await page.click('#subNav [data-section="beneficiaries"]');
+  await page.click('#tabNav [data-section="beneficiaries"]');
   await page.locate('#benRoot');
   await app.settled();
   assert.deepEqual((await page.call(drawn)).h1, ['Beneficiaries']);
-  assert.equal(await page.eval(`document.querySelector('#subNav [data-section="beneficiaries"]').getAttribute('aria-current')`), 'page');
+  assert.equal(await page.eval(`document.querySelector('#tabNav [data-section="beneficiaries"]').getAttribute('aria-current')`), 'page');
   // Settings: five sections, none of them People.
   await app.open('settings');
   assert.deepEqual(await page.eval(`[...document.querySelectorAll('#setNav [data-set]')].map(item => item.querySelector('.set-l').textContent.trim())`), ['General', 'Rates', 'Data', 'Security', 'About']);

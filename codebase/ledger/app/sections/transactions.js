@@ -40,7 +40,7 @@ export function renderTransactions(mount) {
   mount.innerHTML = `<div id="txRoot">${_page()}</div>`;
   if (state.transactions.status === 'ok') _paint();
   // Every month at once: the month in the header says nothing about the list, so it is put away.
-  if (state.transactions.span === 'all') showMonth(false);
+  if (state.transactions.span === 'all') showMonth('');
   _attachEvents();
   // Export's choices were put away and took the keyboard with them: it goes back to their button.
   const exporting = state.transactions.exporting === true;
@@ -346,7 +346,7 @@ function _attachEvents() {
   root.addEventListener('change', e => {
     if (e.target.dataset.pick !== undefined) { _tick(e.target); return; }
     if (e.target.id === 'txBulkValue') { _bulkValue(e.target.value); return; }
-    if (e.target.id === 'txSpan') { state.transactions.span = e.target.value; showMonth(e.target.value !== 'all'); _refresh(); return; }
+    if (e.target.id === 'txSpan') { state.transactions.span = e.target.value; showMonth(e.target.value === 'all' ? '' : 'back'); _refresh(); return; }
     if (e.target.id !== 'txKind') return;
     Object.assign(state.transactions, { kind: e.target.value, group: '', via: false });
     _refresh();

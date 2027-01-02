@@ -8,6 +8,8 @@ import { icon, trapTab } from './ui.js';
 import { keepFocus } from './paint.js';
 
 let _year = '';
+// The months of the screen in front (core/months.js).
+let _shown = () => [];
 
 // Pure: the years of the list, oldest first.
 export function pickerYears(months) {
@@ -38,7 +40,7 @@ export function pickerBody(data, year, chosen) {
 }
 
 function _paint() {
-  keepFocus(el('monthBody'), () => { el('monthBody').innerHTML = pickerBody(state.months.data, _year, state.month); });
+  keepFocus(el('monthBody'), () => { el('monthBody').innerHTML = pickerBody({ ...state.months.data, months: _shown() }, _year, state.month); });
 }
 
 export function closePicker() {
@@ -59,7 +61,8 @@ function _open() {
   dialog.querySelector('[aria-current]')?.focus();
 }
 
-export function initPicker(choose) {
+export function initPicker(choose, shown) {
+  _shown = shown;
   el('monthPick').addEventListener('click', _open);
   const dialog = el('monthDialog');
   dialog.addEventListener('click', e => {

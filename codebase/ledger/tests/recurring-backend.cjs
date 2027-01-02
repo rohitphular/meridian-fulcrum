@@ -511,12 +511,12 @@ test('a row switched off in the sheet expects nothing new and keeps what happene
   assert.equal(figure(view(runtime, '2026-12'), 'commitments').amount, '0.00');
 });
 
-test('view_months offers next month once something recurring is set up, so the month ahead can be looked at', () => {
+test('view_months offers the twelve months ahead once something recurring is set up, so the month ahead can be looked at', () => {
   const { runtime, ids, post } = setup();
   const months = () => saved(runtime.get({ action: 'view_months' })).months.map(option => option.month);
   assert.deepEqual(months(), ['2026-12']);
   saved(post(rent(ids)));
-  assert.deepEqual(months(), ['2027-01', '2026-12']);
+  assert.deepEqual([months().length, months()[0], months().at(-2), months().at(-1)], [13, '2027-12', '2027-01', '2026-12']);
   assert.equal(saved(runtime.get({ action: 'view_months' })).current, '2026-12');
 });
 

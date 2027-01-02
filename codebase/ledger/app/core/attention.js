@@ -131,7 +131,7 @@ export function followItem(item) {
   closeAttention();
   if (typeof item.month === 'string' && item.month !== '' && item.month !== state.month) {
     state.month = item.month;
-    document.dispatchEvent(new CustomEvent('lg:month'));
+    document.dispatchEvent(new CustomEvent('lg:month', { detail: { leaving: true } }));
   }
   const slice = state[item.section];
   if (slice !== null && typeof slice === 'object' && 'open' in slice && typeof item.open === 'string' && item.open !== '') slice.open = item.open;

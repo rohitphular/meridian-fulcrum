@@ -27,20 +27,25 @@ function currentMonth_() {
 // the month after it once a recurring transaction or a budget target exists.
 // Nothing before the cut-off: those months have left the sheet.
 // Not cached: it depends on today.
+const MONTHS_AHEAD = 12;
 function viewMonths_() {
   const current = currentMonth_();
   const seen = {};
   seen[current] = true;
-  // With anything recurring set up, next month is there to look ahead to.
-  if (readRecurring_().length > 0 || readBudgets_(budgetsSheet_()).length > 0) seen[nextMonth_(current)] = true;
   liveRows_(readTransactions_()).forEach(function(row) {
     const month = wallTimeText_(row.occurred_at).slice(0, 7);
     if (isMonth_(month)) seen[month] = true;
   });
+  // With anything recurring or budgeted, a year to look ahead to (1.4). Such a month is marked `ahead`: Budget and
+  // Recurring offer it, Home and Transactions do not. One that holds a transaction already is a month like any other.
+  const ahead = {};
+  if (readRecurring_().length > 0 || readBudgets_(budgetsSheet_()).length > 0) {
+    for (let month = nextMonth_(current), n = 0; n < MONTHS_AHEAD; month = nextMonth_(month), n++) if (seen[month] !== true) seen[month] = ahead[month] = true;
+  }
   // Months before the cut-off are no longer whole in the sheet: they are not offered.
   const first = currentCutoff_().slice(0, 7);
   const months = Object.keys(seen).filter(function(month) { return month >= first; });
-  return { ok: true, data: { current: current, months: months.sort().reverse().map(monthOption_), names: MONTH_NAMES.map(function(name) { return name.slice(0, 3); }), title: 'Choose a month', current_label: 'This month' } };
+  return { ok: true, data: { current: current, months: months.sort().reverse().map(function(month) { return ahead[month] === true ? Object.assign(monthOption_(month), { ahead: true }) : monthOption_(month); }), names: MONTH_NAMES.map(function(name) { return name.slice(0, 3); }), title: 'Choose a month', current_label: 'This month' } };
 }
 
 // ── view_transactions ─────────────────────────────────────────────────────────

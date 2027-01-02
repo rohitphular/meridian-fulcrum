@@ -56,7 +56,7 @@ test('Home is the first section and the default, a month screen, with an icon th
   const { SECTIONS } = await load('app/sections/sections.js');
   assert.deepEqual(SECTIONS.map(section => section.key), ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
   const first = SECTIONS[0];
-  assert.deepEqual([first.label, first.month, hasIcon(first.icon), typeof first.render], ['Home', true, true, 'function']);
+  assert.deepEqual([first.label, first.month, hasIcon(first.icon), typeof first.render], ['Home', 'back', true, 'function']);
   // With nothing remembered, or a section that no longer exists, the app opens on the first one.
   assert.ok(read('app/core/nav.js').includes('const asked = _byKey(key) ?? SECTIONS[0];'));
 });

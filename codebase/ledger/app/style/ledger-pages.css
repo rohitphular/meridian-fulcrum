@@ -304,19 +304,18 @@ dialog.months::backdrop{background:transparent}
   .mp-grid button{min-height:52px}
 }
 
-/* The tabs of a place of the menu (0.94): over the page, one line that scrolls sideways where they do not fit. On a phone not over a form. */
-.subnav{position:relative;display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid var(--hair);overflow-x:auto;scrollbar-width:none}
-.subnav[hidden]{display:none}
-.subnav::-webkit-scrollbar{display:none}
-.subnav button{flex:none;min-height:44px;padding:0 14px;border:0;border-bottom:2px solid transparent;border-radius:8px 8px 0 0;background:none;box-shadow:none;color:var(--muted);font-weight:500}
-.subnav button:hover{background:var(--row-hover);color:var(--ink)}
-.subnav button[aria-current="page"]{color:var(--ember);border-bottom-color:var(--ember);font-weight:600}
-.subnav button:focus-visible{outline-offset:-3px}
-.sheet-places h2{margin:14px 2px 8px;font:600 var(--text-md) var(--grotesk);color:var(--muted)}
-.sheet-places section:first-child h2{margin-top:0}
-@media(max-width:719px){.subnav{margin:-4px calc(-1*max(16px,var(--sar))) 12px calc(-1*max(16px,var(--sal)));padding:0 max(12px,var(--sar)) 0 max(12px,var(--sal))}.subnav .ic{display:none}.subnav button{padding:0 12px}.app:has(#view .form-card) .subnav{display:none}}
-@media(max-width:359px){.subnav{margin-left:-12px;margin-right:-12px;padding:0 6px}}
-@media print{.subnav{display:none}}
+/* The menu (1.4): one list, a line between its two parts; a tablet has the name under each icon. */
+.side nav hr{width:auto;height:0;margin:8px 10px;border:0;border-top:1px solid var(--hair)}
+.side nav button{min-height:44px;padding-block:0}
+@media(max-height:859px){.side{gap:6px;padding-block:8px}.side nav{gap:0}.side nav hr{margin-block:4px}}
+@media(min-width:720px) and (max-width:1099px){
+  .side{width:calc(96px + var(--sal));padding-left:calc(6px + var(--sal));padding-right:6px}
+  .side .brand .mark{display:grid}
+  .side nav button{flex-direction:column;justify-content:center;gap:3px;min-height:54px;padding:0;text-align:center}
+  .side nav button span{display:block;max-width:100%;font-size:var(--text-2xs);line-height:1.15}
+}
+@media(min-width:720px) and (max-width:1099px) and (max-height:999px){.side nav button{min-height:44px;gap:1px}}
+#moreGrid .sheet-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 
 /* Settings, Appearance (0.96): the mode and the theme. A sample wears the theme it is of, by its own data-palette. */
 .look{display:grid;gap:16px;max-width:560px}

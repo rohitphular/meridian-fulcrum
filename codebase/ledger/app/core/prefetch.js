@@ -8,7 +8,7 @@
 import { state } from './state.js';
 import { LedgerAPI } from './api.js';
 import { exploreAsked } from './trail.js';
-import { isOlder, monthStep } from './months.js';
+import { isOlder, monthStep, monthsFor } from './months.js';
 
 // Long enough for the screen in front to have asked for what it needs.
 const WAIT_MS = 400;
@@ -28,7 +28,7 @@ const _VIEWS = {
   transactions: month => LedgerAPI.viewTransactions(month),
   accounts: () => LedgerAPI.viewAccounts(),
   budget: month => LedgerAPI.viewBudget(month),
-  debts: month => LedgerAPI.viewDebts(month),
+  debts: () => LedgerAPI.viewDebts(),
   recurring: month => LedgerAPI.viewRecurring(month),
   forecast: () => LedgerAPI.viewForecast(state.forecast.span),
   owed: () => LedgerAPI.viewOwed(),
@@ -40,14 +40,14 @@ const _VIEWS = {
   projects: () => LedgerAPI.viewProjects(),
   explore: () => LedgerAPI.viewExplore(exploreAsked(state.explore)),
 };
-// The screens about one month.
-const _MONTHLY = ['home', 'transactions', 'budget', 'debts', 'recurring'];
+// The screens about one month, and which months each can show (`month` in sections/sections.js).
+const _MONTHLY = { home: 'back', transactions: 'back', budget: 'ahead', recurring: 'ahead' };
 
 // The month before and the month after the one on screen, for the screen in front (0.52): a step with the
 // header's arrows is then drawn at once. Months the sheet no longer holds are left to the local job.
 function _around() {
-  if (!_MONTHLY.includes(state.section) || state.months.status !== 'ok') return [];
-  return [-1, 1].map(step => monthStep(state.months.data.months, state.month, step)).filter(month => month !== null && !isOlder(month)).map(month => _VIEWS[state.section](month));
+  if (_MONTHLY[state.section] === undefined || state.months.status !== 'ok') return [];
+  return [-1, 1].map(step => monthStep(monthsFor(state.months.data.months, _MONTHLY[state.section]), state.month, step)).filter(month => month !== null && !isOlder(month)).map(month => _VIEWS[state.section](month));
 }
 
 // The other insights over the period on screen, while Insights is in front (0.52): choosing one is then drawn at once.
@@ -64,7 +64,7 @@ const _rounds = [
   () => [..._around(), ..._otherInsights()],
   () => [LedgerAPI.getOptions(), _VIEWS.home(_month()), _VIEWS.transactions(_month()), _VIEWS.accounts()],
   () => [_VIEWS.insights(), _VIEWS.recurring(_month()), _VIEWS.budget(_month()), _VIEWS.payees()],
-  () => [_VIEWS.debts(_month()), _VIEWS.owed(), _VIEWS.forecast(), _VIEWS.goals(), _VIEWS.categories(), _VIEWS.beneficiaries(), _VIEWS.projects(), _VIEWS.explore()],
+  () => [_VIEWS.debts(), _VIEWS.owed(), _VIEWS.forecast(), _VIEWS.goals(), _VIEWS.categories(), _VIEWS.beneficiaries(), _VIEWS.projects(), _VIEWS.explore()],
 ];
 
 // What the first screen asks the moment someone has signed in: sent with the sign-in itself, so the session

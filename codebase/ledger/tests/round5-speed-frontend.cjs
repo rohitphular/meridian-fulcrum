@@ -190,6 +190,8 @@ test('prefetch: beside the screen in front, the months on either side of the one
   const { state } = await load('app/core/state.js');
   const { prefetchNear, prefetchSoon, stopPrefetch } = await load('app/core/prefetch.js');
   const months = (await LedgerAPI.viewMonths()).data;
+  // (Transactions has no months to come beside it: 1.4.)
+  months.months = months.months.filter(option => option.ahead !== true);
   state.locked = false;
   state.months = { status: 'ok', data: months };
   state.month = months.months[1].month;

@@ -67,7 +67,7 @@ test('Budget is a section between Accounts and Debts, a month screen, with an ic
   const keys = SECTIONS.map(section => section.key);
   assert.deepEqual(keys, ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
   const entry = SECTIONS.find(section => section.key === 'budget');
-  assert.deepEqual([entry.label, entry.month, entry.icon, hasIcon(entry.icon), typeof entry.render], ['Budget', true, 'target', true, 'function']);
+  assert.deepEqual([entry.label, entry.month, entry.icon, hasIcon(entry.icon), typeof entry.render], ['Budget', 'ahead', 'target', true, 'function']);
 });
 
 // Every category opened, as Open all leaves them; and the page without the "i" beside its title.

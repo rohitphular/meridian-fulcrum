@@ -193,7 +193,7 @@ function init() {
   document.addEventListener('lg:open', e => {
     // A figure of another month (a column on Home, 0.56): that month first, as the header's picker would.
     const { month, from } = e.detail;
-    if (typeof month === 'string' && month !== '' && month !== state.month) { state.month = month; document.dispatchEvent(new CustomEvent('lg:month')); }
+    if (typeof month === 'string' && month !== '' && month !== state.month) { state.month = month; document.dispatchEvent(new CustomEvent('lg:month', { detail: { leaving: true } })); }
     const key = applyPlace(state, e.detail.section, { exact: e.detail.exact === true });
     state.came = from === 'home' ? key : '';
     // (A row that was asked for is brought into sight by the draw.)
@@ -220,7 +220,8 @@ function init() {
     document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: way.dataset.jump } }));
   });
   // The header's month changed: the month screens are drawn again for it.
-  document.addEventListener('lg:month', () => {
+  // (`leaving`: another screen is opened next, on that month; the one in front is not drawn for it.)
+  document.addEventListener('lg:month', e => {
     paintNotice(null);
     LedgerAPI.recheck();
     state.home = { status: 'idle', data: null, message: '' };
@@ -229,9 +230,9 @@ function init() {
     endSelection(state);
     // A form that is open stays open: its lists do not depend on the month.
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, asking: null };
-    state.debts = { status: 'idle', data: null, message: '', open: null };
     // What is chosen and typed in the set-target row stays.
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
+    if (e.detail?.leaving === true) return;
     showSection(state.section);
     // The months on either side of this one are asked for behind it.
     prefetchNear();

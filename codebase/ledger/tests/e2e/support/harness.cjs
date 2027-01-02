@@ -103,23 +103,16 @@ async function start({ width = DESKTOP.width, height = DESKTOP.height, seed = 's
       return view !== null && !view.classList.contains('hidden') && view.querySelector('h1') !== null && (${IDLE})();
     })()`, { message: 'the section to be drawn' }),
 
-    // Presses the way to a section in the navigation that is on screen, and waits for nothing: the side bar and its tabs
+    // Presses the way to a section in the navigation that is on screen, and waits for nothing: the side bar
     // on a wide window, the dock (and its More sheet) on a phone.
     async press(key, page = app.page) {
       const shown = sel => page.eval(`(() => { const n = document.querySelector(${JSON.stringify(sel)}); if (!n) return false; const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`);
       if (await shown(`#tabNav [data-section="${key}"]`)) await page.click(`#tabNav [data-section="${key}"]`);
       else if (await shown(`#dock [data-section="${key}"]`)) await page.click(`#dock [data-section="${key}"]`);
-      else if (await shown(`#subNav [data-section="${key}"]`)) await page.click(`#subNav [data-section="${key}"]`);
       // Alerts is opened by the bell, which is there while it has something to say.
       else if (key === 'alerts') await page.eval(`document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'alerts' } }))`);
-      // Another screen of a place (0.94): the place in the menu, then its tab; on a phone what the dock has no room for is under More.
-      else {
-        const first = Object.entries(PLACES).find(([, keys]) => keys.includes(key))?.[0] ?? key;
-        if (await shown(`#tabNav [data-section="${first}"]`) || await shown(`#dock [data-section="${first}"]`)) {
-          await page.click(await shown(`#tabNav [data-section="${first}"]`) ? `#tabNav [data-section="${first}"]` : `#dock [data-section="${first}"]`);
-          await page.click(`#subNav [data-section="${key}"]`);
-        } else { await page.click('#moreToggle'); await page.click(`#moreGrid [data-section="${key}"]`); }
-      }
+      // On a phone, what the bar has no room for is under More.
+      else { await page.click('#moreToggle'); await page.click(`#moreGrid [data-section="${key}"]`); }
     },
 
     // Opens a section and waits until it is drawn.
@@ -279,9 +272,6 @@ function lookOver(heading = true) {
 // `heading` false is for a sheet over the page: the page behind it, and its h1, cannot be reached.
 // Presses the three dots of the row on screen whose words include `name` (0.89): its own button, or the row itself
 // when it has nothing but its menu. Resolves once the menu floats over the page.
-// The places of the menu that have more than one screen, by the first of them (app/sections/sections.js, GROUPS).
-const PLACES = { budget: ['recurring', 'forecast', 'goals'], debts: ['owed'], insights: ['explore'], accounts: ['payees', 'beneficiaries', 'projects', 'categories', 'settings'] };
-
 // Brings the row whose words include `name` on screen (0.99): a long list starts as closed groups, or stops at a few
 // rows with "Show all", so what holds the row is opened first, the way a person would.
 async function reveal(page, list, name = '') {

@@ -69,10 +69,7 @@ test('each screen has its own icon in the menu, the one in the list', async () =
   const sections = [...read('app/sections/sections.js').matchAll(/key: '[a-z]+', label: '([^']+)', icon: '([a-z]+)'/g)].map(match => [match[1], match[2]]);
   assert.equal(sections.length, 17);
   assert.equal(new Set(sections.map(([, name]) => name)).size, sections.length);
-  // A place of the menu with several screens wears the icon of one of them (0.94).
-  const places = [...read('app/sections/sections.js').matchAll(/\{ label: '([^']+)', icon: '([a-z]+)', keys/g)].map(match => [match[1], match[2]]);
-  assert.deepEqual(places.map(([label]) => label), ['Home', 'Transactions', 'Plan', 'Debts', 'Insights', 'Manage']);
-  for (const [label, name] of [...sections, ...places]) assert.ok(rows.some(row => row.icon === name && row.thing.split(', ').includes(label)), `${label}: ${name}`);
+  for (const [label, name] of sections) assert.ok(rows.some(row => row.icon === name && row.thing.split(', ').includes(label)), `${label}: ${name}`);
 });
 
 test('a category, a payee, an account and a project show one icon on every screen that lists them', () => {

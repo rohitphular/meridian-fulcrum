@@ -61,11 +61,8 @@ function measure(phone, signedIn) {
     if (again !== undefined) wrong.push(`said twice in one row: "${again.slice(0, 40)}"`);
   }
   // One entry of the menu is marked as the one in front.
-  // The place in front is marked in the menu, and of its tabs (0.94) the screen in front.
   const marked = [...document.querySelectorAll('#tabNav [aria-current], #dock [aria-current]')].filter(n => seen(n) && n.getAttribute('aria-current') !== 'false');
   if (signedIn && marked.length !== 1) wrong.push(`${marked.length} entries of the menu are marked as the one in front`);
-  const tabs = [...document.querySelectorAll('#subNav button')].filter(seen);
-  if (tabs.length > 0 && tabs.filter(n => (n.getAttribute('aria-current') ?? 'false') !== 'false').length !== 1) wrong.push('not one tab is marked as the screen in front');
   // One main action, and it is the first beside the title.
   const acts = [...view.querySelectorAll('.ph-acts > button')].filter(seen).map(n => n.classList.contains('primary'));
   if (acts.filter(Boolean).length > 1 || acts.indexOf(true) > 0) wrong.push('the main action is not the first beside the title');

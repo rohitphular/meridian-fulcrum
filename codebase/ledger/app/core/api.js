@@ -423,7 +423,7 @@ export const LedgerAPI = {
   // Debts (task 13). `month` is yyyy-MM; '' means this month.
   // One change to the debt plan (0.91): { change, value, id }.
   saveDebtPlan: fields => _post({ action: 'save_debt_plan', ...fields }),
-  viewDebts: month => _get(_filled({ action: 'view_debts', month })),
+  viewDebts: () => _get({ action: 'view_debts' }),
 
   // One insight at a time (0.45): `view` and `span` are the server's; '' asks for its own. The answer holds every level a click can open.
   viewInsight: (view, span) => _get(_filled({ action: 'view_insight', view, span })),

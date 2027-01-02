@@ -544,8 +544,8 @@ test('a name with a $ in it is only a name, the month list says when it failed, 
   assert.equal(monthsReadable(good), true);
   for (const bad of [null, {}, { ...good, months: [null] }, { ...good, months: null }, { ...good, current: 12 }, { ...good, months: [{ month: '2026-12' }] }]) assert.equal(monthsReadable(bad), false);
   const months = read('app/core/months.js');
-  assert.match(months, /if \(wanted && \(state\.months\.status === 'idle' \|\| state\.months\.status === 'failed'\)\) _load\(\);/);
-  assert.match(months, /retry\.hidden = !\(_wanted && m\.status === 'failed'\);/);
+  assert.match(months, /if \(_wanted !== '' && \(state\.months\.status === 'idle' \|\| state\.months\.status === 'failed'\)\) _load\(\);/);
+  assert.match(months, /retry\.hidden = !\(_wanted !== '' && m\.status === 'failed'\);/);
   assert.equal(MONTHS_FAILED_TEXT, 'Months did not load. Try again');
   assert.match(read('app/index.html'), /<button type="button" id="monthRetry" class="month-retry" hidden><\/button>/);
 

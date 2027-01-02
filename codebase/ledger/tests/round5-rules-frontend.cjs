@@ -98,7 +98,7 @@ test('R5-5 the month list that failed is asked for again once a month screen has
 
 test('R5-5 every draw of a section that has its answer asks: the navigation tells the month list after each one', () => {
   const nav = read('app/core/nav.js');
-  assert.match(nav, /import \{ showMonth, isOlder, chooseCurrent, monthsAgain \} from '\.\/months\.js';/);
+  assert.match(nav, /import \{ showMonth, fitMonth, isOlder, chooseCurrent, monthsAgain \} from '\.\/months\.js';/);
   assert.match(nav, /onDraw\(\(\) => \{ _syncLayer\(\); _syncPlace\(\); _syncTitle\(\); const shown = state\[state\.section\]; if \(shown\?\.status === 'ok'\) monthsAgain\(shown\.data\); \}\);/);
   // Home's Try again loads the screen and draws it through draw(), which is what the navigation hears.
   const home = read('app/sections/home.js');
@@ -107,7 +107,7 @@ test('R5-5 every draw of a section that has its answer asks: the navigation tell
   assert.match(read('app/core/paint.js'), /if \(_afterDraw !== null\) _afterDraw\(\);/);
   // The sections about a month keep their answer under their own key, which is where the navigation looks.
   const sections = read('app/sections/sections.js');
-  for (const key of ['home', 'transactions', 'budget', 'debts', 'recurring']) assert.match(sections, new RegExp(`\\{ key: '${key}', [^}]*month: true`), key);
+  for (const key of ['home', 'transactions', 'budget', 'recurring']) assert.match(sections, new RegExp(`\\{ key: '${key}', [^}]*month: '(back|ahead)'`), key);
 });
 
 // ── R5-7 ──────────────────────────────────────────────────────────────────────

@@ -32,7 +32,7 @@ h2,h3{font-size:var(--text-lg);margin:0 0 10px;font-weight:600}
 .monthbox{display:flex;align-items:center;border:1px solid var(--hair-strong);border-radius:12px;background:var(--panel);overflow:hidden;min-width:0;flex:0 1 auto}
 .monthbox:has(.month-now[hidden]){display:none}
 .monthbox button{border:0;border-radius:0;padding:0;width:44px;flex:none;background:none}
-.monthbox button:disabled{opacity:.3}
+.monthbox button:disabled{opacity:.3}.monthbox button[hidden]{display:none}.monthbox .month-now:disabled{opacity:1;padding:0 14px}.month-now:disabled .ic{display:none}
 .monthbox .month-now{width:auto;min-width:0;min-height:44px;padding:0 4px;flex:0 1 auto;gap:4px;font-weight:600;white-space:nowrap}.month-now .ic{width:16px;height:16px;color:var(--muted);transform:rotate(90deg)}.m-short{display:none}
 .icb{width:44px;padding:0;flex:none}
 .wrap{padding:14px max(16px,var(--sar)) 48px max(16px,var(--sal))}
@@ -50,7 +50,7 @@ h2,h3{font-size:var(--text-lg);margin:0 0 10px;font-weight:600}
 .sheet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .sheet-grid button{flex-direction:column;gap:6px;min-height:76px;border-color:var(--hair);font-size:var(--text-base)}
 .sheet-grid button[aria-current="page"]{color:var(--ember);border-color:var(--ember)}
-.app.locked .side,.app.locked .monthbox,.app.locked .subnav{display:none}
+.app.locked .side,.app.locked .monthbox{display:none}
 .app.locked{grid-template-columns:minmax(0,1fr)}
 
 /* controls */

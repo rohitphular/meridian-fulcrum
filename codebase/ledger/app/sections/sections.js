@@ -6,7 +6,8 @@
 //   label  — shown in navigation (dockLabel: shorter text for the phone dock)
 //   icon   — a name from _shared/icons.js
 //   render — (mount) => void; sets mount.innerHTML, then attaches its events
-//   month  — true for a screen about one month: the header shows the month picker
+//   month  — for a screen about one month, which months it can show (core/months.js): 'back' for this month and those
+//               before it, 'ahead' for those to come as well. The header then shows the month picker
 //   sheetOnly — true for a screen that works on the sheet: for a month the
 //               sheet no longer holds it shows the held-in-Postgres card
 //   headingTitle — true for a screen whose heading changes with what it is
@@ -30,14 +31,14 @@ import { renderSettings } from './settings.js';
 import { renderTransactions } from './transactions.js';
 
 export const SECTIONS = [
-  { key: 'home', label: 'Home', icon: 'home', render: renderHome, month: true },
+  { key: 'home', label: 'Home', icon: 'home', render: renderHome, month: 'back' },
   { key: 'alerts', label: 'Alerts', icon: 'bell', render: renderAlerts },
-  { key: 'transactions', label: 'Transactions', icon: 'list', render: renderTransactions, month: true },
+  { key: 'transactions', label: 'Transactions', icon: 'list', render: renderTransactions, month: 'back' },
   { key: 'accounts', label: 'Accounts', icon: 'wallet', render: renderAccounts },
-  { key: 'budget', label: 'Budget', icon: 'target', render: renderBudget, month: true, sheetOnly: true },
-  { key: 'debts', label: 'Debts', icon: 'down', render: renderDebts, month: true, sheetOnly: true },
+  { key: 'budget', label: 'Budget', icon: 'target', render: renderBudget, month: 'ahead', sheetOnly: true },
+  { key: 'debts', label: 'Debts', icon: 'down', render: renderDebts },
   { key: 'owed', label: 'Owed', icon: 'owed', render: renderOwed },
-  { key: 'recurring', label: 'Recurring', icon: 'repeat', render: renderRecurring, month: true, sheetOnly: true },
+  { key: 'recurring', label: 'Recurring', icon: 'repeat', render: renderRecurring, month: 'ahead', sheetOnly: true },
   { key: 'forecast', label: 'Forecast', icon: 'ahead', render: renderForecast },
   { key: 'goals', label: 'Goals', icon: 'flag', render: renderGoals },
   { key: 'insights', label: 'Insights', icon: 'bars', render: renderInsights },
@@ -49,13 +50,11 @@ export const SECTIONS = [
   { key: 'settings', label: 'Settings', icon: 'sliders', render: renderSettings },
 ];
 
-// The places of the menu (0.94, core/menu.js), each with its screens in the order of its tabs. `also` is a screen
-// that belongs to a place and is not one of its tabs: Alerts is opened by the bell.
-export const GROUPS = [
-  { label: 'Home', icon: 'home', keys: ['home'], also: ['alerts'] },
-  { label: 'Transactions', icon: 'list', keys: ['transactions'] },
-  { label: 'Plan', icon: 'target', keys: ['budget', 'recurring', 'forecast', 'goals'] },
-  { label: 'Debts', icon: 'down', keys: ['debts', 'owed'] },
-  { label: 'Insights', icon: 'bars', keys: ['insights', 'explore'] },
-  { label: 'Manage', icon: 'sliders', keys: ['accounts', 'payees', 'beneficiaries', 'projects', 'categories', 'settings'] },
+// The menu (1.4, core/menu.js): one list on every device, in two parts with a line between them. Alerts is not in
+// it: the bell opens it, and Home is marked while it is in front.
+export const MENU = [
+  ['home', 'transactions', 'accounts', 'budget', 'recurring', 'forecast', 'debts', 'owed', 'goals', 'insights', 'explore'],
+  ['payees', 'beneficiaries', 'projects', 'categories', 'settings'],
 ];
+// What stands in the bar of a phone, with New transaction in the middle; everything else is under More.
+export const DOCK = ['home', 'transactions', 'budget'];

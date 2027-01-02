@@ -36,12 +36,12 @@ test('Transactions is a section, first after Home, and the form a transaction is
   const { hasIcon } = await load('_shared/icons.js');
   const { FORMS } = await load('app/sections/forms.js');
   const sections = read('app/sections/sections.js');
-  const entries = [...sections.matchAll(/\{ key: '([a-z]+)', label: '([A-Za-z ]+)',(?: dockLabel: '([A-Za-z]+)',)? icon: '([a-z]+)', render: \w+(, month: true)?(, sheetOnly: true)?(, headingTitle: true)? \}/g)];
+  const entries = [...sections.matchAll(/\{ key: '([a-z]+)', label: '([A-Za-z ]+)',(?: dockLabel: '([A-Za-z]+)',)? icon: '([a-z]+)', render: \w+(, month: '(?:back|ahead)')?(, sheetOnly: true)?(, headingTitle: true)? \}/g)];
   assert.deepEqual(entries.map(m => m[1]), ['home', 'alerts', 'transactions', 'accounts', 'budget', 'debts', 'owed', 'recurring', 'forecast', 'goals', 'insights', 'explore', 'payees', 'beneficiaries', 'projects', 'categories', 'settings']);
   for (const m of entries) assert.equal(hasIcon(m[4]), true, m[4]);
-  assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['home', 'transactions', 'budget', 'debts', 'recurring']);   // Recurring is a month screen too (task 12), Debts (task 13) and Budget (task 14)
+  assert.deepEqual(entries.filter(m => m[5] !== undefined).map(m => m[1]), ['home', 'transactions', 'budget', 'recurring']);   // Not Debts since 1.4
   // The screens that work on the sheet: for a month held in Postgres they show the held card (task 16).
-  assert.deepEqual(entries.filter(m => m[6] !== undefined).map(m => m[1]), ['budget', 'debts', 'recurring']);
+  assert.deepEqual(entries.filter(m => m[6] !== undefined).map(m => m[1]), ['budget', 'recurring']);
   // No section is the form, and none is called Add: sections.js does not know it.
   assert.equal(sections.includes("'add'") || sections.includes('renderAdd') || sections.includes('Add transaction'), false);
   // The form is opened from Transactions (forms.js): Transactions is the section shown as current while it is open,

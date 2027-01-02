@@ -11,7 +11,7 @@ import { LedgerAPI } from './api.js';
 import { initPicker, closePicker } from './month-picker.js';
 
 let _loading = null;
-let _wanted = false;   // the section on screen is about a month
+let _wanted = '';   // which months the section on screen is about: 'back', 'ahead' or '' for none
 
 // The app opens on the current month (0.67): the month chosen is kept while the
 // app is open, never on the device. What 0.43 to 0.66 kept there is taken away.
@@ -20,6 +20,24 @@ const KEPT_ONCE = 'month';
 // Where `month` sits in the list (newest first), or -1.
 export function monthIndex(months, month) {
   return months.findIndex(option => option.month === month);
+}
+
+// Pure: the months a screen can show. `ahead` on a month of the list: nothing is recorded in it, it is there to plan
+// with, so a screen that only looks back (Home, Transactions) does not offer it (1.4).
+export function monthsFor(months, wanted) {
+  return wanted === 'ahead' ? months : months.filter(option => option.ahead !== true);
+}
+
+// The months the screen in front can show, newest first; none while the list is not there.
+export const shownMonths = () => (state.months.status === 'ok' ? monthsFor(state.months.data.months, _wanted) : []);
+
+// The month on screen is one to come, and the screen being opened only looks back: this month again. True when it moved.
+export function fitMonth(wanted) {
+  if (wanted !== 'back' || state.months.status !== 'ok') return false;
+  const at = state.months.data.months[monthIndex(state.months.data.months, state.month)];
+  if (at?.ahead !== true) return false;
+  state.month = state.months.data.current;
+  return true;
 }
 
 // The month a step lands on: -1 is the previous (older) month, +1 the next.
@@ -66,28 +84,33 @@ export const MONTHS_FAILED_TEXT = 'Months did not load. Try again';
 export function paintMonth() {
   const pick = el('monthPick');
   const m = state.months;
-  const show = _wanted && m.status === 'ok';
+  const show = _wanted !== '' && m.status === 'ok';
   pick.hidden = !show;
   const retry = el('monthRetry');
   if (retry !== null) {
-    retry.hidden = !(_wanted && m.status === 'failed');
+    retry.hidden = !(_wanted !== '' && m.status === 'failed');
     if (!retry.hidden && retry.innerHTML === '') retry.innerHTML = `${icon('sync')}<span>${esc(MONTHS_FAILED_TEXT)}</span>`;
   }
   if (!show) { closePicker(); return; }
-  const at = m.data.months[monthIndex(m.data.months, state.month)];
+  const months = shownMonths(), at = months[monthIndex(months, state.month)];
   pick.value = state.month ?? '';
   // Both lengths are drawn; the width of the bar decides which is seen (ledger-pages.css).
   pick.innerHTML = at === undefined ? '' : `<span class="vh">Month</span><span class="m-long">${esc(at.label)}</span><span class="m-short">${esc(at.short_label)}</span>${icon('right')}`;
-  el('monthPrev').disabled = monthStep(m.data.months, state.month, -1) === null;
-  el('monthNext').disabled = monthStep(m.data.months, state.month, 1) === null;
+  // One month and no other: its name, with nothing to press.
+  const only = months.length < 2;
+  pick.disabled = only;
+  for (const [id, step] of [['monthPrev', -1], ['monthNext', 1]]) {
+    el(id).hidden = only;
+    el(id).disabled = monthStep(months, state.month, step) === null;
+  }
 }
 
 // Called by the navigation with every section shown.
 export function showMonth(wanted) {
-  _wanted = wanted;
+  _wanted = wanted ?? '';
   paintMonth();
   // A list that failed is asked for again with every month screen shown.
-  if (wanted && (state.months.status === 'idle' || state.months.status === 'failed')) _load();
+  if (_wanted !== '' && (state.months.status === 'idle' || state.months.status === 'failed')) _load();
 }
 
 // The list failed (an answer that could not be read, at boot) and a month
@@ -97,7 +120,7 @@ export function showMonth(wanted) {
 // drawn from), so a list that keeps failing is not asked for with every draw.
 let _againFor = null;
 export function monthsAgain(answer) {
-  if (!_wanted || state.months.status !== 'failed' || answer === null || answer === undefined || answer === _againFor) return false;
+  if (_wanted === '' || state.months.status !== 'failed' || answer === null || answer === undefined || answer === _againFor) return false;
   _againFor = answer;
   _load();
   paintMonth();
@@ -123,6 +146,7 @@ function _load() {
     state.months = readable ? { status: 'ok', data } : { status: 'failed', data: null };
     const asked = state.month;
     if (readable && monthIndex(data.months, state.month) === -1) state.month = data.current;
+    if (readable) fitMonth(_wanted);
     // The month on screen is no longer one to show: the screens are asked again.
     const moved = readable && asked !== null && asked !== state.month;
     const was = isOlder();
@@ -149,8 +173,8 @@ function _choose(month) {
 
 export function initMonths() {
   store.remove(KEPT_ONCE);
-  initPicker(_choose);
-  el('monthPrev').addEventListener('click', () => { if (state.months.status === 'ok') _choose(monthStep(state.months.data.months, state.month, -1)); });
-  el('monthNext').addEventListener('click', () => { if (state.months.status === 'ok') _choose(monthStep(state.months.data.months, state.month, 1)); });
+  initPicker(_choose, shownMonths);
+  el('monthPrev').addEventListener('click', () => { if (state.months.status === 'ok') _choose(monthStep(shownMonths(), state.month, -1)); });
+  el('monthNext').addEventListener('click', () => { if (state.months.status === 'ok') _choose(monthStep(shownMonths(), state.month, 1)); });
   if (el('monthRetry') !== null) el('monthRetry').addEventListener('click', () => { if (state.months.status === 'failed') { _load(); paintMonth(); } });
 }

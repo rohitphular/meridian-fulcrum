@@ -397,12 +397,14 @@ test('a retired subcategory keeps its line while it has spending or a target, an
   assert.equal(rows.find(row => row.subcategory_key === 'monthly-pay').actions.includes('budget'), false);
 });
 
-test('once a target exists the month picker offers next month, so a target can be set ahead', () => {
+test('once a target exists the month picker offers the twelve months ahead, each marked, so a target can be set ahead (1.4)', () => {
   const { runtime, set, saved } = setup();
   const months = () => runtime.get({ action: 'view_months' }).data.months.map(option => option.month);
   assert.deepEqual(months(), ['2026-11']);
   saved(set('groceries', '250'));
-  assert.deepEqual(months(), ['2026-12', '2026-11']);
+  assert.deepEqual([months().length, months()[0], months().at(-2), months().at(-1)], [13, '2027-11', '2026-12', '2026-11']);
+  const all = runtime.get({ action: 'view_months' }).data.months;
+  assert.deepEqual(all.filter(option => option.ahead !== true).map(option => option.month), ['2026-11']);
 });
 
 test('a month cell that Sheets turned into a date, or that was typed as yyyy-MM, is read as its month', () => {

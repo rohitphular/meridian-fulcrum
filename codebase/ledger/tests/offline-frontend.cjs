@@ -440,7 +440,7 @@ test('opening a section draws what it showed last and keeps every open form; a r
   assert.deepEqual([s.options.status, s.settings.status], ['ok', 'ok']);
   const source = read('app/main.js');
   assert.match(source, /onOpen\(\(\) => \{ paintNotice\(null\); LedgerAPI\.recheck\(\); refreshViews\(state\); prefetchNear\(\); \}\);/);
-  assert.match(source, /document\.addEventListener\('lg:month', \(\) => \{\n\s+paintNotice\(null\);\n\s+LedgerAPI\.recheck\(\);/);
+  assert.match(source, /document\.addEventListener\('lg:month', e => \{\n\s+paintNotice\(null\);\n\s+LedgerAPI\.recheck\(\);/);
 
   // A field with the focus, a draw that takes it away (Loading…), and a draw that brings it back, all in one turn.
   const { keepFocus } = await load('app/core/paint.js');
