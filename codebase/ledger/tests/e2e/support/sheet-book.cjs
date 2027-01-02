@@ -63,8 +63,11 @@ function sheetBook(tabs, { today, display = 'GBP' }) {
     return Math.sign(exact) * Math.round(Math.abs(exact) * 100 + 1e-7) / 100;
   };
 
-  const types = new Map(live(tabs.account_types).map(row => [row.subtype_key, row]));
-  const categories = new Map(live(tabs.categories).map(row => [row.subcategory_key, row]));
+  // A name is in the list its row belongs to (1.12).
+  const byKey = (rows, key) => new Map(live(rows).map(row => [row[key], row]));
+  const typeGroups = byKey(tabs.account_type_groups, 'type_key'), catGroups = byKey(tabs.category_groups, 'category_key'), kinds = byKey(tabs.category_kinds, 'kind_key');
+  const types = new Map(live(tabs.account_types).map(row => [row.subtype_key, { ...row, type_value: typeGroups.get(row.type_key)?.type_value }]));
+  const categories = new Map(live(tabs.categories).map(row => [row.subcategory_key, { ...row, category_value: catGroups.get(row.category_key)?.category_value, kind_value: kinds.get(row.kind_key)?.kind_value }]));
   const accounts = live(tabs.accounts).map(row => ({
     id: row.id, name: String(row.name), subtype: row.subtype_key, type: types.get(row.subtype_key)?.type_key, group: types.get(row.subtype_key)?.type_value,
     currency: String(row.currency_code), share: num(row.ownership_percent === '' ? 100 : row.ownership_percent) / 100, opening: num(row.opening_balance), open: yes(row.is_active),
