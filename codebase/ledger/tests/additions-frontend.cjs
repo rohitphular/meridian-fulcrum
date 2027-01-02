@@ -194,7 +194,7 @@ test('the restore\u2019s words and its two switches are written the same in the 
   const script = read('jobs/cicd/start-up.sh');
   assert.ok(script.includes(`"${words}"`) && script.includes(variable));
   // A restore never applies a migration: it only reads Postgres.
-  assert.match(script, /if \[\[ "\$MODE" != "restore" \]\]; then\n\s+echo "\[prod\] Running migrations\.\.\."/);
+  assert.match(script, /if \[\[ "\$MODE" == "serve" \|\| "\$MODE" == "sync" \|\| "\$MODE" == "nightly" \|\| "\$MODE" == "reset" \]\]; then\n\s+echo "\[prod\] Running migrations\.\.\."/);
   assert.ok(read('jobs/Makefile').includes(`${variable}=${on} make restore CONFIRM='${words}'`));
   const root = fs.readFileSync(path.resolve(ROOT, '../../Makefile'), 'utf8');
   assert.match(root, /^ledger-restore:.*\n\t@\$\(MAKE\) -C codebase\/ledger\/jobs restore CONFIRM="\$\(CONFIRM\)"/m);

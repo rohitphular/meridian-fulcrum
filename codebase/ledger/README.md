@@ -1395,6 +1395,8 @@ written in this repository; these are the names.
 
 | Name | What it is |
 |---|---|
+| `LEDGER_DB_CONTAINER` | The container the database runs in, where its backups are made; `start-up.sh` takes it from `infrastructure/envs.json` |
+| `LEDGER_DATABASE_RESTORE` | The switch of `make ledger-restore-database`, given on the command line only |
 | `LEDGER_DB_HOST`, `LEDGER_DB_PORT`, `LEDGER_DB_USER`, `LEDGER_DB_PASSWORD`, `LEDGER_DB_NAME` | The Postgres database |
 | `LEDGER_SERVICE_ACCOUNT_FILE` | Path to the Google service-account key that may read the sheet (Viewer) |
 | `LEDGER_JOB_SECRET` | The same text as the Script Property |
