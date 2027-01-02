@@ -6,10 +6,11 @@
 
 // Both stores make the same rows and days: jobs/migrations/0020 and 0021.
 function upgradeSheet_() {
+  // First: a step that opens the tab by its new name would make a second one.
+  renameArchive_();
   splitLists_();
   dateTerms_();
   orderTabs_();
-  renameArchive_();
 }
 
 // 1.16: the tab of older transactions under its new name, as it stands. Two of

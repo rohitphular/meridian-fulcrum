@@ -144,3 +144,13 @@ test('the tab had another name until 1.16: a read finds it under either, the fir
   assert.deepEqual([names().length, w.all({ q: 'pears' }).count, check()], [2, 1, ['transactions_archive', 'older_transactions']]);
   assert.ok(w.runtime.logs.some(line => line.includes('both_tabs_exist')));
 });
+
+test('a sheet whose columns are still to be put in order has the tab renamed first, so that no second one is made (1.16)', () => {
+  const w = world();
+  w.sync([w.older({})]);
+  const tab = w.runtime.sheets.find(sheet => sheet.name === 'transactions_archive');
+  tab.name = 'older_transactions';
+  delete w.properties.LEDGER_COLUMN_ORDER;
+  saved(w.post({ action: 'update_setting', key: 'home_timezone', value: 'Asia/Kolkata' }));
+  assert.deepEqual([w.runtime.sheets.filter(sheet => /^(older_transactions|transactions_archive)$/.test(sheet.name)).map(sheet => sheet.name), w.all({ q: 'pears' }).count], [['transactions_archive'], 1]);
+});

@@ -238,6 +238,8 @@ function _attachEvents() {
   root.addEventListener('input', e => { if (e.target.id === 'budExtra') state.budget.extraDraft = e.target.value; else if (e.target.id === 'budExtraDay') state.budget.extraDay = e.target.value; });
   root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.group !== undefined) { e.preventDefault(); _press(e.target); } });
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'budAmount' || e.target.id === 'budNotes')) { e.preventDefault(); _set(); } });
+  // A form of two fields and no submit button is not sent by Enter on its own.
+  root.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'budExtra' || e.target.id === 'budExtraDay')) { e.preventDefault(); _saveExtra(); } });
 }
 
 // A category was pressed: its subcategories are shown, or put away.

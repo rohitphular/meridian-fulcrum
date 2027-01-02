@@ -142,12 +142,13 @@ test('Debts, the debt plan (0.91): an extra tried with Enter and taken to Budget
     await page.fill('#budExtra', '1.234'); await page.press('Enter');
     await app.says('#budExtraCard', 'An amount has at most two decimal places');
     // The day it is paid on stands beside it (1.16).
-    assert.equal(await page.eval(`document.getElementById('budExtraDay').value`), '15');
+    // 15 until one is chosen; the second round finds the 3rd that the first one saved.
+    assert.equal(await page.eval(`document.getElementById('budExtraDay').value`), size === DESKTOP ? '15' : '3');
     await page.fill('#budExtra', '50'); await page.fill('#budExtraDay', '40'); await page.click('#budExtraSave');
     await app.says('#budExtraCard', 'Enter a day of the month, from 1 to 31.'); await app.settled();
     assert.equal(await page.eval('document.activeElement.id'), 'budExtraDay', 'the keyboard is on what is wrong');
     await assertSound(page, `Budget with a day that is refused at ${size.width}px`);
-    await page.fill('#budExtraDay', '3'); await page.click('#budExtraSave');
+    await page.fill('#budExtraDay', '3'); await page.press('Enter');
     await app.says('#budExtraCard', 'on the 3rd');
     await app.says('#budExtraCard', '\u00a350.00'); await app.settled();
     assert.equal(await page.eval('document.activeElement.id'), 'budExtraEdit', 'the keyboard is on Change');
