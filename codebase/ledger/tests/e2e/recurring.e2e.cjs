@@ -69,7 +69,7 @@ const shown = page => page.eval(`[...document.querySelectorAll('#recRoot .row.ta
     confirm: item.querySelector('[data-confirm]') !== null };
 })`);
 const rowOf = (rows, key) => rows.find(row => row.key === key);
-const figure = (page, label) => page.eval(`[...document.querySelectorAll('#recRoot .rec-figures dt')].find(dt => dt.textContent === ${JSON.stringify(label)})?.parentElement.querySelector('dd b')?.textContent ?? ''`);
+const figure = (page, label) => page.eval(`[...document.querySelectorAll('#recRoot .rec-figures dt')].find(dt => dt.firstChild.textContent === ${JSON.stringify(label)})?.parentElement.querySelector('dd b')?.textContent ?? ''`);
 const bell = page => page.eval(`(() => { const b = document.getElementById('attentionBell'); return b.hidden ? '' : (b.querySelector('b')?.textContent ?? ''); })()`);
 const press = (page, selector) => page.click(selector);
 const badgeIs = (page, key, label) => page.waitFor(`(document.querySelector('#recRoot [data-open="${key}"] .t .badge')?.textContent ?? '') === ${JSON.stringify(label)}`, { message: `the row to be marked "${label}"` });

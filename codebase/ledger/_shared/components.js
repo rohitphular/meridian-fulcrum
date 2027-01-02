@@ -90,13 +90,15 @@ export function toolbar(leftHtml, rightHtml = '', { id = '', className = '' } = 
 // every word the server's. An item has at most ONE short note: of a list of
 // them only the first is drawn, and anything longer belongs behind the
 // screen's disclosure (`disclosure` below). An empty list draws nothing.
+// `info` ({ label, lines }, 1.17) is what the figure means: an "i" beside its
+// label; a figure without one is drawn as before.
 // `label` names the group for a screen reader.
 export function statStrip(items, { label = '', className = '' } = {}) {
   const list = Array.isArray(items) ? items.filter(item => item !== null && typeof item === 'object') : [];
   if (list.length === 0) return '';
   const noteOf = item => (Array.isArray(item.note) ? item.note : [item.note]).find(note => typeof note === 'string' && note !== '') ?? '';
   return `<dl class="strip${className === '' ? '' : ' ' + esc(className)}"${label === '' ? '' : ` aria-label="${esc(label)}"`}>` + list.map((item, index) =>
-    `<div class="strip-i${index === 0 ? ' lead' : ''}">${typeof item.icon === 'string' && item.icon !== '' ? icon(item.icon) : ''}<div><dt>${esc(item.label)}</dt>`
+    `<div class="strip-i${index === 0 ? ' lead' : ''}">${typeof item.icon === 'string' && item.icon !== '' ? icon(item.icon) : ''}<div><dt>${esc(item.label)}${infoButton(item.info)}</dt>`
     + `<dd>${item.text === '' || item.text === undefined ? '' : `<b${typeof item.tone === 'string' && item.tone !== '' ? ` class="${esc(item.tone)}"` : ''}>${esc(item.text)}</b>`}`
     + (noteOf(item) === '' ? '' : `<small>${esc(noteOf(item))}</small>`)
     + '</dd></div></div>').join('') + '</dl>';
@@ -124,6 +126,8 @@ export function infoButton(how) {
 export function initInfo(doc) {
   const shut = keep => { let any = null; doc.querySelectorAll('details.how-i[open]').forEach(one => { if (one !== keep) { one.open = false; any = one; } }); return any; };
   doc.addEventListener('click', e => { shut(e.target.closest?.('details.how-i') ?? null); });
+  // Opened near the foot of the window, its words are brought up where they can be read (1.17).
+  doc.addEventListener('toggle', e => { if (e.target.matches?.('details.how-i[open]')) e.target.querySelector('.how-b')?.scrollIntoView({ block: 'nearest' }); }, true);
   doc.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     const was = shut(null);
@@ -189,7 +193,7 @@ export function meterCard(entry, className = '') {
   if (entry.rows.length === 0 && (typeof entry.empty_text !== 'string' || entry.empty_text === '')) return '';
   const rows = entry.rows.map(row => `<div class="row"><div class="body"><div class="t">${esc(row.label)}</div>${progressBar(row.bar)}</div>`
     + `<div class="amt">${esc(row.text)}<small>${esc(row.small)}</small></div></div>`).join('');
-  return `<div class="card${className === '' ? '' : ' ' + esc(className)}">${cardHead(entry.title)}${entry.rows.length === 0 ? `<p class="mut bud-none">${esc(entry.empty_text)}</p>` : `<div class="list meters">${rows}</div>`}</div>`;
+  return `<div class="card${className === '' ? '' : ' ' + esc(className)}">${cardHead(entry.title, { actionHtml: infoButton(entry.info) })}${entry.rows.length === 0 ? `<p class="mut bud-none">${esc(entry.empty_text)}</p>` : `<div class="list meters">${rows}</div>`}</div>`;
 }
 
 export function card(title, html) {

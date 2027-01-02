@@ -166,7 +166,10 @@ test('the four figures: total owed with E reducing it, monthly repayments with t
   assert.deepEqual([figure(data, 'to_pay').note, figure(data, 'cost').note, figure(data, 'owed').note], ['debts with an end date', 'November 2026', '']);
   assert.deepEqual([data.month, data.today, data.display_currency, data.title, data.note], [MONTH, TODAY, 'GBP', 'Debts', '']);
   assert.equal(data.sub, '5 debts');   // one line of facts (0.46); the rules are behind the disclosure
-  assert.deepEqual(data.how.lines.slice(0, 2), ['In the order the plan pays them.', 'Still to pay is every payment to the end, not the settlement figure.']);
+  assert.equal(data.how.lines[0], 'In the order the plan pays them.');
+  // What each figure means is behind its own "i" (1.17), once.
+  assert.ok(figure(data, 'to_pay').info.lines[0].includes('not the settlement figure') && !data.how.lines.some(line => /Still to pay|Monthly repayments/.test(line)));
+  assert.equal(figure(data, 'monthly').info.lines[1], '£448 to credit card accounts is not counted: what is bought on them is already Spending.');
 });
 
 test('cost of debt follows the chosen month; everything else is as of today', () => {

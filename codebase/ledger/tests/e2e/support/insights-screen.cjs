@@ -32,7 +32,7 @@ function screen() {
     sub: text(view.querySelector('.ph .sub')),
     finding: text(document.getElementById('insTitle')),
     crumbs: (l => (l.length < 3 ? [] : l.slice(1)))([...view.querySelectorAll('.ph .crumbs li')]).map(text),   // the levels below Insights, as the page's trail names them (0.55)
-    stats: Object.fromEntries([...view.querySelectorAll('.ins-strip .strip-i')].map(item => [text(item.querySelector('dt')), text(item.querySelector('dd b'))])),
+    stats: Object.fromEntries([...view.querySelectorAll('.ins-strip .strip-i')].map(item => [text(item.querySelector('dt').firstChild), text(item.querySelector('dd b'))])),
     tabs: [...view.querySelectorAll('.ins-tabs button')].map(b => [text(b), b.getAttribute('aria-pressed')]),
     kind: svg === null ? '' : [...svg.classList].find(name => /^ch-(xy|hbar|donut)$/.test(name)).slice(3),
     marks: svg === null ? [] : [...svg.querySelectorAll('.ch-mark')].map(m => ({ key: m.dataset.mark, drill: m.dataset.drill, label: m.getAttribute('aria-label'), sel: m.classList.contains('sel'), stop: m.getAttribute('tabindex') })),

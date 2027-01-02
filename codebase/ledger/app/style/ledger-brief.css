@@ -16,6 +16,19 @@
 .card-h:has(>.how-i){position:relative}
 .card-h:has(>.how-i)>h2{flex:0 1 auto}
 
+/* ── The "i" of one figure (1.17) ── beside its label. Its words start at the left of the strip or the card, whichever
+   figure is pressed, so the last one is not cut off; the button is 44px and the line keeps its height. */
+.strip,.hero-top,.fig{position:relative}
+.hero-top .fig{position:static}
+.how-i>.how-b{scroll-margin:72px 0 24px}
+@media(max-width:719px){.how-i>.how-b{scroll-margin-bottom:96px}}
+.strip dt:has(>.how-i),.fig-h{display:flex;align-items:center}
+.strip dt>.how.how-i,.strip dt>.how.how-i[open],.fig-h>.how.how-i,.fig-h>.how.how-i[open]{margin:-13px -12px -13px -8px}
+.strip dt>.how-i .ic,.fig-h>.how-i .ic{width:16px;height:16px;margin:0}
+.fig{min-width:0}
+.fig>button.lk.hero-main,.fig>button.lk.hero-side{width:calc(100% + 20px);margin-top:0;padding-top:2px}
+@media(max-width:719px){.strip dt>.how-i>.how-b{top:auto;margin-top:44px}}
+
 /* ── A group of rows ── */
 .grp{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:48px;padding:0 2px;border:0;border-top:1px solid var(--hair);border-radius:8px;background:none;color:var(--ink);font:600 var(--text-md)/1.3 var(--grotesk);text-align:left}
 .grp:first-child,.rt-head+.grp{border-top:0}

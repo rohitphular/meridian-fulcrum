@@ -14,7 +14,7 @@ function planHomeCard_(plan, accounts, display, today, money) {
   const free = run.done && !blind ? monthAfter_(plan.month, run.months) : '';
   const pace = done || free === '' ? '' : planPace_(plan.chosen.aim, free);
   const gone = roundMoney_(moved.start - moved.now), percent = moved.start > 0 ? Math.max(0, Math.min(100, gone / moved.start * 100)) : 0;
-  return {
+  return explained_({
     title: done ? 'Debts' : 'Debt-free', go: 'debts',
     text: done ? 'All clear' : free === '' ? 'No date yet' : monthOption_(free).short_label,
     line: blind ? 'there is no exchange rate for ' + lost : done ? 'nothing in the plan is owed' : free === '' ? 'what is paid each month is not enough'
@@ -26,7 +26,7 @@ function planHomeCard_(plan, accounts, display, today, money) {
       note: moved.cleared === 0 ? '' : moved.cleared + ' of ' + countText_(moved.count, 'debt', 'debts') + ' gone',
     },
     advice: done || blind ? '' : planAdvice_(plan, function(amount, currency) { return money(amount, currency, Number.isInteger(amount) ? 0 : MONEY_DECIMALS); }, display),
-  };
+  }, done || blind ? [] : debtFreeInfo_());
 }
 
 // '2 months ahead of plan': the month it ends in now, beside the one it ended

@@ -281,7 +281,7 @@ function viewAccounts_() {
         actions: ['transactions'], accounts: closed },
       // One line of facts (0.46): how many accounts, and how many are closed.
       sub:              count === 0 ? '' : screenFacts_([countText_(count, 'account', 'accounts'), closed.length === 0 ? '' : closed.length + ' closed']),
-      net_worth:        { label: 'Net worth today', amount: amountText_(netWorth), text: money(netWorth, display, 0), icon: 'layers' },
+      net_worth:        explained_({ label: 'Net worth today', amount: amountText_(netWorth), text: money(netWorth, display, 0), icon: 'layers' }, netWorthInfo_(everyAccount)),
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ' yet, so those accounts are left out of the totals. Fetch today\u2019s rates in Settings.',
       // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
       note_link:        ratesLink_(),

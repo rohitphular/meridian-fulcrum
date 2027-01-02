@@ -11,7 +11,8 @@ The order never changes. A part a screen does not need is left out.
 
 1. **Trail**, only below the top level.
 2. **Title**, with one short line under it, and the screen's actions at its right. How the figures are worked out is behind a
-   small "i" beside the title; it opens over the page and moves nothing.
+   small "i" beside the title; it opens over the page and moves nothing. A figure that is worked out from others, leaves something out or can be taken
+   for another has an "i" of its own beside its label (1.17, `api/figure-info.gs`); a count or a plain total has none, and nothing is said in both.
 3. **What decides the figures** (Show, Group by, Period), only on Insights and Explore: there the figures answer those choices.
 4. **Figures**: one strip, the first one leading. A label, a value and at most one short note each.
 5. **Finding**: filter first, then search, in one row.

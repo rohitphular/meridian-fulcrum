@@ -225,7 +225,7 @@ function viewForecast_(params) {
         unrated.length === 0 ? null : { text: 'There is no exchange rate for ' + unrated.join(', ') + ', so those amounts are left out.', link: null },
       ].filter(function(note) { return note !== null; }),
       figures: bare ? [] : [
-        screenStat_('end', 'Expected on ' + last, whole(total.end), { amount: amountText_(total.end), tone: total.end < 0 ? 'neg' : '' }),
+        explained_(screenStat_('end', 'Expected on ' + last, whole(total.end), { amount: amountText_(total.end), tone: total.end < 0 ? 'neg' : '' }), expectedInfo_(last)),
         screenStat_('now', 'Now', whole(total.now), { amount: amountText_(total.now) }),
         screenStat_('change', 'Change', total.end === total.now ? 'none' : (total.end > total.now ? '+' : '') + whole(roundMoney_(total.end - total.now)), { amount: amountText_(roundMoney_(total.end - total.now)) }),
       ],

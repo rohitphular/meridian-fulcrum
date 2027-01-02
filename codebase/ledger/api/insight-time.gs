@@ -40,8 +40,8 @@ function insightFlowView_(f, id) {
     stats: [
       insStat_('Income', whole(income)),
       insStat_('Spending', whole(spending)),
-      insStat_('Left over', whole(left), 'After debt repayments and investing', left < 0 ? 'neg' : ''),
-      insStat_('Savings rate', rate === '' ? '\u2013' : rate, '(Income \u2212 Spending) \u00f7 Income'),
+      explained_(insStat_('Left over', whole(left), 'After debt repayments and investing', left < 0 ? 'neg' : ''), insightLeftInfo_()),
+      explained_(insStat_('Savings rate', rate === '' ? '\u2013' : rate, '(Income \u2212 Spending) \u00f7 Income'), savingsRateInfo_()),
     ],
     chart: {
       kind: 'xy', label: 'Income, spending and what was left over, ' + unit.by, hint: 'Select a column to see what that spending was.', series: series,
@@ -129,7 +129,7 @@ function insightWorthView_(f) {
   const notes = card.lines.slice(1).map(function(line) { return { tone: '', text: line.text }; })
     .concat(unit.key === 'month' && known.length < 3 ? [{ tone: '', text: 'Only ' + countText_(known.length, 'month', 'months') + ' of history so far, so this is a short line. It fills in as the months go by.' }] : []);
   const stats = [
-    insStat_('Net worth', whole(last.net), lastWhen.charAt(0).toUpperCase() + lastWhen.slice(1), last.net < 0 ? 'neg' : ''),
+    explained_(insStat_('Net worth', whole(last.net), lastWhen.charAt(0).toUpperCase() + lastWhen.slice(1), last.net < 0 ? 'neg' : ''), insightNetWorthInfo_()),
     insStat_('Change', single ? '\u2013' : insSigned_(f, change), single ? 'Needs two ' + unit.many : 'Since ' + firstWhen),
     insStat_('Owned', whole(roundMoney_(last.net + last.owed))),
     insStat_('Owed', whole(last.owed)),
@@ -252,8 +252,8 @@ function insightDebtView_(f) {
   const stats = [
     insStat_('Owed', last === null ? '\u2013' : whole(last.owed), last === null ? '' : (function(when) { return when.charAt(0).toUpperCase() + when.slice(1); })(insightWhen_(last.month, f.today))),
     insStat_('Change', last === null || single ? '\u2013' : change === 0 ? 'No change' : insSigned_(f, change), last === null || single ? '' : 'Since ' + (opening === null ? insightWhen_(first.month, f.today) : insightDayWords_(opening.day))),
-    insStat_('Repaid', repaidKnown ? whole(repaid) : '\u2013', repaidKnown ? 'Paid off what you owe' : 'Not kept for every ' + unit.one),
-    insStat_('Interest and fees', whole(cost), 'Counted in Spending'),
+    explained_(insStat_('Repaid', repaidKnown ? whole(repaid) : '\u2013', repaidKnown ? 'Paid off what you owe' : 'Not kept for every ' + unit.one), repaidInfo_()),
+    explained_(insStat_('Interest and fees', whole(cost), 'Counted in Spending'), interestInfo_()),
   ];
   const notes = [{ tone: '', text: 'Each pound is counted once. Interest and fees are spending, so they are in Spending. Paying down what you owe is not spending: it is Debt repaid.' }]
     .concat(cards > 0 ? [{ tone: '', text: whole(cards) + ' paid to ' + (words === '' ? 'card accounts' : words) + ' is in neither: what was bought on them is already in Spending.' }] : []);

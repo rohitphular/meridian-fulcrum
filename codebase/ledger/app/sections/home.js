@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
 import { el, esc, runMode } from '../core/utils.js';
-import { pageHead, card, chip, message, button, icon, cardHead, badge, disclosure, warning, progressBar } from '../core/ui.js';
+import { pageHead, card, chip, message, button, icon, cardHead, badge, disclosure, infoButton, warning, progressBar } from '../core/ui.js';
 import { isOlder, heldText } from '../core/months.js';
 import { goalsCard, shownAttention } from '../core/attention.js';
 import { quotesPanel, attachQuotes } from './home-quotes.js';
@@ -46,7 +46,14 @@ export function homePage(h, attention = null) {
 // link), on its month when it is another's. '' from a server that names none.
 const _go = (go, month = '') => (typeof go !== 'string' || go === '' ? '' : ` data-go="${esc(go)}"${month === '' ? '' : ` data-month="${esc(month)}"`}`);
 // A figure that leads somewhere is a button; one that leads nowhere is text.
-const _link = (go, className, inner) => (_go(go) === '' ? `<div class="${className}">${inner}</div>` : `<button type="button" class="lk ${className}"${_go(go)}>${inner}</button>`);
+const _link = (go, className, inner, said = '') => (_go(go) === '' ? `<div class="${className}">${inner}</div>` : `<button type="button" class="lk ${className}"${_go(go)}${said === '' ? '' : ` aria-label="${esc(said)}"`}>${inner}</button>`);
+// A figure under its name. With an explanation (`info`, 1.17) the name and its "i" stand in a line above the button, since
+// a button cannot hold another; the button then says the name to a screen reader.
+function _figure(item, name, className, inner, said) {
+  const info = infoButton(item.info);
+  if (info === '') return _link(item.go, className, `<span class="eyebrow">${esc(name)}</span>${inner}`);
+  return `<div class="fig"><div class="fig-h"><span class="eyebrow">${esc(name)}</span>${info}</div>${_link(item.go, className, inner, `${name}: ${said}`.trim())}</div>`;
+}
 // A row that leads somewhere: pressed as a whole, by the keyboard too.
 const _row = (go, inner) => (_go(go) === '' ? `<div class="row">${inner}</div>` : `<div class="row tap" role="button" tabindex="0"${_go(go)}>${inner}</div>`);
 
@@ -113,7 +120,7 @@ export function safeCard(safe) {
   if (safe === null || typeof safe !== 'object' || typeof safe.text !== 'string' || !Array.isArray(safe.rows)) return '';
   const link = safe.hint_link ?? null;
   return `<section class="card home-safe" aria-label="${esc(safe.title)}">`
-    + _link(safe.go, 'hero-main', `<span class="eyebrow">${esc(safe.title)}</span><b class="big ${esc(safe.tone)}">${esc(safe.text)}</b><span class="safe-line${safe.tone === 'neg' ? ' neg' : ''}">${esc(safe.line)}</span>`)
+    + _figure(safe, safe.title, 'hero-main', `<b class="big ${esc(safe.tone)}">${esc(safe.text)}</b><span class="safe-line${safe.tone === 'neg' ? ' neg' : ''}">${esc(safe.line)}</span>`, [safe.text, safe.line].join(' '))
     + `<dl class="safe-rows">${safe.rows.map(row => `<div><dt>${esc(row.label)}${(row.note ?? '') === '' ? '' : ` <small>${esc(row.note)}</small>`}</dt><dd>${esc(row.text)}</dd></div>`).join('')}</dl>`
     + (safe.note === '' ? '' : `<p class="hint">${esc(safe.note)}</p>`)
     + (safe.hint === '' ? '' : `<p class="hint">${esc(safe.hint)}${link === null ? '' : ` <button type="button" class="link"${_go(link.section)}>${esc(link.label)}</button>`}</p>`) + '</section>';
@@ -124,7 +131,7 @@ export function debtCard(debt) {
   if (debt === null || typeof debt !== 'object' || typeof debt.text !== 'string' || typeof debt.advice !== 'string') return '';
   const bar = debt.bar ?? null;
   return `<section class="card home-debt" aria-label="${esc(debt.title)}">`
-    + _link(debt.go, 'hero-main', `<span class="eyebrow">${esc(debt.title)}</span><b class="big">${esc(debt.text)}</b><span class="safe-line${debt.tone === 'neg' ? ' neg' : ''}">${esc(debt.line)}</span>`)
+    + _figure(debt, debt.title, 'hero-main', `<b class="big">${esc(debt.text)}</b><span class="safe-line${debt.tone === 'neg' ? ' neg' : ''}">${esc(debt.line)}</span>`, [debt.text, debt.line].join(' '))
     + (bar === null ? '' : `<div class="debt-bar">${progressBar(bar)}<p class="m"><span>${esc(bar.text)}</span>${bar.note === '' ? '' : `<span>${esc(bar.note)}</span>`}</p></div>`)
     + (debt.advice === '' ? '' : `<p class="debt-do">${esc(debt.advice)}</p>`) + '</section>';
 }
@@ -142,8 +149,8 @@ function _hero(d) {
   // Beside each name the server's share of the bar (0.43); the amounts are on the tiles and in Left over. A part that is not in the bar keeps its amount.
   const legend = bar.parts.map(part => _link(part.go, 'lg', `<i class="a-${esc(part.key)}"></i>${esc(part.label)} <b>${esc(typeof part.share_text === 'string' && part.share_text !== '' ? part.share_text : part.text)}</b>`)).join('');
   return `<div class="card hero home-hero"><div class="hero-top">`
-    + _link(left.go, 'hero-main', `<span class="eyebrow">${esc(left.label)}</span><b class="big ${esc(left.tone)}">${esc(left.text)}</b>${pill}`)
-    + _link(worth.go, 'hero-side', `<span class="eyebrow">${esc(worth.label)}</span><b>${esc(worth.text)}</b><small>${esc(worth.note)}</small>`) + '</div>'
+    + _figure(left, left.label, 'hero-main', `<b class="big ${esc(left.tone)}">${esc(left.text)}</b>${pill}`, [left.text, left.status_text].join(' '))
+    + _figure(worth, worth.label, 'hero-side', `<b>${esc(worth.text)}</b><small>${esc(worth.note)}</small>`, [worth.text, worth.note].join(' ')) + '</div>'
     + (bar.show
       ? `<div class="alloc" role="img" aria-label="${esc(bar.label)}">${segments}</div><div class="legend">${legend}</div>`
       : `<p class="mut home-none">${esc(bar.empty_text)}</p>${held ? '' : `<div class="ctl">${button(bar.add_label, { id: 'homeAdd', iconName: 'plus', variant: 'primary', data: typeof bar.add_section === 'string' ? { go: bar.add_section } : {} })}</div>`}`)

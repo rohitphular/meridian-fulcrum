@@ -66,7 +66,8 @@ test('Safe to spend is the first card, in the server’s words; none from a serv
   const { runtime, home } = server(), safe = home().safe;
   const html = homePage({ status: 'ok', data: home(), message: '' });
   assert.ok(html.indexOf('home-safe') > 0 && html.indexOf('home-safe') < html.indexOf('home-top'));
-  assert.ok(text(safeCard(safe)).startsWith(`Safe to spend ${safe.text} ${safe.line} In Example Bank`), text(safeCard(safe)));
+  const plain = card => card.replace(/<details class="how how-i">[\s\S]*?<\/details>/g, '');
+  assert.ok(text(plain(safeCard(safe))).startsWith(`Safe to spend ${safe.text} ${safe.line} In Example Bank`), text(safeCard(safe)));
   assert.ok(safeCard(safe).includes('data-go="recurring">Open Recurring'), 'no pay is set up: where to add it');
   assert.equal(safeCard(null) + safeCard(undefined) + safeCard({ text: 1 }), '');
   assert.ok(!homePage({ status: 'ok', data: runtime.get({ action: 'view_home', month: '2026-11' }).data, message: '' }).includes('home-safe'));
@@ -77,7 +78,7 @@ test('debt progress stands beside Safe to spend, in the server\u2019s words; non
   const { homePage, debtCard } = await load('app/sections/home.js');
   const { home } = server(), debt = home().debt, html = homePage({ status: 'ok', data: home(), message: '' });
   assert.ok(html.includes('<div class="home-now"><section class="card home-safe"') && html.indexOf('home-debt') < html.indexOf('home-top'));
-  assert.ok(text(debtCard(debt)).startsWith(`${debt.title} ${debt.text} ${debt.line} ${debt.bar.text}`), text(debtCard(debt)));
+  assert.ok(text(debtCard(debt).replace(/<details class="how how-i">[\s\S]*?<\/details>/g, '')).startsWith(`${debt.title} ${debt.text} ${debt.line} ${debt.bar.text}`), text(debtCard(debt)));
   assert.equal(debtCard(null) + debtCard(undefined) + debtCard({ text: 'x' }), '');
   assert.ok(debtCard({ ...debt, advice: '<b>', bar: null }).includes('&lt;b&gt;') && !debtCard({ ...debt, bar: null }).includes('class="bar"'));
 });
@@ -90,9 +91,9 @@ test('the page from a real answer: the month as title, left over and net worth, 
   // The quotes lead (1.8), then the month.
   assert.match(html, /^<section class="qt" id="quotes"[\s\S]*?<\/section><div class="ph"><h1>December 2026<\/h1><\/div>/);
   // Left over leads, large and teal when there is a surplus; net worth beside it in ink.
-  assert.ok(html.includes('<button type="button" class="lk hero-main" data-go="insights:flow"><span class="eyebrow">Left over</span><b class="big pos">£750</b><span class="pill pos">'));
+  assert.ok(html.includes('<button type="button" class="lk hero-main" data-go="insights:flow" aria-label="Left over: £750 Surplus"><b class="big pos">£750</b><span class="pill pos">'));
   assert.ok(html.includes('Surplus</span>'));
-  assert.ok(/<button type="button" class="lk hero-side" data-go="accounts"><span class="eyebrow">Net worth<\/span><b>[^<]+<\/b><small>all accounts, today<\/small>/.test(html));
+  assert.ok(/<button type="button" class="lk hero-side" data-go="accounts" aria-label="Net worth: [^"]+"><b>[^<]+<\/b><small>all accounts, today<\/small>/.test(html));
   // The bar: one segment per part the server marks, sized by the server's percentage.
   const segments = [...html.matchAll(/<i class="a-([a-z]+)" style="flex:([0-9.]+)" data-go="[^"]+"><\/i>/g)].map(m => [m[1], m[2]]);
   assert.deepEqual(segments, data.bar.parts.filter(part => part.show).map(part => [part.key, part.percent]));   // Invested is nothing: no segment
@@ -149,12 +150,13 @@ test('loading, a failure with Try again, a note, and an answer the app cannot re
 test('every value from the server is escaped, and the section holds no words, lists or sums of its own', () => {
   const source = read('app/sections/home.js');
   // Each ${…} that carries a server field goes through esc(), or only chooses between two pieces of markup.
-  for (const field of ['left.label', 'left.text', 'left.tone', 'left.status_text', 'worth.label', 'worth.text', 'worth.note', 'bar.label', 'bar.empty_text',
+  assert.ok(source.includes('<span class="eyebrow">${esc(name)}</span>') && !/>\$\{name\}/.test(source));
+  for (const field of ['left.text', 'left.tone', 'left.status_text', 'worth.text', 'worth.note', 'bar.label', 'bar.empty_text',
     'part.key', 'part.percent', 'part.label', 'part.text', 'd.borrowed.title', 'd.borrowed.detail', 'where.title', 'piece.text',
     'row.label', 'row.tone', 'row.bar', 'row.text', 'row.share_text']) {
     const uses = [...source.matchAll(new RegExp('\\$\\{([^}]*\\b' + field.replace(/\./g, '\\.') + '\\b[^}]*)\\}', 'g'))];
     assert.ok(uses.length > 0, field);
-    for (const match of uses) assert.ok(match[1].includes('esc(') || /^(chip|cardHead|badge)\(/.test(match[1]) || /===|\?/.test(match[1]), `${field}: ${match[0]}`);   // chip(), cardHead() and badge() escape what they are given
+    for (const match of uses) assert.ok(match[1].includes('esc(') || /^(chip|cardHead|badge|_link)\(/.test(match[1]) || /===|\?/.test(match[1]), `${field}: ${match[0]}`);   // chip(), cardHead(), badge() and _link() escape what they are given
   }
   // The shared pieces escape what they are given.
   assert.ok(source.includes('pageHead(d.title)') && source.includes("warning(d.note, d.note_link)") && source.includes('button(bar.add_label,'));

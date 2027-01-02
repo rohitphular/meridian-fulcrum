@@ -115,7 +115,7 @@ function viewExplore_(params) {
   const months = recorded.length;
   const oneMonth = filters.some(function(filter) { return filter.dim.value === 'month'; });
   const bare = all.length === 0;
-  const figures = bare ? [] : [screenStat_('total', measure.label, whole(total), { amount: amountText_(roundMoney_(total / 100)), note: range })];
+  const figures = bare ? [] : [explained_(screenStat_('total', measure.label, whole(total), { amount: amountText_(roundMoney_(total / 100)), note: range }), exploreTotalInfo_(measure.value))];
   if (!bare && compared.length > 0) {
     figures.push(screenStat_('before', 'The period before', whole(before), { amount: amountText_(roundMoney_(before / 100)), note: rangeBefore }));
     figures.push(screenStat_('change', 'Change', total === before ? 'same' : (total > before ? '+' : '') + whole(total - before), { note: before > 0 && total !== before ? (insightShare_(Math.abs(total - before), before) + (total > before ? ' more' : ' less')) : '' }));
@@ -144,8 +144,6 @@ function viewExplore_(params) {
     remove_label: 'Remove this filter',
     figures: figures,
     how: screenHow_([
-      { spending: 'Spending is everything spent, from an account or on a card, with the interest and fees added to loans.', in: 'Money in is income.',
-        out: 'Money out is what you paid: spending, and repayments to a loan or a mortgage.', cost: 'Real cost is everything spent, with the interest and fees of loans, less income. It says most about one project.' }[measure.value],
       'Paying a card, moving money between your own accounts, investing and borrowing are not counted.',
       perPerson ? 'Only spending is shared out between beneficiaries, so it is all that can be shown for them.' : '',
       by.value === 'account' || filters.some(function(filter) { return filter.dim.value === 'account'; }) ? 'A repayment is under the account it was paid from. Interest is under the loan it was added to.' : '',

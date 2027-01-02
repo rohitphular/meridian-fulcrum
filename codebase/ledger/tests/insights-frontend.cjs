@@ -98,8 +98,8 @@ test('the page is one insight: the title and its line, a dropdown of the server\
   const order = ['id="insTitle"', '<dl class="strip ins-strip"', 'class="card ins-chart"', 'class="card ins-figs"'].map(piece => html.indexOf(piece));
   assert.deepEqual(order, order.slice().sort((a, b) => a - b));
   assert.ok(html.includes('<h2 id="insTitle" class="ins-headline" tabindex="-1">\u00a34,000 spent over 4 months, most of it on Travel (65%).</h2>'));
-  assert.ok(html.split('</details>')[0].includes('<p>What the money was spent on.</p>') && !text(html.split('</details>')[1]).includes('What the money was spent on') &&   // behind the "i" (1.1)
-     text(html).includes('Spent \u00a34,000 Largest \u00a32,600 Travel \u00b7 65% Categories 3 A day on average \u00a335'));
+  assert.ok(html.split('</details>')[0].includes('<p>What the money was spent on.</p>') && !text(html.split('</details>').slice(1).join('')).includes('What the money was spent on') &&   // behind the "i" (1.1)
+     text(html.replace(/<details class="how how-i">[\s\S]*?<\/details>/g, '')).includes('Spent \u00a34,000 Largest \u00a32,600 Travel \u00b7 65% Categories 3 A day on average \u00a335'));
   assert.ok(html.includes('<h3 class="ins-h">The figures</h3>'));
   // A breakdown has its table beside it on a wide window; a chart over time has it underneath.
   assert.ok(html.includes('<div class="ins-main ins-beside">'));

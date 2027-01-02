@@ -50,7 +50,7 @@ function insightCategoriesView_(f) {
     headline: f.whole(spending) + ' spent over ' + over + (groups.length === 1 ? ', all of it on ' + top.label + '.' : ', most of it on ' + top.label + ' (' + insightShare_(top.amount, spending) + ').'),
     hint: 'Select a category to see what is in it.',
     drillOf: function(group) { return has(countOf, group.key) ? root + '/' + group.key : ''; },
-    stats: [insStat_('A day on average', f.whole(roundMoney_(spending / insightDaysSoFar_(f))))],
+    stats: [explained_(insStat_('A day on average', f.whole(roundMoney_(spending / insightDaysSoFar_(f)))), dailyAverageInfo_())],
     notes: listed.partial ? [{ tone: '', text: 'Subcategories and transactions can be opened for ' + insightRange_(f.listMonths) + ': the transactions of earlier months have left the sheet, and only their totals are kept.' }] : [],
   });
   const listedOver = insightOver_(listed.pieces, listed.pieces.length, f.unit);
@@ -142,7 +142,7 @@ function insightSplitView_(f) {
     discretionary === 0 && essential === total ? 'All of the ' + f.whole(total) + ' spent ' + range + ' was essential.'
       : essential === 0 && discretionary === total ? 'None of the ' + f.whole(total) + ' spent ' + range + ' was essential: all of it was discretionary.'
       : insightShare_(essential, total) + ' of the ' + f.whole(total) + ' spent ' + range + ' was essential: ' + f.whole(essential) + '. ' + f.whole(discretionary) + ' was discretionary.',
-    [insStat_('Essential', f.whole(essential), insightShare_(essential, total) + ' of spending'), insStat_('Discretionary', f.whole(discretionary), insightShare_(discretionary, total) + ' of spending'), insStat_('Spent', f.whole(total))],
+    [explained_(insStat_('Essential', f.whole(essential), insightShare_(essential, total) + ' of spending'), necessityInfo_()), insStat_('Discretionary', f.whole(discretionary), insightShare_(discretionary, total) + ' of spending'), insStat_('Spent', f.whole(total))],
     'Kind', 'Spending that was essential and spending that was not', function(group) { return 'was ' + group.label.toLowerCase(); }, function(group) { return ' (' + group.label.toLowerCase() + ')'; });
 
   // Who it was for: each person's part of a transaction is a row of its own.

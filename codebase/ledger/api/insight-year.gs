@@ -43,9 +43,9 @@ function insightYearView_(f) {
   node.stats = [
     insStat_('Income', whole(income)),
     insStat_('Spending', whole(spending), top === undefined || !(top.amount > 0) ? '' : 'Most on ' + top.label + ', ' + insightShare_(top.amount, spending)),
-    insStat_(cleared < 0 ? 'Debt added' : 'Debt cleared', measured ? whole(Math.abs(cleared)) : '\u2013', since, cleared < 0 ? 'neg' : ''),
-    insStat_('Interest and fees', whole(cost), 'Counted in Spending'),
-    insStat_('Net worth', measured ? change === 0 ? 'No change' : insSigned_(f, change) : '\u2013', since, change < 0 ? 'neg' : ''),
+    explained_(insStat_(cleared < 0 ? 'Debt added' : 'Debt cleared', measured ? whole(Math.abs(cleared)) : '\u2013', since, cleared < 0 ? 'neg' : ''), debtClearedInfo_(cleared < 0)),
+    explained_(insStat_('Interest and fees', whole(cost), 'Counted in Spending'), interestInfo_()),
+    explained_(insStat_('Net worth', measured ? change === 0 ? 'No change' : insSigned_(f, change) : '\u2013', since, change < 0 ? 'neg' : ''), netWorthChangeInfo_()),
   ];
   node.notes = [{ tone: '', text: 'Debt cleared is how much less you owe, cards included. Interest added to a debt and new borrowing take away from it.' }].concat(node.notes);
 

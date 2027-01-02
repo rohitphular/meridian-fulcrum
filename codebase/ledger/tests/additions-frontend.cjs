@@ -46,10 +46,12 @@ test('Budget draws planned surplus first in the strip under the form: the title 
   const strip = budgetStrip(data);
   assert.ok(html.includes(strip) && strip !== '' && html.includes(infoButton(data.how)));
   assert.ok(html.indexOf('bud-set') < html.indexOf('bud-figures') && html.indexOf('<details class="how how-i"') < html.indexOf('bud-set') && html.indexOf('bud-figures') < html.indexOf('class="two'));
-  // The figure in whole units with one short note; the sentence that reaches it, and what was assumed, are behind the disclosure (0.46).
-  assert.match(strip, /^<dl class="strip bud-figures"><div class="strip-i lead"><div><dt>Planned surplus<\/dt><dd><b>£4,950<\/b><small>income − commitments − targets<\/small><\/dd>/);
-  assert.deepEqual(data.how.lines.slice(0, 2), ['Expected income £6,400 − commitments £1,000 − targets £450.', 'Rent: the recurring amount is a commitment, and only the rest of its target is counted.']);
-  assert.ok(text(disclosure(data.how)).startsWith('How this is worked out Expected income £6,400 − commitments £1,000 − targets £450. Rent: the recurring amount is a commitment, and only the rest of its target is counted.'));
+  // The figure in whole units with one short note; the sentence that reaches it, and what was assumed, are behind its own "i" (1.17), and no longer behind the page's.
+  assert.match(strip.replace(/<details class="how how-i">[\s\S]*?<\/details>/g, ''), /^<dl class="strip bud-figures"><div class="strip-i lead"><div><dt>Planned surplus<\/dt><dd><b>£4,950<\/b><small>income − commitments − targets<\/small><\/dd>/);
+  const said = data.figures[0].info;
+  assert.deepEqual([said.label, said.lines[0], said.lines[3]], ['About Planned surplus', 'Expected income £6,400 − commitments £1,000 − targets £450.', 'Rent: the recurring amount is a commitment, and only the rest of its target is counted.']);
+  assert.ok(said.lines[2].includes('Safe to spend on Home') && !data.how.lines.some(line => line.startsWith('Expected income')));
+  assert.ok(strip.includes(infoButton(said)) && text(disclosure(said)).startsWith('About Planned surplus Expected income £6,400 − commitments £1,000 − targets £450.'));
   // The figure is in the ink of money: no colour unless the server says the plan is short.
   assert.doesNotMatch(strip.slice(0, strip.indexOf('</div></div>')), /neg|pos/);
   const short = budgetStrip({ figures: [{ ...data.figures[0], tone: 'neg', text: '−£350' }] });
@@ -60,15 +62,15 @@ test('with no expected income Budget shows a dash for the figure and the sentenc
   const { budgetPage, budgetStrip } = await load('app/sections/budget.js');
   const s = server({ income: false });
   const short = s.budget();
-  assert.match(budgetStrip(short), /<dt>Planned surplus<\/dt><dd><b>—<\/b><small>no income expected yet<\/small><\/dd>/);
-  assert.equal(short.how.lines[0], 'No income is expected in November 2026, so there is no planned surplus yet. Add your pay on Recurring.');
+  assert.match(budgetStrip(short).replace(/<details class="how how-i">[\s\S]*?<\/details>/g, ''), /<dt>Planned surplus<\/dt><dd><b>—<\/b><small>no income expected yet<\/small><\/dd>/);
+  assert.equal(short.figures[0].info.lines[0], 'No income is expected in November 2026, so there is no planned surplus yet. Add your pay on Recurring.');
   const none = server({ income: false, targets: false, recurring: false });
   const data = none.budget();
   assert.equal(data.figures.some(figure => figure.key === 'planned'), false);
   assert.doesNotMatch(budgetPage(screen(data), none.options()), /Planned surplus/);
   // With no targets but income, the figure and the line that says so.
   const plain = server({ targets: false }).budget();
-  assert.deepEqual([plain.figures[0].text, plain.how.lines[0]], ['£5,400', 'Expected income £6,400 − commitments £1,000. No target applies to November 2026 yet.']);
+  assert.deepEqual([plain.figures[0].text, plain.figures[0].info.lines[0]], ['£5,400', 'Expected income £6,400 − commitments £1,000. No target applies to November 2026 yet.']);
 });
 
 test('a Budget answer without planned surplus, from an older server, still draws; nothing is worked out in the page', async () => {
@@ -210,6 +212,6 @@ test('the restore\u2019s words and its two switches are written the same in the 
 });
 
 test('the page and the backend are both version 0.34', () => {
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.16';/);
-  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '1\.16';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.17';/);
+  assert.match(read('api/app-config.gs'), /const APP_VERSION\s+= '1\.17';/);
 });

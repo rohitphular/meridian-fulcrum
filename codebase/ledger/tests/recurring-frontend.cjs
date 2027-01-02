@@ -83,7 +83,7 @@ test('the page from a real answer: three figures, the rows by date with status, 
   // One line of facts under the title (0.46); the rule is the first line behind the disclosure.
   assert.ok(html.includes('<span class="vh">How this is worked out</span></summary><div class="how-b"><p>Nothing is posted until you confirm it.</p>'));
   // Three figures in one strip: a label, a figure, at most one short note, no icon. Income is teal.
-  const tiles = [...html.matchAll(/<div class="strip-i(?: lead)?"><div><dt>([^<]+)<\/dt><dd><b(?: class="([a-z]*)")?>([^<]+)<\/b>(?:<small>([^<]+)<\/small>)?<\/dd><\/div><\/div>/g)].map(m => m.slice(1));
+  const tiles = [...html.replace(/<details class="how how-i">[\s\S]*?<\/details>/g, '').matchAll(/<div class="strip-i(?: lead)?"><div><dt>([^<]+)<\/dt><dd><b(?: class="([a-z]*)")?>([^<]+)<\/b>(?:<small>([^<]+)<\/small>)?<\/dd><\/div><\/div>/g)].map(m => m.slice(1));
   assert.deepEqual(tiles, [['Expected income', 'pos', '£6,400', undefined], ['Commitments', undefined, '£1,240', 'bills and debt repayments'], ['Left after commitments', undefined, '£5,161', undefined]]);
   assert.equal(html.split('<dl class="strip rec-figures">').length, 2);
   assert.ok(/<button type="button" id="recAdd" class="primary">[\s\S]*?New recurring transaction<\/button>/.test(html));

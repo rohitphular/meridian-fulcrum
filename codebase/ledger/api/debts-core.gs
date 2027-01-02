@@ -371,11 +371,8 @@ function viewDebts_(params) {
   // Under the figure, one short fact; why card repayments are not in it is behind the disclosure (0.46).
   const monthlyNote = percent === null ? '' : (percent < 1 && totalMonthly > 0 ? '<1' : String(percent)) + '% of expected income';
   // The whole of it (`detail`), said behind the disclosure.
-  const monthlyDetail = [
-    monthlyNote,
-    totalCards > 0 ? money(totalCards, display, 0) + ' to ' + subtypeWords_(cardKinds) + ' is not counted: what is bought on them is already Spending' : '',
-  ].filter(function(part) { return part !== ''; }).join('; ');
-  const cardsNote = monthlyDetail === '' ? '' : 'Monthly repayments: ' + monthlyDetail + '.';
+  const toCards = totalCards > 0 ? money(totalCards, display, 0) + ' to ' + subtypeWords_(cardKinds) + ' is not counted: what is bought on them is already Spending' : '';
+  const monthlyDetail = [monthlyNote, toCards].filter(function(part) { return part !== ''; }).join('; ');
   const reportNote = debts.length === 0 ? ''
     : reportAge.exists && current ? 'Interest and fees so far covers all time: what has left the sheet comes from the report generated ' + reportAge.generated_text + '.' + (reportAge.old ? ' ' + reportAge.old_text : '')
     : reportAge.exists ? 'Interest and fees so far is the all-time figure from the report generated ' + reportAge.generated_text + '.' + (reportAge.old ? ' ' + reportAge.old_text : '')
@@ -400,7 +397,7 @@ function viewDebts_(params) {
       // One line of facts (0.46); the rules are behind the disclosure.
       sub:              debts.length === 0 ? '' : screenFacts_([countText_(debts.length, 'debt', 'debts'), debts.length > 1 && plan === null ? 'costliest first' : '']),
       how:              screenHow_(debts.length === 0 ? [] : [plan === null ? 'Costliest first.' : 'In the order the plan pays them.',
-        'Still to pay is every payment to the end, not the settlement figure.', cardsNote, timelineNote, reportAge.old ? '' : reportNote]
+        timelineNote, reportAge.old ? '' : reportNote]
         .concat(plan === null || plan.meta === '' ? [] : ['The debt-free plan is ' + plan.meta + '.'])),
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
@@ -409,12 +406,13 @@ function viewDebts_(params) {
       add_action: { label: words.new_debt_title, icon: 'plus' },
       form:       { new_title: words.new_debt_title, edit_title: words.edit_title, add_label: words.add_debt_label },
       actions:    actions,
-      figures: [
-        figure('owed', 'Total owed', totalOwed, ''),
-        Object.assign(figure('monthly', 'Monthly repayments', totalMonthly, monthlyNote), { detail: monthlyDetail }),
-        figure('to_pay', 'Still to pay', totalToPay, 'debts with an end date'),
-        figure('cost', 'Cost of debt', monthCost, monthLabel),
-      ],
+      // What each means is behind its "i" (figure-info.gs); a book with no debt has nothing to explain.
+      figures: explainedIf_(debts.length > 0, [
+        explained_(figure('owed', 'Total owed', totalOwed, ''), totalOwedInfo_(debtRows)),
+        explained_(Object.assign(figure('monthly', 'Monthly repayments', totalMonthly, monthlyNote), { detail: monthlyDetail }), monthlyRepaymentsInfo_(toCards)),
+        explained_(figure('to_pay', 'Still to pay', totalToPay, 'debts with an end date'), stillToPayInfo_()),
+        explained_(figure('cost', 'Cost of debt', monthCost, monthLabel), debtCostInfo_(monthLabel)),
+      ]),
       count:      debts.length,
       // Where interest and fees so far comes from; '' while the sheet still holds everything.
       report: {

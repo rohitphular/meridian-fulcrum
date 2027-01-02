@@ -39,11 +39,12 @@ function parts() {
     wide: document.documentElement.clientWidth,
     over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     strips: [...view.querySelectorAll('.strip')].filter(seen).map(strip => [...strip.querySelectorAll('.strip-i')].map(item => ({
-      label: text(item.querySelector('dt')), value: text(item.querySelector('dd b')), notes: [...item.querySelectorAll('dd small')].map(text), parts: item.querySelector('dd').children.length }))),
+      label: text(item.querySelector('dt').firstChild), value: text(item.querySelector('dd b')), notes: [...item.querySelectorAll('dd small')].map(text), parts: item.querySelector('dd').children.length }))),
     old: view.querySelectorAll('.stat, .hg-head, .report-note, .tl-note, .pay-cover, .bud-invite, .ins-spans, .ins-keys').length,
     badges: [...view.querySelectorAll('.badge')].map(node => [...node.classList].filter(name => name !== 'badge').join(' ')),
     badgeBoxes: [...new Set([...view.querySelectorAll('.badge')].filter(seen).map(node => { const s = getComputedStyle(node); return [s.fontSize, s.borderRadius, s.paddingLeft, Math.round(node.getBoundingClientRect().height)].join(' '); }))],
-    hows: [...view.querySelectorAll('details.how')].filter(seen).map(node => ({ label: text(node.querySelector('summary')), open: node.open, lines: node.querySelectorAll('.how-b p').length, inCard: node.closest('.card') !== null })),
+    // (The "i" of one figure is its own, in figure-info.e2e.cjs: 1.17.)
+    hows: [...view.querySelectorAll('details.how')].filter(seen).filter(node => node.closest('.strip') === null).map(node => ({ label: text(node.querySelector('summary')), open: node.open, lines: node.querySelectorAll('.how-b p').length, inCard: node.closest('.card') !== null })),
     // A paragraph of explanation standing on the page: not in a disclosure, a form, a message, an empty state or a dialog.
     // (An Insights note says what the chart could not include: a fact about the answer, kept from 0.45.)
     // (Under Transactions, the key to the small print under an amount in another currency is a footnote of the list, kept from 0.43.)

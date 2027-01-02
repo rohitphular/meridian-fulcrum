@@ -139,7 +139,7 @@ test('the page from a real answer: the title and its line, the set-target row, c
   assert.deepEqual([eating.cells.target, eating.cells.spent, eating.cells.left, eating.bar.tone, eating.bar.mark], ['—', '£31.50', '—', 'share', '']);
   assert.ok(list.includes('<div class="t">Eating out <span class="badge b-neutral">Discretionary</span></div><div class="m">13% of spending</div>'));
   // Beside the list: the month's spending by necessity, and how far the month and its targets have gone.
-  const side = html.split('<div class="bud-side">')[1];
+  const side = noInfo(html.split('<div class="bud-side">')[1]);
   assert.ok(text(side).startsWith('Essential and discretionary Essential £180.00 75% Discretionary £61.50 25% The month so far Month gone 63% day 19 of 30 Targets spent'), text(side).slice(0, 300));
   // By beneficiary: a two-line row each, largest first, then the note with the two totals.
   const people = html.split('<div class="card bud-people">')[1];

@@ -151,7 +151,7 @@ function safeToSpend_(accounts, recurring, display, today, money, plan) {
     hint: choices.pay === null ? 'Add your pay to Recurring and this runs to your next pay day.' : '',
   };
   if (choices.pay === null) card.hint_link = { label: 'Open Recurring', icon: RECURRING_ICON, section: 'recurring' };
-  return card;
+  return explained_(card, safeInfo_({ names: names, before: named, short: short, later: later, into: into, extra: aside }));
 }
 
 // The two rows of Settings → Preferences: which accounts, and which income.

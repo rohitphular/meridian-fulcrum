@@ -67,11 +67,11 @@ test('every screen: the subtitle is one line of facts, every strip note is short
       assert.ok((data.how.lines.length > 0 || action === 'view_goals') && data.how.lines.every(line => typeof line === 'string' && line !== ''), action);
     }
   }
-  // Each screen that used to explain itself on the page still says it, behind the disclosure.
+  // Each screen that used to explain itself on the page still says it, behind the disclosure or the "i" of the figure it is about (1.17).
   assert.ok(s.get('view_recurring', s.month).how.lines.includes('Nothing is posted until you confirm it.'));
-  assert.ok(s.get('view_debts').how.lines.includes('Still to pay is every payment to the end, not the settlement figure.'));
+  assert.ok(s.get('view_debts').figures[2].info.lines[0].includes('It is not the settlement figure'));
   assert.ok(s.get('view_payees').how.lines.includes('Totals cover everything recorded.'));
-  assert.ok(s.get('view_budget', s.month).how.lines.some(line => line.startsWith('Expected income ')));
+  assert.ok(s.get('view_budget', s.month).figures[0].info.lines.some(line => line.startsWith('Expected income ')));
   assert.ok(s.get('view_categories').how.lines.some(line => line === 'Spending: from Anything you can pay with, unless a row says otherwise.'));
 });
 

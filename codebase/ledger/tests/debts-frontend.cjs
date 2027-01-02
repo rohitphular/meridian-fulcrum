@@ -66,14 +66,15 @@ test('the page from a real answer: the title and its line, four figures, one lis
   const html = debtsPage(screen(data));
   // One line of facts under the title; the rules are behind the disclosure (0.46).
   assert.ok(html.replace(/<details class="how how-i">[\s\S]*?<\/details>/, '').startsWith('<div class="ph ph-row"><div class="ph-t"><div class="ph-h"><h1>Debts</h1></div><p class="sub">3 debts</p></div><div class="ph-acts"><button type="button" id="debtAdd" class="primary">'), html.slice(0, 220));
-  assert.ok(html.includes('<span class="vh">How this is worked out</span></summary><div class="how-b"><p>In the order the plan pays them.</p><p>Still to pay is every payment to the end, not the settlement figure.</p>'));
+  assert.ok(html.includes('<span class="vh">How this is worked out</span></summary><div class="how-b"><p>In the order the plan pays them.</p>') && html.includes('<span class="vh">About Still to pay</span>'));
+  const plain = html.replace(/<details class="how how-i">[\s\S]*?<\/details>/g, '');
   // Four figures in the one strip: a label, a figure in ink, and at most one note.
   assert.equal((html.match(/<dl class="strip debt-figures">/g) || []).length, 1);
   assert.equal((html.match(/<div class="strip-i/g) || []).length, 4);
   assert.equal(html.includes('class="stat"'), false);
-  assert.ok(html.includes('<div class="strip-i lead"><div><dt>Total owed</dt><dd><b>£12,333</b></dd></div></div>'));
-  assert.ok(html.includes('<div class="strip-i"><div><dt>Still to pay</dt><dd><b>£1,340</b><small>debts with an end date</small></dd></div></div>'));
-  assert.ok(html.includes('<dt>Cost of debt</dt><dd><b>£20</b><small>November 2026</small></dd>'));
+  assert.ok(plain.includes('<div class="strip-i lead"><div><dt>Total owed</dt><dd><b>£12,333</b></dd></div></div>'));
+  assert.ok(plain.includes('<div class="strip-i"><div><dt>Still to pay</dt><dd><b>£1,340</b><small>debts with an end date</small></dd></div></div>'));
+  assert.ok(plain.includes('<dt>Cost of debt</dt><dd><b>£20</b><small>November 2026</small></dd>'));
   // One list (0.99): every debt once, in the order the plan pays them, each with its rate, when it is clear and what is owed; the name is escaped.
   const list = html.split('id="debtList">')[1].split('id="debtEnds"')[0];
   assert.deepEqual([...list.matchAll(/data-open="([^"]+)"/g)].map(m => m[1]), data.list.rows.map(row => row.id));

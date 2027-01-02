@@ -307,7 +307,6 @@ function viewRecurring_(params) {
       // The rules and how the figures are reached, behind the disclosure.
       how:              screenHow_(all.length === 0 ? [] : ['Nothing is posted until you confirm it.',
         'The figures are a plan: what is expected in ' + monthOption.label + ', in ' + display + ' at the latest rate.',
-        'Commitments: ' + commitmentsDetail + '.',
         skippedCount === 0 ? '' : skippedCount + ' skipped in ' + monthOption.label + (skippedCount === 1 ? ' is' : ' are') + ' left out of the figures.',
         // Shown to the whole unit, each rounded on its own: when they do not add up on screen, the sum is said to the penny (0.49).
         display === GOLD_CODE || whole(income) - whole(commitments) === whole(left) ? ''
@@ -320,13 +319,13 @@ function viewRecurring_(params) {
       note:             missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those amounts are left out of the figures. Fetch today\u2019s rates in Settings.',
       // Where that is done, drawn with the sentence when there is one (0.53): Settings, on its Rates section.
       note_link:        ratesLink_(),
-      figures: [
+      figures: explainedIf_(all.length > 0, [
         figure('income', 'Expected income', income, 'pos', ''),
-        // Under the figure, its few words; the whole sentence (`detail`) is said behind the disclosure (0.46).
-        Object.assign(figure('commitments', 'Commitments', commitments, '', 'bills and debt repayments'), { detail: commitmentsDetail }),
+        // Under the figure, its few words; the whole sentence (`detail`) is said behind its "i" (1.17).
+        explained_(Object.assign(figure('commitments', 'Commitments', commitments, '', 'bills and debt repayments'), { detail: commitmentsDetail }), commitmentsInfo_(commitmentsDetail)),
         // Red only when what is expected does not cover what is committed.
-        figure('left', 'Left after commitments', left, left < 0 ? 'neg' : '', ''),
-      ],
+        explained_(figure('left', 'Left after commitments', left, left < 0 ? 'neg' : '', ''), leftAfterInfo_()),
+      ]),
       count:      rows.length,
       empty_text: all.length === 0 ? 'Nothing is set up yet. Add your salary, rent, bills and repayments to see what each month expects.'
                                    : 'Nothing expected in ' + monthOption.label + '.',

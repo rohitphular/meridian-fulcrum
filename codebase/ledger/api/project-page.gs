@@ -65,9 +65,9 @@ function viewProject_(params) {
   // A loan was paid but no interest was ever recorded: the cost is then lower than it was.
   const noInterest = sum.repaid > 0 && sum.charged === 0;
   const figures = bare ? [] : [
-    screenStat_('cost', 'Real cost', whole(sum.cost), { amount: amountText_(sum.cost), note: sum.cost < 0 ? 'more came in than it cost' : noInterest ? 'no loan interest recorded' : sum.income > 0 ? 'after what came in' : 'what it cost in all' }),
+    explained_(screenStat_('cost', 'Real cost', whole(sum.cost), { amount: amountText_(sum.cost), note: sum.cost < 0 ? 'more came in than it cost' : noInterest ? 'no loan interest recorded' : sum.income > 0 ? 'after what came in' : 'what it cost in all' }), projectCostInfo_()),
     screenStat_('in', 'Money in', whole(sum.income), { amount: amountText_(sum.income), note: 'income' }),
-    screenStat_('out', 'Money out', whole(sum.out), { amount: amountText_(sum.out), note: sum.repaid > 0 ? whole(sum.repaid) + ' of it repaid debts' : 'paid' }),
+    explained_(screenStat_('out', 'Money out', whole(sum.out), { amount: amountText_(sum.out), note: sum.repaid > 0 ? whole(sum.repaid) + ' of it repaid debts' : 'paid' }), projectOutInfo_()),
   ];
 
   const all = matchingTransactions_(context, transactionFilter_({ group: TRANSACTION_GROUP_PROJECT + id }, context), '');
@@ -80,8 +80,6 @@ function viewProject_(params) {
     display_currency: display,
     figures:   figures,
     how: screenHow_(bare ? [] : [
-      'Real cost is everything spent on it, with the interest and fees of its loans, less what it brought in.',
-      'Money out is what you paid: spending, and repayments to a loan or a mortgage. Interest added to a loan is not paid out until a repayment, so it is in the real cost only. What a repayment takes off the debt itself is not a cost.',
       noInterest ? 'A repayment was recorded and no interest was. Record the interest a loan charges each month, or the real cost reads too low.' : '',
       other.length === 0 ? '' : 'Not in these figures: ' + insightList_(other) + '.',
       'Paying a card and moving money between your own accounts are not counted: what was bought on the card is.',

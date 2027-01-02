@@ -90,6 +90,7 @@ amount, account number, PIN or key.
 | 78 | The extra for debts is paid around the 15th, so that the owner sees before pay day whether it can be afforded; Home, Forecast and Debts put it on different days | Done, 1.16: a day beside the amount on Budget (15 until changed), used by all three; Debts says from which day to which pay its "spare" is about |
 | 79 | Insights said net worth "rose" from nothing when the period began before the records | Done, 1.16: measured from what the records begin with; the weeks before are gaps |
 | 80 | The tab `older_transactions` reads like one nobody uses | Done, 1.16: `transactions_archive`, the same tab renamed; the code that removed the seven tabs in 1.15 is out |
+| 81 | It is not clear what a figure means, above all Safe to spend beside Planned surplus: an "i" with an explanation wherever one is needed | Done, 1.17: beside every figure that is worked out from others, on nine screens |
 
 Order to build 50 to 60, each step released and tested alone: 58; 54, 50; 53, 51 with 60, 52; 59; 55, 57, 56. Left out for now by the owner (2 January 2027): a copy of the nightly backups off this Mac.
 

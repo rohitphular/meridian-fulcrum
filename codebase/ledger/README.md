@@ -210,6 +210,9 @@ seven days, with the rest one closed line (`api/forecast-line.gs`, `app/sections
 closed, and payees nothing uses yet are a closed group of their own.
 0.99 cuts the words on Budget, Recurring and Debts by about three quarters: closed groups, two-line rows that say the rest when pressed, and
 how the figures are worked out behind an "i" beside every title (`api/debts-list.gs`, `api/recurring-groups.gs`, `app/style/ledger-brief.css`).
+Since 1.17 a figure that is worked out from others has an "i" of its own beside its label, on Home, Accounts, Budget, Recurring, Debts, Forecast, Insights, Explore and
+a project: one file holds the sentences (`api/figure-info.gs`; `explained_` puts them on a figure as `info`), and `statStrip` and Home's cards draw them. Change a
+calculation and its sentence together.
 0.98 keeps a narrowed list narrowed when the link above a form is pressed (0.97 dropped it; `tests/e2e/links.e2e.cjs`).
 
 Meant as it is: a repayment missed last month is not expected again by the plan, so the month it ends in slips and Home says "behind plan".

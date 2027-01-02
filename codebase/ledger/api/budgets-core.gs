@@ -282,11 +282,11 @@ function viewBudget_(params) {
   // and no target has no figures to show: the screen is its form and the sentence that says how to start.
   const bare = groups.length === 0;
   const figures = [];
-  if (planned.show) figures.push(screenStat_('planned', planned.title, planned.has_figure ? planned.text : BUDGET_DASH,
-    { amount: planned.amount, tone: planned.tone, note: planned.has_figure ? 'income \u2212 commitments \u2212 targets' + (extra.amount > 0 ? ' \u2212 extra' : '') : 'no income expected yet' }));
-  figures.push(screenStat_('spent', 'Spent', whole(spending), { amount: amountText_(spending), note: monthLabel }));
+  if (planned.show) figures.push(explained_(screenStat_('planned', planned.title, planned.has_figure ? planned.text : BUDGET_DASH,
+    { amount: planned.amount, tone: planned.tone, note: planned.has_figure ? 'income \u2212 commitments \u2212 targets' + (extra.amount > 0 ? ' \u2212 extra' : '') : 'no income expected yet' }), plannedInfo_(planned)));
+  figures.push(explained_(screenStat_('spent', 'Spent', whole(spending), { amount: amountText_(spending), note: monthLabel }), budgetSpentInfo_(monthLabel)));
   figures.push(anyTarget
-    ? screenStat_('targets', 'Targets', whole(targetTotal), { amount: amountText_(targetTotal), note: whole(targetSpent) + ' of them spent' })
+    ? explained_(screenStat_('targets', 'Targets', whole(targetTotal), { amount: amountText_(targetTotal), note: whole(targetSpent) + ' of them spent' }), budgetTargetsInfo_(monthLabel))
     : screenStat_('targets', 'Targets', 'None', { note: 'set the first one above' }));
   figures.push(screenStat_('pace', 'Month gone', percentText(pace * 100), { note: 'day ' + dayOfMonth + ' of ' + daysInMonth }));
   return {
@@ -301,7 +301,7 @@ function viewBudget_(params) {
       sub:              lines === 0 ? '' : screenFacts_([countText_(lines, 'subcategory', 'subcategories'), anyTarget ? countText_(Object.keys(targetOf).length, 'target', 'targets') : 'no targets yet']),
       figures:          bare && !planned.show ? [] : figures,
       // How the figures are reached, and the screen's rules, behind the disclosure.
-      how:              screenHow_(bare && !planned.show ? [] : [planned.show ? planned.line : '', planned.show ? planned.note : '',
+      how:              screenHow_(bare && !planned.show ? [] : [
         anyTarget ? 'The line on each bar is how far through the month you are.' : 'With no target, a bar is the line\u2019s share of the month\u2019s spending.',
         'A category\u2019s target is the sum of its subcategories\u2019 targets.',
         // How the form works (0.62: it stood beside the title).
@@ -312,14 +312,14 @@ function viewBudget_(params) {
         screenColumn_('left', 'Left', { numeric: true }), screenColumn_('progress', 'Progress'),
       ],
       // Beside the list (0.46): the month's spending by necessity, and how far the month and its targets have gone.
-      split: {
+      split: explained_({
         title: 'Essential and discretionary',
         empty_text: bare ? '' : 'No spending in ' + monthLabel + ' yet.',
         rows: spending > 0 ? [
           { key: 'essential', label: 'Essential', text: exact(essential), small: percentText(ofSpending(essential)), bar: screenBar_(ofSpending(essential), '', 'Essential, share of the month\u2019s spending') },
           { key: 'discretionary', label: 'Discretionary', text: exact(discretionary), small: percentText(ofSpending(discretionary)), bar: screenBar_(ofSpending(discretionary), 'share', 'Discretionary, share of the month\u2019s spending') },
         ] : [],
-      },
+      }, necessityInfo_()),
       progress: {
         title: 'The month so far',
         rows: bare ? [] : [{ key: 'month', label: 'Month gone', text: percentText(pace * 100), small: 'day ' + dayOfMonth + ' of ' + daysInMonth, bar: screenBar_(pace * 100, 'share', 'Share of the month gone') }]

@@ -140,11 +140,13 @@ test('R5-7 with nothing to explain, or from a server that does not send it, ther
   const { homePage, homeReadable } = await load('app/sections/home.js');
   const data = server().runtime.get({ action: 'view_home', month: '2026-11' }).data;
   assert.deepEqual(data.how, { label: 'How this is worked out', lines: [] });
-  assert.equal(/class="how|undefined/.test(homePage({ status: 'ok', data, message: '' })), false);
+  // (The "i" of a figure is its own: 1.17.)
+  const page = d => homePage({ status: 'ok', data: d, message: '' }).replace(/<details class="how how-i">[\s\S]*?<\/details>/g, '');
+  assert.equal(/class="how|undefined/.test(page(data)), false);
   const older = { ...data };
   delete older.how;
   assert.equal(homeReadable(older), true);
-  assert.equal(/class="how|undefined/.test(homePage({ status: 'ok', data: older, message: '' })), false);
+  assert.equal(/class="how|undefined/.test(page(older)), false);
   // The section adds no word of its own to it and works nothing out.
   const source = read('app/sections/home.js');
   assert.ok(source.includes("+ cardsNote(d.cards_paid)\n    + cardsNote(d.rounding)\n    + disclosure(d.how, { className: 'home-how' })\n"));
