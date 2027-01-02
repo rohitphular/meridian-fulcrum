@@ -8,9 +8,6 @@
 # Dev task files
 **/dev-tasks/
 
-# Local server PID file (make app-start / app-stop)
-.server.pid
-
 # clasp credentials — never commit OAuth tokens
 .clasprc.json
 
@@ -29,12 +26,7 @@ _volume/
 **/*.pyc
 **/*.pyo
 
-# Consolidated pipeline configs, one per env (per machine; copy config/pipeline.example.json)
-codebase/data-synchronization/consolidated-pipeline/config/pipeline.*.json
-!codebase/data-synchronization/consolidated-pipeline/config/pipeline.example.json
-
-# Consolidated pipeline run reports (read by output/index.html)
-codebase/data-synchronization/consolidated-pipeline/output/data/
+# Ledger local server PID file (make ledger-start / ledger-stop)
 .ledger-server.pid
 
 # Ledger developer key (make ledger-dev-key) — never commit

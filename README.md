@@ -8,13 +8,13 @@ Personal finance management system. Tracks expenses, debts, investments, and lif
 
 ## Structure
 
-### Forge
-
-Standalone prototype modules built independently: `codebase/expense-tracker/` and `codebase/data-synchronization/` (Python data jobs), plus `infrastructure/` (local PostgreSQL services and environment settings) at the repository root. Each module solves one problem cleanly before being integrated into the unified Fulcrum app.
-
-| Module | Status | What it does |
-|---|---|---|
-| `codebase/expense-tracker` | Prototype | Multi-currency expense + accounts tracker — transactions, categories, accounts (assets + liabilities), FX rates. |
+| Folder | What it is |
+|---|---|
+| `codebase/ledger` | Ledger: the money app. Accounts, transactions, recurring payments, budget, debts, goals, forecast, in several currencies. Its page (`app/`), its Apps Script backend (`api/`) and its Python jobs (`jobs/`). Start with its `README.md` |
+| `e2e-testing` | The release test pack of Ledger, run on a copy |
+| `infrastructure` | The local PostgreSQL service and its settings |
+| `specification` | How Ledger was planned and built |
+| `building-standards` | Shared standards (git submodule) |
 
 ---
 
