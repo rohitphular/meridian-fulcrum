@@ -28,6 +28,7 @@ function world({ bare = false } = {}) {
   ok('create_transaction', { occurred_at: '2026-12-05T12:00', subcategory_key: 'groceries', from_account_id: bank, from_amount: '50' });
   return { ok, get, runtime, account, bank, loan };
 }
+const debtFree = home => home.debt.info.lines[0].split('go on paying ')[1];
 const infoOf = (figures, key) => figures.find(one => one.key === key || one.label === key)?.info;
 
 test('Safe to spend and Planned surplus each say what they are made of, and name the other', () => {
@@ -43,6 +44,7 @@ test('Safe to spend and Planned surplus each say what they are made of, and name
   // With the extra set, both take it off and say so.
   w.ok('save_debt_plan', { change: 'extra', value: '300' });
   assert.equal(w.get('view_home').safe.info.lines[0], 'What is in Bank now, less what goes out before pay on 28 Dec, less the extra for debts.');
+  assert.deepEqual([debtFree(home), debtFree(w.get('view_home'))], ['what you pay now.', 'what you pay now and the extra.']);
   assert.match(infoOf(w.get('view_budget').figures, 'planned').lines[0], /\u2212 extra for debts \u00a3300\.$/);
 });
 

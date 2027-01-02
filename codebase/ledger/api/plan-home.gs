@@ -26,7 +26,7 @@ function planHomeCard_(plan, accounts, display, today, money) {
       note: moved.cleared === 0 ? '' : moved.cleared + ' of ' + countText_(moved.count, 'debt', 'debts') + ' gone',
     },
     advice: done || blind ? '' : planAdvice_(plan, function(amount, currency) { return money(amount, currency, Number.isInteger(amount) ? 0 : MONEY_DECIMALS); }, display),
-  }, done || blind ? [] : debtFreeInfo_());
+  }, done || blind ? [] : debtFreeInfo_(plan.chosen.extra));
 }
 
 // '2 months ahead of plan': the month it ends in now, beside the one it ended

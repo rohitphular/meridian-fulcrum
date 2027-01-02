@@ -35,8 +35,9 @@ function safeInfo_(state) {
   ];
 }
 
-function debtFreeInfo_() {
-  return ['The month the last debt in the plan is paid off, if you go on paying what you pay now and the extra.',
+// `extra`: what is set aside for debts each month on top of the repayments.
+function debtFreeInfo_(extra) {
+  return ['The month the last debt in the plan is paid off, if you go on paying what you pay now' + (extra > 0 ? ' and the extra' : '') + '.',
     'An estimate: new spending on cards and fees are not in it.'];
 }
 
