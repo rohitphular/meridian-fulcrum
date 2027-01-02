@@ -38,10 +38,13 @@ function restoreTabs_() {
     { name: GOALS_SHEET,                     sheet: goalsSheet_ },
     { name: PAYEES_SHEET,                    sheet: payeesSheet_ },
     { name: RECURRING_SHEET,                 sheet: recurringSheet_ },
+    { name: RECURRING_SKIPS_SHEET,           sheet: recurringSkipsSheet_ },
     { name: BUDGETS_SHEET,                   sheet: budgetsSheet_ },
     { name: TRANSACTIONS_SHEET,              sheet: transactionsSheet_ },
     { name: TRANSACTION_BENEFICIARIES_SHEET, sheet: splitsSheet_ },
+    { name: RECURRING_EXCLUSIONS_SHEET,      sheet: recurringExclusionsSheet_ },
     { name: OWED_SHEET,                      sheet: owedSheet_ },
+    { name: OWED_REPAYMENTS_SHEET,           sheet: owedRepaymentsSheet_ },
   ];
 }
 

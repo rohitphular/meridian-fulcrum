@@ -106,7 +106,8 @@ test('Not this one is stored on the recurring transaction: the occurrence is exp
   assert.deepEqual([data.id, data.date, data.transaction_id, data.undo], [id, '2026-12-01', paid.id, { label: 'Undo', seconds: 10 }]);
   assert.equal(data.message, 'Rent is expected again for 1 Dec 2026. The transaction of 3 Dec 2026 stays as it is.');
   assert.equal(JSON.stringify(objects(w.runtime, 'transactions')), before, 'the transaction is not changed');
-  assert.equal(objects(w.runtime, 'recurring_transactions')[0].not_matched, paid.id.toLowerCase());
+  const said = () => objects(w.runtime, 'recurring_exclusions').filter(one => one.deleted_at === '').map(one => [one.recurring_id, one.transaction_id]);
+  assert.deepEqual(said(), [[id, paid.id]]);
 
   // Read again from the sheet, as after a reload: still expected, with Confirm.
   w.runtime.ctx.forgetRecurring_?.();
@@ -117,7 +118,7 @@ test('Not this one is stored on the recurring transaction: the occurrence is exp
   const stored = objects(w.runtime, 'recurring_transactions')[0];
   saved(w.post({ action: 'update_recurring', id, name: 'Rent of the flat', amount: '1000', subcategory_key: 'rent', from_account_id: w.ids.bank, frequency: 'monthly',
     day_of_month: '1', start_on: '2026-12-01', expected_updated_at: w.runtime.ctx.isoText_(stored.updated_at) }));
-  assert.equal(objects(w.runtime, 'recurring_transactions')[0].not_matched, paid.id.toLowerCase());
+  assert.deepEqual(said(), [[id, paid.id]]);
   assert.equal(w.row(id).status, 'due');
   // A second time there is nothing recorded to take away.
   w.refused({ action: 'unlink_recurring', id, date: '2026-12-01' }, 'recurring_not_recorded');
@@ -126,21 +127,16 @@ test('Not this one is stored on the recurring transaction: the occurrence is exp
   assert.equal(saved(w.post({ action: 'rematch_recurring', id, transaction_id: paid.id })).message, 'The transaction counts for Rent of the flat again.');
   row = w.row(id);
   assert.deepEqual([row.status, row.transaction_id], ['done', paid.id]);
-  assert.equal(objects(w.runtime, 'recurring_transactions')[0].not_matched, '');
+  assert.deepEqual(said(), []);
   w.refused({ action: 'rematch_recurring', id, transaction_id: paid.id }, 'recurring_not_unlinked');
   w.refused({ action: 'rematch_recurring', id: 'no-such-id', transaction_id: paid.id }, 'recurring_not_found');
 });
 
-test('the two changes need a session, are POST actions of the router, and the columns they use are the last two of the tab', () => {
+test('the two changes need a session, are POST actions of the router, and the tab they write is made through getOrCreateSheet alone', () => {
   const w = world();
   for (const action of ['unlink_recurring', 'rematch_recurring']) assert.equal(w.runtime.anon.post({ action }).error, 'auth', action);
   const router = fs.readFileSync(path.join(API, 'app-router.gs'), 'utf8');
   for (const action of ['unlink_recurring', 'rematch_recurring']) assert.ok(router.includes(action + ':'), action);
-  w.recurring();
-  const headers = w.runtime.sheets.find(sheet => sheet.name === 'recurring_transactions').rows[0];
-  // After every column the tab had before, so a sheet made by 0.42 gains them at its right edge of data columns.
-  assert.equal(headers.indexOf('recorded_on'), headers.indexOf('not_matched') + 1);
-  assert.ok(headers.indexOf('not_matched') > headers.indexOf('skipped'), headers.join(','));
   // Reached through getOrCreateSheet alone.
   const source = ['recurring-core.gs', 'recurring-occurrences.gs'].map(file => fs.readFileSync(path.join(API, file), 'utf8')).join('\n');
   assert.equal(/getSheetByName/.test(source), false);

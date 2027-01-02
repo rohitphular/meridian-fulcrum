@@ -115,7 +115,7 @@ function control(body) {
     return { id: row.id, row: sheet.rows.length };
   }
   // An empty tab, as the server makes it the first time it is needed.
-  if (body.op === 'make') { runtime.ctx[{ account_checkpoints: 'checkpointsSheet_', account_terms: 'termsSheet_' }[body.tab]]().appendRow(['x']); const made = runtime.sheets.find(tab => tab.name === body.tab); made.rows.splice(1); runtime.ctx.bumpDataVersion_(); return {}; }
+  if (body.op === 'make') { runtime.ctx[{ account_checkpoints: 'checkpointsSheet_', account_terms: 'termsSheet_', recurring_exclusions: 'recurringExclusionsSheet_' }[body.tab]]().appendRow(['x']); const made = runtime.sheets.find(tab => tab.name === body.tab); made.rows.splice(1); runtime.ctx.bumpDataVersion_(); return {}; }
   if (body.op === 'unrow') { runtime.sheets.find(tab => tab.name === body.tab).rows.pop(); runtime.ctx.bumpDataVersion_(); return {}; }
   if (body.op === 'wipe') {
     // The sheet is lost: every row under the header goes from the given tabs (all but audit_access when none

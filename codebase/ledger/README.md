@@ -316,7 +316,7 @@ Put right with it: **Save** beside the plan's extra did nothing when pressed (En
   list in front.
 - **Recurring.** An occurrence recorded by a transaction that only matched has **Not this
   one** (with Undo) and every done row has **Show Transactions**. The choice is stored
-  on the recurring row (`not_matched`), and the day a matched transaction fixed the amount
+  beside the recurring row (tab `recurring_exclusions` since 1.11), and the day a matched transaction fixed the amount
   is kept when its month leaves the sheet (`recorded_on`), so the amount stays locked
   after a prune. Postgres migration `0011_add_recurring_match_columns.py`. Debts and a
   goal to pay a debt off follow skipped repayments through the one function Recurring
@@ -341,8 +341,8 @@ already exists (same subcategory, accounts and amount within three days) as
 **recorded**, with no Confirm; a probable one keeps Confirm and the form offers **It is
 this one**, which ties the existing transaction to it and saves nothing new; one
 occurrence can be **skipped** (and expected again), and a skipped one is in no figure.
-The skipped days are kept on the recurring row (`skipped_on`; Postgres migration
-`0010_add_recurring_skipped_on.py`), so a restore brings them back.
+The skipped days are kept beside the recurring row, one row a day (tab
+`recurring_skips` since 1.11), so a restore brings them back.
 Needs attention lists only what Recurring still shows as open, one line per recurring
 transaction with how many times it was missed. A Budget category's line compares the
 spending of its targeted subcategories with their targets, and says the rest
@@ -1301,15 +1301,15 @@ is over can be chosen for the other views too.
 `api/owed-*.gs`, `app/sections/owed.js`). *New* adds one by hand; **To be paid back** on a
 spending row of Transactions opens the same form filled in from that payment.
 
-- One tab holds both kinds of row. `repays_id` is empty on what is owed; on money that
-  came back it is the id of what it repays. Part of it can come back at a time, never more
-  than is left.
+- Money that came back is a row of its own (tab `owed_repayments` since 1.11: `owed_id`,
+  `amount` in the currency of what it repays, `repaid_on`). Part of it can come back at a
+  time, never more than is left.
 - It is a count beside the books. Spending, income, balances and net worth do not change,
   and money that reaches an account is added on Transactions as well.
 - What is owed is an amount of its own: changing or deleting the payment leaves it.
 - Deleting (with Undo) takes its paybacks out of the count too.
-- The tab is never pruned. It is copied to Postgres (migration 0015), restored and cleared
-  with the rest.
+- Neither tab is pruned. Both are copied to Postgres (migrations 0015 and 0019), restored
+  and cleared with the rest.
 
 ### The debt plan on Debts (0.91)
 
@@ -1451,6 +1451,10 @@ kept until a reset, and is in every backup.
 SELECT changed_at, before->>'from_amount', after->>'from_amount'
 FROM change_log WHERE table_name = 'transactions' AND row_id = '…' ORDER BY id;
 ```
+
+Since 1.11 no cell holds a list (rows 67 and 68): each skipped day, each transaction said not to be a
+recurring one and each payback is a row, tied to what it belongs to. The columns they were packed in leave
+the sheet with the next change to that tab, if nothing is in them (`RETIRED_COLUMNS_`, `api/app-sheets.gs`).
 
 Also in 1.10: **Tracking from** is stored as a day (`DATE`; it was a date-time that was always 00:00),
 and a goal or a checked statement is tied to its account's currency, so an account with either, even a

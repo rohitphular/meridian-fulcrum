@@ -38,7 +38,9 @@ def apply_migrations(client: Any) -> None:
         assert spec is not None and spec.loader is not None
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        module.upgrade(client)
+        # Each is run twice where it stands: a second run changes nothing and does not fail.
+        for _ in range(2):
+            module.upgrade(client)
 
 
 @pytest.fixture(autouse=True)
@@ -78,8 +80,6 @@ def postgres_cluster() -> Iterator[dict[str, Any]]:
                 admin.close()
             template = psycopg2.connect(**connection, dbname="ledger_template")
             try:
-                apply_migrations(template)
-                # A second run changes nothing and does not fail.
                 apply_migrations(template)
             finally:
                 template.close()

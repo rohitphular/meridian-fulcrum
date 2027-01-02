@@ -159,6 +159,7 @@ class Sheet {
   // A new sheet is 26 columns wide; `columns` narrows or widens the grid for a test.
   maxColumns() { return Math.max(this.columns ?? 26, this.lastColumn()); }
   getMaxColumns() { tally.sheet_meta++; return this.maxColumns(); }
+  deleteColumn(at) { this.wrote(); for (const row of this.rows) row.splice(at - 1, 1); }
   insertColumnsAfter(after, count) { if (after !== this.maxColumns()) throw new Error('fake sheet: columns can only be added at the end'); this.wrote(); this.columns = after + count; }
   // As Sheets: every row as wide as the widest, and one empty cell for an empty tab.
   getDataRange() {

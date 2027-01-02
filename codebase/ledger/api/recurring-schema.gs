@@ -5,20 +5,21 @@
 // =============================================================================
 
 const RECURRING_COLUMNS = ['name', 'subcategory_key', 'from_account_id', 'to_account_id', 'amount', 'frequency',
-  'day_of_month', 'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'request_id', 'skipped_on',
-  'not_matched', 'recorded_on', 'project_id'];
+  'day_of_month', 'day_of_week', 'month_of_year', 'start_on', 'end_on', 'payee_id', 'is_active', 'notes', 'request_id',
+  'recorded_on', 'project_id'];
+// One row per day one was skipped on: an occurrence the user said will not
+// happen (skip_recurring). Undone, the row is deleted.
+const RECURRING_SKIP_COLUMNS = ['recurring_id', 'skipped_on'];
+// One row per transaction the user said is not this one ("Unlink",
+// unlink_recurring): it never stands for an occurrence by matching alone.
+const RECURRING_EXCLUSION_COLUMNS = ['recurring_id', 'transaction_id'];
 // request_id is the id the form gave the draft an item was created from, so a
 // save whose answer was lost is not made twice (as on transactions).
-// skipped_on holds the days (yyyy-MM-dd, separated by ", ") this one was
-// skipped on: an occurrence the user said will not happen (skip_recurring).
-// not_matched (0.43) holds the ids (separated by ", ") of the transactions the
-// user said are not this one ("Unlink", unlink_recurring): such a
-// transaction never stands for an occurrence of this row by matching alone.
 // recorded_on (0.43) is the latest day of a transaction that stood for one of
 // its occurrences without Confirm and has since left the sheet with its month
 // (keepRecordedLocks_): the amount stays fixed after that, as it was before.
 // project_id (0.61): the project its transactions belong to.
-// All five were added after the tab was first made, each as the last column: a
+// All three were added after the tab was first made, each as the last column: a
 // tab made before one gets it added at the end, no cell moved.
 // A tab named `recurring_transactions` without these belongs to the old app (see getOrCreateSheet).
 const RECURRING_KEY_COLUMNS = ['subcategory_key', 'frequency', 'start_on'];

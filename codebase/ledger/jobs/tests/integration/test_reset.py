@@ -28,6 +28,9 @@ SHEET_EMPTIED = (
     "reconciliations",
     "goals",
     "owed",
+    "owed_repayments",
+    "recurring_skips",
+    "recurring_exclusions",
     "projects",
     "reports",
 )

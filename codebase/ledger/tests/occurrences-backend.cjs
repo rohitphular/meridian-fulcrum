@@ -254,21 +254,39 @@ test('a skipped occurrence is left out of Expected income, Commitments and Left 
   assert.equal(w.view('2027-01').sub, '2 expected');
 });
 
-test('skips are kept in a column of the recurring tab that came after the tab was first made (0.43 and 0.61 added more after it); editing the item keeps them', () => {
+test('a skip is a row of its own: taken back it is deleted, skipped again there is a new one, and editing the item keeps it', () => {
   const w = world();
   const id = w.recurring();
+  const skips = () => objects(w.runtime, 'recurring_skips').map(row => [row.recurring_id, w.runtime.ctx.dayText_(row.skipped_on), row.deleted_at === '']);
   saved(w.post({ action: 'skip_recurring', id, date: '2026-12-01' }));
-  const sheet = w.runtime.sheets.find(entry => entry.name === 'recurring_transactions');
-  assert.deepEqual([...sheet.rows[0]].filter(name => !['id', 'created_at', 'updated_at', 'deleted_at'].includes(name)).slice(-4), ['skipped_on', 'not_matched', 'recorded_on', 'project_id']);
-  assert.equal(objects(w.runtime, 'recurring_transactions')[0].skipped_on, '2026-12-01');
-  // A sheet hands a lone day back as a date: it is read all the same.
-  sheet.rows[1][sheet.rows[0].indexOf('skipped_on')] = new Date('2026-12-01T00:00:00Z');
-  w.runtime.ctx.bumpDataVersion_();
-  assert.equal(w.row(id).status, 'skipped');
+  assert.deepEqual(skips(), [[id, '2026-12-01', true]]);
+  saved(w.post({ action: 'unskip_recurring', id, date: '2026-12-01' }));
+  assert.deepEqual([skips(), w.row(id).status], [[[id, '2026-12-01', false]], 'due']);
+  saved(w.post({ action: 'skip_recurring', id, date: '2026-12-01' }));
+  assert.deepEqual(skips(), [[id, '2026-12-01', false], [id, '2026-12-01', true]]);
   const item = w.view().all.items.find(entry => entry.id === id);
   saved(w.post({ action: 'update_recurring', id, expected_updated_at: item.updated_at, name: 'Rent, flat', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '1000',
     frequency: 'monthly', day_of_month: '1', start_on: '2026-12-01' }));
   assert.deepEqual([w.row(id).name, w.row(id).status], ['Rent, flat', 'skipped']);
+});
+
+test('a tab from before 1.11 loses its two packed columns with the next change, and keeps one that still holds something', () => {
+  for (const filled of [false, true]) {
+    const w = world();
+    const id = w.recurring();
+    const sheet = w.runtime.sheets.find(entry => entry.name === 'recurring_transactions');
+    const at = sheet.rows[0].indexOf('recorded_on');
+    sheet.rows.forEach((row, n) => row.splice(at, 0, n === 0 ? 'skipped_on' : filled ? '2026-12-01' : '', n === 0 ? 'not_matched' : ''));
+    w.runtime.ctx.bumpDataVersion_();
+    const before = objects(w.runtime, 'recurring_transactions')[0];
+    saved(w.post({ action: 'update_recurring', id, expected_updated_at: w.runtime.ctx.isoText_(before.updated_at), name: 'Rent, flat', subcategory_key: 'rent', from_account_id: w.ids.bank,
+      amount: '1000', frequency: 'monthly', day_of_month: '1', start_on: '2026-12-01', project_id: '' }));
+    assert.deepEqual(['skipped_on', 'not_matched'].map(name => sheet.rows[0].includes(name)), [filled, false]);
+    const { skipped_on, not_matched, name, updated_at, ...rest } = before;
+    const after = objects(w.runtime, 'recurring_transactions')[0];
+    for (const column of Object.keys(rest)) assert.deepEqual(after[column], rest[column], column);
+    assert.equal(after.name, 'Rent, flat');
+  }
 });
 
 // ── B02: what needs attention ─────────────────────────────────────────────────

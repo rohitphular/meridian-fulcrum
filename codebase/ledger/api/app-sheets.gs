@@ -75,6 +75,7 @@ function getOrCreateSheet(name, columns, options) {
   }
   // Remembered with the versions when this change is saved (app-versions.gs).
   if (name === SETTINGS_SHEET) EXECUTION_.settingsTab = true;
+  headers = dropRetired_(sheet, name, headers);
   const absent = expected.filter(function(col) { return headers.indexOf(col) === -1; });
   if (absent.length > 0) {
     markDirty_(name);
@@ -88,6 +89,32 @@ function getOrCreateSheet(name, columns, options) {
   if (!kept) return sheet;
   EXECUTION_.sheets[name] = trackedSheet_(sheet, name);
   return EXECUTION_.sheets[name];
+}
+
+// Columns a tab once had and nothing reads any more, by tab.
+const RETIRED_COLUMNS_ = {
+  recurring_transactions: ['skipped_on', 'not_matched'],   // recurring_skips and recurring_exclusions, since 1.11
+  owed: ['repays_id'],                                     // owed_repayments, since 1.11
+};
+
+// Takes such a column out of the tab, once, and only when every cell of it is
+// empty. Returns the header row as it is then.
+function dropRetired_(sheet, name, headers) {
+  const old = Object.prototype.hasOwnProperty.call(RETIRED_COLUMNS_, name) ? RETIRED_COLUMNS_[name].filter(function(col) { return headers.indexOf(col) !== -1; }) : [];
+  const kept = headers.slice(), rows = sheet.getLastRow() - 1;
+  old.forEach(function(column) {
+    const at = kept.indexOf(column);
+    const filled = rows > 0 && sheet.getRange(2, at + 1, rows, 1).getValues().some(function(cells) { return textOf_(cells[0]) !== ''; });
+    if (filled) {
+      console.warn('dropRetired_: sheet=' + name + ' column=' + column + ' kept=true');
+      return;
+    }
+    markDirty_(name);
+    sheet.deleteColumn(at + 1);
+    kept.splice(at, 1);
+    console.log('dropRetired_: sheet=' + name + ' column=' + column);
+  });
+  return kept;
 }
 
 function createSheet_(ss, name, expected) {

@@ -34,8 +34,9 @@ def book():
         _ok(live.post(action="create_project", name="Lakes trip", type_key="trip", starts_on="2026-10-01", request_id=str(uuid4())))
         _ok(live.post(action="create_goal", name="Trip", kind="save", account_id=ids["rupees"], target_amount="250000", start_amount="0", request_id=str(uuid4())))
         _ok(live.post(action="set_budget", subcategory_key="groceries", amount="150", month="2026-10"))
-        _ok(live.post(action="create_owed", person="Mina", reason="Dinner", amount="84.50", currency_code="GBP", owed_on="2026-10-01"))
-        _ok(
+        owed = _ok(live.post(action="create_owed", person="Mina", reason="Dinner", amount="84.50", currency_code="GBP", owed_on="2026-10-01", request_id=str(uuid4())))
+        _ok(live.post(action="repay_owed", id=owed["id"], amount="20", paid_on="2026-10-02", request_id=str(uuid4())))
+        rent = _ok(
             live.post(
                 action="create_recurring",
                 name="Rent",
@@ -49,6 +50,9 @@ def book():
                 request_id=str(uuid4()),
             )
         )
+        _ok(live.post(action="skip_recurring", id=rent["id"], date="2026-11-01"))
+        live.control(op="make", tab="recurring_exclusions")
+        live.control(op="row", tab="recurring_exclusions", row={"recurring_id": rent["id"], "transaction_id": live.tabs()["transactions"][0]["id"]})
         _ok(live.post(action="save_reconciliation", account_id=ids["fresh"], statement_date="2026-10-18", statement_balance="195.80", request_id=str(uuid4())))
         _ok(live.post(action="update_setting", key="home_timezone", value="Europe/London"))
         for tab, row in (

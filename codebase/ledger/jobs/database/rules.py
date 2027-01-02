@@ -156,6 +156,11 @@ RULES: dict[str, Rules] = {
         },
         "unique": [["request_id", ["request_id"], "live"]],
     },
+    "recurring_skips": {
+        "needs": ["recurring_id", "skipped_on"],
+        "refs": {"recurring_id": ["recurring_transactions", "id"]},
+        "unique": [["recurring_day", ["recurring_id", "skipped_on"], "live"]],
+    },
     "budgets": {
         "needs": ["subcategory_key", "amount", "currency_code", "start_month"],
         "checks": [
@@ -193,7 +198,23 @@ RULES: dict[str, Rules] = {
         "refs": {"transaction_id": ["transactions", "id"], "beneficiary_key": ["beneficiaries", "beneficiary_key"]},
         "unique": [["live", ["transaction_id", "beneficiary_key"], "live"]],
     },
-    "owed": {"refs": {"repays_id": ["owed", "id"], "currency_code": ["currencies", "currency_code"]}},
+    "recurring_exclusions": {
+        "needs": ["recurring_id", "transaction_id"],
+        "refs": {"recurring_id": ["recurring_transactions", "id"], "transaction_id": ["transactions", "id"]},
+        "unique": [["recurring_transaction", ["recurring_id", "transaction_id"], "live"]],
+    },
+    "owed": {
+        "needs": ["person", "amount", "currency_code", "owed_on"],
+        "checks": [["amount_above_zero", "above", "amount", 0]],
+        "refs": {"currency_code": ["currencies", "currency_code"], "transaction_id": ["transactions", "id"]},
+        "unique": [["request_id", ["request_id"], "live"]],
+    },
+    "owed_repayments": {
+        "needs": ["owed_id", "amount", "repaid_on"],
+        "checks": [["amount_above_zero", "above", "amount", 0]],
+        "refs": {"owed_id": ["owed", "id"]},
+        "unique": [["request_id", ["request_id"], "live"]],
+    },
 }
 
 

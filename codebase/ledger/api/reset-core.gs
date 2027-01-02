@@ -17,6 +17,8 @@
 function resetDataTabs_() {
   return [
     { name: TRANSACTION_BENEFICIARIES_SHEET, sheet: splitsSheet_ },
+    { name: RECURRING_EXCLUSIONS_SHEET,      sheet: recurringExclusionsSheet_ },
+    { name: RECURRING_SKIPS_SHEET,           sheet: recurringSkipsSheet_ },
     { name: TRANSACTIONS_SHEET,              sheet: transactionsSheet_ },
     { name: RECURRING_SHEET,                 sheet: recurringSheet_ },
     { name: BUDGETS_SHEET,                   sheet: budgetsSheet_ },
@@ -26,6 +28,7 @@ function resetDataTabs_() {
     { name: ACCOUNT_CHECKPOINTS_SHEET,       sheet: checkpointsSheet_ },
     { name: RECONCILIATIONS_SHEET,           sheet: reconciliationsSheet_ },
     { name: GOALS_SHEET,                     sheet: goalsSheet_ },
+    { name: OWED_REPAYMENTS_SHEET,           sheet: owedRepaymentsSheet_ },
     { name: OWED_SHEET,                      sheet: owedSheet_ },
     { name: REPORTS_SHEET,                   sheet: reportsSheet_ },
     { name: ARCHIVE_SHEET,                   sheet: archiveSheet_ },

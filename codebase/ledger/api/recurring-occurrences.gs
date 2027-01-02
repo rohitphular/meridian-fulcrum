@@ -90,12 +90,48 @@ function recurringUses_(id) {
 
 // ── Skipped, and recorded without Confirm ─────────────────────────────────────
 
-// The days a recurring transaction was skipped on. One day alone may come back
-// from the sheet as a date; several are text.
+function recurringSkipsSheet_() {
+  return getOrCreateSheet(RECURRING_SKIPS_SHEET, RECURRING_SKIP_COLUMNS, { keyColumns: RECURRING_SKIP_COLUMNS });
+}
+
+function recurringExclusionsSheet_() {
+  return getOrCreateSheet(RECURRING_EXCLUSIONS_SHEET, RECURRING_EXCLUSION_COLUMNS, { keyColumns: RECURRING_EXCLUSION_COLUMNS });
+}
+
+// The live rows of one of the two tabs by the recurring transaction they are
+// of: { id: [row] }. Asking never makes the tab.
+function recurringDetails_(name, open) {
+  return accountMemo_(name, function() {
+    const index = {};
+    if (existingSheet_(name) === null) return index;
+    liveRows_(sheetToObjects(open())).forEach(function(row) {
+      const id = textOf_(row.recurring_id);
+      if (!Object.prototype.hasOwnProperty.call(index, id)) index[id] = [];
+      index[id].push(row);
+    });
+    return index;
+  });
+}
+
+function recurringSkips_(row) {
+  const index = recurringDetails_(RECURRING_SKIPS_SHEET, recurringSkipsSheet_);
+  return Object.prototype.hasOwnProperty.call(index, String(row.id)) ? index[String(row.id)] : [];
+}
+
+function recurringExclusions_(row) {
+  const index = recurringDetails_(RECURRING_EXCLUSIONS_SHEET, recurringExclusionsSheet_);
+  return Object.prototype.hasOwnProperty.call(index, String(row.id)) ? index[String(row.id)] : [];
+}
+
+// Before and after a change to either: nothing read earlier is trusted.
+function forgetRecurringDetails_() {
+  delete ACCOUNT_MEMO_[RECURRING_SKIPS_SHEET];
+  delete ACCOUNT_MEMO_[RECURRING_EXCLUSIONS_SHEET];
+}
+
+// The days a recurring transaction was skipped on, oldest first.
 function skippedDays_(row) {
-  const value = row.skipped_on;
-  if (Object.prototype.toString.call(value) === '[object Date]') return [dayText_(value)];
-  return textOf_(value).split(/[\s,]+/).map(function(part) { return part.slice(0, 10); }).filter(function(part) { return /^\d{4}-\d{2}-\d{2}$/.test(part); });
+  return recurringSkips_(row).map(function(skip) { return dayText_(skip.skipped_on); }).filter(function(day) { return day !== ''; }).sort();
 }
 
 function isSkipped_(row, date) {
@@ -106,7 +142,7 @@ function isSkipped_(row, date) {
 // { id: true }. A lower-case id each, however the cell was typed.
 function notMatched_(row) {
   const ids = {};
-  textOf_(row.not_matched).split(/[\s,]+/).forEach(function(part) { if (part !== '') ids[part.toLowerCase()] = true; });
+  recurringExclusions_(row).forEach(function(one) { ids[textOf_(one.transaction_id).toLowerCase()] = true; });
   return ids;
 }
 
@@ -288,14 +324,15 @@ function keepRecordedLocks_(leaving) {
 // ── skip_recurring, unskip_recurring, unlink_recurring, rematch_recurring ─────
 
 // The recurring transaction and the occurrence a request names: { ok: true,
-// sheet, row, date } or the refusal. `date` must be a day it falls on.
+// row, date } or the refusal. `date` must be a day it falls on.
 function occurrenceRequest_(body) {
+  forgetRecurringDetails_();
   const sheet = recurringSheet_();
   const row = findRecurring_(liveRows_(sheetToObjects(sheet)), body.id);
   if (row === undefined) return { ok: false, error: 'recurring_not_found' };
   const date = cleanDay_(body.date);
   if (date === '' || !isOccurrence_(row, date) || (currentCutoff_() !== '' && date < currentCutoff_())) return { ok: false, error: 'recurring_occurrence_invalid' };
-  return { ok: true, sheet: sheet, row: row, date: date };
+  return { ok: true, row: row, date: date };
 }
 
 // Leaves one occurrence out: it is no longer expected, asks for nothing and is
@@ -310,10 +347,10 @@ function skipRecurring_(body) {
   if (state === 'skipped') return { ok: false, error: 'recurring_already_skipped' };
   if (state !== 'open') return { ok: false, error: 'recurring_occurrence_done' };
 
-  row.skipped_on = skippedDays_(row).concat([date]).sort().join(', ');
-  writeObject_(request.sheet, stampUpdate_(row));
+  appendObject_(recurringSkipsSheet_(), stampCreate_({ recurring_id: String(row.id), skipped_on: date }));
+  forgetRecurringDetails_();
   console.log('skipRecurring_: id=' + row.id + ' date=' + date);
-  return { ok: true, data: { id: String(row.id), date: date, updated_at: row.updated_at,
+  return { ok: true, data: { id: String(row.id), date: date, updated_at: isoText_(row.updated_at),
     message: 'Skipped ' + textOf_(row.name) + ' for ' + shortDay_(date) + '. It is left out of what ' + monthOption_(date.slice(0, 7)).label + ' expects.',
     undo: { label: 'Undo', seconds: UNDO_SECONDS } } };
 }
@@ -323,19 +360,19 @@ function unskipRecurring_(body) {
   const request = occurrenceRequest_(body);
   if (request.ok !== true) return request;
   const row = request.row, date = request.date;
-  const days = skippedDays_(row);
-  if (days.indexOf(date) === -1) return { ok: false, error: 'recurring_not_skipped' };
+  const skips = recurringSkips_(row).filter(function(skip) { return dayText_(skip.skipped_on) === date; });
+  if (skips.length === 0) return { ok: false, error: 'recurring_not_skipped' };
 
-  row.skipped_on = days.filter(function(day) { return day !== date; }).join(', ');
-  writeObject_(request.sheet, stampUpdate_(row));
+  skips.forEach(function(skip) { writeObject_(recurringSkipsSheet_(), softDelete_(skip)); });
+  forgetRecurringDetails_();
   console.log('unskipRecurring_: id=' + row.id + ' date=' + date);
-  return { ok: true, data: { id: String(row.id), date: date, updated_at: row.updated_at,
+  return { ok: true, data: { id: String(row.id), date: date, updated_at: isoText_(row.updated_at),
     message: textOf_(row.name) + ' is expected again for ' + shortDay_(date) + '.' } };
 }
 
 // "Unlink" on an occurrence a transaction stands for by matching alone
 // (recorded): that transaction is not this recurring transaction. Its id is
-// kept on the recurring row (not_matched), so the answer survives a reload, a
+// kept beside it (recurring_exclusions), so the answer survives a reload, a
 // sync and a restore; the occurrence is expected again, with Confirm. The
 // transaction itself is not touched. rematch_recurring takes it back.
 function unlinkRecurring_(body) {
@@ -347,12 +384,10 @@ function unlinkRecurring_(body) {
   const transaction = found.transaction;
   const day = wallTimeText_(transaction.occurred_at).slice(0, 10);
 
-  const ids = notMatched_(row);
-  ids[String(transaction.id).toLowerCase()] = true;
-  row.not_matched = Object.keys(ids).sort().join(', ');
-  writeObject_(request.sheet, stampUpdate_(row));
+  appendObject_(recurringExclusionsSheet_(), stampCreate_({ recurring_id: String(row.id), transaction_id: String(transaction.id) }));
+  forgetRecurringDetails_();
   console.log('unlinkRecurring_: id=' + row.id + ' date=' + date);
-  return { ok: true, data: { id: String(row.id), date: date, transaction_id: String(transaction.id), updated_at: row.updated_at,
+  return { ok: true, data: { id: String(row.id), date: date, transaction_id: String(transaction.id), updated_at: isoText_(row.updated_at),
     message: textOf_(row.name) + ' is expected again for ' + shortDay_(date) + '. The transaction of ' + shortDay_(day) + ' stays as it is.',
     undo: { label: 'Undo', seconds: UNDO_SECONDS } } };
 }
@@ -360,16 +395,15 @@ function unlinkRecurring_(body) {
 // Takes "Unlink" back: the transaction may stand for this recurring
 // transaction again.
 function rematchRecurring_(body) {
-  const sheet = recurringSheet_();
-  const row = findRecurring_(liveRows_(sheetToObjects(sheet)), body.id);
+  forgetRecurringDetails_();
+  const row = findRecurring_(readRecurring_(), body.id);
   if (row === undefined) return { ok: false, error: 'recurring_not_found' };
   const wanted = textOf_(body.transaction_id).toLowerCase();
-  const ids = notMatched_(row);
-  if (wanted === '' || ids[wanted] !== true) return { ok: false, error: 'recurring_not_unlinked' };
+  const said = recurringExclusions_(row).filter(function(one) { return wanted !== '' && textOf_(one.transaction_id).toLowerCase() === wanted; });
+  if (said.length === 0) return { ok: false, error: 'recurring_not_unlinked' };
 
-  delete ids[wanted];
-  row.not_matched = Object.keys(ids).sort().join(', ');
-  writeObject_(sheet, stampUpdate_(row));
+  said.forEach(function(one) { writeObject_(recurringExclusionsSheet_(), softDelete_(one)); });
+  forgetRecurringDetails_();
   console.log('rematchRecurring_: id=' + row.id);
-  return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, message: 'The transaction counts for ' + textOf_(row.name) + ' again.' } };
+  return { ok: true, data: { id: String(row.id), updated_at: isoText_(row.updated_at), message: 'The transaction counts for ' + textOf_(row.name) + ' again.' } };
 }

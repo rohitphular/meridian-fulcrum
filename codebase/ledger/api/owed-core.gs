@@ -22,24 +22,36 @@ function readOwed_() {
   });
 }
 
+function owedRepaymentsSheet_() {
+  return getOrCreateSheet(OWED_REPAYMENTS_SHEET, OWED_REPAYMENT_COLUMNS, { keyColumns: OWED_REPAYMENT_KEY_COLUMNS });
+}
+
+// Every payback that is not deleted.
+function readRepayments_() {
+  return accountMemo_('owed_repayments', function() {
+    if (existingSheet_(OWED_REPAYMENTS_SHEET) === null) return [];
+    return liveRows_(sheetToObjects(owedRepaymentsSheet_())).filter(function(row) { return textOf_(row.id) !== ''; });
+  });
+}
+
 function forgetOwed_() {
   delete ACCOUNT_MEMO_.owed;
+  delete ACCOUNT_MEMO_.owed_repayments;
 }
 
 // What is owed, each with what came back against it. A payback whose own row
 // was deleted counts nowhere until that row is brought back.
 //   [{ row, paid: [rows, oldest first], amount, back, left }]
 function owedClaims_() {
-  const rows = readOwed_(), paid = {};
-  rows.forEach(function(row) {
-    const id = textOf_(row.repays_id);
-    if (id === '') return;
+  const paid = {};
+  readRepayments_().forEach(function(row) {
+    const id = textOf_(row.owed_id);
     if (!Object.prototype.hasOwnProperty.call(paid, id)) paid[id] = [];
     paid[id].push(row);
   });
-  return rows.filter(function(row) { return textOf_(row.repays_id) === ''; }).map(function(row) {
+  return readOwed_().map(function(row) {
     const own = Object.prototype.hasOwnProperty.call(paid, String(row.id)) ? paid[String(row.id)] : [];
-    own.sort(function(a, b) { return dayText_(a.owed_on) < dayText_(b.owed_on) ? -1 : dayText_(a.owed_on) > dayText_(b.owed_on) ? 1 : 0; });
+    own.sort(function(a, b) { return dayText_(a.repaid_on) < dayText_(b.repaid_on) ? -1 : dayText_(a.repaid_on) > dayText_(b.repaid_on) ? 1 : 0; });
     const amount = roundMoney_(Number(row.amount) || 0);
     const back = roundMoney_(own.reduce(function(sum, one) { return sum + (Number(one.amount) || 0); }, 0));
     return { row: row, paid: own, amount: amount, back: back, left: Math.max(0, roundMoney_(amount - back)) };
@@ -92,8 +104,8 @@ function validateOwed_(body, claim) {
 }
 
 // The row an earlier send of the same save made, as the answer to give, or null.
-function owedSaved_(requestId) {
-  const saved = requestId === '' ? undefined : readOwed_().find(function(row) { return textOf_(row.request_id).toLowerCase() === requestId; });
+function owedSaved_(requestId, rows) {
+  const saved = requestId === '' ? undefined : rows.find(function(row) { return textOf_(row.request_id).toLowerCase() === requestId; });
   return saved === undefined ? null : { ok: true, data: { id: String(saved.id), updated_at: isoText_(saved.updated_at), already_saved: true, message: 'Already saved.' } };
 }
 
@@ -104,11 +116,11 @@ function createOwed_(body) {
   if (request.ok !== true) return request;
   // Read again, under the lock: never from what an earlier request saw.
   forgetOwed_();
-  const saved = owedSaved_(request.id);
+  const saved = owedSaved_(request.id, readOwed_());
   if (saved !== null) return saved;
   const checked = validateOwed_(body, null);
   if (checked.ok !== true) return checked;
-  const row = appendObject_(owedSheet_(), stampCreate_(Object.assign({ repays_id: '', request_id: request.id }, checked.values)));
+  const row = appendObject_(owedSheet_(), stampCreate_(Object.assign({ request_id: request.id }, checked.values)));
   forgetOwed_();
   console.log('createOwed_: id=' + row.id);
   return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, message: 'Saved: ' + row.person + ' owes you ' + moneyFormatter_()(row.amount, row.currency_code) + '.' } };
@@ -134,7 +146,7 @@ function repayOwed_(body) {
   const request = requestIdOf_(body);
   if (request.ok !== true) return request;
   forgetOwed_();
-  const saved = owedSaved_(request.id);
+  const saved = owedSaved_(request.id, readRepayments_());
   if (saved !== null) return saved;
   const claim = findClaim_(body.id);
   if (claim === undefined) return { ok: false, error: 'owed_not_found' };
@@ -146,7 +158,7 @@ function repayOwed_(body) {
   }
   const day = owedDay_(body.paid_on);
   if (day.ok !== true) return day;
-  const row = appendObject_(owedSheet_(), stampCreate_({ repays_id: String(claim.row.id), person: '', reason: '', amount: amount.value, currency_code: currency, owed_on: day.day, transaction_id: '', request_id: request.id }));
+  const row = appendObject_(owedRepaymentsSheet_(), stampCreate_({ owed_id: String(claim.row.id), amount: amount.value, repaid_on: day.day, request_id: request.id }));
   forgetOwed_();
   const left = roundMoney_(claim.left - amount.value);
   console.log('repayOwed_: id=' + row.id);
@@ -157,11 +169,12 @@ function repayOwed_(body) {
 function deleteOwed_(body) {
   forgetOwed_();
   const wanted = textOf_(body.id);
-  const row = readOwed_().find(function(one) { return wanted !== '' && String(one.id) === wanted; });
+  const named = function(one) { return wanted !== '' && String(one.id) === wanted; };
+  const owed = readOwed_().find(named), row = owed === undefined ? readRepayments_().find(named) : owed;
   if (row === undefined) return { ok: false, error: 'owed_not_found' };
   const stale = checkFresh_(row, body.expected_updated_at);
   if (stale !== null) return stale;
-  writeObject_(owedSheet_(), softDelete_(row));
+  writeObject_(owed === undefined ? owedRepaymentsSheet_() : owedSheet_(), softDelete_(row));
   forgetOwed_();
   console.log('deleteOwed_: id=' + row.id);
   return { ok: true, data: { id: String(row.id), message: 'Deleted.', undo_label: owedWords_().undo_label } };
@@ -170,16 +183,19 @@ function deleteOwed_(body) {
 function restoreOwed_(body) {
   forgetOwed_();
   const wanted = textOf_(body.id);
-  const row = wanted === '' || existingSheet_(OWED_SHEET) === null ? undefined : sheetToObjects(owedSheet_()).find(function(one) { return String(one.id) === wanted; });
+  const find = function(name, open) {
+    return wanted === '' || existingSheet_(name) === null ? undefined : sheetToObjects(open()).find(function(one) { return String(one.id) === wanted; });
+  };
+  const owed = find(OWED_SHEET, owedSheet_), row = owed === undefined ? find(OWED_REPAYMENTS_SHEET, owedRepaymentsSheet_) : owed;
   if (row === undefined || isoText_(row.deleted_at) === '') return { ok: false, error: 'owed_not_found' };
   // A payback comes back only while there is that much left to pay back.
-  if (textOf_(row.repays_id) !== '') {
-    const claim = findClaim_(row.repays_id);
+  if (owed === undefined) {
+    const claim = findClaim_(row.owed_id);
     if (claim === undefined) return { ok: false, error: 'owed_not_found' };
     if (roundMoney_(Number(row.amount) || 0) > claim.left) return { ok: false, error: 'owed_too_much' };
   }
   row.deleted_at = '';
-  writeObject_(owedSheet_(), stampUpdate_(row));
+  writeObject_(owed === undefined ? owedRepaymentsSheet_() : owedSheet_(), stampUpdate_(row));
   forgetOwed_();
   console.log('restoreOwed_: id=' + row.id);
   return { ok: true, data: { id: String(row.id), updated_at: row.updated_at, message: 'It is back.' } };

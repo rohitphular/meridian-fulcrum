@@ -31,6 +31,9 @@ GONE = (
     "reconciliations",
     "goals",
     "owed",
+    "owed_repayments",
+    "recurring_skips",
+    "recurring_exclusions",
     "projects",
 )
 ALL_DONE = ["done"] * 6

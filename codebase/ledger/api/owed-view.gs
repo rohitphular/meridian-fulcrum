@@ -47,14 +47,14 @@ function viewOwed_(params) {
   };
   const card = function(claim) {
     const row = claim.row, currency = textOf_(row.currency_code), reason = textOf_(row.reason), since = shortDay_(dayText_(row.owed_on)), settled = claim.left === 0;
-    const last = claim.paid.length === 0 ? '' : dayText_(claim.paid[claim.paid.length - 1].owed_on);
+    const last = claim.paid.length === 0 ? '' : dayText_(claim.paid[claim.paid.length - 1].repaid_on);
     return {
       id: String(row.id), updated_at: isoText_(row.updated_at), icon: OWED_ICON,
       title: settled ? textOf_(row.person) : reason === '' ? 'Since ' + since : reason,
       line: screenFacts_(settled ? [reason, last === '' ? '' : 'paid back ' + shortDay_(last)] : [reason === '' ? '' : since, claim.back > 0 ? money(claim.back, currency) + ' of ' + money(claim.amount, currency) + ' paid back' : '']),
       amount_text: money(settled ? claim.amount : claim.left, currency), amount_note: settled ? 'paid back' : 'still owed',
       source: source(claim),
-      paid: claim.paid.map(function(one) { return { id: String(one.id), updated_at: isoText_(one.updated_at), text: money(roundMoney_(Number(one.amount) || 0), currency), date_text: shortDay_(dayText_(one.owed_on)), delete_label: words.remove_label }; }),
+      paid: claim.paid.map(function(one) { return { id: String(one.id), updated_at: isoText_(one.updated_at), text: money(roundMoney_(Number(one.amount) || 0), currency), date_text: shortDay_(dayText_(one.repaid_on)), delete_label: words.remove_label }; }),
       actions: (settled ? [] : [{ key: 'repay', label: words.repay_label, icon: 'check' }, { key: 'edit', label: words.edit_label, icon: 'pencil' }])
         .concat([{ key: 'delete', label: words.delete_label, icon: 'trash' }]),
       values: { person: textOf_(row.person), reason: reason, amount: fieldText_(claim.amount), currency_code: currency, owed_on: dayText_(row.owed_on), transaction_id: textOf_(row.transaction_id) },

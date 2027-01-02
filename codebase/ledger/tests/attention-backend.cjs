@@ -259,7 +259,7 @@ test('an account that no longer matches its statement is listed until it matches
   w.remove(stray);
   assert.deepEqual(w.texts(), []);
   // Broken again, and mended by reconciling to what the statement really said.
-  w.add({ subcategory_key: 'groceries', from_account_id: w.ids.bank, from_amount: '1.10', occurred_at: '2026-11-30T12:00' });
+  w.add({ subcategory_key: 'groceries', from_account_id: w.ids.bank, from_amount: '1.1', occurred_at: '2026-11-30T12:00' });
   assert.equal(w.view().count, 1);
   saved(w.post({ action: 'save_reconciliation', account_id: w.ids.bank, statement_date: '2026-11-30', statement_balance: '4998.90' }));
   assert.deepEqual(w.texts(), []);

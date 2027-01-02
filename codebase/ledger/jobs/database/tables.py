@@ -146,14 +146,12 @@ TABLES: dict[str, dict[str, str]] = {
         "notes": "text",
         # The id the Recurring form gave the draft a row was saved from (migration 0006).
         "request_id": "uuid",
-        # The days one occurrence was skipped on, as the sheet holds them (migration 0010).
-        "skipped_on": "text",
-        # The transactions said not to be this one ("Not this one"), as the sheet holds their ids (migration 0011).
-        "not_matched": "text",
         # The latest day of a transaction that stood for an occurrence without Confirm and has left the sheet (migration 0011).
         "recorded_on": "date",
         "project_id": "uuid",
     },
+    # The days a recurring transaction was skipped on: 1.11, migration 0019.
+    "recurring_skips": {"recurring_id": "uuid", "skipped_on": "date"},
     "budgets": {"subcategory_key": "text", "amount": "money", "currency_code": "text", "start_month": "date", "end_month": "date", "notes": "text"},
     "transactions": {
         "occurred_at": "wall",
@@ -178,9 +176,10 @@ TABLES: dict[str, dict[str, str]] = {
         "project_id": "uuid",
     },
     "transaction_beneficiaries": {"transaction_id": "uuid", "beneficiary_key": "text", "share_percent": "number"},
-    # What other people have to pay back, and what came back against it (repays_id): 0.85, migration 0015.
+    # The transactions the user said are not a recurring one ("Unlink"): 1.11, migration 0019.
+    "recurring_exclusions": {"recurring_id": "uuid", "transaction_id": "uuid"},
+    # What other people have to pay back (0.85, migration 0015), and what came back against it (1.11, migration 0019).
     "owed": {
-        "repays_id": "uuid",
         "person": "text",
         "reason": "text",
         "amount": "money",
@@ -189,6 +188,7 @@ TABLES: dict[str, dict[str, str]] = {
         "transaction_id": "uuid",
         "request_id": "uuid",
     },
+    "owed_repayments": {"owed_id": "uuid", "amount": "money", "repaid_on": "date", "request_id": "uuid"},
 }
 
 TRANSACTIONS = "transactions"

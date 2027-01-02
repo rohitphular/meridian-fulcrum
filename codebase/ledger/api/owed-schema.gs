@@ -1,20 +1,19 @@
 // =============================================================================
-// LEDGER — Owed to you (0.85): the tab's shape and every word of the screen.
+// LEDGER — Owed to you (0.85): the two tabs' shape and every word of the screen.
 // Nothing here reads or writes.
 // =============================================================================
 
-// Two kinds of row in one tab, told apart by `repays_id`:
-//   what is owed (repays_id empty)   person owes `amount` since `owed_on`
-//   money paid back (repays_id set)  `amount` came back on `owed_on`, against
-//                                    the row of that id; person and reason stay empty
+// What is owed: person owes `amount` since `owed_on`.
 //   person          a name as typed: nobody has to be in another list first
-//   currency_code   of the amount; a payback has the one of what it repays
 //   transaction_id  the payment it came from, or empty. What is owed is an
 //                   amount of its own: changing or deleting that transaction
 //                   leaves it as it is
 //   request_id      the id the form gave the draft: the same save sent twice is one row
-const OWED_COLUMNS = ['repays_id', 'person', 'reason', 'amount', 'currency_code', 'owed_on', 'transaction_id', 'request_id'];
+const OWED_COLUMNS = ['person', 'reason', 'amount', 'currency_code', 'owed_on', 'transaction_id', 'request_id'];
 const OWED_KEY_COLUMNS = ['amount', 'owed_on'];
+// Money that came back: `amount`, in the currency of what it repays, on `repaid_on`.
+const OWED_REPAYMENT_COLUMNS = ['owed_id', 'amount', 'repaid_on', 'request_id'];
+const OWED_REPAYMENT_KEY_COLUMNS = ['owed_id', 'amount', 'repaid_on'];
 
 const OWED_TITLE = 'Owed to you';
 const OWED_ICON = 'owed';

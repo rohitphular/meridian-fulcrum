@@ -138,6 +138,11 @@ function sheetRules_() {
       refs: { subcategory_key: ['categories', 'subcategory_key'], from_account_id: ['accounts', 'id'], to_account_id: ['accounts', 'id'], payee_id: ['payees', 'id'], project_id: ['projects', 'id'] },
       unique: [['request_id', ['request_id'], 'live']],
     },
+    recurring_skips: {
+      needs: ['recurring_id', 'skipped_on'],
+      refs: { recurring_id: ['recurring_transactions', 'id'] },
+      unique: [['recurring_day', ['recurring_id', 'skipped_on'], 'live']],
+    },
     budgets: {
       needs: ['subcategory_key', 'amount', 'currency_code', 'start_month'],
       checks: [
@@ -172,8 +177,22 @@ function sheetRules_() {
       refs: { transaction_id: ['transactions', 'id'], beneficiary_key: ['beneficiaries', 'beneficiary_key'] },
       unique: [['live', ['transaction_id', 'beneficiary_key'], 'live']],
     },
+    recurring_exclusions: {
+      needs: ['recurring_id', 'transaction_id'],
+      refs: { recurring_id: ['recurring_transactions', 'id'], transaction_id: ['transactions', 'id'] },
+      unique: [['recurring_transaction', ['recurring_id', 'transaction_id'], 'live']],
+    },
     owed: {
-      refs: { repays_id: ['owed', 'id'], currency_code: ['currencies', 'currency_code'] },
+      needs: ['person', 'amount', 'currency_code', 'owed_on'],
+      checks: [['amount_above_zero', 'above', 'amount', 0]],
+      refs: { currency_code: ['currencies', 'currency_code'], transaction_id: ['transactions', 'id'] },
+      unique: [['request_id', ['request_id'], 'live']],
+    },
+    owed_repayments: {
+      needs: ['owed_id', 'amount', 'repaid_on'],
+      checks: [['amount_above_zero', 'above', 'amount', 0]],
+      refs: { owed_id: ['owed', 'id'] },
+      unique: [['request_id', ['request_id'], 'live']],
     },
   };
 }
@@ -184,7 +203,7 @@ function sheetRuleSections_() {
     account_types: 'settings', account_scopes: 'settings', categories: 'categories', currencies: 'settings', beneficiaries: 'beneficiaries',
     exchange_rates: 'settings', settings: 'settings', projects: 'projects', accounts: 'accounts', account_terms: 'accounts',
     account_valuations: 'accounts', account_checkpoints: 'accounts', reconciliations: 'reconcile', goals: 'goals', payees: 'payees',
-    recurring_transactions: 'recurring', budgets: 'budget', transactions: 'transactions', transaction_beneficiaries: 'transactions', owed: 'owed',
+    recurring_transactions: 'recurring', recurring_skips: 'recurring', recurring_exclusions: 'recurring', budgets: 'budget', transactions: 'transactions', transaction_beneficiaries: 'transactions', owed: 'owed', owed_repayments: 'owed',
   };
 }
 

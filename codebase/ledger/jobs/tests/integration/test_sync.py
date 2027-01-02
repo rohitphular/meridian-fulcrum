@@ -67,7 +67,7 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
 
 def test_every_foreign_key_is_deferred_and_the_soft_delete_keys_are_partial(query):
     keys = query("SELECT conrelid::regclass::text, condeferrable, condeferred FROM pg_constraint WHERE contype = 'f'")
-    assert len(keys) == 34 and all(deferrable and deferred for _, deferrable, deferred in keys)
+    assert len(keys) == 38 and all(deferrable and deferred for _, deferrable, deferred in keys)
     assert {table for table, _, _ in keys} == {
         "account_scopes",
         "exchange_rates",
@@ -78,6 +78,9 @@ def test_every_foreign_key_is_deferred_and_the_soft_delete_keys_are_partial(quer
         "reconciliations",
         "goals",
         "owed",
+        "owed_repayments",
+        "recurring_skips",
+        "recurring_exclusions",
         "payees",
         "recurring_transactions",
         "budgets",
