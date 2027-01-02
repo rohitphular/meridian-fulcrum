@@ -1,13 +1,15 @@
 import { detailsShown, menuShown, shutMenu, withDots } from '../core/row-menu.js';
 import { byAttr, focusNext } from '../core/paint.js';
 import { LedgerAPI } from '../core/api.js';
+import { state } from '../core/state.js';
 import { el, esc } from '../core/utils.js';
 import { badges, button, cardHead, icon, infoButton, message, progressBar, rowFacts, showMsg } from '../core/ui.js';
 
 // The debt plan at the top of Debts (0.91), exactly as view_debts sends it
 // (`plan`): the figures, this month's one instruction, what it is set by, and
 // the debts in the order they are paid. Nothing is worked out here. Each
-// change is sent on its own (save_debt_plan) and the screen is loaded again.
+// change is sent on its own (save_debt_plan) and the screen is loaded again. The
+// extra is only tried here (1.5): it is set on Budget, and "Use in my budget" takes it there.
 // Under it, in the same card, the one list of debts (`list`, 0.99): a row opens
 // on everything there is to say about the debt.
 
@@ -25,12 +27,16 @@ export function planCard(plan, s, list = '') {
     + (plan.advice === '' ? '' : `<p class="plan-do" role="status">${icon('flag')}<span>${s.planBusy === true ? 'Working it out…' : esc(plan.advice)}</span></p>`)
     + plan.warnings.map(text => message('warn', text)).join('')
     + `<div class="plan-set"><div><form id="planForm" class="plan-f" novalidate><div class="field"><label for="planExtra">${esc(plan.extra.label)}</label>`
-    + `<input id="planExtra" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(s.planDraft ?? plan.extra.value)}"${wrong ? ' aria-invalid="true" aria-describedby="planWrong"' : ''}></div>${button(plan.extra.button, { id: 'planSave', iconName: 'check' })}</form>`
+    + `<input id="planExtra" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${esc(s.planDraft ?? plan.extra.value)}"${wrong ? ' aria-invalid="true" aria-describedby="planWrong"' : ''}></div>${button(plan.extra.button, { id: 'planTry', iconName: 'sync' })}</form>`
     // Beside the form, not in it: in a form a refusal takes the keyboard (core/paint.js), and here there is the one field to go back to.
-    + `${wrong ? `<div id="planWrong">${message('err', s.planError)}</div>` : ''}</div>`
+    + `${wrong ? `<div id="planWrong">${message('err', s.planError)}</div>` : ''}${_kept(plan.extra)}</div>`
     + `<div class="field"><label for="planOrder">${esc(plan.order.label)}</label><select id="planOrder">${plan.order.options.map(one => `<option value="${esc(one.value)}"${one.value === plan.order.value ? ' selected' : ''}>${esc(one.label)}</option>`).join('')}</select></div></div>`
     + list + '</section>';
 }
+
+// What the budget has, and the way there with the amount that is being tried.
+const _kept = extra => `<div class="plan-kept"><p class="hint">${esc(extra.note ?? '')} ${esc(extra.spare ?? '')}</p>`
+  + ((extra.use ?? null) === null ? '' : button(extra.use.label, { id: 'planUse', iconName: 'check', variant: 'primary' }) + button(extra.reset, { id: 'planReset', iconName: 'undo' })) + '</div>';
 
 // The first few, then all of them with what is not in the plan. A debt that is open (a link to it) is never left folded.
 export function debtList(list, plan, s) {
@@ -70,7 +76,14 @@ export function attachPlan(s, repaint) {
     const d = s(), act = b.dataset.act ?? '', id = b.dataset.id;
     if (b.id === 'planAll') { d.planAll = b.getAttribute('aria-expanded') !== 'true'; shutMenu(d); d.open = null; repaint(); el('planAll').focus({ preventScroll: true }); return; }
     // (No button of the app sends its form by itself.)
-    if (b.id === 'planSave') el('planForm').requestSubmit();
+    if (b.id === 'planTry') el('planForm').requestSubmit();
+    else if (b.id === 'planReset') _try(s, repaint, '');
+    else if (b.id === 'planUse') {
+      Object.assign(state.budget, { extraDraft: d.data.plan.extra.use.value, extraOpen: true, extraError: '' });
+      focusNext('#budExtra');
+      // (Budget may stand on another month; what is set aside counts from this one.)
+      document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'budget', month: d.data.today.slice(0, 7) } }));
+    }
     else if (act in _MOVES) _send(s, repaint, { change: 'move', value: _MOVES[act], id }, _rowOf(id));
     else if (act === 'plan-out' || act === 'plan-in') _send(s, repaint, { change: 'out', value: act === 'plan-out', id }, _rowOf(id));
     else if (act === 'plan-by') { d.dating = id; d.datingBy = null; repaint(); el('planBy').focus({ preventScroll: true }); }
@@ -78,11 +91,24 @@ export function attachPlan(s, repaint) {
     else if (act === 'plan-by-yes') _send(s, repaint, { change: 'by', value: el('planBy').value, id }, _rowOf(id));
   });
   if (el('planForm') === null) return;
-  el('planForm').addEventListener('submit', e => { e.preventDefault(); _send(s, repaint, { change: 'extra', value: el('planExtra').value }, '#planExtra'); });
+  el('planForm').addEventListener('submit', e => { e.preventDefault(); const typed = el('planExtra').value.trim(); _try(s, repaint, typed === '' ? '0' : typed); });
   // What is typed, and the month chosen for a debt, are kept through a redraw until they are saved.
   card.addEventListener('change', e => { if (e.target.id === 'planBy') s().datingBy = e.target.value; });
   el('planExtra').addEventListener('input', e => { s().planDraft = e.target.value; });
   el('planOrder').addEventListener('change', e => _send(s, repaint, { change: 'order', value: e.target.value }, '#planOrder'));
+}
+
+// Another amount, worked out and shown; '' goes back to the one in the budget. Nothing is saved.
+async function _try(s, repaint, extra) {
+  if (s().planBusy === true) return;
+  Object.assign(s(), { planBusy: true, planError: '' });
+  repaint();
+  const response = await LedgerAPI.viewDebts(extra);
+  s().planBusy = false;
+  if (response.ok !== true) s().planError = response.message;
+  else if (s().status === 'ok') Object.assign(s(), { data: response.data, tried: response.data.plan?.extra?.trying === true ? extra : '', planDraft: null });
+  focusNext('#planExtra');
+  repaint();
 }
 
 // The keyboard goes back to `after` once the new plan is drawn.
@@ -96,10 +122,9 @@ async function _send(s, repaint, fields, after) {
   const response = await LedgerAPI.saveDebtPlan(fields);
   Object.assign(s(), { planBusy: false });
   if (response.ok !== true) {
-    if (fields.change === 'extra') s().planError = response.message; else showMsg(response.message, 'warn');
+    showMsg(response.message, 'warn');
     focusNext(after); repaint(); return;
   }
-  if (fields.change === 'extra') s().planDraft = null;
   focusNext(after);
   document.dispatchEvent(new CustomEvent('lg:reload'));
 }

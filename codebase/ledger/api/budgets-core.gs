@@ -270,7 +270,8 @@ function viewBudget_(params) {
     .sort(function(a, b) { return b.amount - a.amount || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
 
   const monthLabel = monthOption_(month).label;
-  const planned = plannedSurplus_(month, monthLabel, budgets, categories, display, today, money, noRate);
+  const extra = budgetExtra_(month, display, today, money, noRate);
+  const planned = plannedSurplus_(month, monthLabel, budgets, categories, display, today, money, noRate, extra.amount);
   const missing = Object.keys(noRate);
   const anyTarget = Object.keys(targetOf).length > 0;
   targetTotal = roundMoney_(targetTotal); targetSpent = roundMoney_(targetSpent);
@@ -282,7 +283,7 @@ function viewBudget_(params) {
   const bare = groups.length === 0;
   const figures = [];
   if (planned.show) figures.push(screenStat_('planned', planned.title, planned.has_figure ? planned.text : BUDGET_DASH,
-    { amount: planned.amount, tone: planned.tone, note: planned.has_figure ? 'income \u2212 commitments \u2212 targets' : 'no income expected yet' }));
+    { amount: planned.amount, tone: planned.tone, note: planned.has_figure ? 'income \u2212 commitments \u2212 targets' + (extra.amount > 0 ? ' \u2212 extra' : '') : 'no income expected yet' }));
   figures.push(screenStat_('spent', 'Spent', whole(spending), { amount: amountText_(spending), note: monthLabel }));
   figures.push(anyTarget
     ? screenStat_('targets', 'Targets', whole(targetTotal), { amount: amountText_(targetTotal), note: whole(targetSpent) + ' of them spent' })
@@ -350,6 +351,8 @@ function viewBudget_(params) {
       import_action: importEntry_('budget'),
       spending:   { amount: amountText_(spending), text: whole(spending) },
       planned:    planned,
+      // What goes to the debts on top, set on this screen only (budgets-extra.gs, 1.5).
+      extra:      extra.row,
       count:      lines,
       // No target anywhere yet: the list still shows the spending, with this above it.
       invite:     budgets.length === 0 && lines > 0 ? 'No targets yet. Choose a subcategory above and set the first one to see how the month is going.' : '',

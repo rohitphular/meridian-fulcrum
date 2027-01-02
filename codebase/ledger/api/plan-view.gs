@@ -8,9 +8,9 @@ const PLAN_ORDER_LABELS = { rate: 'Highest interest', cash: 'Frees up cash soone
 // The list is folded after this many debts.
 const PLAN_SHOWN = 5;
 
-// null when nothing is owed.
-function planCard_(accounts, recurring, display, today, money) {
-  const plan = debtPlan_(accounts, recurring, planChosen_(), display, today, false);
+// null when nothing is owed. `tried` is an extra that is only looked at (1.5), or null.
+function planCard_(accounts, recurring, display, today, money, tried) {
+  const plan = debtPlan_(accounts, recurring, planChosen_(tried), display, today, false);
   if (plan.book.debts.length === 0 && plan.lost.length === 0) return null;
   const subtypes = subtypeIndex_(), chosen = plan.chosen, run = plan.run, order = plan.ordered[plan.order];
   const about = function(amount) { return money(Math.round(amount), display, 0); };
@@ -51,6 +51,8 @@ function planCard_(accounts, recurring, display, today, money) {
       : { key: 'saved', label: 'The extra saves', text: about(Math.max(0, saved)), note: sooner > 0 ? countText_(sooner, 'month', 'months') + ' sooner' : 'no sooner' });
   }
 
+  const kept = planChosen_(), trying = typeof tried === 'number' && (tried !== kept.extra || kept.unrated !== '');
+  const room = order.length === 0 ? null : extraRoom_(accounts, recurring, display, today, money, tried);
   const missing = plan.book.unrated;
   const months = [];
   for (let n = 0; n <= PLAN_BY_MONTHS; n++) { const month = monthAfter_(plan.month, n); months.push({ value: month, label: monthOption_(month).label }); }
@@ -60,17 +62,26 @@ function planCard_(accounts, recurring, display, today, money) {
     meta: plan.outside.length === 0 ? '' : 'without ' + (plan.outside.length < 3 ? plan.outside.map(function(debt) { return debt.name; }).join(' and ') : countText_(plan.outside.length, 'debt', 'debts')),
     figures: figures,
     // What to do this month, in one sentence; '' when there is nothing to say.
-    advice: order.length === 0 ? '' : planAdvice_(plan, tidy, display),
+    advice: order.length === 0 ? '' : trying ? 'With ' + (chosen.extra === 0 ? 'nothing' : tidy(chosen.extra, display)) + ' extra a month: ' + planAdvice_(plan, tidy, display).replace(/^[A-Z]/, function(one) { return one.toLowerCase(); }) : planAdvice_(plan, tidy, display),
     warnings: [
+      room === null ? '' : room.warning,
       never.length === 0 ? '' : 'What is paid each month never clears ' + names(never) + '. Raise the extra.',
       run.missed.length === 0 ? '' : 'Not cleared by the date given: ' + names(run.missed) + '. Raise the extra, or choose a later month.',
     ].concat(planFreed_(plan, accounts, recurring, display, today).map(function(one) {
-      return one.name + ' is cleared. Stop its repayment on Recurring, and add its ' + about(one.monthly) + ' a month to the extra.';
+      return one.name + ' is cleared. Stop its repayment on Recurring, and add its ' + about(one.monthly) + ' a month to the extra in Budget.';
     })).concat([
       missing.length === 0 ? '' : 'There is no exchange rate for ' + missing.join(', ') + ', so those debts are not in the plan.',
       chosen.unrated === '' ? '' : 'There is no exchange rate for ' + chosen.unrated + ', so the extra is not counted.',
     ]).filter(function(text) { return text !== ''; }),
-    extra: { label: 'Extra each month (' + display + ')', value: chosen.extra === 0 ? '' : fieldText_(chosen.extra), button: 'Save' },
+    // A calculator: the amount that counts is set on Budget.
+    extra: {
+      label: 'Try an extra each month (' + display + ')', value: chosen.extra === 0 ? '' : fieldText_(chosen.extra), button: 'Try it', trying: trying,
+      note: kept.extra === 0 ? 'Nothing extra is in your budget yet.' : tidy(kept.extra, display) + ' a month is in your budget.',
+      // What can be afforded, from the forecast (plan-room.gs).
+      spare: room === null ? '' : room.note,
+      use: trying ? { label: 'Use in my budget', value: chosen.extra === 0 ? '' : fieldText_(chosen.extra) } : null,
+      reset: trying ? 'Back to ' + (kept.extra === 0 ? 'none' : tidy(kept.extra, display)) : '',
+    },
     order: {
       label: 'Pay first', value: plan.order,
       options: plan.keys.map(function(key) {

@@ -107,7 +107,7 @@ export const state = {
   recurring: { asking: null, status: 'idle', data: null, message: '', open: null, allOpen: false, yearOpen: false, form: null },
 
   // Debts as of today, with the cost of debt for `month` (view_debts).
-  // The plan's own (0.91): planDraft (what is typed), planAll (the whole list), planBusy, dating (the debt whose month is chosen).
+  // The plan's own (0.91): planDraft (what is typed), tried (the extra being tried, '' for the one in the budget), planAll (the whole list), planBusy, dating (the debt whose month is chosen).
   debts: { status: 'idle', data: null, message: '', open: null },
 
   // Insights (view_insight, since 0.45): one insight at a time. `view` and
@@ -124,7 +124,7 @@ export const state = {
   // set-target row ('' until one is chosen: the first in the list), `amount`
   // what is typed there; both survive a reload. `error` is the refusal shown
   // above the row; `focus` asks for the amount field once the screen is drawn
-  // (Categories → Budget target).
+  // (Categories → Budget target). The extra for debts (1.5): extraOpen, extraDraft (null until typed), extraError.
   budget: { status: 'idle', data: null, message: '', sub: '', amount: '', notes: '', error: '', focus: false },
 
   // Payees. `q` and `unset` (only payees with no type) narrow the list; they

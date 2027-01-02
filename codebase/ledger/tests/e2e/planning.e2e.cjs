@@ -56,7 +56,7 @@ for (const size of [DESKTOP, PHONE]) {
   }));
 }
 
-test('Debts, the debt plan (0.91): an extra and Enter, a refusal beside it, another order, a debt moved, given a date and left out, each from the keyboard\u2019s place', attempt(() => app, async () => {
+test('Debts, the debt plan (0.91): an extra tried with Enter and taken to Budget (1.5), a refusal beside it, another order, a debt moved, given a date and left out, each from the keyboard\u2019s place', attempt(() => app, async () => {
   const page = app.page;
   const names = () => page.eval(`[...document.querySelectorAll('#debtList .row.tap')].map(row => row.querySelector('.t').firstChild.textContent)`);
   const act = async (name, key) => { await openMenu(page, '#debtList', name); await page.click(`#debtList .row-acts [data-act="${key}"]`); await app.settled(); };
@@ -65,13 +65,14 @@ test('Debts, the debt plan (0.91): an extra and Enter, a refusal beside it, anot
     await app.open('debts');
     await page.locate('#planExtra');
     await page.fill('#planExtra', '1.234');
-    await page.click('#planSave');   // (the button here, Enter below: both save)
+    await page.click('#planTry');   // (the button here, Enter below: both try it)
     await app.says('#debtPlan', 'An amount has at most two decimal places');
     await app.settled();
     assert.deepEqual(await page.eval(`[document.activeElement.id, document.activeElement.value, document.activeElement.getAttribute('aria-invalid')]`), ['planExtra', '1.234', 'true']);
     await page.fill('#planExtra', '50');
     await page.press('Enter');
     await app.says('#debtPlan', 'The extra saves');
+    await app.says('#debtPlan', 'Nothing extra is in your budget yet.');
     await app.settled();
     assert.equal(await page.eval(`document.activeElement.id + Number(document.activeElement.value)`), 'planExtra50');
     await assertSound(page, `Debts with a plan at ${size.width}px`);
@@ -114,7 +115,28 @@ test('Debts, the debt plan (0.91): an extra and Enter, a refusal beside it, anot
     await openMenu(page, '#debtList');
     assert.equal(await page.eval(`document.querySelectorAll('#view .row-acts').length`), 1);
     await page.press('Escape');
-    await page.fill('#planExtra', ''); await page.press('Enter'); await app.settled();
+    // What is being tried is taken to Budget, and kept only there; Debts then opens on it (1.5).
+    await page.fill('#planExtra', '50'); await page.press('Enter');
+    await page.locate('#planUse'); await app.settled();
+    await page.click('#planUse');
+    await app.says('#view h1', 'Budget');
+    await page.waitFor(`document.activeElement?.id === 'budExtra' && Number(document.activeElement.value) === 50`, { message: 'the amount in hand on Budget' });
+    await assertSound(page, `Budget with the extra in hand at ${size.width}px`);
+    await page.fill('#budExtra', '1.234'); await page.press('Enter');
+    await app.says('#budExtraCard', 'An amount has at most two decimal places');
+    await page.fill('#budExtra', '50'); await page.click('#budExtraSave');
+    await app.says('#budExtraCard', '\u00a350.00'); await app.settled();
+    assert.equal(await page.eval('document.activeElement.id'), 'budExtraEdit', 'the keyboard is on Change');
+    await app.open('debts');
+    await app.says('#debtPlan', '\u00a350 a month is in your budget.');
+    assert.equal(await page.eval(`document.getElementById('planUse') === null && Number(document.getElementById('planExtra').value)`), 50);
+    // Another amount is tried and left: Debts opens on the one in the budget again.
+    await page.fill('#planExtra', '90'); await page.press('Enter'); await page.locate('#planReset'); await app.settled();
+    await app.open('budget');
+    await page.click('#budExtraEdit'); await page.fill('#budExtra', ''); await page.press('Enter');
+    await app.says('#budExtraCard', 'Nothing set'); await app.settled();
+    await app.open('debts');
+    await app.says('#debtPlan', 'Nothing extra is in your budget yet.');
   }
 }));
 

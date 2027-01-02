@@ -7,7 +7,8 @@
 // ── Planned surplus ───────────────────────────────────────────────────────────
 
 // Planned surplus for `month`: expected income − commitments − the targets
-// of everything that is not already a commitment.
+// of everything that is not already a commitment − the extra for debts
+// (`extra`, budgets-extra.gs, 1.5).
 //   expected income, commitments — what Recurring expects in that month. A
 //             repayment to a card is one only for the part that recurring
 //             spending on that card does not cover, and a repayment to any
@@ -28,7 +29,7 @@
 // planned at all the card is not shown.
 // `budgets` are the rows of readBudgets_; `noRate` collects currencies
 // that have no rate.
-function plannedSurplus_(month, monthLabel, budgets, categories, display, today, money, noRate) {
+function plannedSurplus_(month, monthLabel, budgets, categories, display, today, money, noRate, extra) {
   const inPlan = function(amount, currency) {
     try {
       return roundMoney_(convert_(amount, currency, display, today));
@@ -50,7 +51,7 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
   // What the card repayments in commitments already pay for.
   const onCards = Math.min(roundMoney_(targets), plan.cardsCounted);
   targets = roundMoney_(targets - onCards);
-  const surplus = roundMoney_(plan.income - plan.commitments - targets);
+  const surplus = roundMoney_(plan.income - plan.commitments - targets - extra);
   const tidy = function(amount) { return budgetMoney_(money, amount, display); };
   const hasFigure = plan.income > 0;
   const symbols = {};
@@ -69,7 +70,7 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
   // Repayments that pay recurring interest and fees added to a debt (monthPlan_).
   if (hasFigure && plan.costRepaid > 0) notes.push(tidy(plan.costRepaid) + ' of repayments pays interest and fees already counted as a commitment.');
   return {
-    show:        counted > 0 || plan.count > 0,
+    show:        counted > 0 || plan.count > 0 || extra > 0,
     title:       'Planned surplus',
     has_figure:  hasFigure,
     amount:      hasFigure ? amountText_(surplus) : '',
@@ -87,10 +88,12 @@ function plannedSurplus_(month, monthLabel, budgets, categories, display, today,
     cards_counted:    amountText_(plan.cardsCounted),
     targets_on_cards: amountText_(onCards),
     targets:     amountText_(targets),
+    extra:       amountText_(extra),
     // How it was worked out, or why there is no figure.
     line:        !hasFigure ? 'No income is expected in ' + monthLabel + ', so there is no planned surplus yet. Add your pay on Recurring.'
       : 'Expected income ' + tidy(plan.income) + ' \u2212 commitments ' + tidy(plan.commitments)
-        + (counted === 0 ? '. No target applies to ' + monthLabel + ' yet.' : ' \u2212 targets ' + tidy(targets) + '.'),
+        + (counted === 0 ? '' : ' \u2212 targets ' + tidy(targets)) + (extra > 0 ? ' \u2212 extra for debts ' + tidy(extra) : '')
+        + '.' + (counted === 0 ? ' No target applies to ' + monthLabel + ' yet.' : ''),
     note:        notes.join(' '),
   };
 }

@@ -128,7 +128,7 @@ async function _load() {
   const { status, data: old, message: said, ...kept } = state.debts;
   state.debts = { open: null, menu: '', ...kept, status: 'loading', data: null, message: '' };
   _repaint();
-  const response = await LedgerAPI.viewDebts();
+  const response = await LedgerAPI.viewDebts(state.debts.tried ?? '');
   // It was asked for again while this was on its way: the newer request draws the screen.
   if (ticket !== _ticket) return;
   const data = response.ok === true ? response.data : null;

@@ -160,6 +160,13 @@ Pressed twice, or cut short, it does no harm: press it again, or sync again. To 
 - A debt with no exchange rate is not "all clear" on Home. A plan change made with no rate leaves the extra as it was typed. A debt that is shared is counted whole, and the plan says so.
 - What is typed for the plan, the month being chosen and the whole list stay through a change. Back from a list a link had narrowed returns to the list before it, and the menu opens Explore whole.
 
+**1.5: the extra for debts is in the budget, and Forecast counts everyday spending.** The extra is set on Budget only, a line of its own that is taken off
+Planned surplus until the debts are clear (`api/budgets-extra.gs`; kept in the `debt_plan` setting as before). Debts is a calculator: an amount is tried
+there (`view_debts` with `extra`) and nothing is saved; it says what is spare before the next pay and warns when the extra is more (`api/plan-room.gs`), and
+"Use in my budget" takes the amount to Budget. Forecast looks up to 365 days ahead, a closed line a month after the first week, and adds two estimates
+(`api/forecast-estimates.gs`): what is left of each target that has no recurring transaction, a day at a time, and the extra the day after pay. A loan is
+followed day by day, so its repayments stop when it is clear. Warnings stay 30 days ahead, the same as Alerts. Safe to spend uses none of the estimates.
+
 **1.4: one menu, and months only where they help.** Every screen is in one list, in one order, on every device: Home, Transactions, Accounts, Budget,
 Recurring, Forecast, Debts, Owed, Goals, Insights, Explore, a line, then Payees, Beneficiaries, Projects, Categories, Settings. A tablet has the name
 under each icon; a phone has Home, Transactions, the +, Budget and More, and More is the rest as boxes. The tabs of 0.94 are gone. The list is `MENU`

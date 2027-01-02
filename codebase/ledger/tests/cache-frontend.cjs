@@ -141,7 +141,7 @@ test('a change takes out only what was made from the tabs it wrote to, and what 
   assert.equal(people.ok, true);
 
   // The whole walk again, by figure: after each change the page says what the sheet says, on every screen it remembers.
-  const screens = () => Promise.all([LedgerAPI.viewHome(month), LedgerAPI.viewAccounts(), LedgerAPI.viewBudget(month), LedgerAPI.viewTransactions(month), LedgerAPI.viewPayees(), LedgerAPI.viewInsight('', ''), LedgerAPI.viewRecurring(month), LedgerAPI.viewDebts(month), LedgerAPI.getOptions()]);
+  const screens = () => Promise.all([LedgerAPI.viewHome(month), LedgerAPI.viewAccounts(), LedgerAPI.viewBudget(month), LedgerAPI.viewTransactions(month), LedgerAPI.viewPayees(), LedgerAPI.viewInsight('', ''), LedgerAPI.viewRecurring(month), LedgerAPI.viewDebts(), LedgerAPI.getOptions()]);
   const truth = () => [['view_home', { month }], ['view_accounts'], ['view_budget', { month }], ['view_transactions', { month }], ['view_payees'], ['view_insight'], ['view_recurring', { month }], ['view_debts', { month }], ['get_options']].map(([action, params]) => p.w.get(action, params).data);
   await screens();
   const changes = [

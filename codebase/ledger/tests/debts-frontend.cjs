@@ -154,11 +154,11 @@ test('Debts is asked for again after every change', () => {
   const body = event => main.split(`addEventListener('${event}'`)[1].split('});')[0];
   for (const event of ['lg:reload']) assert.ok(body(event).includes("state.debts = { status: 'idle', data: null, message: '', open: null"), event);
   // What is typed for the plan and not saved stays through a change, and so does its whole list (0.97).
-  assert.ok(body('lg:reload').includes('planDraft: state.debts.planDraft ?? null, planAll: state.debts.planAll === true, endsOpen: state.debts.endsOpen === true };'));
+  assert.ok(body('lg:reload').includes("planDraft: state.debts.planDraft ?? null, tried: state.debts.tried ?? '', planAll: state.debts.planAll === true, endsOpen: state.debts.endsOpen === true };"));
   assert.ok(read('app/core/state.js').includes("debts: { status: 'idle', data: null, message: '', open: null },"));
   const source = read('app/sections/debts.js');
   assert.ok(source.includes("if (state.debts.status === 'idle') _load();"));
-  assert.ok(source.includes("LedgerAPI.viewDebts()") && source.includes('if (ticket !== _ticket) return;'));
+  assert.ok(source.includes("LedgerAPI.viewDebts(state.debts.tried ?? '')") && source.includes('if (ticket !== _ticket) return;'));
   assert.ok(source.includes("if (state.section === 'debts' && _mount !== null) draw('debts', renderDebts, _mount);"));
 });
 

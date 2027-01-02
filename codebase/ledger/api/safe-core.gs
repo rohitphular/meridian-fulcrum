@@ -1,8 +1,9 @@
 // =============================================================================
 // LEDGER — Safe to spend (0.90): what the everyday accounts can spare before
 // the next pay day, and what that is a day. On Home, for this month only.
-// It is the forecast (forecast_, forecast-core.gs) read for one question, so
-// the two screens never differ: the everyday accounts together, day by day
+// It is the forecast (forecast_, forecast-core.gs) of what is known, without
+// the everyday spending Forecast estimates (1.6): that is what this is for.
+// So it is the everyday accounts together, day by day
 // from today to the day before pay, and the least they hold at the end of any
 // of those days. What is above zero then can be spent and every expected
 // payment still be met.

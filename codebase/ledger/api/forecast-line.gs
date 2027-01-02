@@ -1,7 +1,7 @@
 // =============================================================================
 // LEDGER — The line of Forecast (0.99): what all the bank and cash accounts
 // together hold at the end of each day to come, with the lowest day marked,
-// and the days of the list split into the next seven and the rest. Every
+// and the days of the list split into the next seven and the months after. Every
 // place on the line is worked out here, as a share of its width and height;
 // the screen only draws it.
 // =============================================================================
@@ -31,7 +31,8 @@ function forecastLine_(found, display, today, days, money) {
   const across = function(i) { return Math.round(i / days * 10000) / 100; };
   const down = function(amount) { return Math.round((top - amount) / range * 10000) / 100; };
   const whole = function(amount) { return money(amount, display, 0); };
-  const short = function(day) { return shortDay_(day).split(' ').slice(0, 2).join(' '); };
+  // (Near a year ahead the day alone would read as today's.)
+  const short = function(day) { const words = shortDay_(day).split(' '); return (days > 300 && day.slice(0, 4) !== today.slice(0, 4) ? words : words.slice(0, 2)).join(' '); };
   const at = line.indexOf(low), x = across(at), last = line[line.length - 1];
   return {
     title: 'All accounts together',
@@ -51,15 +52,31 @@ function forecastLine_(found, display, today, days, money) {
   };
 }
 
-// The days of the list as two parts: the next seven, open, and what is after them, one closed line.
+// The days of the list: the next seven, open, and what is after them as one closed line a month (1.6).
 function forecastParts_(groups, today) {
   const until = attentionDayAfter_(today, FORECAST_NEAR_DAYS - 1);
-  const near = groups.filter(function(group) { return group.day <= until; }), later = groups.filter(function(group) { return group.day > until; });
-  const count = later.reduce(function(total, group) { return total + group.rows.length; }, 0);
+  const near = groups.filter(function(group) { return group.day <= until; }), later = [];
+  groups.filter(function(group) { return group.day > until; }).forEach(function(group) {
+    const month = group.day.slice(0, 7);
+    if (later.length === 0 || later[later.length - 1].key !== month) later.push({ key: month, title: (month === until.slice(0, 7) ? 'Rest of ' : '') + monthOption_(month).label, count_text: '', open: false, days: [] });
+    later[later.length - 1].days.push(group);
+  });
+  later.forEach(function(one) { one.count_text = String(one.days.reduce(function(total, group) { return total + group.rows.length; }, 0)); });
   return {
     title: 'Next ' + FORECAST_NEAR_DAYS + ' days',
     days: near,
     empty_text: near.length === 0 ? 'Nothing is expected in the next ' + FORECAST_NEAR_DAYS + ' days.' : '',
-    later: later.length === 0 ? null : { key: 'later', title: 'After ' + shortDay_(until).split(' ').slice(0, 2).join(' '), count_text: String(count), open: false, days: later },
+    later: later,
+  };
+}
+
+// 'Everyday spending, about £18 a day', and what it comes to by the last day; null when there is none.
+function everydayLine_(moves, today, last, display, money) {
+  const daily = moves.filter(function(entry) { return entry.kind === 'everyday'; });
+  if (daily.length === 0) return null;
+  const first = daily[0], total = roundMoney_(daily.reduce(function(sum, entry) { return sum + entry.worth; }, 0)), later = first.on.slice(0, 7) !== today.slice(0, 7);
+  return {
+    icon: first.icon, title: 'Everyday spending', amount_text: money(-total, display, 0), small_text: 'by ' + last,
+    line: 'about ' + money(first.worth, display, first.worth < 1 ? MONEY_DECIMALS : 0) + ' a day' + (later ? ' from ' + monthOption_(first.on.slice(0, 7)).label.split(' ')[0] : '') + ', from your budget',
   };
 }

@@ -38,7 +38,8 @@ test('with nothing recurring every bank and cash account stays as it is, debts a
   assert.match(data.quiet_text, /Add rent, pay and bills to Recurring/);
   // ₹5,000 is £50 at 100 to the pound.
   assert.deepEqual(plain(data.figures.map(one => one.text)), ['£1,250', '£1,250', 'none']);
-  assert.deepEqual(plain(w.view('30').span.options.map(one => one.selected)), [true, false, false]);
+  assert.deepEqual(plain(w.view('30').span.options.map(one => one.selected)), [true, false, false, false, false, false, false, false]);
+  assert.deepEqual(plain(w.view('30').span.options.map(one => one.value)), ['30', '60', '90', '120', '150', '180', '270', '365']);
   assert.equal(w.view('7').span.value, '60', 'a period that is not offered is the usual one');
 });
 
@@ -67,7 +68,7 @@ test('rent, pay and a transfer over 60 days, added up by hand, with the lowest d
   assert.equal(w.of(w.view('30'), 'Harbour Bank').amount, '1700.00');
 });
 
-test('the line (1.0): all accounts at the end of each day, in steps, with the lowest marked; seven days open and the rest one closed line', () => {
+test('the line (1.0): all accounts at the end of each day, in steps, with the lowest marked; seven days open and the rest one closed line a month', () => {
   const w = world();
   assert.deepEqual([w.view('30').line, w.view('30').parts], [null, null], 'nothing is coming: nothing is drawn');
   w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '700', day_of_month: '2', start_on: '2027-01-01' });
@@ -82,8 +83,8 @@ test('the line (1.0): all accounts at the end of each day, in steps, with the lo
   assert.equal(line.low.text, 'Lowest ' + data.figures[1].text + ' today');
   assert.equal(line.to.text, data.figures[0].text);
   assert.ok(line.label.includes(line.low.text.slice(7)) && line.zero === null);
-  assert.deepEqual([data.parts.title, data.parts.days.map(day => day.rows.map(row => row.title)), data.parts.later.title, data.parts.later.count_text, data.parts.later.open], ['Next 7 days', [['Pay']], 'After 27 Dec', '1', false]);
-  assert.equal(data.parts.days.length + data.parts.later.days.length, data.days.length);
+  assert.deepEqual([data.parts.title, data.parts.days.map(day => day.rows.map(row => row.title)), data.parts.later.map(one => [one.title, one.count_text, one.open])], ['Next 7 days', [['Pay']], [['January 2027', '1', false]]]);
+  assert.equal(data.parts.days.length + data.parts.later.flatMap(one => one.days).length, data.days.length);
   // Below zero: the zero line is drawn, inside the chart, and the day is said in red.
   w.item({ name: 'Car', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '9000', day_of_month: '5', start_on: '2027-01-01' });
   const short = plain(w.view('30')).line;

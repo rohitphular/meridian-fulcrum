@@ -8,8 +8,9 @@ const PLAN_SETTING = 'debt_plan';
 // How far ahead a debt can be given a month to be paid by.
 const PLAN_BY_MONTHS = 60;
 
+// `tried` is an extra Debts is only trying out (1.5), null for the one that is kept: nothing of it is saved.
 // { extra, currency, typed (the extra as it is kept), unrated, order, mine: [ids], out: { id: true | false }, by: { id: 'YYYY-MM' }, aim: { free: 'YYYY-MM' } | null }
-function planChosen_() {
+function planChosen_(tried) {
   let kept = {};
   try { kept = JSON.parse(settingValue_(PLAN_SETTING) || '{}'); }
   catch (error) { console.warn('planChosen_: error=debt_plan_unreadable'); }
@@ -24,11 +25,12 @@ function planChosen_() {
   }
   if (isPlainObject_(kept.out)) Object.keys(kept.out).forEach(function(id) { if (typeof kept.out[id] === 'boolean') out[id] = kept.out[id]; });
   if (isPlainObject_(kept.by)) Object.keys(kept.by).forEach(function(id) { if (isMonth_(kept.by[id])) by[id] = kept.by[id]; });
+  const trying = typeof tried === 'number';
   return {
-    extra: Number.isFinite(extra) && extra > 0 ? roundMoney_(extra) : 0,
+    extra: trying ? tried : Number.isFinite(extra) && extra > 0 ? roundMoney_(extra) : 0,
     order: PLAN_ORDERS.indexOf(kept.order) === -1 ? PLAN_ORDERS[0] : kept.order,
     mine: Array.isArray(kept.mine) ? kept.mine.filter(function(id) { return typeof id === 'string'; }) : [],
-    out: out, by: by, currency: display, typed: typed, unrated: unrated,
+    out: out, by: by, currency: display, typed: typed, unrated: trying ? '' : unrated,
     // The month the plan ended in when it was last changed: what Home compares with (plan-home.gs).
     aim: isPlainObject_(kept.aim) && isMonth_(kept.aim.free) ? { free: kept.aim.free } : null,
   };
@@ -37,7 +39,7 @@ function planChosen_() {
 // ── save_debt_plan ────────────────────────────────────────────────────────────
 
 // One change at a time, so two devices do not undo each other's:
-//   { change: 'extra', value }        an amount in the display currency, or '' for none
+//   { change: 'extra', value }        an amount in the display currency, or '' for none (from Budget, 1.5)
 //   { change: 'order', value }        one of PLAN_ORDERS
 //   { change: 'move', id, value }     'first' | 'up' | 'down': from the order on screen, which then is the user's own
 //   { change: 'out', id, value }      true leaves that debt out, false takes it back in
@@ -83,5 +85,5 @@ function saveDebtPlan_(body) {
   // The extra goes back as it was typed, in its own currency: another change never rewrites it (0.97).
   writeSetting_(PLAN_SETTING, JSON.stringify({ extra: chosen.typed.extra, currency: chosen.typed.currency, order: chosen.order, mine: chosen.mine, out: chosen.out, by: chosen.by, aim: chosen.aim }));
   console.log('saveDebtPlan_: change=' + change);
-  return { ok: true, data: { change: change } };
+  return { ok: true, data: { change: change, message: change !== 'extra' ? '' : chosen.extra === 0 ? 'Nothing extra is set aside for the debts.' : 'Extra for debts: ' + budgetMoney_(moneyFormatter_(), chosen.extra, chosen.currency) + ' a month.' } };
 }

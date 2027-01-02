@@ -72,7 +72,7 @@ test('a debt that is cleared while its repayment is still set up is said on Debt
   w.pays(loan, 50); w.pays(card, 40);
   assert.deepEqual(w.plan().warnings, []);
   w.repay(loan, 100);
-  assert.deepEqual(w.plan().warnings, ['Loan is cleared. Stop its repayment on Recurring, and add its \u00a350 a month to the extra.']);
+  assert.deepEqual(w.plan().warnings, ['Loan is cleared. Stop its repayment on Recurring, and add its \u00a350 a month to the extra in Budget.']);
   w.ok('create_transaction', { subcategory_key: 'groceries', from_account_id: card, from_amount: '10', occurred_at: '2026-12-01T09:00' });
   w.repay(card, 110);
   assert.deepEqual(w.plan().warnings.filter(text => text.includes('is cleared')).map(text => text.split(' ')[0]), ['Loan']);

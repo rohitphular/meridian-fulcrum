@@ -87,6 +87,7 @@ export function budgetPage(b, options) {
     + _form(d, options.data.budget_form.groups, b)
     + `<p class="vh" id="budHint">${esc(d.form.hint)}</p>`
     + budgetStrip(d)
+    + extraCard(d.extra ?? null, b)
     + `<div class="two bud-two"><div class="card">${_list(d, b)}</div><div class="bud-side">${meterCard(d.split)}${meterCard(d.progress, 'wide-only')}${_people(d.beneficiaries)}</div></div>`;
 }
 
@@ -99,6 +100,19 @@ export function budgetStrip(d) {
   const planned = d.planned;
   if (planned === null || typeof planned !== 'object' || planned.show !== true) return '';
   return statStrip([{ label: planned.title, text: planned.has_figure ? planned.text : '', tone: planned.tone }], { className: 'bud-figures' });
+}
+
+// What goes to the debts each month on top of their repayments (1.5), a line of its own: it is no target. Pressed, its amount is a field.
+export function extraCard(extra, b) {
+  if (extra === null || typeof extra !== 'object' || typeof extra.title !== 'string') return '';
+  const open = b.extraOpen === true, wrong = (b.extraError ?? '') !== '';
+  return `<section class="card bud-extra" id="budExtraCard" aria-label="${esc(extra.title)}"><div class="row">${chip(extra.icon)}<div class="body"><div class="t">${esc(extra.title)}</div><div class="m">${esc(extra.line)}</div></div>`
+    + `<div class="amt">${esc(extra.text)}</div>${open ? '' : button(extra.edit, { id: 'budExtraEdit', iconName: 'pencil' })}</div>`
+    + (!open ? '' : `<form id="budExtraForm" class="plan-f" novalidate><div class="field"><label for="budExtra">${esc(extra.label)}</label>`
+      + `<input id="budExtra" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0.00" value="${esc(b.extraDraft ?? extra.value)}" aria-describedby="budExtraHint${wrong ? ' budExtraWrong" aria-invalid="true' : ''}"></div>`
+      + button(extra.button, { id: 'budExtraSave', iconName: 'check', variant: 'primary' }) + button(extra.cancel, { id: 'budExtraCancel', iconName: 'x' }) + '</form>'
+      + `<p class="hint" id="budExtraHint">${esc(extra.hint)}</p>${wrong ? `<div id="budExtraWrong">${message('err', b.extraError)}</div>` : ''}`)
+    + '</section>';
 }
 
 // (The small card of measures beside the list is `meterCard`, shared with Accounts since 0.48: _shared/components.js.)
@@ -199,8 +213,16 @@ function _attachEvents() {
     if (b.id === 'budSet') _set();
     if (b.id === 'budOpen') { state.budget.open = !_open(state.budget.data, state.budget); _repaint(); el(state.budget.open ? 'budAmount' : 'budOpen').focus({ preventScroll: true }); }
     if (b.id === 'budCopy') _copy();
+    if (b.id === 'budExtraEdit' || b.id === 'budExtraCancel') {
+      const open = b.id === 'budExtraEdit';
+      Object.assign(state.budget, { extraOpen: open, extraDraft: null, extraError: '' });
+      _repaint();
+      el(open ? 'budExtra' : 'budExtraEdit').focus({ preventScroll: true });
+    }
+    if (b.id === 'budExtraSave') el('budExtraForm').requestSubmit();
     if (b.dataset.go !== undefined) document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: b.dataset.go } }));
   });
+  root.addEventListener('submit', e => { if (e.target.id === 'budExtraForm') { e.preventDefault(); _saveExtra(); } });
   // Another subcategory: the fields show the target that one has now (_prefill).
   root.addEventListener('change', e => {
     if (e.target.id !== 'budSub') return;
@@ -211,6 +233,7 @@ function _attachEvents() {
     if (el('budNotes') !== null) el('budNotes').value = b.notes;
   });
   root.addEventListener('input', e => { if (e.target.id === 'budAmount') state.budget.amount = e.target.value; if (e.target.id === 'budNotes') state.budget.notes = e.target.value; });
+  root.addEventListener('input', e => { if (e.target.id === 'budExtra') state.budget.extraDraft = e.target.value; });
   root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.group !== undefined) { e.preventDefault(); _press(e.target); } });
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'budAmount' || e.target.id === 'budNotes')) { e.preventDefault(); _set(); } });
 }
@@ -248,6 +271,25 @@ async function _set() {
   }
   state.budget.error = response.message;
   _repaint();
+}
+
+// The extra for debts: the server keeps it with the debt plan.
+async function _saveExtra() {
+  if (_sending) return;
+  _sending = true;
+  const response = await LedgerAPI.saveDebtPlan({ change: 'extra', value: el('budExtra').value });
+  _sending = false;
+  if (response.ok === true) {
+    Object.assign(state.budget, { extraOpen: false, extraDraft: null, extraError: '' });
+    showMsg(response.data.message);
+    focusNext('#budExtraEdit');
+    document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
+    return;
+  }
+  state.budget.extraError = response.message;
+  focusNext('#budExtra');
+  if (LOST_ANSWERS.includes(response.error)) document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
+  else _repaint();
 }
 
 // The server says which targets the month was missing and gives it those.

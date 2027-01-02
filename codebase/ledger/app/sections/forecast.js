@@ -11,7 +11,7 @@ let _mount = null;
 let _ticket = 0;
 
 // Forecast (0.83): what each bank and cash account is expected to hold over the
-// next 30, 60 or 90 days, and every payment that makes it so, day by day. The
+// days of the period chosen, and every payment that makes it so, day by day. The
 // server works all of it out (view_forecast); this screen draws the answer.
 export function renderForecast(mount) {
   _mount = mount;
@@ -44,15 +44,19 @@ export function forecastPage(s) {
     + toolbar(picker('fcSpan', d.span.label, d.span.options, d.span.value), '', { className: 'fc-tools' })
     + lineCard(d.line)
     + _accounts(d.list)
+    + _everyday(d.everyday ?? null)
     + (d.days.length === 0 ? card('', emptyState('repeat', d.quiet_text)) : _coming(d, s.groups));
 }
 
-// The next seven days, and what is after them as one closed line. An answer kept from before has the days alone.
+// What is estimated, apart from the bills that are known (1.6).
+const _everyday = one => (one === null ? '' : `<div class="card fc-every" id="fcEveryday"><div class="row">${chip(one.icon)}<div class="body"><div class="t">${esc(one.title)}</div><div class="m">${esc(one.line)}</div></div>`
+  + `<div class="amt">${esc(one.amount_text)}<small>${esc(one.small_text)}</small></div></div></div>`);
+
+// The next seven days, and what is after them as one closed line a month (1.6). An answer kept from before has the days alone.
 function _coming(d, groups) {
-  const parts = d.parts ?? { title: d.days_title, days: d.days, empty_text: '', later: null }, later = parts.later;
-  const open = later !== null && (groups?.[later.key] ?? later.open);
+  const parts = d.parts ?? { title: d.days_title, days: d.days, empty_text: '', later: [] }, later = Array.isArray(parts.later) ? parts.later : [];
   return `<div class="card" id="fcDays">${cardHead(parts.title)}${parts.empty_text === '' ? '' : `<p class="hint">${esc(parts.empty_text)}</p>`}${parts.days.map(_day).join('')}`
-    + `${later === null ? '' : groupHead(later, open) + (open ? later.days.map(_day).join('') : '')}</div>`;
+    + `${later.map(month => { const open = groups?.[month.key] ?? month.open; return groupHead(month, open) + (open ? month.days.map(_day).join('') : ''); }).join('')}</div>`;
 }
 
 function _accounts(list) {
@@ -84,7 +88,7 @@ function _attachEvents() {
     const key = group.dataset.group;
     state.forecast.groups = { ...state.forecast.groups, [key]: group.getAttribute('aria-expanded') !== 'true' };
     _repaint();
-    document.querySelector('#fcDays [data-group]')?.focus({ preventScroll: true });
+    [...document.querySelectorAll('#fcDays [data-group]')].find(node => node.dataset.group === key)?.focus({ preventScroll: true });
   });
 }
 

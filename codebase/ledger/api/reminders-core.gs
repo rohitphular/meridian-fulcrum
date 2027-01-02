@@ -40,7 +40,7 @@ function remindersFor_(today, told) {
     return isActive_(row) && textOf_(row.from_account_id) !== '' && occurrencesIn_(row, tomorrow.slice(0, 7)).indexOf(tomorrow) !== -1 && book.of(row, tomorrow).state === 'open';
   }).map(function(row) { return words(row).what + ' is due tomorrow.'; }).sort();
 
-  const low = forecast_(accounts, recurring, today, REMINDERS_SHORT_DAYS).accounts.filter(function(one) { return one.short_on !== '' && one.now >= 0; });
+  const low = forecast_(accounts, recurring, today, REMINDERS_SHORT_DAYS, forecastEstimates_(accounts, recurring, settingValue_('display_currency'), today)).accounts.filter(function(one) { return one.short_on !== '' && one.now >= 0; });
   return {
     due: due,
     short: low.filter(function(one) { return told.indexOf(String(one.row.id)) === -1; }).map(function(one) { return forecastShortText_(one, today, money); }),

@@ -243,6 +243,10 @@ function init() {
   // The form of Transactions was left while it held a transaction being edited:
   // the edit is dropped, so it is a new entry the next time it is opened.
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endEdit(state.add); });
+  // Debts opens on the extra in the budget, whatever was being tried there (1.5).
+  document.addEventListener('lg:leave', e => { if (e.detail.section === 'debts') state.debts = { ...state.debts, ...((state.debts.tried ?? '') === '' ? {} : { status: 'idle', data: null }), tried: '', planDraft: null, planError: '' }; });
+  // What was typed for the extra and not saved goes with the screen.
+  document.addEventListener('lg:leave', e => { if (e.detail.section === 'budget') Object.assign(state.budget, { extraOpen: false, extraDraft: null, extraError: '' }); });
   // The same for an expected item being confirmed there (Recurring → Confirm).
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endConfirm(state.add); });
   // Transactions was left with rows ticked: it opens as the month's list again.
@@ -304,7 +308,7 @@ function init() {
     state.home = { status: 'idle', data: null, message: '' };
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null, asking: null };
     // What is typed for the plan and not saved stays, and so does its whole list (0.97).
-    state.debts = { status: 'idle', data: null, message: '', open: null, planDraft: state.debts.planDraft ?? null, planAll: state.debts.planAll === true, endsOpen: state.debts.endsOpen === true };
+    state.debts = { status: 'idle', data: null, message: '', open: null, planDraft: state.debts.planDraft ?? null, tried: state.debts.tried ?? '', planAll: state.debts.planAll === true, endsOpen: state.debts.endsOpen === true };
     state.budget = { ...state.budget, status: 'idle', data: null, message: '' };
     // The same view and period stay chosen, and so does the place in the view.
     state.insights = { ...state.insights, status: 'idle', data: null, message: '' };

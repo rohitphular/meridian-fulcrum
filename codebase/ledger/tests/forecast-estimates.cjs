@@ -1,0 +1,147 @@
+// What Forecast adds to the known bills (1.6, api/forecast-estimates.gs): everyday spending from the budget, the extra for
+// debts, and loans that stop when they are clear. Everything is invented and added up by hand; "today" is Monday 21 December 2026.
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { gasRuntime } = require('./support/gas-runtime.cjs');
+
+const saved = response => { assert.equal(response.ok, true, JSON.stringify(response)); return response.data; };
+const plain = value => JSON.parse(JSON.stringify(value));
+
+function world({ rates = true, today = '2026-12-21' } = {}) {
+  const clock = { now: Date.parse(today + 'T12:00:00Z') };
+  const runtime = gasRuntime({ clock });
+  const post = body => { clock.now += 1000; return runtime.post(body); };
+  saved(post({ action: 'seed_lookups' }));
+  if (rates) {
+    const sheet = runtime.ctx.ratesSheet_(), headers = sheet.rows[0];
+    [['GBP', 80], ['INR', 8000]].forEach(([currency_code, rate]) => { const row = { rate_on: '2026-12-01', currency_code, rate, source: 'script', id: 'r' + currency_code, created_at: 'x', updated_at: 'x', deleted_at: '' }; sheet.rows.push(headers.map(h => row[h] ?? '')); });
+    runtime.ctx.bumpDataVersion_();
+  }
+  const account = fields => saved(post({ action: 'create_account', institution: '', subtype_key: 'current', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '1000', ...fields })).id;
+  const ids = { bank: account({ name: 'Harbour Bank' }), saver: account({ name: 'Saver', subtype_key: 'savings', opening_balance: '200' }), card: account({ name: 'Card', subtype_key: 'credit-card', opening_balance: '-300', terms: { credit_limit: '900' } }),
+    rupee: account({ name: 'Lotus Bank', currency_code: 'INR', opening_balance: '5000' }), loan: account({ name: 'Car loan', subtype_key: 'personal-loan', opening_balance: '-4000' }) };
+  const item = fields => saved(post({ action: 'create_recurring', frequency: 'monthly', start_on: '2026-12-01', ...fields })).id;
+  const spend = fields => post({ action: 'create_transaction', subcategory_key: 'groceries', from_account_id: ids.bank, from_amount: '20', occurred_at: '2026-12-10T10:00', ...fields });
+  const view = (span = '') => saved(runtime.get({ action: 'view_forecast', span }));
+  const of = (data, name) => data.list.rows.find(row => row.name === name);
+  const alerts = () => saved(runtime.get({ action: 'view_attention' })).items.filter(one => one.kind === 'short').map(one => one.text);
+  return { runtime, clock, post, ids, item, spend, view, of, alerts };
+}
+
+const budget = (w, key, amount, month = '2026-12') => saved(w.post({ action: 'set_budget', subcategory_key: key, amount: String(amount), month }));
+const plan = (w, fields) => saved(w.post({ action: 'save_debt_plan', ...fields }));
+const pay = w => w.item({ name: 'Pay', subcategory_key: 'monthly-pay', to_account_id: w.ids.bank, amount: '1500', day_of_month: '28' });
+const repay = (w, to, amount, fields = {}) => w.item({ name: 'Repay', subcategory_key: 'debt-repayment', from_account_id: w.ids.bank, to_account_id: to, amount: String(amount), day_of_month: '5', start_on: '2027-01-01', ...fields });
+const rows = (data, title) => data.days.flatMap(day => day.rows.filter(row => row.title === title).map(row => [day.day, row.amount_text]));
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.05, `${a} is not ${b}`);
+
+test('everyday spending: what is left of this month\u2019s targets over its last days, then each month\u2019s own; Safe to spend is not changed by it', () => {
+  const w = world();
+  pay(w); w.spend({});
+  const safe = () => plain(saved(w.runtime.get({ action: 'view_home' })).safe);
+  const before = safe();
+  budget(w, 'groceries', 310);
+  // 290 over the 11 days from today is 26.36 a day; January is 10 a day, for 20 days: 489.96 in all.
+  const data = w.view('30');
+  near(Number(w.of(data, 'Harbour Bank').amount), 1000 - 20 + 1500 - 489.96);
+  assert.deepEqual([data.everyday.line, data.everyday.amount_text, data.everyday.small_text], ['about £26 a day, from your budget', '\u2212£490', 'by 20 Jan 2027']);
+  assert.equal(data.days.some(day => day.rows.some(row => row.title === 'Everyday spending')), false, 'an estimate is no bill in the list');
+  assert.deepEqual(safe(), before);
+  // Over the target: nothing more this month, and the next starts afresh.
+  w.spend({ from_amount: '400' });
+  const over = w.view('30');
+  assert.deepEqual([over.everyday.line, over.everyday.amount_text], ['about £10 a day from January, from your budget', '\u2212£200']);
+});
+
+test('nothing twice: a target with a recurring transaction is the bill alone, and what the card repayment pays for is not spent again', () => {
+  const w = world();
+  pay(w);
+  w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '700', day_of_month: '2', start_on: '2027-01-01' });
+  budget(w, 'rent', 700);
+  assert.equal(w.view('90').everyday, null);
+  budget(w, 'groceries', 310, '2027-01');
+  assert.equal(w.view('30').everyday.line, 'about £10 a day from January, from your budget');
+  repay(w, w.ids.card, 155);
+  assert.equal(w.view('30').everyday.line, 'about £5 a day from January, from your budget');
+});
+
+test('a loan is paid until it is clear, the last payment what is left; one with an end date and no rate to that date; a card for the whole year', () => {
+  const w = world();
+  const small = saved(w.post({ action: 'create_account', name: 'Sofa', institution: '', subtype_key: 'personal-loan', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '-250' })).id;
+  repay(w, small, 100, { name: 'Sofa' });
+  repay(w, w.ids.card, 60, { name: 'Card' });
+  repay(w, w.ids.loan, 2500, { name: 'Car', end_on: '2027-03-31' });
+  const data = w.view('365');
+  assert.deepEqual(rows(data, 'Sofa'), [['2027-01-05', '\u2212£100.00'], ['2027-02-05', '\u2212£100.00'], ['2027-03-05', '\u2212£50.00']]);
+  assert.equal(rows(data, 'Card').length, 12);
+  assert.deepEqual(rows(data, 'Car').map(row => row[0]), ['2027-01-05', '2027-02-05', '2027-03-05'], 'what it still costs is not known, so its end date is kept to');
+});
+
+test('a loan with a rate grows between its payments', () => {
+  const w = world();
+  const dear = saved(w.post({ action: 'create_account', name: 'Dear', institution: '', subtype_key: 'personal-loan', currency_code: 'GBP', ownership_percent: '100', tracking_from: '2026-07-24', opening_balance: '-200', terms: { interest_rate: '36.5' } })).id;
+  repay(w, dear, 100, { name: 'Dear' });
+  // 0.1% a day: 15 days make 203.00, 31 more on 103.00 make 106.19, and 28 on 6.19 make 6.36.
+  const paid = rows(w.view('120'), 'Dear');
+  assert.deepEqual(paid.map(row => row[0]), ['2027-01-05', '2027-02-05', '2027-03-05']);
+  near(Number(paid[2][1].replace(/[^\d.]/g, '')), 6.36);
+});
+
+test('the extra goes the day after pay, until the debts of the plan are clear, and makes them clear sooner', () => {
+  const w = world();
+  pay(w);
+  plan(w, { change: 'out', id: w.ids.loan, value: true });
+  plan(w, { change: 'extra', value: '200' });
+  // Card owes 300: 200 on 29 December, the last 100 on 29 January.
+  assert.deepEqual(rows(w.view('90'), 'Extra for debts'), [['2026-12-29', '\u2212£200.00'], ['2027-01-29', '\u2212£100.00']]);
+  // Paid already this month: only what is left of it.
+  w.post({ action: 'create_transaction', subcategory_key: 'debt-repayment', from_account_id: w.ids.bank, from_amount: '150', to_account_id: w.ids.card, to_amount: '150', occurred_at: '2026-12-20T09:00' });
+  assert.deepEqual(rows(w.view('90'), 'Extra for debts'), [['2026-12-29', '\u2212£50.00'], ['2027-01-29', '\u2212£100.00']]);
+});
+
+test('pay has been and the extra has not: it counts today', () => {
+  const w = world({ today: '2026-12-30' });
+  pay(w);
+  plan(w, { change: 'extra', value: '200' });
+  assert.deepEqual(rows(w.view('30'), 'Extra for debts').map(row => row[0]), ['2026-12-30', '2027-01-29']);
+});
+
+test('two everyday accounts: a day is taken from the one with more to spare, so neither is short while the other has enough', () => {
+  const w = world();
+  saved(w.post({ action: 'update_setting', key: 'everyday_accounts', value: w.ids.bank + ',' + w.ids.saver }));
+  w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '990', day_of_month: '2', start_on: '2027-01-01' });
+  budget(w, 'groceries', 110);
+  // 110 over 11 days and 20 days of January: about 181; the bank can spare 10 of it and the saver has 200.
+  const data = w.view('30');
+  assert.deepEqual([data.warnings, w.alerts()], [[], []]);
+  near(Number(w.of(data, 'Harbour Bank').amount) + Number(w.of(data, 'Saver').amount), 1200 - 990 - 110 - 20 * 110 / 31);
+});
+
+test('whatever the period the warnings are those of Alerts, thirty days ahead', () => {
+  const w = world();
+  w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '400', day_of_month: '2', start_on: '2027-01-01' });
+  const year = w.view('365');
+  // 400 a month from 1,000: below zero on 2 March, which is in the list and no warning yet.
+  assert.equal(w.of(year, 'Harbour Bank').tone, 'neg');
+  assert.deepEqual([year.warnings, w.alerts()], [[], []]);
+  budget(w, 'groceries', 1100);
+  const alerts = w.alerts().sort();
+  for (const span of ['30', '60', '180', '365']) assert.deepEqual(plain(w.view(span).warnings).sort(), alerts, span);
+  assert.ok(alerts.length > 0);
+});
+
+test('Debts says what is spare before the next pay and warns when the extra is more than that (1.5)', () => {
+  const w = world();
+  const debts = extra => saved(w.runtime.get({ action: 'view_debts', ...(extra === undefined ? {} : { extra }) })).plan;
+  assert.equal(debts().extra.spare, '', 'with no pay there is no day to look to');
+  pay(w);
+  w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '1900', day_of_month: '2', start_on: '2027-01-01' });
+  budget(w, 'groceries', 310);
+  // 1,000 + 1,500 − 310 over December's last days − 1,900 − 10 a day to 27 January = 20 on its lowest day.
+  assert.equal(debts().extra.spare, 'About £20 is spare before the next pay, after bills and everyday spending.');
+  assert.deepEqual(debts('15').warnings.filter(text => text.includes('short')), []);
+  const tried = debts('100');
+  // From 20 to 80 below at the end of 27 January.
+  assert.ok(tried.warnings[0].startsWith('Harbour Bank would be about £80 short on 27 Jan, before pay'), tried.warnings[0]);
+  assert.equal(tried.extra.spare, debts().extra.spare, 'what is spare does not depend on what is tried');
+});

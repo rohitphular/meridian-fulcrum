@@ -79,7 +79,11 @@ function rateText_(rate) {
 // Totals are in the display currency at today's rate; the month's cost of debt
 // converts each transaction at its own day, as Home does.
 // Not cached: it depends on today and on the rates.
+// `extra` in the request is an amount to try in the plan (1.5): nothing of it is kept.
 function viewDebts_(params) {
+  const asked = textOf_(params.extra), tried = asked === '' ? { ok: true, value: null } : moneyField_(asked, 'amount_invalid');
+  if (tried.ok !== true) return tried;
+  if (tried.value !== null && tried.value < 0) return { ok: false, error: 'amount_invalid' };
   const display = settingValue_('display_currency');
   const month = isMonth_(params.month) ? textOf_(params.month) : currentMonth_();
   const today = todayText_();
@@ -380,7 +384,7 @@ function viewDebts_(params) {
   const missing = Object.keys(noRate);
   const monthLabel = monthOption_(month).label;
   const words = accountWords_();
-  const plan = planCard_(accounts, recurring, display, today, money);
+  const plan = planCard_(accounts, recurring, display, today, money, tried.value);
   const actions = accountActions_().filter(function(action) { return DEBT_ACTIONS.indexOf(action.key) !== -1; })
     .map(function(action) { return { key: action.key, label: action.label, icon: action.icon, section: action.section === undefined ? '' : action.section }; });
   const figure = function(key, label, amount, note) {
