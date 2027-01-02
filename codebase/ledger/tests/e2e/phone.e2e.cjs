@@ -194,6 +194,9 @@ test('a folded phone (280px) reads the month whole, and no screen is wider than 
   const page = app.page;
   await page.setViewport(280, 653);
   await app.visit(SECTIONS, async name => assert.equal(await page.eval('document.documentElement.scrollWidth - document.documentElement.clientWidth'), 0, `${name} at 280px`));
+  // A switch can stand past the edge without the page growing wider, by the fonts of the machine.
+  await app.open('settings');
+  assert.deepEqual(await page.eval(`[...document.querySelectorAll('#setNav button, #setNav .switch')].filter(n => n.getBoundingClientRect().right > innerWidth).map(n => n.className)`), [], 'Settings at 280px');
   await app.open('home');
   assert.equal(await page.eval(`(() => { const s = document.getElementById('monthPick'); return s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().width >= 44; })()`), true, 'the month is not cut short');
 }));

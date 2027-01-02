@@ -342,6 +342,8 @@ dialog.months::backdrop{background:transparent}
 .dots button{width:44px;height:44px;min-height:44px;padding:0;border:0;background:none;justify-content:center;border-radius:50%}
 .dots i{width:26px;height:26px;border-radius:50%;background:var(--ember)}
 .dots button[aria-checked="true"] i{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ember)}
+/* A folded phone: a long name takes a second line, and Light, Dark and Auto share the width. */
+@media(max-width:300px){.set-l{white-space:normal}.set-w{min-width:0}.set-look .seg.segs{flex:1 1 100%;grid-auto-columns:minmax(0,1fr)}.set-look .seg button{padding:0 4px}}
 @media(hover:hover){button.set-r:hover{background:var(--row-hover)}}
 .set-pane{min-width:0}
 .set-pane .card{margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none}
