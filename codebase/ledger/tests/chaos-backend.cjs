@@ -87,7 +87,7 @@ test('the sheet check knows an unknown account or category, a missing or repeate
   cell(w, 'accounts', 1, 'ownership_percent', 500);
   cell(w, 'accounts', 2, 'ownership_percent', '');
   const about = w.runtime.ctx.sheetProblems_().map(problem => `${problem.tab} ${problem.row} ${problem.what}`).join('\n');
-  assert.match(about, /accounts 2 has a share that is not from 0 to 100, so its part of net worth is wrong/);
+  assert.match(about, /accounts 2 has a share that is not above 0 and up to 100, so its part of net worth is wrong/);
   assert.match(about, /accounts 3 has no share, so none of it is counted in net worth/);
   assert.match(about, /exchange_rates 2 is not a day, a currency and a rate above zero, so it is not used/);
   const items = sheetItems(w);

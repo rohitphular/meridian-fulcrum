@@ -328,12 +328,17 @@ def test_a_sheet_row_that_cannot_be_read_fails_pull_before_anything_is_written(c
     assert query("SELECT count(*) FROM account_types") == [(0,)]
 
 
-def test_a_reference_postgres_refuses_is_reported_by_its_rule_not_its_values(connect, ledger):
+def test_a_reference_postgres_would_refuse_stops_the_sync_by_tab_row_and_column_never_by_value(connect, ledger):
     sheet = ledger.sheet("base")
     headers = sheet.grids["transactions"][0]
     sheet.grids["transactions"][1][headers.index("subcategory_key")] = "no-such-category"
     steps = run_sync(plain_sources(connect, lambda: sheet, dict))
-    assert steps[0] == {"key": "pull", "name": "Pull", "status": "failed", "text": "Postgres refused a row in transactions: it breaks the rule fk_transactions_subcategory. Nothing was copied."}
+    assert steps[0] == {
+        "key": "pull",
+        "name": "Pull",
+        "status": "failed",
+        "text": "transactions row 2: subcategory_key is not in categories. Nothing was copied. Correct it in the sheet, then sync again",
+    }
     assert "no-such-category" not in steps[0]["text"]
 
 

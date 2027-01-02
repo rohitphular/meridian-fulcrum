@@ -28,14 +28,15 @@ from core.window import today_in
 from database.tables import CHECKPOINTS
 from rates.source import RatesSourceError
 from sheets.backend import BackendError
+from sheets.check import check, problems_text, stop_if_refused
 from sheets.client import read_tables
-from sheets.rows import SheetRowError
+from sheets.rows import SheetRowError, Tables
 from sync.backup import BACKUPS
 from sync.checkpoint import StepFailure, checkpoint
 from sync.dump import DumpFailure, PostgresTools
 from sync.factory_reset import finish_factory_reset
 from sync.prune import prune
-from sync.pull import pull, pull_text
+from sync.pull import count_text, pull, pull_text
 from sync.rates import RateSource, backfill_rates
 from sync.reports import reports
 from sync.verify import VerifyFailure, verify
@@ -140,6 +141,18 @@ def _only_one(conn: Any) -> None:
         raise SyncRunning("Another sync is running. Wait for it to finish, then try again.")
 
 
+def check_sheet(conn: Any, tables: Tables) -> str:
+    """Every row of the sheet against the rules, before one is copied. Raises when PostgreSQL would refuse any; returns what to
+    say about the rest, which are copied as they stand."""
+    try:
+        with conn.cursor() as cursor:
+            problems = check(tables, lambda table, columns, among: store.kept_values(cursor, table, columns, among))
+    finally:
+        conn.rollback()
+    stop_if_refused(problems)
+    return "" if not problems else f". {count_text(len(problems), 'row needs', 'rows need')} a look in the sheet: {problems_text(problems)}"
+
+
 def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], None] | None = None) -> list[dict[str, str]]:
     """Run every step; return each step's key, name, status and result text."""
     steps = blank_steps()
@@ -168,7 +181,8 @@ def run_sync(sources: Sources, on_progress: Callable[[list[dict[str, str]]], Non
             _record_run(conn, RUN_STARTED, True)
         sheet = sources.sheet()
         tables = read_tables(sheet)
-        mark(0, DONE, (DATABASE_CLEARED if cleared else "") + pull_text(pull(conn, tables)))
+        doubtful = check_sheet(conn, tables)
+        mark(0, DONE, (DATABASE_CLEARED if cleared else "") + pull_text(pull(conn, tables)) + doubtful)
 
         index = 1
         mark(1, RUNNING)

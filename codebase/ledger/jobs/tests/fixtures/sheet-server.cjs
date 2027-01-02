@@ -10,6 +10,8 @@
 //   POST /control         { op: 'clock', now } | { op: 'post', body } | { op: 'get', params }
 //                         | { op: 'fail', action, times } | { op: 'cell', tab, id, column, value }
 //                         | { op: 'property', key, value } (a Script Property; null removes it, no value reads it)
+//                         | { op: 'rules' } (the rules of sheet-rules.gs, and every row that breaks one)
+//                         | { op: 'row', tab, row } (a row typed under the last one) | { op: 'unrow', tab } (the last row goes)
 //                         | { op: 'wipe', tabs, drop } (the rows of tabs, or the tabs, are lost)
 //                         | { op: 'dropcolumn', tabs, column } (as a sheet made before the column existed)
 //                         | { op: 'addcolumn', tab, column, value } (as a sheet made before the column was taken away)
@@ -102,6 +104,19 @@ function control(body) {
     runtime.ctx.bumpDataVersion_();
     return {};
   }
+  // What the app's own check of the sheet says (sheet-rules.gs), and the rules it goes by.
+  if (body.op === 'rules') { runtime.ctx.bumpDataVersion_(); return { rules: runtime.ctx.sheetRules_(), problems: runtime.ctx.brokenRules_() }; }
+  // A row put in by hand under the last one; id and stamps are made unless given.
+  if (body.op === 'row') {
+    const sheet = runtime.sheets.find(tab => tab.name === body.tab);
+    const row = { id: require('node:crypto').randomUUID(), created_at: new Date(clock.now).toISOString(), updated_at: new Date(clock.now).toISOString(), ...body.row };
+    sheet.rows.push(sheet.rows[0].map(column => row[column] === undefined || row[column] === null ? '' : row[column]));
+    runtime.ctx.bumpDataVersion_();
+    return { id: row.id, row: sheet.rows.length };
+  }
+  // An empty tab, as the server makes it the first time it is needed.
+  if (body.op === 'make') { runtime.ctx[{ account_checkpoints: 'checkpointsSheet_', account_terms: 'termsSheet_' }[body.tab]]().appendRow(['x']); const made = runtime.sheets.find(tab => tab.name === body.tab); made.rows.splice(1); runtime.ctx.bumpDataVersion_(); return {}; }
+  if (body.op === 'unrow') { runtime.sheets.find(tab => tab.name === body.tab).rows.pop(); runtime.ctx.bumpDataVersion_(); return {}; }
   if (body.op === 'wipe') {
     // The sheet is lost: every row under the header goes from the given tabs (all but audit_access when none
     // are given), or the tabs themselves when `drop` is set, as in a new spreadsheet.

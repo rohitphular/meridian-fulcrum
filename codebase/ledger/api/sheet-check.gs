@@ -66,7 +66,7 @@ function sheetProblems_() {
     if (textOf_(row.opening_balance) !== '' && !sheetNumber_(row.opening_balance)) note(ACCOUNTS_SHEET, row, 'accounts', 'has an opening balance that is not a number, so it counts as nothing');
     if (textOf_(row.ownership_percent) === '') note(ACCOUNTS_SHEET, row, 'accounts', 'has no share, so none of it is counted in net worth');
     else if (!sheetNumber_(row.ownership_percent)) note(ACCOUNTS_SHEET, row, 'accounts', 'has a share that is not a number, so the whole account is counted');
-    else if (!(Number(row.ownership_percent) >= 0 && Number(row.ownership_percent) <= 100)) note(ACCOUNTS_SHEET, row, 'accounts', 'has a share that is not from 0 to 100, so its part of net worth is wrong');
+    else if (!(Number(row.ownership_percent) > 0 && Number(row.ownership_percent) <= 100)) note(ACCOUNTS_SHEET, row, 'accounts', 'has a share that is not above 0 and up to 100, so its part of net worth is wrong');
   });
 
   // Transactions: a date, a category the sheet knows, and for each account named an amount above zero.
@@ -92,6 +92,15 @@ function sheetProblems_() {
     if (dayText_(row.rate_on) === '' || textOf_(row.currency_code) === '' || !sheetNumber_(row.rate) || !(Number(row.rate) > 0)) {
       note(EXCHANGE_RATES_SHEET, row, 'settings', 'is not a day, a currency and a rate above zero, so it is not used');
     }
+  });
+
+  // Every other rule, in every tab (sheet-rules.gs). A row already named above is not named twice.
+  const named = {};
+  found.forEach(function(problem) { named[problem.tab + ':' + problem.row] = true; });
+  const sections = sheetRuleSections_();
+  brokenRules_().forEach(function(problem) {
+    if (named[problem.tab + ':' + problem.row] === true) return;
+    found.push({ tab: problem.tab, row: problem.row, section: sections[problem.tab], what: 'cannot be kept as it stands: ' + problem.what });
   });
   return found;
 }

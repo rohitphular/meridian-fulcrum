@@ -35,8 +35,9 @@ test('with nothing cached, every GET opens the spreadsheet once, reads each tab 
     assert.equal(services.sheet_meta, 0, action + ' asked a tab about itself');
     assert.equal(services.sheet_read, services.tabs.length, `${action} read ${services.sheet_read} times for ${services.tabs.length} tabs`);
     // A tab this book has never made (reports, before a first sync, among them) is looked for and not read.
-    assert.ok(services.sheet_lookup <= services.tabs.length + 4, `${action} looked for ${services.sheet_lookup} tabs to read ${services.tabs.length}`);
-    assert.ok(services.tabs.length <= MOST_TABS, `${action} read ${services.tabs.length} tabs`);
+    assert.ok(services.sheet_lookup <= services.tabs.length + 6, `${action} looked for ${services.sheet_lookup} tabs to read ${services.tabs.length}`);
+    // The bell also holds every row of every tab against the rules (sheet-rules.gs).
+    assert.ok(services.tabs.length <= (action === 'view_attention' ? 20 : MOST_TABS), `${action} read ${services.tabs.length} tabs`);
     // One read of the properties (the versions; view_settings asks whether the daily fetch is on), one or two of the cache.
     assert.ok(services.props_read <= 2 && services.cache_read <= 2, `${action}: properties ${services.props_read}, cache ${services.cache_read}`);
     assert.ok(services.cache_write <= 1, action + ' wrote to the cache more than once');
@@ -47,7 +48,7 @@ test('ping makes no Spreadsheet call at all: one read of the properties and one 
   const w = world();
   w.get('ping');
   const { answer, services } = w.cost(() => w.get('ping'));
-  assert.equal(answer.data.version, '1.8');
+  assert.equal(answer.data.version, '1.9');
   assert.deepEqual([services.sheet, services.props_read, services.props_write, services.cache_read, services.cache_write], [0, 1, 0, 1, 0]);
 });
 

@@ -128,6 +128,17 @@ def rows_by_id(cursor: Any, table: str, ids: list[str]) -> dict[str, Row]:
     return {found[0]: dict(zip(names, found[1:], strict=True)) for found in cursor.fetchall()}
 
 
+def kept_values(cursor: Any, table: str, names: list[str], among: str) -> dict[tuple[Any, ...], str]:
+    """The id of the row that holds each set of values of the given columns, ids as text. `among`: every row ("all"), the
+    ones not deleted ("live"), or those of them not closed ("open"). A row with one of the columns empty is left out."""
+    kinds = columns(table)
+    picked = [sql.SQL("{}::text" if kinds[name] == "uuid" else "{}").format(sql.Identifier(name)) for name in names]
+    where = [sql.SQL("{} IS NOT NULL").format(sql.Identifier(name)) for name in names]
+    where += [sql.SQL(text) for text in {"all": [], "live": ["deleted_at IS NULL"], "open": ["deleted_at IS NULL", "closed_on IS NULL"]}[among]]
+    cursor.execute(sql.SQL("SELECT id::text, {names} FROM {table} WHERE {where}").format(names=sql.SQL(", ").join(picked), table=sql.Identifier(table), where=sql.SQL(" AND ").join(where)))
+    return {tuple(values): row_id for row_id, *values in cursor.fetchall()}
+
+
 def transaction_stamps(cursor: Any, ids: list[str]) -> dict[str, datetime]:
     """updated_at of each of the given transactions that PostgreSQL has."""
     return row_stamps(cursor, TRANSACTIONS, ids)

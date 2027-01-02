@@ -9,7 +9,8 @@ from py_logging import get_logger
 
 import database.store as store
 from database.tables import PAYEES, SPLITS, TABLES, TRANSACTIONS
-from sheets.rows import Row, parse_tab
+from sheets.check import check_rows, stop_if_refused
+from sheets.rows import Row, Tables, parse_tab
 
 logger = get_logger(__name__)
 
@@ -99,6 +100,7 @@ def pull_table(conn: Any, sheet: Any, table: str) -> list[Row]:
     stamped by the sheet, so PostgreSQL takes them from there like any other row. Returns the tab's rows.
     """
     rows = parse_tab(table, sheet.read_tabs([table]).get(table, []), sheet.timezone)
+    stop_if_refused(check_rows(table, list(Tables({table: rows}).numbered(table))))
     try:
         with conn.cursor() as cursor:
             cursor_at = store.cursors(cursor)[table]

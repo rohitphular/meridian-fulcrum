@@ -71,7 +71,7 @@ test('choosing a row draws its cards alone and asks the server nothing; the conn
   assert.equal(p.state.connection.status, 'idle', 'the connection is not checked before About is shown');
   await choose('about');
   assert.deepEqual(asked, ['ping']);
-  assert.match(text(html()), /Ledger 1\.8 App problems 1 problem [\s\S]* Technical details Version 1\.8 Environment \S+ Home timezone \S+ Authenticator code Off Factory reset/);
+  assert.match(text(html()), /Ledger 1\.9 App problems 1 problem [\s\S]* Technical details Version 1\.9 Environment \S+ Home timezone \S+ Authenticator code Off Factory reset/);
   await choose('currency');
   await choose('about');
   assert.deepEqual(asked, ['ping']);

@@ -17,7 +17,8 @@ from py_google_workspace.gsheets import SheetsClient
 from py_logging import get_logger
 
 from database.tables import TABLES
-from sheets.rows import Row, parse_tab
+from sheets.check import problems_text
+from sheets.rows import Row, SheetRowError, Tables, read_tab
 
 logger = get_logger(__name__)
 
@@ -59,7 +60,18 @@ class LedgerSheet(SheetsClient):
         self.batch_update_rows(tab, [(row, column, values)])
 
 
-def read_tables(sheet: Any) -> dict[str, list[Row]]:
-    """Every synced tab as typed rows. `sheet` is anything with read_tabs() and a timezone."""
+def read_tables(sheet: Any) -> Tables:
+    """Every synced tab as typed rows. `sheet` is anything with read_tabs() and a timezone. When any cell
+    cannot be read, all of them are named at once: they are put right together, not one sync at a time."""
     grids = sheet.read_tabs(list(TABLES))
-    return {table: parse_tab(table, grids.get(table, []), sheet.timezone) for table in TABLES}
+    rows: dict[str, list[Row]] = {}
+    numbers: dict[str, list[int]] = {}
+    problems: list[str] = []
+    for table in TABLES:
+        rows[table], numbers[table], found = read_tab(table, grids.get(table, []), sheet.timezone)
+        problems += found
+    if problems:
+        for problem in problems:
+            logger.error(f"read_tables: {problem.replace(':', ' problem=', 1)}")
+        raise SheetRowError(problems_text(problems))
+    return Tables(rows, numbers)

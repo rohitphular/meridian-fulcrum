@@ -39,7 +39,7 @@ _EXPECTED = {
 
 
 class SheetRowError(ValueError):
-    """A cell that cannot be read as its column's type."""
+    """Rows that cannot be copied as they stand. The message names tabs, rows and columns, never a value."""
 
 
 def is_blank(value: Any) -> bool:
@@ -209,35 +209,61 @@ def parse_cell(value: Any, kind: str, timezone: str) -> Any:
     raise ValueError(f"unknown_kind:{kind}")
 
 
-def parse_tab(table: str, values: list[list[Any]], timezone: str) -> list[Row]:
-    """A tab (header row first) as typed rows, by header name. Fully empty rows are skipped.
+class Tables(dict[str, list[Row]]):
+    """Every tab as typed rows, by name, and for each row the number it has in its tab."""
+
+    def __init__(self, rows: dict[str, list[Row]], numbers: dict[str, list[int]] | None = None) -> None:
+        super().__init__(rows)
+        self._numbers = numbers or {}
+
+    def numbered(self, table: str) -> list[tuple[int, Row]]:
+        rows = self[table]
+        return list(zip(self._numbers.get(table, range(2, len(rows) + 2)), rows, strict=True))
+
+
+def read_tab(table: str, values: list[list[Any]], timezone: str) -> tuple[list[Row], list[int], list[str]]:
+    """A tab (header row first) as typed rows by header name, each row's number, and every cell that
+    cannot be read. Fully empty rows are skipped; a row with such a cell is left out.
 
     A column the table does not know is ignored; one the tab lacks is None. Every row must have an id
     and an updated_at: sync matches rows by the first and finds changes by the second.
     """
     if not values:
-        return []
+        return [], [], []
     headers = [str(header).strip() for header in values[0]]
     kinds = columns(table)
     rows: list[Row] = []
+    numbers: list[int] = []
+    problems: list[str] = []
     seen: set[str] = set()
     for number, raw in enumerate(values[1:], start=2):
         if all(is_blank(cell) for cell in raw):
             continue
         cells = dict(zip(headers, raw))
         row: Row = {}
+        before = len(problems)
         for column, kind in kinds.items():
             try:
                 row[column] = parse_cell(cells.get(column), kind, timezone)
-            except (ValueError, TypeError, OverflowError) as error:
-                raise SheetRowError(f"{table} row {number}: {column} is not {_EXPECTED[kind]}") from error
-        for required in ("id", "updated_at"):
-            if row[required] is None:
-                raise SheetRowError(f"{table} row {number}: {required} is empty")
-        if row["id"] in seen:
-            raise SheetRowError(f"{table} row {number}: id is used by an earlier row")
+            except (ValueError, TypeError, OverflowError):
+                problems.append(f"{table} row {number}: {column} is not {_EXPECTED[kind]}")
+        if len(problems) == before:
+            problems += [f"{table} row {number}: {required} is empty" for required in ("id", "updated_at") if row[required] is None]
+        if len(problems) == before and row["id"] in seen:
+            problems.append(f"{table} row {number}: id is used by an earlier row")
+        if len(problems) > before:
+            continue
         seen.add(row["id"])
         rows.append(row)
+        numbers.append(number)
+    return rows, numbers, problems
+
+
+def parse_tab(table: str, values: list[list[Any]], timezone: str) -> list[Row]:
+    """A tab as typed rows. The first cell that cannot be read is refused."""
+    rows, _, problems = read_tab(table, values, timezone)
+    if problems:
+        raise SheetRowError(problems[0])
     return rows
 
 

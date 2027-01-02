@@ -14,6 +14,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
@@ -165,8 +166,11 @@ class LiveLedger:
 
     def control(self, **op: Any) -> Any:
         request = urllib.request.Request(f"{self.url}/control", data=json.dumps(op).encode("utf-8"), method="POST")
-        with urllib.request.urlopen(request, timeout=30) as response:
-            return json.loads(response.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            raise AssertionError(f"{op.get('op')}: {error.read().decode('utf-8')}") from error
 
     def clock(self, moment: datetime) -> None:
         self.now = moment

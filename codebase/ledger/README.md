@@ -1414,6 +1414,22 @@ Categories shows **Set up the lists** when they are missing.
 
 ## Recovery
 
+### One list of rules (1.9, row 63)
+
+What a row may hold is written once, in `jobs/database/rules.py`, for every tab that is copied: what is
+never empty, what a value may be, what it has to name, what may be there only once. The sheet has no
+rules of its own, so the same list, word for word, is in `api/sheet-rules.gs`; a test holds the two
+together by breaking every rule once and comparing what each side says.
+
+- **A sync** looks at every row before it writes one. Everything wrong is named at once, by tab, row and
+  column, never by value. A row PostgreSQL would refuse stops the sync with nothing copied; any other (a
+  spending with no beneficiary row, a name there twice) is said on the Pull step and the sync goes on.
+- **The app** says the same under the bell and on Home (`api/sheet-check.gs`), deleted rows included,
+  since they are copied too.
+- History that has left the sheet counts: a row may name it, and may not repeat it.
+
+A new rule goes in both files and in a migration.
+
 ### A sync failed halfway
 
 Read the step the Sync card stopped at, fix what it names, and press **Sync now**
