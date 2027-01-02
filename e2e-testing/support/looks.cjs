@@ -7,7 +7,8 @@ function measure(phone, signedIn) {
   const wrong = [];
   const seen = n => { const r = n.getBoundingClientRect(), s = getComputedStyle(n); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && n.checkVisibility() && n.closest('[hidden], [inert]') === null; };
   const says = n => `"${(n.getAttribute('aria-label') ?? n.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 40)}"`;
-  const view = document.getElementById('view');
+  // While a sheet is over the page, what is measured is the sheet: the page behind it is out of reach.
+  const view = document.querySelector('#view dialog[open]') ?? document.getElementById('view');
 
   // Words that do not fit their box: cut off, or running over its edge.
   for (const n of view.querySelectorAll('button, a, h1, h2, label, .t, .amt, .badge, td, th, .strip b')) {
