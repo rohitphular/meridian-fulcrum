@@ -108,6 +108,23 @@ test('a sheet from before 1.12 answers as it did, and the next change of any kin
   assert.equal(JSON.stringify(tab(runtime, 'category_groups').rows), rows);
 });
 
+test('a sheet from 1.11 becomes one of 1.13 in one change, and the accounts on it read as they did', () => {
+  const runtime = seeded();
+  const made = runtime.post({ action: 'create_account', name: 'Card', institution: 'Example Bank', subtype_key: 'credit-card', currency_code: 'GBP', ownership_percent: '100',
+    tracking_from: '2026-07-01', opening_balance: '-2800', terms: { interest_rate: '21.9', credit_limit: '3000', statement_day: '12' } });
+  assert.equal(made.ok, true, JSON.stringify(made));
+  const ask = () => ['get_options', 'view_categories', 'view_accounts', 'view_debts'].map(action => JSON.stringify(runtime.get({ action }).data));
+  const before = ask();
+  packed(runtime);
+  const terms = tab(runtime, 'account_terms'), at = terms.rows[0].indexOf('valid_from');
+  for (const row of terms.rows) row.splice(at, 2);
+  runtime.ctx.bumpDataVersion_();
+  assert.equal(runtime.post({ action: 'clear_client_errors' }).ok, true);
+  assert.deepEqual(ask(), before);
+  assert.deepEqual(objects(runtime, 'account_terms').map(row => [row.valid_from, row.valid_until, row.interest_rate]), [['2026-07-01', '', 21.9]]);
+  assert.deepEqual([tab(runtime, 'categories').rows[0].includes('category_value'), objects(runtime, 'category_groups').length], [false, COUNTS.category_groups]);
+});
+
 test('a name is changed in one place: every subcategory of the category has the new one', () => {
   const runtime = seeded();
   edit(runtime, 'category_groups', row => row.category_key === 'food', 'category_value', 'Food & drink');
