@@ -441,3 +441,39 @@ body:has(#moreSheet:not([hidden])) .toast{bottom:auto;top:calc(var(--sat) + 72px
 .owed-back b{margin-left:auto;font-variant-numeric:tabular-nums}
 .owed-more .row-acts{padding-left:0;margin-top:10px}
 @media(max-width:719px){.owed-more{padding-left:2px}}
+
+/* New transaction: the suggestions, and what the form was filled from (1.6) */
+.add-suggest{margin-top:18px}
+.add-suggest:empty{display:none}
+.sug-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 2px 10px}
+.sug-h h2{margin:0;font-size:var(--text-lg)}
+.sug-h .m{color:var(--muted);font-size:var(--text-base)}
+.sug-l{display:grid;gap:10px;grid-template-columns:repeat(5,minmax(0,1fr))}
+.sug-l:not(.all) .later{display:none}
+button.sug{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;justify-content:stretch;text-align:left;white-space:normal;min-height:108px;padding:12px;border-radius:14px;border:1px solid var(--hair);background:var(--panel);font-weight:400;box-shadow:none}
+button.sug:hover{background:var(--row-hover)}
+button.sug[aria-pressed="true"]{border-color:var(--accent);outline:1px solid var(--accent)}
+.sug .body{min-width:0;display:block}
+.sug .t,.sug .body .m{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sug .t{font-weight:600}
+.sug .body .m{color:var(--muted);font-size:var(--text-base)}
+.sug-a{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;margin-top:8px}
+.sug-a strong{font-size:var(--text-lg)}
+.sug-w{font-size:var(--text-sm);padding:3px 8px;border-radius:20px;background:var(--tile);color:var(--muted)}
+.sug-w.due{background:var(--amber-soft);color:var(--amber)}
+button.link.sug-more{min-height:44px;margin-top:6px;padding:0 10px}
+.add-from{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;background:var(--teal-soft);color:var(--teal-text);border-radius:12px;padding:4px 14px;margin:0 0 12px;min-height:52px;font-weight:500}
+.add-from>.ic{width:20px;height:20px}
+.add-from>span{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.add-from button.link{min-height:44px;padding:0 8px;color:inherit}
+@media(max-width:1299px){.sug-l{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:719px){
+  .addwrap{display:flex;flex-direction:column}
+  .addwrap>#addFlash{order:-2}
+  .add-suggest{order:-1;margin:0 -16px 14px}
+  .add-suggest.filled,button.link.sug-more{display:none}
+  .sug-h{margin:0 18px 8px}
+  .sug-l{display:flex;overflow-x:auto;padding:2px 16px 4px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:16px}
+  .sug-l:not(.all) .later{display:grid}
+  button.sug{flex:0 0 200px;min-height:0;scroll-snap-align:start}
+}

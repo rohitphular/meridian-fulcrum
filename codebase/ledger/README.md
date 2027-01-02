@@ -160,6 +160,13 @@ Pressed twice, or cut short, it does no harm: press it again, or sync again. To 
 - A debt with no exchange rate is not "all clear" on Home. A plan change made with no rate leaves the extra as it was typed. A debt that is shared is counted whole, and the plan says so.
 - What is typed for the plan, the month being chosen and the whole list stay through a change. Back from a list a link had narrowed returns to the list before it, and the menu opens Explore whole.
 
+**1.6: suggestions on New transaction.** Under the form (on a phone a row to swipe, over it) stands what is most likely to be recorded now
+(`view_suggestions`, `api/suggest-core.gs`): everything of Recurring that is due, then up to five habits seen in what was recorded by hand: near this day of
+the month in 2 of the last 3 months, this weekday in 3 of the last 5 weeks, or used often lately. Five show at first and "Show all" opens the rest. A press
+fills the form (`app/sections/add-suggest.js`) and saves nothing; a bar says what it was filled from, with Undo. Saving one that was due confirms it, as
+Confirm does. An amount that varies is left empty with the usual one as a hint. With a payee chosen the list is what is usual there (`match_payee`'s `usual`).
+A habit seen three months in a row offers "Make this recurring?". Nothing is stored: it is worked out from the sheet each time.
+
 **1.5: the extra for debts is in the budget, and Forecast counts everyday spending.** The extra is set on Budget only, a line of its own that is taken off
 Planned surplus until the debts are clear (`api/budgets-extra.gs`; kept in the `debt_plan` setting as before). Debts is a calculator: an amount is tried
 there (`view_debts` with `extra`) and nothing is saved; it says what is spare before the next pay and warns when the extra is more (`api/plan-room.gs`), and

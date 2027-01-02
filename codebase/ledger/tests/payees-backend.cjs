@@ -406,7 +406,8 @@ test('match_payee: the existing payee and what it was last used for, a new name,
   saved(post(spend(ids, { payee_name: "Sainsbury's", occurred_at: '2026-12-19T10:00', from_account_id: ids.card })));
   saved(post(spend(ids, { payee_name: 'sainsburys', occurred_at: '2026-12-20T10:00', subcategory_key: 'eating-out', from_account_id: ids.bank })));
   saved(post(spend(ids, { payee_name: 'sainsburys', occurred_at: '2026-12-18T10:00', subcategory_key: 'rent' })));   // entered last, happened first
-  const match = name => saved(runtime.get({ action: 'match_payee', name }));
+  // (`usual`, what the form suggests for it, is suggest-backend.cjs's.)
+  const match = name => { const { usual, ...rest } = saved(runtime.get({ action: 'match_payee', name })); return rest; };
   const id = byName(runtime, "Sainsbury's").id;
   assert.deepEqual(match(' SAINSBURYS '), {
     name: 'SAINSBURYS', match: { id, name: "Sainsbury's", is_active: true, project_id: '' }, is_new: false,

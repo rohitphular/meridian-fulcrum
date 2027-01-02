@@ -126,6 +126,15 @@ function payeeSentence_(saved) {
   return '';
 }
 
+// The people a transaction was for, when it was not just for you and every one of them is still in use; else [].
+function sharedWith_(row, kind, beneficiaries, self) {
+  const people = splitOf_(row, kind, self).map(function(part) { return part.beneficiary_key; });
+  const usable = people.length > 0 && !(people.length === 1 && people[0] === self) && people.every(function(key) {
+    return beneficiaries.some(function(entry) { return textOf_(entry.beneficiary_key) === key && isActive_(entry); });
+  });
+  return usable ? people : [];
+}
+
 // ── match_payee ───────────────────────────────────────────────────────────────
 
 // The hint under the payee field: whether the typed name is a payee already
@@ -138,7 +147,8 @@ function matchPayee_(params) {
   const name = textOf_(params.name);
   const key = normalise_(name);
   const answer = function(match, isNew, last, hint) {
-    return { ok: true, data: { name: name, match: match, is_new: isNew, last: last, hint: hint } };
+    // `usual` (1.6): what is usually recorded with it, for the form's suggestions; null when there is none.
+    return { ok: true, data: { name: name, match: match, is_new: isNew, last: last, hint: hint, usual: match === null || !match.is_active ? null : suggestedFor_(match.id) } };
   };
   if (key === '') return answer(null, false, null, PAYEE_HINT);
   const payees = readPayees_();
@@ -163,15 +173,11 @@ function matchPayee_(params) {
     const beneficiaries = readLookup_('beneficiaries');
     const self = selfKey_(beneficiaries);
     const kind = Object.prototype.hasOwnProperty.call(categories, subKey) ? textOf_(categories[subKey].kind_key) : '';
-    const people = splitOf_(used, kind, self).map(function(part) { return part.beneficiary_key; });
-    const usable = people.length > 0 && !(people.length === 1 && people[0] === self) && people.every(function(key) {
-      return beneficiaries.some(function(entry) { return textOf_(entry.beneficiary_key) === key && isActive_(entry); });
-    });
     last = {
       subcategory_key: subKey, subcategory_value: subName,
       from_account_id: textOf_(used.from_account_id), to_account_id: textOf_(used.to_account_id),
       area: textOf_(place.area), city: textOf_(place.city), country: textOf_(place.country),
-      beneficiaries: usable ? people : [],
+      beneficiaries: sharedWith_(used, kind, beneficiaries, self),
       // What the form says when it has filled anything in from this, and the
       // button that takes the filling back.
       fill_text: 'Filled from your last ' + textOf_(row.name) + '.',

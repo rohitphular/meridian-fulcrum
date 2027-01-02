@@ -489,12 +489,12 @@ test('a payee used before fills in its category, account and people, says so in 
 test('entering several in a row: the amount has the keyboard when the form opens and after each save, with a decimal keypad; the date starts at now and the last one is a press away', async () => {
   const { lastLine } = await load('app/sections/add.js');
   const source = sectionSource('add');
-  assert.ok(source.includes('<input id="addAmount" data-field="amount" inputmode="decimal" placeholder="0.00"'));
+  assert.ok(source.includes('<input id="addAmount" data-field="amount" inputmode="decimal" placeholder="'));
   assert.ok(source.includes('<input id="addAmount2" data-field="amount2" inputmode="decimal" placeholder="0.00"'));
   // Focus: once per opening, only for a new entry, never while the picker is open, and again after a save.
   const focus = source.split('function _focusAmount()')[1].split('\n}')[0];
   assert.ok(focus.includes('if (!_wantAmount) return;') && focus.includes('if (a.editing !== null) { _wantAmount = false; return; }') && focus.includes("if (field === null || a.pick) return;") && focus.includes('field.focus({ preventScroll: true })'));
-  assert.ok(source.includes("document.addEventListener('lg:leave', e => { if (e.detail?.section === 'add') { _wantAmount = true; state.add.more = false; } });"));
+  assert.ok(source.includes("document.addEventListener('lg:leave', e => { if (e.detail?.section === 'add') { _wantAmount = true; state.add.more = false;"));
   const saved = source.split('if (response.ok === true) {')[1].split('return;')[0];
   assert.ok(saved.includes('_wantAmount = true;'));
   // What stays for the next entry is what stayed before 0.34 (the category and the accounts); the rest starts again.
@@ -524,6 +524,6 @@ test('the stylesheet: the bar stays in sight, every new control is 44px, nothing
   assert.ok(block.includes('.row .m.tx-why{white-space:normal;'), 'the reason a row cannot be ticked is read whole');
   // On a phone the bar's words stay and only its icons go; the limit's sentence is never hidden.
   assert.ok(block.includes('.tx-sel .hint:not(.warn){display:none}'));
-  assert.match(read('app/sw.js'), /const VERSION = '1\.5';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.5';/);
+  assert.match(read('app/sw.js'), /const VERSION = '1\.6';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.6';/);
 });

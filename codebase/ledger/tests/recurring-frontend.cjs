@@ -336,14 +336,14 @@ test('the add form while confirming: the server\'s note, a way back, and after t
   assert.ok(source.includes("button(c.back_label, { id: 'addBack', iconName: 'left' })"));
   assert.ok(/if \(b\.id === 'addBack'\) \{[^}]*new CustomEvent\('lg:open', \{ detail: \{ section: 'recurring' \} \}\)/.test(source));
   const save = source.split('async function _save(more = false)')[1].split('\n}')[0];
-  assert.ok(save.includes("confirming === null ? '' : confirming.recurring_id"));
+  assert.ok(save.includes("confirming !== null ? confirming.recurring_id : a.editing === null ? a.from?.recurring_id ?? '' : ''"));
   assert.ok(/if \(response\.ok === true && confirming !== null\) \{[\s\S]*?showMsg\([\s\S]*?endConfirm\(a\);[\s\S]*?state\.section = 'recurring';[\s\S]*?new CustomEvent\('lg:reload'\)\);\s*return;/.test(save));
   // An edit never carries a recurring id of its own: the server keeps the one the row has.
   assert.ok(save.includes('const confirming = a.editing === null ? a.confirming ?? null : null;'));
   // Leaving the form puts the confirmation away, like an edit.
   const main = read('app/main.js');
   assert.ok(main.includes("document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endConfirm(state.add); });"));
-  assert.ok(read('app/core/state.js').includes('editing: null, confirming: null },'));
+  assert.ok(read('app/core/state.js').includes('editing: null, confirming: null,'));
   // The section opens the add form and never saves a transaction itself.
   const section = read('app/sections/recurring.js');
   const confirm = section.split('function _confirm(key)')[1].split('\n}')[0];
@@ -357,7 +357,7 @@ test('Categories opens the new recurring form on that subcategory', async () => 
   assert.ok(handler.includes('form: { id: null, sub: key, draft: null') && handler.includes("new CustomEvent('lg:open', { detail: { section: 'recurring' } })"));
   // The draft is made once the lists are there, on the subcategory asked for.
   const section = read('app/sections/recurring.js');
-  assert.ok(section.includes('if (f.draft === null) f.draft = newDraft(info, categories, f.sub);'));
+  assert.ok(section.includes('if (f.draft === null) f.draft = { ...newDraft(info, categories, f.sub), ...(f.start ?? {}) };'));
   assert.ok(/export function renderRecurring\(mount\) \{\s*_mount = mount;\s*_settle\(\);/.test(section));
 });
 

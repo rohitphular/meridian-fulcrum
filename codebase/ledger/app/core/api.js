@@ -388,6 +388,8 @@ export const LedgerAPI = {
   // Payees (task 09). `filter` is { q, unset_only }; an empty value is not sent.
   // matchPayee is asked as the user types, so it never raises the loader.
   matchPayee:  name => _get({ action: 'match_payee', name }, true),
+  // What the New transaction form suggests (1.6): quietly, the form does not wait for it.
+  viewSuggestions: () => _get({ action: 'view_suggestions' }, true),
   viewPayees:  (filter = {}, quiet = false) => _get(_filled({ action: 'view_payees', ...filter }), quiet),
   // createPayee (0.25) carries the draft's request_id, like the other creates.
   createPayee: fields => _post({ action: 'create_payee', ...fields }),

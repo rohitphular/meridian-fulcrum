@@ -52,7 +52,7 @@ test('a draft gets its request id the first time it is saved and keeps it until 
   // Sent with the create, cleared only by a success, and dropped when another subcategory is chosen.
   assert.match(source, /const requestId = draftRequestId\(a\);\n  const response = await LedgerAPI\.createTransaction\(\{ \.\.\.body, request_id: requestId \}\);/);
   assert.match(source, /if \(response\.ok === true && a\.requestId === requestId\) a\.requestId = null;/);
-  assert.match(source, /if \(a\.sub !== key \|\| a\.kind !== kind\) a\.requestId = null;/);
+  assert.match(source, /if \(a\.sub !== key \|\| a\.kind !== kind\) \{ a\.requestId = null; a\.from = null; \}/);
   assert.equal(source.includes('request_id') && !/updateTransaction\([^)]*request_id/.test(source), true, 'an edit carries no request id');
   assert.match(read('app/core/state.js'), /requestId: null/);
 });

@@ -150,6 +150,22 @@ module.exports = (steps, me) => {
     await me.showMonth(0);
   });
 
+  steps.add('New transaction: a suggestion fills the form, Undo takes it back, and nothing is saved', { needs: [BOOK] }, async () => {
+    await me.open('transactions');
+    await app.newTransaction();
+    await page.waitFor(`document.querySelector('#addSuggest .sug') !== null`, { message: 'something to be suggested' });
+    await me.look('new transaction, suggestions');
+    const first = await page.eval(`document.querySelector('#addSuggest .sug .t').textContent`);
+    await page.click('#addSuggest .sug');
+    await me.shows('#addFrom', [`Filled from ${first}`]);
+    await me.look('new transaction, filled');
+    await page.click('#addFillBack');
+    await page.waitFor(`document.getElementById('addFrom') === null`, { message: 'the form to be as it was' });
+    assert.equal(await page.eval(`document.getElementById('addAmount').value`), '');
+    await page.click('#addCancel');
+    await me.says('#view h1', 'Transactions');
+  });
+
   steps.add('owed to you: from a payment and by hand, paid back in parts, and no figure of the books moves', { needs: [BOOK] }, async () => {
     // (Tab puts away the names the field offers.)
     const who = async name => { await page.fill('#owedPerson', name); await page.press('Tab'); };

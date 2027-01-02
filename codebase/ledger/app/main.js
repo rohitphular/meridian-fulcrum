@@ -92,6 +92,7 @@ function redrawRemembered() {
   if (state.locked || state.section === null) return;
   const y = globalThis.scrollY;
   refreshViews(state);
+  if (state.add.suggest !== null) state.add.suggest = { ...state.add.suggest, status: 'idle' };
   redrawSection();
   // The draw passes through a short page, which pulls the scroll up; it is put
   // back once the draw is over (it ends within this turn), before the next frame.
@@ -305,6 +306,7 @@ function init() {
     state.options = { status: 'idle', data: null, message: '' };
     state.accounts = { status: 'idle', data: null, message: '', open: null, form: null, valuing: null, want: null, groups: state.accounts.groups };
     state.months = { status: 'idle', data: null };
+    if (state.add.suggest !== null) state.add.suggest = { ...state.add.suggest, status: 'idle' };
     state.home = { status: 'idle', data: null, message: '' };
     state.recurring = { ...state.recurring, status: 'idle', data: null, message: '', open: null, form: null, asking: null };
     // What is typed for the plan and not saved stays, and so does its whole list (0.97).

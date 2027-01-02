@@ -22,3 +22,14 @@ export function loadOptions() {
   });
   return _loading;
 }
+
+const _isList = data => data !== null && typeof data === 'object' && Array.isArray(data.items) && Number.isInteger(data.first);
+
+// What the New transaction form suggests (view_suggestions, 1.6), asked for once after every change and on every new
+// day; what was there stays until the answer is here. Without an answer there is simply nothing to suggest.
+export function loadSuggestions() {
+  const day = new Date().toDateString(), was = state.add.suggest ?? null;
+  if (was !== null && was.status !== 'idle' && was.day === day) return Promise.resolve();
+  const mine = state.add.suggest = { status: 'loading', day, data: was?.data ?? null };
+  return LedgerAPI.viewSuggestions().then(response => { Object.assign(mine, { status: 'ok', data: response.ok === true && _isList(response.data) ? response.data : null }); });
+}

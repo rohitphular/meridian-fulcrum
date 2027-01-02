@@ -22,6 +22,7 @@ function getActions_() {
     view_months: viewMonths_,
     get_transaction: getTransaction_,
     match_payee: matchPayee_,
+    view_suggestions: viewSuggestions_,
     view_payees: viewPayees_,
     view_beneficiaries: viewBeneficiaries_,
     view_home: viewHome_,

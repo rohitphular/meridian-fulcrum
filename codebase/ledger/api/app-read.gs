@@ -60,6 +60,7 @@ function readPlans_() {
     view_payees:               kept(book),
     view_home:                 kept(book),
     view_recurring:            kept(book),
+    view_suggestions:          kept(book),
     view_debts:                kept(book),
     view_budget:               kept(book),
     view_report:               kept(book),

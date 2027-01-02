@@ -2,7 +2,7 @@ import { state } from '../core/state.js';
 import { draw } from '../core/paint.js';
 import { LedgerAPI, LOST_ANSWERS } from '../core/api.js';
 import { el } from '../core/utils.js';
-import { loadOptions } from '../core/options.js';
+import { loadOptions, loadSuggestions } from '../core/options.js';
 import { tickedText } from '../core/combo.js';
 import { nowIn } from '../core/clock.js';
 import { showMsg } from '../core/ui.js';
@@ -11,6 +11,7 @@ import { WORDS, keptText } from '../core/offline.js';
 import { newRequestId, draftRequestId, _category, twoCurrencies, rateLine, transactionBody, whenSent, chosenWho, whoChips, toggleWho, whoTicks, whoHint, editDraft, endEdit, endConfirm, rememberSent, correctionLost, correctSaved, CORRECTION_TEXT } from './add-draft.js';
 import { payeePrefill, applyPayeeMemory, undoPayeeMemory } from './add-payee.js';
 import { takesProject, projectOptions, shownProject, repeatedProject, projectHint, projectReminder } from './project-field.js';
+import { suggestList, paintSuggestions, fillWith, undoFill } from './add-suggest.js';
 import { _now, UNREADABLE, _page, _stored, _paintPicks, moreSaid } from './add-form.js';
 
 // The form's pieces live beside this file: the draft and what a save sends
@@ -47,11 +48,12 @@ export function renderAdd(mount) {
   _attachEvents();
   if (!_leaveWired) {
     _leaveWired = true;
-    document.addEventListener('lg:leave', e => { if (e.detail?.section === 'add') { _wantAmount = true; state.add.more = false; } });
+    document.addEventListener('lg:leave', e => { if (e.detail?.section === 'add') { _wantAmount = true; state.add.more = false; state.add.allSuggested = false; } });
   }
   _focusAmount();
   if (state.add.editing !== null && state.add.editing.status === 'idle') { _loadEdit(); return; }
   if (state.options.status === 'idle' || state.options.status === 'loading') loadOptions().then(_repaint);
+  if (state.add.editing === null && (state.add.confirming ?? null) === null) loadSuggestions().then(paintSuggestions);
 }
 
 // Opening the form puts the keyboard in the amount, and so does a save, ready
@@ -89,6 +91,7 @@ export function startRepeat(add, transaction) {
   add.requestId = newRequestId();
   add.sent = null;
   add.filled = null;
+  add.from = null;
   add.lastWhen = '';
   add.pick = false;
   add.q = '';
@@ -126,7 +129,7 @@ function _choose(key, kind) {
   const a = state.add;
   _capture();
   // Another kind or subcategory is another entry.
-  if (a.sub !== key || a.kind !== kind) a.requestId = null;
+  if (a.sub !== key || a.kind !== kind) { a.requestId = null; a.from = null; }
   a.kind = kind;
   a.sub = key;
   if (key !== null) a.subOf[kind] = key;
@@ -178,6 +181,7 @@ function _payeeTyped() {
   // Another name: what the last one filled in stays, and is no longer offered back.
   if ((state.add.filled ?? null) !== null && state.add.filled.name !== name) { state.add.filled = null; const line = el('addFilled'); if (line !== null) line.remove(); }
   _paintProject();
+  if ((state.add.usual ?? null) !== null) { state.add.usual = null; paintSuggestions(); }
   if (name !== '') { _payeeTimer = setTimeout(_matchPayee, PAYEE_PAUSE_MS); return; }
   _payeeAsked = null;
   state.add.payeeHint = '';
@@ -198,10 +202,15 @@ async function _matchPayee() {
   _payeeAsked = name;
   state.add.payeeHint = response.data.hint;
   state.add.payeeProject = { name, project_id: response.data.match?.project_id ?? '' };
+  // What is usual with this payee takes the place of everything that is suggested.
+  state.add.usual = { name, list: response.data.usual ?? null };
+  paintSuggestions();
   _paintProject();
   el('addPayeeHint').textContent = response.data.hint;
   _capture();
   const a = state.add;
+  // A suggestion filled everything in: the payee only says what it is.
+  if ((a.from ?? null) !== null) return;
   if (!applyPayeeMemory(a, state.options.data.add_form, name, response.data.last, payeePrefill(a, state.options.data.add_form, response.data.last))) return;
   a.pick = false;
   a.q = '';
@@ -262,7 +271,7 @@ async function _save(more = false) {
     el('addWhen')?.focus({ preventScroll: true });
     return;
   }
-  const body = transactionBody(a.draft, category, whenSent(a.draft, nowIn(form.timezone)), form, loaded, confirming === null ? '' : confirming.recurring_id, a.editing === null && confirming === null ? a.split ?? null : null);
+  const body = transactionBody(a.draft, category, whenSent(a.draft, nowIn(form.timezone)), form, loaded, confirming !== null ? confirming.recurring_id : a.editing === null ? a.from?.recurring_id ?? '' : '', a.editing === null && confirming === null ? a.split ?? null : null);
   if (a.editing !== null) { _saveEdit(body); return; }
   a.saving = true;
   rememberSent(a);
@@ -305,7 +314,7 @@ async function _save(more = false) {
     // An expected item being confirmed: the form goes back to the entry it held.
     if (confirming !== null) { if (a.confirming === confirming) endConfirm(a); }
     else Object.assign(a, { draft: { ...a.draft, amount: '', amount2: '', description: '', when: '', payee: '', project: null, who: null }, payeeHint: '', touched: { sub: false, from: false, to: false } });
-    if (confirming === null) { a.split = null; a.filled = null; _wantAmount = true; }
+    if (confirming === null) { a.split = null; a.filled = null; a.from = null; _wantAmount = true; }
     a.error = '';
     // `waiting` marks the line as one about the outbox: it goes when the entry has been sent (core/outbox.js).
     a.flash = { text: keptText(), warn: '', waiting: true };
@@ -328,6 +337,7 @@ async function _save(more = false) {
     a.draft.project = null;
     a.split = null;
     a.filled = null;
+    a.from = null;
     // The amount takes the keyboard when the form is drawn for the next entry.
     _wantAmount = true;
     // The next entry is for you again unless someone is chosen.
@@ -463,6 +473,27 @@ function _attachEvents() {
     if (b.id === 'addFillUndo') {
       _capture();
       if (undoPayeeMemory(a)) { _repaint(); el('addPayee')?.focus({ preventScroll: true }); }
+      return;
+    }
+    if (b.dataset.suggest !== undefined) {
+      const item = suggestList(a)?.items.find(one => one.key === b.dataset.suggest);
+      if (item === undefined || a.saving) return;
+      _capture();
+      fillWith(a, item);
+      _repaint();
+      window.scrollTo({ top: 0 });
+      // An amount that varies is the one thing left to type; otherwise Save is next.
+      (a.draft.amount === '' ? el('addAmount') : el('addSave'))?.focus({ preventScroll: true });
+      if (a.draft.payee !== '') _matchPayee();
+      return;
+    }
+    if (b.id === 'addSugAll') { a.allSuggested = a.allSuggested !== true; paintSuggestions(); el('addSugAll')?.focus({ preventScroll: true }); return; }
+    if (b.id === 'addFillBack') { undoFill(a); _repaint(); el('addAmount')?.focus({ preventScroll: true }); return; }
+    if (b.id === 'addMakeRec') {
+      const start = a.from.recurring.start;
+      undoFill(a);
+      state.recurring.form = { id: null, sub: start.subcategory_key, start, draft: null, error: '', stopping: false, endTouched: false };
+      document.dispatchEvent(new CustomEvent('lg:open', { detail: { section: 'recurring' } }));
       return;
     }
     if (b.id === 'addWhenLast') {

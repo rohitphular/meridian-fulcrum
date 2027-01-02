@@ -5,6 +5,7 @@ import { pageHead, card, chip, message, emptyState, button, icon, segmented } fr
 import { trailOf } from '../core/trail.js';
 import { _category, settle, pickList, chosenSides, twoCurrencies, amountLabel, rateLine, blocked, needsSecond, hasWho, chosenWho, whoChips, whoTicks, whoHint } from './add-draft.js';
 import { payeeList } from './add-payee.js';
+import { suggestionsHtml, fromLine } from './add-suggest.js';
 import { nameField, nameList, tickField, tickedText, placeList } from '../core/combo.js';
 import { takesProject, projectField, shownProject, projectReminder } from './project-field.js';
 
@@ -154,6 +155,7 @@ function _form(form) {
     + (c === null ? '' : button(c.back_label, { id: 'addBack', iconName: 'left' }));
 
   return (a.flash === null || e !== null || c !== null ? '' : `<div id="addFlash">${message('ok', a.flash.text)}${a.flash.warn === '' ? '' : message('warn', a.flash.warn)}</div>`)
+    + fromLine(a)
     + '<form class="card add-form" id="addForm" novalidate autocomplete="off">'
     + (a.error === '' ? '' : message('err', a.error))
     + (c === null || c.note === '' ? '' : message('warn', c.note))
@@ -162,7 +164,7 @@ function _form(form) {
     + (e === null || e.note === '' ? '' : message('warn', e.note))
     + `<div class="field add-kind"><span class="eyebrow" id="addKindL">Kind</span>${kinds}</div>`
     + '<div class="form">'
-    + `<div class="field wide amount"><label for="addAmount" id="addAmountL">${esc(amountLabel(form, category, d))}</label><input id="addAmount" data-field="amount" inputmode="decimal" placeholder="0.00" value="${esc(d.amount)}"></div>`
+    + `<div class="field wide amount"><label for="addAmount" id="addAmountL">${esc(amountLabel(form, category, d))}</label><input id="addAmount" data-field="amount" inputmode="decimal" placeholder="${esc((a.from?.hint ?? '') === '' ? '0.00' : a.from.hint)}" value="${esc(d.amount)}"></div>`
     + (pair === null ? '' : `<div class="field wide"><label for="addAmount2">${esc(pair.received.received_label)}</label><input id="addAmount2" data-field="amount2" inputmode="decimal" placeholder="0.00" value="${esc(d.amount2)}"><span class="hint" id="addRate" aria-live="polite">${esc(rateLine(form, pair, d))}</span></div>`)
     + `<div class="field wide"><span class="eyebrow" id="addPickL">Category</span><div class="combo">`
     + `<button type="button" class="pick" id="addPick" aria-expanded="${a.pick}" aria-labelledby="addPickL addPickT" aria-describedby="addPickHint">${chip(category.icon, category.kind_key)}<span class="body"><span class="t" id="addPickT">${esc(category.subcategory_value)}</span><span class="m">${esc(category.category_value)}</span></span>${icon(a.pick ? 'x' : 'search')}</button>`
@@ -173,7 +175,9 @@ function _form(form) {
     + _more(form, category, c !== null || e !== null)
     + `<div class="field wide"><div class="ctl">${save}</div></div>`
     + '</div></form>'
-    + (rule === '' ? '' : `<p class="hint add-rule">${esc(rule)}</p>`);
+    + (rule === '' ? '' : `<p class="hint add-rule">${esc(rule)}</p>`)
+    // Only under a new entry (add-suggest.js); on a phone it stands over the form.
+    + (e !== null || c !== null ? '' : `<section class="add-suggest${(a.from ?? null) === null ? '' : ' filled'}" id="addSuggest" aria-label="Suggestions">${suggestionsHtml(a)}</section>`);
 }
 
 // The entry just saved had a date of its own: the next one starts at now, and

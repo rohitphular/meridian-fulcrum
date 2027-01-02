@@ -37,7 +37,7 @@ test('signing in and the first screen are one request to the backend; every othe
   for (const first of ['view_settings', 'view_attention', 'view_months']) assert.equal(asks.flat().includes(first), false, first + ' came with the sign-in and was asked for again');
   // Behind it and without the loader, in at most four requests: the months beside this one, then every screen of the navigation.
   assert.ok(sent.length <= 4 && sent.every(request => request.action === 'view_batch'), JSON.stringify(asks));
-  assert.deepEqual(asks.slice(-3), [['view_transactions', 'view_accounts'], ['view_insight', 'view_recurring', 'view_budget', 'view_payees'], ['view_debts', 'view_owed', 'view_forecast', 'view_goals', 'view_categories', 'view_beneficiaries', 'view_projects', 'view_explore']]);
+  assert.deepEqual(asks.slice(-3), [['view_transactions', 'view_accounts', 'view_suggestions'], ['view_insight', 'view_recurring', 'view_budget', 'view_payees'], ['view_debts', 'view_owed', 'view_forecast', 'view_goals', 'view_categories', 'view_beneficiaries', 'view_projects', 'view_explore']]);
   // No read writes: no cell, no tab, no property. Each request opened the spreadsheet once at most and read each tab once.
   for (const request of sent) {
     const s = request.services;

@@ -96,7 +96,7 @@ export const state = {
   // text }, the people and shares a repeated transaction came with, sent as
   // they are while the same people are chosen; and `lastWhen`, the date the
   // entry just saved was given by hand, offered again for the next one.
-  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false }, error: '', flash: null, saving: false, requestId: null, sent: null, editing: null, confirming: null },
+  add: { sub: null, kind: null, subOf: {}, pick: false, q: '', draft: { amount: '', amount2: '', from: '', to: '', when: '', description: '', payee: '', who: null }, payeeHint: '', touched: { sub: false, from: false, to: false }, error: '', flash: null, saving: false, requestId: null, sent: null, editing: null, confirming: null, suggest: null, usual: null, from: null, allSuggested: false },
 
   // Recurring for `month` (view_recurring). `open` is the key of the row
   // showing its actions; `allOpen` is the list of everything set up being

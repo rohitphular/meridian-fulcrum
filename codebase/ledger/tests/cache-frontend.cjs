@@ -250,7 +250,7 @@ test('prefetch: after a moment, three requests for the screens likely to be open
   await turn(250);
   await settle();
   // (A third, since 0.52: the screens that used to wait for their first opening.)
-  assert.deepEqual(p.asked(), [['get_options', 'view_transactions', 'view_accounts'], ['view_insight', 'view_recurring', 'view_budget', 'view_payees'], ['view_debts', 'view_owed', 'view_forecast', 'view_goals', 'view_categories', 'view_beneficiaries', 'view_projects', 'view_explore']]);
+  assert.deepEqual(p.asked(), [['get_options', 'view_transactions', 'view_accounts', 'view_suggestions'], ['view_insight', 'view_recurring', 'view_budget', 'view_payees'], ['view_debts', 'view_owed', 'view_forecast', 'view_goals', 'view_categories', 'view_beneficiaries', 'view_projects', 'view_explore']]);
   assert.equal(dataset.prefetch, undefined);
   assert.deepEqual(p.busy, []);
   // The screens ask exactly what was asked ahead of time: each is there already.

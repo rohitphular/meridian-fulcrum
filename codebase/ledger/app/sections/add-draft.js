@@ -249,6 +249,7 @@ export function startConfirm(add, prefill) {
   add.touched = { sub: true, from: true, to: true };
   add.split = null;
   add.filled = null;
+  add.from = null;
   add.lastWhen = '';
   add.pick = false;
   add.q = '';

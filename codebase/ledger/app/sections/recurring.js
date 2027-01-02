@@ -197,7 +197,7 @@ function _settle() {
   const categories = _categories();
   if (categories.length === 0) { r.form = null; return; }
   if (f.id !== null && _item(r.data, f.id) === undefined) { r.form = null; return; }
-  if (f.draft === null) f.draft = newDraft(info, categories, f.sub);
+  if (f.draft === null) f.draft = { ...newDraft(info, categories, f.sub), ...(f.start ?? {}) };
   if (f.id !== null || f.endTouched) return;
   const category = categories.find(row => row.subcategory_key === f.draft.subcategory_key) ?? categories[0];
   f.draft.end_on = endDefault(info, chosenSides(category, f.draft).to);

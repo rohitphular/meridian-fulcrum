@@ -7,6 +7,7 @@
 // written to the device.
 import { state } from './state.js';
 import { LedgerAPI } from './api.js';
+import { loadSuggestions } from './options.js';
 import { exploreAsked } from './trail.js';
 import { isOlder, monthStep, monthsFor } from './months.js';
 
@@ -62,7 +63,7 @@ function _otherInsights() {
 // screen in front goes first; a list with nothing left to ask sends nothing.
 const _rounds = [
   () => [..._around(), ..._otherInsights()],
-  () => [LedgerAPI.getOptions(), _VIEWS.home(_month()), _VIEWS.transactions(_month()), _VIEWS.accounts()],
+  () => [LedgerAPI.getOptions(), _VIEWS.home(_month()), _VIEWS.transactions(_month()), _VIEWS.accounts(), loadSuggestions()],
   () => [_VIEWS.insights(), _VIEWS.recurring(_month()), _VIEWS.budget(_month()), _VIEWS.payees()],
   () => [_VIEWS.debts(), _VIEWS.owed(), _VIEWS.forecast(), _VIEWS.goals(), _VIEWS.categories(), _VIEWS.beneficiaries(), _VIEWS.projects(), _VIEWS.explore()],
 ];
