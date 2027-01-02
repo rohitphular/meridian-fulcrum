@@ -293,14 +293,13 @@ test('Confirm all lists what it would record, records nothing before its yes, an
 test('Confirm all: an answer that was lost is said and nothing is recorded twice; a list that changed is said and nothing is recorded', attempt(() => app, async () => {
   const page = app.page;
   const recorded = () => transactions().filter(row => String(row.recurring_id) !== '').map(row => row.recurring_id + String(row.occurred_at).slice(0, 10));
-  await waitingToo(page, [['Bin store', '4'], ['Milk round', '10']]);
-  // Something else was changed on another device while the question was open.
+  await waitingToo(page, [['Bin store', '4'], ['Milk round', '10'], ['Plant feed', '5']]);
+  // One of them was skipped on another device while the question was open.
   await page.click('#recAllAsk');
   await page.locate('#recAllYes');
   let all = served().confirm_all, count = transactions().length;
   const rule = served().all.items.find(item => item.id === all.items[0].id);
   ctx().skipRecurring_({ id: rule.id, date: all.items[0].date });
-  ctx().unskipRecurring_({ id: rule.id, date: all.items[0].date });
   await page.click('#recAllYes');
   await app.says('.rec-all', 'Something changed since this list was shown, so nothing was recorded.');
   assert.equal(transactions().length, count);
@@ -308,6 +307,7 @@ test('Confirm all: an answer that was lost is said and nothing is recorded twice
   await app.settled(page);
   let lose = true;
   app.standIn.serve.chaos = (method, action) => (action === 'confirm_recurring_all' && lose ? (lose = false, 'lost') : null);
+  assert.equal(served().confirm_all.items.length, all.items.length - 1);
   all = served().confirm_all;
   await page.click('#recAllYes');
   await page.waitFor(`/check|saved|recorded/i.test(document.getElementById('msgText')?.textContent ?? '') && !document.getElementById('msgBanner').classList.contains('hidden')`, { message: 'the lost answer to be said' });
