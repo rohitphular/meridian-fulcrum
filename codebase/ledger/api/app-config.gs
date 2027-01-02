@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '1.15';
+const APP_VERSION     = '1.16';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns around its own: the id first, the
@@ -16,9 +16,6 @@ const SYNC_COLUMNS = ['id'].concat(TIME_COLUMNS);
 // try that left a tab out of order. Raise the mark when an order changes.
 const COLUMN_ORDER_PROPERTY = 'LEDGER_COLUMN_ORDER';
 const COLUMN_ORDER          = '1.14';
-// Script Property set once the tabs nothing uses have been removed
-// (removeOldTabs_ in app-upgrade.gs): nothing is ever removed again.
-const OLD_TABS_PROPERTY = 'LEDGER_OLD_TABS_REMOVED';
 
 // Columns that hold what a person typed, or a key made from it, in any tab.
 // Every string written to one is stored as text exactly as typed: Sheets would
@@ -79,7 +76,9 @@ const PROJECTS_SHEET            = 'projects';
 const OWED_SHEET                = 'owed';
 const OWED_REPAYMENTS_SHEET     = 'owed_repayments';
 const CLIENT_ERRORS_SHEET       = 'client_errors';
-const ARCHIVE_SHEET             = 'older_transactions';
+const ARCHIVE_SHEET             = 'transactions_archive';
+// Its name until 1.16 (renameArchive_ in app-upgrade.gs).
+const ARCHIVE_SHEET_WAS         = 'older_transactions';
 
 // Script Property set once the daily rates trigger is installed.
 const RATES_TRIGGER_PROPERTY = 'RATES_TRIGGER_INSTALLED';

@@ -257,9 +257,9 @@ function insightWorth_(months, worths, flows, ratesMissing, today, whole, unit, 
   if (known.length >= (opening === null ? 2 : 1)) {
     const first = opening === null ? known[0] : opening, last = known[known.length - 1];
     const firstWhen = opening === null ? when(first) : insightDayWords_(opening.day);
-    const change = roundMoney_(last.net - first.net);
-    lines.push({ text: change === 0 ? 'Net worth is the same as at ' + firstWhen + ': ' + whole(last.net) + '.'
-      : 'Net worth ' + (change > 0 ? 'rose' : 'fell') + ' by ' + whole(Math.abs(change)) + ' between ' + firstWhen + ' and ' + when(last) + ', to ' + whole(last.net) + '.' });
+    const change = roundMoney_(last.net - first.net), begins = opening !== null && opening.starts ? ', when your records begin,' : '';
+    lines.push({ text: change === 0 ? 'Net worth is the same as at ' + firstWhen + (begins === '' ? '' : ', when your records begin') + ': ' + whole(last.net) + '.'
+      : 'Net worth ' + (change > 0 ? 'rose' : 'fell') + ' by ' + whole(Math.abs(change)) + ' between ' + firstWhen + begins + ' and ' + when(last) + ', to ' + whole(last.net) + '.' });
     const from = opening === null ? months.indexOf(first.month) : -1, to = months.indexOf(last.month);
     const between = flows.slice(from + 1, to + 1);
     if (between.some(function(flow) { return flow.gap; })) lines.push({ text: 'How much of that came from saving is left out: a ' + unit.one + ' in between has no income and spending figures.' });
@@ -291,12 +291,18 @@ function insightWorth_(months, worths, flows, ratesMissing, today, whole, unit, 
     tables: known.length === 0 ? [] : [insightTable_('Net worth by ' + unit.one, [unit.head, 'Net worth', 'Change'], worths.map(function(worth, i) {
       const label = insightPeriod_(worth.month).short_label;
       if (worth.gap) return { label: label, cells: [insightCell_('No figure', 'mut'), insightCell_('')] };
-      const before = i > 0 && !worths[i - 1].gap ? worths[i - 1] : i === 0 && opening !== null ? opening : null;
+      const before = insightComparedWith_(worths, i, opening);
       const change = before === null ? null : roundMoney_(worth.net - before.net);
       return { label: label, cells: [insightCell_(whole(worth.net), worth.net < 0 ? 'neg' : ''),
         insightCell_(change === null ? '\u2013' : change === 0 ? 'No change' : (change > 0 ? '+' : '\u2212') + whole(Math.abs(change)))] };
     }))],
   };
+}
+
+// What piece `i` is compared with: the one before it, or for the first that has a figure what the period opened with.
+function insightComparedWith_(worths, i, opening) {
+  if (i > 0 && !worths[i - 1].gap) return worths[i - 1];
+  return opening !== null && worths.slice(0, i).every(function(worth) { return worth.early === true; }) ? opening : null;
 }
 
 // ── 6. Debt ───────────────────────────────────────────────────────────────────

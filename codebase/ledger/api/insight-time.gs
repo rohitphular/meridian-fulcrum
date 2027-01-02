@@ -134,7 +134,7 @@ function insightWorthView_(f) {
     insStat_('Owned', whole(roundMoney_(last.net + last.owed))),
     insStat_('Owed', whole(last.owed)),
   ];
-  const before = function(i) { return i > 0 && !worths[i - 1].gap ? worths[i - 1] : i === 0 && opening !== null ? opening : null; };
+  const before = function(i) { return insightComparedWith_(worths, i, opening); };
   const changeText = function(worth, i) {
     const earlier = before(i);
     if (earlier === null) return '\u2013';

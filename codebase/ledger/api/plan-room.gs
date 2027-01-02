@@ -33,24 +33,29 @@ function extraRoom_(accounts, recurring, display, today, money, tried) {
     });
   } catch (error) { if (error.message !== 'no_rate') throw error; return null; }
   const byDay = {};
-  let taken = 0;
+  const extras = {};
   found.moves.forEach(function(move) {
     const id = String(move.account.row.id);
     if (rates[id] === undefined) return;
     if (byDay[move.on] === undefined) byDay[move.on] = 0;
     byDay[move.on] += move.amount * rates[id];
-    if (move.kind === 'extra' && move.on >= on) taken -= move.amount * rates[id];
+    if (move.kind === 'extra') extras[move.on] = (extras[move.on] || 0) - move.amount * rates[id];
   });
-  let low = Infinity, lowOn = '';
+  // `free` is the least there is when no extra is paid at all.
+  let low = Infinity, lowOn = '', free = Infinity, taken = 0;
   const count = daysBetween_(today, until);
   for (let i = 0; i < count; i++) {
     const day = attentionDayAfter_(today, i);
     held += byDay[day] || 0;
+    taken += extras[day] || 0;
+    if (day >= on && held + taken < free) free = held + taken;
     if (day >= on && roundMoney_(held) < low) { low = roundMoney_(held); lowOn = day; }
   }
-  const spare = Math.floor((low + taken) / ROOM_STEP) * ROOM_STEP, name = choices.accounts.length === 1 ? textOf_(choices.accounts[0].name) : 'The everyday accounts';
+  const spare = Math.floor(free / ROOM_STEP) * ROOM_STEP, name = choices.accounts.length === 1 ? textOf_(choices.accounts[0].name) : 'The everyday accounts';
+  const dayName = function(day) { return shortDay_(day).split(' ').slice(0, 2).join(' '); };
   return {
-    note: spare > 0 ? 'About ' + money(spare, display, 0) + ' is spare before the next pay.' : 'Nothing is spare before the next pay.',
-    warning: taken > 0 && low < 0 ? name + ' would be about ' + money(Math.ceil(-low), display, 0) + ' short on ' + shortDay_(lowOn).split(' ').slice(0, 2).join(' ') + ', before pay, with this much extra.' : '',
+    // Which days it is about is said: it is not what can be spent from today (1.16).
+    note: (spare > 0 ? 'About ' + money(spare, display, 0) : 'Nothing') + ' is spare from ' + dayName(on) + ' until pay on ' + dayName(until) + ', after bills and everyday spending.',
+    warning: taken > 0 && low < 0 ? name + ' would be about ' + money(Math.ceil(-low), display, 0) + ' short on ' + dayName(lowOn) + ', before pay, with this much extra.' : '',
   };
 }

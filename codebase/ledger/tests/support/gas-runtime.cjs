@@ -199,7 +199,6 @@ function spreadsheet(sheets) {
     getSheets: () => { tally.sheet_lookup++; return sheets; },
     getSheetByName: name => { tally.sheet_lookup++; return sheets.find(sheet => sheet.name === name) || null; },
     insertSheet: name => { const sheet = new Sheet(name); sheets.push(sheet); sheet.wrote(); return sheet; },
-    deleteSheet: sheet => { tally.sheet_write++; sheets.splice(sheets.indexOf(sheet), 1); },
     getSpreadsheetTimeZone: () => { tally.sheet_meta++; return 'Europe/London'; },
   };
 }

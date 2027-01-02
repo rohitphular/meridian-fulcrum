@@ -54,7 +54,6 @@ function readVersions_() {
     factory: textOf_(all[FACTORY_RESET_PROPERTY]),
     // Whether every tab has its columns in order (orderTabs_ in app-upgrade.gs).
     order: textOf_(all[COLUMN_ORDER_PROPERTY]),
-    oldTabs: textOf_(all[OLD_TABS_PROPERTY]),
   };
 }
 
@@ -101,7 +100,7 @@ function commitVersions_(bumpData, everything) {
     catch (_) { console.warn('commitVersions_: error=flush_failed'); }
   }
   const stored = readVersions_();
-  const next = { data: bumpData ? stored.data + 1 : stored.data, epoch: everything ? stored.epoch + 1 : stored.epoch, tabs: everything ? {} : stored.tabs, writing: '', totp: stored.totp, factory: stored.factory, order: stored.order, oldTabs: stored.oldTabs,
+  const next = { data: bumpData ? stored.data + 1 : stored.data, epoch: everything ? stored.epoch + 1 : stored.epoch, tabs: everything ? {} : stored.tabs, writing: '', totp: stored.totp, factory: stored.factory, order: stored.order,
     settings: stored.settings || EXECUTION_.settingsTab === true || dirty.indexOf(SETTINGS_SHEET) !== -1 };
   if (!everything) dirty.forEach(function(name) { const n = Number(next.tabs[name]); next.tabs[name] = (Number.isInteger(n) && n > 0 ? n : 0) + 1; });
   const values = {};

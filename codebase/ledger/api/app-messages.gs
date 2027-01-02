@@ -36,6 +36,7 @@ function errorMessage_(code) {
     quote_exists:               'You have that quote already.',
     quote_not_found:            'That quote is no longer there. The list is shown again.',
     quotes_full:                'That is 100 quotes, the most there can be. Delete one first.',
+    plan_day_invalid:           'Enter a day of the month, from 1 to 31.',
     plan_invalid:               'The plan could not be changed that way. Load the screen again.',
     triggers_not_authorized:    'The daily fetch could not be turned on: the Apps Script project is not yet allowed to create its daily trigger. Open the project in the Apps Script editor (script.google.com), run the function authorize once and choose Allow when Google asks. Then press this again.',
     reminders_not_authorized:   'Reminders could not be turned on: the Apps Script project is not yet allowed to send email. Open the project in the Apps Script editor (script.google.com), run the function authorize once and choose Allow when Google asks. Then try again.',

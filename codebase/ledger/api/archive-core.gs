@@ -23,13 +23,19 @@ function archiveSheet_() {
   return getOrCreateSheet(ARCHIVE_SHEET, ARCHIVE_COLUMNS, { sync: false });
 }
 
+// The tab as a read finds it, or null: by its old name until the first change after 1.16 has renamed it.
+function archiveTab_() {
+  const sheet = existingSheet_(ARCHIVE_SHEET);
+  return sheet !== null ? sheet : existingSheet_(ARCHIVE_SHEET_WAS);
+}
+
 // { rows, missing }: the older transactions in the shape of a transactions row,
 // each marked `_older`; `missing` is the day before which nothing can be said
 // because no sync has written the tab since the cut-off moved ('' when whole).
 function readArchive_() {
   const cutoff = currentCutoff_();
   if (cutoff === '') return { rows: [], missing: '' };
-  const sheet = existingSheet_(ARCHIVE_SHEET);
+  const sheet = archiveTab_();
   const rows = (sheet === null ? [] : sheetToObjects(sheet)).filter(function(row) { return textOf_(row.id) !== ''; });
   const report = reportOf_(REPORT_ARCHIVE, REPORT_PERIOD_ALL);
   const whole = report !== null && textOf_(report.payload.cutoff) === cutoff && Number(report.payload.count) === rows.length;

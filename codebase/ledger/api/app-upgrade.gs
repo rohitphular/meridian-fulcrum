@@ -9,28 +9,21 @@ function upgradeSheet_() {
   splitLists_();
   dateTerms_();
   orderTabs_();
-  removeOldTabs_();
+  renameArchive_();
 }
 
-// 1.15: the tabs of the old app and of trials that nothing here reads, which
-// the owner said to remove (2 January 2027). Each by its name, and only while
-// it holds the number of rows it held when they said so: one that has changed
-// is in use after all, and stays. It runs once, whatever it found.
-function removeOldTabs_() {
-  if (versions_().oldTabs !== '') return;
-  const agreed = { dummy: 0, computed_insights: 0, rates: 4, subscriptions: 18, old_categories: 94, old_transactions: 164, old_accounts: 19 };
-  // The mark goes first: a run cut short leaves a tab, and never comes back for one of that name made later.
-  PropertiesService.getScriptProperties().setProperty(OLD_TABS_PROPERTY, nowIso_());
-  EXECUTION_.versions.oldTabs = nowIso_();
-  const removed = [], kept = [];
-  Object.keys(agreed).forEach(function(name) {
-    const sheet = ss_().getSheetByName(name);
-    if (sheet === null) return;
-    if (filledRows_(sheet).length !== agreed[name]) { kept.push(name); return; }
-    ss_().deleteSheet(sheet);
-    removed.push(name);
-  });
-  if (removed.length + kept.length > 0) console.log('removeOldTabs_: removed=' + removed.join(',') + ' kept=' + kept.join(','));
+// 1.16: the tab of older transactions under its new name, as it stands. Two of
+// them are never made one: which has the rows is for a person to see, and
+// check_columns names them. (Until it is renamed a read finds it by its old
+// name: archiveTab_ in archive-core.gs.)
+function renameArchive_() {
+  const old = ss_().getSheetByName(ARCHIVE_SHEET_WAS);
+  if (old === null) return;
+  if (ss_().getSheetByName(ARCHIVE_SHEET) !== null) { console.error('renameArchive_: error=both_tabs_exist'); return; }
+  markDirty_(ARCHIVE_SHEET_WAS);
+  markDirty_(ARCHIVE_SHEET);
+  old.setName(ARCHIVE_SHEET);
+  console.log('renameArchive_: renamed=' + ARCHIVE_SHEET_WAS + ' to=' + ARCHIVE_SHEET);
 }
 
 // Every tab that has an order, with the function that opens it.
@@ -60,7 +53,7 @@ function orderTabs_() {
 }
 
 // check_columns: the tabs whose columns are not as declared, for the check
-// after a release. Names of tabs and columns only.
+// after a release, and a tab that is there under two names. Names of tabs and columns only.
 function checkColumns_() {
   const wrong = [], missing = [];
   let checked = 0;
@@ -72,7 +65,7 @@ function checkColumns_() {
     const should = EXECUTION_.declared[tab.name];
     if (values[0].map(String).join('|') !== should.join('|')) wrong.push({ tab: tab.name, has: values[0], should: should });
   });
-  return { ok: true, data: { checked: checked, wrong: wrong, missing: missing } };
+  return { ok: true, data: { checked: checked, wrong: wrong, missing: missing, twice: tabValues_(ARCHIVE_SHEET) !== null && tabValues_(ARCHIVE_SHEET_WAS) !== null ? [ARCHIVE_SHEET, ARCHIVE_SHEET_WAS] : [] } };
 }
 
 // 1.13: a set of terms from before says since when it has been in force: the

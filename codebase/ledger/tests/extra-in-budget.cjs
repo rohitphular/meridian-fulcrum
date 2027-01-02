@@ -32,9 +32,9 @@ test('the extra is a line of its own on Budget, taken off Planned surplus from t
   w.ok('set_budget', { subcategory_key: 'groceries', amount: '400', month: '2026-11' });
   let now = w.budget('2026-12');
   assert.deepEqual([now.planned.amount, now.extra.text, now.extra.line, now.extra.edit, now.extra.value], ['1600.00', '', 'Nothing set. Any amount clears the debts sooner.', 'Set', '']);
-  assert.equal(w.extra('300').message, 'Extra for debts: \u00a3300 a month.');
+  assert.equal(w.extra('300').message, 'Extra for debts: \u00a3300 on the 15th of each month.');
   now = w.budget('2026-12');
-  assert.deepEqual([now.planned.amount, now.planned.extra, now.planned.targets, now.extra.text, now.extra.line, now.extra.edit], ['1300.00', '300.00', '400.00', '\u00a3300.00', 'on top of the repayments \u00b7 goes to Card first', 'Change']);
+  assert.deepEqual([now.planned.amount, now.planned.extra, now.planned.targets, now.extra.text, now.extra.line, now.extra.edit], ['1300.00', '300.00', '400.00', '\u00a3300.00', 'on the 15th \u00b7 on top of the repayments \u00b7 goes to Card first', 'Change']);
   assert.equal(now.planned.line, 'Expected income \u00a32,000 \u2212 commitments \u00a30 \u2212 targets \u00a3400 \u2212 extra for debts \u00a3300.');
   assert.match(now.figures[0].note, /targets \u2212 extra$/);
   // It is no spending and no target: nothing in the list, or in the targets, is about it.
@@ -42,7 +42,7 @@ test('the extra is a line of its own on Budget, taken off Planned surplus from t
   assert.equal(now.figures.find(one => one.key === 'targets').amount, '400.00');
   // 1,000 at 300 a month is four months: December to March.
   assert.deepEqual(['2026-11', '2027-03', '2027-04'].map(month => { const view = w.budget(month); return [view.planned.amount, view.extra?.line ?? null]; }),
-    [['1600.00', null], ['1300.00', 'on top of the repayments \u00b7 goes to Card first'], ['1600.00', 'The debts are clear by Mar 2027, so nothing is set aside.']]);
+    [['1600.00', null], ['1300.00', 'on the 15th \u00b7 on top of the repayments \u00b7 goes to Card first'], ['1600.00', 'The debts are clear by Mar 2027, so nothing is set aside.']]);
   assert.equal(w.extra('').message, 'Nothing extra is set aside for the debts.');
   assert.equal(w.budget('2026-12').planned.amount, '1600.00');
 });
@@ -86,4 +86,21 @@ test('the two screens draw what the server sends, escaped: the line and its fiel
   assert.ok(!planCard(w.debts().data.plan, {}).includes('planUse'));
   const tried = planCard(w.debts('200').data.plan, {});
   assert.ok(tried.includes('id="planUse"') && tried.includes('id="planReset"') && tried.includes('Nothing extra is in your budget yet.') && !tried.includes('planSave'));
+});
+
+test('the day is set beside the amount: 15 until then, kept by every other change, and only a day of a month is taken (1.16)', async () => {
+  const w = world();
+  w.pay(2000); w.account('Card', 1000);
+  assert.deepEqual([w.budget('2026-12').extra.day_label, w.budget('2026-12').extra.day], ['Day of the month', '15']);
+  assert.equal(w.ok('save_debt_plan', { change: 'extra', value: '300', day: '3' }).message, 'Extra for debts: \u00a3300 on the 3rd of each month.');
+  w.ok('save_debt_plan', { change: 'order', value: 'size' });
+  w.extra('200');
+  assert.deepEqual([w.budget('2026-12').extra.day, w.budget('2026-12').extra.line], ['3', 'on the 3rd \u00b7 on top of the repayments \u00b7 goes to Card first']);
+  for (const day of ['0', '32', '1.5', 'x', '', '-1']) assert.equal(w.post('save_debt_plan', { change: 'extra', value: '300', day }).error, 'plan_day_invalid', day);
+  assert.equal(w.budget('2026-12').extra.value, '200', 'a day that is refused changes no amount');
+  const { extraCard } = await load('app/sections/budget.js');
+  const row = { ...w.budget('2026-12').extra, day_label: 'Day <b>' };
+  const open = extraCard(row, { extraOpen: true, extraDay: '7"' });
+  assert.ok(open.includes('id="budExtraDay"') && open.includes('value="7&quot;"') && open.includes('Day &lt;b&gt;'));
+  assert.ok(extraCard(row, { extraOpen: true }).includes('value="3"'));
 });

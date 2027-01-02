@@ -373,7 +373,7 @@ function buildHomeView_(month, display, today) {
     // The owner's quotes and their progress: about today, so on this month only (quotes-core.gs, 1.8).
     quotes:           now ? homeQuotes_(plan, accounts, display, today, money) : null,
     // What can be spent before the next pay day: about today, so on this month only (safe-core.gs, 0.90).
-    safe:             now ? safeToSpend_(accounts, recurring, display, today, money, plan.toPay) : null,
+    safe:             now ? safeToSpend_(accounts, recurring, display, today, money, plan) : null,
     // The debt plan in one card (plan-home.gs, 0.92).
     debt:             now ? planHomeCard_(plan, accounts, display, today, money) : null,
     display_currency: display,

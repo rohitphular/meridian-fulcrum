@@ -393,3 +393,22 @@ test('a period with only a repayment to a card has no income, spending or left o
   assert.deepEqual(cardOf(w.insights('6m'), 'debt').charts.map(chart => chart.title), ['Total owed', 'Cost of debt']);
   assert.equal(cardOf(w.insights('6m'), 'earning').charts.length, 1);
 });
+
+test('a period that begins before the records is measured from what they begin with, never from nothing (1.16)', () => {
+  // Tracked from 1 October; on 6 October the last 7 and 30 days begin in September.
+  const w = book({ rows: [['groceries', 'bank', null, 200, '2026-10-01T18:00', 'Tesco']], now: '2026-10-06T12:00:00Z' });
+  const start = sum(Object.entries(ACCOUNTS).map(([name, [, , opening]]) => pence(inGbp(opening, name, '2026-10-01')))), now = pence(netWorth('2026-10-06') - 200);
+  for (const span of ['30d', '7d']) {
+    const card = cardOf(w.insights(span), 'worth'), change = pence(now - start);
+    const words = change === 0 ? 'Net worth is the same as at 1 Oct, when your records begin: ' + pounds(now) + '.'
+      : 'Net worth ' + (change > 0 ? 'rose' : 'fell') + ' by ' + pounds(Math.abs(change)) + ' between 1 Oct, when your records begin, and today, 6 Oct, to ' + pounds(now) + '.';
+    assert.equal(card.lines[0].text, words);
+    assert.ok(card.charts[0].columns[0].gap, 'the days before are no figure, not zero');
+    const first = card.tables[0].rows.find(row => row.cells[0].text !== 'No figure');
+    assert.notEqual(first.cells[1].text, '\u2013', 'the first figure is compared with the start');
+    assert.equal(w.insights(span).notes.some(note => /No net worth for/.test(note.text)), false);
+    const view = w.runtime.get({ action: 'view_insight', view: 'worth', span });
+    assert.equal(view.data.nodes.worth.headline, words);
+    assert.ok(JSON.stringify(view.data.nodes.worth.stats).includes('Since 1 Oct'));
+  }
+});

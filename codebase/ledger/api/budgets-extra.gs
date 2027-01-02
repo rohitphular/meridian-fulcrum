@@ -23,12 +23,12 @@ function budgetExtra_(month, display, today, money, noRate) {
     : extra === 0 ? 'Nothing set. Any amount clears the debts sooner.'
     : !owed ? 'Nothing in the plan is owed, so nothing is set aside.'
     : over ? 'The debts are clear by ' + monthOption_(clear).short_label + ', so nothing is set aside.'
-    : screenFacts_(['on top of the repayments', 'goes to ' + first + ' first']);
+    : screenFacts_(['on the ' + ordinal_(chosen.day), 'on top of the repayments', 'goes to ' + first + ' first']);
   return {
     amount: amount,
     row: {
       title: 'Extra for debts', icon: 'flag', line: line, text: amount > 0 ? money(amount, display) : extra === 0 ? '' : BUDGET_DASH, amount: amountText_(amount),
-      label: 'Extra each month (' + display + ')', value: extra === 0 ? '' : fieldText_(extra), hint: 'Leave it empty for none.',
+      label: 'Extra each month (' + display + ')', value: extra === 0 ? '' : fieldText_(extra), day_label: 'Day of the month', day: String(chosen.day), hint: 'Leave it empty for none.',
       edit: extra === 0 ? 'Set' : 'Change', button: 'Save', cancel: 'Cancel',
     },
   };

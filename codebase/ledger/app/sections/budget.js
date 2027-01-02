@@ -110,6 +110,7 @@ export function extraCard(extra, b) {
     + `<div class="amt">${esc(extra.text)}</div>${open ? '' : button(extra.edit, { id: 'budExtraEdit', iconName: 'pencil' })}</div>`
     + (!open ? '' : `<form id="budExtraForm" class="plan-f" novalidate><div class="field"><label for="budExtra">${esc(extra.label)}</label>`
       + `<input id="budExtra" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0.00" value="${esc(b.extraDraft ?? extra.value)}" aria-describedby="budExtraHint${wrong ? ' budExtraWrong" aria-invalid="true' : ''}"></div>`
+      + ((extra.day_label ?? '') === '' ? '' : `<div class="field"><label for="budExtraDay">${esc(extra.day_label)}</label><input id="budExtraDay" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="${esc(b.extraDay ?? extra.day)}"></div>`)
       + button(extra.button, { id: 'budExtraSave', iconName: 'check', variant: 'primary' }) + button(extra.cancel, { id: 'budExtraCancel', iconName: 'x' }) + '</form>'
       + `<p class="hint" id="budExtraHint">${esc(extra.hint)}</p>${wrong ? `<div id="budExtraWrong">${message('err', b.extraError)}</div>` : ''}`)
     + '</section>';
@@ -215,7 +216,7 @@ function _attachEvents() {
     if (b.id === 'budCopy') _copy();
     if (b.id === 'budExtraEdit' || b.id === 'budExtraCancel') {
       const open = b.id === 'budExtraEdit';
-      Object.assign(state.budget, { extraOpen: open, extraDraft: null, extraError: '' });
+      Object.assign(state.budget, { extraOpen: open, extraDraft: null, extraDay: null, extraError: '' });
       _repaint();
       el(open ? 'budExtra' : 'budExtraEdit').focus({ preventScroll: true });
     }
@@ -233,7 +234,7 @@ function _attachEvents() {
     if (el('budNotes') !== null) el('budNotes').value = b.notes;
   });
   root.addEventListener('input', e => { if (e.target.id === 'budAmount') state.budget.amount = e.target.value; if (e.target.id === 'budNotes') state.budget.notes = e.target.value; });
-  root.addEventListener('input', e => { if (e.target.id === 'budExtra') state.budget.extraDraft = e.target.value; });
+  root.addEventListener('input', e => { if (e.target.id === 'budExtra') state.budget.extraDraft = e.target.value; else if (e.target.id === 'budExtraDay') state.budget.extraDay = e.target.value; });
   root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.group !== undefined) { e.preventDefault(); _press(e.target); } });
   root.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'budAmount' || e.target.id === 'budNotes')) { e.preventDefault(); _set(); } });
 }
@@ -277,17 +278,17 @@ async function _set() {
 async function _saveExtra() {
   if (_sending) return;
   _sending = true;
-  const response = await LedgerAPI.saveDebtPlan({ change: 'extra', value: el('budExtra').value });
+  const response = await LedgerAPI.saveDebtPlan({ change: 'extra', value: el('budExtra').value, day: el('budExtraDay')?.value });
   _sending = false;
   if (response.ok === true) {
-    Object.assign(state.budget, { extraOpen: false, extraDraft: null, extraError: '' });
+    Object.assign(state.budget, { extraOpen: false, extraDraft: null, extraDay: null, extraError: '' });
     showMsg(response.data.message);
     focusNext('#budExtraEdit');
     document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
     return;
   }
   state.budget.extraError = response.message;
-  focusNext('#budExtra');
+  focusNext(response.error === 'plan_day_invalid' ? '#budExtraDay' : '#budExtra');
   if (LOST_ANSWERS.includes(response.error)) document.dispatchEvent(new CustomEvent('lg:reload', { detail: { keepForms: true } }));
   else _repaint();
 }

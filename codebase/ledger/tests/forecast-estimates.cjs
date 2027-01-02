@@ -87,11 +87,11 @@ test('a loan with a rate grows between its payments', () => {
   near(Number(paid[2][1].replace(/[^\d.]/g, '')), 6.36);
 });
 
-test('the extra goes the day after pay, until the debts of the plan are clear, and makes them clear sooner', () => {
+test('the extra goes on its own day, until the debts of the plan are clear, and makes them clear sooner', () => {
   const w = world();
   pay(w);
   plan(w, { change: 'out', id: w.ids.loan, value: true });
-  plan(w, { change: 'extra', value: '200' });
+  plan(w, { change: 'extra', value: '200', day: '29' });
   // Card owes 300: 200 on 29 December, the last 100 on 29 January.
   assert.deepEqual(rows(w.view('90'), 'Extra for debts'), [['2026-12-29', '\u2212£200.00'], ['2027-01-29', '\u2212£100.00']]);
   // Paid already this month: only what is left of it.
@@ -99,11 +99,14 @@ test('the extra goes the day after pay, until the debts of the plan are clear, a
   assert.deepEqual(rows(w.view('90'), 'Extra for debts'), [['2026-12-29', '\u2212£50.00'], ['2027-01-29', '\u2212£100.00']]);
 });
 
-test('pay has been and the extra has not: it counts today', () => {
+test('its day has been and the extra has not: it counts today; the next is on the 15th, the day when none is chosen', () => {
   const w = world({ today: '2026-12-30' });
   pay(w);
   plan(w, { change: 'extra', value: '200' });
-  assert.deepEqual(rows(w.view('30'), 'Extra for debts').map(row => row[0]), ['2026-12-30', '2027-01-29']);
+  assert.deepEqual(rows(w.view('30'), 'Extra for debts').map(row => row[0]), ['2026-12-30', '2027-01-15']);
+  // A month too short for the day: its last one.
+  plan(w, { change: 'extra', value: '200', day: '31' });
+  assert.deepEqual(rows(w.view('90'), 'Extra for debts').map(row => row[0]), ['2026-12-31', '2027-01-31', '2027-02-28']);
 });
 
 test('two everyday accounts: a day is taken from the one with more to spare, so neither is short while the other has enough', () => {
@@ -130,18 +133,53 @@ test('whatever the period the warnings are those of Alerts, thirty days ahead', 
   assert.ok(alerts.length > 0);
 });
 
-test('Debts says what is spare before the next pay and warns when the extra is more than that (1.5)', () => {
+test('Debts says what is spare from the day of the extra to the pay after it and warns when the extra is more than that (1.5)', () => {
   const w = world();
   const debts = extra => saved(w.runtime.get({ action: 'view_debts', ...(extra === undefined ? {} : { extra }) })).plan;
   assert.equal(debts().extra.spare, '', 'with no pay there is no day to look to');
   pay(w);
   w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '1900', day_of_month: '2', start_on: '2027-01-01' });
   budget(w, 'groceries', 310);
+  plan(w, { change: 'extra', value: '', day: '29' });
   // 1,000 + 1,500 − 310 over December's last days − 1,900 − 10 a day to 27 January = 20 on its lowest day.
-  assert.equal(debts().extra.spare, 'About £20 is spare before the next pay.');
+  assert.equal(debts().extra.spare, 'About £20 is spare from 29 Dec until pay on 28 Jan, after bills and everyday spending.');
   assert.deepEqual(debts('15').warnings.filter(text => text.includes('short')), []);
   const tried = debts('100');
   // From 20 to 80 below at the end of 27 January.
   assert.ok(tried.warnings[0].startsWith('Harbour Bank would be about £80 short on 27 Jan, before pay'), tried.warnings[0]);
   assert.equal(tried.extra.spare, debts().extra.spare, 'what is spare does not depend on what is tried');
+});
+
+test('the extra before pay day: Home sets it aside, Forecast pays it that day and Debts says whether it fits, all from one day (1.16)', () => {
+  const w = world({ today: '2026-12-10' });
+  pay(w);
+  w.item({ name: 'Rent', subcategory_key: 'rent', from_account_id: w.ids.bank, amount: '400', day_of_month: '12' });
+  budget(w, 'groceries', 220);
+  plan(w, { change: 'extra', value: '200' });
+  const home = () => plain(saved(w.runtime.get({ action: 'view_home' })).safe), debts = () => saved(w.runtime.get({ action: 'view_debts' })).plan;
+  // 1,000 − rent 400 − 200 on the 15th; the everyday 220, ten a day, is what Safe to spend is for.
+  assert.equal(home().amount, '400.00');
+  assert.deepEqual(home().rows.at(-1), { key: 'extra', label: 'Extra for debts', text: '\u2212\u00a3200.00', note: '15 Dec' });
+  assert.deepEqual(rows(w.view('30'), 'Extra for debts'), [['2026-12-15', '\u2212\u00a3200.00']]);
+  // Without the extra: 600 less 18 days at 10 a day, to 27 December = 420.
+  assert.equal(debts().extra.spare, 'About \u00a3420 is spare from 15 Dec until pay on 28 Dec, after bills and everyday spending.');
+  assert.equal(debts().warnings.some(text => text.includes('short')), false);
+  plan(w, { change: 'extra', value: '500' });
+  assert.ok(debts().warnings[0].startsWith('Harbour Bank would be about \u00a380 short on 27 Dec, before pay'), debts().warnings[0]);
+  // On pay day or after it, it is paid from that pay: nothing is set aside before.
+  plan(w, { change: 'extra', value: '200', day: '28' });
+  assert.deepEqual([home().amount, home().rows.some(row => row.key === 'extra')], ['600.00', false]);
+});
+
+test('after pay day what is set aside is what is left of this month and the next one, when both go before the pay that follows (1.16)', () => {
+  const w = world({ today: '2026-12-29' });
+  pay(w);
+  plan(w, { change: 'extra', value: '100' });
+  const extra = () => plain(saved(w.runtime.get({ action: 'view_home' })).safe).rows.find(row => row.key === 'extra');
+  assert.deepEqual([extra().text, extra().note], ['\u2212\u00a3200.00', '29 Dec and 15 Jan']);
+  w.post({ action: 'create_transaction', subcategory_key: 'debt-repayment', from_account_id: w.ids.bank, from_amount: '100', to_account_id: w.ids.card, to_amount: '100', occurred_at: '2026-12-29T09:00' });
+  assert.deepEqual([extra().text, extra().note], ['\u2212\u00a3100.00', '15 Jan']);
+  // 1,000 and the pay of yesterday, less what was paid: what is spare is before the next one goes.
+  const spare = saved(w.runtime.get({ action: 'view_debts' })).plan.extra.spare;
+  assert.ok(spare.startsWith('About \u00a32,400 is spare from 15 Jan until pay on 28 Jan'), spare);
 });

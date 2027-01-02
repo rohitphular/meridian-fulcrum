@@ -68,17 +68,32 @@ function nextPayDay_(pay, recurring, today) {
   return '';
 }
 
+// The extra for debts that goes before `until`, each on its own day (1.16): what
+// is left of this month's, and that of a month to come while anything is owed.
+// One whose day is pay day or later is paid from that pay.
+function safeExtras_(plan, today, until) {
+  const found = { amount: 0, days: [] };
+  for (let n = 0, month = plan.month; month <= until.slice(0, 7); n++, month = nextMonth_(month)) {
+    const on = extraDay_(plan.chosen, month), day = on < today ? today : on;
+    const amount = n === 0 ? plan.toPay : plan.run.done && n > plan.run.months ? 0 : plan.inside.length === 0 ? 0 : plan.chosen.extra;
+    if (!(amount > 0) || day >= until) continue;
+    found.amount = roundMoney_(found.amount + amount);
+    found.days.push(day);
+  }
+  return found;
+}
+
 // The card of Home, or null when there is no open bank or cash account. Only
 // what is before `until` counts: pay itself is not there to be spent yet.
-// `extra` is what is still to be paid on top of the repayments this month
-// (the debt plan, plan-core.gs, 0.91): set aside as far as it fits. It never
-// makes the month short: it is a choice, and a bill is not.
-function safeToSpend_(accounts, recurring, display, today, money, extra) {
+// `plan` is the debt plan (plan-core.gs, 0.91): what it pays on top of the
+// repayments before then is set aside as far as it fits. It never makes the
+// month short: it is a choice, and a bill is not.
+function safeToSpend_(accounts, recurring, display, today, money, plan) {
   const choices = safeChoices_(accounts, recurring, display, today);
   if (choices.accounts.length === 0) return null;
   const payDay = nextPayDay_(choices.pay, recurring, today);
   const until = payDay !== '' ? payDay : nextMonth_(today.slice(0, 7)) + '-01';
-  const days = daysBetween_(today, until);
+  const days = daysBetween_(today, until), extras = safeExtras_(plan, today, until), extra = extras.amount;
   const found = forecast_(accounts, recurring, today, days);
   const unrated = found.unrated.slice();
   const ids = choices.accounts.map(function(row) { return String(row.id); });
@@ -130,7 +145,7 @@ function safeToSpend_(accounts, recurring, display, today, money, extra) {
       { key: 'held', label: names.length === 1 ? 'In ' + names[0] : 'In ' + names.length + ' accounts', text: money(held, display) },
       { key: 'out', label: later ? (lowOn === today ? 'Going out today' : 'Going out by ' + dayName(lowOn)) : payDay !== '' ? 'Going out before pay' : 'Going out this month', text: out === 0 ? 'nothing' : money(-out, display), note: payments === 0 ? '' : countText_(payments, 'payment', 'payments') },
     ].concat(into === 0 ? [] : [{ key: 'in', label: later ? 'Coming in by then' : 'Coming in before then', text: '+' + money(into, display), note: '' }])
-      .concat(aside === 0 ? [] : [{ key: 'extra', label: 'Extra for debts', text: money(-aside, display), note: aside < extra ? 'of ' + money(extra, display) : '' }]),
+      .concat(aside === 0 ? [] : [{ key: 'extra', label: 'Extra for debts', text: money(-aside, display), note: aside < extra ? 'of ' + money(extra, display) : extras.days.map(dayName).join(' and ') }]),
     note: unrated.length > 0 ? 'There is no exchange rate for ' + unrated.join(', ') + ', so those amounts are left out.'
         : found.unsure.length > 0 ? found.unsure.join(', ') + (found.unsure.length === 1 ? ' may be recorded already, so it is not counted.' : ' may be recorded already, so they are not counted.') : '',
     hint: choices.pay === null ? 'Add your pay to Recurring and this runs to your next pay day.' : '',

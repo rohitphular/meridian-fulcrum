@@ -340,8 +340,10 @@ function insightFacts_(spanValue, display, today, yearly) {
   // netWorthContribution_) and Debts' own Total owed. At an earlier month end
   // an account counts from the day it is tracked until the day it was closed,
   // as the net-worth report counts it.
-  const worthOn = function(day) {
-    const isToday = day === today;
+  // `start` counts the accounts tracked from that day as they were the evening
+  // before, with that day's rate: what the records begin with (1.16).
+  const worthOn = function(day, start) {
+    const isToday = day === today && start === undefined;
     let net = 0, owed = 0;
     const types = {}, parts = [];
     accounts.forEach(function(row) {
@@ -350,24 +352,27 @@ function insightFacts_(spanValue, display, today, yearly) {
       if (isToday) { if (!isActive_(row)) return; }
       else {
         const tracked = dayText_(row.tracking_from), closed = dayText_(row.closed_on);
-        if (tracked !== '' && tracked > day) return;
+        if (tracked !== '' && tracked > (start === undefined ? day : start)) return;
         if (closed !== '' ? closed <= day : !isActive_(row)) return;
       }
       const currency = textOf_(row.currency_code), share = ownershipOf_(row);
       try {
         const value = isToday ? valueOf_(row, today) : valueAt(row, day);
-        const worth = roundMoney_(convert_(value * share / 100, currency, display, day));
+        const worth = roundMoney_(convert_(value * share / 100, currency, display, start === undefined ? day : start));
         net += worth;
         types[type] = roundMoney_((has(types, type) ? types[type] : 0) + worth);
         parts.push({ id: String(row.id), name: textOf_(row.name), type: type, amount: worth });
-        if (type === LIABILITY_TYPE) owed += roundMoney_(convert_(roundMoney_(-value * share / 100), currency, display, day));
+        if (type === LIABILITY_TYPE) owed += roundMoney_(convert_(roundMoney_(-value * share / 100), currency, display, start === undefined ? day : start));
       } catch (error) { if (error.message !== 'no_rate') throw error; noRate[currency] = true; }
     });
     return { net: roundMoney_(net), owed: roundMoney_(owed), types: types, accounts: parts };
   };
+  // The first day any account is counted from. Nothing was worth nothing before it: there is no figure (1.16).
+  const firstTracked = accounts.map(function(row) { return dayText_(row.tracking_from); }).sort()[0] || '';
   const worthAt = function(month) {
     if (inSheet(month)) {
       const day = short ? insightPeriod_(month).to : month === current ? today : monthEnd_(month);
+      if (day < firstTracked) return { month: month, gap: true, early: true };
       const worth = worthOn(day);
       return { month: month, gap: false, net: worth.net, owed: worth.owed, types: worth.types, accounts: worth.accounts };
     }
@@ -386,7 +391,9 @@ function insightFacts_(spanValue, display, today, yearly) {
   // Over a period of days the change is measured from the evening before it
   // began, so the first day's own income and spending are part of it.
   const eve = short ? insightDayPlus_(insightPeriod_(months[0]).from, -1) : '';
-  const opening = short && inSheet(months[0]) ? Object.assign({ day: eve }, worthOn(eve)) : null;
+  // When the records begin inside the period, from what they begin with.
+  const opening = !short || !inSheet(months[0]) ? null : eve >= firstTracked ? Object.assign({ day: eve, starts: false }, worthOn(eve))
+    : firstTracked <= today ? Object.assign({ day: firstTracked, starts: true }, worthOn(insightDayPlus_(firstTracked, -1), firstTracked)) : null;
 
   // ── Payees and people: the months the sheet holds ──────────────────────────
   // The reports keep a payee's and a person's total over all time, not month
@@ -426,7 +433,7 @@ function insightFacts_(spanValue, display, today, yearly) {
   // What the reader should know before reading the figures.
   const missing = Object.keys(noRate);
   const flowGaps = flows.filter(function(flow) { return flow.gap; }).map(function(flow) { return insightPeriod_(flow.month).short_label; });
-  const worthGaps = worths.filter(function(worth, i) { return worth.gap && !flows[i].gap; }).map(function(worth) { return insightPeriod_(worth.month).short_label; });
+  const worthGaps = worths.filter(function(worth, i) { return worth.gap && worth.early !== true && !flows[i].gap; }).map(function(worth) { return insightPeriod_(worth.month).short_label; });
   const age = reportAge_(reportAt, today);
   const notes = [];
   if (!empty && flowGaps.length > 0) {

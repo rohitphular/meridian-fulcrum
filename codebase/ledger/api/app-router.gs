@@ -252,8 +252,8 @@ function devRead_(body, meta) {
 // Says why the key is off (names and lengths, never a value), so it can be
 // fixed without guessing.
 function devKeyOff_(stored) {
-  // What the app may have written by now itself says nothing of what the owner saved.
-  const keys = PropertiesService.getScriptProperties().getKeys().filter(function(key) { return key !== COLUMN_ORDER_PROPERTY && key !== OLD_TABS_PROPERTY; });
+  // The one property the app may have written by now itself says nothing of what the owner saved.
+  const keys = PropertiesService.getScriptProperties().getKeys().filter(function(key) { return key !== COLUMN_ORDER_PROPERTY; });
   const near = keys.filter(function(key) { return key !== DEV_KEY_PROPERTY && key.trim().toUpperCase() === DEV_KEY_PROPERTY; });
   const why = stored !== null ? ' The property exists but its value has ' + String(stored).length + ' characters; it needs ' + DEV_KEY_MIN_LENGTH + ' or more.'
     : near.length > 0 ? ' A property with almost that name exists: check for a space or different capitals.'

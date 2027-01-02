@@ -247,7 +247,7 @@ function init() {
   // Debts opens on the extra in the budget, whatever was being tried there (1.5).
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'debts') state.debts = { ...state.debts, ...((state.debts.tried ?? '') === '' ? {} : { status: 'idle', data: null }), tried: '', planDraft: null, planError: '' }; });
   // What was typed for the extra and not saved goes with the screen.
-  document.addEventListener('lg:leave', e => { if (e.detail.section === 'budget') Object.assign(state.budget, { extraOpen: false, extraDraft: null, extraError: '' }); });
+  document.addEventListener('lg:leave', e => { if (e.detail.section === 'budget') Object.assign(state.budget, { extraOpen: false, extraDraft: null, extraDay: null, extraError: '' }); });
   // The same for an expected item being confirmed there (Recurring → Confirm).
   document.addEventListener('lg:leave', e => { if (e.detail.section === 'add') endConfirm(state.add); });
   // Transactions was left with rows ticked: it opens as the month's list again.

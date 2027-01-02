@@ -111,7 +111,9 @@ module.exports = (steps, me) => {
     await me.shows('#budRoot', ['Extra for debts', '\u00a3400.00', 'goes to Test Loan first']);
     await me.look('Budget, the extra for debts');
     await me.open('home');
-    await me.shows('#view', [...spend(2931 - out), 'Extra for debts \u2212\u00a3400.00']);
+    // It goes on the 15th, or today when that has been: always before this pay (1.16).
+    const extraOn = me.today.slice(0, 8) + '15' < me.today ? me.today : me.today.slice(0, 8) + '15';
+    await me.shows('#view', [...spend(2931 - out), `Extra for debts ${me.dayName(extraOn).split(' ').slice(0, 2).join(' ')} \u2212\u00a3400.00`]);
     await me.shows('.home-debt', [`Debt-free ${me.shortMonth(-14)}`, 'on plan', 'This month, pay \u00a3400 extra to Test Loan.']);
     await page.click('.home-debt .hero-main');
     await me.says('#view h1', 'Debts');

@@ -6,7 +6,7 @@
 //             part of it not spent yet, spread over the days left of its
 //             month. What the month's card repayments already pay for is not
 //             counted a second time, as in Planned surplus.
-//   extra     the day after pay, until the debts of the plan are clear
+//   extra     on its own day of the month (1.16), until the debts of the plan are clear
 // A loan is also followed day by day, so its repayments stop when it is clear.
 // Safe to spend does not use any of this: what it answers is how much is left
 // for exactly that spending.
@@ -28,9 +28,8 @@ function forecastEstimates_(accounts, recurring, display, today, tried) {
     daily: everydayDaily_(accounts, recurring, display, today, daysIn),
     extraOf: function(of) {
       const amount = of === month ? plan.left : plan.chosen.extra;
-      const pays = choices.pay === null ? [] : occurrencesIn_(choices.pay, of);
-      const on = pays.length === 0 ? of + '-' + twoDigits_(daysIn(of)) : attentionDayAfter_(pays[0], 1);
-      // Pay has been and the extra has not: it is still to go.
+      const on = extraDay_(plan.chosen, of);
+      // Its day has been and it has not: it is still to go.
       return { on: on < today ? today : on, amount: amount };
     },
     // In the order they are paid. One with no rate entered and an end date keeps to that date: what it still costs is not known.

@@ -47,7 +47,7 @@ test('before anything has left the sheet, all months is every month of the sheet
   const one = saved(w.runtime.get({ action: 'view_transactions', month: '2026-12' }));
   assert.deepEqual([one.count, one.span, one.days[0].label], [1, '', 'Thu 10 Dec']);
   assert.deepEqual(JSON.parse(JSON.stringify(one.spans)), [{ value: '', label: 'One month' }, { value: 'all', label: 'All months' }]);
-  assert.equal(w.runtime.sheets.some(sheet => sheet.name === 'older_transactions'), false, 'asking makes no tab');
+  assert.equal(w.runtime.sheets.some(sheet => sheet.name === 'transactions_archive'), false, 'asking makes no tab');
 });
 
 test('an older transaction is found by payee, description, amount and account, newest first with the sheet\u2019s own, and cannot be changed', () => {
@@ -105,7 +105,7 @@ test('write_archive is the job\u2019s alone, takes all or nothing, and replaces 
   w.sync([w.older({}), w.older({ id: id(2) })]);
   const bad = [[w.older({ id: 'x' })], [w.older({}), w.older({})], [w.older({ from_amount: 'ten' })], [w.older({ occurred_at: '2026-03-04' })], [w.older({}).slice(1)], [w.older({ display_currency: '' })], 'rows', [[1]]];
   for (const rows of bad) assert.equal(w.job({ action: 'write_archive', rows }).error, 'archive_invalid', JSON.stringify(rows).slice(0, 80));
-  const tab = w.runtime.sheets.find(sheet => sheet.name === 'older_transactions');
+  const tab = w.runtime.sheets.find(sheet => sheet.name === 'transactions_archive');
   assert.equal(tab.rows.filter(row => row[0] !== '').length, 3);
   w.sync([w.older({ id: id(9) })]);
   assert.deepEqual(tab.rows.slice(1).map(row => row[0]).filter(Boolean), [id(9)]);
@@ -121,5 +121,26 @@ test('an export of the list over all months has the older rows; everything in th
   assert.deepEqual([file.count, file.filename, file.message], [2, 'ledger-transactions-all-months-filtered.csv', 'Exported 2 transactions from all months, as the list is narrowed.']);
   assert.match(file.text, /2026-03-04,Harbour Bank,Spending,Food,Groceries,Corner Shop,Apples and pears,-35.50,GBP,-35.50,GBP,Rohit/);
   assert.equal(saved(w.runtime.get({ action: 'export_transactions', scope: 'all' })).count, 1);
-  assert.ok(Array.from(w.runtime.ctx.resetDataTabs_()).some(tab => tab.name === 'older_transactions'));
+  assert.ok(Array.from(w.runtime.ctx.resetDataTabs_()).some(tab => tab.name === 'transactions_archive'));
+});
+
+test('the tab had another name until 1.16: a read finds it under either, the first change renames it as it stands, and two are never made one', () => {
+  const w = world();
+  w.sync([w.older({})]);
+  const tab = w.runtime.sheets.find(sheet => sheet.name === 'transactions_archive');
+  const names = () => w.runtime.sheets.map(sheet => sheet.name).filter(name => ['older_transactions', 'transactions_archive'].includes(name));
+  const check = () => Array.from(saved(w.runtime.get({ action: 'check_columns' })).twice);
+  const change = key => saved(w.post({ action: 'update_setting', key: 'home_timezone', value: key }));
+  // As 1.15 left it.
+  tab.name = 'older_transactions';
+  w.runtime.ctx.bumpDataVersion_();
+  assert.equal(w.all({ q: 'pears' }).count, 1, 'before the rename');
+  const held = JSON.stringify(tab.rows);
+  change('Asia/Kolkata');
+  assert.deepEqual([names(), JSON.stringify(tab.rows) === held, w.all({ q: 'pears' }).count, check()], [['transactions_archive'], true, 1, []]);
+  // Old code still answering made the old one again: both stay, and the check names them.
+  w.runtime.sheets.push(Object.assign(Object.create(Object.getPrototypeOf(tab)), tab, { name: 'older_transactions', rows: [COLUMNS.slice()] }));
+  change('Europe/London');
+  assert.deepEqual([names().length, w.all({ q: 'pears' }).count, check()], [2, 1, ['transactions_archive', 'older_transactions']]);
+  assert.ok(w.runtime.logs.some(line => line.includes('both_tabs_exist')));
 });

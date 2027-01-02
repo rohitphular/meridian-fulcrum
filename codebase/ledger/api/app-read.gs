@@ -39,7 +39,7 @@ function readPlans_() {
     // Checks of the sheet as it is: worked out every time.
     check_lookups:             asked(lists),
     check_balances:            asked(book),
-    check_columns:             asked(book),
+    check_columns:             asked(book.concat([ARCHIVE_SHEET, ARCHIVE_SHEET_WAS])),
     // What a factory reset would clear, and whether one waits for the local job.
     view_reset:                asked(book),
     check_reset:               asked([]),
@@ -57,7 +57,7 @@ function readPlans_() {
     view_accounts:             kept(book),
     view_transactions:         kept(book),
     // Every month: the one answer that also reads what has left the sheet (archive-core.gs).
-    view_all_transactions:     kept(book.concat([ARCHIVE_SHEET])),
+    view_all_transactions:     kept(book.concat([ARCHIVE_SHEET, ARCHIVE_SHEET_WAS])),
     view_months:               kept(book),
     view_payees:               kept(book),
     view_home:                 kept(book),

@@ -366,7 +366,7 @@ def test_the_search_over_all_months_finds_the_same_after_two_months_leave_the_sh
     before = [search(**narrowed) for narrowed in kinds]
     assert before[0]["count"] > before[1]["count"] > 0
     assert statuses(sync(live, connect, rate_source=no_rates)) == ALL_DONE
-    older = [row for row in live.tabs()["older_transactions"] if row["id"] != ""]
+    older = [row for row in live.tabs()["transactions_archive"] if row["id"] != ""]
     assert older != [] and not {row["id"] for row in older} & {row["id"] for row in live.tabs()["transactions"]}
     for narrowed, was in zip(kinds, before, strict=True):
         assert diff({"data": was}, {"data": search(**narrowed)}) == [], narrowed
