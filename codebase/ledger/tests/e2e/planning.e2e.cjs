@@ -56,6 +56,23 @@ for (const size of [DESKTOP, PHONE]) {
   }));
 }
 
+for (const width of [1280, 320]) {
+  test(`Forecast at ${width}px looks 30 to 365 days ahead, and each choice fits (1.4)`, attempt(() => app, async () => {
+    const page = app.page;
+    await page.setViewport(width, 800);
+    await app.open('forecast');
+    const days = await page.eval(`[...document.querySelectorAll('#fcSpan option')].map(one => one.value)`);
+    assert.deepEqual(days, ['30', '60', '90', '120', '150', '180', '270', '365']);
+    const was = await page.eval(`document.getElementById('fcSpan').value`);
+    for (const one of ['180', '270', '365', was]) {
+      await page.choose('#fcSpan', one);
+      await app.settled();
+      await page.waitFor(`document.getElementById('fcSpan').value === '${one}' && document.getElementById('fcAccounts') !== null`);
+      await assertSound(page, `Forecast, ${one} days at ${width}px`);
+    }
+  }));
+}
+
 test('Debts, the debt plan (0.91): an extra tried with Enter and taken to Budget (1.5), a refusal beside it, another order, a debt moved, given a date and left out, each from the keyboard\u2019s place', attempt(() => app, async () => {
   const page = app.page;
   const names = () => page.eval(`[...document.querySelectorAll('#debtList .row.tap')].map(row => row.querySelector('.t').firstChild.textContent)`);

@@ -174,6 +174,8 @@ class Page {
       const seen = n => { const r = n.getBoundingClientRect(); const s = getComputedStyle(n); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
       const node = [...document.querySelectorAll(sel)].find(n => seen(n) && (words === null || n.textContent.replace(/\s+/g, ' ').includes(words)));
       if (node === undefined) return null;
+      // A sheet that is still sliding in would be somewhere else by the time the press is let go.
+      if (node.closest('dialog')?.getAnimations().some(one => one.playState === 'running')) return null;
       node.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
       const r = node.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, disabled: node.disabled === true };
