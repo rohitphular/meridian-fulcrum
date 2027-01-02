@@ -299,7 +299,7 @@ function init() {
     paintNotice(null);
     state.connection = { status: 'idle', data: null, message: '' };
     state.categories = { ...state.categories, status: 'idle', data: null, message: '', open: null };
-    state.settings = { status: 'idle', data: null, message: '', clearing: false, editing: null };
+    state.settings = { status: 'idle', data: null, message: '', clearing: false, reset: null, editing: null };
     // The local job is asked again (what is waiting has changed); the steps
     // of the last run, and a run in hand, stay.
     state.sync = { ...state.sync, status: 'idle', data: null, message: '' };

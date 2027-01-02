@@ -34,6 +34,17 @@ test('the box says what goes; Cancel is where the keyboard starts, and Cancel an
   assert.equal(app.calls('factory_reset').length, 0);
 }));
 
+test('the button answers after something else was changed in the same visit', attempt(() => app, async () => {
+  const page = app.page;
+  await app.openSettings('about');
+  await page.eval(`document.dispatchEvent(new CustomEvent('lg:reload'))`);   // what every saved change does
+  await app.settled(page);
+  await page.click('#resetOpen');   // the section is in front still: nothing is chosen again
+  await page.locate('#resetForm');
+  await page.click('#resetNo');
+  await page.waitFor(`document.getElementById('resetForm') === null`, { message: 'the box to close' });
+}));
+
 test('the button needs the exact words and a PIN; a wrong PIN is said and clears nothing', attempt(() => app, async () => {
   const page = app.page, before = rows('transactions');
   await page.setViewport(DESKTOP.width, DESKTOP.height);

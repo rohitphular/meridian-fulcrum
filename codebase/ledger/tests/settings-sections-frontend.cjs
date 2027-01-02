@@ -168,7 +168,7 @@ test('settings:<key> opens that section; Settings alone opens the first on a wid
   assert.deepEqual([ok({}), ok({ sections: 'x' }), settingsSections({ status: 'loading', data: null })], [[], [], []]);
   // It survives a reload of the data: lg:reload starts state.settings afresh and leaves state.setNav alone.
   const reload = main.slice(main.indexOf("document.addEventListener('lg:reload'"), main.indexOf('// The last line of defence'));
-  assert.ok(reload.includes("state.settings = { status: 'idle', data: null, message: '', clearing: false, editing: null };"));
+  assert.ok(reload.includes("state.settings = { status: 'idle', data: null, message: '', clearing: false, reset: null, editing: null };"));
   assert.equal(reload.includes('setNav'), false);
   // And it is kept in memory only.
   assert.equal(/store\.set\('set|localStorage|sessionStorage/.test(read('app/sections/settings.js')), false);
@@ -183,7 +183,7 @@ test('the chosen section is still in front after the data is loaded again, and a
   openSettings(p.state, 'rates');
   await p.show('settings');
   assert.ok(html().includes('id="setPane" data-section="rates"'));
-  p.state.settings = { status: 'idle', data: null, message: '', clearing: false, editing: null };
+  p.state.settings = { status: 'idle', data: null, message: '', clearing: false, reset: null, editing: null };
   await p.show('settings');
   assert.ok(html().includes('id="setPane" data-section="rates"') && html().includes('Latest rates'));
 });
