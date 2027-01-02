@@ -14,6 +14,7 @@ from sheets.client import read_tables
 from sync.pull import pull, pull_text
 from sync.run import run_sync
 from sync.verify import VerifyFailure, verify
+from tests.integration.conftest import MODULE_ROOT
 from tests.support import plain_sources
 
 
@@ -43,7 +44,8 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
         "boolean": "boolean",
     }
     found: dict[str, dict[str, str]] = {}
-    for table, column, data_type in query("SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public'"):
+    tables = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+    for table, column, data_type in query(f"SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN ({tables})"):
         # Small or not, a whole number is one.
         found.setdefault(table, {})[column] = "integer" if data_type == "smallint" else data_type
     assert set(found) == set(TABLES) | {"sync_state", "sync_checks", "reports", "sheet_positions", "change_log"}
@@ -314,6 +316,32 @@ def test_verify_fails_on_a_missing_transaction_a_wrong_count_and_a_wrong_balance
     with pytest.raises(VerifyFailure) as raised:
         verify(connect(), tables, balances)
     assert str(raised.value) == f"transactions {ledger.ids['tx']['adjustment']}: updated_at is 2026-11-19T12:00:18.000+00:00 in the sheet and missing in Postgres"
+
+
+def test_only_the_splits_of_live_transactions_count(connect, query, ledger):
+    tables = read_tables(ledger.sheet("base"))
+    pull(connect(), tables)
+    transaction = query("SELECT transaction_id::text FROM live_transaction_beneficiaries ORDER BY created_at, id LIMIT 1")[0][0]
+    held, live = (query(f"SELECT count(*) FROM {name}")[0][0] for name in ("transaction_beneficiaries", "live_transaction_beneficiaries"))
+    shares = query("SELECT count(*) FROM live_transaction_beneficiaries WHERE transaction_id = %s", (transaction,))[0][0]
+
+    # The splits of a deleted transaction stay, and nothing counts them.
+    query("UPDATE transactions SET deleted_at = now() WHERE id = %s", (transaction,))
+    with connect().cursor() as cursor:
+        assert store.row_counts(cursor)["transaction_beneficiaries"] == held
+        assert store.row_counts(cursor, live_only=True)["transaction_beneficiaries"] == store.window_counts(cursor, None)["transaction_beneficiaries"] == live - shares
+    # Verify counts both sides so: one split too few on a live transaction is a difference.
+    query("UPDATE transactions SET deleted_at = NULL WHERE id = %s", (transaction,))
+    query("UPDATE transaction_beneficiaries SET deleted_at = now() WHERE transaction_id = %s", (transaction,))
+    with pytest.raises(VerifyFailure, match=f"transaction_beneficiaries: the number of rows is {live} in the sheet and {live - shares} in Postgres"):
+        verify(connect(), tables, ledger.balances("base"))
+
+
+def test_what_counts_splits_reads_the_view():
+    # Only what copies, replaces or removes rows names the table itself.
+    for folder in ("views", "reports"):
+        for path in (MODULE_ROOT / folder).glob("*.py"):
+            assert "transaction_beneficiaries" not in path.read_text(encoding="utf-8").replace("live_transaction_beneficiaries", ""), path.name
 
 
 def test_a_whole_run_pulls_then_verifies_and_a_second_run_finds_nothing(connect, query, ledger):

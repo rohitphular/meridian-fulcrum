@@ -16,7 +16,7 @@ from psycopg2 import sql
 from psycopg2.extras import Json, execute_values
 
 from core.window import rate_keep_from
-from database.tables import ACCOUNTS, CHECKPOINTS, PAYEE_REFERENCES, RATES, SPLITS, TABLES, TRANSACTIONS, columns
+from database.tables import ACCOUNTS, CHECKPOINTS, LIVE_SPLITS, PAYEE_REFERENCES, RATES, SPLITS, TABLES, TRANSACTIONS, columns
 
 Row = dict[str, Any]
 
@@ -138,9 +138,10 @@ def sync_state(cursor: Any) -> dict[str, dict[str, Any]]:
 
 
 def row_counts(cursor: Any, live_only: bool = False) -> dict[str, int]:
+    """Rows per table. `live_only`: those not deleted, and of the splits those of a transaction that is not."""
     counts = {}
     for table in TABLES:
-        cursor.execute(sql.SQL("SELECT count(*) FROM {}" + (" WHERE deleted_at IS NULL" if live_only else "")).format(sql.Identifier(table)))
+        cursor.execute(sql.SQL("SELECT count(*) FROM {}" + (" WHERE deleted_at IS NULL" if live_only else "")).format(sql.Identifier(LIVE_SPLITS if live_only and table == SPLITS else table)))
         counts[table] = cursor.fetchone()[0]
     return counts
 
@@ -185,7 +186,7 @@ def transaction_stamps(cursor: Any, ids: list[str]) -> dict[str, datetime]:
 
 def window_counts(cursor: Any, cutoff: date | None) -> dict[str, int]:
     """Rows that are not deleted, per table, counting only what the sheet still holds of the pruned tables:
-    transactions on or after the cut-off, the beneficiary rows of those, and rates on or after it.
+    transactions on or after the cut-off, the splits of those that are live, and rates on or after it.
     With no cut-off nothing has left the sheet and every row counts. Checkpoints are not counted: the
     sheet keeps one per account and PostgreSQL keeps them all."""
     counts = row_counts(cursor, live_only=True)
@@ -194,12 +195,7 @@ def window_counts(cursor: Any, cutoff: date | None) -> dict[str, int]:
         return counts
     cursor.execute(sql.SQL("SELECT count(*) FROM {} WHERE deleted_at IS NULL AND occurred_at >= %s").format(sql.Identifier(TRANSACTIONS)), (cutoff,))
     counts[TRANSACTIONS] = cursor.fetchone()[0]
-    cursor.execute(
-        sql.SQL("SELECT count(*) FROM {splits} s JOIN {transactions} t ON t.id = s.transaction_id WHERE s.deleted_at IS NULL AND t.occurred_at >= %s").format(
-            splits=sql.Identifier(SPLITS), transactions=sql.Identifier(TRANSACTIONS)
-        ),
-        (cutoff,),
-    )
+    cursor.execute(sql.SQL("SELECT count(*) FROM {} WHERE occurred_at >= %s").format(sql.Identifier(LIVE_SPLITS)), (cutoff,))
     counts[SPLITS] = cursor.fetchone()[0]
     cursor.execute(sql.SQL("SELECT count(*) FROM {} WHERE deleted_at IS NULL AND rate_on >= %s").format(sql.Identifier(RATES)), (cutoff,))
     counts[RATES] = cursor.fetchone()[0]

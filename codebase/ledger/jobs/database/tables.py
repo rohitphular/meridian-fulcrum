@@ -197,6 +197,8 @@ TABLES: dict[str, dict[str, str]] = {
 
 TRANSACTIONS = "transactions"
 SPLITS = "transaction_beneficiaries"
+# The splits that count: not deleted, and of a transaction that is not (a view, migration 0022).
+LIVE_SPLITS = "live_transaction_beneficiaries"
 PAYEES = "payees"
 ACCOUNTS = "accounts"
 RATES = "exchange_rates"

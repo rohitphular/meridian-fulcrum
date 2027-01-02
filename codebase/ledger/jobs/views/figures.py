@@ -19,6 +19,7 @@ from typing import Any
 from psycopg2 import sql
 
 import database.store as store
+from database.tables import LIVE_SPLITS
 
 GOLD_CODE = "XAU"
 INDIAN_GROUPING = ("INR",)
@@ -293,7 +294,7 @@ def load(cursor: Any, today: date, display: str | None = None) -> Book:
     book.projects = {str(row["id"]): text_of(row["name"]) for row in _rows(cursor, "projects", ["id", "name"])}
     book.beneficiaries = _rows(cursor, "beneficiaries", ["beneficiary_key", "beneficiary_value", "relationship_key", "is_active"])
     # In the order written (the sheet stamps a split's rows a millisecond apart): the first part takes the rounding penny.
-    for row in _rows(cursor, "transaction_beneficiaries", ["transaction_id", "beneficiary_key", "share_percent"]):
+    for row in _rows(cursor, LIVE_SPLITS, ["transaction_id", "beneficiary_key", "share_percent"]):
         book.splits.setdefault(str(row["transaction_id"]), []).append({"beneficiary_key": text_of(row["beneficiary_key"]), "share_percent": number(row["share_percent"])})
     book.transactions = _text_ids(
         _rows(

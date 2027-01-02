@@ -185,8 +185,8 @@ def test_the_cut_off_is_the_date_the_sheets_live_checkpoints_carry_and_counts_st
         "account_checkpoints": rows,
         "payees": [{"id": "p", "deleted_at": None}],
     }
-    assert window_rows(tables, None) == {"transactions": 2, "transaction_beneficiaries": 3, "exchange_rates": 2, "payees": 1}
-    assert window_rows(tables, CUTOFF) == {"transactions": 1, "transaction_beneficiaries": 2, "exchange_rates": 1, "payees": 1}
+    assert window_rows(tables, None) == {"transactions": 2, "transaction_beneficiaries": 2, "exchange_rates": 2, "payees": 1}
+    assert window_rows(tables, CUTOFF) == {"transactions": 1, "transaction_beneficiaries": 1, "exchange_rates": 1, "payees": 1}
 
 
 def test_the_views_round_and_write_money_as_the_sheets_server_does():

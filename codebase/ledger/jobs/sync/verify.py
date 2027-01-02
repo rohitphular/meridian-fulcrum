@@ -42,14 +42,17 @@ def sheet_cutoff(checkpoints: list[Row]) -> date | None:
 
 
 def window_rows(tables: dict[str, list[Row]], cutoff: date | None) -> dict[str, int]:
-    """The sheet's side of store.window_counts: rows that are not deleted, per table, with the pruned
-    tabs counted from the cut-off on."""
+    """The sheet's side of store.window_counts: rows that are not deleted, per table (of the splits, those of
+    a transaction that is not), with the pruned tabs counted from the cut-off on."""
     counts = {table: len(live(rows)) for table, rows in tables.items() if table != CHECKPOINTS}
+    kept = {row["id"] for row in live(tables[TRANSACTIONS])}
+    splits = [row["transaction_id"] for row in live(tables[SPLITS]) if row["transaction_id"] in kept]
+    counts[SPLITS] = len(splits)
     if cutoff is None:
         return counts
     inside = {row["id"] for row in tables[TRANSACTIONS] if row["occurred_at"] is not None and row["occurred_at"].date() >= cutoff}
     counts[TRANSACTIONS] = sum(1 for row in live(tables[TRANSACTIONS]) if row["id"] in inside)
-    counts[SPLITS] = sum(1 for row in live(tables[SPLITS]) if row["transaction_id"] in inside)
+    counts[SPLITS] = sum(1 for transaction in splits if transaction in inside)
     counts[RATES] = sum(1 for row in live(tables[RATES]) if row["rate_on"] is not None and row["rate_on"] >= cutoff)
     return counts
 

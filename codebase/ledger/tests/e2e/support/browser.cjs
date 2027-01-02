@@ -254,6 +254,8 @@ class Page {
     await this.send('Emulation.setTouchEmulationEnabled', { enabled: mobile });
     // (A blank tab has no viewport of its own to take the phone's width.)
     await this.waitFor(`innerWidth === ${width} || location.href === 'about:blank'`, { message: `the window to be ${width} wide` });
+    // The page hears of its new size with the next frame it draws, and lays its rows out again then.
+    await this.eval('new Promise(done => { setTimeout(done, 300, true); requestAnimationFrame(() => requestAnimationFrame(() => done(true))); })');
   }
 
   // Chrome's own phone emulation (the release test): a press is a tap of a finger, and the page is told it is a phone.
