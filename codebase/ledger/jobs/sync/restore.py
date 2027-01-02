@@ -73,7 +73,7 @@ def cell(value: Any, kind: str) -> Cell:
         return ""
     if kind == "boolean":
         return bool(value)
-    if kind in ("money", "rate", "number"):
+    if kind in ("money", "rate", "number", "whole"):
         number = Decimal(value)
         return int(number) if number == number.to_integral_value() else float(number)
     if kind == "date":

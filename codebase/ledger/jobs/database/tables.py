@@ -7,7 +7,8 @@ sheet cell is read and what it is in PostgreSQL:
     text     text
     money    numeric(18,2)
     rate     numeric(20,8)
-    number   numeric                      a count, a percentage, a sort order
+    number   numeric                      a percentage, a sort order
+    whole    smallint or integer          a count, a day of the month, a year (the rules refuse a fraction first)
     date     date                         a calendar day
     utc      timestamptz                  an instant, written by the server in UTC
     wall     timestamp without time zone  a local date-time that travels with its own timezone column
@@ -40,14 +41,14 @@ TABLES: dict[str, dict[str, str]] = {
         "is_active": "boolean",
         "icon": "text",
     },
-    "currencies": {"currency_code": "text", "currency_value": "text", "symbol": "text", "decimals": "number", "is_active": "boolean"},
+    "currencies": {"currency_code": "text", "currency_value": "text", "symbol": "text", "decimals": "whole", "is_active": "boolean"},
     "beneficiaries": {
         "beneficiary_key": "text",
         "beneficiary_value": "text",
         "relationship_key": "text",
         "is_dependent": "boolean",
         "is_household": "boolean",
-        "birth_year": "number",
+        "birth_year": "whole",
         "sort_order": "number",
         "is_active": "boolean",
         "notes": "text",
@@ -84,9 +85,9 @@ TABLES: dict[str, dict[str, str]] = {
         "interest_rate": "number",
         "rate_type": "text",
         "credit_limit": "money",
-        "statement_day": "number",
+        "statement_day": "whole",
         "original_principal": "money",
-        "term_months": "number",
+        "term_months": "whole",
         "end_on": "date",
         "linked_account_id": "uuid",
     },
@@ -135,9 +136,9 @@ TABLES: dict[str, dict[str, str]] = {
         "to_account_id": "uuid",
         "amount": "money",
         "frequency": "text",
-        "day_of_month": "number",
-        "day_of_week": "number",
-        "month_of_year": "number",
+        "day_of_month": "whole",
+        "day_of_week": "whole",
+        "month_of_year": "whole",
         "start_on": "date",
         "end_on": "date",
         "payee_id": "uuid",

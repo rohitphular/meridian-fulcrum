@@ -73,9 +73,9 @@ amount, account number, PIN or key.
 | 61 | The database answers on this Mac only, not on the whole network (`infrastructure/postgres/docker-compose.yml`). In force once the container is made again, which the owner does | Database review, 2 January 2027 | File done; restart by the owner |
 | 62 | Backups hold the whole database, its rules and migration history too; one command proves that a copy can be put back, another puts it back | Database review, 2 January 2027 | Done |
 | 63 | One list of rules for every tab: a sync names each row that breaks one before it writes, and the sheet check covers the same tabs | Database review, 2 January 2027 | Done, 1.9 |
-| 64 | Postgres: what must have a value has to have one (NOT NULL) | Database review, 2 January 2027 | Open |
-| 65 | Postgres: values it may not hold are refused (CHECK): amounts, shares, days, lists of words; counts and days as whole numbers | Database review, 2 January 2027 | Open |
-| 66 | Postgres: what the app keeps unique is unique there too: budget periods, valuations, reconciliations, open goals, scopes, request ids, import refs | Database review, 2 January 2027 | Open |
+| 64 | Postgres: what must have a value has to have one (NOT NULL) | Database review, 2 January 2027 | Done |
+| 65 | Postgres: values it may not hold are refused (CHECK): amounts, shares, days, lists of words; counts and days as whole numbers | Database review, 2 January 2027 | Done |
+| 66 | Postgres: what the app keeps unique is unique there too: budget periods, valuations, reconciliations, open goals, scopes, request ids; not import refs, which may be used again | Database review, 2 January 2027 | Done |
 | 67 | Recurring: skipped days and "not this one" as rows of their own, not lists in one cell | Database review, 2 January 2027 | Open |
 | 68 | Owed: what came back in a table of its own, apart from what is owed | Database review, 2 January 2027 | Open |
 | 69 | Categories, account types and scopes: each name in one place, in parent lists | Database review, 2 January 2027 | Open |

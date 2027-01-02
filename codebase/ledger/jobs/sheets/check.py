@@ -16,7 +16,7 @@ from typing import Any
 
 from py_logging import get_logger
 
-from database.rules import RULES, needs, refuses
+from database.rules import RULES, needs
 from database.tables import SPLITS, TABLES, TRANSACTIONS
 from sheets.rows import Row, SheetRowError, Tables, live
 
@@ -101,11 +101,11 @@ def check_rows(table: str, rows: list[tuple[int, Row]]) -> list[Problem]:
     """What is wrong with the rows of one tab, each looked at alone."""
     found = []
     for at, row in rows:
-        found += [Problem(table, at, column, f"{column} is empty", refuses(table)) for column in needs(table) if row[column] is None]
+        found += [Problem(table, at, column, f"{column} is empty", True) for column in needs(table) if row[column] is None]
         for rule in RULES[table].get("checks", []):
             what = breaks(rule, row)
             if what is not None:
-                found.append(Problem(table, at, rule[2], what, refuses(table)))
+                found.append(Problem(table, at, rule[2], what, True))
     return found
 
 
@@ -144,8 +144,8 @@ def check(tables: Tables, elsewhere: Callable[[str, list[str], str], dict[tuple[
             for at, row in named:
                 if row[column] not in known:
                     note(table, at, column, f"{column} is not in {target}", True)
-        for name, columns, which in rules.get("unique", []):
-            _repeats(note, table, columns, among(rows, which), kept(table, columns, which) if rows else {}, refuses(table, name))
+        for _, columns, which in rules.get("unique", []):
+            _repeats(note, table, columns, among(rows, which), kept(table, columns, which) if rows else {}, True)
         if "overlap" in rules:
             _overlaps(note, table, rules["overlap"], among(rows, "live"))
     _counted_twice(note, tables)
@@ -177,7 +177,7 @@ def _overlaps(note: Note, table: str, rule: list[str], rows: list[tuple[int, Row
         before = last.get(row[column])
         # A period that starts on the same day as another is already a repeat.
         if before is not None and row[start] <= before[0]:
-            note(table, at, start, f"{start} is inside the period of row {before[1]}", refuses(table))
+            note(table, at, start, f"{start} is inside the period of row {before[1]}", True)
         ends = date.max if row[end] is None else row[end]
         if before is None or ends > before[0]:
             last[row[column]] = (ends, at)

@@ -6,16 +6,17 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import uuid4
 
 import pytest
 
-from database.rules import RULES
+from database.rules import RULES, needs
 from database.tables import TABLES
 from sheets.check import check
 from sheets.client import read_tables
 from sync.run import Sources, run_sync
-from tests.integration.conftest import stand_in
+from tests.integration.conftest import database, psycopg2, stand_in
 from tests.rule_cases import breaking, cases
 from tests.support import no_rates
 
@@ -160,3 +161,97 @@ def test_rows_only_postgres_still_has_can_be_named_and_can_be_repeated(live, con
     live.control(op="cell", tab="exchange_rates", id=rate["id"], column="id", value=str(uuid4()))
     steps = run_sync(sources)
     assert steps[0]["status"] == "failed" and "are the same as on a row only Postgres still has" in steps[0]["text"]
+
+
+# ── PostgreSQL itself ─────────────────────────────────────────────────────────
+
+
+@pytest.fixture(scope="module")
+def copied(book, postgres_cluster):
+    """A database with the whole book in it, and what runs one statement in a transaction that is always undone."""
+    with database(postgres_cluster) as connect:
+        steps = run_sync(Sources(connect=connect, sheet=book.sheet, backend=book.backend, rates=no_rates, now=lambda: book.now))
+        assert [step["status"] for step in steps[:2]] == ["done", "done"], steps
+        connection = connect()
+
+        def refused(statement: str, parameters: tuple) -> Any:
+            """What PostgreSQL says of a change by the time it would be kept; None when it takes it."""
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute(statement, parameters)
+                    cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+                return None
+            except psycopg2.Error as error:
+                return error.diag
+            finally:
+                connection.rollback()
+
+        def rows(statement: str, parameters: tuple = ()) -> list[tuple]:
+            with connection.cursor() as cursor:
+                cursor.execute(statement, parameters)
+                found = cursor.fetchall()
+            connection.rollback()
+            return found
+
+        yield refused, rows
+
+
+@pytest.mark.parametrize(("table", "name", "rule"), cases(), ids=lambda value: value if isinstance(value, str) else "")
+def test_postgres_refuses_what_the_rules_refuse(copied, table, name, rule):
+    refused, rows = copied
+    names = [column for (column,) in rows("SELECT column_name FROM information_schema.columns WHERE table_name = %s", (table,))]
+    (found,) = rows(f"SELECT {', '.join(f'{column}::text' for column in names)} FROM {table} WHERE deleted_at IS NULL ORDER BY created_at, id LIMIT 1")
+    row = dict(zip(names, found, strict=True))
+    change = {name: None} if rule is None else breaking(rule, row)
+    said = refused(f"UPDATE {table} SET {', '.join(f'{column} = %s' for column in change)} WHERE id = %s", (*change.values(), row["id"]))
+    if rule is None:
+        assert (said.column_name, said.table_name) == (name, table)
+    elif rule[1] in ("whole", "places"):
+        # PostgreSQL would round these: the job refuses them before it is asked.
+        assert said is None or said.constraint_name is not None
+    else:
+        assert said is not None and said.table_name == table
+        broken = {f"ck_{table}_{other[0]}" for other in RULES[table]["checks"] if change.keys() & {other[2], *(part for part in other[3:] if isinstance(part, str))}}
+        assert said.constraint_name in broken, said.constraint_name
+
+
+def test_postgres_has_exactly_these_rules(copied):
+    _, rows = copied
+    checks = {name for (name,) in rows("SELECT conname FROM pg_constraint WHERE contype = 'c' AND connamespace = 'public'::regnamespace")}
+    assert checks == {f"ck_{table}_{rule[0]}" for table in RULES for rule in RULES[table].get("checks", []) if rule[1] not in ("whole", "places")}
+    required = set(rows("SELECT table_name::text, column_name::text FROM information_schema.columns WHERE table_schema = 'public' AND is_nullable = 'NO'"))
+    assert {(table, column) for table, column in required if table in RULES} == {(table, column) for table in RULES for column in [*needs(table), "id", "updated_at"]}
+    once = {name[3:] for (name,) in rows("SELECT conname FROM pg_constraint WHERE contype IN ('u', 'x') AND connamespace = 'public'::regnamespace")}
+    once |= {name[3:] for (name,) in rows("SELECT indexname FROM pg_indexes WHERE indexname LIKE 'uq\\_%%'")}
+    assert once == {f"{table}_{rule[0]}" for table in RULES for rule in RULES[table].get("unique", [])} - {"budgets_subcategory_start"} | {"budgets_one_at_a_time"}
+    refs = {
+        (table, column, target)
+        for table, column, target in rows(
+            """SELECT c.conrelid::regclass::text, a.attname::text, c.confrelid::regclass::text FROM pg_constraint c
+           JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) WHERE c.contype = 'f'"""
+        )
+    }
+    assert refs == {(table, column, target[0]) for table in RULES for column, target in RULES[table].get("refs", {}).items()}
+
+
+@pytest.mark.parametrize(("table", "unique"), [(table, unique) for table in RULES for unique in RULES[table].get("unique", [])], ids=lambda value: value if isinstance(value, str) else value[0])
+def test_postgres_refuses_a_repeat_and_takes_one_that_is_deleted(copied, table, unique):
+    refused, rows = copied
+    _, columns, among = unique
+    names = [column for (column,) in rows("SELECT column_name FROM information_schema.columns WHERE table_name = %s", (table,)) if column not in ("id", "deleted_at")]
+    full = " AND ".join(f"{column} IS NOT NULL" for column in columns)
+    again = f"INSERT INTO {table} (id, deleted_at, {', '.join(names)}) SELECT gen_random_uuid(), %s, {', '.join(names)} FROM {table} WHERE deleted_at IS NULL AND {full} LIMIT 1"
+    live = refused(again, (None,))
+    assert live is not None and live.table_name == table and live.constraint_name[:3] in ("uq_", "ex_")
+    assert (refused(again, ("2026-10-20T10:00:00Z",)) is None) is (among != "all")
+
+
+def test_a_budget_shortened_and_the_next_one_begun_arrive_together(copied, postgres_cluster):
+    """The order the rows come in does not matter; what is left at the end does."""
+    refused, rows = copied
+    (budget,) = rows("SELECT id::text FROM budgets WHERE deleted_at IS NULL LIMIT 1")[0]
+    after = """INSERT INTO budgets (id, created_at, updated_at, subcategory_key, amount, currency_code, start_month)
+               SELECT gen_random_uuid(), now(), now(), subcategory_key, 200, currency_code, '2027-03-01' FROM budgets WHERE id = %s"""
+    assert refused(after, (budget,)).constraint_name == "ex_budgets_one_at_a_time"
+    assert refused(after + "; UPDATE budgets SET end_month = '2027-02-01' WHERE id = %s", (budget, budget)) is None
+    assert refused(after + "; UPDATE budgets SET end_month = '2027-03-01' WHERE id = %s", (budget, budget)).constraint_name == "ex_budgets_one_at_a_time"

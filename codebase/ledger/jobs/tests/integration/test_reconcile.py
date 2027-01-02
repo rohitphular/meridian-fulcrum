@@ -11,6 +11,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+from database.rules import needs
 from database.tables import ACCOUNTS, TABLES, columns
 from sync.reset import CONFIRM_TEXT as RESET_WORDS
 from sync.reset import EMPTIED, reset
@@ -72,8 +73,8 @@ def test_migration_0008_makes_the_table_with_its_keys_and_can_be_run_again(conne
     }
     assert query("SELECT numeric_precision, numeric_scale FROM information_schema.columns WHERE table_name = %s AND column_name = 'statement_balance'", (TABLE,)) == [(18, 2)]
     nullable = dict(query("SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name = %s", (TABLE,)))
-    assert {name for name, value in nullable.items() if value == "NO"} == {"id", "updated_at"}
-    keys = query("SELECT conname, contype::text, condeferrable, condeferred FROM pg_constraint WHERE conrelid = %s::regclass ORDER BY conname", (TABLE,))
+    assert {name for name, value in nullable.items() if value == "NO"} == {"id", "updated_at", *needs(TABLE)}
+    keys = query("SELECT conname, contype::text, condeferrable, condeferred FROM pg_constraint WHERE conrelid = %s::regclass AND contype IN ('p', 'f') ORDER BY conname", (TABLE,))
     assert keys == [("fk_reconciliations_account", "f", True, True), ("fk_reconciliations_currency", "f", True, True), ("pk_reconciliations", "p", False, False)]
     assert query("SELECT indexdef FROM pg_indexes WHERE indexname = 'idx_reconciliations_account_date'")[0][0].endswith("(account_id, statement_date)")
 
@@ -81,7 +82,11 @@ def test_migration_0008_makes_the_table_with_its_keys_and_can_be_run_again(conne
     spec = importlib.util.spec_from_file_location("ledger_jobs_migration_0008_again", MIGRATION)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    query("INSERT INTO reconciliations (id, updated_at, statement_date, statement_balance) VALUES ('00000000-0000-4000-8000-000000000001', now(), '2026-09-30', 12.34)")
+    query(
+        """SET session_replication_role = replica;
+           INSERT INTO reconciliations (id, created_at, updated_at, account_id, statement_date, statement_balance, currency_code)
+           VALUES ('00000000-0000-4000-8000-000000000001', now(), now(), '00000000-0000-4000-8000-0000000000aa', '2026-09-30', 12.34, 'GBP')"""
+    )
     connection = connect()
     try:
         module.upgrade(connection)

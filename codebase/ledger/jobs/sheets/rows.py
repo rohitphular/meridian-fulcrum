@@ -31,6 +31,7 @@ _EXPECTED = {
     "money": "an amount with at most 2 decimal places",
     "rate": "a rate with at most 8 decimal places",
     "number": "a number",
+    "whole": "a number",
     "date": "a day (yyyy-MM-dd)",
     "utc": "a date-time with its UTC offset",
     "wall": "a local date-time (yyyy-MM-ddTHH:mm:ss)",
@@ -196,7 +197,7 @@ def parse_cell(value: Any, kind: str, timezone: str) -> Any:
         return parse_uuid(value)
     if kind in _PLACES:
         return parse_fixed(value, kind)
-    if kind == "number":
+    if kind in ("number", "whole"):
         return parse_decimal(value)
     if kind == "boolean":
         return parse_boolean(value)

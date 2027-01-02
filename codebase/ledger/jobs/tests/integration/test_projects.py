@@ -55,8 +55,11 @@ def test_migration_0012_can_be_run_again_over_rows(connect, query):
     spec = importlib.util.spec_from_file_location("ledger_jobs_migration_0012_again", MIGRATION)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    query("INSERT INTO projects (id, updated_at, name, notes) VALUES ('00000000-0000-4000-8000-000000000001', now(), 'Kept', 'All of it')")
-    query("INSERT INTO payees (id, updated_at, name, project_id) VALUES ('00000000-0000-4000-8000-000000000002', now(), 'Builder', '00000000-0000-4000-8000-000000000001')")
+    query("INSERT INTO projects (id, created_at, updated_at, name, type_key, notes) VALUES ('00000000-0000-4000-8000-000000000001', now(), now(), 'Kept', 'trip', 'All of it')")
+    query(
+        "INSERT INTO payees (id, created_at, updated_at, name, is_active, project_id) "
+        "VALUES ('00000000-0000-4000-8000-000000000002', now(), now(), 'Builder', TRUE, '00000000-0000-4000-8000-000000000001')"
+    )
     connection = connect()
     try:
         module.upgrade(connection)

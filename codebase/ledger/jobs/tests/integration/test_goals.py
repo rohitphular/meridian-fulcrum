@@ -11,6 +11,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+from database.rules import needs
 from database.tables import ACCOUNTS, TABLES, columns
 from sync.reset import CONFIRM_TEXT as RESET_WORDS
 from sync.reset import EMPTIED, reset
@@ -96,8 +97,8 @@ def test_migration_0009_makes_the_table_with_its_keys_and_can_be_run_again(conne
     scales = query("SELECT column_name, numeric_precision, numeric_scale FROM information_schema.columns WHERE table_name = %s AND data_type = 'numeric' ORDER BY column_name", (TABLE,))
     assert scales == [("start_amount", 18, 2), ("target_amount", 18, 2)]
     nullable = dict(query("SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name = %s", (TABLE,)))
-    assert {name for name, value in nullable.items() if value == "NO"} == {"id", "updated_at"}
-    keys = query("SELECT conname, contype::text, condeferrable, condeferred FROM pg_constraint WHERE conrelid = %s::regclass ORDER BY conname", (TABLE,))
+    assert {name for name, value in nullable.items() if value == "NO"} == {"id", "updated_at", *needs(TABLE)}
+    keys = query("SELECT conname, contype::text, condeferrable, condeferred FROM pg_constraint WHERE conrelid = %s::regclass AND contype IN ('p', 'f') ORDER BY conname", (TABLE,))
     assert keys == [("fk_goals_account", "f", True, True), ("fk_goals_currency", "f", True, True), ("pk_goals", "p", False, False)]
     assert query("SELECT indexdef FROM pg_indexes WHERE indexname = 'idx_goals_account'")[0][0].endswith("(account_id)")
 
@@ -105,7 +106,11 @@ def test_migration_0009_makes_the_table_with_its_keys_and_can_be_run_again(conne
     spec = importlib.util.spec_from_file_location("ledger_jobs_migration_0009_again", MIGRATION)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    query("INSERT INTO goals (id, updated_at, name, target_amount) VALUES ('00000000-0000-4000-8000-000000000001', now(), 'Kept', 12.34)")
+    query(
+        """SET session_replication_role = replica;
+           INSERT INTO goals (id, created_at, updated_at, name, kind, account_id, target_amount, start_amount, currency_code)
+           VALUES ('00000000-0000-4000-8000-000000000001', now(), now(), 'Kept', 'save', '00000000-0000-4000-8000-0000000000aa', 12.34, 0, 'GBP')"""
+    )
     connection = connect()
     try:
         module.upgrade(connection)

@@ -93,6 +93,8 @@ def _failure_text(error: Exception) -> str:
     diag = getattr(error, "diag", None)
     if diag is not None and getattr(diag, "constraint_name", None):
         return f"Postgres refused a row in {diag.table_name}: it breaks the rule {diag.constraint_name}. Nothing was copied."
+    if diag is not None and getattr(diag, "column_name", None):
+        return f"Postgres refused a row in {diag.table_name}: {diag.column_name} is empty. Nothing was copied."
     return "It could not be completed, and nothing was changed. The job's log has the reason."
 
 

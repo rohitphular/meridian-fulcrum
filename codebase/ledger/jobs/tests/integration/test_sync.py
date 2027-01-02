@@ -36,6 +36,7 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
         "money": "numeric",
         "rate": "numeric",
         "number": "numeric",
+        "whole": "integer",
         "date": "date",
         "utc": "timestamp with time zone",
         "wall": "timestamp without time zone",
@@ -43,7 +44,8 @@ def test_the_migration_makes_every_table_with_the_sheets_columns_and_types(query
     }
     found: dict[str, dict[str, str]] = {}
     for table, column, data_type in query("SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public'"):
-        found.setdefault(table, {})[column] = data_type
+        # Small or not, a whole number is one.
+        found.setdefault(table, {})[column] = "integer" if data_type == "smallint" else data_type
     assert set(found) == set(TABLES) | {"sync_state", "sync_checks", "reports", "sheet_positions"}
     assert found["sheet_positions"] == {"table_name": "text", "row_id": "uuid", "position": "integer"}
     assert found["reports"] == {"report_key": "text", "period": "text", "generated_at": "timestamp with time zone", "payload": "jsonb"}
@@ -83,9 +85,8 @@ def test_every_foreign_key_is_deferred_and_the_soft_delete_keys_are_partial(quer
         "transaction_beneficiaries",
     }
     partial = dict(query("SELECT indexname, indexdef FROM pg_indexes WHERE indexdef LIKE '%UNIQUE%' AND indexdef LIKE '%WHERE%'"))
-    assert set(partial) == {"uq_exchange_rates_day_currency", "uq_settings_key", "uq_budgets_subcategory_start", "uq_transaction_beneficiaries_live"}
+    assert set(partial) == {"uq_exchange_rates_day_currency", "uq_settings_key", "uq_transaction_beneficiaries_live"}
     assert "(transaction_id, beneficiary_key) WHERE (deleted_at IS NULL)" in partial["uq_transaction_beneficiaries_live"]
-    assert "(subcategory_key, start_month) WHERE (deleted_at IS NULL)" in partial["uq_budgets_subcategory_start"]
     unique = {name for (name,) in query("SELECT conname FROM pg_constraint WHERE contype = 'u' AND connamespace = 'public'::regnamespace")}
     assert unique == {"uq_account_types_subtype_key", "uq_categories_subcategory_key", "uq_currencies_currency_code", "uq_beneficiaries_beneficiary_key"}
 
@@ -170,7 +171,11 @@ def test_a_changed_transactions_split_is_replaced_as_a_set(connect, query, ledge
     groceries = ledger.ids["tx"]["groceries"]
     _pull(connect, ledger, "deleted")
     # A row PostgreSQL has for this transaction that the sheet does not.
-    query("INSERT INTO transaction_beneficiaries (transaction_id, beneficiary_key, share_percent, id, updated_at, deleted_at) VALUES (%s, 'aryan', 1, gen_random_uuid(), now(), now())", (groceries,))
+    query(
+        "INSERT INTO transaction_beneficiaries (transaction_id, beneficiary_key, share_percent, id, created_at, updated_at, deleted_at) "
+        "VALUES (%s, 'aryan', 1, gen_random_uuid(), now(), now(), now())",
+        (groceries,),
+    )
     _pull(connect, ledger, "split_changed")
     sheet_rows = [row for row in read_tables(ledger.sheet("split_changed"))["transaction_beneficiaries"] if row["transaction_id"] == groceries]
     assert query("SELECT count(*) FROM transaction_beneficiaries WHERE transaction_id = %s", (groceries,)) == [(len(sheet_rows),)] == [(4,)]
@@ -183,8 +188,8 @@ def test_a_payee_merged_in_the_sheet_is_named_by_no_transaction_in_postgres(conn
     assert query("SELECT count(*) FROM recurring_transactions WHERE payee_id = %s", (merged,)) == [(1,)]
     # An older transaction that only PostgreSQL holds: the sheet no longer has its row to repoint.
     query(
-        """INSERT INTO transactions (occurred_at, subcategory_key, from_account_id, from_amount, payee_id, id, updated_at)
-           VALUES ('2025-01-05T10:00', 'groceries', %s, 9.99, %s, gen_random_uuid(), now())""",
+        """INSERT INTO transactions (occurred_at, timezone, subcategory_key, from_account_id, from_amount, payee_id, id, created_at, updated_at)
+           VALUES ('2025-01-05T10:00', 'Europe/London', 'groceries', %s, 9.99, %s, gen_random_uuid(), now(), now())""",
         (ledger.ids["bank"], merged),
     )
     moved = _pull(connect, ledger, "merged")

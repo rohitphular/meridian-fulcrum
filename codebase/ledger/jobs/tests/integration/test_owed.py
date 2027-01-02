@@ -45,7 +45,7 @@ def test_the_job_knows_the_tab_and_pulls_it_after_the_transactions(live):
 def test_migration_0015_keeps_what_the_table_holds_when_it_is_run_again(connect, query):
     keys = query("SELECT conname, condeferrable, condeferred FROM pg_constraint WHERE conrelid = 'owed'::regclass ORDER BY conname")
     assert keys == [("fk_owed_currency", True, True), ("fk_owed_repays", True, True), ("pk_owed", False, False)]
-    query("INSERT INTO owed (id, updated_at, person, amount) VALUES ('00000000-0000-4000-8000-000000000001', now(), 'Kept', 12.34)")
+    query("INSERT INTO owed (id, created_at, updated_at, person, amount) VALUES ('00000000-0000-4000-8000-000000000001', now(), now(), 'Kept', 12.34)")
     spec = importlib.util.spec_from_file_location("ledger_jobs_migration_0015_again", MIGRATION)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

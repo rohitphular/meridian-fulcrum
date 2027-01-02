@@ -1428,7 +1428,16 @@ together by breaking every rule once and comparing what each side says.
   since they are copied too.
 - History that has left the sheet counts: a row may name it, and may not repeat it.
 
-A new rule goes in both files and in a migration.
+PostgreSQL refuses the same things itself (migration 0016, rows 64 to 66): `NOT NULL`, a check
+`ck_<table>_<rule>`, or `ex_<table>_<rule>` for what may be there only once among the rows not deleted.
+Those last are looked at when the sync commits, so a budget can be shortened and the next one begun in
+any order. Two things are left out because the app repeats them on purpose: `transactions.request_id`
+(**Confirm all** and an import write several with one id) and `transactions.import_ref` (a Ref is free
+to use again once the transaction that had it has left the sheet). Names of payees, projects and open
+accounts are compared only by the app and the sync, which both ignore accents and capitals.
+
+A new rule goes in both files and in a migration; `tests/integration/test_rules.py` breaks it in all
+three places.
 
 ### A sync failed halfway
 

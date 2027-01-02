@@ -15,6 +15,10 @@ Per table:
     overlap  [name, column, from, to]: the periods of one column's live rows do not run into each other
 
 Needs and checks hold for deleted rows too: they are copied like any other.
+
+Left out on purpose: transactions.request_id (Confirm all and an import write several with one id), and
+transactions.import_ref (a Ref somebody types is theirs to use again once the transaction that had it has
+left the sheet, where the import would look for it). One set of terms per account is only reported.
 """
 
 from __future__ import annotations
@@ -188,25 +192,6 @@ RULES: dict[str, Rules] = {
     },
     "owed": {"refs": {"repays_id": ["owed", "id"], "currency_code": ["currencies", "currency_code"]}},
 }
-
-# The unique rules PostgreSQL has had since the start. The others, the needs and the checks are only
-# reported until the migration that makes PostgreSQL refuse them too.
-_FIRST_UNIQUE = {
-    ("account_types", "subtype_key"),
-    ("categories", "subcategory_key"),
-    ("currencies", "currency_code"),
-    ("beneficiaries", "beneficiary_key"),
-    ("exchange_rates", "day_currency"),
-    ("settings", "key"),
-    ("budgets", "subcategory_start"),
-    ("transaction_beneficiaries", "live"),
-}
-REFUSED_BY_POSTGRES = False
-
-
-def refuses(table: str, unique: str = "") -> bool:
-    """Whether PostgreSQL would refuse a row that breaks a rule of this table: a unique one when named, otherwise a need or a check."""
-    return REFUSED_BY_POSTGRES or (table, unique) in _FIRST_UNIQUE
 
 
 def needs(table: str) -> list[str]:
