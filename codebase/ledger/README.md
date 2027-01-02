@@ -1389,7 +1389,7 @@ written in this repository; these are the names.
 | `LEDGER_DEV_KEY` | Optional. The developer's read-only key: lets `make ledger-dev-read` read from the backend without a sign-in. It reaches no action that writes. Made by `make ledger-dev-key` (kept in `codebase/ledger/.dev-key`, which git ignores). Delete the property to switch it off |
 | `LEDGER_RESET_ALLOWED` | Set to `yes` only to arm one reset (see *Going live*); the reset removes it |
 | `LEDGER_RESTORE_ALLOWED` | Set to `yes` only to arm one restore of the sheet from Postgres (see *Recovery*); the restore removes it |
-| `DATA_VERSION`, `RATES_TRIGGER_INSTALLED`, `LEDGER_LAST_RESET`, `LEDGER_FACTORY_RESET`, `LEDGER_COLUMN_ORDER` | Written by the backend itself. Do not set them by hand |
+| `DATA_VERSION`, `RATES_TRIGGER_INSTALLED`, `LEDGER_LAST_RESET`, `LEDGER_FACTORY_RESET`, `LEDGER_COLUMN_ORDER`, `LEDGER_OLD_TABS_REMOVED` | Written by the backend itself. Do not set them by hand |
 
 **Environment variables** of the job (`infrastructure/.env.prod`, read by `jobs/cicd/start-up.sh`):
 
@@ -1481,6 +1481,9 @@ list and the table to each other. Nothing reads or writes by position. In the sh
 moved still works. In Postgres, migration `0025` makes each table again. `make ledger-dev-read READ=check_columns`
 names every tab that is out of order: run it after a release that changes a column. The logs (`audit_access`,
 `client_errors`) and `older_transactions` keep the order they have.
+
+1.15 removes the seven tabs nothing here reads, left by the old app and by trials, once (`removeOldTabs_`): each by its
+name, and only while it holds the rows it held when the owner agreed.
 
 Since 1.13 an account's terms keep their history (row 70). A set of terms is in force from `valid_from` up to,
 not including, `valid_until` (empty: still in force), and Postgres refuses two sets of one account at once

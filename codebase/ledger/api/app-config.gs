@@ -3,7 +3,7 @@
 // Sheet names live here and nowhere else.
 // =============================================================================
 
-const APP_VERSION     = '1.14';
+const APP_VERSION     = '1.15';
 const APP_ENVIRONMENT = 'prod';   // there is one environment
 
 // Every table carries these four columns around its own: the id first, the
@@ -16,6 +16,9 @@ const SYNC_COLUMNS = ['id'].concat(TIME_COLUMNS);
 // try that left a tab out of order. Raise the mark when an order changes.
 const COLUMN_ORDER_PROPERTY = 'LEDGER_COLUMN_ORDER';
 const COLUMN_ORDER          = '1.14';
+// Script Property set once the tabs nothing uses have been removed
+// (removeOldTabs_ in app-upgrade.gs): nothing is ever removed again.
+const OLD_TABS_PROPERTY = 'LEDGER_OLD_TABS_REMOVED';
 
 // Columns that hold what a person typed, or a key made from it, in any tab.
 // Every string written to one is stored as text exactly as typed: Sheets would

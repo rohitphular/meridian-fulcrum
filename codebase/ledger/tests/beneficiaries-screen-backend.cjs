@@ -248,7 +248,7 @@ test('the answer is kept, made from the tabs its plan names, and worked out agai
 test('Settings no longer has People, and a link to the old one names the screen it is now', () => {
   const s = setup();
   const data = plain(s.runtime.get({ action: 'view_settings' }).data);
-  assert.deepEqual(data.sections.map(section => section.label), ['Show amounts in', 'Everyday accounts', 'Payday', 'Exchange rates', 'My quotes', 'Copy to my database', 'Ledger 1.14']);
+  assert.deepEqual(data.sections.map(section => section.label), ['Show amounts in', 'Everyday accounts', 'Payday', 'Exchange rates', 'My quotes', 'Copy to my database', 'Ledger 1.15']);
   assert.equal(data.moved.people, 'beneficiaries');
   assert.equal(data.sections.some(section => section.cards.includes('beneficiaries')), false);
 });
@@ -328,8 +328,8 @@ test('with no spending in the period the view says so plainly; a period or view 
 });
 
 test('the version is 0.54, in the backend, the page and the worker', () => {
-  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '1\.14';/);
-  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.14';/);
-  assert.match(read('app/sw.js'), /const VERSION = '1\.14';/);
-  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.14');
+  assert.match(read('api/app-config.gs'), /const APP_VERSION {5}= '1\.15';/);
+  assert.match(read('app/index.html'), /var LEDGER_VERSION = '1\.15';/);
+  assert.match(read('app/sw.js'), /const VERSION = '1\.15';/);
+  assert.equal(gasRuntime().get({ action: 'ping' }).data.version, '1.15');
 });

@@ -86,7 +86,7 @@ amount, account number, PIN or key.
 | 74 | The sync works with only the rights it needs (database roles). A separate login needs a password, so that part is the owner's | Database review, 2 January 2027 | Done, the job only. A separate login is the owner's |
 | 75 | One view of the splits of live transactions, used by everything that counts them | Database review, 2 January 2027 | Done, the job only |
 | 76 | Tables and unclear columns described in the database itself | Database review, 2 January 2027 | Done, the job only |
-| 77 | Columns in a logical order in every tab and table, `id` first and the three times last; the tabs nothing uses removed | Owner, 2 January 2027 | Order built, 1.14, not released. The tabs wait for the owner's yes to each name |
+| 77 | Columns in a logical order in every tab and table, `id` first and the three times last; the tabs nothing uses removed | Owner, 2 January 2027 | Done, 1.14 (order) and 1.15 (tabs) |
 
 Order to build 50 to 60, each step released and tested alone: 58; 54, 50; 53, 51 with 60, 52; 59; 55, 57, 56. Left out for now by the owner (2 January 2027): a copy of the nightly backups off this Mac.
 

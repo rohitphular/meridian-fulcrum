@@ -9,6 +9,28 @@ function upgradeSheet_() {
   splitLists_();
   dateTerms_();
   orderTabs_();
+  removeOldTabs_();
+}
+
+// 1.15: the tabs of the old app and of trials that nothing here reads, which
+// the owner said to remove (2 January 2027). Each by its name, and only while
+// it holds the number of rows it held when they said so: one that has changed
+// is in use after all, and stays. It runs once, whatever it found.
+function removeOldTabs_() {
+  if (versions_().oldTabs !== '') return;
+  const agreed = { dummy: 0, computed_insights: 0, rates: 4, subscriptions: 18, old_categories: 94, old_transactions: 164, old_accounts: 19 };
+  // The mark goes first: a run cut short leaves a tab, and never comes back for one of that name made later.
+  PropertiesService.getScriptProperties().setProperty(OLD_TABS_PROPERTY, nowIso_());
+  EXECUTION_.versions.oldTabs = nowIso_();
+  const removed = [], kept = [];
+  Object.keys(agreed).forEach(function(name) {
+    const sheet = ss_().getSheetByName(name);
+    if (sheet === null) return;
+    if (filledRows_(sheet).length !== agreed[name]) { kept.push(name); return; }
+    ss_().deleteSheet(sheet);
+    removed.push(name);
+  });
+  if (removed.length + kept.length > 0) console.log('removeOldTabs_: removed=' + removed.join(',') + ' kept=' + kept.join(','));
 }
 
 // Every tab that has an order, with the function that opens it.
